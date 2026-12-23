@@ -1,0 +1,333 @@
+# The changes between two versions of a PEx Easy model (D80).
+
+# The columns that identify a row of each section, in the order the changes
+# list the sections. A correlation is matched by its pair of parameters in
+# either order.
+.pex_change_keys <- list(
+  states = "name", strategies = "name", cost_categories = "name", parameters = "name",
+  correlations = c("parameter_1", "parameter_2"), samples = c("set", "sample", "parameter"),
+  calculations = "name",
+  tables = c("name", "x"), transitions = c("strategy", "from", "to"),
+  curves = c("strategy", "state"), initial_shares = c("strategy", "state"),
+  state_values = c("strategy", "state", "value"),
+  entry_values = c("strategy", "state", "value"),
+  start_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
+  subgroups = "name", subgroup_values = c("subgroup", "input"),
+  observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
+  budget = c("year", "strategy"), calibration_targets = c("strategy", "state", "time"),
+  calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
+  reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
+  patient_data = c("patient", "variable"), nodes = "name",
+  node_values = c("strategy", "node", "value"))
+
+.pex_change_sections <- c(
+  states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
+  parameters = "Parameters", correlations = "Correlations", samples = "Samples",
+  calculations = "Calculations",
+  tables = "Tables", transitions = "Transitions", curves = "Survival curves",
+  initial_shares = "Starting shares", state_values = "Values in each state",
+  entry_values = "One-off values on entry", start_values = "Values at the start",
+  scenarios = "Scenarios", subgroups = "Subgroups", subgroup_values = "Subgroup values",
+  observed = "Observed survival",
+  parameter_groups = "Parameter groups", budget = "Budget",
+  calibration_targets = "Calibration targets",
+  calibration_parameters = "Parameters to calibrate", items = "Items",
+  events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
+  patient_data = "Patient data", nodes = "Tree", node_values = "Tree values")
+
+# The app's names of the columns that are not keys (the value of a scenario
+# or subgroup is named apart, see pex_changes()), and of the settings.
+.pex_change_fields <- c(
+  description = "Description", initial = "Share at start", dead = "Dead",
+  max_cycle_in_state = "Track time in state up to (cycles)", value = "Value",
+  dist = "Distribution (PSA)", se = "SE", min = "Min", max = "Max", dsa_low = "DSA low",
+  dsa_high = "DSA high", expression = "Formula", y = "Value (y)",
+  correlation = "Correlation", survival = "Survival (0 to 1)",
+  current = "People, current mix", new = "People, new mix", level = "Level",
+  output = "Kept for each patient", condition = "Condition", kind = "Kind",
+  accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent")
+.pex_change_settings <- c(
+  cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
+  n_cycles = "Number of cycles", correction = "Within-cycle correction",
+  discount_costs = "Discount rate for costs",
+  discount_effects = "Discount rate for QALYs and life years",
+  discount_timing = "Discounting of each cycle", wtp = "Willingness to pay per QALY",
+  currency = "Currency", comparator = "Comparator", patients = "Number of patients",
+  simulation_seed = "Simulation seed", accumulate = "Values accumulate",
+  patient_rows = "Patients from the patient data",
+  patient_weight = "Weight of each patient in the draw",
+  constrained = "Patients share the resources (constrained)")
+.pex_change_analysis <- c(
+  psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
+  wtp_max = "PSA: highest threshold for the curves",
+  threshold_parameter = "Threshold: parameter", threshold_strategy = "Threshold: strategy",
+  threshold_low = "Threshold: lowest value", threshold_high = "Threshold: highest value",
+  twoway_x = "Two-way: first parameter",
+  twoway_x_low = "Two-way: lowest value of the first parameter",
+  twoway_x_high = "Two-way: highest value of the first parameter",
+  twoway_y = "Two-way: second parameter",
+  twoway_y_low = "Two-way: lowest value of the second parameter",
+  twoway_y_high = "Two-way: highest value of the second parameter",
+  twoway_grid = "Two-way: grid size",
+  population_people = "Value of information: people treated a year",
+  population_years = "Value of information: years it applies",
+  population_discount = "Value of information: discount rate",
+  budget_categories = "Budget impact: cost categories",
+  replicate_runs = "Repeated runs: number of runs",
+  replicate_patients = "Repeated runs: numbers of patients", psa_scenario = "PSA: scenario")
+
+# Values as text: numbers with `digits` significant digits and never in
+# scientific notation, TRUE and FALSE as "yes" and "no", missing values blank.
+.pex_change_text <- function(x, digits = 15L) {
+  out <- if (is.logical(x)) {
+    ifelse(x, "yes", "no")
+  } else if (is.numeric(x)) {
+    # "fg" pads with blanks where it drops trailing zeros.
+    trimws(formatC(as.double(x), digits = digits, format = "fg"))
+  } else {
+    as.character(x)
+  }
+  out[is.na(x)] <- ""
+  out
+}
+
+#' List the changes between two versions of a model
+#'
+#' Lists what `new` changes from `old`: the name, description and type of the
+#' model, each setting and analysis setting ([pex_analysis_settings()]), and
+#' each row added, removed or changed in every section, from the health
+#' states to the outcomes of a simulation, with the old and the new value of
+#' each field.
+#' In the app, *Save and export* lists what the current model changes from
+#' the model as it was opened, or from a saved file.
+#'
+#' Both models are read as [pex_model()] reads its arguments, so the same
+#' model entered in two ways (a row with a blank strategy for every strategy,
+#' numbers as text) has no changes. Rows are matched by what identifies them:
+#' the name of a state, strategy, cost category, parameter or calculation;
+#' the name and key (x) of a table row; the strategy, from and to of a
+#' transition; the strategy and state of a survival curve; the strategy,
+#' state and value of a value in a state or on entry; the scenario and input
+#' of a scenario row; the name of a subgroup, and the subgroup and input of
+#' its values; the pair of parameters of a correlation, in either
+#' order; the set, sample and parameter of a sample of a set; the strategy,
+#' curve and time of an observed point; the group and
+#' parameter of a parameter group; the year and strategy of a budget row;
+#' the name of an item, an event or a resource; the event, strategy, action
+#' and target of a reaction; and the item of an outcome. A renamed row is
+#' therefore removed and added. A repeated row (which makes a model invalid)
+#' is matched in turn. Numbers are compared exactly,
+#' as saved files keep them, and written with 15 significant digits, or 17
+#' when 15 would write two different numbers alike.
+#'
+#' @param old,new Two versions of a `pex_model`, from [pex_model()] or
+#'   [pex_read_json()].
+#'
+#' @return A data frame of class `pex_changes` with a row per change and
+#'   columns `section`, `item` (the row, or the setting), `change`
+#'   (`"added"`, `"removed"` or `"changed"`), `field` (the column that
+#'   changed, as the app names it; blank for a row added or removed, whose
+#'   fields are then listed in `old` or `new`), `old` and `new` (the values as
+#'   text). The attributes `old_name` and `new_name` keep the models' names.
+#' @seealso [pex_write_json()] to save a version, [pex_read_json()] to read
+#'   one back.
+#' @export
+#'
+#' @examples
+#' old <- pex_example("hiv")
+#' new <- old
+#' new$parameters$value[new$parameters$name == "rr_comb"] <- 0.45
+#' new$settings$n_cycles <- 30
+#' pex_changes(old, new)
+pex_changes <- function(old, new) {
+  old <- .pex_read_model(old, "pex_changes")
+  new <- .pex_read_model(new, "pex_changes")
+  out <- list()
+  add <- function(section, item, change, field, was, now) {
+    out[[length(out) + 1L]] <<- data.frame(section = section, item = item, change = change,
+                                           field = field, old = was, new = now)
+  }
+  # Two values alike, missing values included.
+  same <- function(x, y) ifelse(is.na(x) | is.na(y), is.na(x) & is.na(y), x == y)
+  # Changed values as text, with more digits when two numbers would look alike.
+  changed_text <- function(x, y) {
+    was <- .pex_change_text(x)
+    now <- .pex_change_text(y)
+    tie <- was == now
+    if (any(tie)) {
+      was[tie] <- .pex_change_text(x[tie], 17L)
+      now[tie] <- .pex_change_text(y[tie], 17L)
+    }
+    list(was, now)
+  }
+
+  type_text <- c(markov = "Markov", psm = "Partitioned survival",
+                 des = "Patient-level simulation", decision_tree = "Decision tree")
+  for (f in c("name", "description", "type")) {
+    if (!identical(old[[f]], new[[f]])) {
+      txt <- if (f == "type") type_text[c(old$type, new$type)] else c(old[[f]], new[[f]])
+      add("Model", c(name = "Name", description = "Description", type = "Type")[[f]],
+          "changed", "", txt[[1L]], txt[[2L]])
+    }
+  }
+  for (k in union(names(old$settings), names(new$settings))) {
+    x <- old$settings[[k]]
+    y <- new$settings[[k]]
+    if (identical(x, y)) next
+    txt <- changed_text(if (is.null(x)) NA else x, if (is.null(y)) NA else y)
+    label <- if (k %in% names(.pex_change_settings)) .pex_change_settings[[k]] else k
+    add("Settings", label, "changed", "", txt[[1L]], txt[[2L]])
+  }
+  # The budget categories are compared as sets: NULL is all of them.
+  categories <- function(v) {
+    if (is.null(v)) "all" else if (length(v) == 0L) "none" else paste(v, collapse = ", ")
+  }
+  # The numbers of patients of repeated runs: NULL is the model's number.
+  patients <- function(v, digits = 15L) {
+    if (is.null(v)) "the model's number" else paste(.pex_change_text(v, digits), collapse = ", ")
+  }
+  for (k in names(.pex_change_analysis)) {
+    x <- old$analysis_settings[[k]]
+    y <- new$analysis_settings[[k]]
+    if (k == "budget_categories") {
+      if (is.null(x) == is.null(y) && setequal(x, y)) next
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", categories(x),
+          categories(y))
+    } else if (k == "replicate_patients") {
+      if (identical(x, y)) next
+      was <- patients(x)
+      now <- patients(y)
+      if (was == now) {
+        was <- patients(x, 17L)
+        now <- patients(y, 17L)
+      }
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", was, now)
+    } else if (!identical(x, y)) {
+      txt <- changed_text(x, y)
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", txt[[1L]], txt[[2L]])
+    }
+  }
+
+  for (sec in names(.pex_change_keys)) {
+    a <- old[[sec]]
+    b <- new[[sec]]
+    keys <- .pex_change_keys[[sec]]
+    fields <- setdiff(names(.pex_cols[[sec]]), keys)
+    labels <- switch(sec, scenarios = c(value = "Value in the scenario"),
+                     subgroup_values = c(value = "Value in the subgroup"),
+                     calibration_targets = c(share = "Share (0 to 1)", weight = "Weight"),
+                     calibration_parameters = c(lower = "Lower bound", upper = "Upper bound",
+                                                start = "Starting values"),
+                     .pex_change_fields[fields])
+    # Each row's key, exact for numbers, and its occurrence among rows with
+    # the same key.
+    row_key <- function(df) {
+      parts <- lapply(df[keys], \(col) if (is.numeric(col)) sprintf("%.17g", col) else col)
+      if (sec == "correlations") parts <- list(pmin(parts[[1L]], parts[[2L]]),
+                                               pmax(parts[[1L]], parts[[2L]]))
+      key <- do.call(paste, c(parts, sep = "\u001f"))
+      paste(key, stats::ave(seq_along(key), key, FUN = seq_along), sep = "\u001f")
+    }
+    item <- function(df) {
+      num <- function(x) .pex_change_text(x)
+      switch(sec,
+             tables = paste0(df$name, ", x = ", num(df$x)),
+             transitions = paste0(df$from, " -> ", df$to, " (", df$strategy, ")"),
+             curves = ,
+             initial_shares = paste0(df$state, " (", df$strategy, ")"),
+             state_values = ,
+             entry_values = ,
+             start_values = paste0(df$state, ": ", df$value, " (", df$strategy, ")"),
+             scenarios = paste0(df$scenario, ": ", df$input),
+             subgroup_values = paste0(df$subgroup, ": ", df$input),
+             correlations = paste(df$parameter_1, "and", df$parameter_2),
+             samples = paste0("Set ", df$set, ", sample ", num(df$sample), ", ", df$parameter),
+             observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),
+             parameter_groups = paste0(df$group, ": ", df$parameter),
+             budget = paste0("Year ", num(df$year), ", ", df$strategy),
+             calibration_targets = paste0(df$strategy, ", ", df$state, ", ", num(df$time)),
+             calibration_parameters = df$parameter,
+             reactions = paste0(ifelse(nzchar(df$event), df$event, "start"), ": ", df$action,
+                                ifelse(nzchar(df$target), paste0(" ", df$target), ""),
+                                ifelse(nzchar(df$strategy), paste0(" (", df$strategy, ")"),
+                                       "")),
+             outcomes = df$variable,
+             patient_data = paste0("Patient ", num(df$patient), ", ", df$variable),
+             node_values = paste0(df$node, ": ", df$value, " (", df$strategy, ")"),
+             df$name)
+    }
+    # The fields of whole rows, as "Label: value; ...", blank fields left out.
+    describe <- function(df) {
+      parts <- vapply(fields, function(f) {
+        txt <- .pex_change_text(df[[f]])
+        ifelse(nzchar(txt), paste0(labels[[f]], ": ", txt), "")
+      }, character(nrow(df)))
+      parts <- matrix(parts, nrow = nrow(df))
+      apply(parts, 1L, \(p) paste(p[nzchar(p)], collapse = "; "))
+    }
+    ka <- row_key(a)
+    kb <- row_key(b)
+    to <- match(ka, kb)
+    # Changed fields and removed rows, in the old model's order of rows and
+    # fields; then added rows, in the new model's order.
+    m <- which(!is.na(to))
+    found <- list()
+    for (j in seq_along(fields)) {
+      f <- fields[j]
+      diff <- m[!same(a[[f]][m], b[[f]][to[m]])]
+      if (length(diff) == 0L) next
+      txt <- changed_text(a[[f]][diff], b[[f]][to[diff]])
+      found[[length(found) + 1L]] <- data.frame(
+        row = diff, order = j, item = item(a[diff, , drop = FALSE]), change = "changed",
+        field = labels[[f]], old = txt[[1L]], new = txt[[2L]])
+    }
+    gone <- which(is.na(to))
+    if (length(gone) > 0L) {
+      rows <- a[gone, , drop = FALSE]
+      found[[length(found) + 1L]] <- data.frame(
+        row = gone, order = 0L, item = item(rows), change = "removed", field = "",
+        old = describe(rows), new = "")
+    }
+    if (length(found) > 0L) {
+      found <- do.call(rbind, found)
+      found <- found[order(found$row, found$order), ]
+      add(.pex_change_sections[[sec]], found$item, found$change, found$field, found$old,
+          found$new)
+    }
+    added <- which(!kb %in% ka)
+    if (length(added) > 0L) {
+      rows <- b[added, , drop = FALSE]
+      add(.pex_change_sections[[sec]], item(rows), "added", "", "", describe(rows))
+    }
+  }
+  res <- if (length(out) > 0L) do.call(rbind, out) else
+    data.frame(section = character(), item = character(), change = character(),
+               field = character(), old = character(), new = character())
+  rownames(res) <- NULL
+  structure(res, class = c("pex_changes", "data.frame"), old_name = old$name,
+            new_name = new$name)
+}
+
+#' @export
+print.pex_changes <- function(x, ...) {
+  if (nrow(x) == 0L) {
+    cat("No changes.\n")
+    return(invisible(x))
+  }
+  cat(nrow(x), if (nrow(x) == 1L) " change" else " changes", " from ",
+      .pex_q(attr(x, "old_name")), " to ", .pex_q(attr(x, "new_name")), ":\n", sep = "")
+  for (sec in unique(x$section)) {
+    cat("\n", sec, "\n", sep = "")
+    k <- which(x$section == sec)
+    line <- ifelse(x$change[k] == "changed",
+                   paste0(x$change[k], " ", x$item[k], ": ",
+                          ifelse(nzchar(x$field[k]), paste0(x$field[k], " "), ""),
+                          x$old[k], " -> ", x$new[k]),
+                   paste0(x$change[k], " ", x$item[k], ": ",
+                          ifelse(x$change[k] == "added", x$new[k], x$old[k])))
+    for (l in line) {
+      cat(strwrap(l, width = getOption("width") - 2L, indent = 2L, exdent = 4L), sep = "\n")
+    }
+  }
+  invisible(x)
+}

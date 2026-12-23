@@ -1,0 +1,752 @@
+fs_dists <- c(exponential = "exp", weibull = "weibull", gompertz = "gompertz",
+              loglogistic = "llogis", lognormal = "lnorm", gamma = "gamma", gengamma = "gengamma")
+
+# flexsurv's fit with a tight tolerance: the reference.
+fs_tight <- function(dist, formula, data) {
+  flexsurv::flexsurvreg(formula, data = data, dist = fs_dists[[dist]],
+                        control = list(reltol = 1e-15, maxit = 10000))
+}
+
+# A curve's estimates on the scale they were estimated on.
+estimation_scale <- function(x) {
+  p <- x$parameters
+  logged <- which(p$dist == "lognormal")
+  p$value[logged] <- log(p$value[logged])
+  p$value
+}
+
+test_that("pex_fit_survival agrees with flexsurv for every distribution, with and without a group", {
+  bc <- flexsurv::bc
+  for (grouped in c(FALSE, TRUE)) {
+    fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = if (grouped) "group")
+    expect_s3_class(fits, "pex_survival_fits")
+    expect_named(fits, names(fs_dists))
+    formula <- if (grouped) survival::Surv(recyrs, censrec) ~ group else
+      survival::Surv(recyrs, censrec) ~ 1
+    for (d in names(fs_dists)) {
+      label <- paste(d, if (grouped) "by group" else "")
+      ref <- fs_tight(d, formula, bc)
+      ref_curve <- pex_survival_fit(ref, "rfs")
+      x <- fits[[d]]
+      expect_s3_class(x, "pex_survival_fit")
+      expect_equal(x$parameters[c("name", "description", "dist")],
+                   ref_curve$parameters[c("name", "description", "dist")], label = label)
+      expect_equal(x$formulas, ref_curve$formulas, label = label)
+      expect_equal(x$curve, ref_curve$curve, label = label)
+      expect_lt(max(abs(estimation_scale(x) - ref$res.t[, "est"])), 1e-5, label = label)
+      expect_lt(max(abs(x$parameters$se / sqrt(diag(ref$cov)) - 1)), 1e-4, label = label)
+      expect_equal(x$correlations[1:2], ref_curve$correlations[1:2], label = label)
+      if (nrow(x$correlations) > 0) {
+        expect_lt(max(abs(x$correlations$correlation - ref_curve$correlations$correlation)),
+                  1e-4, label = label)
+      }
+      st <- x$statistics
+      expect_lt(abs(st$log_likelihood - ref$loglik), 1e-6, label = label)
+      expect_gt(st$log_likelihood - ref$loglik, -1e-9, label = label)
+      k <- nrow(x$parameters)
+      expect_equal(st[c("n", "events")], list(n = 686L, events = 299L), label = label)
+      expect_equal(st$aic, -2 * st$log_likelihood + 2 * k, label = label)
+      expect_equal(st$bic, -2 * st$log_likelihood + k * log(686), label = label)
+    }
+  }
+})
+
+test_that("the generalized gamma fits at least as well as the curves nested in it", {
+  fits <- pex_fit_survival(survival::veteran, "time", "status", "os", group = "trt",
+                           unit = "days")
+  ll <- vapply(fits, \(x) x$statistics$log_likelihood, 0)
+  expect_gte(ll[["gengamma"]], max(ll[c("weibull", "lognormal", "gamma")]) - 1e-9)
+  for (d in c("weibull", "gompertz", "gamma")) expect_gte(ll[[d]], ll[["exponential"]] - 1e-9)
+  expect_equal(fits$weibull$formulas$survival[2],
+               "surv_weibull(time * 365.25, os_shape, os_scale * exp(os_trt2))")
+  # Lognormal data: the generalized gamma's Q ends near 0.
+  set.seed(1)
+  t <- rlnorm(500, 1, 0.8)
+  censor <- runif(500, 0, 15)
+  d <- data.frame(t = pmin(t, censor), e = as.numeric(t <= censor))
+  x <- pex_fit_survival(d, "t", "e", "s", distributions = "gengamma")$gengamma
+  ref <- fs_tight("gengamma", survival::Surv(t, e) ~ 1, d)
+  expect_lt(max(abs(estimation_scale(x) - ref$res.t[, "est"])), 1e-5)
+  expect_gt(x$statistics$log_likelihood - ref$loglik, -1e-9)
+})
+
+test_that("the exponential fit has the closed-form rate and standard error", {
+  bc <- flexsurv::bc
+  x <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "exponential")$exponential
+  expect_equal(x$parameters$value, 299 / sum(bc$recyrs), tolerance = 1e-10)
+  expect_equal(x$parameters$se, 1 / sqrt(299), tolerance = 1e-6)
+})
+
+test_that("the numerical Hessian keeps 7 digits of a likelihood with rounding errors", {
+  A <- matrix(c(400, -150, -150, 100), 2L)
+  f <- function(x) {
+    800 + sum(x * (A %*% x)) / 2 + 1000 * x[1]^3 * x[2] + 1e4 * x[1]^4 +
+      1e-12 * sin(1e7 * (x[1] + 1.7 * x[2]) + 1)
+  }
+  d <- .pex_num_derivatives(f, c(0, 0), c(1e-3, 1e-3), f(c(0, 0)))
+  expect_lt(max(abs(d$hessian - A) / sqrt(diag(A) %o% diag(A))), 1e-7)
+  expect_lt(max(abs(d$gradient)), 1e-6)
+})
+
+test_that("the generalized gamma's density and survival are exact near Q = 0", {
+  t <- c(0.05, 0.5, 2.7, 8, 40)
+  for (Q in c(-1.2, -0.3, -1e-3, -1e-4, 1e-4, 1e-3, 0.3, 1.5)) {
+    expect_lt(max(abs(.pex_gengamma_logf(t, 1, 0.7, Q) -
+                        flexsurv::dgengamma(t, 1, 0.7, Q, log = TRUE))), 1e-10, label = Q)
+    expect_lt(max(abs(.pex_gengamma_logS(t, 1, 0.7, Q) -
+                        flexsurv::pgengamma(t, 1, 0.7, Q, lower.tail = FALSE, log.p = TRUE))),
+              1e-10, label = Q)
+  }
+  expect_equal(.pex_gengamma_logf(t, 1, 0.7, 0), dlnorm(t, 1, 0.7, log = TRUE))
+  expect_equal(.pex_gengamma_logS(t, 1, 0.7, 0),
+               plnorm(t, 1, 0.7, lower.tail = FALSE, log.p = TRUE))
+  # The first-order term of log S in Q, and no seam where the expansion ends.
+  w <- (log(t) - 1) / 0.7
+  a1 <- -(w^2 + 2) * exp(dnorm(w, log = TRUE) - pnorm(w, lower.tail = FALSE, log.p = TRUE)) / 6
+  logS0 <- plnorm(t, 1, 0.7, lower.tail = FALSE, log.p = TRUE)
+  for (Q in c(-1e-7, 1e-7)) {
+    expect_lt(max(abs(.pex_gengamma_logS(t, 1, 0.7, Q) - logS0 - Q * a1)), 1e-12, label = Q)
+  }
+  slope <- (.pex_gengamma_logS(t[1:4], 1, 0.7, 1.01e-5) -
+              .pex_gengamma_logS(t[1:4], 1, 0.7, 0.99e-5)) / 0.02e-5
+  expect_lt(max(abs(slope - a1[1:4])), 1e-4)
+})
+
+test_that("pex_fit_survival names the groups' coefficients as flexsurv and keeps the reference", {
+  bc <- flexsurv::bc
+  d <- data.frame(years = bc$recyrs, event = bc$censrec == 1,
+                  arm = factor(bc$group, levels = c("Poor", "Medium", "Good")))
+  fits <- pex_fit_survival(d, "years", "event", "os", group = "arm",
+                           distributions = c("lognormal", "weibull"))
+  expect_named(fits, c("weibull", "lognormal"))
+  x <- fits$weibull
+  expect_equal(x$parameters$name, c("os_shape", "os_scale", "os_armMedium", "os_armGood"))
+  expect_equal(x$formulas$arm, c("Poor", "Medium", "Good"))
+  expect_equal(x$formulas$survival[2], "surv_weibull(time, os_shape, os_scale * exp(os_armMedium))")
+  d$arm <- as.character(d$arm)
+  sorted <- pex_fit_survival(d, "years", "event", "os", group = "arm", distributions = "exponential")
+  expect_equal(sorted$exponential$formulas$arm, c("Good", "Medium", "Poor"))
+
+  m <- pex_model(
+    name = "Fitted curves", type = "psm", settings = pex_settings(cycle_length = 1, n_cycles = 10),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = x$formulas$arm,
+    curves = data.frame(strategy = x$formulas$arm, state = "Alive",
+                        expression = x$formulas$survival),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "1"))
+  m <- pex_add_survival_fit(m, x)
+  curves <- .pex_survival_curves(pex_run(m), "test")
+  p <- stats::setNames(x$parameters$value, x$parameters$name)
+  expect_equal(curves$Good[curves$Good$time == 5, "Alive (overall survival)"],
+               pweibull(5, p[["os_shape"]], p[["os_scale"]] * exp(p[["os_armGood"]]),
+                        lower.tail = FALSE))
+})
+
+test_that("pex_fit_survival reads group labels that are not UTF-8, keeping a factor's order", {
+  set.seed(3)
+  arm <- rawToChar(as.raw(c(66, 114, 97, 115, 32, 0xe9)))
+  d <- data.frame(t = rexp(60), e = 1,
+                  arm = factor(rep(c("Z", arm), each = 30L), levels = c("Z", arm)))
+  fits <- pex_fit_survival(d, "t", "e", "os", group = "arm", distributions = "exponential")
+  expect_identical(attr(fits, "data")$levels, c("Z", intToUtf8(c(66, 114, 97, 115, 32, 233))))
+  path <- tempfile(fileext = ".png")
+  on.exit(unlink(path), add = TRUE)
+  grDevices::png(path)
+  expect_no_error(plot(fits))
+  grDevices::dev.off()
+})
+
+test_that("pex_fit_survival refuses data it cannot fit", {
+  d <- data.frame(t = c(1, 2, 3, 4), e = c(1, 0, 1, 1), g = c("a", "a", "b", "b"))
+  expect_error(pex_fit_survival(list(t = 1), "t", "e", "os"), "'data' must be a data frame")
+  expect_error(pex_fit_survival(d, "time", "e", "os"), "no column 'time'")
+  expect_error(pex_fit_survival(transform(d, t = c(0, 2, 3, 4)), "t", "e", "os"), "row 1")
+  expect_error(pex_fit_survival(transform(d, t = c(1, NA, 3, 4)), "t", "e", "os"), "row 2")
+  expect_error(pex_fit_survival(transform(d, e = c(1, 2, 0, 1)), "t", "e", "os"), "row 2")
+  expect_error(pex_fit_survival(transform(d, e = 0), "t", "e", "os"), "no events")
+  expect_error(pex_fit_survival(transform(d, g = "a"), "t", "e", "os", group = "g"), "one value")
+  expect_error(pex_fit_survival(transform(d, e = c(0, 0, 1, 1)), "t", "e", "os", group = "g"),
+               "'a'.*no events")
+  expect_error(pex_fit_survival(transform(d, g = c("a", NA, "b", "b")), "t", "e", "os",
+                                group = "g"), "row 2")
+  expect_error(pex_fit_survival(d, "t", "e", "os", distributions = "weibull_ph"), "weibull_ph")
+  expect_error(pex_fit_survival(d, "t", "e", "os", distributions = c("weibull", "weibull")),
+               "twice")
+  expect_error(pex_fit_survival(d, "t", "e", "1os"), "valid name")
+  expect_error(pex_fit_survival(d, "t", "e", "os", unit = "decades"), "'unit'")
+})
+
+test_that("a curve that cannot converge is listed without a curve", {
+  d <- data.frame(t = rep(2, 20), e = 1)
+  fits <- pex_fit_survival(d, "t", "e", "os", distributions = c("exponential", "weibull"))
+  expect_named(fits, "exponential")
+  expect_equal(fits$exponential$parameters$value, 0.5, tolerance = 1e-10)
+  s <- summary(fits)
+  expect_equal(s$distribution, c("exponential", "weibull"))
+  expect_equal(s$converged, c(TRUE, FALSE))
+  expect_match(s$note[2], "did not converge")
+  expect_true(is.na(s$aic[2]))
+})
+
+test_that("summary sorts the fits by AIC and print shows the data and the best fits", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group")
+  s <- summary(fits)
+  expect_equal(names(s), c("distribution", "label", "parameters", "log_likelihood", "aic", "bic",
+                           "converged", "note"))
+  expect_false(is.unsorted(s$aic))
+  expect_equal(s$parameters[s$distribution == "gengamma"], 5L)
+  expect_equal(s$label[s$distribution == "loglogistic"], "log-logistic")
+  expect_output(print(fits), "686 people, 299 events")
+  expect_output(print(fits), "Good, Medium, Poor")
+  expect_output(print(fits), paste0("Lowest AIC: ", s$label[1]))
+  expect_output(print(fits$weibull), "686 people, 299 events")
+})
+
+test_that("plot draws the Kaplan-Meier curves with the fitted curves", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "lognormal"))
+  text <- pex_drawn_text(function() expect_invisible(plot(fits)))
+  for (label in c("Good", "Medium", "Poor", "Kaplan-Meier", "Weibull", "lognormal")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(plot(fits, distributions = "weibull", max_time = 20))
+  expect_error(plot(fits, distributions = "gompertz"), "gompertz")
+  expect_error(plot(fits, max_time = -1), "max_time")
+})
+
+test_that("the hazards of the fitted curves are flexsurv's for each group", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group")
+  t <- c(0.01, 0.5, 2, 6, 15, 40)
+  hazard <- list(exponential = \(p) flexsurv::hexp(t, p[["rate"]]),
+                 weibull = \(p) flexsurv::hweibull(t, p[["shape"]], p[["scale"]]),
+                 gompertz = \(p) flexsurv::hgompertz(t, p[["shape"]], p[["rate"]]),
+                 loglogistic = \(p) flexsurv::hllogis(t, p[["shape"]], p[["scale"]]),
+                 lognormal = \(p) flexsurv::hlnorm(t, p[["meanlog"]], p[["sdlog"]]),
+                 gamma = \(p) flexsurv::hgamma(t, p[["shape"]], p[["rate"]]),
+                 gengamma = \(p) flexsurv::hgengamma(t, p[["mu"]], p[["sigma"]], p[["Q"]]))
+  location <- c(exponential = "rate", weibull = "scale", gompertz = "rate",
+                loglogistic = "scale", lognormal = "meanlog", gamma = "rate", gengamma = "mu")
+  for (d in names(hazard)) {
+    x <- fits[[d]]
+    v <- stats::setNames(x$parameters$value, sub("^rfs_", "", x$parameters$name))
+    for (g in 1:3) {
+      p <- v
+      if (g > 1) {
+        effect <- v[[c("groupMedium", "groupPoor")[g - 1]]]
+        p[[location[[d]]]] <- if (location[[d]] %in% c("meanlog", "mu")) {
+          p[[location[[d]]]] + effect
+        } else {
+          p[[location[[d]]]] * exp(effect)
+        }
+      }
+      expect_equal(.pex_fit_hazard_values(x, g, t), hazard[[d]](p), tolerance = 1e-8,
+                   label = paste(d, g))
+    }
+  }
+  months <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                             unit = "months")$weibull
+  p <- months$parameters$value
+  expect_equal(.pex_fit_hazard_values(months, 1, t / 12), flexsurv::hweibull(t, p[1], p[2]))
+})
+
+test_that("the data's hazard is the events over the time at risk in each interval", {
+  expect_equal(.pex_data_hazard(c(2, 3, 5, 7, 11), c(1, 0, 1, 1, 0)),
+               data.frame(start = 0, end = 11, events = 3L, time_at_risk = 28, hazard = 3 / 28))
+  t <- c(1:12, 12, 14:25, 6.5, 30)
+  h <- .pex_data_hazard(t, c(rep(1, 25), 0, 0))
+  expect_equal(h$start, c(0, 12))
+  expect_equal(h$end, c(12, 30))
+  expect_equal(h$events, c(13L, 12L))
+  expect_equal(h$time_at_risk, c(sum(pmin(t, 12)), sum(pmax(t - 12, 0))))
+  expect_equal(h$hazard, c(13 / sum(pmin(t, 12)), 12 / sum(pmax(t - 12, 0))))
+  many <- .pex_data_hazard(1:150, rep(1, 150))
+  expect_equal(nrow(many), 10L)
+  expect_equal(sum(many$events), 150L)
+  expect_equal(sum(many$time_at_risk), sum(1:150))
+})
+
+test_that("plot draws the hazards and the log cumulative hazards", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "gompertz"))
+  text <- pex_drawn_text(function() expect_invisible(plot(fits, type = "hazard", max_time = 30)))
+  for (label in c("Good", "Poor", "Hazard per year", "events / time at risk", "Gompertz")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  text <- pex_drawn_text(function() expect_invisible(plot(fits, type = "cloglog")))
+  for (label in c("Good", "Medium", "Poor", "Cumulative hazard")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  one <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(plot(one, type = "hazard"))
+  expect_invisible(plot(one, type = "cloglog"))
+  expect_error(plot(fits, type = "density"), "'type' must be")
+})
+
+test_that("the Kaplan-Meier curve is survfit's", {
+  v <- survival::veteran
+  km <- .pex_kaplan_meier(v$time, v$status)
+  ref <- survival::survfit(survival::Surv(time, status) ~ 1, data = v)
+  ev <- ref$n.event > 0
+  expect_equal(km$time, ref$time[ev])
+  expect_equal(km$at_risk, ref$n.risk[ev])
+  expect_equal(km$events, ref$n.event[ev])
+  expect_equal(km$survival, ref$surv[ev])
+})
+
+test_that("pex_fit_survival fits mixture and non-mixture cure models as flexsurvcure does", {
+  bc <- flexsurv::bc
+  # flexsurvcure 1.3.3 at reltol = 1e-14, with the group on theta and on the
+  # location (anc), refitted from PEx Easy's estimates: theta, the base
+  # parameters, the coefficients on theta, then those on the location.
+  ref <- list(
+    mixture = list(dist = "weibull", loglik = -805.5807573433,
+                   est = c(-0.133793643, 0.4671860715, 1.801209663, -0.6555055992, -1.301760468,
+                           -0.420197221, -0.8953758965),
+                   se = c(0.8690236129, 0.05745280741, 0.3699647085, 0.9109753399, 0.8878884645,
+                          0.376434418, 0.3720359835)),
+    non_mixture = list(dist = "lognormal", loglik = -788.7326786673,
+                       est = c(-0.7536689337, 2.122286013, -0.05944642424, -0.4364261106,
+                               -1.309742557, -0.5137747082, -0.8671437547),
+                       se = c(0.7279945024, 0.3533383994, 0.09567067954, 0.6696078173,
+                              0.6682368363, 0.2775553609, 0.2670031324)))
+  for (cure in names(ref)) {
+    r <- ref[[cure]]
+    x <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                          distributions = r$dist, cure = cure)[[r$dist]]
+    expect_lt(max(abs(estimation_scale(x) - r$est)), 1e-5, label = cure)
+    expect_lt(max(abs(x$parameters$se / r$se - 1)), 1e-4, label = cure)
+    st <- x$statistics
+    expect_lt(abs(st$log_likelihood - r$loglik), 1e-6, label = cure)
+    expect_gt(st$log_likelihood - r$loglik, -1e-9, label = cure)
+    expect_equal(st[c("n", "events")], list(n = 686L, events = 299L), label = cure)
+    expect_equal(st$aic, -2 * st$log_likelihood + 14, label = cure)
+    expect_equal(st$bic, -2 * st$log_likelihood + 7 * log(686), label = cure)
+  }
+})
+
+test_that("a cure curve's log-likelihood is that of its own survival formula", {
+  bc <- flexsurv::bc
+  gi <- as.integer(bc$group)
+  for (cure in c("mixture", "non_mixture")) {
+    fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                             distributions = c("weibull", "lognormal"), cure = cure)
+    for (d in names(fits)) {
+      x <- fits[[d]]
+      ll <- 0
+      for (g in 1:3) {
+        t <- bc$recyrs[gi == g]
+        e <- bc$censrec[gi == g] == 1
+        h <- 1e-5 * t[e]
+        # The density -dS/dt by central differences.
+        f <- (.pex_fit_survival_values(x, g, t[e] - h) - .pex_fit_survival_values(x, g, t[e] + h)) /
+          (2 * h)
+        ll <- ll + sum(log(f)) + sum(log(.pex_fit_survival_values(x, g, t[!e])))
+      }
+      expect_lt(abs(ll - x$statistics$log_likelihood), 1e-6, label = paste(cure, d))
+    }
+  }
+})
+
+test_that("a cure curve fits at least as well as the cure curves it contains", {
+  colon <- survival::colon[survival::colon$etype == 2, ]
+  colon$years <- colon$time / 365.25
+  for (cure in c("mixture", "non_mixture")) {
+    fits <- pex_fit_survival(colon, "years", "status", "os", group = "rx", cure = cure)
+    expect_true(all(summary(fits)$converged), label = cure)
+    ll <- vapply(fits, \(x) x$statistics$log_likelihood, 0)
+    expect_gte(ll[["gengamma"]], max(ll[c("weibull", "lognormal", "gamma")]) - 1e-9, label = cure)
+    for (d in c("weibull", "gompertz", "gamma")) {
+      expect_gte(ll[[d]], ll[["exponential"]] - 1e-9, label = paste(cure, d))
+    }
+  }
+})
+
+test_that("a cure curve has the names, descriptions and formulas of the same flexsurvcure fit", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = "weibull", cure = "mixture")
+  expect_named(fits, "weibull")
+  expect_equal(attr(fits, "data")$cure, "mixture")
+  x <- fits$weibull
+  p <- x$parameters
+  expect_equal(p$name, c("rfs_logit_theta", "rfs_shape", "rfs_scale", "rfs_groupMedium",
+                         "rfs_groupPoor", "rfs_scale_groupMedium", "rfs_scale_groupPoor"))
+  expect_equal(p$description,
+               paste("rfs (mixture cure, Weibull):",
+                     c("theta, the cure fraction, on the logit scale", "shape", "scale",
+                       "coefficient of groupMedium on logit(theta)",
+                       "coefficient of groupPoor on logit(theta)",
+                       "coefficient of groupMedium on log(scale)",
+                       "coefficient of groupPoor on log(scale)")))
+  expect_equal(p$dist, c("normal", "lognormal", "lognormal", rep("normal", 4)))
+  expect_equal(nrow(x$correlations), 21L)
+  expect_equal(x$formulas$group, c("Good", "Medium", "Poor"))
+  expect_equal(x$formulas$survival[2],
+               paste("plogis(rfs_logit_theta + rfs_groupMedium) +",
+                     "(1 - plogis(rfs_logit_theta + rfs_groupMedium)) *",
+                     "surv_weibull(time, rfs_shape, rfs_scale * exp(rfs_scale_groupMedium))"))
+  expect_equal(x$formulas$cure_fraction,
+               c("plogis(rfs_logit_theta)", "plogis(rfs_logit_theta + rfs_groupMedium)",
+                 "plogis(rfs_logit_theta + rfs_groupPoor)"))
+  expect_equal(x$curve, list(name = "rfs", distribution = "weibull",
+                             label = "mixture cure, Weibull", unit = "years", clock = "time",
+                             cure = "mixture", link = "logistic"))
+  s <- summary(fits)
+  expect_equal(s$label, "mixture cure, Weibull")
+  expect_equal(s$parameters, 7L)
+
+  y <- pex_fit_survival(bc, "recyrs", "censrec", "pfs", group = "group",
+                        distributions = "lognormal", unit = "months",
+                        cure = "non_mixture")$lognormal
+  expect_equal(y$parameters$name[c(2, 3, 7)],
+               c("pfs_meanlog", "pfs_sdlog", "pfs_meanlog_groupPoor"))
+  expect_equal(y$parameters$description[7],
+               "pfs (non-mixture cure, lognormal): coefficient of groupPoor on meanlog")
+  expect_equal(y$formulas$survival[3],
+               paste0("plogis(pfs_logit_theta + pfs_groupPoor)^(1 - surv_lognormal(time * 12, ",
+                      "pfs_meanlog + pfs_meanlog_groupPoor, pfs_sdlog))"))
+  expect_equal(y$curve[c("label", "cure", "link")],
+               list(label = "non-mixture cure, lognormal", cure = "non_mixture",
+                    link = "logistic"))
+})
+
+test_that("a cure fit whose cure fraction falls towards 0 is stopped and listed as not converged", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("exponential", "weibull", "gengamma"),
+                           cure = "mixture")
+  expect_named(fits, "weibull")
+  s <- summary(fits)
+  note <- stats::setNames(s$note, s$distribution)
+  expect_equal(note[["gengamma"]], paste("did not converge: the likelihood keeps rising as the",
+                                         "cure fraction of 'Poor' falls towards 0"))
+  expect_match(note[["exponential"]],
+               "^did not converge: the likelihood keeps rising as the cure fraction")
+  expect_equal(s$converged, c(TRUE, FALSE, FALSE))
+  vet <- pex_fit_survival(survival::veteran, "time", "status", "os", unit = "days",
+                          cure = "mixture")
+  expect_length(vet, 0L)
+  expect_equal(summary(vet)$note,
+               rep(paste("did not converge: the likelihood keeps rising as the cure fraction",
+                         "falls towards 0"), 7))
+  expect_output(print(vet), "Mixture cure curves fitted to 137 people, 128 events, times in days",
+                fixed = TRUE)
+  expect_equal(.pex_cure_floor_note(c("Good", "Medium", "Poor"), 2:3),
+               paste("did not converge: the likelihood keeps rising as the cure fractions of",
+                     "'Medium' and 'Poor' fall towards 0"))
+})
+
+test_that("a cure curve gives each group's cure fraction with its 95% interval", {
+  bc <- flexsurv::bc
+  x <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                        distributions = "weibull", cure = "mixture")$weibull
+  cf <- x$cure_fraction
+  expect_named(cf, c("group", "estimate", "lower", "upper"))
+  expect_equal(cf$group, c("Good", "Medium", "Poor"))
+  p <- stats::setNames(x$parameters$value, x$parameters$name)
+  se <- stats::setNames(x$parameters$se, x$parameters$name)
+  r <- x$correlations
+  z <- stats::qnorm(0.975)
+  for (g in 1:3) {
+    lp <- p[["rfs_logit_theta"]]
+    v <- se[["rfs_logit_theta"]]^2
+    if (g > 1) {
+      b <- c("rfs_groupMedium", "rfs_groupPoor")[g - 1]
+      rho <- r$correlation[r$parameter_1 == "rfs_logit_theta" & r$parameter_2 == b]
+      lp <- lp + p[[b]]
+      v <- v + se[[b]]^2 + 2 * rho * se[["rfs_logit_theta"]] * se[[b]]
+    }
+    expect_equal(unlist(cf[g, c("estimate", "lower", "upper")]),
+                 stats::plogis(lp + c(estimate = 0, lower = -z, upper = z) * sqrt(v)), label = g)
+  }
+  expect_output(print(x), paste0("cure fraction: plogis(rfs_logit_theta + rfs_groupPoor) = ",
+                                 signif(cf$estimate[3], 4), " (95% interval ",
+                                 signif(cf$lower[3], 4), " to ", signif(cf$upper[3], 4), ")"),
+                fixed = TRUE)
+  standard <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  expect_null(standard$weibull$cure_fraction)
+})
+
+test_that("the hazard of a cure curve is that of its survival formula", {
+  bc <- flexsurv::bc
+  t <- c(0.5, 2, 6, 15)
+  h <- 1e-5 * t
+  for (cure in c("mixture", "non_mixture")) {
+    fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                             distributions = c("weibull", "lognormal"), cure = cure)
+    for (d in names(fits)) {
+      log_s <- \(u, g) log(.pex_fit_survival_values(fits[[d]], g, u))
+      for (g in 1:3) {
+        expect_equal(.pex_fit_hazard_values(fits[[d]], g, t),
+                     (log_s(t - h, g) - log_s(t + h, g)) / (2 * h), tolerance = 1e-6,
+                     label = paste(cure, d, g))
+      }
+    }
+  }
+})
+
+test_that("pex_fit_survival refuses an unknown cure model and group columns named as formulas", {
+  bc <- flexsurv::bc
+  for (cure in list("yes", c("mixture", "non_mixture"), NA_character_, 1)) {
+    expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", cure = cure),
+                 "'cure' must be \"none\", \"mixture\" or \"non_mixture\".", fixed = TRUE)
+  }
+  for (column in c("survival", "probability", "cure_fraction")) {
+    d <- bc
+    d[[column]] <- d$group
+    for (cure in c("none", "mixture")) {
+      expect_error(pex_fit_survival(d, "recyrs", "censrec", "rfs", group = column,
+                                    distributions = "exponential", cure = cure),
+                   paste0("the group column '", column, "' has the name of a column that holds ",
+                          "the formulas: rename it in the data."), fixed = TRUE)
+    }
+  }
+})
+
+test_that("print shows the kind of cure curves and what a group changes", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = "weibull", cure = "mixture")
+  expect_output(print(fits), "Mixture cure curves fitted to 686 people, 299 events, times in years",
+                fixed = TRUE)
+  expect_output(print(fits), paste("Groups (group): Good, Medium, Poor; a group changes each",
+                                   "curve's cure fraction and location parameter"), fixed = TRUE)
+  one <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                          cure = "non_mixture")
+  expect_output(print(one), "Non-mixture cure curves fitted to 686 people", fixed = TRUE)
+  expect_output(print(one$weibull), "cure fraction: plogis(rfs_logit_theta) = ", fixed = TRUE)
+  expect_output(print(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull")),
+                "Survival curves fitted to 686 people", fixed = TRUE)
+})
+
+test_that("pex_fit_survival fits spline curves as flexsurvspline does", {
+  bc <- flexsurv::bc
+  # flexsurvspline(Surv(recyrs, censrec) ~ group, k, scale) at reltol = 1e-14 from PEx Easy's
+  # estimates; its standard errors on the hazard and odds scales (analytic Hessian), and on the
+  # normal scale those of numDeriv's Hessian of its log-likelihood in scaled coordinates.
+  ref <- list(
+    spline_1 = list(
+      knots = c(-1.62323123456644, 0.57090215020011, 1.90639193568454),
+      est = c(-3.09063016334, 2.77410375946, 0.218473243155, 0.834498052395, 1.61208992884),
+      se = c(0.1713856801, 0.2680826276, 0.03779979124, 0.171275833, 0.1641745159),
+      ll = -792.8637978067),
+    spline_odds_2 = list(
+      knots = c(-1.62323123456644, 0.319366116245241, 0.872026365968617, 1.90639193568454),
+      est = c(-3.16899754297, 3.44785479376, 0.487046495159, -0.314453955459, 1.05156163944,
+              2.16252158426),
+      se = c(0.2892522964, 0.5217336654, 0.2951926999, 0.3132821327, 0.2063289472, 0.2094291527),
+      ll = -788.2528512784),
+    spline_normal_1 = list(
+      knots = c(-1.62323123456644, 0.57090215020011, 1.90639193568454),
+      est = c(-2.08124385585, 1.43784049293, 0.0717899062024, 0.649297649747, 1.30969575321),
+      se = c(0.1122701809, 0.1416980203, 0.02259430341, 0.1189638119, 0.1193457148),
+      ll = -785.6232567572))
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = names(ref))
+  expect_named(fits, names(ref))
+  for (d in names(ref)) {
+    x <- fits[[d]]
+    expect_equal(x$curve$knots, ref[[d]]$knots, tolerance = 1e-12, label = d)
+    expect_lt(max(abs(x$parameters$value - ref[[d]]$est)), 1e-6, label = d)
+    expect_lt(max(abs(x$parameters$se / ref[[d]]$se - 1)), 1e-5, label = d)
+    expect_lt(abs(x$statistics$log_likelihood - ref[[d]]$ll), 1e-6, label = d)
+  }
+})
+
+test_that("a spline curve's log-likelihood is that of its own survival formula", {
+  bc <- flexsurv::bc
+  gi <- as.integer(bc$group)
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_2", "spline_odds_2", "spline_normal_2"))
+  for (d in names(fits)) {
+    x <- fits[[d]]
+    ll <- 0
+    for (g in 1:3) {
+      t <- bc$recyrs[gi == g]
+      e <- bc$censrec[gi == g] == 1
+      h <- 1e-5 * t[e]
+      f <- (.pex_fit_survival_values(x, g, t[e] - h) - .pex_fit_survival_values(x, g, t[e] + h)) /
+        (2 * h)
+      ll <- ll + sum(log(f)) + sum(log(.pex_fit_survival_values(x, g, t[!e])))
+    }
+    expect_lt(abs(ll - x$statistics$log_likelihood), 1e-6, label = d)
+  }
+})
+
+test_that("pex_fit_survival places the knots and names a spline curve as flexsurvspline", {
+  vet <- survival::veteran
+  x <- pex_fit_survival(vet, "time", "status", "os", distributions = "spline_3",
+                        unit = "days")$spline_3
+  lt <- log(vet$time[vet$status == 1])
+  knots <- c(min(lt), stats::quantile(lt, c(0.25, 0.5, 0.75), names = FALSE), max(lt))
+  expect_equal(x$curve$knots, knots, tolerance = 1e-14)
+  k <- paste(.pex_num_text(x$curve$knots), collapse = ", ")
+  expect_equal(x$formulas, data.frame(
+    survival = paste0("surv_spline(time * 365.25, c(os_gamma0, os_gamma1, os_gamma2, os_gamma3, ",
+                      "os_gamma4), c(", k, "))"),
+    probability = paste0("tp_spline(time * 365.25, cycle_length * 365.25, c(os_gamma0, ",
+                         "os_gamma1, os_gamma2, os_gamma3, os_gamma4), c(", k, "))")))
+  expect_equal(x$curve$label, "spline, hazard scale, 3 internal knots")
+
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_normal_1", "weibull", "spline_odds_2"))
+  expect_named(fits, c("weibull", "spline_odds_2", "spline_normal_1"))
+  tab <- attr(fits, "table")
+  expect_equal(tab$distribution, c("weibull", "spline_odds_2", "spline_normal_1"))
+  expect_equal(tab$label, c("Weibull", "spline, odds scale, 2 internal knots",
+                            "spline, normal scale, 1 internal knot"))
+  expect_equal(tab$parameters, c(4, 6, 5))
+  x <- fits$spline_odds_2
+  expect_equal(x$parameters$name, c("rfs_gamma0", "rfs_gamma1", "rfs_gamma2", "rfs_gamma3",
+                                    "rfs_groupMedium", "rfs_groupPoor"))
+  expect_equal(x$parameters$description[c(1, 4, 5)],
+               paste0("rfs (spline, odds scale, 2 internal knots): ",
+                      c("gamma0", "gamma3", "coefficient of groupMedium on gamma0")))
+  expect_equal(x$parameters$dist, rep("normal", 6))
+  expect_equal(nrow(x$correlations), 15)
+  k <- paste(.pex_num_text(x$curve$knots), collapse = ", ")
+  expect_equal(x$formulas$survival[2],
+               paste0("surv_spline_odds(time, c(rfs_gamma0 + rfs_groupMedium, rfs_gamma1, ",
+                      "rfs_gamma2, rfs_gamma3), c(", k, "))"))
+  expect_equal(x$curve[c("distribution", "label")],
+               list(distribution = "spline_odds", label = "spline, odds scale, 2 internal knots"))
+})
+
+test_that("the gradient and Hessian of a spline's likelihood are those of its value", {
+  bc <- flexsurv::bc
+  t <- bc$recyrs
+  dat <- list(t = t, lt = log(t), ev = which(bc$censrec == 1), ce = which(bc$censrec == 0))
+  lt <- dat$lt[dat$ev]
+  knots <- c(min(lt), stats::quantile(lt, c(1, 2) / 3, names = FALSE), max(lt))
+  b <- .pex_spline_basis(dat$lt, knots)
+  X <- outer(as.integer(bc$group), 2:3, "==") * 1
+  theta <- c(-3.1, 3.3, 0.4, -0.3, 1, 2.1)
+  for (scale in c("hazard", "odds", "normal")) {
+    lik <- .pex_spline_nll(scale, b$B, b$D, X, dat)
+    h <- 1e-6
+    num_g <- vapply(seq_along(theta), \(i) (lik$value(theta + h * (seq_along(theta) == i)) -
+                                              lik$value(theta - h * (seq_along(theta) == i))) / (2 * h), 1)
+    expect_equal(lik$gradient(theta), num_g, tolerance = 1e-6, label = scale)
+    num_h <- vapply(seq_along(theta), \(i) (lik$gradient(theta + h * (seq_along(theta) == i)) -
+                                              lik$gradient(theta - h * (seq_along(theta) == i))) / (2 * h),
+                    numeric(length(theta)))
+    expect_equal(lik$hessian(theta), num_h, tolerance = 1e-6, label = scale)
+  }
+  # Where s' is not above 0 at an event, the value is infinite.
+  lik <- .pex_spline_nll("hazard", b$B, b$D, X, dat)
+  expect_identical(lik$value(c(-3, -1, 0, 0, 0, 0)), Inf)
+})
+
+test_that("pex_fit_survival lists a spline that rises or whose knots coincide as not converged", {
+  ovarian <- survival::ovarian
+  fits <- pex_fit_survival(ovarian, "futime", "fustat", "os",
+                           distributions = c("spline_1", "spline_5"), unit = "days")
+  expect_named(fits, "spline_1")
+  tab <- summary(fits)
+  expect_equal(tab$converged, c(TRUE, FALSE))
+  expect_equal(tab$note[2], paste("is not a survival curve at its best values: it rises between",
+                                  "148 and 307 days; fewer internal knots may suit the data"))
+  expect_true(is.na(tab$aic[2]))
+
+  ties <- data.frame(t = c(1, 1, 1, 1, 2, 2, 2, 2, 3, 5), e = 1)
+  fits <- pex_fit_survival(ties, "t", "e", "x", distributions = c("weibull", "spline_5"))
+  expect_named(fits, "weibull")
+  tab <- attr(fits, "table")
+  expect_equal(tab$note[2], paste("cannot be fitted: two of its knots coincide, as the data have",
+                                  "too few distinct event times for 5 internal knots"))
+})
+
+test_that("pex_fit_survival refuses unknown spline curves and spline curves with a cure model", {
+  bc <- flexsurv::bc
+  for (d in c("spline_0", "spline_6", "spline", "spline_hazard_1", "spline_odds_1.5")) {
+    expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = d),
+                 paste0("'", d, "' is not a distribution pex_fit_survival() fits: use ",
+                        "'exponential', 'weibull', 'gompertz', 'loglogistic', 'lognormal', ",
+                        "'gamma', 'gengamma', or a spline curve such as 'spline_2', ",
+                        "'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots)."),
+                 fixed = TRUE)
+  }
+  for (cure in c("mixture", "non_mixture")) {
+    expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs",
+                                  distributions = c("weibull", "spline_1"), cure = cure),
+                 "spline curves have no cure model: fit them with cure = \"none\".", fixed = TRUE)
+  }
+})
+
+test_that("the hazard of a spline curve is that of its survival formula", {
+  bc <- flexsurv::bc
+  t <- c(0.05, 0.5, 2, 6, 15)
+  h <- 1e-5 * t
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_2", "spline_odds_1", "spline_normal_3"))
+  for (d in names(fits)) {
+    log_s <- \(u, g) log(.pex_fit_survival_values(fits[[d]], g, u))
+    for (g in 1:3) {
+      expect_equal(.pex_fit_hazard_values(fits[[d]], g, t),
+                   (log_s(t - h, g) - log_s(t + h, g)) / (2 * h), tolerance = 1e-6,
+                   label = paste(d, g))
+    }
+  }
+})
+
+test_that("plot draws spline curves, with dashed and dotted lines past eight curves", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c(names(.pex_mle_dists), "spline_1", "spline_odds_1",
+                                             "spline_normal_1"))
+  for (type in c("survival", "hazard")) {
+    text <- pex_drawn_text(function() expect_invisible(plot(fits, max_time = 20, type = type)))
+    for (label in c("spline, hazard scale, 1 internal knot", "spline, odds scale, 1 internal knot",
+                    "spline, normal scale, 1 internal knot")) {
+      expect_match(text, label, fixed = TRUE)
+    }
+    expect_match(text, "\\[ [0-9.]+ [0-9.]+\\] 0 d")
+  }
+})
+
+test_that("plots of fitted curves record their panels for the app, with the data as steps", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "lognormal"))
+  labels <- vapply(fits, \(cv) cv$curve$label, "")
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 72)
+  on.exit(grDevices::dev.off())
+  panels <- .pex_record_readout(function() plot(fits, max_time = 10))
+  expect_equal(vapply(panels, `[[`, "", "name"), c("Good", "Medium", "Poor"))
+  p <- panels[[3]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), c("Kaplan-Meier", unname(labels)))
+  expect_equal(vapply(p$series, \(s) isTRUE(s$step), TRUE), c(TRUE, FALSE, FALSE))
+  expect_equal(p$format, "percent")
+  expect_equal(c(p$x_text(5), p$x_text(1)), c("At 5 years", "At 1 year"))
+  times <- seq(0, 10, length.out = 201)
+  expect_equal(p$series[[2]]$x, times)
+  expect_equal(p$series[[2]]$y, .pex_fit_survival_values(fits$weibull, 3L, times))
+  poor <- bc[bc$group == "Poor", ]
+  km <- .pex_kaplan_meier(poor$recyrs, poor$censrec)
+  t5 <- times[101]
+  pct <- \(v) .pex_readout_value(v, "percent")
+  km_5 <- km$survival[max(which(km$time <= t5))]
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(p, 5.01)),
+               paste0("Poor, at 5 years: Kaplan-Meier ", pct(km_5),
+                      "; ", labels[["weibull"]], " ",
+                      pct(.pex_fit_survival_values(fits$weibull, 3L, t5)), "; ",
+                      labels[["lognormal"]], " ",
+                      pct(.pex_fit_survival_values(fits$lognormal, 3L, t5))))
+  p <- .pex_record_readout(function() plot(fits, max_time = 10, type = "hazard"))[[1]]
+  expect_equal(p$series[[1]]$name, "Data (events / time at risk)")
+  expect_true(p$series[[1]]$step)
+  expect_equal(p$format, "number")
+  log_log <- .pex_record_readout(function() plot(fits, type = "cloglog"))
+  expect_length(log_log, 1)
+  expect_equal(log_log[[1]]$log, c(x = TRUE, y = TRUE))
+  expect_equal(vapply(log_log[[1]]$series, `[[`, "", "name"), c("Good", "Medium", "Poor"))
+  expect_true(all(vapply(log_log[[1]]$series, \(s) isTRUE(s$step), TRUE)))
+  one <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  p <- .pex_record_readout(function() plot(one, type = "cloglog"))[[1]]
+  expect_equal(p$series[[1]]$name, "Cumulative hazard")
+  expect_equal(p$x_text(2), "At 2 years")
+})

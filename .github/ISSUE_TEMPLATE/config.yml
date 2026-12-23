@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private report (patient data, confidential prices or models)
+    url: https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem
+    about: Issues are public. For anything that cannot be public, write to support@ipen.page.
+  - name: Guide to PEx Easy
+    url: https://aaqibsh.github.io/PExEasy/articles/pexeasy.html
+    about: How to build, check and analyze a model, step by step.

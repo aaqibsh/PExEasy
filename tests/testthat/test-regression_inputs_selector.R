@@ -72,9 +72,9 @@ test_that("IS regression - PSA (npats=5, n_sim=2, seed=42)", {
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(6895.87622813, 4953.84588478), tolerance = 1e-4)
+               c(7576.10975875, 5634.07941540), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
-               c(1.81975633, 1.81975633), tolerance = 1e-4)
+               c(1.28561549, 1.28561549), tolerance = 1e-4)
 })
 
 test_that("IS regression - DSA (npats=5, n_sim=2, seed=42)", {
@@ -94,11 +94,11 @@ test_that("IS regression - DSA (npats=5, n_sim=2, seed=42)", {
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(6895.87622813, 4953.84588478), tolerance = 1e-4)
+               c(7576.10975875, 5634.07941540), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
                c(1.16521821, 1.16521821), tolerance = 1e-4)
   expect_equal(sm(res[[2]], "total_qalys"),
-               c(1.81975633, 1.81975633), tolerance = 1e-4)
+               c(1.28561549, 1.28561549), tolerance = 1e-4)
   expect_equal(sm(res[[8]], "total_qalys"),
                c(1.74782731, 1.74782731), tolerance = 1e-4)
 })

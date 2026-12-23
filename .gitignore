@@ -7,3 +7,5 @@ inst/doc
 /Meta/
 .Rhistory
 /.claude/btw_setup.R
+/tests/testthat/_problems/
+/tests/testthat/testthat-problems.rds

@@ -54,7 +54,7 @@ Be careful with segfault errors when running bash or powershell and executing R 
 
 ### GitHub
 
-- Do not make any interactions with Github or Git, leave those to me.
+- Commit and push to the working branch as and where required (permission given on 2026-12-11). Do not open pull requests, merge, or comment on GitHub unless asked.
 
 ### Writing
 
@@ -92,25 +92,29 @@ Write high quality, efficient code as if the code failing could imply human life
 
 ### Project summary & active features
 
-**WARDEN** (Workflows for Health Technology Assessments in R using Discrete EveNts) v2.0.2 is an R package for discrete event simulation (DES) in health technology assessments (HTA). It supports cost-effectiveness modelling aligned with NICE TSD 15.
+**PExEasy** 1.0.0: standalone package for PEx Easy (D81). It includes WARDEN 2.0.6 (DES for HTA; Javier Sanchez Alvarez, aut/cph) unchanged, except that its compiled code registers as PExEasy (`Rcpp::compileAttributes()` after C++ edits), each patient draws from a stream of its own (`rng_states()`, D103) and has at most 100,000 events in a strategy (D150); credits in `inst/COPYRIGHTS`, `inst/CITATION`, `?PExEasy`, README; `inst/NEWS-WARDEN.md`; reuse audit D82; maintainer "PEx Easy maintainer" <support@ipen.page> (the project's address; `.pex_contact`; never the user's personal email). Launch information (D152, approved): article `about.Rmd`, the Help card `.pex_about_card()`, issue forms, `.github/SECURITY.md`; `.pex_site_url` = DESCRIPTION's URL; the user is named only in the note "made by Claude, from the ideas of Muhammad Aaqib Shamim" (card, page, README; not the footer).
 
-Key features:
-- Standard DES engine with Rcpp-based event queue (priority queue per patient)
-- Resource-constrained DES engine (shared resources/inputs across patients within an arm)
-- Probabilistic sensitivity analysis (PSA), deterministic sensitivity analysis (DSA), and scenario analysis
-- Parallel simulation via `run_sim_parallel()` using `future`/`doFuture`
-- Rcpp implementations of discounting, conditional quantile, and luck adjustment functions
-- Debug mode and continue-on-error functionality
-- `shared_input()` and `resource_discrete()` for constrained simulations
-- `random_stream()` for reproducible random number handling
+**PEx Easy** (`R/pex_*.R`, `inst/pexeasy/`): point-and-click browser app plus R API for Markov cohort models, partitioned survival models (`type = "psm"`, D62), decision trees (`type = "decision_tree"`, D119: `nodes`, `node_values` per strategy; `R/pex_tree_f.R`; app steps 3. Tree, 6. Probabilities, 7. Costs and effects, card Paths; grids `.pex_tree_grids`) and patient-level simulations (`type = "des"`, D86: translated for WARDEN's `run_sim()` in `R/pex_des_f.R`; `warden_*` examples from WARDEN's articles; run on demand (the web builds and saves them; *Run simulation* gives JSON + R script, D146); `cores` via `run_sim_parallel()`, needs `library(PExEasy)`; values that reach WARDEN's compiled code (event times, `luck_adj()`/`qcond_*()` arguments, outcomes) are refused before the run where written, else checked as it runs, values of formulas bound by `evalq(check, list(.value = ...))`; `time` plus a number and events that set no outcome skip checks, D125; likewise `set_random_n`'s number, `random_n()` before a draw, `shared_add()`'s amount and `adj_val()`'s `from`/`to`/`by`/`discount`, rules in `.pex_des_value_rules`, D126; `draw_tte()` by `.pex_draw_tte_dists`, 10.47; lists by `unlist()`, D130; example `exacerbations`, D131). Users: HEOR experts, later non-experts. Decisions: `DECISIONS.md` (`[discuss]` = user's input); plan and status: `notes/progress.md`; article `vignettes/articles/pexeasy.Rmd`. Web version: `tools/build_pexeasy_web.R` builds a Shinylive/webR app from `R/pex_*.R` + `qbeta_mse`/`qgamma_mse`, never the package; the sources name only shiny, bslib, jsonlite and base R (desktop-only future/MASS by name; a test scans; D113); options `pexeasy.web`, `pexeasy.version`; the pkgdown workflow puts it in `docs/app` (D43, D44); `Rscript tools/check_pexeasy_web.R [appdir] [--browsers=]` checks it in Chromium, Firefox or WebKit against R (D117; Node + Playwright).
+- Model: states, strategies, cost categories, parameters (distribution, SE, DSA range; `pex_se_from_ci()`), correlations (D65), calculations, lookup tables, formulas per strategy (complement `C`/`#`); time in state (`cycle_in_state`, D54); PSM `curves` (D62); `initial_shares` (D97); `start_values` (D98); `observed` (D68); `pex_validate()` warnings (D67); `pex_checklist()` (D79)
+- App: undo/redo (`set_model()`; `results_version`/`.pex_same_results()` keep analyses when only results-neutral sections change); the browser's late reports of values the app put in inputs are not edits (`expect_echo()`/`is_echo()`, `pex-sync`, D118); grid edits carry the `version` of the rows pushed, and the server refuses edits of replaced rows; a renamed node is followed in the browser and answered with columns only (`echo`, D119); renames rewrite formulas (`.pex_rename_symbols`, D27); copy a strategy (D61); new-model outline (D64); *Build a model step by step* for tier 2 (`R/pex_app_wizard_f.R`, D124): eight steps of plain questions, Next checks each, step 8 runs the model and says what it implies, Create opens a Markov model whose parameters hold the answers (number boxes: `pex-app.js`'s binding); *6a. Fit survival curves* (`R/pex_app_fit_f.R`, D77; card *A curve from its parameters* makes `pex_survival_curve()`'s curve, D121; a published curve read off its figure, `R/pex_app_digitize_f.R` + `pex-digitize.js`: the image stays in the browser, R keeps axes and points, D128; *Trace a curve*: the browser sends each column's runs of the clicked color, R follows them, `.pex_dg_trace()`); web-only *Guide* (D46); two views (D85, `R/pex_app_guided_f.R`): expert = master, guided notes `.pex_guided()`, options hidden by `.pex_expert()`; the view is a cookie class set by `pex-app.js`, never an input
+- Engine: m_t = m_{t-1} P_t vectorized over runs; trapezoid/start/end correction; utilities annual x cycle length, costs per cycle; invalid probabilities are errors; tunnels for time in state; a tree sums each node's reach probability x values over runs, no time or discounting, and refuses analyses over time (`.pex_assert_not_tree()`)
+- Formulas: sandboxed (AST whitelist, `emptyenv()`, no `$`/`[[`); `tp_*()` = 1 - S(t + h)/S(t), `surv_*()` = S(t) in flexsurv's parametrizations (`?pex_survival`, D55); splines take `gamma`/`knots` as `c()` (D70); `waning_hr()` is WARDEN's, vectorized, its type the one text Markov/PSM formulas take; `surv_from_tp(p)` builds a PSM curve cycle by cycle, only in curves: the engine swaps it for running products (`.pex_split_products()`, D129); `pex_survival_fit()` reads flexsurv/flexsurvcure fits (D74, D110; identity-link cure fractions outside 0 to 1 warn, D122); `pex_survival_curve()` from published parameters (D121); `pex_fit_survival()` fits in base R: 7 distributions, cure, splines (D75, D78, D111, D112); `pex_reconstruct_ipd()` (D76); several ways out: `competing_prob()`, `rescale_competing()` (D142)
+- Analyses: frontier (D51), INMB, horizon (D58), by state (D59), survival (D63), observed (D68), DSA, threshold (D49), two-way (D52), scenarios (D47; PSA of one, D92), PSA (Gaussian copula, D53; sets of samples drawn by rows, `pex_set_samples()`, D127, added from files, `R/pex_app_samples_f.R`; made elsewhere, `pex_psa()`, D137, `R/pex_app_external_f.R`), CEAC, expected loss (D66), EVPI, EVPPI (D50; groups D69; GP D93), EVSI (D106), ENBS (D107, D109), SEs (D108), population (D56), convergence (D57), budget impact (D72, D94, D95), subgroups (D87), calibration (D101)
+- Plots: every app plot has a line under it that reads it at the pointer (Shiny's hover, D123): `.pex_readout_plot()` records the panels the plot functions draw (`.pex_readout_panel()`, `.pex_readout_items()`; no-ops outside it) and `.pex_readout_text()` reads the nearest computed point, or the item nearest the pointer
+- Numbers: QALYs and life years too small for 3 decimals get the decimals that give a column's smallest value two significant digits (`.pex_fmt_small()`, `.pex_fmt_rows()`, D120); text is a number only in decimal notation (`.pex_as_number()`, the grid's `NUMBER`, D133)
+- Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, HTML report (no scripts, CSP; D48), methods (D84), changes (D80); UTF-8 in any locale (D135)
+- Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (7,354 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
+
+WARDEN (included): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`.
 
 ### Tech stack
 
-- **Language**: R (>= 2.10) with Rcpp (C++ extensions compiled via `src/`)
-- **Key imports**: `data.table`, `purrr`, `foreach`, `future`, `doFuture`, `progressr`, `flexsurv`, `MASS`, `zoo`, `tidyr`, `lifecycle`, `magrittr`
-- **Suggests**: `dplyr`, `ggplot2`, `knitr`, `rmarkdown`, `kableExtra`, `testthat (>= 3.0.0)`, `survival`
-- **Tests**: testthat (edition 3), 4 test files covering inputs, queues, resource_discrete, and model runs
-- **C++ source files**: `src/evt_queue.cpp`, `src/condq.cpp`, `src/adj_luck.cpp`, `src/disc_cycle_v.cpp`, `src/disc_instant_v.cpp`, `src/disc_ongoing_v.cpp`, `src/resource_constrained.cpp`, `src/rpoisgamma_rcpp.cpp`
+- **Language**: R (>= 4.1.0) with Rcpp (WARDEN's C++ in `src/`; PEx Easy's `pex_signals.cpp`)
+- **Imports/Suggests**: see DESCRIPTION; PEx Easy needs only Suggests `shiny (>= 1.11.0)`, `bslib (>= 0.6.0)`, `jsonlite`
+- **Front end**: bslib `page_navbar(fillable = FALSE)`, JS grid binding `inst/pexeasy/www/pex-grid.js`, `pex-web.js` (web only), base graphics, palette `.pex_pal`
+- **Docs**: roxygen2 7.3.2 (matches `RoxygenNote`; newer roxygen rewrites every Rd)
+- **Cloud container**: `Rscript` (R 4.3.3) with scratchpad scripts instead of the Windows paths above; cross-check packages in scratch libraries; the locale is C, so also run tests with `LANG=C.UTF-8`; several cores need a scratch install (`R_LIBS`), `test_file(load_package = "installed")`
+- **Tests**: testthat (edition 3)
 
 ### Function Index
 
@@ -118,38 +122,34 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 ### Test files
 
-- `tests/testthat/test-input_f.R` — tests for `R/input_f.R` (add_item, queue functions, event wrappers, etc.)
-- `tests/testthat/test-resource_discrete.R` — tests for `resource_discrete()` and constrained DES
-- `tests/testthat/test-queues.R` — tests for event queue operations (new_event, modify_event, etc.)
-- `tests/testthat/test-model_runs.R` — integration tests for full model runs (run_sim, run_sim_parallel)
-- `tests/testthat/test-regression_ssd.R` — regression tests for SSD vignette (det/DSA/probDSA/PSA); 14 tests; `skip_on_cran()`
-- `tests/testthat/test-regression_ssd_constrained.R` — regression tests for constrained SSD vignette (constrained/unconstrained/unbinding/DSA/probDSA/PSA); 18 tests; `skip_on_cran()`
-- `tests/testthat/test-regression_eBC.R` — regression test for early breast cancer vignette (deterministic); 5 tests; `skip_on_cran()`
-- `tests/testthat/test-regression_inputs_selector.R` — regression tests for inputs_selector vignette (det/PSA/DSA/scenario/split/cov/vec); 27 tests; `skip_on_cran()`
+- WARDEN: `test-input_f.R`, `test-resource_discrete.R`, `test-resource_helpers.R`, `test-queues.R`, `test-utilities.R`, `test-validate.R`, `test-model_runs.R`, `test-regression_{ssd,ssd_constrained,eBC,inputs_selector}.R` (vignettes; `skip_on_cran()`); PEx Easy's tests of WARDEN's code: `test-calculator_f.R` (helpers, compiled `qcond_gompertz()`; D114's problems as skipped tests), `test-RcppExports.R` (compiled conditional quantiles, `luck_adj()`, `qtimecov()`; D115's as skipped tests), `test-results_summary_f.R` (summaries, CEAC, EVPI; D116's as skipped tests), `test-regression_markov.R` (corrected Markov article, D45)
+- PEx Easy: `test-pex_{name}.R` per `R/pex_{name}.R` (expr, model, engine, analysis, io, survival_fit, fit_survival, reconstruct_ipd, plot, report, methods, app_grid, app, app_guided, app_fit, app_wizard, app_samples, app_external, app_digitize, des, subgroups, calibrate, tree), `test-PExEasy-package.R`; helpers in `helper-pex.R`, `helper-pex-calibration.R`
 
-**Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-file-level and test-block-level variables are NOT accessible. All data values must be inlined directly in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
+**Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-level variables are NOT visible. All data values must be inlined in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
 
 ### Code style & naming conventions
 
-- Use base pipe `|>` not `%>%`
-- Use `\() ...` for single-line anonymous functions; `function() {...}` for multi-line
-- File naming: `*_f.R` for function files (e.g., `input_f.R`, `calculator_f.R`)
-- Test files: `test-{name}.R` mirrors `R/{name}.R` (e.g., `test-input_f.R`)
-- Rcpp wrapper functions end with `_cpp` (internal); R-level wrappers drop that suffix
-- Vectorised Rcpp versions of discounting functions end with `_v` (e.g., `disc_cycle_v()`)
-- `_old` suffix = legacy R implementations superseded by Rcpp
-- Sensitivity/PSA iterations use `sens` (integer index) throughout
+- Use base pipe `|>` not `%>%`; `\() ...` for single-line anonymous functions, `function() {...}` otherwise
+- `*_f.R` function files; `test-{name}.R` mirrors `R/{name}.R`
+- Rcpp wrappers end with `_cpp`; vectorised discounting with `_v`; `_old` = legacy R superseded by Rcpp
+- PEx Easy: exported functions start with `pex_` (plus `run_pexeasy()`, `pexeasy_app()`, conversion helpers such as `rescale_prob()`); internal helpers `.pex_`; error messages name the section and row in plain language; an exported function taking a model starts with `model <- .pex_read_model(model, "fn")` (D71)
+- Sensitivity/PSA iterations use `sens` (integer index)
 
 ### Known bugs & next TODOs
 
 - Update parallel engine with **Mori** package
-- Update `"i"` iterator with `pat_i` to make it clearer and less bug-prone
-- No known bugs remaining in resource engine (all identified issues from v2.0.5 review resolved in v2.0.5 patch)
+- Update `"i"` iterator with `pat_i` (clearer)
+- Next (notes/PLAN.md 7.9): PR PExEasy#1 green (11.16); merge, Pages, Issues, R-universe (D153); trial; names (F2), final checks; release; G3 code; a postponed item (user's pick)
+- `example_markov.Rmd` and example `warden_markov` count backward (11.13, 11.15; D45; report A3)
+- WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
+- WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PEx Easy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths
+- WARDEN's results summaries (D116; fix approved): `ceac_des()`, PSA ICERs (means of ratios), unclear errors, `summary_results_sens()`, `evpi_des()`; PEx Easy does not call them
+- Post-v1: referenced definitions behind the "i" buttons
+- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126, planned); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
+- Postponed (D143): notes/PLAN.md 5.4
 
 ### Test scenarios not yet completed
 
-- No dedicated test file for `R/calculator_f.R` (distributional utilities untested via formal tests)
-- No dedicated test file for `R/results_summary_f.R` (CEAC, EVPI, summary functions)
-- No tests for `run_sim_parallel()` PSA mode edge cases
-- No tests for `adj_val()` with `vectorized_f = TRUE`
-- No tests for `qtimecov()` or `luck_adj()` in isolation
+- No tests for `run_sim_parallel()` PSA edge cases
+- PEx Easy server: `shiny::testServer()` covers most flows; DSA/PSA buttons and plots only by Playwright walkthroughs
+- The web version: `tools/check_pexeasy_web.R` (D117) covers the start, three examples (a tree's paths), two DSAs (a tornado read at the pointer, D123), PSA, report, methods, files, a link and its note, the curve card, the digitizer (clicked and traced), samples with their PSA, a PSA from files, a simulation's files, the About card; nothing to undo or save after a model opens (D118); the site's workflow runs it in three engines, also on PRs; no unit tests of the JS files

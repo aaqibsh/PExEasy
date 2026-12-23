@@ -1,0 +1,4965 @@
+# PEx Easy app (shiny) -------------------------------------------------------------------
+
+#' Open the PEx Easy app
+#'
+#' PEx Easy is a point-and-click builder for cost-effectiveness models:
+#' Markov cohort models, partitioned survival models, decision trees and
+#' patient-level simulations (the web version builds simulations, which then
+#' run in R). It runs in the browser:
+#' build the model step by step, see the results update as you edit, run
+#' deterministic and probabilistic sensitivity analyses, and save the model
+#' with its analysis settings as a JSON file to open again later, or export it
+#' as an R script. The page of the probabilistic sensitivity analysis (PSA)
+#' can also show a PSA made elsewhere, in a spreadsheet, in TreeAge or with
+#' another R package, read from files of its samples (see [pex_psa()]).
+#'
+#' `run_pexeasy()` starts the app locally. `pexeasy_app()` returns the app
+#' object, for example to deploy it with `inst/pexeasy/app.R`.
+#'
+#' The app has two views of the same pages, chosen on the first visit and
+#' switched at the top of the page. The expert view shows every option. The
+#' guided view adds notes on what to do at each step and how to read the
+#' results, and hides a few advanced options: correlations between parameters,
+#' the expected loss and value of information analyses, the R script and, in
+#' patient-level simulations, values that accrue over time counted backward.
+#' Both views build the same models and give the same results: a model that
+#' uses a hidden option keeps it, and the Status panel says so.
+#'
+#' @param model A `pex_model` to open; by default a simple starter model.
+#' @param ... Passed to [shiny::runApp()], e.g. `port` or
+#'   `launch.browser`.
+#'
+#' @return `pexeasy_app()` returns a shiny app object; `run_pexeasy()` runs
+#'   the app until it is closed.
+#' @export
+#'
+#' @examples
+#' if (interactive()) {
+#'   run_pexeasy(pex_example("hiv"))
+#' }
+run_pexeasy <- function(model = NULL, ...) {
+  .pex_need("shiny", "run_pexeasy")
+  shiny::runApp(pexeasy_app(model), ...)
+}
+
+#' @rdname run_pexeasy
+#' @export
+pexeasy_app <- function(model = NULL) {
+  for (pkg in c("shiny", "bslib", "jsonlite")) .pex_need(pkg, "pexeasy_app")
+  if (utils::packageVersion("shiny") < "1.11.0") {
+    stop("pexeasy_app() needs shiny 1.11.0 or later. Update it with ",
+         "install.packages(\"shiny\").", call. = FALSE)
+  }
+  if (!is.null(model)) model <- .pex_read_model(model, "pexeasy_app")
+  shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
+  shiny::shinyApp(.pex_ui(), .pex_server(model))
+}
+
+# The GitHub repository that PEx Easy installs from, and the website, both
+# in DESCRIPTION's URL, and the project's address, DESCRIPTION's maintainer's
+# (tests keep them the same; the web version cannot read DESCRIPTION).
+.pex_github_repo <- "aaqibsh/PExEasy"
+.pex_site_url <- "https://aaqibsh.github.io/PExEasy/"
+.pex_contact <- "support@ipen.page"
+# R-universe builds the packages of the repository's owner at this address.
+.pex_universe_url <- paste0("https://", tolower(sub("/.*", "", .pex_github_repo)),
+                            ".r-universe.dev")
+
+# What the web version shows where a simulation's results would be: it
+# builds, checks and saves simulations, which run in R on the user's
+# computer (D146).
+.pex_web_run_note <- paste(
+  "In the web version, a simulation runs in R on your computer: press Run simulation",
+  "(in the Status panel) for the files and the steps.")
+
+# What the web version says with each link it makes, before the link can be
+# copied (D73).
+.pex_share_warning <- paste(
+  "Anyone who has this link can open the model, with all its inputs, including any",
+  "patient data. The link has no password and does not expire, and it stays in browser",
+  "histories and in the emails and chats it is sent in. Share it only with people who",
+  "may see the model.")
+
+# The Help page's card About PEx Easy: what it is, how data is handled, what
+# the results may be used for, where to report problems, and the license
+# notice that GPL 3 asks an interactive program to show. Every link opens in
+# a new tab, the email address's too, so that the app never leaves its page.
+.pex_about_card <- function() {
+  # No space after a link, so that a full stop or comma can follow it.
+  link <- function(href, text) {
+    shiny::tags$a(href = href, target = "_blank", rel = "noopener", text, .noWS = "after")
+  }
+  data <- if (isTRUE(getOption("pexeasy.web"))) {
+    shiny::p("This version runs in your browser: R and the app run inside this page, whose",
+             "files come from GitHub Pages. The models, files and figures you open are read",
+             "here and sent nowhere, and a link keeps its model after the # sign, which",
+             "browsers do not send to the website. GitHub records the IP address of each",
+             "visit, as its documentation says, and the app keeps one cookie, pexeasy_view,",
+             "for your choice of view. Nothing else is kept when you close the page, so save",
+             "your model first.")
+  } else {
+    shiny::p("This version runs in R on this computer, or on the server of whoever hosts",
+             "it: the models, files and figures you open stay there.")
+  }
+  bslib::card(
+    bslib::card_header("About PEx Easy"),
+    shiny::p(paste0("PEx Easy ", .pex_version(), " builds,"), "checks and analyzes decision",
+             "models for health technology assessment: Markov models, partitioned survival",
+             "models, decision trees and patient-level simulations. It was made by Claude,",
+             "from the ideas of Muhammad Aaqib Shamim."),
+    shiny::h6("Your data"),
+    data,
+    shiny::h6("Using the results"),
+    shiny::p("PEx Easy comes with no warranty. Its results are only as good as the model and",
+             "its inputs: have them checked by someone who knows the methods before they",
+             "inform a decision. The",
+             link(paste0(.pex_site_url, "articles/pexeasy_validation.html"),
+                  "validation article"),
+             " shows what has been checked against published models and other R packages."),
+    shiny::h6("Report a problem"),
+    shiny::p("In", link(paste0("https://github.com/", .pex_github_repo, "/issues"),
+                        "GitHub's Issues"),
+             ", which anyone can read: never post patient data, confidential prices or",
+             "confidential models there. For anything private, write to",
+             link(paste0("mailto:", .pex_contact), .pex_contact), "."),
+    shiny::h6("License"),
+    shiny::p("Copyright (C) 2026 the PEx Easy authors. PEx Easy includes WARDEN 2.0.6,",
+             "copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and",
+             "Valerie Aponte Ribero. PEx Easy is free software: you can share it and change it",
+             "under the terms of the",
+             link("https://www.gnu.org/licenses/gpl-3.0.html",
+                  "GNU General Public License, version 3 or later"),
+             ". It comes with no warranty, to the extent permitted by law."))
+}
+
+# The web version's dialog for running a simulation in R on the user's
+# computer (D146): the model file opened in PEx Easy, for every result and
+# analysis, or the R script run by WARDEN from CRAN, for the base case.
+# `stub` is the name of both files without its extension.
+.pex_run_elsewhere_dialog <- function(stub) {
+  code <- \(...) shiny::tags$pre(paste(c(...), collapse = "\n"))
+  shiny::modalDialog(
+    title = "Run this simulation on your computer", size = "l", easyClose = TRUE,
+    shiny::p("The web version builds, checks and saves simulations, but does not run them",
+             "yet. Run this one in R on your computer, in one of two ways."),
+    shiny::h5("In PEx Easy, with every result and analysis"),
+    shiny::p("Download the model file, then run these lines in R. The first two install",
+             "PEx Easy once, a ready-made copy from R-universe, with the packages its app",
+             "needs. Where R-universe has no ready-made copy (an older version of R, or",
+             "Linux), R builds PEx Easy, which needs Rtools on Windows or the Xcode command",
+             "line tools on a Mac."),
+    shiny::downloadButton("dl_json_run", "Download the model file (.json)", class = "mb-2"),
+    code("install.packages(c(\"PExEasy\", \"shiny\", \"bslib\", \"jsonlite\"), repos = c(",
+         paste0("  \"", .pex_universe_url, "\", \"https://cloud.r-project.org\"))"),
+         "library(PExEasy)",
+         paste0("run_pexeasy(pex_read_json(\"", stub, ".json\"))")),
+    shiny::p(class = "small text-muted",
+             paste0("PEx Easy also installs from GitHub, built on your computer, with ",
+                    "the package remotes: remotes::install_github(\"", .pex_github_repo,
+                    "\").")),
+    shiny::h5("The base case only, with WARDEN"),
+    shiny::p("Download the R script, which needs only the WARDEN package, then run these",
+             "lines in R. The script prints each strategy's mean discounted costs, QALYs",
+             "and life years per patient. WARDEN from CRAN draws other random numbers than",
+             "PEx Easy's copy of it, so its results differ from PEx Easy's; with PEx Easy",
+             "installed, library(PExEasy) in place of the script's library(WARDEN) gives",
+             "PEx Easy's results. WARDEN from CRAN also refuses large seeds (above 6,135",
+             "for 1,000 patients); the script's first lines say so when it would."),
+    shiny::downloadButton("dl_r_run", "Download the R script (.R)", class = "mb-2"),
+    code("install.packages(\"WARDEN\")", paste0("source(\"", stub, ".R\")")),
+    shiny::p(class = "small text-muted",
+             "R reads the files from its working directory, which getwd() shows: move them",
+             "there, or give their full path in the lines. If your browser renamed a file,",
+             "use its new name."),
+    footer = shiny::modalButton("Close"))
+}
+
+# Starter model -------------------------------------------------------------------------
+
+.pex_new_model <- function() {
+  pex_model(
+    name = "New model",
+    description = paste(
+      "A simple starting point: people are Healthy, can become Sick and can",
+      "die. A preventive treatment lowers the risk of becoming Sick. Replace",
+      "the states, strategies and values with those of your own question."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 60, wtp = 20000,
+                            currency = "GBP", comparator = "Current care"),
+    states = data.frame(
+      name = c("Healthy", "Sick", "Dead"),
+      description = c("Free of the disease", "Living with the disease", "Death"),
+      initial = c(1, 0, 0), dead = c(FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = c("Current care", "New treatment"),
+      description = c("What is done today", "Preventive treatment for healthy people")),
+    parameters = data.frame(
+      name = c("age_start", "mort_a", "mort_b", "hr_sick_death", "p_sick",
+               "hr_treatment", "c_healthy", "c_sick", "c_treatment", "u_healthy",
+               "u_sick"),
+      description = c(
+        "Age at the start (years)",
+        "Background mortality: Gompertz scale (illustrative)",
+        "Background mortality: Gompertz shape (illustrative)",
+        "Hazard ratio of death when Sick versus Healthy",
+        "Annual probability of becoming Sick",
+        "Hazard ratio of becoming Sick with the new treatment",
+        "Annual health care cost when Healthy",
+        "Annual health care cost when Sick",
+        "Annual cost of the new treatment",
+        "Utility when Healthy", "Utility when Sick"),
+      value = c(50, 0.00003, 0.095, 3, 0.05, 0.7, 300, 4000, 1200, 0.85, 0.6),
+      dist = c("fixed", "fixed", "fixed", "lognormal", "beta", "lognormal",
+               "gamma", "gamma", "fixed", "beta", "beta"),
+      se = c(NA, NA, NA, 0.15, 0.01, 0.1, 60, 800, NA, 0.03, 0.05)),
+    calculations = data.frame(
+      name = c("age", "mort_rate", "p_death", "p_death_sick", "p_sick_treated"),
+      description = c("Age at the start of the cycle", "Background death rate at this age",
+                      "Annual probability of death when Healthy",
+                      "Annual probability of death when Sick",
+                      "Annual probability of becoming Sick with the new treatment"),
+      expression = c("age_start + time", "mort_a * exp(mort_b * age)",
+                     "rate_to_prob(mort_rate)",
+                     "rate_to_prob(mort_rate * hr_sick_death)",
+                     "apply_hr(p_sick, hr_treatment)")),
+    transitions = data.frame(
+      strategy = c(NA, "Current care", "New treatment", NA, NA, NA, NA),
+      from = c("Healthy", "Healthy", "Healthy", "Healthy", "Sick", "Sick", "Dead"),
+      to = c("Healthy", "Sick", "Sick", "Dead", "Sick", "Dead", "Dead"),
+      expression = c("C", "p_sick", "p_sick_treated", "p_death", "C", "p_death_sick",
+                     "1")),
+    state_values = data.frame(
+      strategy = c(NA, NA, "Current care", "New treatment", NA),
+      state = c("Healthy", "Sick", "Healthy", "Healthy", "Sick"),
+      value = c("utility", "utility", "cost", "cost", "cost"),
+      expression = c("u_healthy", "u_sick", "c_healthy", "c_healthy + c_treatment",
+                     "c_sick"))
+  )
+}
+
+# New model from the answers of the Start a new model dialog (D64) ---------------------
+
+# The names in a text box, one per line.
+.pex_lines <- function(text) {
+  if (is.null(text)) return(character(0))
+  x <- trimws(strsplit(text, "\n", fixed = TRUE)[[1L]])
+  x[nzchar(x)]
+}
+
+# A model with these states, strategies and time settings and nothing else:
+# everyone starts in the first state, the last state is death and, in a
+# Markov model, people stay in their state until transitions are entered.
+# Stops with a message for the dialog when an answer cannot be used.
+.pex_skeleton_model <- function(name, type, states, strategies, cycle_length,
+                                cycle_unit, horizon) {
+  repeated <- .pex_stop_repeated
+  if (length(states) < 2L) {
+    stop("Enter at least two health states, one per line; the last one is death.",
+         call. = FALSE)
+  }
+  repeated(states, "health state")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  repeated(strategies, "strategy")
+  positive <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0
+  if (!positive(cycle_length)) stop("The cycle length must be a number above 0.", call. = FALSE)
+  if (!positive(horizon)) {
+    stop("The time horizon must be a number of years above 0.", call. = FALSE)
+  }
+  cl <- cycle_length / .pex_unit_per_year[[cycle_unit]]
+  n <- round(horizon / cl)
+  if (n < 1) stop("The time horizon must be at least one cycle long.", call. = FALSE)
+  if (n > .pex_max_cycles) {
+    stop("With these answers the model would have ", format(n, big.mark = ","),
+         " cycles; the most is ", format(.pex_max_cycles, big.mark = ","),
+         ". Use longer cycles or a shorter time horizon.", call. = FALSE)
+  }
+  n_alive <- length(states) - 1L
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New model", type = type,
+    description = paste0(
+      "Next: the parameters (5), ",
+      if (type == "psm") "the survival curves (6)" else "the transition probabilities (6)",
+      " and the costs and utilities (7) of each strategy. 8. Check lists what is missing."),
+    settings = pex_settings(cycle_length = cl, n_cycles = n, cycle_unit = cycle_unit,
+                            comparator = strategies[1L]),
+    states = data.frame(name = states, initial = c(1, rep(0, n_alive)),
+                        dead = c(rep(FALSE, n_alive), TRUE)),
+    strategies = strategies,
+    transitions = if (type == "markov") {
+      data.frame(from = states, to = states, expression = c(rep("C", n_alive), "1"))
+    })
+}
+
+# Stops when a name of the dialog is used more than once.
+.pex_stop_repeated <- function(x, what) {
+  d <- x[duplicated(x)]
+  if (length(d) > 0L) {
+    stop("Each ", what, " needs its own name: ", .pex_q(d[1L]), " is used more than once.",
+         call. = FALSE)
+  }
+}
+
+# A decision tree with these nodes and strategies (D119): the first node is
+# where everyone starts and the others are its branches. The last branch has
+# the probability C in every strategy, and the checks point out the others,
+# which have none yet. Stops with a message for the dialog when an answer
+# cannot be used.
+.pex_skeleton_tree <- function(name, nodes, strategies) {
+  if (length(nodes) < 2L) {
+    stop("Enter at least two nodes, one per line: the first is where everyone starts and the ",
+         "others are its branches.", call. = FALSE)
+  }
+  .pex_stop_repeated(nodes, "node")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  .pex_stop_repeated(strategies, "strategy")
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New tree", type = "decision_tree",
+    description = paste0(
+      "Next: the rest of the tree (3. Tree), the parameters (5), the probabilities of the ",
+      "branches (6) and the costs and effects (7) of each strategy. 8. Check lists what is ",
+      "missing."),
+    settings = pex_settings(comparator = strategies[1L]),
+    strategies = strategies,
+    nodes = data.frame(name = nodes, parent = c("", rep(nodes[1L], length(nodes) - 1L))),
+    node_values = data.frame(node = nodes[length(nodes)], value = "probability",
+                             expression = "C"))
+}
+
+# A simulation with these events, strategies and patients, and the outline
+# of its reactions (D86): each patient starts with the first event at time 0
+# and the last one, death, at a time to enter, and their simulation ends at
+# death; a utility and a cost, to give formulas, are its outcomes. Stops with
+# a message for the dialog when an answer cannot be used.
+.pex_skeleton_des <- function(name, events, strategies, patients) {
+  if (length(events) < 2L) {
+    stop("Enter at least two events, one per line: the first happens at the start and the ",
+         "last one is death.", call. = FALSE)
+  }
+  # The outline's items are named utility and cost.
+  suffix <- vapply(events, \(e) any(endsWith(e, .pex_warden_suffixes)), logical(1))
+  bad <- events[!grepl("^[A-Za-z][A-Za-z0-9_.]*$", events) | suffix |
+                  nchar(events) > .pex_max_name_chars |
+                  events %in% c(.pex_des_reserved(), "utility", "cost")]
+  if (length(bad) > 0L) {
+    stop("The event ", .pex_q(bad[1L]), " needs another name: formulas use event names, so ",
+         "they start with a letter, have at most ", .pex_max_name_chars, " letters, numbers, ",
+         "'_' or '.', and are not names that PEx Easy or WARDEN use (nor utility or cost, ",
+         "the names of the new simulation's items).", call. = FALSE)
+  }
+  .pex_stop_repeated(events, "event")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  .pex_stop_repeated(strategies, "strategy")
+  if (!(is.numeric(patients) && length(patients) == 1L && is.finite(patients) &&
+        patients == round(patients) && patients >= 1 && patients <= .pex_des_max_patients)) {
+    stop("The number of patients must be a whole number from 1 to ",
+         format(.pex_des_max_patients, big.mark = ",", scientific = FALSE), ".", call. = FALSE)
+  }
+  first <- events[1L]
+  death <- events[length(events)]
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New simulation", type = "des",
+    description = paste0(
+      "Next: the parameters (5), the items (6), such as the time to death, and the reactions ",
+      "(7): the time of death at the start and what changes at each event. 8. Check lists ",
+      "what is missing."),
+    settings = pex_settings(patients = patients, comparator = strategies[1L]),
+    strategies = strategies,
+    events = events,
+    items = data.frame(name = c("utility", "cost"),
+                       description = c("Utility of the patient's current state",
+                                       "Annual cost of the patient's current state"),
+                       level = "patient_strategy", expression = ""),
+    reactions = data.frame(event = c("", "", death), action = c("schedule", "schedule", "end"),
+                           target = c(first, death, ""), expression = c("0", "", "")),
+    outcomes = data.frame(variable = c("utility", "cost"), kind = c("qaly", "cost"),
+                          accrual = "ongoing"))
+}
+
+# A pasted covariance or correlation matrix (D65) -------------------------------------
+
+# The matrix in pasted text, with the parameter names in its first row and
+# first column. Cells are separated by tabs (as copied from a spreadsheet), or
+# else by semicolons, commas or spaces (as R prints a matrix); a label or an
+# empty cell in the top-left corner is ignored, as are quotes around cells and
+# empty cells at the end of a row. The rows are put in the order of the
+# columns.
+.pex_parse_matrix <- function(text) {
+  lines <- strsplit(gsub("\r", "", paste(text, collapse = "\n"), fixed = TRUE), "\n",
+                    fixed = TRUE)[[1L]]
+  lines <- lines[grepl("[^[:space:]]", lines)]
+  if (length(lines) < 2L) {
+    stop("Paste the matrix with the parameter names in its first row and first column.",
+         call. = FALSE)
+  }
+  sep <- if (any(grepl("\t", lines, fixed = TRUE))) {
+    "\t"
+  } else if (any(grepl(";", lines, fixed = TRUE))) {
+    ";"
+  } else if (any(grepl(",", lines, fixed = TRUE))) {
+    ","
+  } else {
+    lines <- trimws(lines)
+    "[[:space:]]+"
+  }
+  cells <- lapply(strsplit(lines, sep), function(x) {
+    x <- gsub("^[[:space:]\"']+|[[:space:]\"']+$", "", x)
+    x[seq_len(max(0L, which(nzchar(x))))]
+  })
+  header <- cells[[1L]]
+  rows <- cells[-1L]
+  n <- length(rows)
+  if (!nzchar(header[1L]) || length(header) == n + 1L) header <- header[-1L]
+  if (length(header) != n) {
+    stop("The first row names ", length(header), " column", if (length(header) != 1L) "s",
+         " but there ", if (n == 1L) "is 1 row" else paste("are", n, "rows"), " below it: a ",
+         "covariance or correlation matrix has a row for each column.", call. = FALSE)
+  }
+  row_names <- vapply(rows, function(x) x[1L], "")
+  values <- vapply(seq_len(n), function(i) {
+    v <- rows[[i]][-1L]
+    if (length(v) != n) {
+      stop("The row of ", .pex_q(row_names[i]), " has ", length(v), " number",
+           if (length(v) != 1L) "s", ", but there ", if (n == 1L) "is 1 row" else
+             paste("are", n, "rows"), ": a square matrix has as many numbers in each row as ",
+           "there are rows.", call. = FALSE)
+    }
+    x <- .pex_as_number(v)
+    bad <- match(TRUE, !is.finite(x))
+    if (!is.na(bad)) {
+      stop(if (nzchar(v[bad])) {
+        paste0(.pex_q(v[bad]), " in the row of ", .pex_q(row_names[i]), " is not a number")
+      } else {
+        paste0("The row of ", .pex_q(row_names[i]), " has an empty cell")
+      }, ". Give every cell of the matrix as a number, with a decimal point and no ",
+      "thousands separators.", call. = FALSE)
+    }
+    x
+  }, numeric(n))
+  if (anyDuplicated(header) || anyDuplicated(row_names) || !setequal(header, row_names)) {
+    stop("The rows and the columns must name the same parameters, each once.",
+         call. = FALSE)
+  }
+  # vapply() gives each row's numbers as a column (or one number if n is 1).
+  x <- t(values)[match(header, row_names), , drop = FALSE]
+  dimnames(x) <- list(header, header)
+  x
+}
+
+# A pasted table of subgroups (D87) ----------------------------------------------------
+
+# The cells of one line of a pasted table, separated by `sep`. A cell that
+# starts with a double quote is quoted, as in a CSV file: it ends at the next
+# single double quote and may hold the separator, and two double quotes in it
+# stand for one. Quotes inside other cells are kept, as in has_event("death").
+.pex_table_cells <- function(line, sep) {
+  if (!grepl("\"", line, fixed = TRUE)) {
+    # A sentinel keeps an empty last cell.
+    return(trimws(utils::head(strsplit(paste0(line, sep, "."), sep, fixed = TRUE)[[1L]], -1L)))
+  }
+  chars <- strsplit(line, "", fixed = TRUE)[[1L]]
+  cells <- character(0)
+  cell <- ""
+  quoted <- FALSE
+  i <- 1L
+  while (i <= length(chars)) {
+    ch <- chars[i]
+    if (quoted) {
+      if (ch != "\"") {
+        cell <- paste0(cell, ch)
+      } else if (i < length(chars) && chars[i + 1L] == "\"") {
+        cell <- paste0(cell, ch)
+        i <- i + 1L
+      } else {
+        quoted <- FALSE
+      }
+    } else if (ch == sep) {
+      cells <- c(cells, trimws(cell))
+      cell <- ""
+    } else if (ch == "\"" && !nzchar(trimws(cell))) {
+      quoted <- TRUE
+      cell <- ""
+    } else {
+      cell <- paste0(cell, ch)
+    }
+    i <- i + 1L
+  }
+  c(cells, trimws(cell))
+}
+
+# A table of subgroups in pasted text: a header row and a row per subgroup,
+# its cells separated by tabs (as copied from a spreadsheet) when a line has a
+# tab, else by semicolons when one has a semicolon, else by commas (outside
+# quoted cells, which may hold them). A column
+# named after one of the model's `inputs` holds its values; otherwise columns
+# named name or subgroup, weight or share, and description (in any letter
+# case) give the subgroups' names, weights and descriptions, a blank first
+# header cell (as write.csv() writes for row names) marks the names, and every
+# other column is an input. The arguments of pex_set_subgroups(), which
+# checks the names and values.
+.pex_read_subgroups <- function(text, inputs = character(0)) {
+  lines <- strsplit(gsub("\r", "", paste(text, collapse = "\n"), fixed = TRUE), "\n",
+                    fixed = TRUE)[[1L]]
+  line_no <- which(grepl("[^[:space:]]", lines))
+  if (length(line_no) < 2L) {
+    stop("Paste a table with a header row and a row per subgroup.", call. = FALSE)
+  }
+  lines <- lines[line_no]
+  bare <- gsub("\"[^\"]*\"", "", lines)
+  sep <- if (any(grepl("\t", bare, fixed = TRUE))) {
+    "\t"
+  } else if (any(grepl(";", bare, fixed = TRUE))) {
+    ";"
+  } else {
+    ","
+  }
+  cells <- lapply(lines, .pex_table_cells, sep = sep)
+  header <- cells[[1L]]
+  n_cells <- lengths(cells)
+  bad <- match(TRUE, n_cells != length(header))
+  if (!is.na(bad)) {
+    stop("Line ", line_no[bad], " has ", n_cells[bad], " value", if (n_cells[bad] != 1L) "s",
+         ", but the header row has ", length(header), ".", call. = FALSE)
+  }
+  roles <- c(name = "names", subgroup = "names", weight = "weights", share = "weights",
+             description = "descriptions")
+  role <- unname(roles[tolower(header)])
+  role[is.na(role) | header %in% inputs] <- "input"
+  if (!nzchar(header[1L])) role[1L] <- "names"
+  for (r in c("names", "weights", "descriptions")) {
+    if (sum(role == r) > 1L) {
+      named <- header[role == r]
+      stop("Two columns give the subgroups' ", r, " (",
+           paste(ifelse(nzchar(named), named, "the first column"), collapse = " and "),
+           "): keep one.", call. = FALSE)
+    }
+  }
+  blank <- match(TRUE, role == "input" & !nzchar(header))
+  if (!is.na(blank)) {
+    stop("Column ", blank, " has no name in the header row: name it after the parameter or ",
+         "calculation it changes.", call. = FALSE)
+  }
+  if (!any(role == "input")) {
+    stop("The table has no column of inputs: add a column named after each parameter or ",
+         "calculation the subgroups change.", call. = FALSE)
+  }
+  values <- matrix(unlist(cells[-1L]), ncol = length(header), byrow = TRUE)
+  column <- function(r) if (any(role == r)) values[, role == r]
+  unnamed <- match("", column("names"))
+  if (!is.na(unnamed)) {
+    stop("Line ", line_no[unnamed + 1L], ": give the subgroup a name.", call. = FALSE)
+  }
+  weights <- column("weights")
+  if (!is.null(weights)) {
+    w <- .pex_number(weights)
+    bad <- match(TRUE, nzchar(weights) & is.na(w))
+    if (!is.na(bad)) {
+      stop("Line ", line_no[bad + 1L], ": the weight ", .pex_q(weights[bad]), " is not a ",
+           "number. Give weights as numbers with a decimal point, such as 25 or 0.25.",
+           call. = FALSE)
+    }
+    weights <- w
+  }
+  data <- as.data.frame(values[, role == "input", drop = FALSE], stringsAsFactors = FALSE)
+  names(data) <- header[role == "input"]
+  list(data = data, names = column("names"), weights = weights,
+       descriptions = column("descriptions"))
+}
+
+# Standard error from a confidence interval (D60) ---------------------------------------
+
+# The standard error a confidence interval gives the distribution of the
+# parameter `par` (a row of the parameters table), NA when the distribution
+# cannot take it, with a sentence that gives the interval the distribution
+# then has, or why there is none.
+.pex_ci_note <- function(par, lower, upper, level) {
+  d <- par$dist
+  none <- function(...) list(se = NA_real_, text = paste0(...))
+  if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
+    return(none("Give ", par$name, " a normal, beta, gamma or lognormal distribution in ",
+                "the table first",
+                if (d %in% c("uniform", "triangular")) {
+                  ": a uniform or triangular one uses the minimum and maximum instead"
+                }, "."))
+  }
+  if (!(lower < upper)) return(none("The lower limit must be below the upper limit."))
+  if (!(level > 0 && level < 1)) {
+    return(none("The confidence level must be between 0 and 100%."))
+  }
+  se <- tryCatch(pex_se_from_ci(lower, upper, d, level),
+                 error = function(e) sub("^pex_se_from_ci\\(\\): ", "", conditionMessage(e)))
+  if (is.character(se)) return(none(toupper(substr(se, 1, 1)), substring(se, 2)))
+  v <- par$value
+  pct <- paste0(.pex_num_label(100 * level, 3), "%")
+  text <- paste0("Standard error", if (d == "lognormal") " on the log scale", ": ",
+                 .pex_num_label(se, 4), ".")
+  valid <- switch(d, normal = is.finite(v), beta = is.finite(v) && v > 0 && v < 1,
+                  is.finite(v) && v > 0)
+  too_large <- valid && d == "beta" && se^2 >= v * (1 - v)
+  if (!valid) {
+    text <- paste0(text, " A ", d, " distribution cannot have the value of ", par$name, ".")
+  } else if (too_large) {
+    text <- paste0(text, " It is too large for a beta distribution with mean ",
+                   .pex_num_label(v, 4), " (it must be below ",
+                   .pex_num_label(sqrt(v * (1 - v)), 4), ").")
+  } else {
+    q <- .pex_quantile(list(value = v, dist = d, se = se), c(1 - level, 1 + level) / 2)
+    text <- paste0(text, " With it, the ", d, " distribution with ",
+                   if (d == "lognormal") "median " else "mean ", .pex_num_label(v, 4),
+                   " has a ", pct, " interval of ", .pex_num_label(q[1L], 3), " to ",
+                   .pex_num_label(q[2L], 3), ".")
+  }
+  if (is.finite(v) && (v < lower || v > upper)) {
+    text <- paste0(text, " The value of ", par$name, ", ", .pex_num_label(v, 4),
+                   ", is outside the interval: check that both are for the same quantity.")
+  }
+  list(se = if (too_large) NA_real_ else se, text = text)
+}
+
+# Help content ------------------------------------------------------------------------
+
+.pex_glossary <- c(
+  "Markov cohort model" = paste(
+    "A model that follows a group of identical people (the cohort) as they",
+    "move between health states over time, one cycle at a time."),
+  "Health state" = paste(
+    "A condition people can be in, such as Healthy, Sick or Dead. Everyone",
+    "is in exactly one state in each cycle."),
+  "Cycle" = paste(
+    "The time step of the model, for example one year. Transitions happen",
+    "once per cycle."),
+  "Time horizon" = paste(
+    "How long the model follows the cohort. For most decisions it should be",
+    "long enough to capture all differences in costs and effects (often a",
+    "lifetime)."),
+  "Strategy" = paste(
+    "An option being compared, such as current care or a new treatment.",
+    "Each strategy can have its own transitions, costs and utilities."),
+  "Transition probability" = paste(
+    "The probability of moving from one state to another during one cycle.",
+    "The probabilities out of each state must add up to 1."),
+  "Partitioned survival model" = paste(
+    "A cohort model in which survival curves, not transitions, give the share",
+    "of people in each state: usually progression-free survival (alive",
+    "without progression) and overall survival (alive). The share",
+    "progressed is the difference between the two curves."),
+  "Decision tree" = paste(
+    "A model of one episode, such as a migraine attack: from the first node,",
+    "where everyone starts, each person takes one branch at each chance node",
+    "until an end node. A path's probability is the product of the",
+    "probabilities of its branches, and a strategy's costs and effects are",
+    "the values of the nodes weighted by the probabilities of reaching them.",
+    "A tree has no time, so nothing is discounted."),
+  "Time in a state (tunnel states)" = paste(
+    "Some risks, costs or utilities depend on how long people have been in a",
+    "state, such as a risk of relapse that falls with the time since",
+    "remission. Writing cycle_in_state or time_in_state in a formula of the",
+    "state makes the model track that time, as copies of the state for each",
+    "cycle spent in it (tunnel states)."),
+  "Survival curve" = paste(
+    "The share of people who have not had an event, such as death or",
+    "progression, by each time, often a parametric curve (Weibull, Gompertz,",
+    "...) or a spline curve fitted to trial data. The tp_ functions turn a",
+    "curve S into the probability of the event in each cycle, 1 - S(time +",
+    "cycle_length) / S(time), with the parameters as flexsurv reports them;",
+    "the surv_ functions give S itself, for the curves of a partitioned",
+    "survival model. Step 6a fits such curves and adds them to the model."),
+  "Fitting a survival curve (AIC)" = paste(
+    "Step 6a fits curves to patient data by maximum likelihood and lists them",
+    "by AIC, a measure of how well each fits the data with a penalty for each",
+    "parameter: the lower, the better. AIC says nothing about the curve",
+    "beyond the follow-up, where curves that fit equally well can part, so",
+    "choose a curve also by its plot and by whether its extrapolation is",
+    "plausible. The hazard plot shows each curve's hazard, the risk of the",
+    "event at each time among those still at risk, over the data's: its shape",
+    "carries on beyond the data. On the log cumulative hazard plot, parallel",
+    "lines suggest that the groups can share one curve's shape."),
+  "Patient data rebuilt from a published curve" = paste(
+    "Most trials publish survival only as a Kaplan-Meier curve. Step 6a",
+    "rebuilds the patient data behind one (Guyot et al. 2012) from the points",
+    "read off the curve with a digitizer, the numbers at risk printed under",
+    "it and, if published, the total number of events, and fits curves to",
+    "them as to a trial's own data."),
+  "Spline curve (Royston-Parmar)" = paste(
+    "A flexible survival curve whose log cumulative hazard (or log odds, or",
+    "probit) is a smooth curve of log time that can bend at a few knots,",
+    "fitted with flexsurv's flexsurvspline(). Enter its coefficients and its",
+    "knots as flexsurv reports them, each as c(...): for example",
+    "surv_spline(time, c(gamma0, gamma1, gamma2), c(-6.68, -0.24, 2.28)). For",
+    "the PSA, the coefficients need the covariance matrix of the fit: Paste",
+    "a matrix, under Correlations between parameters in step 5."),
+  "Cure fraction (mixture cure model)" = paste(
+    "The share of people who never have the event, as in a mixture cure",
+    "model: the curve is cure + (1 - cure) * S(time), where S is the curve of",
+    "those not cured, for example cure + (1 - cure) * surv_weibull(time,",
+    "shape, scale)."),
+  "Complement (C)" = paste(
+    "Writing C in a transition means \"everyone who does not move",
+    "elsewhere\": 1 minus the other probabilities in the row. In a decision",
+    "tree, C in a branch is 1 minus the other branches of its node."),
+  "Rate and probability" = paste(
+    "A rate is an instantaneous risk (events per person-time); a",
+    "probability is the chance of an event within a period. Convert rates",
+    "with rate_to_prob(rate, time)."),
+  "Utility" = paste(
+    "A quality-of-life weight between 0 (death) and 1 (full health), used",
+    "to turn time into quality-adjusted life years."),
+  "QALY" = paste(
+    "Quality-adjusted life year: one year in full health. Years in a state",
+    "with utility 0.5 count as half a QALY each."),
+  "Discounting" = paste(
+    "Future costs and effects are valued less than present ones. A 3.5%",
+    "annual rate means a cost next year counts as 1/1.035 of today's."),
+  "Within-cycle correction" = paste(
+    "Transitions happen at any time within a cycle, not all at its start or",
+    "end. The trapezoidal (half-cycle) correction counts the average of the",
+    "cohort at the start and end of each cycle."),
+  "ICER" = paste(
+    "Incremental cost-effectiveness ratio: the extra cost per extra QALY of",
+    "one strategy compared with another."),
+  "Net monetary benefit (NMB)" = paste(
+    "QALYs valued at the willingness-to-pay threshold minus costs. A",
+    "positive incremental NMB means a strategy is cost-effective at that",
+    "threshold."),
+  "Dominated" = paste(
+    "A strategy is dominated when another costs less (or the same) and is",
+    "more effective. It is extendedly dominated when a mix of two other",
+    "strategies would do better."),
+  "Willingness-to-pay threshold" = paste(
+    "The most a decision maker is willing to pay for one QALY, such as",
+    "GBP 20,000 to 30,000 in England."),
+  "DSA" = paste(
+    "Deterministic (one-way) sensitivity analysis: change one parameter at a",
+    "time to its low and high values and see how the result moves (tornado",
+    "diagram)."),
+  "Threshold analysis" = paste(
+    "Finds the value of one parameter at which the decision changes: where a",
+    "strategy's incremental net monetary benefit is 0, so it stops (or starts)",
+    "being cost-effective, such as the highest price worth paying."),
+  "Scenario analysis" = paste(
+    "Runs the model again with some inputs changed together, such as a",
+    "shorter time horizon or other discount rates, to show how much the",
+    "results depend on those choices."),
+  "PSA" = paste(
+    "Probabilistic sensitivity analysis: draw all uncertain parameters from",
+    "their distributions many times to see the uncertainty in the results."),
+  "Correlated parameters" = paste(
+    "Parameters whose uncertainty is linked, such as the coefficients of one",
+    "regression. The PSA draws them together, with the correlations given in",
+    "Build > 5. Parameters, instead of independently."),
+  "Set of samples" = paste(
+    "Samples of several parameters from one analysis, such as the posterior",
+    "samples of a network meta-analysis, with a row per sample. In each sample",
+    "of the PSA, the parameters of a set take the values of one of its samples",
+    "together, which keeps their correlations. Build > 5. Parameters adds a set",
+    "from a file (expert view)."),
+  "Standard error from a confidence interval" = paste(
+    "Published values usually come with a 95% confidence interval. The",
+    "standard error is about the interval's width divided by 3.92 (2 x 1.96);",
+    "for a lognormal parameter, such as a hazard ratio, it is the width of",
+    "the interval of the logarithms. Build > 5. Parameters computes it."),
+  "CEAC" = paste(
+    "Cost-effectiveness acceptability curve: the probability that each",
+    "strategy is the most cost-effective, for a range of thresholds."),
+  "EVPI" = paste(
+    "Expected value of perfect information: how much it would be worth, per",
+    "person, to remove all parameter uncertainty. An upper limit on the value",
+    "of further research."),
+  "EVPPI" = paste(
+    "Expected value of partial perfect information: how much it would be",
+    "worth, per person, to remove the uncertainty in one parameter. It shows",
+    "which parameters most deserve further research."),
+  "Monte Carlo error" = paste(
+    "The imprecision of PSA results that comes from using a limited number of",
+    "random samples. It shrinks as samples are added (halving it takes four",
+    "times as many); the Convergence card of the PSA shows it."),
+  "Population value of information" = paste(
+    "The EVPI or EVPPI per person times the number of people the decision",
+    "affects: those treated each year, over the years the decision applies,",
+    "with later years discounted. Research is worth doing only if it costs",
+    "less than this.")
+)
+
+# The terms of patient-level simulations (D86), in both versions (D146).
+.pex_des_glossary <- c(
+  "Patient-level simulation" = paste(
+    "A model that follows simulated patients one at a time, each with values of",
+    "their own drawn at random, such as an age or a time to death. Events happen",
+    "to each patient in continuous time, at the times the model draws (a discrete",
+    "event simulation). The results are means over the patients."),
+  "Event" = paste(
+    "Something that happens to a patient at a point in time, such as a",
+    "progression or death. It happens when a reaction has scheduled it; its own",
+    "reactions then change the patient's items and the times of their next",
+    "events."),
+  "Item" = paste(
+    "A value a simulation keeps, from a formula: the same for every patient of a",
+    "run, each patient's own, or each patient's own in each strategy, such as",
+    "their current utility."),
+  "Reaction" = paste(
+    "What happens at the start of a patient's simulation or at an event: an item",
+    "is set, an event is scheduled, moved or removed, a unit of a resource is",
+    "given back, or the patient's simulation ends."),
+  "Resource" = paste(
+    "Something the patients of a strategy share, such as beds: a patient takes a",
+    "unit and gives it back later, and joins a queue when none is free; or a",
+    "value they share, such as a count of patients. The patients share them in a",
+    "constrained simulation, which processes the events of all the patients of a",
+    "strategy in time order.")
+)
+
+# What the formulas of a simulation's items and reactions can use (D86).
+.pex_des_formula_help <- function() {
+  rows <- list(
+    c("Names", "Parameters, calculations and items (an item's formula, the items above it)",
+      "util.sick * 0.9"),
+    c("strategy", "The strategy, as text in quotes", "if (strategy == \"int\") hr_int else 1"),
+    c("time", "Years since the start, at the event", "age_start + time"),
+    c("previous_time", "The time of the patient's previous event", "c_year * (time - previous_time)"),
+    c("patient, patients", "The patient's number, and the number of patients", "patient"),
+    c("run", "The run: 1 in the base case, the sample in a PSA, the run in repeated runs",
+      "run"),
+    c("psa", paste("TRUE in the samples of a PSA, FALSE otherwise: an item can draw its own",
+                   "values in a PSA, as WARDEN's articles do"),
+      "if (psa) rnorm(1, 2, 0.1) else 2"),
+    c("discount_costs, discount_effects", "The discount rates of the settings",
+      "discount_effects"),
+    c("if (test) yes else no", "Choose a value (ifelse() works too)",
+      "if (fl.sick) util.sick else util.healthy"),
+    c("==  !=  <  >  <=  >=  &&  ||  !  %in%",
+      "Comparisons and logic; %in% tests for one of several values",
+      "strategy %in% c(\"int\", \"int2\")"),
+    c("exp(), log(), sqrt(), min(), max(), round(), ...", "Mathematical functions",
+      "min(time_death, 100)"),
+    c("c(), x[i], x[[i]], rep(), seq(), sum(), length(), unlist(), ...",
+      paste("Several values, and one of them; unlist() gives the values of a list, such as",
+            "the times \"poisgamma\" draws, and x[[i]] one of its elements"),
+      "c(0.5, 0.3, 0.2)[2]"),
+    c("rexp(), rweibull(), rgamma(), rlnorm(), rnorm(), runif(), rbeta(), ...",
+      paste("Random numbers from R's distributions (also rbinom, rpois, rlogis,",
+            "rnbinom), with their quantiles (qweibull, ...) and probabilities (pexp, ...)"),
+      "rweibull(1, shape, scale)"),
+    c("rgompertz(), rllogis(), rweibullPH(), rgengamma()",
+      paste("Random numbers from flexsurv's distributions, with their quantiles (qgompertz,",
+            "qllogis, qweibullPH, qgengamma) and probabilities (pgompertz, pllogis,",
+            "pweibullPH, pgengamma)"),
+      "qllogis(luck, shape, scale)"),
+    c("mvrnorm(n, mu, Sigma)",
+      paste("MASS: values drawn together from a multivariate normal distribution with",
+            "means mu and covariance matrix Sigma, such as correlated utilities"),
+      "mvrnorm(1, c(0.8, 0.6), diag(c(0.02, 0.03)^2))"),
+    c("draw_tte(n, dist, coef1, coef2, beta_tx = 1)",
+      paste("WARDEN: a time to event from a fitted curve, with flexsurv's coefficients",
+            "(log shape and log scale for \"weibull\" and \"weibullPH\", log rate for",
+            "\"exp\", meanlog and log sdlog for \"lnorm\", mu, log sigma and Q in coef3 for",
+            "\"gengamma\") and an effect in beta_tx, which multiplies the rate (\"exp\",",
+            "\"gompertz\", \"weibullPH\": a hazard ratio), multiplies the times",
+            "(\"weibull\", \"llogis\", \"gengamma\") or divides them (\"lnorm\", \"gamma\");",
+            "for \"norm\" and \"mvnorm\", the mean is coef1 minus beta_tx, so give",
+            "beta_tx = 0 for none (\"beta\" and \"poisgamma\" do not use it). Write beta_tx",
+            "and seed in full. \"poisgamma\" draws the times of recurring events up to",
+            "obs_time, 1 unless it is given, from the rate in coef1 and, for a Poisson-gamma",
+            "process, theta in coef2; it gives a list, whose times unlist() reads:",
+            "unlist(draw_tte(1, \"poisgamma\", rate, obs_time = 100)), as does [[1]] for one",
+            "draw. The distribution, the coefficients it needs and the numbers written in the",
+            "formula are checked before the run"),
+      "draw_tte(1, \"weibullPH\", log_shape, log_scale, beta_tx = hr)"),
+    c("get_event(\"name\"), has_event(\"name\")",
+      "WARDEN: the time an event of the patient is scheduled at, and whether it is scheduled",
+      "get_event(\"death\") - time"),
+    c("qcond_weibull(luck, shape, scale, lower_bound), ...",
+      paste("WARDEN: the time left to an event for a patient who has reached",
+            "lower_bound, from a quantile (also qcond_exp, qcond_gompertz, qcond_lnorm, ...);",
+            "its values are numbers, and qcond_lnorm, qcond_norm and qcond_gamma also need",
+            "lower_bound and s_obs, the survival up to lower_bound"),
+      "time + qcond_weibull(luck, shape, scale, time)"),
+    c("luck_adj(prevsurv, cursurv, luck, condq = TRUE)",
+      paste("WARDEN: a patient's luck (quantile) when the curve of an event changes; its",
+            "values are numbers, and condq is TRUE (conditional quantiles) or FALSE"),
+      "luck_adj(1, 1 - pweibull(time, 3, 50), luck)"),
+    c("random_stream(n), draw_n(stream), random_n(stream)",
+      paste("WARDEN: an item that is a stream of n random numbers for each patient; the",
+            "next number of a stream, and the last number drawn from it (draw or set one",
+            "first); the action set_random_n replaces that number, as in a luck adjustment,",
+            "with one from 0 to 1"),
+      "qexp(draw_n(rnd_stream_a), rate)"),
+    c("qtimecov(luck, a, b, dist = \"exp\", dt = 0.1, max_time = 100, start_time = 0)",
+      paste("WARDEN: the time to an event whose distribution's parameters a and b are",
+            "formulas of the time, at: the rate of \"exp\" (no b); the shape and rate of",
+            "\"gamma\"; the mean and SD of the log of the time for \"lnorm\"; the mean and SD",
+            "of \"norm\"; the shape and scale of \"weibull\" and \"llogis\"; the shape and scale",
+            "of \"weibullPH\", whose cumulative hazard is b times time^a (flexsurv's), so a",
+            "hazard ratio multiplies b; the shape and rate of \"gompertz\". Each value must",
+            "be a finite number: the means of \"lnorm\" and \"norm\" can be any finite number;",
+            "the rates of \"exp\" and \"gompertz\" and the scale of \"weibullPH\" can be 0 (no",
+            "hazard until the formula changes it); the others must be above 0, a Gompertz",
+            "shape too (WARDEN gives no time for a shape of 0 or below), and the luck must",
+            "be 0 or more and below 1: PEx Easy checks them before the run, or as it runs.",
+            "qtimecov() evaluates a and b every dt years from start_time; max_time and",
+            "start_time are times of the simulation, like time: a time after max_time comes",
+            "back as max_time if max_time is at least dt after start_time. Only \"exp\" gives",
+            "exact times, where a and b change at the steps: with dt = 0.1, the sums of the",
+            "steps drift off whole years, so a change at a whole year can come a step late",
+            "(floor(at) changes at 5.1, not 5) or early (dt = 1, 0.5 or 0.25 add up",
+            "exactly); the others are slightly off, less with a smaller dt"),
+      "qtimecov(luck, rate + 0.01 * floor(at), dt = 1)"),
+    c("adj_val(from, to, by, value, discount, vectorized = FALSE)",
+      paste("WARDEN: the average of a formula of the time, at, evaluated every by years",
+            "from from to to, weighted by the discounting at the rate discount; from and to",
+            "are each one finite number, by a number above 0 and discount a rate of 0 or",
+            "more and below 1; with vectorized = TRUE, the formula is evaluated once for all",
+            "the times, which is faster, and must give one value for each time (ifelse()",
+            "rather than if) and no missing value"),
+      "adj_val(time, next_event_time(), 1, u_age[floor(at + age)], discount_effects)"),
+    c("next_event_time()",
+      paste("WARDEN: the time of the patient's next scheduled event (no time at the",
+            "patient's last event)"),
+      "next_event_time() - time"),
+    c("seize(r)",
+      paste("WARDEN: a unit of the resource r (Build > 3. Events) for the patient: TRUE",
+            "if the patient gets it, FALSE if the patient joins its queue; the action",
+            "Release a resource gives it back (reactions to events)"),
+      "seize(beds)"),
+    c("n_free(r), n_using(r), utilization(r), queue_size(r)",
+      paste("WARDEN: the free units of a resource, the units in use, the share of its",
+            "units in use and the number of patients in its queue"),
+      "n_free(beds)"),
+    c("had_to_queue(r), queue_time(r)",
+      paste("WARDEN: 1 if the patient has queued for a resource (0 if not), and the",
+            "time the patient has queued, missing if never (reactions to events)"),
+      "queue_time(beds)"),
+    c("shared_value(s), shared_add(s, x)",
+      paste("WARDEN: a value the patients share, and adding x to it, one finite number",
+            "or TRUE or FALSE, which gives the new value (shared_add() in reactions to",
+            "events)"),
+      "shared_add(sick_count, 1)"),
+    c("patient_value(\"name\")",
+      paste("The value of the patient being simulated in the patient data (Build > 6.",
+            "Items), such as a trial patient's age; not in items computed once per run"),
+      "patient_value(\"age\")"),
+    c("paste0(...), NA",
+      paste("Values joined as text, such as a seed made from the patient and the run",
+            "(as.numeric() makes it a number); a missing value, such as the time of an",
+            "event that has not happened (an outcome or event time that is NA stops the",
+            "simulation)"),
+      "as.numeric(paste0(1, patient, run))"),
+    c("rbeta_mse(), rgamma_mse(), rpoisgamma(), draw_categorical(), ...",
+      "WARDEN: other random numbers (see the WARDEN documentation in R)",
+      "rgamma_mse(1, c_mean, c_se)")
+  )
+  .pex_help_table(rows)
+}
+
+.pex_formula_help <- function() {
+  rows <- list(
+    c("0.25, p_sick, c_treatment", "Numbers, and parameters and calculations by name",
+      "c_treatment * 12"),
+    c("+  -  *  /  ^", "Arithmetic", "c_drug * 12 + (1 - p_death) * c_care"),
+    c("==  !=  <  >  <=  >=  &  |  !", "Comparisons and logic", "cycle <= 2"),
+    c("ifelse(test, yes, no)", "Choose a value", "ifelse(cycle <= 2, 2086.5, 0)"),
+    c("min(), max()", "Smallest or largest value", "min(p_death * 3, 1)"),
+    c("exp(), log(), sqrt(), abs(), round()", "Mathematical functions", "exp(-rate * cycle_length)"),
+    c("plogis(x), pnorm(x)",
+      "Probability from a logit or a probit (logistic and standard normal distribution functions)",
+      "plogis(b0 + b_age * age)"),
+    c("rate_to_prob(rate, time = 1)", "Rate to probability", "rate_to_prob(0.1)"),
+    c("prob_to_rate(prob, time = 1)", "Probability to rate", "prob_to_rate(0.2)"),
+    c("rescale_prob(prob, from, to)", "Change the period of a probability",
+      "rescale_prob(0.2, from = 1, to = cycle_length)"),
+    c("apply_hr(prob, hr)", "Apply a hazard ratio", "apply_hr(p_sick, 0.7)"),
+    c("apply_rr(prob, rr) / apply_or(prob, or)", "Apply a relative risk or odds ratio",
+      "apply_or(p_response, 1.5)"),
+    c("competing_prob(prob, ...)",
+      paste("Probability of leaving a state by one of two or more ways out in a cycle, from",
+            "each way's probability alone (as if it were the only way out), the way's own",
+            "first: the probability of leaving, 1 - (1 - p1)(1 - p2)..., shared by the ways'",
+            "hazards. Write it for each way, with the same probabilities"),
+      "competing_prob(p_progress, p_death)"),
+    c("rescale_competing(prob, ..., from, to, alone = FALSE)",
+      paste("The same from the shares of people who left by each way over a period of",
+            "length from, as a study observed them, for a period of length to (both by",
+            "name); alone = TRUE gives the way's probability alone, for competing_prob()"),
+      "rescale_competing(q_transplant, q_death, from = 3, to = cycle_length)"),
+    c("waning_hr(base_hr, time_on_tx, start, duration, type)",
+      paste("Hazard ratio that wanes: base_hr until start, then moving to 1, reached at",
+            "start + duration; type \"linear\" (the default), \"exponential\" (linear on",
+            "the log scale) or \"instant\" (1 from start). In a cycle, read it at the",
+            "middle: time + cycle_length / 2"),
+      "apply_hr(p_death, waning_hr(hr, time + cycle_length / 2, 3, 2))"),
+    c("lookup(table, x)", "Value from a lookup table (largest key at or below x)",
+      "lookup(life_table, age)"),
+    c("tp_exponential(time, cycle_length, rate)",
+      "Probability of the event in the cycle from a survival curve S, 1 - S(time + cycle_length) / S(time): exponential curve",
+      "tp_exponential(time, cycle_length, 0.05)"),
+    c("tp_weibull(time, cycle_length, shape, scale)", "Weibull curve (flexsurv \"weibull\")",
+      "tp_weibull(time_in_state, cycle_length, 1.4, 12)"),
+    c("tp_weibull_ph(time, cycle_length, shape, scale)",
+      "Weibull curve, proportional hazards form (flexsurv \"weibullPH\")",
+      "apply_hr(tp_weibull_ph(time, cycle_length, 1.3, 0.03), hr)"),
+    c("tp_gompertz(time, cycle_length, shape, rate)", "Gompertz curve",
+      "tp_gompertz(time, cycle_length, 0.08, 0.02)"),
+    c("tp_loglogistic(time, cycle_length, shape, scale)", "Log-logistic curve (flexsurv \"llogis\")",
+      "tp_loglogistic(time, cycle_length, 1.8, 9)"),
+    c("tp_lognormal(time, cycle_length, meanlog, sdlog)", "Lognormal curve (flexsurv \"lnorm\")",
+      "tp_lognormal(time, cycle_length, 2, 0.9)"),
+    c("tp_gamma(time, cycle_length, shape, rate)", "Gamma curve",
+      "tp_gamma(time, cycle_length, 2.2, 0.25)"),
+    c("tp_gengamma(time, cycle_length, mu, sigma, Q)", "Generalized gamma curve",
+      "tp_gengamma(time, cycle_length, 2.2, 0.7, 0.6)"),
+    c("tp_spline(time, cycle_length, gamma, knots)",
+      paste("Royston-Parmar spline curve (flexsurvspline, scale \"hazard\"), with the",
+            "coefficients and the knots each written as c(...)"),
+      "tp_spline(time, cycle_length, c(g0, g1, g2), c(-6.68, -0.24, 2.28))"),
+    c("tp_spline_odds(time, cycle_length, gamma, knots)",
+      "Spline curve on the odds scale (scale \"odds\")",
+      "tp_spline_odds(time, cycle_length, c(g0, g1), c(-4.14, 2.62))"),
+    c("tp_spline_normal(time, cycle_length, gamma, knots)",
+      "Spline curve on the normal scale (scale \"normal\")",
+      "tp_spline_normal(time, cycle_length, c(g0, g1), c(-4.14, 2.62))"),
+    c("surv_exponential(time, rate)",
+      "Survival S(time) from a curve, for the survival curves of a partitioned survival model: exponential curve",
+      "surv_exponential(time, 0.5)"),
+    c("surv_weibull(time, shape, scale)", "Weibull curve (flexsurv \"weibull\")",
+      "surv_weibull(time, 1.3, 1.5)^hr"),
+    c("surv_weibull_ph(time, shape, scale)",
+      "Weibull curve, proportional hazards form (flexsurv \"weibullPH\")",
+      "surv_weibull_ph(time, 1.3, 0.6)"),
+    c("surv_gompertz(time, shape, rate)", "Gompertz curve", "surv_gompertz(time, 0.1, 0.5)"),
+    c("surv_loglogistic(time, shape, scale)", "Log-logistic curve (flexsurv \"llogis\")",
+      "surv_loglogistic(time, 1.8, 1.2)"),
+    c("surv_lognormal(time, meanlog, sdlog)", "Lognormal curve (flexsurv \"lnorm\")",
+      "surv_lognormal(time, 0.2, 0.9)"),
+    c("surv_gamma(time, shape, rate)", "Gamma curve", "surv_gamma(time, 1.5, 1.2)"),
+    c("surv_gengamma(time, mu, sigma, Q)", "Generalized gamma curve",
+      "surv_gengamma(time, 0.2, 0.7, 0.6)"),
+    c("surv_spline(time, gamma, knots)",
+      paste("Royston-Parmar spline curve (flexsurvspline, scale \"hazard\"), with the",
+            "coefficients and the knots each written as c(...)"),
+      "surv_spline(time, c(g0, g1, g2), c(-6.68, -0.24, 2.28))"),
+    c("surv_spline_odds(time, gamma, knots)", "Spline curve on the odds scale (scale \"odds\")",
+      "surv_spline_odds(time, c(g0, g1), c(-4.14, 2.62))"),
+    c("surv_spline_normal(time, gamma, knots)",
+      "Spline curve on the normal scale (scale \"normal\")",
+      "surv_spline_normal(time, c(g0, g1), c(-4.14, 2.62))"),
+    c("surv_from_tp(p)",
+      paste("Survival built cycle by cycle from p, the probability of leaving the curve in a",
+            "cycle, evaluated at the start of each cycle as in transitions: the product of",
+            "1 - p over the cycles so far. Only in the survival curves of a partitioned",
+            "survival model. Keep the hazard at or above the population's with max(), add",
+            "it with *, or cap the curve with min()"),
+      "surv_from_tp(max(tp_weibull(time, cycle_length, 1.2, 8), p_death_gp))"),
+    c("cycle", "Cycle number: 1, 2, 3, ... (not in a decision tree)",
+      "ifelse(cycle == 1, c_surgery, 0)"),
+    c("time", paste("Years since the start: at the start of the cycle, or at its end in a",
+                    "survival curve (not in a decision tree)"),
+      "age_start + time"),
+    c("cycle_in_state", paste("Cycle spent in the state: 1 in the first cycle there, 2 in the",
+                              "second, ... (not in a decision tree)"),
+      "ifelse(cycle_in_state == 1, c_surgery, c_follow_up)"),
+    c("time_in_state",
+      "Years spent in the state, at the start of the cycle (not in a decision tree)",
+      "p_relapse * exp(-0.3 * time_in_state)"),
+    c("cycle_length", "Cycle length in years (not in a decision tree)",
+      "rescale_prob(p_year, 1, cycle_length)"),
+    c("C (probabilities only)",
+      paste("One minus the other probabilities in the row (in a decision tree, the other",
+            "branches of the node)"), "C")
+  )
+  .pex_help_table(rows)
+}
+
+# Rows of what you can write, its meaning and an example. The example goes
+# under the meaning: a third column would leave the table too wide for its
+# card.
+.pex_help_table <- function(rows) {
+  shiny::tags$table(
+    class = "table table-sm pex-help-table",
+    shiny::tags$thead(shiny::tags$tr(shiny::tags$th("You can write"),
+                                     shiny::tags$th("Meaning and example"))),
+    shiny::tags$tbody(lapply(rows, function(r) {
+      shiny::tags$tr(shiny::tags$td(shiny::tags$code(r[1L])),
+                     shiny::tags$td(r[2L], shiny::div(class = "pex-help-example",
+                                                      shiny::tags$code(r[3L]))))
+    }))
+  )
+}
+
+# UI ------------------------------------------------------------------------------------
+
+.pex_grid_div <- function(id) shiny::div(id = id, class = "pex-grid")
+
+.pex_intro <- function(...) shiny::div(class = "pex-intro", ...)
+
+# Plots keep their height (in pixels, or "auto" for one the server gives): in
+# a fillable card they would shrink to fit. A plot with a readout (D123)
+# reports the pointer's position (`<id>_hover`, at most every 100 ms, NULL
+# once the pointer leaves it) and has a line under it for the values pointed
+# at (`<id>_readout`, filled by .pex_readout_plot()).
+.pex_plot_output <- function(id, height, readout = FALSE) {
+  hover <- if (readout) shiny::hoverOpts(paste0(id, "_hover"), delay = 100, delayType = "throttle")
+  plot <- shiny::plotOutput(id, height = if (is.numeric(height)) paste0(height, "px") else height,
+                            fill = FALSE, hover = hover)
+  if (!readout) return(plot)
+  shiny::tagList(plot, shiny::textOutput(paste0(id, "_readout"), container = function(...) {
+    shiny::div(class = "pex-readout", ...)
+  }))
+}
+
+# Draws a plot with a readout (D123) into output[[id]] with `draw`, keeping the
+# panels its plot functions record for the line under it, which reads them at
+# each report of the pointer's position. A resized plot is drawn again rather
+# than replayed, so that its panels match the image. Other arguments (`...`,
+# such as a height) go to renderPlot().
+.pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
+  panels <- shiny::reactiveVal(NULL)
+  output[[id]] <- shiny::renderPlot({
+    panels(NULL)
+    panels(.pex_record_readout(draw))
+  }, res = res, execOnResize = TRUE, ...)
+  output[[paste0(id, "_readout")]] <- shiny::renderText(
+    .pex_readout_text(panels(), input[[paste0(id, "_hover")]]))
+}
+
+.pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
+
+# A diagram between 80% and 125% of its natural size, the `width` of its SVG
+# (D96): a narrower card scrolls sideways rather than shrink its text more.
+.pex_diagram_html <- function(svg) {
+  w <- suppressWarnings(as.numeric(sub("^<svg[^>]* width=\"([0-9.]+)\".*$", "\\1", svg)))
+  if (is.na(w)) return(shiny::HTML(svg))
+  shiny::div(class = "pex-diagram-box",
+             style = sprintf("min-width:%dpx;max-width:%dpx", round(0.8 * w), round(1.25 * w)),
+             shiny::HTML(svg))
+}
+
+# The box for the number of cores of a simulation's PSA or repeated runs, up
+# to the cores available; none in the web version, which runs on one core.
+.pex_cores_input <- function(id) {
+  if (isTRUE(getOption("pexeasy.web"))) return(NULL)
+  shiny::numericInput(id, "Cores", 1, min = 1, max = .pex_cores_available(),
+                      step = 1, width = "7rem", updateOn = "blur")
+}
+
+# The choices of the weight of each patient in a draw from the patient data:
+# equal weights or one of its variables (a row still without a variable
+# offers none). A weight the settings name that is not one of them stays a
+# choice, so the box shows the model as it is and the check reports it.
+.pex_weight_choices <- function(patient_data, weight = NA_character_) {
+  vars <- unique(c(patient_data$variable, if (!is.na(weight)) weight))
+  vars <- vars[!is.na(vars) & nzchar(vars)]
+  c("Equal weights" = "", stats::setNames(vars, vars))
+}
+
+# The choices of the PSA's scenario box (D92): the base case ("") and the
+# names of the model's scenarios, in their order. A row without a name, or
+# with the base case's, is a problem of the scenarios, not a choice.
+.pex_psa_scenario_choices <- function(model) {
+  s <- unique(model$scenarios$scenario)
+  s <- s[!is.na(s) & nzchar(s) & tolower(s) != tolower(.pex_base_label)]
+  c("Base case" = "", stats::setNames(s, s))
+}
+
+# The seed of the Random seed box of the PSA's page: NULL when the box is
+# blank. A seed that is not a whole number would run, as set.seed() drops its
+# decimals, but the standard errors of the value of information refuse it.
+.pex_psa_seed <- function(x) {
+  if (!isTRUE(is.finite(x))) return(NULL)
+  if (x != round(x) || abs(x) > .Machine$integer.max) {
+    stop("Choose a whole number for the random seed, or leave it empty.", call. = FALSE)
+  }
+  x
+}
+
+# The file name of the PSA's samples: the model's, then the scenario's when
+# the PSA is of one (letters, digits, - and _ only; "scenario" when nothing
+# is left of it).
+.pex_psa_samples_file <- function(stub, scenario = NULL) {
+  part <- NULL
+  if (!is.null(scenario)) {
+    part <- gsub("^_+|_+$", "", gsub("[^A-Za-z0-9_-]+", "_", scenario))
+    if (!nzchar(part)) part <- "scenario"
+  }
+  paste0(stub, "_psa_samples", if (!is.null(part)) paste0("_", part), ".csv")
+}
+
+# The numbers of patients typed for repeated runs (or of people in a study,
+# with `what` and `limit`, the largest number), separated by spaces,
+# semicolons or a comma and a space; blank text gives `default`, and text of
+# separators only is refused. A comma, a point or an apostrophe between
+# digits is refused rather than read as a separator of thousands, of two
+# numbers or of decimals (1.000 would be 1).
+.pex_parse_patients <- function(text, default, what = "patients",
+                                limit = .pex_des_max_patients) {
+  text <- trimws(text %||% "")
+  if (!nzchar(text)) return(default)
+  if (grepl("[0-9][.,'][0-9]", text)) {
+    stop("Numbers of ", what, ": write whole numbers without separators (1000, not 1,000 or ",
+         "1.000), and separate them with spaces, semicolons or a comma and a space.",
+         call. = FALSE)
+  }
+  parts <- strsplit(text, "[,;[:space:]]+")[[1L]]
+  parts <- parts[nzchar(parts)]
+  if (length(parts) == 0L) {
+    stop("Numbers of ", what, ": write at least one number, or leave the box blank.",
+         call. = FALSE)
+  }
+  x <- .pex_as_number(parts)
+  if (anyNA(x)) {
+    stop("Numbers of ", what, ": \"", parts[is.na(x)][1L], "\" is not a number.",
+         call. = FALSE)
+  }
+  if (any(x < 1 | x > limit | x != round(x))) {
+    stop("Numbers of ", what, ": each must be a whole number from 1 to ",
+         format(limit, big.mark = ",", scientific = FALSE), ".", call. = FALSE)
+  }
+  x
+}
+
+# The parameters a study of the value of a study card can inform (D106): those
+# whose samples vary in the PSA, and for a count only those whose samples are
+# all between 0 and 1, in the PSA's order.
+.pex_evsi_choices <- function(psa, design) {
+  x <- psa$params
+  varies <- apply(x, 2L, \(v) any(v != v[1L]))
+  if (design != "normal_known") varies <- varies & apply(x, 2L, \(v) all(v >= 0 & v <= 1))
+  colnames(x)[varies]
+}
+
+.pex_ui <- function() {
+  # The web version builds simulations but runs them in R on the user's
+  # computer (D146), so it says where they run and has no cores to choose.
+  web <- isTRUE(getOption("pexeasy.web"))
+  ex_choices <- c("HIV: combination versus monotherapy" = "hiv",
+                  "Hip replacement: NP1 versus standard" = "thr",
+                  "Sick-Sicker: four strategies" = "sick_sicker",
+                  "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
+                  "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm",
+                  "Migraine: a decision tree (Evans et al.)" = "migraine_tree",
+                  "Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
+                    "warden_ssd",
+                  "Markov model run as a simulation (WARDEN's example)" = "warden_markov",
+                  "Selecting inputs: ranges and scenarios (WARDEN's example)" =
+                    "warden_inputs",
+                  "Sick-Sicker-Dead with random streams (WARDEN's example)" =
+                    "warden_ssd_stream",
+                  "Early breast cancer (WARDEN's example)" = "warden_ebc",
+                  "Uncertainty: repeated runs and PSA (WARDEN's example)" =
+                    "warden_uncertainty",
+                  "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
+                  "Avoiding cycles: without cycles (WARDEN's example)" = "warden_no_cycles",
+                  "Individual patient data (WARDEN's example)" = "warden_ipd",
+                  "Colon cancer: one to one conversion (WARDEN's example)" = "warden_colon",
+                  "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
+                    "warden_colon_cycles",
+                  "Shared beds: a resource constrained simulation (WARDEN's example)" =
+                    "warden_ssd_constrained",
+                  "Scottish CVD model of Lin and Briggs (WARDEN's example)" = "warden_scotcvd",
+                  "Exacerbations: recurring events (illustrative simulation)" =
+                    "exacerbations")
+  type_choices <- c("Markov (transition probabilities)" = "markov",
+                    "Partitioned survival (survival curves)" = "psm",
+                    "Decision tree (chance events and their paths)" = "decision_tree",
+                    "Patient-level simulation (events and reactions)" = "des")
+  # Parts shown only for some types: cohort models (not simulations), models
+  # with cycles (Markov and partitioned survival), decision trees, models
+  # that are not trees, and simulations. type_text() is text within a line
+  # (a panel is a block).
+  cycles <- "input.set_type == 'markov' || input.set_type == 'psm'"
+  tree <- "input.set_type == 'decision_tree'"
+  not_tree <- "input.set_type != 'decision_tree'"
+  cohort_only <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
+  cycles_only <- function(...) shiny::conditionalPanel(cycles, ...)
+  tree_only <- function(...) shiny::conditionalPanel(tree, ...)
+  not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
+  des_only <- function(...) shiny::conditionalPanel("input.set_type == 'des'", ...)
+  type_text <- \(cond, text) shiny::span(`data-display-if` = cond, `data-ns-prefix` = "", text)
+  build <- bslib::navset_pill_list(
+    id = "build_step", widths = c(2, 10), well = FALSE,
+    bslib::nav_panel(
+      "1. Start",
+      .pex_guided("start", "How to use the guided view"),
+      .pex_intro(
+        shiny::h4("Build a model"),
+        shiny::p("A cohort model follows a group of people through health states over",
+                 "time. Each health state has a cost and a quality of life (utility).",
+                 "Comparing the total costs and QALYs of each strategy tells you which",
+                 "one gives the most health for the money."),
+        shiny::p("In a Markov model, people move between the states once per cycle,",
+                 "with the transition probabilities you enter. In a partitioned survival",
+                 "model, common in cancer, survival curves such as progression-free and",
+                 "overall survival give the share of people in each state."),
+        shiny::p("In a decision tree, each person goes once through chance events, such as",
+                 "the relief of an attack or not, and ends on one of the tree's paths; a",
+                 "strategy's costs and effects are those of its paths, weighted by their",
+                 "probabilities, with no cycles or discounting."),
+        shiny::p("In a patient-level simulation, each simulated person has values of",
+                 "their own, such as an age or a time to death, and events happen to",
+                 "them at the times the model draws; at each event, reactions change",
+                 "their values and the times of their next events.",
+                 if (web) {
+                   paste("The web version builds, checks and saves simulations; they run in",
+                         "R on your computer, and Run simulation gives the files and the",
+                         "steps.")
+                 }),
+        shiny::p(paste0("Work through the steps on the left. Results update as you edit",
+                        if (!web) " (a simulation runs when you press Run simulation)",
+                        "; the Status panel shows any problems."))),
+      bslib::layout_columns(
+        col_widths = c(6, 6),
+        bslib::card(
+          bslib::card_header("This model"),
+          shiny::textInput("set_name", "Name", width = "100%", updateOn = "blur"),
+          shiny::textAreaInput("set_description", "Description", width = "100%",
+                               rows = 4, updateOn = "blur"),
+          shiny::selectInput("set_type", "Model type", type_choices, width = "100%")),
+        bslib::card(
+          bslib::card_header("Start from"),
+          shiny::selectInput("example", "An example", ex_choices, width = "100%"),
+          shiny::actionButton("load_example", "Open example", class = "btn-primary"),
+          shiny::p(class = "pex-or", "or"),
+          shiny::actionButton("new_model", "Start a new model"),
+          shiny::actionButton("wz_open", "Build a model step by step",
+                              title = "Questions in plain words, for those new to these models"),
+          shiny::p(class = "pex-or", "or"),
+          shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
+                           width = "100%")))),
+    bslib::nav_panel(
+      "2. Settings",
+      .pex_intro(
+        cycles_only(shiny::p(
+          "The cycle length is the time step of the model. The time horizon should be",
+          "long enough to capture all important differences between strategies, often",
+          "a lifetime. Discounting values future costs and effects less than present",
+          "ones.")),
+        tree_only(shiny::p(
+          "A decision tree has no time: each cost and effect counts once, so it has no",
+          "cycles, time horizon or discounting. The willingness to pay and the comparator",
+          "decide which strategy is cost-effective.")),
+        des_only(shiny::p(
+          "A simulation follows each patient until a reaction ends their simulation,",
+          "usually at death, so it has no cycles or time horizon. The same patients go",
+          "through every strategy: more patients give more precise results and take",
+          "longer. The same seed gives the same patients, so the results can be",
+          "repeated. Costs and effects are discounted continuously over time."))),
+      .pex_guided("settings"),
+      bslib::layout_columns(
+        col_widths = c(6, 6),
+        shiny::div(
+          cycles_only(bslib::card(
+            bslib::card_header("Time"),
+            shiny::div(class = "pex-inline",
+                       shiny::numericInput("set_cycle_length", "Cycle length", 1, min = 0,
+                                           width = "9rem", updateOn = "blur"),
+                       shiny::selectInput("set_cycle_unit", "Unit", .pex_choices$cycle_unit,
+                                          width = "9rem")),
+            shiny::numericInput("set_horizon", "Time horizon (years)", 20, min = 0,
+                                updateOn = "blur"),
+            shiny::textOutput("horizon_note"),
+            shiny::selectInput("set_correction", "Within-cycle correction",
+                               c("Trapezoidal (half-cycle)" = "trapezoid",
+                                 "None: count people at the start of each cycle" = "start",
+                                 "None: count people at the end of each cycle" = "end")))),
+          des_only(bslib::card(
+            bslib::card_header("Simulation"),
+            shiny::numericInput("set_patients", "Patients (each goes through every strategy)",
+                                1000, min = 1, max = .pex_des_max_patients, step = 100,
+                                updateOn = "blur"),
+            shiny::numericInput("set_simulation_seed", "Random seed", 1, min = 1, step = 1,
+                                updateOn = "blur"),
+            shiny::checkboxInput("set_constrained", "Patients share the resources (constrained)",
+                                 FALSE),
+            shiny::p(class = "text-muted small",
+                     "Ticked, the events of all the patients of a strategy are processed in",
+                     "time order, so that they share the resources of 3. Events (WARDEN's",
+                     "constrained engine); otherwise the patients are simulated one after",
+                     "another."),
+            .pex_expert(shiny::selectInput(
+              "set_accumulate", "Count values that accrue over time, such as a cost per year",
+              c("Forward: from the event that sets them to the next event" = "forward",
+                "Backward: at an event that sets them, back to the previous one" =
+                  "backward"), width = "100%"),
+              "accumulate")))),
+        bslib::card(
+          bslib::card_header(type_text(not_tree, "Discounting and decision rule"),
+                             type_text(tree, "Decision rule")),
+          not_tree_only(
+            shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
+                                min = 0, step = 0.5, updateOn = "blur"),
+            shiny::numericInput("set_disc_effects",
+                                "Discount rate for QALYs and life years (% per year)",
+                                3.5, min = 0, step = 0.5, updateOn = "blur")),
+          cycles_only(shiny::selectInput(
+            "set_discount_timing", "Discount each cycle from",
+            c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end"))),
+          shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
+                              step = 1000, updateOn = "blur"),
+          shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
+          shiny::selectInput("set_comparator", "Comparator", character(0))))),
+    bslib::nav_panel(
+      "3. Health states", value = "states",
+      .pex_intro(shiny::p(
+        "List the health states. Everyone is in exactly one state in each cycle.",
+        "Give the share of the cohort that starts in each state (they must add up",
+        "to 1), and tick the states that represent death. Renaming a state updates",
+        "every table that uses it."), shiny::p(
+        "When a risk, cost or utility depends on how long people have been in a",
+        "state, write cycle_in_state or time_in_state in the formulas of that state",
+        "(see Help): the model then tracks the time spent there, over the whole time",
+        "horizon or up to the number of cycles in the last column, after which the",
+        "values of that last cycle continue. Fewer cycles run faster.")),
+      .pex_guided("states"),
+      .pex_grid_div("grid_states")),
+    bslib::nav_panel(
+      "3. Events", value = "events",
+      .pex_intro(shiny::p(
+        "List the events that can happen to a patient, such as the start of the",
+        "simulation, a progression and death. Each patient's events are scheduled at",
+        "the times 7. Reactions and outcomes gives them; when two events of a patient",
+        "fall at the same time, the one higher in this list happens first. Event names",
+        "are used in formulas, so they start with a letter and have no spaces.",
+        "Renaming an event updates every reaction that uses it.")),
+      .pex_guided("events"),
+      .pex_grid_div("grid_events"),
+      shiny::h5(class = "mt-4", "Resources the patients share"),
+      shiny::p(class = "text-muted",
+               "What the patients of each strategy share, such as beds, with the number of",
+               "units, or a shared value, such as a count of patients, with its starting",
+               "value; each strategy has its own copy. A reaction takes a unit for the",
+               "patient with seize(beds), which is TRUE when the patient gets it and FALSE",
+               "when the patient joins the queue, and gives it back with the action",
+               "Release a resource; shared_add(count, 1) adds to a shared value (see Help).",
+               "The patients share them when the simulation is constrained (2. Settings)."),
+      .pex_grid_div("grid_resources")),
+    bslib::nav_panel(
+      "3. Tree", value = "tree",
+      .pex_intro(shiny::p(
+        "List the nodes of the tree in order: first the node where everyone starts, then",
+        "the chance events that follow it, each with the node it branches from. A node",
+        "without branches ends a path, and the order of the rows is the order of the",
+        "branches in the diagram and the paths. Renaming a node updates its branches and",
+        "its values in every strategy.")),
+      .pex_guided("tree"),
+      .pex_grid_div("grid_nodes"),
+      bslib::card(
+        bslib::card_header("Tree diagram"),
+        shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::uiOutput("tree_diagram", class = "pex-diagram"))),
+    bslib::nav_panel(
+      "4. Strategies",
+      .pex_intro(shiny::p(
+        "List the strategies you compare, such as current care and a new treatment.",
+        "A new row starts as a copy of the first strategy; to start from another one,",
+        "copy it under the table. Then change what differs.")),
+      .pex_guided("strategies"),
+      .pex_grid_div("grid_strategies"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("copy_from", "Strategy to copy", character(0),
+                                    width = "14rem"),
+                 shiny::textInput("copy_name", "Name of the copy", "", width = "14rem",
+                                  placeholder = "Blank: the name with \"(copy)\""),
+                 shiny::actionButton("copy_strategy", "Add a copy", class = "pex-btn-inline"))),
+    bslib::nav_panel(
+      "5. Parameters",
+      .pex_intro(shiny::p(
+        "Parameters are the inputs of the model. For the probabilistic analysis, give",
+        "each uncertain parameter a distribution: beta for probabilities and utilities,",
+        "gamma for costs, lognormal for ratios (its value is the median and its SE is",
+        "on the log scale), normal otherwise. DSA low and high values are used in the",
+        "one-way sensitivity analysis. Write numbers with a point for decimals and no",
+        "thousands separators (1500.5). You can paste a block of cells copied from a",
+        "spreadsheet. Renaming a parameter, calculation or table updates every formula",
+        "that uses it, and Undo (top right) takes back any change.")),
+      .pex_guided("parameters"),
+      .pex_grid_div("grid_parameters"),
+      shiny::div(class = "pex-actions",
+                 shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Standard error from a confidence interval",
+          shiny::p(class = "text-muted",
+                   "Choose a parameter, after giving it its distribution in the table, and",
+                   "enter the published interval: the standard error is computed for that",
+                   "distribution (on the log scale for a lognormal)."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("ci_param", "Parameter", character(0), width = "14rem"),
+                     shiny::numericInput("ci_lower", "Lower limit", NULL, width = "8rem"),
+                     shiny::numericInput("ci_upper", "Upper limit", NULL, width = "8rem"),
+                     shiny::numericInput("ci_level", "Confidence (%)", 95, min = 1, max = 99.9,
+                                         width = "8rem")),
+          shiny::uiOutput("ci_note"),
+          shiny::checkboxInput("ci_dsa", "Also use the interval as the DSA range", TRUE,
+                               width = "100%"),
+          shiny::actionButton("ci_apply", "Use this standard error"))),
+      shiny::h5("Calculations"),
+      shiny::p(class = "text-muted",
+               "Values computed from parameters with a formula, for example",
+               shiny::code("rate_to_prob(rate)", .noWS = "after"),
+               ". See Help for what you can write."),
+      .pex_grid_div("grid_calculations"),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Lookup tables (for example life tables)",
+          shiny::p(class = "text-muted",
+                   "Each table has keys (x) and values (y); ", shiny::code("lookup(table, x)"),
+                   " returns the value of the largest key at or below x."),
+          .pex_grid_div("grid_tables")),
+        .pex_expert(bslib::accordion_panel(
+          "Correlations between parameters (probabilistic analysis)",
+          shiny::p(class = "text-muted",
+                   "The PSA draws parameters independently unless a correlation links",
+                   "them, as for the coefficients of one regression. For normal",
+                   "parameters it is the correlation of their values, for lognormal",
+                   "ones that of their logarithms, and for other distributions that of",
+                   "their normal scores (close to their rank correlation). From a",
+                   "covariance matrix, the SE of a parameter is the square root of its",
+                   "variance, and the correlation of two parameters is their covariance",
+                   "divided by the product of their SEs:", shiny::em("Paste a matrix"),
+                   "fills them in."),
+          .pex_grid_div("grid_correlations"),
+          shiny::actionButton("mx_open", "Paste a matrix")), "correlations"),
+        .pex_samples_panel())),
+    bslib::nav_panel(
+      "6. Transitions", value = "transitions",
+      .pex_intro(shiny::p(
+        "For each strategy, enter the probability of moving from each state (row) to",
+        "each state (column) during one cycle. Leave a cell empty for 0. Write C in",
+        "one cell of each row for \"everyone else\" (1 minus the rest of the row).")),
+      .pex_guided("transitions"),
+      shiny::selectInput("tr_strategy", "Strategy", character(0)),
+      .pex_grid_div("grid_transitions"),
+      bslib::card(
+        bslib::card_header("Starting shares in this strategy"),
+        shiny::p(class = "text-muted",
+                 "Leave the cells empty to start with the shares of 3. Health states. To",
+                 "start this strategy otherwise, such as with the outcomes of a test or of",
+                 "surgery before the model starts, give the share of the cohort that starts",
+                 "in each state, as a number or a formula: an empty cell is 0 and C is",
+                 "everyone else."),
+        .pex_grid_div("grid_initial_shares")),
+      bslib::card(
+        bslib::card_header("State diagram"),
+        shiny::uiOutput("diagram", class = "pex-diagram"))),
+    bslib::nav_panel(
+      "6. Survival curves", value = "curves",
+      .pex_intro(shiny::p(
+        "For each strategy, give a curve for each alive state, in the order of the",
+        "states table: the share of people in that state or an earlier one, as a",
+        "formula of time (years since the start). With the states progression-free,",
+        "progressed and dead, the curves are progression-free and overall survival;",
+        "the share progressed is their difference, and the dead state has the rest.",
+        "For example, surv_weibull(time, shape, scale) is a Weibull curve,",
+        "surv_weibull(time, shape, scale)^hr applies a hazard ratio, and",
+        "surv_spline() takes a spline curve fitted with flexsurvspline() (see Help).")),
+      .pex_guided("curves"),
+      shiny::selectInput("cv_strategy", "Strategy", character(0)),
+      .pex_grid_div("grid_curves"),
+      bslib::card(
+        bslib::card_header("Curves as the model uses them"),
+        shiny::p(class = "text-muted",
+                 "The curves of every strategy over the time horizon. A curve that is above a",
+                 "later one is lowered to it, with a warning in 8. Check."),
+        .pex_plot_output("cv_plot", 340, readout = TRUE))),
+    bslib::nav_panel(
+      "6. Items", value = "items",
+      .pex_intro(shiny::p(
+        "Items are the values the simulation keeps, each with a formula. An item",
+        "computed once per run is the same for every patient, such as a random seed",
+        "for each patient; one computed for each patient is the same in every",
+        "strategy, such as an age or a time to death; one computed for each patient",
+        "in each strategy can differ between strategies and change at events, such as",
+        "the current utility and cost. A formula can use the parameters, the",
+        "calculations, the items above it and the built-in names (see Help). Tick",
+        "Kept for each patient to see an item's last value in the patient data",
+        "(Results > Simulated patients).")),
+      .pex_guided("items"),
+      .pex_grid_div("grid_items"),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Patient data",
+          shiny::p(class = "text-muted",
+                   "Values for each simulated patient, such as the age and sex of each",
+                   "patient of a trial: one row per patient and variable, with patients",
+                   "numbered 1, 2, ... and a value for every patient. A formula reads the",
+                   "value of the patient being simulated with patient_value(\"age\"). In",
+                   "order, simulated patient i has the values of patient i, so the",
+                   "simulation cannot have more patients than the data; drawn with",
+                   "replacement, it can. A block copied from a spreadsheet can be pasted",
+                   "from any column."),
+          shiny::selectInput(
+            "set_patient_rows", "Simulated patients",
+            c("In order: simulated patient i has the values of patient i" = "in_order",
+              "Drawn from the patients of the data, with replacement" = "with_replacement",
+              "Drawn from the patients of the data, without replacement" =
+                "without_replacement"), width = "100%"),
+          shiny::conditionalPanel(
+            "input.set_patient_rows != 'in_order'",
+            # Equal weights stay a choice after another, and the empty box
+            # that the server's updates leave reads the same.
+            shiny::selectizeInput("set_patient_weight", "Weight of each patient in the draw",
+                                  c("Equal weights" = ""), width = "100%",
+                                  options = list(allowEmptyOption = TRUE,
+                                                 placeholder = "Equal weights"))),
+          .pex_grid_div("grid_patient_data")))),
+    bslib::nav_panel(
+      "6. Probabilities", value = "probabilities",
+      .pex_intro(shiny::p(
+        "For each strategy, give the probability of each branch: the chance that a person",
+        "at the node it branches from takes it, as a number or a formula of parameters and",
+        "calculations. The branches of a node add up to 1: write C in one of them for",
+        "\"everyone else\" (1 minus the others). Leave a cell empty for 0.")),
+      .pex_guided("probabilities"),
+      shiny::selectInput("np_strategy", "Strategy", character(0)),
+      .pex_grid_div("grid_node_probabilities"),
+      bslib::card(
+        bslib::card_header("Tree diagram"),
+        shiny::uiOutput("np_diagram", class = "pex-diagram"))),
+    .pex_fit_ui(),
+    bslib::nav_panel(
+      shiny::tagList(type_text(cycles, "7. Costs and utilities"),
+                     type_text(tree, "7. Costs and effects")), value = "values",
+      .pex_intro(
+        cycles_only(shiny::p(
+          "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
+          "they are multiplied by the cycle length. Costs are per cycle. Use cost",
+          "categories to report costs separately, for example drugs and hospital care.")),
+        tree_only(shiny::p(
+          "Give each node the costs, QALYs and life years of the people who reach it, as",
+          "numbers or formulas. A tree counts each value once, so a value over a period is",
+          "its total, such as 1 / 365.25 QALYs for a day in full health. Use cost",
+          "categories to report costs separately, for example drugs and hospital care."))),
+      cycles_only(.pex_guided("values")),
+      tree_only(.pex_guided("tree_values")),
+      shiny::h5("Cost categories"),
+      .pex_grid_div("grid_cost_categories"),
+      tree_only(
+        shiny::h5("Costs and effects at each node"),
+        shiny::selectInput("nv_strategy", "Strategy", character(0)),
+        .pex_grid_div("grid_node_payoffs")),
+      cycles_only(
+        shiny::h5("Values in each state"),
+        shiny::selectInput("sv_strategy", "Strategy", character(0)),
+        .pex_grid_div("grid_state_values"),
+        bslib::accordion(
+          open = FALSE,
+          bslib::accordion_panel(
+            "One-off costs and QALYs when people enter a state",
+            shiny::p(class = "text-muted",
+                     "For example the cost of a surgery or of end-of-life care, counted once",
+                     "for each person who moves into the state."),
+            shiny::selectInput("ev_strategy", "Strategy", character(0)),
+            .pex_grid_div("grid_entry_values")),
+          bslib::accordion_panel(
+            "One-off costs and QALYs at the start",
+            shiny::p(class = "text-muted",
+                     "For example the cost of an operation that starts the strategy, counted",
+                     "once for each person who starts in the state, without discounting."),
+            shiny::selectInput("start_strategy", "Strategy", character(0)),
+            .pex_grid_div("grid_start_values"))))),
+    bslib::nav_panel(
+      "7. Reactions and outcomes", value = "reactions",
+      .pex_intro(shiny::p(
+        "Reactions say what happens, in order: at the start of each patient's",
+        "simulation, which schedules the first events, and at each event. A reaction",
+        "sets an item to a formula, schedules an event at a time (or moves it if it is",
+        "scheduled), changes the time of a scheduled event, removes one, ends the",
+        "patient's simulation (after the event's other reactions), sets the last",
+        "number drawn from a random stream (for a luck adjustment) or gives back a",
+        "unit of a resource (Release a resource, whose formula can name the event",
+        "that the next patient in the resource's queue then has). A reaction can be",
+        "for one strategy only, and its condition, a formula that is TRUE or FALSE,",
+        "decides whether it happens. Times are in years since the start; time is the",
+        "time of the event and get_event(\"death\") the time scheduled for an event.")),
+      .pex_guided("reactions"),
+      .pex_grid_div("grid_reactions"),
+      shiny::h5(class = "mt-4", "Outcomes"),
+      shiny::p(class = "text-muted",
+               "The items that are costs, QALYs or other outcomes. Counted over time, an",
+               "item's value is a rate per year (a utility, a cost per year) added up",
+               "while it holds; counted at events, it is an amount (a one-off cost) added",
+               "when a reaction sets it; counted per cycle, a cost or utility is added once",
+               "per cycle, with the cycles in items named after it, as in WARDEN:",
+               "name_cycle_l (years; 1 without the item), name_cycle_starttime (0) and",
+               "name_max_cycles (no limit). Life years are counted for every patient."),
+      .pex_grid_div("grid_outcomes"),
+      bslib::card(
+        class = "mt-4",
+        bslib::card_header("What each event changes"),
+        shiny::p(class = "text-muted", .pex_event_diagram_note,
+                 "Hover over an arrow to see its reactions, and over an event to see the",
+                 "items it sets."),
+        shiny::selectInput("rx_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::uiOutput("event_diagram", class = "pex-diagram"),
+        .pex_table_div("event_table"))),
+    bslib::nav_panel(
+      "8. Check",
+      .pex_intro(shiny::p(
+        "Errors must be fixed before the model can run. Warnings point to values",
+        "that are unusual but may be intended, and to likely mistakes that leave the",
+        "model valid but change its results, such as a parameter that no formula uses.")),
+      .pex_guided("check"),
+      shiny::uiOutput("checks"),
+      shiny::h5(class = "mt-4", "Checklist"),
+      shiny::p(class = "text-muted",
+               "What the model needs before its results are used. Tasks to do change the",
+               "results or their use; tasks to check may be intended."),
+      shiny::uiOutput("checklist")))
+
+  outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
+                "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
+  results <- shiny::tagList(
+    .pex_guided("results", "How to read the results"),
+    bslib::card(bslib::card_header("What the results say"),
+                shiny::uiOutput("res_text")),
+    bslib::card(bslib::card_header(type_text(not_tree, "Total discounted costs and effects"),
+                                   type_text(tree, "Total costs and effects")),
+                .pex_table_div("res_summary")),
+    bslib::card(bslib::card_header("Incremental analysis"),
+                .pex_plot_output("res_frontier", 380, readout = TRUE),
+                .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
+    tree_only(bslib::card(
+      bslib::card_header("Paths"),
+      shiny::p(class = "text-muted", .pex_paths_note),
+      shiny::selectInput("res_paths_strategy", "Strategy", character(0), width = "14rem"),
+      .pex_table_div("res_paths"))),
+    des_only(bslib::card(
+      bslib::card_header("Simulated patients"),
+      shiny::uiOutput("res_des_note"),
+      .pex_table_div("res_des_mc"),
+      .pex_table_div("res_des_events"),
+      .pex_table_div("res_des_outcomes"),
+      shiny::downloadButton("dl_patients", "Download patient data (.csv)",
+                            class = "align-self-start"))),
+    des_only(bslib::card(
+      bslib::card_header("Repeated runs"),
+      shiny::p(class = "text-muted",
+               "The base case run again, each time with other patients and every parameter at",
+               "its base-case value: the spread of a result between the runs is its Monte",
+               "Carlo error, which more patients reduce. The first run has the patients of the",
+               "base case. A coefficient of variation (CV) that stays large with the most",
+               "patients shows a result that needs more patients; the ICER varies the most."),
+      shiny::div(class = "pex-inline",
+                 shiny::numericInput("rep_n", "Runs", 20, min = 2, max = 10000, step = 1,
+                                     width = "8rem", updateOn = "blur"),
+                 shiny::textInput("rep_patients", "Numbers of patients", "", width = "16rem",
+                                  placeholder = "100 500 1000", updateOn = "blur"),
+                 .pex_cores_input("rep_cores"),
+                 shiny::actionButton("run_rep", "Run repeated runs",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::p(class = "text-muted small",
+               "Blank: the model's number of patients. Separate the numbers with spaces or",
+               "semicolons, and write 1000, not 1,000. An analysis estimated to take more than",
+               "two minutes asks before it starts."),
+      shiny::uiOutput("rep_note"),
+      .pex_table_div("res_rep_table"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("rep_outcome", "Result",
+                                    c("ICER" = "icer", "Incremental net monetary benefit" = "inmb",
+                                      "Incremental cost" = "inc_cost",
+                                      "Incremental QALYs" = "inc_qaly", "Cost" = "cost",
+                                      "QALYs" = "qaly", "Life years" = "ly"),
+                                    width = "18rem"),
+                 shiny::selectInput("rep_strategy", "Strategy", character(0), width = "14rem")),
+      .pex_plot_output("res_rep_plot", 380, readout = TRUE))),
+    cycles_only(bslib::card(
+      bslib::card_header("Cohort trace"),
+      shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
+      .pex_plot_output("res_trace", 380, readout = TRUE))),
+    cycles_only(bslib::card(
+      bslib::card_header("Survival"),
+      shiny::p(class = "text-muted",
+               "The share of the cohort alive (overall survival) of each strategy and, in a",
+               "partitioned survival model, the share under each survival curve, as the",
+               "model uses them."),
+      .pex_plot_output("res_survival", 380, readout = TRUE),
+      .pex_table_div("res_survival_table"),
+      shiny::p(class = "text-muted small", .pex_survival_note),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Compare with observed survival",
+          shiny::p(class = "text-muted",
+                   "Enter survival observed in the trial or registry the curves come from,",
+                   "such as Kaplan-Meier estimates at a few times, to draw it over the",
+                   "model's curves: a curve far from its data can mean a parameter in other",
+                   "units or another parametrization than the formula expects. Time is in",
+                   "years since the start and survival is a share (0.85 for 85%). A block",
+                   "copied from a spreadsheet can be pasted from any column. The data are saved",
+                   "with the model and change no result."),
+          .pex_grid_div("grid_observed"),
+          .pex_table_div("res_observed"),
+          shiny::p(class = "text-muted small", .pex_observed_note))))),
+    cycles_only(bslib::card(
+      bslib::card_header("Calibration"),
+      shiny::p(class = "text-muted",
+               "Calibration finds the values of parameters that make the model reproduce",
+               "known results, the targets: the share of a strategy's cohort in a state at a",
+               "time, such as the share of people who have died by 5 years in a registry.",
+               "Time is in years since the start and the share is from 0 to 1 (0.05 for 5%).",
+               "A weight (blank: 1) gives a target more or less say; 1 divided by the squared",
+               "standard error of the share makes the sum of squared differences a",
+               "chi-squared measure of fit. A block copied from a spreadsheet can be pasted",
+               "from any column. The targets and the parameters to calibrate are saved with",
+               "the model and change no result."),
+      .pex_grid_div("grid_calibration_targets"),
+      .pex_table_div("res_targets"),
+      shiny::uiOutput("res_targets_sum"),
+      .pex_plot_output("res_cal_plot", 380, readout = TRUE),
+      shiny::h5(class = "mt-4", "Parameters to calibrate"),
+      shiny::p(class = "text-muted",
+               "The parameters whose values the calibration searches for, with optional",
+               "bounds and starting values. A blank start is the base-case value. Several",
+               "numbers separated by spaces (0.5 0.8) run a search from each, which shows",
+               "whether the targets pin the values down; a parameter with one start keeps it",
+               "in every search. Brent's method, for one parameter, searches between the",
+               "bounds (blank: the DSA low and high values) and takes one start at most."),
+      .pex_grid_div("grid_calibration_parameters"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("cal_method", "Method", .pex_calibration_methods,
+                                    width = "26rem"),
+                 shiny::actionButton("run_cal", "Calibrate",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("cal_text"),
+      shiny::conditionalPanel(
+        "output.cal_can_use",
+        shiny::actionButton("cal_use", "Use the calibrated values",
+                            class = "btn-outline-primary mb-3")),
+      .pex_table_div("res_cal_parameters"),
+      .pex_table_div("res_cal_targets"),
+      .pex_table_div("res_cal_searches"))),
+    cycles_only(bslib::card(
+      bslib::card_header("Results by time horizon"),
+      shiny::p(class = "text-muted",
+               "The results the model gives when it stops after each cycle, compared with",
+               "the comparator. A strategy pays off from the time horizon where its net",
+               "monetary benefit line crosses zero."),
+      shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
+      shiny::uiOutput("res_horizon_note"),
+      .pex_plot_output("res_horizon", 380, readout = TRUE))),
+    cohort_only(bslib::card(
+      bslib::card_header("Budget impact"),
+      shiny::p(class = "text-muted",
+               "What adopting the new technology would cost the budget in each year. Enter the",
+               "number of people who start each strategy in each year without it (current",
+               "mix) and with it (new mix), counting people already treated as starting in",
+               "year 1.",
+               type_text(cycles, paste("Each year's people follow the model from its start, and",
+                                       "costs are not discounted.")),
+               type_text(tree, paste("A decision tree has no time, so its costs count in the",
+                                     "year people start.")),
+               "A block copied from a spreadsheet can be pasted from any column. The table is",
+               "saved with the model and changes no other result."),
+      .pex_grid_div("grid_budget"),
+      shiny::conditionalPanel(
+        "output.budget_several_categories",
+        shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
+                                  choices = character(0), inline = TRUE)),
+      .pex_table_div("res_budget"),
+      .pex_plot_output("res_budget_plot", 380, readout = TRUE),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
+        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category"))))),
+    bslib::accordion(
+      open = FALSE,
+      bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
+    cycles_only(bslib::accordion(
+      open = FALSE,
+      bslib::accordion_panel(
+        "Results by health state",
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("res_state_outcome", "Outcome",
+                                      c("QALYs" = "qaly", "Life years" = "ly", "Costs" = "cost"),
+                                      width = "12rem"),
+                   shiny::checkboxInput("res_state_discounted", "Discounted", TRUE)),
+        .pex_table_div("res_by_state")),
+      bslib::accordion_panel(
+        "Results by cycle",
+        shiny::p(class = "text-muted",
+                 "Cycle 1 also holds the one-off costs and QALYs counted at the start."),
+        shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
+        shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))))
+
+  sensitivity <- bslib::navset_card_underline(
+    id = "sensitivity_tab",
+    bslib::nav_panel(
+      "One-way (DSA)", value = "dsa",
+      shiny::p(class = "text-muted",
+               "Each parameter with DSA low and high values is set to each in turn while",
+               "the others keep their base values."),
+      .pex_guided("dsa", "How to read this"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("dsa_intervention", "Strategy", character(0),
+                                    width = "16rem"),
+                 shiny::selectInput("dsa_outcome", "Outcome", outcomes, width = "20rem"),
+                 shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("dsa_note"),
+      .pex_plot_output("dsa_plot", 480, readout = TRUE),
+      .pex_table_div("dsa_table"),
+      cohort_only(bslib::card(
+        bslib::card_header("Threshold"),
+        shiny::p(class = "text-muted",
+                 "The value of one parameter at which the strategy stops (or starts) being",
+                 "cost-effective at the willingness-to-pay threshold, the other parameters at",
+                 "their base values. Blank values search between the parameter's DSA low",
+                 "and high values."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("th_parameter", "Parameter", character(0),
+                                      width = "14rem"),
+                   shiny::selectInput("th_intervention", "Strategy", character(0),
+                                      width = "16rem"),
+                   shiny::numericInput("th_low", "Lowest value", NULL, width = "9rem",
+                                       updateOn = "blur"),
+                   shiny::numericInput("th_high", "Highest value", NULL, width = "9rem",
+                                       updateOn = "blur"),
+                   shiny::actionButton("run_th", "Find threshold",
+                                       class = "btn-primary pex-btn-inline")),
+        shiny::uiOutput("th_text"),
+        .pex_plot_output("th_plot", 380, readout = TRUE)))),
+    bslib::nav_panel(
+      "Two-way", value = "twoway",
+      shiny::p(class = "text-muted",
+               "The strategy with the highest net monetary benefit when two parameters",
+               "change together, the others at their base values. Blank values use the",
+               "parameters' DSA low and high values."),
+      .pex_guided("twoway", "How to read this"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_x", "First parameter (across)", character(0),
+                                    width = "14rem"),
+                 shiny::numericInput("tw_x_low", "Lowest value", NULL, width = "9rem",
+                                     updateOn = "blur"),
+                 shiny::numericInput("tw_x_high", "Highest value", NULL, width = "9rem",
+                                     updateOn = "blur")),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_y", "Second parameter (up)", character(0),
+                                    width = "14rem"),
+                 shiny::numericInput("tw_y_low", "Lowest value", NULL, width = "9rem",
+                                     updateOn = "blur"),
+                 shiny::numericInput("tw_y_high", "Highest value", NULL, width = "9rem",
+                                     updateOn = "blur")),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_n", "Grid size",
+                                    c("21 x 21" = "21", "31 x 31" = "31", "51 x 51" = "51"),
+                                    selected = "31", width = "10rem"),
+                 shiny::actionButton("run_tw", "Run two-way",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("tw_text"),
+      .pex_plot_output("tw_plot", 520, readout = TRUE)),
+    bslib::nav_panel(
+      "Scenarios",
+      shiny::p(class = "text-muted",
+               "A scenario runs the base case again with some inputs changed. Each row",
+               "changes one input of one scenario: a parameter (give its value), a",
+               "calculation (give its formula, in which its own name stands for its",
+               "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
+               "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
+               "correction (trapezoid, start or end) or discount_timing (start or end).",
+               "In a simulation, the settings a scenario can change are the discount rates."),
+      .pex_guided("scenarios", "How to read this"),
+      .pex_grid_div("grid_scenarios"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("scen_intervention", "Strategy", character(0),
+                                    width = "16rem"),
+                 shiny::selectInput("scen_outcome", "Outcome", outcomes, width = "20rem"),
+                 shiny::actionButton("run_scen", "Run scenarios",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("scen_note"),
+      .pex_plot_output("scen_plot", 400, readout = TRUE),
+      .pex_table_div("scen_table"),
+      # Only for a model with a budget table, once the scenarios have run (D95).
+      shiny::conditionalPanel(
+        "output.scen_has_budget",
+        bslib::card(
+          bslib::card_header("Budget impact"),
+          shiny::p(class = "text-muted",
+                   "The budget impact of the base case and of each scenario: the people of",
+                   "the budget table (Results) with the costs of each scenario's model, for",
+                   "the cost categories ticked there. The total is that of the years of",
+                   "the budget, and its change is from the base case's."),
+          .pex_table_div("scen_budget"),
+          shiny::uiOutput("scen_budget_notes"),
+          .pex_plot_output("scen_budget_plot", "auto", readout = TRUE)))),
+    bslib::nav_panel(
+      "Subgroups", value = "subgroups",
+      shiny::p(class = "text-muted",
+               "A subgroup analysis shows how the results differ between groups of people,",
+               "such as age groups: heterogeneity, rather than uncertainty. Each subgroup is",
+               "the base case with some inputs changed, run as a model of its own: a",
+               "parameter (give its value) or a calculation (give its formula, in which its",
+               "own name stands for its base-case formula). The population's costs, QALYs",
+               "and life years are the subgroups' results weighted by their shares (equal",
+               "shares when no weight is given), and its ICER comes from these, not from",
+               "the subgroups' ICERs."),
+      .pex_guided("subgroups", "How to read this"),
+      shiny::h5("Subgroups and their weights"),
+      .pex_grid_div("grid_subgroups"),
+      shiny::actionButton("sg_paste", "Paste a table"),
+      shiny::h5(class = "mt-4", "Values in each subgroup"),
+      .pex_grid_div("grid_subgroup_values"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("sg_intervention", "Strategy", character(0),
+                                    width = "16rem"),
+                 shiny::selectInput("sg_outcome", "Outcome", outcomes, width = "20rem"),
+                 shiny::actionButton("run_sg", "Run subgroups",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("sg_note"),
+      # The plot's height follows the number of subgroups.
+      .pex_plot_output("sg_plot", "auto", readout = TRUE),
+      .pex_table_div("sg_table"),
+      .pex_table_div("sg_runs")),
+    bslib::nav_panel(
+      "Probabilistic (PSA)",
+      shiny::p(class = "text-muted",
+               "All parameters with a distribution are drawn at random many times. The",
+               "same seed gives the same results."),
+      des_only(shiny::p(class = "text-muted",
+                        "In a simulation, each sample simulates every patient again, so the",
+                        "PSA takes as long as that many runs: try a few samples, or fewer",
+                        "patients, first. An analysis estimated to take more than two",
+                        "minutes asks before it starts.")),
+      .pex_guided("psa", "How to read this"),
+      shiny::div(class = "pex-inline",
+                 # The base case stays a choice after a scenario, and the empty box
+                 # that the server's updates leave reads the same.
+                 shiny::selectizeInput("psa_scenario", "Scenario", c("Base case" = ""),
+                                       width = "16rem",
+                                       options = list(allowEmptyOption = TRUE,
+                                                      placeholder = "Base case")),
+                 shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
+                                     max = 20000, step = 500, width = "10rem",
+                                     updateOn = "blur"),
+                 shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
+                                     width = "10rem", updateOn = "blur"),
+                 if (!web) des_only(.pex_cores_input("psa_cores")),
+                 shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
+                                     min = 0, step = 10000, width = "16rem",
+                                     updateOn = "blur"),
+                 shiny::actionButton("run_psa", "Run PSA", class = "btn-primary pex-btn-inline")),
+      .pex_external_panel(),
+      shiny::uiOutput("psa_note"),
+      .pex_table_div("psa_summary"),
+      shiny::div(class = "mb-3",
+                 shiny::downloadButton("dl_psa_samples", "Download samples (.csv)")),
+      bslib::layout_columns(
+        col_widths = c(6, 6, 6, 6, 6, 6, 6, 6),
+        bslib::card(bslib::card_header("Cost-effectiveness plane"),
+                    shiny::selectInput("psa_intervention", "Strategy", character(0)),
+                    .pex_plot_output("psa_ce", 400, readout = TRUE)),
+        bslib::card(bslib::card_header("Acceptability curves"),
+                    .pex_plot_output("psa_ceac", 480, readout = TRUE)),
+        .pex_expert(bslib::card(bslib::card_header("Expected loss"),
+                    shiny::p(class = "text-muted",
+                             "The net monetary benefit given up, on average over the",
+                             "samples, by choosing each strategy rather than the best one in",
+                             "each sample: how much is at stake, not only how often a",
+                             "strategy is best. The lowest curve is the optimal strategy, and",
+                             "its loss is the EVPI. Per person or for the population under",
+                             "Value of information, on a log scale: a curve that stops has",
+                             "reached 0 (the strategy is best in every sample)."),
+                    .pex_plot_output("psa_loss", 440, readout = TRUE)), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of information"),
+                    shiny::p(class = "text-muted",
+                             "What removing all uncertainty would be worth (EVPI), per",
+                             "person or, with the people treated each year, for everyone",
+                             "the decision affects (also used for the EVPPI). A blank",
+                             "discount rate uses the model's rate for costs (the",
+                             "scenario's, for the PSA of a scenario, and none for a PSA",
+                             "made elsewhere)."),
+                    shiny::div(class = "pex-inline",
+                               shiny::numericInput("voi_people", "People treated a year",
+                                                   NULL, min = 0, step = 100, width = "10.5rem",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("voi_years", "Years it applies", 10,
+                                                   min = 1, max = 1000, step = 1,
+                                                   width = "8rem", updateOn = "blur"),
+                               shiny::numericInput("voi_discount", "Discount rate (%)", NULL,
+                                                   min = 0, step = 0.5, width = "8.5rem",
+                                                   updateOn = "blur")),
+                    shiny::uiOutput("voi_note"),
+                    .pex_plot_output("psa_evpi", 400, readout = TRUE)), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of information by parameter"),
+                    shiny::p(class = "text-muted",
+                             "What removing the uncertainty in one parameter, or in a group",
+                             "of parameters together, would be worth (EVPPI) at the PSA's",
+                             "willingness-to-pay threshold. These are estimates from the PSA",
+                             "samples: more samples give more precise values."),
+                    shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
+                    .pex_plot_output("psa_evppi", 420, readout = TRUE),
+                    shiny::uiOutput("psa_evppi_note"),
+                    .pex_table_div("evppi_table"),
+                    bslib::accordion(
+                      open = FALSE,
+                      bslib::accordion_panel(
+                        "Groups of parameters",
+                        shiny::p(class = "text-muted",
+                                 "A study often measures several parameters at once, such as",
+                                 "a trial that gives the treatment effect and the utilities.",
+                                 "Name a group and list its parameters, one row each, to see",
+                                 "what removing their uncertainty together would be worth:",
+                                 "EVPPIs do not add up, so a group needs its own estimate.",
+                                 "A group has two to 100 parameters with a distribution and",
+                                 "needs at least 50 samples for two parameters, 250 for three",
+                                 "and 512 for four or more; a group of five or more is",
+                                 "estimated by Gaussian process regression, which takes",
+                                 "longer, and has no standard error. The groups are saved",
+                                 "with the model and change no result."),
+                        .pex_grid_div("grid_parameter_groups")))), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of a study"),
+                    shiny::p(class = "text-muted",
+                             "What a study of one or two parameters would be worth (EVSI),",
+                             "for each number of people in it, at the PSA's",
+                             "willingness-to-pay threshold: per person or for the population",
+                             "under Value of information. A study learns less than perfect",
+                             "information, so its EVSI lies below the EVPPI of its parameters",
+                             "and approaches it as the study grows. A count of the people with",
+                             "an event informs a probability (a parameter whose samples are",
+                             "between 0 and 1); the mean of a measurement informs any",
+                             "parameter, given the standard deviation of one measurement.",
+                             "These are estimates from the PSA samples: they vary with the",
+                             "samples and are often too high when few samples change the best",
+                             "strategy."),
+                    shiny::div(class = "pex-inline",
+                               shiny::selectInput("evsi_design", "Study", c(
+                                 "People with an event" = "binary",
+                                 "People with an event in two groups" = "trial_binary",
+                                 "Mean of a measurement" = "normal_known"), width = "18rem"),
+                               shiny::selectInput("evsi_parameter", "Parameter", character(0),
+                                                  width = "14rem"),
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'trial_binary'",
+                                 shiny::selectInput("evsi_parameter2",
+                                                    "Parameter of the second group",
+                                                    character(0), width = "14rem")),
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'normal_known'",
+                                 shiny::numericInput("evsi_sd",
+                                                     "Standard deviation of one measurement",
+                                                     NULL, min = 0, width = "16rem",
+                                                     updateOn = "blur")),
+                               shiny::textInput("evsi_n",
+                                                "Numbers of people (per group for two groups)",
+                                                "10, 25, 50, 100, 250, 500, 1000",
+                                                width = "20rem", updateOn = "blur"),
+                               shiny::checkboxInput("evsi_se", "Standard errors (slower)"),
+                               shiny::actionButton("run_evsi", "Estimate",
+                                                   class = "btn-primary pex-btn-inline")),
+                    shiny::uiOutput("evsi_note"),
+                    .pex_plot_output("psa_evsi", 400, readout = TRUE),
+                    .pex_table_div("evsi_table")), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Net benefit of a study"),
+                    shiny::p(class = "text-muted",
+                             "What the study estimated under Value of a study is worth for",
+                             "everyone the decision affects (the population under Value of",
+                             "information), less what it costs: the expected net benefit of",
+                             "sampling (ENBS) of each number of people. A study is worth",
+                             "doing only when its ENBS is above 0, and the best size has the",
+                             "highest ENBS; sizes within 5% of it are nearly as good, as the",
+                             "estimates vary with the samples. If a cost is uncertain, give its",
+                             "95% interval: the card then gives the probability that each size",
+                             "is worth its cost."),
+                    # Each cost and its 95% interval, blank for a known cost (D109).
+                    shiny::div(class = "pex-cost-row",
+                               shiny::numericInput("enbs_setup", "Cost to set up the study",
+                                                   NULL, min = 0, step = 1000,
+                                                   width = "100%", updateOn = "blur"),
+                               shiny::numericInput("enbs_setup_low",
+                                                   "Setup cost, 95% interval: from", NULL,
+                                                   min = 0, step = 1000, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_setup_high",
+                                                   "Setup cost, 95% interval: to", NULL,
+                                                   min = 0, step = 1000, width = "100%",
+                                                   updateOn = "blur")),
+                    shiny::div(class = "pex-cost-row",
+                               shiny::numericInput("enbs_per_person",
+                                                   "Cost per person in the study", NULL,
+                                                   min = 0, step = 10, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_per_person_low",
+                                                   "Cost per person, 95% interval: from", NULL,
+                                                   min = 0, step = 10, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_per_person_high",
+                                                   "Cost per person, 95% interval: to", NULL,
+                                                   min = 0, step = 10, width = "100%",
+                                                   updateOn = "blur")),
+                    shiny::uiOutput("enbs_note"),
+                    .pex_plot_output("psa_enbs", 400, readout = TRUE),
+                    .pex_table_div("enbs_table")), "value_of_information"),
+        bslib::card(bslib::card_header("Convergence"),
+                    shiny::p(class = "text-muted",
+                             "The mean incremental net monetary benefit (INMB) against the",
+                             "comparator as samples are added, with its 95% Monte Carlo",
+                             "interval. If the line still drifts at the right, run more",
+                             "samples."),
+                    shiny::uiOutput("psa_conv_note"),
+                    .pex_plot_output("psa_conv", 400, readout = TRUE))),
+      # Only for a model with a budget table, once a PSA has run (D94).
+      shiny::conditionalPanel(
+        "output.psa_has_budget",
+        bslib::card(
+          bslib::card_header("Budget impact"),
+          shiny::p(class = "text-muted",
+                   "The budget impact of each sample: the people of the budget table",
+                   "(Results) with the sample's costs, for the cost categories ticked",
+                   "there. The table gives the means over the samples, their 95% intervals",
+                   "and the share of samples in which the new mix costs more."),
+          .pex_table_div("psa_budget"),
+          .pex_plot_output("psa_budget_plot", 360, readout = TRUE)))))
+
+  # Only the web version can make links that open the model (D73).
+  share <- if (isTRUE(getOption("pexeasy.web"))) list(
+    bslib::card(bslib::card_header("Share as a link"),
+                shiny::p("A link that opens this model in PEx Easy on the web. The model",
+                         "is stored in the link itself, not on a server. Make a new link",
+                         "after changing the model."),
+                shiny::actionButton("share_create", "Create link", class = "btn-primary"),
+                # pex-web.js shows the link here, with the note on who can open it,
+                # which screen readers also read at the link; the link and its button
+                # have no id, so they are not Shiny inputs.
+                shiny::div(class = "pex-share", hidden = NA,
+                           shiny::div(id = "pex-share-warning",
+                                      class = "alert alert-warning py-2 mb-2 pex-share-warning",
+                                      .pex_share_warning),
+                           shiny::div(class = "pex-share-row",
+                                      shiny::tags$input(type = "text", readonly = NA,
+                                                        class = "form-control pex-share-url",
+                                                        `aria-label` = "Link to this model",
+                                                        `aria-describedby` = "pex-share-warning"),
+                                      shiny::tags$button(
+                                        type = "button",
+                                        class = "btn btn-outline-secondary pex-share-copy",
+                                        "Copy link"))),
+                shiny::uiOutput("share_note")))
+  export <- shiny::tagList(
+    .pex_guided("export"),
+    bslib::layout_columns(
+      col_widths = 6,
+      bslib::card(bslib::card_header("Save the model"),
+                  shiny::p("A JSON file you can open again in PEx Easy (Build > Start),",
+                           "with the analysis settings: the same file as Save at the top."),
+                  shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save")),
+      !!!share,
+      .pex_expert(bslib::card(
+        bslib::card_header("R script"),
+        shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
+                 "for review, version control or further work in R."),
+        shiny::downloadButton("dl_r", "Download R script")), "r_script"),
+      bslib::card(bslib::card_header("Results"),
+                  shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
+                  shiny::downloadButton("dl_results", "Download results (.csv)")),
+      bslib::card(bslib::card_header("Report"),
+                  shiny::p("A web page that describes the model, its inputs, checks and results,",
+                           "with the sensitivity analyses that are up to date. Open it in a",
+                           "browser to read it or to print it as a PDF."),
+                  shiny::downloadButton("dl_report", "Download report (.html)")),
+      bslib::card(bslib::card_header("Methods"),
+                  shiny::p("The methods in fixed sentences and equations, to adapt for a paper,",
+                           "a protocol or a submission: the structure, the equations, the inputs",
+                           "and the sensitivity analyses that are up to date. The web page",
+                           "pastes into a word processor; the Markdown file, with LaTeX",
+                           "equations, is for Quarto, R Markdown or pandoc (which turns it into",
+                           "a Word document)."),
+                  shiny::div(class = "d-flex flex-wrap gap-2",
+                             shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
+                             shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    bslib::card(bslib::card_header("Changes"),
+                shiny::p("What the current model changes from the model as it was opened",
+                         "(the example, file or link you opened, or the model you started),",
+                         "or from a saved model: each setting and analysis setting, and each",
+                         "row added, removed or changed."),
+                shiny::fileInput("chg_file", "Compare with a saved model (.json)",
+                                 accept = ".json"),
+                shiny::actionButton("chg_opened", "Compare with the model as opened",
+                                    class = "mb-3 align-self-start"),
+                shiny::uiOutput("chg_note"),
+                shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
+
+  glossary <- .pex_glossary
+  glossary[["Monte Carlo error"]] <- paste(
+    glossary[["Monte Carlo error"]], "The results of a patient-level simulation have one",
+    "too, from the limited number of patients: Results > Simulated patients and Repeated",
+    "runs show it.")
+  glossary <- c(glossary, .pex_des_glossary)
+  help <- bslib::layout_columns(
+    col_widths = c(6, 6),
+    bslib::card(bslib::card_header("Glossary"),
+                shiny::tags$dl(class = "pex-glossary",
+                               lapply(names(glossary), function(term) {
+                                 shiny::tagList(shiny::tags$dt(term),
+                                                shiny::tags$dd(glossary[[term]]))
+                               }))),
+    shiny::div(
+      bslib::card(bslib::card_header("Writing formulas"),
+                  shiny::p("Formulas use R syntax. Every name must be a parameter, a",
+                           "calculation, a table (inside lookup) or one of the time",
+                           "variables."),
+                  .pex_formula_help()),
+      bslib::card(bslib::card_header("Formulas of a patient-level simulation"),
+                  shiny::p("Calculations are computed once per run, with the functions",
+                           "above. The formulas of items and reactions are computed",
+                           "for one patient at a time, by WARDEN, and can use these:"),
+                  .pex_des_formula_help()),
+      .pex_about_card()))
+
+  bslib::page_navbar(
+    title = "PEx Easy",
+    id = "main_nav",
+    fillable = FALSE,
+    theme = bslib::bs_theme(
+      version = 5, primary = "#257de0",
+      base_font = bslib::font_collection("system-ui", "-apple-system", "Segoe UI",
+                                         "Roboto", "sans-serif")),
+    header = shiny::tags$head(
+      shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
+      shiny::tags$script(src = "pexeasy/pex-grid.js"),
+      shiny::tags$script(src = "pexeasy/pex-app.js"),
+      shiny::tags$script(src = "pexeasy/pex-digitize.js"),
+      # The web version (tools/build_pexeasy_web.R) sets this option.
+      if (isTRUE(getOption("pexeasy.web"))) shiny::tags$script(src = "pexeasy/pex-web.js")),
+    sidebar = bslib::sidebar(
+      title = "Status", width = 300, open = "desktop",
+      des_only(shiny::actionButton("run_sim", "Run simulation",
+                                   class = "btn-primary w-100 mb-3")),
+      shiny::uiOutput("status")),
+    footer = .pex_welcome(),
+    bslib::nav_panel("Build", build),
+    bslib::nav_panel("Results", results),
+    bslib::nav_panel("Sensitivity", sensitivity),
+    bslib::nav_panel("Save and export", export),
+    bslib::nav_panel("Help", help),
+    bslib::nav_spacer(),
+    bslib::nav_item(.pex_view_switch()),
+    bslib::nav_item(shiny::div(
+      class = "pex-history",
+      shiny::actionButton("undo", "Undo", class = "btn-outline-secondary btn-sm",
+                          disabled = TRUE),
+      shiny::actionButton("redo", "Redo", class = "btn-outline-secondary btn-sm",
+                          disabled = TRUE),
+      # pex-app.js marks it while the model has unsaved changes.
+      shiny::downloadButton("dl_json_nav", "Save", icon = NULL,
+                            class = "btn-outline-primary btn-sm pex-save"))),
+    # The web version runs on the package website, next to the guide. The
+    # website has the app page at app/ and Shinylive runs the app in a frame
+    # at app/app_<id>/; pex-web.js resolves data-pex-site against app/.
+    if (isTRUE(getOption("pexeasy.web"))) {
+      bslib::nav_item(shiny::tags$a(
+        "Guide", class = "nav-link", href = "../../articles/pexeasy.html",
+        target = "_blank", rel = "noopener", `data-pex-site` = "../articles/pexeasy.html"))
+    }
+  )
+}
+
+# Server --------------------------------------------------------------------------------
+
+# Undo keeps this many earlier versions of the model.
+.pex_max_undo <- 100L
+
+# An analysis of a simulation estimated to take longer asks before it starts.
+.pex_long_run_seconds <- 120
+
+# The methods of the Calibration card; "auto" leaves the choice to
+# pex_calibrate().
+.pex_calibration_methods <- c(
+  "Automatic (Brent's method for one parameter, Nelder-Mead for more)" = "auto",
+  "Nelder-Mead" = "Nelder-Mead", "BFGS (no bounds)" = "BFGS", "L-BFGS-B" = "L-BFGS-B",
+  "Brent's method (one parameter)" = "Brent")
+
+# A duration of minutes or hours in words.
+.pex_duration <- function(seconds) {
+  minutes <- seconds / 60
+  if (minutes < 90) paste(round(minutes), "minutes") else paste(signif(minutes / 60, 2), "hours")
+}
+
+# Numbers in the grid are sent as text that reads back exactly.
+.pex_grid_payload <- function(g) {
+  cols <- lapply(g$rows, function(v) {
+    if (is.numeric(v)) {
+      s <- .pex_num_text(v)
+      s[is.na(v)] <- ""
+      I(s)
+    } else if (is.logical(v)) {
+      I(v)
+    } else {
+      I(as.character(v))
+    }
+  })
+  ctx <- g$context
+  for (k in intersect(c("states", "values", "keys"), names(ctx))) ctx[[k]] <- I(ctx[[k]])
+  list(columns = g$columns, rows = cols, n = nrow(g$rows), context = ctx,
+       options = g$options)
+}
+
+# The text of an input's value, the same for the value the app puts in the
+# input and for the browser's report of it (D118): "" for no value (a number
+# box cannot show a number that is not finite), numbers to 10 significant
+# digits, as the app shows them, and several values sorted.
+.pex_input_key <- function(x) {
+  if (is.numeric(x)) x <- signif(x[is.finite(x)], 10)
+  x <- as.character(x)
+  paste(sort(x[!is.na(x) & nzchar(x)], method = "radix"), collapse = "\n")
+}
+
+.pex_server <- function(initial_model = NULL) {
+  if (is.null(initial_model)) initial_model <- .pex_new_model()
+  .pex_assert_model(initial_model)
+  # The web version runs no simulation: it gives the files that run one in
+  # R on the user's computer (D146).
+  web <- isTRUE(getOption("pexeasy.web"))
+  grid_sections <- c("states", "strategies", "cost_categories", "parameters",
+                     "correlations", "calculations", "tables", "transitions",
+                     "curves", "initial_shares", "state_values", "entry_values",
+                     "start_values", "scenarios",
+                     "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
+                     "calibration_targets", "calibration_parameters",
+                     "events", "resources", "items", "reactions", "outcomes", "patient_data",
+                     "nodes", "node_probabilities", "node_payoffs")
+  # Grids to show again after an edit: the scenarios and subgroup values grids
+  # offer the names of the parameters and calculations (and the second the
+  # subgroups), the correlations grid the parameters with a distribution, the
+  # parameter groups grid and the grid of the parameters to calibrate the
+  # parameters, the observed survival grid the strategies and curves, the
+  # budget grid the strategies, the calibration targets grid the strategies
+  # and states, the reactions grid the strategies, events, items and resources
+  # of units, and the outcomes grid the items. A tree's grids have a row for
+  # each node (D119); the nodes grid itself is shown again when the names of
+  # the nodes change, since it offers them as parents.
+  # Renaming a strategy also renames it in the formulas of items and
+  # reactions.
+  dependents <- list(states = c(setdiff(.pex_matrix_sections, .pex_tree_grids), "observed",
+                                "calibration_targets"),
+                     strategies = c(.pex_matrix_sections, "observed", "budget",
+                                    "calibration_targets", "items", "reactions"),
+                     cost_categories = c("state_values", "entry_values", "start_values",
+                                         "node_payoffs"),
+                     nodes = .pex_tree_grids,
+                     parameters = c("scenarios", "subgroup_values", "correlations",
+                                    "parameter_groups", "calibration_parameters"),
+                     calculations = c("scenarios", "subgroup_values"),
+                     subgroups = "subgroup_values", events = "reactions",
+                     resources = "reactions", items = c("reactions", "outcomes"))
+  # The build steps of each type of model, in matching places: when a change
+  # of type hides the step on screen, the step in its place is opened.
+  type_pages <- list(markov = c("states", "transitions", "fit", "values"),
+                     psm = c("states", "curves", "fit", "values"),
+                     decision_tree = c("tree", "probabilities", "probabilities", "values"),
+                     des = c("events", "items", "items", "reactions"))
+  strategy_input <- c(transitions = "tr_strategy", initial_shares = "tr_strategy",
+                      curves = "cv_strategy", state_values = "sv_strategy",
+                      entry_values = "ev_strategy", start_values = "start_strategy",
+                      node_probabilities = "np_strategy", node_payoffs = "nv_strategy")
+  # The inputs of the analysis settings (D83). The discount rate of the
+  # population is shown in percent.
+  analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
+                        psa_wtp_max = "wtp_max", th_low = "threshold_low",
+                        th_high = "threshold_high", tw_x_low = "twoway_x_low",
+                        tw_x_high = "twoway_x_high", tw_y_low = "twoway_y_low",
+                        tw_y_high = "twoway_y_high", voi_people = "population_people",
+                        voi_years = "population_years", voi_discount = "population_discount",
+                        rep_n = "replicate_runs")
+  number_scale <- c(voi_discount = 100)
+  analysis_selects <- c(th_parameter = "threshold_parameter",
+                        th_intervention = "threshold_strategy", tw_x = "twoway_x",
+                        tw_y = "twoway_y", psa_scenario = "psa_scenario")
+  default_analysis <- pex_analysis_settings()
+
+  function(input, output, session) {
+    # The model and its analysis settings are kept apart (D83): `model` holds
+    # the model with the default analysis settings, so that choosing an
+    # analysis setting reruns nothing, and `analysis` the settings chosen.
+    # full_model() puts them together to save, share, compare or export.
+    without_analysis <- function(m) {
+      m$analysis_settings <- default_analysis
+      m
+    }
+    model <- shiny::reactiveVal(without_analysis(initial_model))
+    analysis <- shiny::reactiveVal(initial_model$analysis_settings)
+    full_model <- function() {
+      m <- model()
+      m$analysis_settings <- analysis()
+      m
+    }
+    # The model as last opened or saved, for the unsaved changes.
+    saved_model <- shiny::reactiveVal(initial_model)
+    unsaved <- shiny::reactive(!identical(full_model(), saved_model()))
+    # `version` counts every change; `results_version` only changes that can
+    # change results, so that analyses stay current when observed survival
+    # changes.
+    version <- shiny::reactiveVal(0L)
+    results_version <- shiny::reactiveVal(0L)
+    dsa_res <- shiny::reactiveVal(NULL)
+    psa_res <- shiny::reactiveVal(NULL)
+    scen_res <- shiny::reactiveVal(NULL)
+    sg_res <- shiny::reactiveVal(NULL)
+    th_res <- shiny::reactiveVal(NULL)
+    tw_res <- shiny::reactiveVal(NULL)
+    # The value of a study, with the PSA it was estimated from (D106).
+    evsi_res <- shiny::reactiveVal(NULL)
+    # The last run of a simulation (see base_run()), and an analysis of a
+    # simulation that waits for the user's go-ahead.
+    sim_res <- shiny::reactiveVal(NULL)
+    rep_res <- shiny::reactiveVal(NULL)
+    pending_analysis <- shiny::reactiveVal(NULL)
+    # The last calibration, with the model's targets and parameters to
+    # calibrate as they were when it ran (see cal_current()).
+    cal_res <- shiny::reactiveVal(NULL)
+    # For each grid, the names of its rows by the ids the browser knows them
+    # by, and the number of the last rows the server sent it (see push_grid()).
+    ids <- new.env(parent = emptyenv())
+    versions <- new.env(parent = emptyenv())
+    shown_strategies <- NULL
+    shown_parameters <- NULL
+    shown_categories <- NULL
+    # The values the app put in the inputs whose observers change the model
+    # or its analysis settings, while the browser's reports of them may still
+    # come (D118): for each input, their keys (.pex_input_key()), oldest
+    # first, and the numbers of the flushes that sent them. A report comes
+    # late when the app has shown another model since: it must not be taken
+    # for an edit of that model.
+    echoes <- list()
+    echo_flush <- 0L
+    echo_flush_open <- FALSE
+    # The Changes card compares the model with the model as it was opened or
+    # started, or with a saved file (a list of the model and the file's name).
+    opened_model <- shiny::reactiveVal(NULL)
+    chg_file_model <- shiny::reactiveVal(NULL)
+    pending <- NULL
+    # Earlier versions of the model (most recent last) and undone ones (next
+    # first). Every change made through set_model() is one step.
+    history <- list()
+    future <- list()
+    shown_history <- c(FALSE, FALSE)
+
+    update_history_buttons <- function() {
+      can <- c(length(history) > 0L, length(future) > 0L)
+      if (identical(can, shown_history)) return(invisible())
+      shown_history <<- can
+      shiny::updateActionButton(session, "undo", disabled = !can[1L])
+      shiny::updateActionButton(session, "redo", disabled = !can[2L])
+    }
+
+    # Called before the app puts a value in one of those inputs. A value the
+    # input shows, or will show once the browser has applied the values put
+    # before, is not kept: no report of it comes. The first value kept in a
+    # flush numbers the flush; the number is sent once the flush has gone
+    # (custom messages leave at once, input values at its end), and
+    # pex-app.js answers it in input pex_sync after the browser has applied
+    # the flush and sent its reports.
+    expect_echo <- function(id, value) {
+      key <- .pex_input_key(value)
+      kept <- echoes[[id]]
+      last <- if (length(kept$key)) {
+        kept$key[length(kept$key)]
+      } else {
+        .pex_input_key(shiny::isolate(input[[id]]))
+      }
+      if (identical(key, last)) return(invisible())
+      if (!echo_flush_open) {
+        echo_flush_open <<- TRUE
+        echo_flush <<- echo_flush + 1L
+        n <- echo_flush
+        session$onFlushed(function() {
+          echo_flush_open <<- FALSE
+          session$sendCustomMessage("pex-sync", n)
+        })
+      }
+      echoes[[id]] <<- list(key = c(kept$key, key), flush = c(kept$flush, echo_flush))
+    }
+    # Called first by the observers of those inputs: TRUE when the input
+    # reports a value the app put there, which is then forgotten with the
+    # older ones (the browser skips reports: it sends the last of the values
+    # it applied together, and only a value that differs from the last it
+    # sent). Any other report is the user's edit: the input then shows what
+    # the user did, so all are forgotten and the model follows the input.
+    is_echo <- function(id) {
+      kept <- echoes[[id]]
+      i <- match(.pex_input_key(input[[id]]), kept$key)
+      echoes[[id]] <<- if (!is.na(i) && i < length(kept$key)) {
+        list(key = kept$key[-seq_len(i)], flush = kept$flush[-seq_len(i)])
+      }
+      !is.na(i)
+    }
+    # The browser has applied the flushes up to the number answered, and their
+    # reports came with the answer or before it; this observer runs after
+    # the observers of those reports.
+    shiny::observeEvent(input$pex_sync, {
+      n <- input$pex_sync
+      if (!is.numeric(n) || length(n) != 1L) return()
+      for (id in names(echoes)) {
+        later <- echoes[[id]]$flush > n
+        echoes[[id]] <<- if (any(later)) lapply(echoes[[id]], `[`, later)
+      }
+    }, priority = -100)
+
+    count_change <- function(m) {
+      version(shiny::isolate(version()) + 1L)
+      if (!.pex_same_results(m, shiny::isolate(model()))) {
+        results_version(shiny::isolate(results_version()) + 1L)
+      }
+    }
+
+    set_model <- function(m) {
+      current <- shiny::isolate(model())
+      if (!identical(m, current)) {
+        history <<- c(utils::tail(history, .pex_max_undo - 1L), list(current))
+        future <<- list()
+        count_change(m)
+        model(m)
+        update_history_buttons()
+      }
+    }
+
+    # Every push of a grid's rows numbers them (`version`): the grid sends the
+    # number with its edits, and an edit of rows that have been replaced since
+    # is refused (D119). A push that answers a grid's own edit (`echo`, the
+    # edit's nonce) sends only the columns: the grid keeps its rows, and the
+    # server their ids and number.
+    push_grid <- function(section, echo = NULL) {
+      m <- shiny::isolate(model())
+      strategy <- if (section %in% names(strategy_input)) {
+        shiny::isolate(input[[strategy_input[[section]]]])
+      }
+      g <- .pex_grid_get(m, section, strategy)
+      if (!is.null(echo)) {
+        session$sendInputMessage(paste0("grid_", section), list(columns = g$columns, echo = echo))
+        return(invisible())
+      }
+      if (section %in% .pex_id_sections) {
+        ids[[section]] <- stats::setNames(g$rows$name, g$rows$.id)
+      }
+      versions[[section]] <- (versions[[section]] %||% 0) + 1
+      payload <- .pex_grid_payload(g)
+      payload$version <- versions[[section]]
+      session$sendInputMessage(paste0("grid_", section), payload)
+    }
+
+    # A select keeps the choice on screen when it is still one of the
+    # choices. A select of the analysis settings shows the saved choice
+    # first, when it is one of them, and the default when a model is opened
+    # without one.
+    choose <- function(id, choices, default, opening) {
+      analysis_input <- id %in% names(analysis_selects)
+      saved <- if (analysis_input) shiny::isolate(analysis())[[analysis_selects[[id]]]]
+      cur <- if (!(opening && analysis_input)) shiny::isolate(input[[id]])
+      selected <- if (isTRUE(saved %in% choices)) {
+        saved
+      } else if (length(cur) == 1L && cur %in% choices) {
+        cur
+      } else {
+        default
+      }
+      if (analysis_input) expect_echo(id, selected)
+      shiny::updateSelectInput(session, id, choices = choices, selected = selected)
+    }
+
+    update_strategy_inputs <- function(force = FALSE, opening = FALSE) {
+      m <- shiny::isolate(model())
+      s <- m$strategies$name
+      if (!force && identical(s, shown_strategies)) return(invisible())
+      shown_strategies <<- s
+      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
+                   "np_strategy", "nv_strategy", "tree_strategy", "rx_strategy",
+                   "res_trace_strategy", "res_cycles_strategy", "res_paths_strategy",
+                   "copy_from")) {
+        choose(id, s, s[1L], opening)
+      }
+      comp <- .pex_comparator(m)
+      others <- setdiff(s, comp)
+      for (id in c("dsa_intervention", "scen_intervention", "sg_intervention",
+                   "th_intervention")) {
+        choose(id, others, others[1L], opening)
+      }
+      choose("rep_strategy", s, c(others, comp)[1L], opening)
+      selected <- if (comp %in% s) comp else character(0)
+      expect_echo("set_comparator", selected)
+      shiny::updateSelectInput(session, "set_comparator", choices = s, selected = selected)
+    }
+
+    update_parameter_input <- function(force = FALSE, opening = FALSE) {
+      p <- shiny::isolate(model())$parameters$name
+      if (!force && identical(p, shown_parameters)) return(invisible())
+      shown_parameters <<- p
+      defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
+                       tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L))
+      for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
+    }
+
+    # The boxes of the budget impact's cost categories show the saved choice
+    # (.pex_budget_choice()) when a model is opened and when the categories
+    # change.
+    update_category_input <- function(force = FALSE) {
+      cats <- shiny::isolate(model())$cost_categories$name
+      if (!force && identical(cats, shown_categories)) return(invisible())
+      shown_categories <<- cats
+      selected <- .pex_budget_choice(shiny::isolate(analysis())$budget_categories, cats)
+      expect_echo("budget_categories", selected)
+      shiny::updateCheckboxGroupInput(session, "budget_categories", choices = cats,
+                                      selected = selected, inline = TRUE)
+    }
+
+    # The number boxes, the grid size, the numbers of patients and the PSA's
+    # scenario of the analysis settings, when a model is opened. Numbers are
+    # rounded to 10 significant digits, as in the settings, and a blank box
+    # is a missing value (blank numbers of patients, the model's number).
+    update_analysis_inputs <- function() {
+      a <- shiny::isolate(analysis())
+      for (id in names(analysis_numbers)) {
+        v <- a[[analysis_numbers[[id]]]]
+        if (id %in% names(number_scale)) v <- v * number_scale[[id]]
+        value <- if (is.na(v)) "" else signif(v, 10)
+        expect_echo(id, value)
+        shiny::updateNumericInput(session, id, value = value)
+      }
+      grid <- as.character(a$twoway_grid)
+      if (!isTRUE(grid %in% c("21", "31", "51"))) grid <- "31"
+      expect_echo("tw_n", grid)
+      shiny::updateSelectInput(session, "tw_n", selected = grid)
+      p <- a$replicate_patients
+      patients <- if (is.null(p)) "" else paste(.pex_num_text(p), collapse = " ")
+      expect_echo("rep_patients", patients)
+      shiny::updateTextInput(session, "rep_patients", value = patients)
+      update_psa_scenario(force = TRUE)
+    }
+
+    # The PSA's scenario box offers the base case and the model's scenarios
+    # (D92). It is sent again when their names change, and when a model is
+    # opened (`force`), with the saved scenario when it is one of them, else
+    # the base case; a saved name that is gone is kept until another is
+    # chosen.
+    psa_scenario_choices <- NULL
+    update_psa_scenario <- function(force = FALSE) {
+      choices <- .pex_psa_scenario_choices(shiny::isolate(model()))
+      if (!force && identical(choices, psa_scenario_choices)) return(invisible())
+      psa_scenario_choices <<- choices
+      saved <- shiny::isolate(analysis())$psa_scenario
+      selected <- if (isTRUE(saved %in% choices)) saved else ""
+      expect_echo("psa_scenario", selected)
+      shiny::updateSelectizeInput(session, "psa_scenario", choices = choices, selected = selected)
+    }
+
+    # The type menu, and the build steps of the model's type (type_pages);
+    # a simulation has no two-way analysis. A change of type, or undo, can
+    # hide the step on screen; the step in its place is then opened.
+    show_type <- function() {
+      type <- shiny::isolate(model())$type
+      shown <- type_pages[[type]]
+      hidden <- setdiff(unlist(type_pages), shown)
+      expect_echo("set_type", type)
+      shiny::updateSelectInput(session, "set_type", selected = type)
+      on_screen <- shiny::isolate(input$build_step)
+      open <- if (length(on_screen) == 1L && on_screen %in% hidden) {
+        shown[match(on_screen, Find(\(pages) on_screen %in% pages, type_pages))]
+      }
+      for (page in unique(shown)) {
+        bslib::nav_show("build_step", page, select = identical(page, open))
+      }
+      for (page in hidden) bslib::nav_hide("build_step", page)
+      if (type == "des") {
+        if (identical(shiny::isolate(input$sensitivity_tab), "twoway")) {
+          bslib::nav_select("sensitivity_tab", "dsa")
+        }
+        bslib::nav_hide("sensitivity_tab", "twoway")
+      } else {
+        bslib::nav_show("sensitivity_tab", "twoway")
+      }
+    }
+
+    # The settings inputs show the model's settings.
+    update_setting_inputs <- function() {
+      m <- shiny::isolate(model())
+      s <- m$settings
+      show_type()
+      numbers <- list(
+        set_cycle_length = signif(s$cycle_length * .pex_unit_per_year[[s$cycle_unit]], 10),
+        set_horizon = signif(s$n_cycles * s$cycle_length, 10),
+        set_disc_costs = signif(100 * s$discount_costs, 10),
+        set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
+        set_patients = s$patients, set_simulation_seed = s$simulation_seed)
+      selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
+                      set_discount_timing = s$discount_timing, set_accumulate = s$accumulate,
+                      set_patient_rows = s$patient_rows)
+      # A text box drops line breaks and a text area writes them as "\n": each
+      # is given the text the browser will report.
+      texts <- list(set_name = gsub("[\r\n]", "", m$name),
+                    set_currency = gsub("[\r\n]", "", s$currency))
+      description <- gsub("\r\n?", "\n", m$description)
+      for (id in names(numbers)) {
+        expect_echo(id, numbers[[id]])
+        shiny::updateNumericInput(session, id, value = numbers[[id]])
+      }
+      for (id in names(selects)) {
+        expect_echo(id, selects[[id]])
+        shiny::updateSelectInput(session, id, selected = selects[[id]])
+      }
+      for (id in names(texts)) {
+        expect_echo(id, texts[[id]])
+        shiny::updateTextInput(session, id, value = texts[[id]])
+      }
+      expect_echo("set_description", description)
+      shiny::updateTextAreaInput(session, "set_description", value = description)
+      expect_echo("set_constrained", isTRUE(s$constrained))
+      shiny::updateCheckboxInput(session, "set_constrained", value = isTRUE(s$constrained))
+    }
+
+    show_model <- function(opening = FALSE) {
+      update_setting_inputs()
+      update_strategy_inputs(force = TRUE, opening = opening)
+      update_parameter_input(force = TRUE, opening = opening)
+      update_category_input(force = opening)
+      if (opening) update_analysis_inputs()
+      for (sec in grid_sections) push_grid(sec)
+    }
+
+    # A model with its analysis settings, as the grids give it after a
+    # rename (D83), goes in as one step.
+    set_full_model <- function(m) {
+      analysis(m$analysis_settings)
+      set_model(without_analysis(m))
+    }
+
+    # Another model starts a new history.
+    load_model <- function(m) {
+      set_full_model(m)
+      opened_model(m)
+      saved_model(m)
+      chg_file_model(NULL)
+      history <<- list()
+      future <<- list()
+      update_history_buttons()
+      dsa_res(NULL)
+      psa_res(NULL)
+      scen_res(NULL)
+      sg_res(NULL)
+      th_res(NULL)
+      tw_res(NULL)
+      evsi_res(NULL)
+      sim_res(NULL)
+      rep_res(NULL)
+      cal_res(NULL)
+      show_model(opening = TRUE)
+    }
+
+    # Undo and redo show another version of the same model. It counts as a
+    # change, so DSA and PSA results become out of date unless only the
+    # observed survival changed.
+    step_to <- function(m) {
+      count_change(m)
+      model(m)
+      update_history_buttons()
+      show_model()
+    }
+    shiny::observeEvent(input$undo, {
+      if (length(history) == 0L) return()
+      future <<- c(list(model()), future)
+      m <- history[[length(history)]]
+      history <<- history[-length(history)]
+      step_to(m)
+    })
+    shiny::observeEvent(input$redo, {
+      if (length(future) == 0L) return()
+      history <<- c(history, list(model()))
+      m <- future[[1L]]
+      future <<- future[-1L]
+      step_to(m)
+    })
+
+    fit_page <- .pex_fit_server(input, output, session, model, set_model, show_model)
+
+    # Opening another model asks first if the current one has changes that
+    # are not saved. The question replaces the Start a new model dialog;
+    # without it, the dialog closes here.
+    replace_model <- function(m) {
+      if (!shiny::isolate(unsaved())) {
+        shiny::removeModal()
+        return(load_model(m))
+      }
+      pending <<- m
+      shiny::showModal(shiny::modalDialog(
+        title = "Replace the current model?",
+        "The current model has changes that are not saved, which will be lost. To",
+        "keep them, cancel and save the model first (Save, at the top).",
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("confirm_replace", "Replace it", class = "btn-danger"))))
+    }
+    shiny::observeEvent(input$confirm_replace, {
+      shiny::removeModal()
+      if (!is.null(pending)) load_model(pending)
+      pending <<- NULL
+    })
+
+    shiny::isolate(load_model(initial_model))
+
+    # Grid edits
+    lapply(grid_sections, function(sec) {
+      id <- paste0("grid_", sec)
+      shiny::observeEvent(input[[id]], {
+        inp <- tryCatch(.pex_grid_input(input[[id]]), error = function(e) NULL)
+        if (is.null(inp)) return()
+        # An edit of rows that a later push has replaced is refused: that push
+        # is on its way to the grid.
+        if (!is.null(inp$version) && !isTRUE(inp$version == versions[[sec]])) {
+          shiny::showNotification(paste(
+            "The table has changed since it was shown; it has been refreshed, so please",
+            "enter your last change again."), type = "error", duration = 8)
+          return()
+        }
+        # The full model, so that renames reach the analysis settings.
+        current <- full_model()
+        res <- .pex_grid_set(current, sec, inp$rows, ids = ids[[sec]], context = inp$context)
+        if (!is.null(res$error)) {
+          shiny::showNotification(res$error, type = "error", duration = 8)
+          push_grid(sec)
+          return()
+        }
+        if (sec %in% .pex_id_sections) ids[[sec]] <- res$ids
+        set_full_model(res$model)
+        # The choices of the column Branches from are the names of the nodes:
+        # the grid has followed them itself, and the push answers its edit.
+        if (sec == "nodes" && !identical(res$model$nodes$name, current$nodes$name)) {
+          push_grid("nodes", echo = inp$nonce)
+        }
+        for (d in union(dependents[[sec]], res$changed)) push_grid(d)
+        if (sec == "strategies") update_strategy_inputs()
+        if (sec == "parameters") update_parameter_input()
+        if (sec == "cost_categories") update_category_input()
+      })
+    })
+    for (sec in names(strategy_input)) {
+      local({
+        section <- sec
+        shiny::observeEvent(input[[strategy_input[[section]]]], push_grid(section),
+                            ignoreInit = TRUE)
+      })
+    }
+
+    # Settings
+    change_settings <- function(...) {
+      m <- model()
+      m$settings <- utils::modifyList(m$settings, list(...))
+      new <- tryCatch(.pex_as_model(unclass(m)), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error")
+        NULL
+      })
+      if (!is.null(new)) set_model(new)
+    }
+    # Each observer of a settings input first drops the reports of values
+    # the app put there (is_echo()).
+    shiny::observeEvent(input$set_name, {
+      if (is_echo("set_name")) return()
+      m <- model()
+      m$name <- input$set_name
+      set_model(.pex_as_model(unclass(m)))
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_description, {
+      if (is_echo("set_description")) return()
+      m <- model()
+      m$description <- input$set_description
+      set_model(.pex_as_model(unclass(m)))
+    }, ignoreInit = TRUE)
+    # A model keeps its transitions and curves when its type changes; the
+    # states table shows the columns of the type.
+    shiny::observeEvent(input$set_type, {
+      if (is_echo("set_type")) return()
+      m <- model()
+      if (identical(input$set_type, m$type)) return()
+      m$type <- input$set_type
+      set_model(.pex_as_model(unclass(m)))
+      show_type()
+      push_grid("states")
+      push_grid("observed")
+      push_grid("scenarios")
+    }, ignoreInit = TRUE)
+    # Number inputs show settings rounded to 10 significant digits. An input
+    # that still shows the model's value must not write it back: the round
+    # trip could change its last binary digit.
+    shows <- function(input_value, model_value) {
+      isTRUE(input_value == signif(model_value, 10))
+    }
+    # The cycle length and its unit have an observer each, so that each drops
+    # its own reports; a change of either keeps the horizon.
+    set_cycle <- function() {
+      unit <- input$set_cycle_unit
+      len <- input$set_cycle_length
+      if (is.null(unit) || is.null(len)) return()
+      s <- model()$settings
+      per_year <- .pex_unit_per_year[[unit]]
+      if (unit == s$cycle_unit && shows(len, s$cycle_length * per_year)) return()
+      cl <- len / per_year
+      horizon <- s$n_cycles * s$cycle_length
+      if (!is.finite(horizon)) horizon <- input$set_horizon
+      n <- if (isTRUE(is.finite(cl) && cl > 0 && is.finite(horizon))) {
+        round(horizon / cl)
+      } else {
+        s$n_cycles
+      }
+      change_settings(cycle_length = cl, cycle_unit = unit, n_cycles = n)
+    }
+    shiny::observeEvent(input$set_cycle_length, if (!is_echo("set_cycle_length")) set_cycle(),
+                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_cycle_unit, if (!is_echo("set_cycle_unit")) set_cycle(),
+                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_horizon, {
+      if (is_echo("set_horizon")) return()
+      s <- model()$settings
+      if (shows(input$set_horizon, s$n_cycles * s$cycle_length)) return()
+      n <- input$set_horizon / s$cycle_length
+      change_settings(n_cycles = if (is.finite(n)) round(n) else NA_real_)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_disc_costs, {
+      if (is_echo("set_disc_costs")) return()
+      if (shows(input$set_disc_costs, 100 * model()$settings$discount_costs)) return()
+      change_settings(discount_costs = input$set_disc_costs / 100)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_disc_effects, {
+      if (is_echo("set_disc_effects")) return()
+      if (shows(input$set_disc_effects, 100 * model()$settings$discount_effects)) return()
+      change_settings(discount_effects = input$set_disc_effects / 100)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_discount_timing, {
+      if (is_echo("set_discount_timing")) return()
+      change_settings(discount_timing = input$set_discount_timing)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_correction, {
+      if (is_echo("set_correction")) return()
+      change_settings(correction = input$set_correction)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_wtp, {
+      if (is_echo("set_wtp")) return()
+      if (shows(input$set_wtp, model()$settings$wtp)) return()
+      change_settings(wtp = input$set_wtp)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_currency, {
+      if (is_echo("set_currency")) return()
+      change_settings(currency = input$set_currency)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patients, {
+      if (is_echo("set_patients")) return()
+      if (shows(input$set_patients, model()$settings$patients)) return()
+      change_settings(patients = input$set_patients)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_simulation_seed, {
+      if (is_echo("set_simulation_seed")) return()
+      if (shows(input$set_simulation_seed, model()$settings$simulation_seed)) return()
+      change_settings(simulation_seed = input$set_simulation_seed)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_accumulate, {
+      if (is_echo("set_accumulate")) return()
+      change_settings(accumulate = input$set_accumulate)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_constrained, {
+      if (is_echo("set_constrained")) return()
+      change_settings(constrained = isTRUE(input$set_constrained))
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patient_rows, {
+      if (is_echo("set_patient_rows")) return()
+      change_settings(patient_rows = input$set_patient_rows)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patient_weight, {
+      if (is_echo("set_patient_weight")) return()
+      w <- input$set_patient_weight
+      change_settings(patient_weight = if (nzchar(w)) w else NA_character_)
+    }, ignoreInit = TRUE)
+    # The weight box offers the variables of the patient data. It is sent
+    # again when they change, when it does not show the model's weight (after
+    # undo or another model), and while the browser may not have applied the
+    # values the app put there: the input then lags behind the box (D118).
+    weight_choices <- NULL
+    shiny::observe({
+      m <- model()
+      w <- m$settings$patient_weight
+      choices <- .pex_weight_choices(m$patient_data, w)
+      selected <- if (is.na(w)) "" else w
+      if (identical(choices, weight_choices) && is.null(echoes[["set_patient_weight"]]) &&
+          identical(shiny::isolate(input$set_patient_weight), selected)) return()
+      weight_choices <<- choices
+      expect_echo("set_patient_weight", selected)
+      shiny::updateSelectizeInput(session, "set_patient_weight", choices = choices,
+                                  selected = selected)
+    })
+    shiny::observeEvent(input$set_comparator, {
+      if (is_echo("set_comparator")) return()
+      comp <- input$set_comparator
+      if (nzchar(comp) && !identical(comp, .pex_comparator(model()))) {
+        change_settings(comparator = comp)
+        update_strategy_inputs(force = TRUE)
+      }
+    }, ignoreInit = TRUE)
+    output$horizon_note <- shiny::renderText({
+      s <- model()$settings
+      len <- s$cycle_length * .pex_unit_per_year[[s$cycle_unit]]
+      if (!is.finite(s$n_cycles) || !is.finite(len)) return("")
+      unit <- if (len == 1) sub("s$", "", s$cycle_unit) else s$cycle_unit
+      paste0(s$n_cycles, if (s$n_cycles == 1) " cycle" else " cycles", " of ",
+             signif(len, 4), " ", unit, " (", signif(s$n_cycles * s$cycle_length, 4),
+             " years).")
+    })
+
+    # Analysis settings (D83): each change of their inputs is stored at once,
+    # without an undo step. An input that reports a value the app put there
+    # (is_echo()), or shows the saved value, is not stored again.
+    store_analysis <- function(field, value) {
+      a <- shiny::isolate(analysis())
+      a[field] <- list(value)
+      a <- tryCatch(do.call(pex_analysis_settings, a), error = function(e) NULL)
+      if (!is.null(a)) analysis(a)
+    }
+    lapply(names(analysis_numbers), function(id) {
+      field <- analysis_numbers[[id]]
+      scale <- if (id %in% names(number_scale)) number_scale[[id]] else 1
+      shiny::observeEvent(input[[id]], {
+        if (is_echo(id)) return()
+        v <- input[[id]]
+        if (!is.numeric(v) || length(v) != 1L) v <- NA_real_
+        saved <- scale * analysis()[[field]]
+        if (if (is.na(saved)) is.na(v) else isTRUE(v == signif(saved, 10))) return()
+        store_analysis(field, v / scale)
+      }, ignoreInit = TRUE)
+    })
+    lapply(names(analysis_selects), function(id) {
+      shiny::observeEvent(input[[id]], {
+        if (is_echo(id)) return()
+        v <- input[[id]]
+        store_analysis(analysis_selects[[id]],
+                       if (length(v) == 1L && nzchar(v)) v else NA_character_)
+      }, ignoreInit = TRUE)
+    })
+    shiny::observeEvent(input$tw_n, {
+      if (is_echo("tw_n")) return()
+      n <- suppressWarnings(as.numeric(input$tw_n))
+      store_analysis("twoway_grid", if (length(n) == 1L && is.finite(n)) n else NA_real_)
+    }, ignoreInit = TRUE)
+    # Every box ticked is saved as NULL (all categories), so that a category
+    # added later is included; no box ticked is character(0).
+    shiny::observeEvent(input$budget_categories, {
+      if (is_echo("budget_categories")) return()
+      v <- as.character(input$budget_categories)
+      store_analysis("budget_categories",
+                     if (!setequal(v, model()$cost_categories$name)) v)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+    # The numbers of patients of repeated runs: blank text is the model's
+    # number (NULL); text that is not numbers of patients is not stored, and
+    # the run says why.
+    shiny::observeEvent(input$rep_patients, {
+      if (is_echo("rep_patients")) return()
+      patients <- tryCatch(.pex_parse_patients(input$rep_patients, NULL), error = \(e) FALSE)
+      if (!isFALSE(patients)) store_analysis("replicate_patients", patients)
+    }, ignoreInit = TRUE)
+    # Start: examples, new model, open file
+    shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
+    # Start a new model: a dialog asks for the type, states, strategies and
+    # time settings (D64).
+    nm_states_default <- c(markov = "Healthy\nSick\nDead",
+                           psm = "Progression-free\nProgressed\nDead",
+                           decision_tree = "Treatment\nResponse\nNo response",
+                           des = "start\ndeath")
+    nm_states_label <- c(
+      markov = "Health states, one per line, in order (the last one is death)",
+      psm = "Health states, one per line, in order (the last one is death)",
+      decision_tree = paste("Nodes, one per line (the first is where everyone starts; the",
+                            "others are its branches)"),
+      des = "Events, one per line (the first happens at the start; the last one is death)")
+    nm_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$new_model, {
+      nm_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Start a new model",
+        shiny::textInput("nm_name", "Name", "New model", width = "100%"),
+        shiny::radioButtons(
+          "nm_type", "Model type", width = "100%",
+          choiceNames = c(
+            list("Markov: people move between health states each cycle, with probabilities you enter",
+                 paste("Partitioned survival: survival curves give the share of people in each",
+                       "state (common in cancer)"),
+                 paste("Decision tree: people go once through chance events, each path with its",
+                       "probability, costs and effects"),
+                 paste("Patient-level simulation: simulated patients go through events at the",
+                       "times the model draws"))),
+          choiceValues = list("markov", "psm", "decision_tree", "des")),
+        shiny::textAreaInput("nm_states", nm_states_label[["markov"]],
+                             nm_states_default[["markov"]], rows = 4, width = "100%"),
+        shiny::textAreaInput("nm_strategies",
+                             "Strategies to compare, one per line (the first is the comparator)",
+                             "Current care\nNew treatment", rows = 3, width = "100%"),
+        shiny::conditionalPanel(
+          "input.nm_type == 'markov' || input.nm_type == 'psm'",
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("nm_cycle_length", "Cycle length", 1, min = 0,
+                                         width = "9rem"),
+                     shiny::selectInput("nm_cycle_unit", "Unit", .pex_choices$cycle_unit,
+                                        width = "9rem"),
+                     shiny::numericInput("nm_horizon", "Time horizon (years)", 20, min = 0,
+                                         width = "11rem")),
+          shiny::p(class = "text-muted",
+                   "You enter the parameters, the transitions or survival curves, and the",
+                   "costs and utilities in the next steps.")),
+        shiny::conditionalPanel(
+          "input.nm_type == 'decision_tree'",
+          shiny::p(class = "text-muted",
+                   "You enter the rest of the tree, the parameters, the probabilities of the",
+                   "branches and the costs and effects in the next steps.")),
+        shiny::conditionalPanel(
+          "input.nm_type == 'des'",
+          shiny::numericInput("nm_patients", "Patients", 1000, min = 1,
+                              max = .pex_des_max_patients, step = 100, width = "11rem"),
+          shiny::p(class = "text-muted",
+                   "You enter the parameters, the items (such as the times of the events,",
+                   "the utility and the cost) and the reactions to each event in the next",
+                   "steps.")),
+        shiny::uiOutput("nm_error"),
+        footer = shiny::tagList(
+          shiny::actionButton("nm_template", "Open the worked template instead"),
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("nm_create", "Create", class = "btn-primary"))))
+    })
+    # The default states or events follow the type until they are edited.
+    shiny::observeEvent(input$nm_type, {
+      type <- input$nm_type
+      unedited <- isTRUE(input$nm_states %in% nm_states_default)
+      shiny::updateTextAreaInput(session, "nm_states", label = nm_states_label[[type]],
+                                 value = if (unedited) nm_states_default[[type]])
+    }, ignoreInit = TRUE)
+    output$nm_error <- shiny::renderUI({
+      if (!is.null(nm_error())) shiny::div(class = "alert alert-danger py-2", nm_error())
+    })
+    shiny::observeEvent(input$nm_create, {
+      m <- tryCatch(
+        if (identical(input$nm_type, "des")) {
+          .pex_skeleton_des(input$nm_name, .pex_lines(input$nm_states),
+                            .pex_lines(input$nm_strategies), input$nm_patients)
+        } else if (identical(input$nm_type, "decision_tree")) {
+          .pex_skeleton_tree(input$nm_name, .pex_lines(input$nm_states),
+                             .pex_lines(input$nm_strategies))
+        } else {
+          .pex_skeleton_model(input$nm_name, input$nm_type, .pex_lines(input$nm_states),
+                              .pex_lines(input$nm_strategies), input$nm_cycle_length,
+                              input$nm_cycle_unit, input$nm_horizon)
+        },
+        error = function(e) {
+          nm_error(conditionMessage(e))
+          NULL
+        })
+      if (!is.null(m)) replace_model(m)
+    })
+    shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
+    # Build a model step by step: a Markov model from questions in plain words
+    # (D124).
+    wizard <- .pex_wizard_server(input, output, session, replace_model)
+    # Sets of samples for the PSA (D127).
+    .pex_samples_server(input, output, session, model, set_model, push_grid)
+    # Standard errors and correlations from a pasted matrix (D65).
+    mx_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$mx_open, {
+      mx_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Paste a covariance or correlation matrix",
+        shiny::p("Paste the matrix with the parameter names in its first row and first",
+                 "column: copied from a spreadsheet, a CSV file or R (for example",
+                 shiny::code("vcov(fit)", .noWS = "after"),
+                 "). The names must be those of the parameters table. A lognormal",
+                 "parameter's row is of its logarithm, as flexsurv gives the shape and",
+                 "scale of a curve."),
+        shiny::textAreaInput("mx_text", NULL, "", rows = 8, width = "100%",
+                             placeholder = paste0("           shape    scale\n",
+                                                  "shape     0.0049  -0.0013\n",
+                                                  "scale    -0.0013   0.0036")),
+        shiny::radioButtons(
+          "mx_type", NULL, width = "100%",
+          choiceNames = list("Covariance matrix: sets the standard errors and the correlations",
+                             "Correlation matrix: sets the correlations only"),
+          choiceValues = list("covariance", "correlation")),
+        shiny::p(class = "text-muted",
+                 "The pairs of these parameters replace the ones in the table, except",
+                 "correlations of exactly 0, which are left out."),
+        shiny::uiOutput("mx_error"),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("mx_apply", "Apply", class = "btn-primary"))))
+    })
+    output$mx_error <- shiny::renderUI({
+      if (!is.null(mx_error())) shiny::div(class = "alert alert-danger py-2", mx_error())
+    })
+    shiny::observeEvent(input$mx_apply, {
+      m <- tryCatch(
+        pex_set_covariance(model(), .pex_parse_matrix(input$mx_text), type = input$mx_type),
+        error = function(e) {
+          mx_error(conditionMessage(e))
+          NULL
+        })
+      if (is.null(m)) return()
+      shiny::removeModal()
+      set_model(m)
+      push_grid("parameters")
+      push_grid("correlations")
+    })
+    # A saved model, or NULL after saying why the file could not be read.
+    read_model_file <- function(path) {
+      read <- function() {
+        withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
+          shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
+                                         "so they were left out: ",
+                                         paste(w$names, collapse = "; "), "."),
+                                  type = "warning", duration = 15)
+          invokeRestart("muffleWarning")
+        })
+      }
+      tryCatch(read(), error = function(e) {
+        shiny::showNotification(paste("This file could not be opened:",
+                                      sub("^pex_read_json\\(\\): ", "", conditionMessage(e))),
+                                type = "error", duration = 10)
+        NULL
+      })
+    }
+    shiny::observeEvent(input$open_file, {
+      m <- read_model_file(input$open_file$datapath)
+      if (!is.null(m)) replace_model(m)
+    })
+    shiny::observeEvent(input$fill_dsa, {
+      set_model(pex_dsa_fill_ranges(model()))
+      push_grid("parameters")
+    })
+    ci <- shiny::reactive({
+      p <- model()$parameters
+      j <- if (length(input$ci_param) == 1L) match(input$ci_param, p$name) else NA
+      number <- function(x) length(x) == 1L && is.numeric(x) && is.finite(x)
+      if (is.na(j) || !number(input$ci_lower) || !number(input$ci_upper) ||
+          !number(input$ci_level)) {
+        return(NULL)
+      }
+      c(list(j = j), .pex_ci_note(p[j, ], input$ci_lower, input$ci_upper, input$ci_level / 100))
+    })
+    output$ci_note <- shiny::renderUI({
+      x <- ci()
+      if (!is.null(x)) shiny::p(x$text)
+    })
+    shiny::observeEvent(input$ci_apply, {
+      x <- ci()
+      if (is.null(x) || is.na(x$se)) {
+        shiny::showNotification(if (is.null(x)) {
+          "Choose a parameter and enter the limits of its interval."
+        } else {
+          x$text
+        }, type = "warning")
+        return()
+      }
+      m <- model()
+      m$parameters$se[x$j] <- x$se
+      if (isTRUE(input$ci_dsa)) {
+        m$parameters$dsa_low[x$j] <- input$ci_lower
+        m$parameters$dsa_high[x$j] <- input$ci_upper
+      }
+      set_model(m)
+      push_grid("parameters")
+    })
+    shiny::observeEvent(input$copy_strategy, {
+      m <- model()
+      taken <- m$strategies$name
+      from <- input$copy_from
+      if (length(from) != 1L || !from %in% taken) {
+        shiny::showNotification("Choose the strategy to copy.", type = "warning")
+        return()
+      }
+      name <- if (length(input$copy_name) == 1L) trimws(input$copy_name) else ""
+      if (!nzchar(name)) {
+        candidates <- paste0(from, " (copy", c("", paste0(" ", 2:100)), ")")
+        name <- candidates[!candidates %in% taken][1L]
+      }
+      problem <- if (is.na(name)) {
+        "Give the copy a name."
+      } else if (name %in% taken) {
+        paste0("There is already a strategy called ", .pex_q(name), ".")
+      } else if (nchar(name) > .pex_max_name_chars) {
+        paste0("A strategy name can have up to ", .pex_max_name_chars, " characters.")
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "warning")
+        return()
+      }
+      set_model(.pex_copy_strategy(m, from, name))
+      push_grid("strategies")
+      push_grid("observed")
+      push_grid("budget")
+      push_grid("calibration_targets")
+      update_strategy_inputs()
+      shiny::updateTextInput(session, "copy_name", value = "")
+    })
+
+    # Base case. A cohort model runs after every change. A simulation, which
+    # takes seconds, runs only when asked, and never in the web version
+    # (D146): by Run simulation, or by an analysis or a download that needs
+    # it. Its run is kept in sim_res() with the inputs it depends on
+    # (.pex_des_run_inputs()) and the seconds it took; while they stay the
+    # same, the results are made from the same patients again when the
+    # threshold, the currency or the comparator changes, and undo back to
+    # them brings them back. `ran` says whether the run is of the current
+    # model, `stale` whether there is only an older one.
+    base_run <- shiny::reactive({
+      m <- model()
+      if (m$type != "des") {
+        chk <- .pex_check_and_run(m)
+        ok <- !any(chk$checks$severity == "error")
+        return(list(checks = chk$checks,
+                    results = if (ok) .pex_make_results(m, chk$out, chk$checks)))
+      }
+      checks <- .pex_check_structure(m)
+      r <- sim_res()
+      ran <- !is.null(r) && identical(r$inputs, .pex_des_run_inputs(m))
+      if (ran) checks <- .pex_join_checks(checks, r$run_checks)
+      ok <- ran && !is.null(r$out) && !any(checks$severity == "error")
+      list(checks = checks, results = if (ok) .pex_make_results(m, r$out, checks),
+           ran = ran, stale = !is.null(r) && !ran)
+    })
+    # Runs the simulation of the current model unless it has run. TRUE when
+    # the base case has results.
+    simulate <- function() {
+      b <- shiny::isolate(base_run())
+      if (!isTRUE(b$ran) && !any(b$checks$severity == "error")) {
+        m <- shiny::isolate(model())
+        start <- proc.time()[["elapsed"]]
+        chk <- shiny::withProgress(.pex_check_and_run(m), message = "Running the simulation")
+        sim_res(list(inputs = .pex_des_run_inputs(m), out = chk$out,
+                     run_checks = chk$run_checks, seconds = proc.time()[["elapsed"]] - start))
+        b <- shiny::isolate(base_run())
+      }
+      !is.null(b$results)
+    }
+    is_des <- function() identical(shiny::isolate(model())$type, "des")
+    has_errors <- function() any(shiny::isolate(base_run())$checks$severity == "error")
+    cannot_simulate <- function() {
+      shiny::showNotification("The simulation cannot run: fix the errors in Build > 8. Check.",
+                              type = "error", duration = 8)
+    }
+    # The web version gives the files that run a simulation in R on the
+    # user's computer, once its errors are fixed (D146).
+    run_elsewhere <- function() {
+      if (has_errors()) return(cannot_simulate())
+      shiny::showModal(.pex_run_elsewhere_dialog(file_stub()))
+    }
+    # What the web version writes in place of a simulation's results; NULL
+    # elsewhere, and for a model with errors, which says so itself.
+    web_note <- function() if (web && is_des() && !has_errors()) .pex_web_run_note
+    shiny::observeEvent(input$run_sim, {
+      if (!is_des()) return()
+      if (web) return(run_elsewhere())
+      already <- isTRUE(base_run()$ran)
+      if (!simulate()) {
+        cannot_simulate()
+      } else if (already) {
+        shiny::showNotification(paste("The results are up to date: the model has not changed",
+                                      "since the simulation ran."), type = "message")
+      }
+    })
+    summary_run <- shiny::reactive({
+      res <- base_run()$results
+      if (is.null(res)) NULL else summary(res)
+    })
+    need_results <- function() {
+      b <- base_run()
+      shiny::validate(shiny::need(!is.null(b$results), if (any(b$checks$severity == "error")) {
+        "The model has errors. Open Build > 8. Check to fix them."
+      } else if (web) {
+        .pex_web_run_note
+      } else if (isTRUE(b$stale)) {
+        paste("The model has changed since the simulation ran. Press Run simulation (in the",
+              "Status panel) to update the results.")
+      } else {
+        "Press Run simulation (in the Status panel) to see the results."
+      }))
+      b$results
+    }
+    checklist <- shiny::reactive(pex_checklist(model(), base_run()$checks))
+    task_class <- function(status) paste0("pex-task-", sub(" ", "", status, fixed = TRUE))
+
+    output$status <- shiny::renderUI({
+      b <- base_run()
+      chk <- b$checks
+      n_err <- sum(chk$severity == "error")
+      n_warn <- sum(chk$severity == "warning")
+      badge <- if (n_err > 0L) {
+        shiny::div(class = "alert alert-danger py-2",
+                   paste0(n_err, " error", if (n_err > 1L) "s", " to fix (see Build > 8. Check)"))
+      } else if (is.null(b$results)) {
+        # A simulation that has not run since the model changed, or one in
+        # the web version, which runs none.
+        shiny::div(class = "alert alert-info py-2",
+                   if (web) {
+                     paste("In the web version, simulations run in R on your computer: press",
+                           "Run simulation for the files and the steps.")
+                   } else if (isTRUE(b$stale)) {
+                     paste("The model has changed since the simulation ran: press Run",
+                           "simulation to update the results.")
+                   } else {
+                     "Press Run simulation to see the results."
+                   },
+                   if (n_warn > 0L) {
+                     paste0(" ", n_warn, " warning", if (n_warn > 1L) "s",
+                            " so far (see Build > 8. Check).")
+                   })
+      } else if (n_warn > 0L) {
+        shiny::div(class = "alert alert-warning py-2",
+                   paste0("Runs, with ", n_warn, " warning", if (n_warn > 1L) "s",
+                          " (see Build > 8. Check)"))
+      } else {
+        shiny::div(class = "alert alert-success py-2", "No problems found")
+      }
+      # The tasks left, but the errors and warnings of step 8, which the badge counts.
+      cl <- checklist()
+      left <- which(cl$status != "done" & cl$step != "Build > 8. Check")
+      next_steps <- if (length(left) > 0L) {
+        shiny::tagList(
+          shiny::p(class = "small text-muted mb-1", "Next steps"),
+          shiny::tags$ul(class = "pex-next-steps", lapply(left, function(k) {
+            shiny::tags$li(class = task_class(cl$status[k]),
+                           shiny::tags$span(class = "pex-check-tag",
+                                            if (cl$status[k] == "to do") "To do" else "Check"),
+                           cl$item[k],
+                           shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
+          })))
+      }
+      used <- .pex_expert_options_used(full_model(), isTRUE(input$evppi_se))
+      expert <- if (length(used) > 0L) {
+        shiny::div(class = "pex-guided small",
+                   paste0("This model uses options of the expert view: ",
+                          paste(used, collapse = "; "), ". They work as in the expert view; ",
+                          "switch views at the top of the page to see them."))
+      }
+      if (is.null(b$results)) return(shiny::tagList(badge, expert, next_steps))
+      sm <- summary_run()
+      cur <- model()$settings$currency
+      s <- sm$results
+      qaly <- .pex_fmt_small(s$qaly)
+      tab <- shiny::tags$table(
+        class = "table table-sm pex-status-table",
+        shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Strategy"),
+                                         shiny::tags$th("Cost"), shiny::tags$th("QALYs"))),
+        shiny::tags$tbody(lapply(seq_len(nrow(s)), function(k) {
+          shiny::tags$tr(shiny::tags$td(s$strategy[k]), shiny::tags$td(.pex_fmt(s$cost[k], 0)),
+                         shiny::tags$td(qaly[k]))
+        })))
+      p <- sm$pairwise
+      lines <- lapply(seq_len(nrow(p)), function(k) {
+        val <- if (!is.na(p$icer[k])) {
+          paste0("ICER ", .pex_money(p$icer[k], cur), " per QALY")
+        } else {
+          sub(" \\(.*", "", p$quadrant[k])
+        }
+        shiny::tags$li(shiny::tags$strong(paste0(p$strategy[k], ":")), val)
+      })
+      patients <- if (identical(b$results$model$type, "des")) {
+        shiny::p(class = "small text-muted mb-1",
+                 paste0("Means over ", format(b$results$model$settings$patients,
+                                              big.mark = ","), " simulated patients"))
+      }
+      shiny::tagList(badge, expert, next_steps,
+                     shiny::p(class = "small text-muted mb-1", "Base case (discounted)"),
+                     tab, patients,
+                     if (length(lines)) shiny::p(class = "small text-muted mb-1",
+                                                 paste("Compared with", sm$comparator)),
+                     shiny::tags$ul(class = "pex-status-list", lines))
+    })
+
+    output$checks <- shiny::renderUI({
+      chk <- base_run()$checks
+      if (nrow(chk) == 0L) {
+        return(shiny::div(class = "alert alert-success", "No problems found."))
+      }
+      item <- function(k) {
+        shiny::tags$li(class = paste0("pex-check pex-check-", chk$severity[k]),
+                       shiny::tags$span(class = "pex-check-tag",
+                                        if (chk$severity[k] == "error") "Error" else "Warning"),
+                       shiny::tags$span(class = "pex-check-section", chk$section[k]),
+                       chk$message[k])
+      }
+      ord <- order(chk$severity != "error")
+      shiny::tags$ul(class = "pex-checks", lapply(ord, item))
+    })
+    output$checklist <- shiny::renderUI({
+      cl <- checklist()
+      tag <- c("to do" = "To do", check = "Check", done = "Done")
+      shiny::tags$ul(class = "pex-checks", lapply(seq_len(nrow(cl)), function(k) {
+        shiny::tags$li(class = paste("pex-check", task_class(cl$status[k])),
+                       shiny::tags$span(class = "pex-check-tag", tag[[cl$status[k]]]),
+                       shiny::tags$span(class = "pex-check-section", cl$item[k]),
+                       cl$message[k],
+                       shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
+      }))
+    })
+
+    output$diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
+    })
+    output$tree_diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy))
+    })
+    output$np_diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$np_strategy))
+    })
+    output$event_diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$rx_strategy))
+    })
+    output$event_table <- shiny::renderTable({
+      m <- model()
+      shiny::validate(shiny::need(m$type == "des", "Only simulations have events."))
+      .pex_event_summary(m, input$rx_strategy)
+    }, align = "l")
+    .pex_readout_plot(input, output, "cv_plot", \() pex_plot_survival(need_results()))
+
+    # Results tab
+    output$res_text <- shiny::renderUI({
+      need_results()
+      shiny::tagList(lapply(summary_run()$interpretation, shiny::p))
+    })
+    # A tree discounts nothing, so it has no columns without discounting.
+    tree_shown <- shiny::reactive(identical(model()$type, "decision_tree"))
+    output$res_summary <- shiny::renderTable({
+      s <- need_results()$summary
+      out <- data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+                        QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
+                        `Cost (undiscounted)` = .pex_fmt(s$cost_undisc, 0),
+                        `QALYs (undiscounted)` = .pex_fmt_small(s$qaly_undisc),
+                        check.names = FALSE)
+      if (tree_shown()) out[1:4] else out
+    }, align = \() if (tree_shown()) "lrrr" else "lrrrrr")
+    output$res_paths <- shiny::renderTable({
+      res <- need_results()
+      shiny::validate(shiny::need(!is.null(res$paths), "Only decision trees have paths."))
+      .pex_paths_table(res, input$res_paths_strategy)
+    }, align = "lrrrr")
+    output$res_incremental <- shiny::renderTable({
+      need_results()
+      i <- summary_run()$incremental
+      data.frame(Strategy = i$strategy, Status = i$status,
+                 `Compared with` = ifelse(is.na(i$compared_to), "", i$compared_to),
+                 `Inc. cost` = .pex_fmt(i$inc_cost, 0), `Inc. QALYs` = .pex_fmt_small(i$inc_effect),
+                 ICER = .pex_fmt(i$icer, 0), check.names = FALSE)
+    }, align = "lllrrr", caption = "Efficiency frontier (all strategies)",
+    caption.placement = "top")
+    output$res_pairwise <- shiny::renderTable({
+      need_results()
+      sm <- summary_run()
+      p <- sm$pairwise
+      shiny::validate(shiny::need(nrow(p) > 0L, "Add a second strategy to compare."))
+      data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+                 `Inc. QALYs` = .pex_fmt_small(p$inc_effect), ICER = .pex_fmt(p$icer, 0),
+                 `Net monetary benefit` = .pex_fmt(p$inmb, 0), check.names = FALSE)
+    }, align = "lrrrr", caption = "Compared with the comparator", caption.placement = "top")
+    .pex_readout_plot(input, output, "res_frontier", function() {
+      res <- need_results()
+      shiny::validate(shiny::need(nrow(res$summary) > 1L, "Add a second strategy to compare."))
+      pex_plot_frontier(res)
+    })
+    .pex_readout_plot(input, output, "res_trace", function() {
+      res <- need_results()
+      st <- input$res_trace_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
+      pex_plot_trace(res, st)
+    })
+    .pex_readout_plot(input, output, "res_survival", \() pex_plot_survival(need_results()))
+    output$res_survival_table <- shiny::renderTable(
+      .pex_survival_table(pex_survival_summary(need_results())), align = "llrrr")
+    output$res_observed <- shiny::renderTable({
+      cmp <- pex_compare_observed(need_results())
+      if (nrow(cmp) > 0L) .pex_observed_table(cmp)
+    }, align = "llrrrr")
+
+    # Calibration (D101). The base case is compared with the targets that can
+    # be used. A calibration stays current while the model differs from the
+    # one it ran on at most in the calibrated values and in what changes no
+    # result, and while its targets and parameters to calibrate are as they
+    # were.
+    targets_cmp <- shiny::reactive({
+      if (is_des()) return(NULL)
+      cmp <- pex_compare_targets(need_results())
+      if (nrow(cmp) > 0L) cmp
+    })
+    targets_table <- shiny::reactive({
+      cmp <- targets_cmp()
+      if (!is.null(cmp)) .pex_targets_table(cmp)
+    })
+    output$res_targets <- shiny::renderTable(targets_table(), align = function() {
+      tab <- tryCatch(targets_table(), error = \(e) NULL)
+      if (is.null(tab)) "l" else paste0("ll", strrep("r", ncol(tab) - 2L))
+    })
+    output$res_targets_sum <- shiny::renderUI({
+      cmp <- targets_cmp()
+      if (!is.null(cmp)) shiny::p(.pex_targets_sum(cmp))
+    })
+    # Whether the calibration ran on this version of the model (D101).
+    cal_current <- shiny::reactive({
+      r <- cal_res()
+      !is.null(r) && .pex_calibration_matches(r$res, model())
+    })
+    output$cal_can_use <- function(...) {
+      isTRUE(cal_current()) && !.pex_uses_calibration(cal_res()$res, model())
+    }
+    shiny::outputOptions(output, "cal_can_use", suspendWhenHidden = FALSE)
+    .pex_readout_plot(input, output, "res_cal_plot", function() {
+      r <- cal_res()
+      if (isTRUE(cal_current())) return(pex_plot_calibration(r$res))
+      shiny::validate(shiny::need(!is.null(targets_cmp()), paste(
+        "Enter calibration targets that the model can be compared with to see its shares",
+        "over time.")))
+      pex_plot_calibration(need_results())
+    })
+    shiny::observeEvent(input$run_cal, {
+      m <- model()
+      method <- input$cal_method
+      if (length(method) != 1L || identical(method, "auto")) method <- NULL
+      # The warnings of pex_calibrate() come back in its result.
+      out <- tryCatch(
+        withCallingHandlers(
+          shiny::withProgress(pex_calibrate(m, method = method), message = "Calibrating"),
+          warning = function(w) {
+            if (startsWith(conditionMessage(w), "pex_calibrate(): ")) {
+              invokeRestart("muffleWarning")
+            }
+          }),
+        error = function(e) {
+          msg <- sub("^pex_calibrate\\(\\): ", "", conditionMessage(e))
+          shiny::showNotification(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)),
+                                  type = "error", duration = 15)
+          NULL
+        })
+      if (!is.null(out)) cal_res(list(res = out))
+    })
+    output$cal_text <- shiny::renderUI({
+      r <- cal_res()
+      if (is.null(r)) return(NULL)
+      current <- isTRUE(cal_current())
+      warnings <- r$res$warnings
+      shiny::tagList(
+        if (!current) {
+          shiny::div(class = "alert alert-warning py-2", paste(
+            "The model has changed since this calibration was run. Run it again to update",
+            "it."))
+        },
+        shiny::p(.pex_calibration_sentence(r$res)),
+        if (length(warnings) > 0L) {
+          shiny::div(class = "alert alert-warning py-2", shiny::tags$ul(
+            class = "mb-0", lapply(warnings, function(w) {
+              shiny::tags$li(paste0(toupper(substr(w, 1L, 1L)), substring(w, 2L)))
+            })))
+        },
+        if (current && .pex_uses_calibration(r$res, model())) {
+          shiny::p("The base case uses the calibrated values.")
+        })
+    })
+    cal_tables <- shiny::reactive({
+      r <- cal_res()
+      if (!is.null(r)) .pex_calibration_tables(r$res)
+    })
+    cal_table_output <- function(table) {
+      shiny::renderTable(cal_tables()[[table]], align = function() {
+        tab <- cal_tables()[[table]]
+        if (is.null(tab)) "l" else .pex_calibration_align(tab, table)
+      })
+    }
+    output$res_cal_parameters <- cal_table_output("parameters")
+    output$res_cal_targets <- cal_table_output("targets")
+    output$res_cal_searches <- cal_table_output("searches")
+    # The calibrated values become the base case in one step; the calibration
+    # stays current.
+    shiny::observeEvent(input$cal_use, {
+      if (!isTRUE(cal_current())) return()
+      cal <- cal_res()$res
+      m <- model()
+      j <- match(cal$parameters$name, m$parameters$name)
+      m$parameters$value[j] <- cal$parameters$calibrated
+      set_model(m)
+      push_grid("parameters")
+    })
+    res_horizon <- shiny::reactive(pex_horizon(need_results()))
+    .pex_readout_plot(input, output, "res_horizon", function() {
+      pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",
+                       currency = model()$settings$currency)
+    })
+    output$res_horizon_note <- shiny::renderUI({
+      h <- res_horizon()
+      if (length(attr(h, "strategies")) < 2L) return(NULL)
+      shiny::p(.pex_horizon_sentence(h, model()$settings$currency))
+    })
+    # The category boxes show only when there is a choice. An output function
+    # takes `...`, as Shiny passes it `name` and `shinysession`.
+    output$budget_several_categories <- function(...) nrow(model()$cost_categories) > 1L
+    shiny::outputOptions(output, "budget_several_categories", suspendWhenHidden = FALSE)
+    budget_run <- shiny::reactive({
+      res <- need_results()
+      shiny::validate(shiny::need(nrow(res$model$budget) > 0L, paste(
+        "Enter the number of people who start each strategy in each year to see the",
+        "budget impact.")))
+      all_categories <- res$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
+                                  "Tick at least one cost category."))
+      tryCatch(pex_budget_impact(res, categories = if (length(cats) > 0L) cats),
+               error = function(e) {
+                 msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
+                 shiny::validate(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+               })
+    })
+    output$res_budget <- shiny::renderTable(.pex_budget_table(budget_run()), align = "rrrrr")
+    .pex_readout_plot(input, output, "res_budget_plot", \() pex_plot_budget_impact(budget_run()))
+    output$res_budget_strategy <- shiny::renderTable(.pex_budget_strategy_table(budget_run()),
+                                                     align = "rlrrrr")
+    output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),
+                                                     align = "rlrrr")
+    # Simulated patients
+    output$res_des_note <- shiny::renderUI({
+      s <- need_results()$model$settings
+      shiny::p(paste0(
+        "Means over ", format(s$patients, big.mark = ","), " simulated patients, the same ",
+        "patients in each strategy (seed ", s$simulation_seed, "); the simulation took ",
+        format(round(sim_res()$seconds, 1), nsmall = 1), " seconds. Their Monte Carlo ",
+        "standard errors shrink as patients are added: halving them takes four times as ",
+        "many. Differences from the comparator are usually more precise than the totals, ",
+        "as each patient goes through every strategy."))
+    })
+    output$res_des_mc <- shiny::renderTable({
+      need_results()
+      se <- summary_run()$mc_se
+      digits <- c(cost = 0, qaly = 3, ly = 3)[se$measure]
+      set <- ifelse(se$measure == "cost", NA, se$measure)
+      fmt_measure <- \(x, extra = 0) .pex_fmt_rows(x, digits + extra, set)
+      data.frame(Strategy = se$strategy,
+                 Outcome = unname(c(cost = "Cost", qaly = "QALYs", ly = "Life years")[se$measure]),
+                 Mean = fmt_measure(se$mean), `Standard error` = fmt_measure(se$se, 1),
+                 `Difference from the comparator` = fmt_measure(se$difference),
+                 `Its standard error` = fmt_measure(se$se_difference, 1), check.names = FALSE)
+    }, align = "llrrrr", caption = "Monte Carlo standard errors (discounted)",
+    caption.placement = "top")
+    output$res_des_events <- shiny::renderTable({
+      ev <- need_results()$events
+      tab <- data.frame(Event = unique(ev$event))
+      for (s in unique(ev$strategy)) tab[[s]] <- .pex_fmt(ev$per_patient[ev$strategy == s], 3)
+      tab
+    }, align = function() paste0("l", strrep("r", nrow(model()$strategies))),
+    caption = "Events per patient",
+    caption.placement = "top")
+    output$res_des_outcomes <- shiny::renderTable({
+      oc <- need_results()$outcomes
+      digits <- ifelse(oc$kind == "cost", 0, 3)
+      set <- ifelse(oc$kind == "cost", NA, oc$variable)
+      fmt <- \(x) .pex_fmt_rows(x, digits, set)
+      data.frame(Strategy = oc$strategy, Item = oc$variable,
+                 Kind = unname(c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind]),
+                 Counted = unname(c(ongoing = "Over time", instant = "At events",
+                                    cycle = "Per cycle")[oc$accrual]),
+                 Discounted = fmt(oc$value), Undiscounted = fmt(oc$value_undisc),
+                 check.names = FALSE)
+    }, align = "llllrr", caption = "Outcomes per patient", caption.placement = "top")
+    output$res_bycat <- shiny::renderTable({
+      b <- need_results()$costs_by_category
+      data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),
+                 `Cost (undiscounted)` = .pex_fmt(b$cost_undisc, 0), check.names = FALSE)
+    }, align = "llrr")
+    output$res_by_state <- shiny::renderTable({
+      outcome <- input$res_state_outcome %||% "qaly"
+      tab <- pex_by_state(need_results(), outcome,
+                          discounted = !isFALSE(input$res_state_discounted))
+      tab[-1L] <- lapply(tab[-1L], if (outcome == "cost") \(v) .pex_fmt(v, 0) else .pex_fmt_small)
+      names(tab)[1L] <- "Health state"
+      tab
+    }, align = function() paste0("l", strrep("r", 2L * nrow(model()$strategies) - 1L)))
+    output$res_cycles <- shiny::renderTable({
+      res <- need_results()
+      st <- input$res_cycles_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
+      d <- res$cycles[[st]]
+      tr <- res$trace[[st]][-1L, , drop = FALSE]
+      out <- data.frame(Cycle = d$cycle, `Start (years)` = signif(d$time, 6),
+                        Cost = .pex_fmt(d$cost, 2), QALYs = .pex_fmt_small(d$qaly, 4),
+                        `Discounted cost` = .pex_fmt(d$cost_disc, 2),
+                        `Discounted QALYs` = .pex_fmt_small(d$qaly_disc, 4), check.names = FALSE)
+      cbind(out, as.data.frame(lapply(as.data.frame(tr), function(v) .pex_fmt(v, 4)),
+                               check.names = FALSE))
+    })
+
+    # DSA
+    # A PSA made elsewhere has version NA: of no version of the model, it is
+    # never stale nor current.
+    stale_note <- function(res) {
+      if (!is.null(res) && isTRUE(res$version != results_version())) {
+        shiny::div(class = "alert alert-warning py-2",
+                   "The model has changed since this analysis was run. Run it again to update it.")
+      }
+    }
+    # An analysis of a simulation first runs the base case, which times a
+    # run, and asks before it starts when its `runs` (runs of the simulation
+    # other than the base case, which is kept) would take longer than
+    # .pex_long_run_seconds; `size` is their mean number of patients over the
+    # base case's. `run` runs the analysis. The web version gives the files
+    # that run the simulation on the user's computer instead (D146).
+    start_analysis <- function(runs, run, size = 1, cores = 1L) {
+      if (!is_des()) return(run())
+      if (web) return(run_elsewhere())
+      if (!simulate()) return(cannot_simulate())
+      seconds <- runs * size * shiny::isolate(sim_res())$seconds / cores
+      if (seconds <= .pex_long_run_seconds) return(run())
+      pending_analysis(run)
+      patients <- if (size != 1) {
+        total <- round(runs * size * shiny::isolate(model())$settings$patients)
+        paste0(", ", format(total, big.mark = ",", scientific = FALSE), " patients in all")
+      }
+      shiny::showModal(shiny::modalDialog(
+        title = "This analysis may take a while",
+        paste0("It runs the simulation ", format(runs, big.mark = ","), " times", patients,
+               ", which would take about ", .pex_duration(seconds), " at the speed of the base ",
+               "case", if (cores > 1L) paste0(" on ", cores, " cores"),
+               ". The app waits until it ends. Fewer patients or samples take less time."),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("confirm_analysis", "Run it", class = "btn-primary"))))
+    }
+    shiny::observeEvent(input$confirm_analysis, {
+      shiny::removeModal()
+      run <- pending_analysis()
+      pending_analysis(NULL)
+      if (is.function(run)) run()
+    })
+    analysis_error <- function(e) {
+      shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+      NULL
+    }
+    # The Cores box of a simulation's PSA or repeated runs: 1 when there is
+    # none (the web version), NULL after saying what is wrong with it.
+    chosen_cores <- function(value) {
+      if (is.null(value)) return(1L)
+      most <- .pex_cores_available()
+      if (!is.numeric(value) || !is.finite(value) || value < 1 || value > most ||
+          value != round(value)) {
+        shiny::showNotification(paste0("Choose a whole number of cores from 1 to ", most, "."),
+                                type = "error")
+        return(NULL)
+      }
+      as.integer(value)
+    }
+    shiny::observeEvent(input$run_dsa, {
+      m <- model()
+      p <- m$parameters
+      start_analysis(2L * sum(is.finite(p$dsa_low) & is.finite(p$dsa_high)), function() {
+        out <- tryCatch(shiny::withProgress(pex_run_dsa(m), message = "Running the DSA"),
+                        error = analysis_error)
+        if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
+      })
+    })
+    dsa_tornado <- shiny::reactive({
+      r <- dsa_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run DSA."))
+      iv <- input$dsa_intervention
+      comp <- .pex_comparator(r$res$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
+                                    iv != comp, "Choose a strategy to compare with the comparator."))
+      pex_tornado(r$res, iv, outcome = input$dsa_outcome)
+    })
+    output$dsa_note <- shiny::renderUI(stale_note(dsa_res()))
+    .pex_readout_plot(input, output, "dsa_plot", function() {
+      pex_plot_tornado(dsa_tornado(), currency = dsa_res()$res$model$settings$currency)
+    })
+    output$dsa_table <- shiny::renderTable({
+      t <- dsa_tornado()
+      # Incremental QALYs take the decimals of the three results together (D120).
+      d <- if (attr(t, "outcome") == "inc_qaly") {
+        .pex_small_digits(c(t$low_result, t$high_result, t$base_result), 4)
+      } else {
+        0
+      }
+      data.frame(Parameter = t$parameter, Description = t$description,
+                 Low = .pex_num_label(t$low_value, 4), High = .pex_num_label(t$high_value, 4),
+                 `Result at low` = .pex_fmt(t$low_result, d),
+                 `Result at high` = .pex_fmt(t$high_result, d),
+                 `Base case` = .pex_fmt(t$base_result, d), check.names = FALSE)
+    }, align = "llrrrrr")
+
+    # Threshold: blank ends of the range take the parameter's DSA values.
+    shiny::observeEvent(input$run_th, {
+      m <- model()
+      p <- m$parameters
+      j <- if (length(input$th_parameter) == 1L) match(input$th_parameter, p$name) else NA
+      iv <- input$th_intervention
+      blank <- function(v) length(v) == 0L || is.na(v)
+      range <- if (!is.na(j)) {
+        c(if (blank(input$th_low)) p$dsa_low[j] else input$th_low,
+          if (blank(input$th_high)) p$dsa_high[j] else input$th_high)
+      }
+      problem <- if (is.na(j)) {
+        "Choose a parameter."
+      } else if (length(iv) != 1L || !iv %in% setdiff(m$strategies$name, .pex_comparator(m))) {
+        "Choose a strategy to compare with the comparator."
+      } else if (anyNA(range)) {
+        paste0("Give the lowest and highest values to search, or fill the DSA low and ",
+               "high values of ", .pex_q(p$name[j]), " (Build > Parameters).")
+      } else if (range[1L] >= range[2L]) {
+        "The lowest value to search must be below the highest."
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      out <- tryCatch(pex_threshold(m, p$name[j], iv, range = range), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+        NULL
+      })
+      if (!is.null(out)) th_res(list(res = out, version = results_version()))
+    })
+    output$th_text <- shiny::renderUI({
+      r <- th_res()
+      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_threshold_sentence(r$res)))
+    })
+    .pex_readout_plot(input, output, "th_plot", function() {
+      r <- th_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Find threshold."))
+      pex_plot_threshold(r$res)
+    })
+
+    # Two-way: blank ends of the ranges take the parameters' DSA values.
+    shiny::observeEvent(input$run_tw, {
+      m <- model()
+      p <- m$parameters
+      blank <- function(v) length(v) == 0L || is.na(v)
+      axis <- function(id) {
+        j <- if (length(input[[id]]) == 1L) match(input[[id]], p$name) else NA
+        if (is.na(j)) return(list(j = NA))
+        lo <- input[[paste0(id, "_low")]]
+        hi <- input[[paste0(id, "_high")]]
+        list(j = j, range = c(if (blank(lo)) p$dsa_low[j] else lo,
+                              if (blank(hi)) p$dsa_high[j] else hi))
+      }
+      ax <- list(axis("tw_x"), axis("tw_y"))
+      problem <- if (is.na(ax[[1L]]$j) || is.na(ax[[2L]]$j)) {
+        "Choose two parameters."
+      } else if (ax[[1L]]$j == ax[[2L]]$j) {
+        "Choose two different parameters."
+      } else {
+        bad <- Find(function(a) anyNA(a$range) || a$range[1L] >= a$range[2L], ax)
+        if (!is.null(bad)) {
+          paste0("Give a lowest value below the highest for ", .pex_q(p$name[bad$j]),
+                 ", or fill its DSA low and high values (Build > Parameters).")
+        }
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      n <- if (length(input$tw_n) == 1L) as.integer(input$tw_n) else 31L
+      out <- tryCatch(pex_twoway(m, p$name[ax[[1L]]$j], p$name[ax[[2L]]$j],
+                                 x_range = ax[[1L]]$range, y_range = ax[[2L]]$range, n = n),
+                      error = function(e) {
+                        shiny::showNotification(conditionMessage(e), type = "error",
+                                                duration = 10)
+                        NULL
+                      })
+      if (!is.null(out)) tw_res(list(res = out, version = results_version()))
+    })
+    output$tw_text <- shiny::renderUI({
+      r <- tw_res()
+      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_twoway_sentence(r$res)))
+    })
+    .pex_readout_plot(input, output, "tw_plot", function() {
+      r <- tw_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run two-way."))
+      pex_plot_twoway(r$res)
+    })
+
+    # Scenarios
+    shiny::observeEvent(input$run_scen, {
+      m <- model()
+      start_analysis(length(unique(m$scenarios$scenario)), function() {
+        out <- tryCatch(shiny::withProgress(pex_run_scenarios(m),
+                                            message = "Running the scenarios"),
+                        error = analysis_error)
+        if (!is.null(out)) scen_res(list(res = out, version = results_version()))
+      })
+    })
+    scen_compare <- shiny::reactive({
+      r <- scen_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run scenarios."))
+      iv <- input$scen_intervention
+      comp <- .pex_comparator(r$res$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
+                                    iv != comp, "Choose a strategy to compare with the comparator."))
+      pex_compare_scenarios(r$res, iv)
+    })
+    output$scen_note <- shiny::renderUI({
+      r <- scen_res()
+      ch <- if (!is.null(r)) .pex_scenario_checks_shown(r$res$checks)
+      shiny::tagList(
+        stale_note(r),
+        if (length(ch) && nrow(ch) > 0L) {
+          shiny::div(class = "alert alert-light py-2", "Warnings from the scenarios:",
+                     shiny::tags$ul(lapply(paste0("Scenario ", .pex_q(ch$scenario), ": ",
+                                                  ch$message), shiny::tags$li)))
+        })
+    })
+    .pex_readout_plot(input, output, "scen_plot", function() {
+      pex_plot_scenarios(scen_compare(), outcome = input$scen_outcome,
+                         currency = scen_res()$res$model$settings$currency)
+    })
+    output$scen_table <- shiny::renderTable({
+      t <- scen_compare()
+      data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt(t$inc_cost, 0),
+                 `Inc. QALYs` = .pex_fmt_small(t$inc_qaly), ICER = .pex_fmt(t$icer, 0),
+                 INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
+                 Quadrant = t$quadrant, check.names = FALSE)
+    }, align = "lrrrrrl")
+    # The budget impact of each scenario, with the budget table and the cost
+    # categories as they are now: they change no result, so they may have
+    # changed since the scenarios ran (D95).
+    output$scen_has_budget <- function(...) {
+      r <- scen_res()
+      !is.null(r) && r$res$model$type != "des" && model()$type != "des" &&
+        nrow(model()$budget) > 0L
+    }
+    shiny::outputOptions(output, "scen_has_budget", suspendWhenHidden = FALSE)
+    scen_budget <- shiny::reactive({
+      r <- scen_res()
+      shiny::req(!is.null(r))
+      all_categories <- r$res$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
+                                  "Tick at least one cost category."))
+      out <- .pex_analysis_budget(r$res, model(), if (length(cats) > 0L) cats)
+      shiny::req(!is.null(out))
+      if (is.character(out)) shiny::validate(out)
+      out
+    })
+    output$scen_budget <- shiny::renderTable(
+      .pex_budget_scenarios_table(scen_budget()),
+      align = \() paste0("l", strrep("r", 2L + max(scen_budget()$years$year))))
+    output$scen_budget_notes <- shiny::renderUI({
+      notes <- .pex_budget_scenarios_notes(scen_budget())
+      if (length(notes) > 0L) {
+        shiny::div(class = "alert alert-light py-2", "Not computed:",
+                   shiny::tags$ul(lapply(notes, shiny::tags$li)))
+      }
+    })
+    # As tall as the report's plot: a bar for each run.
+    .pex_readout_plot(
+      input, output, "scen_budget_plot", \() pex_plot_budget_impact(scen_budget()),
+      height = function() {
+        r <- scen_res()
+        runs <- if (is.null(r)) 4L else length(unique(r$res$runs$scenario))
+        round(96 * min(8, 1.6 + 0.45 * runs))
+      })
+
+    # Subgroups (D87): a pasted table replaces them in one step.
+    sg_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$sg_paste, {
+      sg_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Paste a table of subgroups",
+        shiny::p("Paste a table with a header row and a row per subgroup, copied from a",
+                 "spreadsheet, or typed with its cells separated by semicolons or commas.",
+                 "Name a column after each parameter or calculation the subgroups change;",
+                 "columns named name, weight (each subgroup's share of the population, in",
+                 "any unit) and description are optional. The table replaces the subgroups",
+                 "of the model."),
+        shiny::textAreaInput("sg_text", NULL, "", rows = 8, width = "100%",
+                             placeholder = paste0("name; weight; age_init; sex\n",
+                                                  "Women 50; 10; 50; 0\n",
+                                                  "Men 50; 8; 50; 1")),
+        shiny::uiOutput("sg_error"),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("sg_apply", "Apply", class = "btn-primary"))))
+    })
+    output$sg_error <- shiny::renderUI({
+      if (!is.null(sg_error())) {
+        shiny::div(class = "alert alert-danger py-2", style = "white-space: pre-line;",
+                   sg_error())
+      }
+    })
+    shiny::observeEvent(input$sg_apply, {
+      m <- model()
+      new <- tryCatch({
+        x <- .pex_read_subgroups(input$sg_text, c(m$parameters$name, m$calculations$name))
+        pex_set_subgroups(m, x$data, x$names, x$weights, x$descriptions)
+      }, error = function(e) {
+        # Without the function's name, which means nothing in the app.
+        sg_error(sub("^pex_set_subgroups\\(\\): (.)", "\\U\\1", conditionMessage(e),
+                     perl = TRUE))
+        NULL
+      })
+      if (is.null(new)) return()
+      shiny::removeModal()
+      set_model(new)
+      push_grid("subgroups")
+      push_grid("subgroup_values")
+    })
+    shiny::observeEvent(input$run_sg, {
+      m <- model()
+      # The base case runs again; a subgroup that changes nothing does not.
+      runs <- 1L + length(intersect(m$subgroups$name, m$subgroup_values$subgroup))
+      start_analysis(runs, function() {
+        out <- tryCatch(shiny::withProgress(pex_run_subgroups(m),
+                                            message = "Running the subgroups"),
+                        error = analysis_error)
+        if (!is.null(out)) sg_res(list(res = out, version = results_version()))
+      })
+    })
+    sg_compare <- shiny::reactive({
+      r <- sg_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run subgroups."))
+      shiny::validate(shiny::need(nrow(r$res$model$strategies) > 1L,
+                                  paste("With one strategy there is nothing to compare: the",
+                                        "table below gives the results per person.")))
+      iv <- input$sg_intervention
+      comp <- .pex_comparator(r$res$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
+                                    iv != comp, "Choose a strategy to compare with the comparator."))
+      pex_compare_subgroups(r$res, iv)
+    })
+    output$sg_note <- shiny::renderUI({
+      r <- sg_res()
+      ch <- if (!is.null(r)) r$res$checks
+      # Many subgroups can share a warning: the first ten are listed.
+      k <- seq_len(min(NROW(ch), 10L))
+      shiny::tagList(
+        stale_note(r),
+        if (length(k) > 0L) {
+          shiny::div(class = "alert alert-light py-2", "Warnings from the subgroups:",
+                     shiny::tags$ul(lapply(c(paste0("Subgroup ", .pex_q(ch$subgroup[k]), ": ",
+                                                    ch$message[k]),
+                                             if (nrow(ch) > 10L) {
+                                               paste0("... and ", nrow(ch) - 10L, " more.")
+                                             }), shiny::tags$li)))
+        })
+    })
+    # A bar per subgroup and the population, or a histogram above 30 subgroups.
+    sg_plot_height <- function() {
+      r <- sg_res()
+      n <- if (is.null(r)) 0L else nrow(r$res$model$subgroups)
+      if (n > 30L) 460 else max(400, 140 + 26 * (n + 1))
+    }
+    .pex_readout_plot(input, output, "sg_plot", function() {
+      pex_plot_subgroups(sg_compare(), outcome = input$sg_outcome,
+                         currency = sg_res()$res$model$settings$currency)
+    }, height = sg_plot_height)
+    output$sg_table <- shiny::renderTable(.pex_subgroup_table(sg_compare()), align = "llrrrrl")
+    output$sg_runs <- shiny::renderTable({
+      r <- sg_res()
+      shiny::req(!is.null(r), nrow(r$res$model$strategies) == 1L)
+      .pex_subgroup_runs_table(r$res$runs)
+    }, align = "llrrr")
+
+    # PSA
+    shiny::observeEvent(input$run_psa, {
+      m <- model()
+      n <- input$psa_n
+      if (!is.numeric(n) || !is.finite(n) || n < 10 || n > 20000) {
+        shiny::showNotification("Choose between 10 and 20,000 samples.", type = "error")
+        return()
+      }
+      cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
+      if (is.null(cores)) return()
+      seed <- tryCatch(.pex_psa_seed(input$psa_seed), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error")
+        FALSE
+      })
+      if (isFALSE(seed)) return()
+      # The base case is the empty choice (D92).
+      scenario <- input$psa_scenario
+      if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
+      start_analysis(round(n), function() {
+        out <- tryCatch(
+          shiny::withProgress(message = "Running the PSA", value = 0, {
+            pex_run_psa(m, n_sim = round(n), seed = seed,
+                        chunk_size = max(100L, ceiling(n / 20)),
+                        progress = function(done, total) shiny::setProgress(done / total),
+                        cores = cores, scenario = scenario)
+          }),
+          error = analysis_error)
+        if (!is.null(out)) psa_res(list(res = out, version = results_version()))
+      }, cores = cores)
+    })
+    psa <- shiny::reactive({
+      r <- psa_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run PSA."))
+      r$res
+    })
+    # The scenario box follows the names of the model's scenarios
+    # (update_psa_scenario()).
+    shiny::observe({
+      model()
+      update_psa_scenario()
+    })
+    # The CE plane's box offers the strategies of the PSA shown, else the
+    # model's, but for the comparator: a PSA made elsewhere has its own, and a
+    # model's PSA keeps those it was run with, as its other cards do.
+    psa_plane_choices <- NULL
+    shiny::observe({
+      r <- psa_res()
+      m <- if (is.null(r)) model() else r$res$model
+      choices <- setdiff(m$strategies$name, .pex_comparator(m))
+      if (identical(choices, psa_plane_choices)) return()
+      psa_plane_choices <<- choices
+      current <- shiny::isolate(input$psa_intervention)
+      shiny::updateSelectInput(session, "psa_intervention", choices = choices,
+                               selected = if (isTRUE(current %in% choices)) {
+                                 current
+                               } else {
+                                 utils::head(choices, 1L)
+                               })
+    })
+    .pex_external_server(input, output, session, psa_res)
+
+    # Repeated runs of a simulation (Results > Repeated runs)
+    shiny::observeEvent(input$run_rep, {
+      m <- model()
+      if (m$type != "des") return()
+      n <- input$rep_n
+      if (!is.numeric(n) || !is.finite(n) || n < 2 || n > 10000) {
+        shiny::showNotification("Choose between 2 and 10,000 runs.", type = "error")
+        return()
+      }
+      n <- round(n)
+      patients <- tryCatch(.pex_parse_patients(input$rep_patients, m$settings$patients),
+                           error = analysis_error)
+      if (is.null(patients)) return()
+      cores <- chosen_cores(input$rep_cores)
+      if (is.null(cores)) return()
+      start_analysis(n * length(patients), function() {
+        out <- tryCatch(shiny::withProgress(pex_replicate(m, n, patients, cores = cores),
+                                            message = "Running the repeated runs"),
+                        error = analysis_error)
+        if (!is.null(out)) rep_res(list(res = out, version = results_version()))
+      }, size = mean(patients) / m$settings$patients, cores = cores)
+    })
+    replicate_run <- shiny::reactive({
+      r <- rep_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run repeated runs."))
+      r$res
+    })
+    output$rep_note <- shiny::renderUI(stale_note(rep_res()))
+    output$res_rep_table <- shiny::renderTable(.pex_replicate_table(summary(replicate_run())),
+                                               align = "lllrrr")
+    .pex_readout_plot(input, output, "res_rep_plot", function() {
+      r <- replicate_run()
+      strategy <- input$rep_strategy
+      outcome <- input$rep_outcome
+      shiny::validate(shiny::need(isTRUE(strategy %in% r$model$strategies$name) &&
+                                    isTRUE(outcome %in% names(.pex_replicate_measures)),
+                                  "Choose a result and a strategy."))
+      comparator <- .pex_comparator(r$model)
+      shiny::validate(shiny::need(
+        strategy != comparator || outcome %in% c("cost", "qaly", "ly"),
+        paste0("The comparator, ", comparator, ", has no incremental results: choose another ",
+               "strategy, or its cost, QALYs or life years.")))
+      pex_plot_replicate(r, outcome, strategy)
+    })
+    wtp_grid <- shiny::reactive({
+      hi <- input$psa_wtp_max
+      if (!is.numeric(hi) || !is.finite(hi) || hi <= 0) hi <- 100000
+      seq(0, hi, length.out = 101)
+    })
+    # The scenario's warnings, then the sets of samples smaller than the PSA
+    # (D127), of the base case or a scenario.
+    output$psa_note <- shiny::renderUI({
+      r <- psa_res()
+      p <- if (!is.null(r)) r$res
+      chk <- p$checks
+      sets <- chk$section == "Samples"
+      shiny::tagList(
+        stale_note(r),
+        if (!is.null(p) && .pex_psa_from_samples(p)) {
+          shiny::div(class = "alert alert-light py-2", .pex_external_psa_note(r$files))
+        },
+        if (!is.null(p$scenario)) {
+          shiny::div(class = "alert alert-light py-2",
+                     paste0("This PSA is of the scenario ", p$scenario, ": the base case with ",
+                            "its changes (Sensitivity > Scenarios)."),
+                     if (any(!sets)) {
+                       shiny::tagList("Warnings of the scenario's model:",
+                                      shiny::tags$ul(lapply(chk$message[!sets], shiny::tags$li)))
+                     })
+        },
+        if (any(sets)) {
+          shiny::div(class = "alert alert-light py-2", "Samples for the PSA:",
+                     shiny::tags$ul(lapply(chk$message[sets], shiny::tags$li)))
+        })
+    })
+    output$psa_summary <- shiny::renderTable({
+      sm <- summary(psa())
+      r <- sm$results
+      pr <- sm$prob_cost_effective
+      data.frame(Strategy = r$strategy,
+                 `Cost, mean (95% interval)` = .pex_fmt_interval(r$cost_mean, r$cost_lower,
+                                                                 r$cost_upper, 0),
+                 `QALYs, mean (95% interval)` = .pex_fmt_interval(r$qaly_mean, r$qaly_lower,
+                                                                  r$qaly_upper, 3, small = TRUE),
+                 `Probability most cost-effective` = .pex_fmt(pr$prob, 3),
+                 check.names = FALSE)
+    }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
+    .pex_readout_plot(input, output, "psa_ce", function() {
+      p <- psa()
+      iv <- input$psa_intervention
+      comp <- .pex_comparator(p$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies && iv != comp,
+                                  "Choose a strategy to compare with the comparator."))
+      pex_plot_ce_plane(p, iv)
+    })
+    .pex_readout_plot(input, output, "psa_ceac", function() {
+      p <- psa()
+      pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
+    })
+    # The budget impact of the samples, with the budget table and the cost
+    # categories as they are now: they change no result, so they may have
+    # changed since the PSA ran (D94).
+    output$psa_has_budget <- function(...) {
+      r <- psa_res()
+      !is.null(r) && !.pex_psa_from_samples(r$res) && r$res$model$type != "des" &&
+        model()$type != "des" && nrow(model()$budget) > 0L
+    }
+    shiny::outputOptions(output, "psa_has_budget", suspendWhenHidden = FALSE)
+    psa_budget <- shiny::reactive({
+      p <- psa()
+      all_categories <- p$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
+                                  "Tick at least one cost category."))
+      out <- .pex_analysis_budget(p, model(), if (length(cats) > 0L) cats)
+      shiny::req(!is.null(out))
+      if (is.character(out)) shiny::validate(out)
+      out
+    })
+    output$psa_budget <- shiny::renderTable(.pex_budget_psa_table(psa_budget()),
+                                            align = "rrrrrr")
+    .pex_readout_plot(input, output, "psa_budget_plot", \() pex_plot_budget_impact(psa_budget()))
+    # Value of information for the people the decision affects (D56). A blank
+    # number of people gives values per person.
+    voi <- shiny::reactive({
+      people <- input$voi_people
+      if (!isTRUE(is.finite(people))) {
+        return(list(population = 1, note = paste(
+          "Values are per person. Enter the people treated each year to see them for",
+          "everyone the decision affects.")))
+      }
+      years <- input$voi_years
+      rate <- input$voi_discount
+      own_rate <- isTRUE(is.finite(rate))
+      # The default is the rate for costs of the model the PSA ran: a
+      # scenario's when the PSA is of a scenario (D92), and none for a PSA
+      # made elsewhere, which has no model.
+      scenario <- psa_res()$res$scenario
+      elsewhere <- !is.null(psa_res()) && .pex_psa_from_samples(psa_res()$res)
+      rate <- if (own_rate) {
+        rate / 100
+      } else if (elsewhere) {
+        0
+      } else if (is.null(scenario)) {
+        model()$settings$discount_costs
+      } else {
+        pex_apply_scenario(psa_res()$res$model, scenario)$settings$discount_costs
+      }
+      problems <- c(
+        if (people < 0) "the people treated each year must be 0 or more",
+        if (!isTRUE(is.finite(years) && years >= 1 && years <= 1000 &&
+                    years == round(years))) {
+          "the years must be a whole number from 1 to 1,000"
+        },
+        if (!isTRUE(rate >= 0)) "the discount rate must be 0% or more")
+      if (length(problems) > 0L) {
+        return(list(population = 1, problems = problems, note = paste0(
+          "Values are per person: ", paste(problems, collapse = "; "), ".")))
+      }
+      pop <- pex_population(people, years, rate)
+      list(population = pop, note = paste0(
+        "Population: ", .pex_fmt(pop, 0), " people (", .pex_num_label(people, 6),
+        " a year for ", years, if (years == 1) " year" else " years", ", discounted at ",
+        .pex_num_label(100 * rate, 4), "% a year",
+        if (own_rate) {
+          NULL
+        } else if (elsewhere) {
+          ": a PSA made elsewhere has no rate for costs, so give one under Discount rate"
+        } else {
+          paste0(", the ", if (is.null(scenario)) "model" else "scenario", "'s rate for costs")
+        }, ")."))
+    })
+    voi_population <- shiny::reactive(voi()$population)
+    output$voi_note <- shiny::renderUI({
+      v <- voi()
+      r <- psa_res()
+      evpi <- NULL
+      if (!is.null(r)) {
+        st <- r$res$model$settings
+        e <- pex_evpi(r$res, st$wtp)$evpi
+        evpi <- paste0(" EVPI at ", .pex_money(st$wtp, st$currency), " per QALY: ",
+                       .pex_money(e, st$currency, 2), " per person",
+                       if (v$population != 1) {
+                         paste0(", ", .pex_money(e * v$population, st$currency),
+                                " for the population")
+                       }, ".")
+      }
+      shiny::p(v$note, evpi)
+    })
+    .pex_readout_plot(input, output, "psa_evpi", function() {
+      p <- psa()
+      pex_plot_evpi(pex_evpi(p, wtp_grid(), voi_population()),
+                    currency = p$model$settings$currency)
+    })
+    .pex_readout_plot(input, output, "psa_loss", function() {
+      p <- psa()
+      pex_plot_expected_loss(pex_expected_loss(p, wtp_grid(), voi_population()),
+                             currency = p$model$settings$currency)
+    })
+    # The groups come from the current model, so editing them keeps the PSA;
+    # a PSA of an earlier version of the model keeps its own parameters and
+    # groups.
+    evppi_targets <- shiny::reactive({
+      p <- psa()
+      current <- isTRUE(psa_res()$version == results_version())
+      .pex_evppi_targets(if (current) model() else p$model, p$n_sim)
+    })
+    # With standard errors when the box is ticked (D108), which take longer.
+    psa_evppi <- shiny::reactive({
+      p <- psa()
+      targets <- evppi_targets()$targets
+      if (!isTRUE(input$evppi_se)) return(pex_evppi(p, parameters = targets))
+      shiny::withProgress(pex_evppi(p, parameters = targets, se = TRUE),
+                          message = "Estimating the standard errors")
+    })
+    output$psa_evppi_note <- shiny::renderUI({
+      ev <- psa_evppi()
+      note <- c(.pex_evppi_note(evppi_targets()$left_out, psa()$n_sim, ev),
+                if (!is.null(ev[["se"]])) {
+                  paste("The lines across the bars span 1.96 standard errors either side of",
+                        "each estimate: how precisely the samples determine it, not how far it",
+                        "may be from the true value.")
+                },
+                if (any(is.na(ev[["se"]]))) {
+                  paste("A group of five or more parameters, estimated by Gaussian process",
+                        "regression, has no standard error.")
+                })
+      if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " "))
+    })
+    voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))
+    .pex_readout_plot(input, output, "psa_evppi", function() {
+      pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
+    })
+    output$evppi_table <- shiny::renderTable(
+      .pex_evppi_table(voi_evppi()),
+      align = function() if (is.null(psa_evppi()[["se"]])) "llr" else "llrr")
+    # The value of a study (D106). The parameters offered follow the PSA and
+    # the design; a choice still offered is kept.
+    shown_evsi_choices <- NULL
+    shiny::observe({
+      r <- psa_res()
+      design <- input$evsi_design %||% "binary"
+      choices <- if (is.null(r)) character(0) else .pex_evsi_choices(r$res, design)
+      if (identical(choices, shown_evsi_choices)) return()
+      shown_evsi_choices <<- choices
+      first <- shiny::isolate(input$evsi_parameter)
+      if (!isTRUE(first %in% choices)) first <- utils::head(choices, 1L)
+      second <- shiny::isolate(input$evsi_parameter2)
+      if (!isTRUE(second %in% choices) || identical(second, first)) {
+        second <- utils::head(c(setdiff(choices, first), choices), 1L)
+      }
+      shiny::updateSelectInput(session, "evsi_parameter", choices = choices,
+                               selected = if (length(first) > 0L) first else character(0))
+      shiny::updateSelectInput(session, "evsi_parameter2", choices = choices,
+                               selected = if (length(second) > 0L) second else character(0))
+    })
+    # The EVSI per person of the PSA shown, estimated on request: a study
+    # needs all its choices first.
+    shiny::observeEvent(input$run_evsi, {
+      r <- psa_res()
+      if (is.null(r)) {
+        shiny::showNotification("Run the PSA first.", type = "error", duration = 10)
+        return()
+      }
+      design <- input$evsi_design %||% "binary"
+      one <- \(v) length(v) == 1L && !is.na(v) && nzchar(v)
+      pars <- c(input$evsi_parameter, if (design == "trial_binary") input$evsi_parameter2)
+      n <- tryCatch(.pex_parse_patients(input$evsi_n, eval(formals(pex_evsi)$n), "people", 1e6),
+                    error = \(e) conditionMessage(e))
+      sd <- if (design == "normal_known") input$evsi_sd
+      problem <- if (!all(vapply(pars, one, logical(1))) ||
+                     length(pars) != if (design == "trial_binary") 2L else 1L) {
+        "Choose the parameters of the study."
+      } else if (design == "normal_known" && !isTRUE(sd > 0)) {
+        "Give the standard deviation of one measurement, a number above 0."
+      } else if (is.character(n)) {
+        n
+      } else if (length(n) > 20L) {
+        "Give at most 20 numbers of people."
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      out <- tryCatch(
+        shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd,
+                                     se = isTRUE(input$evsi_se)),
+                            message = "Estimating the value of the study"),
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          NULL
+        })
+      if (!is.null(out)) evsi_res(list(res = out, psa = r))
+    })
+    # Shown while the PSA it was estimated from is the one shown.
+    evsi_current <- shiny::reactive({
+      e <- evsi_res()
+      if (!is.null(e) && identical(e$psa, psa_res())) e$res
+    })
+    voi_evsi <- shiny::reactive({
+      psa()
+      e <- evsi_current()
+      shiny::validate(shiny::need(!is.null(e), "Press Estimate."))
+      .pex_voi_population(e, "evsi", voi_population())
+    })
+    output$evsi_note <- shiny::renderUI({
+      e <- evsi_current()
+      if (is.null(e)) return(NULL)
+      e <- voi_evsi()
+      population <- attr(e, "population")
+      note <- c(.pex_evsi_note(e),
+                if (!is.null(e[["se"]])) {
+                  paste("The band around the line spans 1.96 standard errors either side of",
+                        "each estimate: how precisely the samples determine it, not how far it",
+                        "may be from the true value.")
+                })
+      cur <- psa()$model$settings$currency
+      shiny::tagList(
+        shiny::p(paste0("EVSI at ", .pex_money(attr(e, "wtp"), cur), " per QALY of a study of ",
+                        .pex_evsi_study(e), ". The EVPPI of its ",
+                        if (length(attr(e, "parameters")) == 1L) "parameter" else "parameters",
+                        ": ", .pex_money(attr(e, "evppi"), cur, if (population == 1) 2 else 0),
+                        if (population == 1) " per person" else " for the population", ".")),
+        if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
+    })
+    .pex_readout_plot(input, output, "psa_evsi", function() {
+      pex_plot_evsi(voi_evsi(), currency = psa()$model$settings$currency)
+    })
+    output$evsi_table <- shiny::renderTable(
+      .pex_evsi_table(voi_evsi()),
+      align = function() if (is.null(voi_evsi()[["se"]])) "rrr" else "rrrr")
+    # The 95% interval of a cost from its two boxes (D109): NULL when both are
+    # blank, NA when only one is given, else the two ends.
+    cost_interval <- function(low, high) {
+      given <- c(isTRUE(is.finite(low)), isTRUE(is.finite(high)))
+      if (!any(given)) NULL else if (!all(given)) NA else c(low, high)
+    }
+    # The net benefit of the study shown (D107), for the population under Value
+    # of information: the result, or what it still needs.
+    enbs_state <- shiny::reactive({
+      e <- evsi_current()
+      population <- voi_population()
+      setup <- input$enbs_setup
+      per_person <- input$enbs_per_person
+      setup_range <- cost_interval(input$enbs_setup_low, input$enbs_setup_high)
+      per_person_range <- cost_interval(input$enbs_per_person_low, input$enbs_per_person_high)
+      problem <- if (is.null(e)) {
+        "Estimate the value of a study first (Value of a study)."
+      } else if (length(voi()$problems) > 0L) {
+        paste0("Under Value of information, ", paste(voi()$problems, collapse = "; "), ".")
+      } else if (population == 1) {
+        paste("Give the people treated a year under Value of information: a study's cost is",
+              "weighed against its value for everyone the decision affects.")
+      } else if (population == 0) {
+        paste("With a population of 0 under Value of information, no study is worth more",
+              "than its cost.")
+      } else if (!isTRUE(is.finite(setup)) || !isTRUE(is.finite(per_person))) {
+        "Give the study's costs: to set it up and per person."
+      } else if (setup < 0 || per_person < 0) {
+        "The costs must be 0 or more."
+      } else if (identical(setup_range, NA)) {
+        "Give both ends of the 95% interval of the setup cost, or neither."
+      } else if (!is.null(setup_range) && !.pex_cost_range_ok(setup_range, setup)) {
+        paste("The 95% interval of the setup cost must run from a cost of 0 or more to one at",
+              "least as high, and hold the setup cost.")
+      } else if (identical(per_person_range, NA)) {
+        "Give both ends of the 95% interval of the cost per person, or neither."
+      } else if (!is.null(per_person_range) &&
+                 !.pex_cost_range_ok(per_person_range, per_person)) {
+        paste("The 95% interval of the cost per person must run from a cost of 0 or more to",
+              "one at least as high, and hold the cost per person.")
+      }
+      if (!is.null(problem)) return(list(problem = problem))
+      list(res = pex_enbs(e, setup, per_person, population, setup_cost_range = setup_range,
+                          cost_per_person_range = per_person_range))
+    })
+    enbs_shown <- shiny::reactive({
+      psa()
+      s <- enbs_state()
+      shiny::validate(shiny::need(is.null(s$problem), s$problem))
+      s$res
+    })
+    output$enbs_note <- shiny::renderUI({
+      en <- enbs_state()$res
+      if (is.null(en)) return(NULL)
+      cur <- psa()$model$settings$currency
+      note <- c(.pex_evsi_note(en),
+                if (!is.null(en[["enbs_sd"]])) {
+                  paste("The bands span 1.96 standard deviations either side of the cost and of",
+                        "the ENBS, from the costs' intervals and the population EVSI's standard",
+                        "errors when given; the probability that a size is worth its cost is that",
+                        "of an ENBS above 0 under a normal distribution.")
+                } else if (!is.null(en[["se"]])) {
+                  paste("The band around the ENBS spans 1.96 standard errors of the population",
+                        "EVSI either side (the costs are known).")
+                })
+      shiny::tagList(
+        shiny::p(paste0("ENBS at ", .pex_money(attr(en, "wtp"), cur), " per QALY of a study of ",
+                        .pex_evsi_study(en), ", for a population of ",
+                        .pex_fmt(attr(en, "population"), 0), " people. ",
+                        .pex_enbs_costs_text(en, \(v) .pex_cost_text(v, cur)))),
+        shiny::p(paste(.pex_enbs_best_text(en, \(v) .pex_money(v, cur)), collapse = " ")),
+        if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
+    })
+    .pex_readout_plot(input, output, "psa_enbs", function() {
+      pex_plot_enbs(enbs_shown(), currency = psa()$model$settings$currency)
+    })
+    output$enbs_table <- shiny::renderTable(.pex_enbs_table(enbs_shown()), align = "r")
+    psa_conv <- shiny::reactive(pex_convergence(psa()))
+    .pex_readout_plot(input, output, "psa_conv", function() {
+      pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)
+    })
+    output$psa_conv_note <- shiny::renderUI({
+      conv <- psa_conv()
+      if (nrow(conv) == 0L) return(NULL)
+      cur <- psa()$model$settings$currency
+      last <- conv[conv$n == max(conv$n), , drop = FALSE]
+      interval <- ifelse(is.na(last$lower), "", paste0(
+        " (", .pex_fmt(last$lower, 0), " to ", .pex_fmt(last$upper, 0), ")"))
+      shiny::p(paste0("Mean INMB against ", attr(conv, "comparator"), " at ",
+                      .pex_money(attr(conv, "wtp"), cur), " per QALY after ",
+                      format(max(conv$n), big.mark = ","), " samples, with 95% Monte ",
+                      "Carlo ", if (nrow(last) == 1L) "interval: " else "intervals: ",
+                      paste0(last$strategy, " ", .pex_money(last$inmb, cur), interval,
+                             collapse = "; "), "."))
+    })
+
+    # Downloads
+    file_stub <- function() {
+      nm <- gsub("[^A-Za-z0-9_-]+", "_", model()$name)
+      if (!nzchar(gsub("_", "", nm))) "pexeasy_model" else nm
+    }
+    # Save model, the Save button of the navigation bar and the web version's
+    # dialog for running a simulation (D146) save the same file, which is
+    # then the model as last saved.
+    for (id in c("dl_json", "dl_json_nav", "dl_json_run")) {
+      output[[id]] <- shiny::downloadHandler(
+        filename = function() paste0(file_stub(), ".json"),
+        content = function(file) {
+          m <- full_model()
+          pex_write_json(m, file)
+          saved_model(m)
+        })
+    }
+    # The script of a simulation with errors cannot be written: the file
+    # says why.
+    for (id in c("dl_r", "dl_r_run")) {
+      output[[id]] <- shiny::downloadHandler(
+        filename = function() paste0(file_stub(), ".R"),
+        content = function(file) {
+          tryCatch(pex_to_r_script(full_model(), path = file),
+                   error = function(e) failed_download(file, "R script", e, html = FALSE))
+        })
+    }
+    output$dl_results <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_results.csv"),
+      content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(writeLines(note, file))
+        if (is_des()) simulate()
+        res <- base_run()$results
+        if (is.null(res)) {
+          writeLines("The model has errors; fix them to export results.", file)
+        } else {
+          .pex_write_csv(res$summary, file)
+        }
+      })
+    # Each sample's parameters and results, for the PSA of this version of
+    # the model only.
+    output$dl_psa_samples <- shiny::downloadHandler(
+      filename = function() {
+        r <- psa_res()
+        if (!is.null(r) && .pex_psa_from_samples(r$res)) return("psa_made_elsewhere_samples.csv")
+        .pex_psa_samples_file(file_stub(), r$res$scenario)
+      },
+      content = function(file) {
+        r <- psa_res()
+        if (is.null(r)) {
+          writeLines("Run the PSA first to download its samples.", file)
+        } else if (isTRUE(r$version != results_version())) {
+          writeLines(paste("The model has changed since the PSA was run. Run it again to",
+                           "download its samples."), file)
+        } else {
+          # A PSA made elsewhere may have a parameter with the name of another
+          # column, which as.data.frame() refuses.
+          out <- tryCatch(as.data.frame(r$res), error = conditionMessage)
+          if (is.character(out)) writeLines(out, file) else .pex_write_csv(out, file)
+        }
+      })
+    output$dl_patients <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_patients.csv"),
+      content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(writeLines(note, file))
+        res <- if (is_des() && simulate()) base_run()$results
+        if (is.null(res)) {
+          writeLines("The simulation has errors; fix them to export the patient data.", file)
+        } else {
+          .pex_write_csv(res$patients, file)
+        }
+      })
+    # Only analyses of the current version of the model go in the report and
+    # the methods.
+    fresh <- function(r) if (!is.null(r) && isTRUE(r$version == results_version())) r$res
+    # The value of a study and its net benefit go with their PSA, while that
+    # is current.
+    current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()
+    current_enbs <- \() if (!is.null(fresh(psa_res()))) enbs_state()$res
+    # A calibration goes in while it is current (cal_current()).
+    current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
+    # When a report or the methods cannot be written, the file says why, as
+    # the notification does.
+    failed_download <- function(file, what, e, html = TRUE) {
+      shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+      text <- if (html) {
+        c("<!DOCTYPE html>", "<meta charset=\"utf-8\">", paste0("<title>No ", what, "</title>"),
+          paste0("<p>The ", what, " could not be written:</p>"),
+          paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>"))
+      } else {
+        c(paste0("The ", what, " could not be written:"), "", conditionMessage(e))
+      }
+      writeLines(enc2utf8(text), file, useBytes = TRUE)
+    }
+    output$dl_report <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_report.html"),
+      content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(failed_download(file, "report", simpleError(note)))
+        # It runs the model again: a simulation can take a while.
+        tryCatch(
+          shiny::withProgress(
+            pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                       psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
+                       twoway = fresh(tw_res()), population = voi_population(),
+                       replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
+                       calibration = current_calibration(), evsi = current_evsi(),
+                       enbs = current_enbs(), evppi_se = isTRUE(input$evppi_se)),
+            message = "Writing the report"),
+          error = function(e) failed_download(file, "report", e))
+      })
+    methods_download <- function(format, extension) {
+      shiny::downloadHandler(
+        filename = function() paste0(file_stub(), "_methods.", extension),
+        content = function(file) {
+          note <- web_note()
+          if (!is.null(note)) {
+            return(failed_download(file, "methods", simpleError(note), html = format == "html"))
+          }
+          tryCatch(
+            shiny::withProgress(
+              pex_methods(full_model(), file, dsa = fresh(dsa_res()),
+                          scenarios = fresh(scen_res()), psa = fresh(psa_res()),
+                          wtp = wtp_grid(), threshold = fresh(th_res()),
+                          twoway = fresh(tw_res()), population = voi_population(),
+                          format = format, replicate = fresh(rep_res()),
+                          subgroups = fresh(sg_res()), calibration = current_calibration(),
+                          evsi = current_evsi(), enbs = current_enbs(),
+                          evppi_se = isTRUE(input$evppi_se)),
+              message = "Writing the methods"),
+            error = function(e) failed_download(file, "methods", e, html = format == "html"))
+        })
+    }
+    output$dl_methods_html <- methods_download("html", "html")
+    output$dl_methods_md <- methods_download("markdown", "md")
+
+    # Changes (D80): from the model as opened, or from a saved file chosen in
+    # the card until the user goes back or opens another model.
+    shiny::observeEvent(input$chg_file, {
+      m <- read_model_file(input$chg_file$datapath)
+      if (!is.null(m)) chg_file_model(list(model = m, name = input$chg_file$name))
+    })
+    shiny::observeEvent(input$chg_opened, chg_file_model(NULL))
+    changes <- shiny::reactive({
+      ref <- chg_file_model()
+      if (is.null(ref)) ref <- list(model = opened_model(), name = "the model as opened")
+      list(changes = pex_changes(ref$model, full_model()), from = ref$name)
+    })
+    output$chg_note <- shiny::renderUI({
+      n <- nrow(changes()$changes)
+      shiny::p(paste0(if (n == 0L) "No changes" else
+        paste(format(n, big.mark = ","), if (n == 1L) "change" else "changes"),
+        " from ", changes()$from, "."))
+    })
+    output$chg_table <- shiny::renderTable({
+      ch <- changes()$changes
+      if (nrow(ch) == 0L) return(NULL)
+      data.frame(Section = ch$section, Item = ch$item, Change = ch$change, Field = ch$field,
+                 Was = ch$old, Now = ch$new)
+    })
+
+    # The page marks the Save button and asks before it is closed while the
+    # model has changes that are not saved (pex-app.js).
+    shown_unsaved <- NULL
+    shiny::observe({
+      u <- unsaved()
+      if (identical(u, shown_unsaved)) return()
+      shown_unsaved <<- u
+      session$sendCustomMessage("pex-unsaved", u)
+    })
+
+    # Links (web version, D73). The page adds the payload to its own address.
+    # A link shows only the model it was made from: any change removes it.
+    share_payload <- shiny::reactiveVal(NULL)
+    show_link <- function(payload) {
+      share_payload(payload)
+      session$sendCustomMessage("pex-share-link", if (is.null(payload)) "" else payload)
+    }
+    shiny::observeEvent(input$share_create, {
+      payload <- tryCatch(.pex_link_payload(full_model()), error = function(e) {
+        shiny::showNotification(paste("The link could not be made:", conditionMessage(e)),
+                                type = "error", duration = 10)
+        NULL
+      })
+      if (!is.null(payload) && nchar(payload) > .pex_link_max) {
+        shiny::showNotification(
+          paste0("This model is too large for a link (", format(nchar(payload), big.mark = ","),
+                 " characters; a link holds at most ", format(.pex_link_max, big.mark = ","),
+                 "). Share the model file instead (Save model)."),
+          type = "error", duration = 15)
+        payload <- NULL
+      }
+      show_link(payload)
+    })
+    shiny::observeEvent(list(model(), analysis()),
+                        if (!is.null(share_payload())) show_link(NULL), ignoreInit = TRUE)
+    output$share_note <- shiny::renderUI({
+      payload <- share_payload()
+      if (is.null(payload) || nchar(payload) <= .pex_link_long) return(NULL)
+      shiny::p(class = "text-muted",
+               paste0("This link is long (", format(nchar(payload), big.mark = ","),
+                      " characters). Some email and chat programs cut long links; if it ",
+                      "does not open, share the model file instead."))
+    })
+    # pex-web.js sends the part of the page's address after "#model=" once,
+    # when the app starts.
+    shiny::observeEvent(input$shared_model, once = TRUE, {
+      read_link <- function(link) {
+        withCallingHandlers(pex_from_link(link), pex_unknown_names = function(w) {
+          shiny::showNotification(paste0("This link has names that PEx Easy does not use, ",
+                                         "so they were left out: ",
+                                         paste(w$names, collapse = "; "), "."),
+                                  type = "warning", duration = 15)
+          invokeRestart("muffleWarning")
+        })
+      }
+      m <- tryCatch(read_link(input$shared_model), error = function(e) {
+        shiny::showNotification(paste("The model in this link could not be opened:",
+                                      sub("^pex_from_link\\(\\): ", "", conditionMessage(e))),
+                                type = "error", duration = 15)
+        NULL
+      })
+      if (is.null(m)) return()
+      replace_model(m)
+      shiny::showNotification(paste0("Opened the model in the link: ", m$name, "."),
+                              type = "message", duration = 8)
+    })
+  }
+}

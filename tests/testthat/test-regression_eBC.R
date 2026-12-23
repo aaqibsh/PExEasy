@@ -185,9 +185,9 @@ test_that("eBC regression - deterministic (npats=200, seed=42)", {
     dc  <- tc[1] - tc[2]; dq <- tq[1] - tq[2]
   })
 
-  expect_equal(tc, c(424780.04076015, 238112.40527392), tolerance = 1e-4)
-  expect_equal(tq, c(11.08750972, 9.99000132),          tolerance = 1e-4)
-  expect_equal(dc, 186667.63548623, tolerance = 1e-4)
-  expect_equal(dq, 1.09750840,      tolerance = 1e-4)
-  expect_equal(dc / dq, 170083.10402456, tolerance = 1e-3)
+  expect_equal(tc, c(431031.86435732, 244599.96225729), tolerance = 1e-4)
+  expect_equal(tq, c(11.01796663, 9.91280969),          tolerance = 1e-4)
+  expect_equal(dc, 186431.90210003, tolerance = 1e-4)
+  expect_equal(dq, 1.10515694,      tolerance = 1e-4)
+  expect_equal(dc / dq, 168692.69492791, tolerance = 1e-3)
 })

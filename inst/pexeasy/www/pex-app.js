@@ -1,0 +1,142 @@
+// PEx Easy: the view (D85), the mark of unsaved changes (D83) and the number
+// boxes of Build a model step by step (D124). Both the desktop and the web
+// version load this script, in the page's head.
+(function () {
+  "use strict";
+
+  // The view is a class on the html element: pex-view-expert (the default)
+  // or pex-view-guided; pex.css hides the guided notes in the first and the
+  // expert-only options in the second. The choice is kept in a cookie, which
+  // belongs to the host and not the port, so the desktop app, which takes a
+  // new port at each start, remembers it too. The server never learns the
+  // view.
+  var VIEWS = ["expert", "guided"];
+
+  // A sandboxed frame refuses cookies: the page then opens in the expert
+  // view, and the rest of this script still runs.
+  function savedView() {
+    try {
+      var match = document.cookie.match(/(?:^|;\s*)pexeasy_view=(expert|guided)(?:;|$)/);
+      return match ? match[1] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Kept for a year; Safari keeps a cookie set by a script for 7 days, so
+  // each visit saves the choice again.
+  function saveView(view) {
+    try {
+      document.cookie = "pexeasy_view=" + view + "; max-age=31536000; path=/; SameSite=Lax";
+    } catch (e) {
+      // The choice then lasts until the page is closed.
+    }
+  }
+
+  function showView(view) {
+    VIEWS.forEach(function (v) {
+      document.documentElement.classList.toggle("pex-view-" + v, v === view);
+    });
+    document.querySelectorAll(".pex-view-switch [data-pex-view]").forEach(function (button) {
+      var current = button.getAttribute("data-pex-view") === view;
+      button.classList.toggle("active", current);
+      button.setAttribute("aria-pressed", current ? "true" : "false");
+    });
+    // Shiny before 1.14, which the web version runs, checks whether an output
+    // is hidden only when it hears "shown" or "hidden", as conditionalPanel()
+    // sends. Without these, the outputs of the options the expert view shows
+    // again would stay suspended (a disabled download, a blank plot).
+    if (window.jQuery) {
+      window.jQuery(".pex-expert").trigger(view === "expert" ? "shown" : "hidden");
+    }
+  }
+
+  // Before the page is drawn, so that it does not change once shown.
+  showView(savedView() || "expert");
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-pex-view]");
+    if (!button) return;
+    var view = button.getAttribute("data-pex-view");
+    saveView(view);
+    showView(view);
+    var dialog = button.closest(".modal");
+    if (dialog && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(dialog).hide();
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var view = savedView();
+    showView(view || "expert");
+    if (view) saveView(view);
+    var dialog = document.getElementById("pex-welcome");
+    if (!view && dialog && window.bootstrap) {
+      // Once a view is chosen, keyboard users continue from the switch.
+      dialog.addEventListener("hidden.bs.modal", function () {
+        var current = document.querySelector(".pex-view-switch [aria-pressed='true']");
+        if (current) current.focus();
+      });
+      window.bootstrap.Modal.getOrCreateInstance(dialog).show();
+    }
+  });
+
+  // While the model has changes that are not saved, mark the Save buttons and
+  // ask before the page is closed or reloaded. R sends "pex-unsaved" with
+  // true or false whenever that changes.
+  var unsaved = false;
+
+  window.Shiny.addCustomMessageHandler("pex-unsaved", function (value) {
+    unsaved = value === true;
+    document.querySelectorAll(".pex-save").forEach(function (button) {
+      button.classList.toggle("pex-unsaved", unsaved);
+      if (unsaved) {
+        button.setAttribute("title", "The model has changes that are not saved.");
+      } else {
+        button.removeAttribute("title");
+      }
+    });
+  });
+
+  // R numbers each flush that puts values in inputs and sends the number
+  // once the flush has gone (D118). Shiny handles the messages in order and
+  // an input reports a value R put there while handling it, so the answer
+  // follows those reports; priority "event" sends it, and the reports still
+  // waiting, at once.
+  window.Shiny.addCustomMessageHandler("pex-sync", function (n) {
+    window.Shiny.setInputValue("pex_sync", n, { priority: "event" });
+  });
+
+  // The number boxes of Build a model step by step (D124). A box whose text
+  // is not a number, such as "10%", has no value in the browser, so Shiny's
+  // own binding would report it as blank, which the dialog reads as 0; this
+  // binding reports the text instead, and the dialog refuses it. Its priority
+  // puts it before Shiny's own.
+  var numberBox = new window.Shiny.InputBinding();
+  window.jQuery.extend(numberBox, {
+    find: function (scope) {
+      return window.jQuery(scope).find("input.pex-wz-number");
+    },
+    getValue: function (el) {
+      if (el.validity && el.validity.badInput) return "not a number";
+      var text = el.value.trim();
+      return text === "" ? null : Number(text);
+    },
+    subscribe: function (el, callback) {
+      window.jQuery(el).on("input.pexWizard", function () { callback(true); });
+      window.jQuery(el).on("change.pexWizard", function () { callback(false); });
+    },
+    unsubscribe: function (el) {
+      window.jQuery(el).off(".pexWizard");
+    },
+    getRatePolicy: function () {
+      return { policy: "debounce", delay: 250 };
+    }
+  });
+  window.Shiny.inputBindings.register(numberBox, "pexeasy.wizardNumber", 10);
+
+  // Browsers show their own question and ignore any text of the page's.
+  window.addEventListener("beforeunload", function (event) {
+    if (!unsaved) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+})();

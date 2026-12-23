@@ -63,11 +63,10 @@ test_that("validate_model errors on missing reaction", {
   )
 })
 
-test_that("validate_model errors on seed overflow", {
-  expect_error(
-    validate_model(seed = 99999999, n_sim = 500, npats = 1000),
-    "overflow"
-  )
+test_that("validate_model errors on a seed that set.seed() does not take", {
+  expect_error(validate_model(seed = 3e9), "set.seed")
+  expect_error(validate_model(seed = 1.5), "whole number")
+  expect_output(validate_model(seed = 99999999, n_sim = 500, npats = 1000), "Seed is")
 })
 
 test_that("validate_model warns when n_sim > 1 and psa_bool = FALSE", {

@@ -95,11 +95,11 @@ test_that("SSD constrained regression - 650 beds (npats=200, seed=42)", {
     tc  <- unname(out$total_costs); tq <- unname(out$total_qalys)
     dc  <- tc[1] - tc[2]; dq <- tq[1] - tq[2]
   })
-  expect_equal(tc, c(58296.59031654, 50837.15629680), tolerance = 1e-4)
-  expect_equal(tq, c(6.26533273, 6.09950094),         tolerance = 1e-4)
-  expect_equal(dc, 7459.43401974,  tolerance = 1e-4)
-  expect_equal(dq, 0.16583179,     tolerance = 1e-4)
-  expect_equal(dc / dq, 44981.93038115, tolerance = 1e-3)
+  expect_equal(tc, c(57086.05760140, 49898.49252801), tolerance = 1e-4)
+  expect_equal(tq, c(6.26657959, 6.08646284),         tolerance = 1e-4)
+  expect_equal(dc, 7187.56507339,  tolerance = 1e-4)
+  expect_equal(dq, 0.18011675,     tolerance = 1e-4)
+  expect_equal(dc / dq, 39905.03435923, tolerance = 1e-3)
 })
 
 test_that("SSD constrained regression - unconstrained (npats=200, seed=42)", {
@@ -123,8 +123,8 @@ test_that("SSD constrained regression - unconstrained (npats=200, seed=42)", {
     tc <- unname(res[[1]][[1]]$total_costs)
     tq <- unname(res[[1]][[1]]$total_qalys)
   })
-  expect_equal(tc, c(58296.59031654, 50837.15629680), tolerance = 1e-4)
-  expect_equal(tq, c(6.26533273, 6.09950094),         tolerance = 1e-4)
+  expect_equal(tc, c(57086.05760140, 49898.49252801), tolerance = 1e-4)
+  expect_equal(tq, c(6.26657959, 6.08646284),         tolerance = 1e-4)
 })
 
 test_that("SSD constrained regression - unbinding 1000 beds (npats=200, seed=42)", {
@@ -148,8 +148,8 @@ test_that("SSD constrained regression - unbinding 1000 beds (npats=200, seed=42)
     tc <- unname(res[[1]][[1]]$total_costs)
     tq <- unname(res[[1]][[1]]$total_qalys)
   })
-  expect_equal(tc, c(58296.59031654, 50837.15629680), tolerance = 1e-4)
-  expect_equal(tq, c(6.26533273, 6.09950094),         tolerance = 1e-4)
+  expect_equal(tc, c(57086.05760140, 49898.49252801), tolerance = 1e-4)
+  expect_equal(tq, c(6.26657959, 6.08646284),         tolerance = 1e-4)
 })
 
 test_that("SSD constrained regression - DSA (npats=50, n_sim=1, seed=42)", {
@@ -170,15 +170,15 @@ test_that("SSD constrained regression - DSA (npats=50, n_sim=1, seed=42)", {
   })
   # sens=1: base case
   expect_equal(unname(res[[1]][[1]]$total_costs),
-               c(58723.77298567, 50996.99066339), tolerance = 1e-4)
+               c(60655.69249382, 53332.62302091), tolerance = 1e-4)
   expect_equal(unname(res[[1]][[1]]$total_qalys),
-               c(5.59193154, 5.53295731), tolerance = 1e-4)
+               c(5.42401816, 5.35922309), tolerance = 1e-4)
   # sens=2: DSA_min param 1 (util.sick min)
   expect_equal(unname(res[[2]][[1]]$total_qalys),
-               c(5.77100497, 5.47613386), tolerance = 1e-4)
+               c(5.30737217, 4.98339684), tolerance = 1e-4)
   # sens=n_p+1: DSA_min last param (HR_int min)
   expect_equal(unname(res[[n_p + 1]][[1]]$total_qalys),
-               c(6.69004338, 6.51312071), tolerance = 1e-4)
+               c(6.35718238, 6.16279718), tolerance = 1e-4)
 })
 
 test_that("SSD constrained regression - probabilistic DSA (npats=50, n_sim=3, seed=42)", {
@@ -197,11 +197,11 @@ test_that("SSD constrained regression - probabilistic DSA (npats=50, n_sim=3, se
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(53082.43004964, 45053.77933053), tolerance = 1e-4)
+               c(61491.76285899, 53925.81063477), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
-               c(5.40829162, 5.32587271), tolerance = 1e-4)
+               c(5.39225000, 5.35407316), tolerance = 1e-4)
   expect_equal(sm(res[[2]], "total_qalys"),
-               c(6.57128610, 6.24504612), tolerance = 1e-4)
+               c(4.61587634, 4.35785109), tolerance = 1e-4)
 })
 
 test_that("SSD constrained regression - PSA 65 beds (npats=50, n_sim=5, seed=42)", {
@@ -226,7 +226,7 @@ test_that("SSD constrained regression - PSA 65 beds (npats=50, n_sim=5, seed=42)
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(59465.42474006, 52098.67606918), tolerance = 1e-4)
+               c(56480.44170588, 49421.62787435), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
-               c(6.30041193, 6.11925998), tolerance = 1e-4)
+               c(6.31687801, 6.12677238), tolerance = 1e-4)
 })

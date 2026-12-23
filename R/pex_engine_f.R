@@ -1,0 +1,1102 @@
+# PEx Easy cohort engine -------------------------------------------------------
+#
+# One engine serves the base case, DSA and PSA: `pm` is a matrix of parameter
+# values with one row per run. Every formula is evaluated once for all runs.
+# Time-dependent formulas are evaluated for a block of cycles at a time, with
+# values ordered run-fastest (index = (cycle - 1) * runs + run), so a vector
+# with one value per run recycles correctly against a block.
+#
+# A state that tracks the time spent in it (D54) also keeps its cohort by the
+# number of cycles spent in it: a tunnel of runs x L columns next to the
+# trace, whose rows add up to the state's column of the trace. Its transitions
+# and values are evaluated for all L cycles at once, as L * runs rows ordered
+# run-fastest (row = (cycle in state - 1) * runs + run); in a block of cycles
+# the index is ((cycle in state - 1) * cycles in block + cycle - 1) * runs + run.
+
+.pex_block_size <- 50000L
+.pex_max_cells <- 4e6
+.pex_tol_cell <- 1e-9
+.pex_tol_row <- 1e-6
+
+.pex_base_values <- function(model) {
+  stats::setNames(model$parameters$value, model$parameters$name)
+}
+
+.pex_label_fun <- function(run_labels) {
+  if (is.null(run_labels)) return(function(i) paste("run", i))
+  if (is.function(run_labels)) return(run_labels)
+  function(i) run_labels[i]
+}
+
+# A curve's formula with each surv_from_tp(p) replaced by the name
+# "surv_from_tp <i>", which no input can have, and its probabilities p in the
+# order of the names (D129). The checks allow one p and no surv_from_tp()
+# inside it.
+.pex_split_products <- function(expr) {
+  probs <- list()
+  swap <- function(e) {
+    if (!is.call(e)) return(e)
+    if (identical(e[[1L]], as.name("surv_from_tp"))) {
+      probs[[length(probs) + 1L]] <<- e[[2L]]
+      return(as.name(paste("surv_from_tp", length(probs))))
+    }
+    for (i in seq_along(e)[-1L]) e[[i]] <- swap(e[[i]])
+    e
+  }
+  expr <- swap(expr)
+  list(expr = expr, probs = probs)
+}
+
+.pex_prepare <- function(model) {
+  if (model$type == "des") return(.pex_des_prepare(model))
+  if (model$type == "decision_tree") return(.pex_tree_prepare(model))
+  comp <- .pex_compile(model)
+  psm <- model$type == "psm"
+  states <- model$states$name
+  strategies <- model$strategies$name
+  cats <- model$cost_categories$name
+  S <- length(states)
+  calc_names <- model$calculations$name
+  calc_vars <- lapply(comp$calc_expr, all.vars)
+  calc_order <- .pex_calc_order(calc_names, calc_vars)$order
+  if (length(calc_order) != length(calc_names) ||
+      any(vapply(comp$calc_expr, is.null, logical(1)))) {
+    stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+  }
+  # td: depends on the cycle; sd: depends on the time in the state.
+  calc_td <- .pex_calc_depends(calc_names, calc_vars, calc_order, c("cycle", "time"))
+  calc_sd <- .pex_calc_depends(calc_names, calc_vars, calc_order, .pex_state_vars)
+  depends <- function(vars, on, calc_dep) {
+    any(vars %in% on) || any(calc_dep[match(intersect(vars, calc_names), calc_names)])
+  }
+  # The calculations that formulas use, directly or through others.
+  calcs_used <- function(exprs) {
+    used <- calc_names %in% unlist(lapply(exprs, all.vars))
+    for (k in rev(calc_order)) if (used[k]) used[calc_names %in% calc_vars[[k]]] <- TRUE
+    used
+  }
+
+  cell <- function(expr, where, ...) {
+    vars <- all.vars(expr)
+    list(expr = expr, where = where, td = depends(vars, c("cycle", "time"), calc_td),
+         sd = depends(vars, .pex_state_vars, calc_sd), ...)
+  }
+  tr <- model$transitions
+  value_cells <- function(df, exprs, wheres, keys, s) {
+    lapply(keys, function(key) {
+      rows <- which(df$strategy == s & df$value == key)
+      lapply(rows, function(k) cell(exprs[[k]], wheres[k], j = match(df$state[k], states)))
+    })
+  }
+  strat <- lapply(strategies, function(s) {
+    rows <- if (psm) integer(0) else which(tr$strategy == s)
+    cells <- lapply(rows, function(k) {
+      cell(comp$tr_expr[[k]], comp$tr_where[k], i = match(tr$from[k], states),
+           j = match(tr$to[k], states), comp = comp$tr_comp[k])
+    })
+    comp_col <- rep(NA_integer_, S)
+    row_td <- logical(S)
+    # Per state: the states it leads to, and the columns of its row that
+    # change with the time in the state (with the complement, if any does).
+    targets <- var_cols <- replicate(S, integer(), simplify = FALSE)
+    for (cl in cells) {
+      if (cl$comp) comp_col[cl$i] <- cl$j
+      if (cl$td) row_td[cl$i] <- TRUE
+      if (cl$j != cl$i) targets[[cl$i]] <- union(targets[[cl$i]], cl$j)
+      if (cl$sd) var_cols[[cl$i]] <- union(var_cols[[cl$i]], cl$j)
+    }
+    for (i in which(lengths(var_cols) > 0L & !is.na(comp_col))) {
+      var_cols[[i]] <- union(var_cols[[i]], comp_col[i])
+    }
+    sv <- value_cells(model$state_values, comp$sv_expr, comp$sv_where,
+                      c("utility", cats), s)
+    ev <- value_cells(model$entry_values, comp$ev_expr, comp$ev_where,
+                      c("qaly", cats), s)
+    # States with a time-dependent transition from them or state value.
+    state_td <- row_td
+    for (cl in unlist(sv, recursive = FALSE)) if (cl$td) state_td[cl$j] <- TRUE
+    any_td <- any(row_td) ||
+      any(vapply(c(sv, ev), function(l) any(vapply(l, `[[`, logical(1), "td")), logical(1)))
+    # The strategy's own starting shares (D97), NULL when it starts as the
+    # states table says: the cells of its formulas and the column of its
+    # complement (NA without one). The checks refuse what is guarded here.
+    ini <- model$initial_shares
+    own <- if (psm) integer(0) else which(ini$strategy == s)
+    start <- NULL
+    if (length(own) > 0L) {
+      own_comp <- own[comp$is_comp[own]]
+      start_j <- match(ini$state[own], states)
+      start_cells <- lapply(setdiff(own, own_comp), function(k) {
+        cell(comp$is_expr[[k]], comp$is_where[k], j = match(ini$state[k], states))
+      })
+      if (length(own_comp) > 1L || anyNA(start_j) || anyDuplicated(start_j) > 0L ||
+          any(vapply(start_cells, \(cl) is.null(cl$expr) || cl$td || cl$sd, TRUE))) {
+        stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+      }
+      comp_j <- if (length(own_comp) == 1L) match(ini$state[own_comp], states) else NA_integer_
+      start <- list(cells = start_cells, comp = comp_j)
+    }
+    # Values counted once at the start (D98): QALYs then cost categories, the
+    # cells of the states they are for. The checks refuse what is guarded here.
+    bv <- value_cells(model$start_values, comp$start_expr, comp$start_where,
+                      c("qaly", cats), s)
+    if (any(vapply(unlist(bv, recursive = FALSE),
+                   \(cl) is.null(cl$expr) || is.na(cl$j) || cl$td || cl$sd, TRUE))) {
+      stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+    }
+    # The curves of a partitioned survival model, in the order of the alive
+    # states; `products` are the probabilities of the curve's surv_from_tp()
+    # calls (D129).
+    curves <- if (psm) {
+      cv <- model$curves
+      lapply(which(!model$states$dead), function(j) {
+        k <- which(cv$strategy == s & cv$state == states[j])
+        sp <- .pex_split_products(comp$cv_expr[[k]])
+        cell(sp$expr, comp$cv_where[k], j = j, products = sp$probs)
+      })
+    }
+    # The calculations that the probabilities of the products use.
+    product_calcs <- calcs_used(unlist(lapply(curves, `[[`, "products"), recursive = FALSE))
+    list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
+         targets = targets, var_cols = var_cols, state_td = state_td,
+         sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td,
+         start = start, bv = bv, has_bv = any(lengths(bv) > 0L), curves = curves,
+         product_calcs = product_calcs)
+  })
+  tables <- list()
+  for (nm in unique(model$tables$name)) {
+    rows <- model$tables$name == nm
+    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
+  }
+  s <- model$settings
+  list(
+    type = model$type,
+    states = states, S = S, dead = model$states$dead, init = model$states$initial,
+    strategies = strategies, K = length(strategies), cats = cats,
+    par_names = model$parameters$name,
+    calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
+    calc_td = calc_td, calc_sd = calc_sd, L = unname(.pex_tracked_states(model, comp)),
+    calc_where = paste0("Calculation ", .pex_q(calc_names)),
+    strat = strat, tables = tables,
+    h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
+    r_e = s$discount_effects, timing = s$discount_timing,
+    correction = s$correction, sandbox = .pex_sandbox()
+  )
+}
+
+# A row that is not a set of probabilities: the transitions from a state, a
+# strategy's starting shares when `ctx$start` is TRUE (D97), or the branches
+# of a node of a decision tree when `ctx$tree` is TRUE (D119).
+.pex_row_error <- function(kind, ctx, r, j, value) {
+  start <- isTRUE(ctx$start)
+  tree <- isTRUE(ctx$tree)
+  head <- if (start) {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", starting shares: ")
+  } else if (tree) {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", branches of ", .pex_q(ctx$from), ": ")
+  } else {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", transitions from ",
+           .pex_q(ctx$from), if (nzchar(ctx$when)) " ", ctx$when, ": ")
+  }
+  what <- if (start) "shares" else "probabilities"
+  body <- switch(
+    kind,
+    prob = paste0(if (start) "the share starting in " else if (tree) "the probability of " else
+                    "the probability to ",
+                  .pex_q(ctx$states[j]), " is ", format(value, digits = 6),
+                  ", which is not between 0 and 1"),
+    complement = paste0("the ", what, " sum to ", format(value, digits = 6),
+                        ", which is more than 1, so the complement (C) would ",
+                        "be negative"),
+    sum = paste0("the ", what, " must sum to 1 but sum to ",
+                 format(value, digits = 6), "; correct them or use C for one ",
+                 "of them")
+  )
+  stop(head, body, " (", ctx$label(r), ").", call. = FALSE)
+}
+
+# Checks one row of probabilities (runs x states) whose complement column
+# `comp_j` holds 0, and returns the complement (NULL without one). The caller
+# writes it into the row, and sets the cells within the tolerance below 0 to
+# 0, in place: a function that changed the row would copy it, at every cycle
+# of a PSA for a row that depends on the time. The smallest and largest cells
+# tell whether any is out of range without building a matrix of the row's
+# size.
+.pex_row_complement <- function(Pi, comp_j, ctx) {
+  if (min(Pi) < -.pex_tol_cell || max(Pi) > 1 + .pex_tol_cell) {
+    bad <- Pi < -.pex_tol_cell | Pi > 1 + .pex_tol_cell
+    pos <- which(bad, arr.ind = TRUE)
+    first <- which.min(pos[, 1L])
+    r <- pos[first, 1L]
+    j <- pos[first, 2L]
+    .pex_row_error("prob", ctx, r, j, Pi[r, j])
+  }
+  total <- rowSums(Pi)
+  if (is.na(comp_j)) {
+    off <- abs(total - 1) > .pex_tol_row
+    if (any(off)) {
+      r <- which(off)[1L]
+      .pex_row_error("sum", ctx, r, NA, total[r])
+    }
+    return(NULL)
+  }
+  over <- total > 1 + .pex_tol_row
+  if (any(over)) {
+    r <- which(over)[1L]
+    .pex_row_error("complement", ctx, r, comp_j, total[r])
+  }
+  pmax(1 - total, 0)
+}
+
+.pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
+                        keep_trace = FALSE, max_cells = .pex_max_cells,
+                        budget_years = 0L) {
+  # One-way and threshold-like runs of a simulation simulate the same patients.
+  if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
+  if (prep$type == "decision_tree") {
+    return(.pex_tree_engine(prep, pm, run_labels, keep_cycles, budget_years))
+  }
+  R <- nrow(pm)
+  S <- prep$S
+  K <- prep$K
+  N <- prep$N
+  h <- prep$h
+  L <- prep$L
+  n_cat <- length(prep$cats)
+  if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
+  label <- .pex_label_fun(run_labels)
+
+  res_mat <- function() matrix(0, R, K, dimnames = list(NULL, prep$strategies))
+  out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(),
+              cost_undisc = res_mat(), qaly_undisc = res_mat(),
+              ly_undisc = res_mat(),
+              cat_disc = array(0, c(R, n_cat, K)),
+              cat_undisc = array(0, c(R, n_cat, K)))
+  # The undiscounted cost of each category in each of the first
+  # `budget_years` years after starting (runs x years x strategies x
+  # categories), for the budget impact of a PSA (D94).
+  if (budget_years > 0L) out$cat_years <- array(0, c(R, budget_years, K, n_cat))
+  # The shares in each state at each cycle boundary, for every run: per
+  # strategy, runs x (cycles + 1) x states, the start first (D101).
+  if (keep_trace) {
+    out$traces <- stats::setNames(lapply(prep$strategies, function(nm) {
+      array(0, c(R, N + 1L, S), dimnames = list(NULL, NULL, prep$states))
+    }), prep$strategies)
+  }
+
+  # A tunnel has a row of transitions per run and cycle in the state: run
+  # large batches of runs in chunks.
+  chunk <- max(1, max_cells %/% (max(L) * S))
+  if (max(L) > 1L && R > chunk) {
+    for (from in seq.int(1L, R, by = chunk)) {
+      rows <- from:min(R, from + chunk - 1)
+      part <- .pex_engine(prep, pm[rows, , drop = FALSE],
+                          run_labels = function(i) label(rows[i]), keep_trace = keep_trace,
+                          max_cells = max_cells, budget_years = budget_years)
+      for (nm in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+        out[[nm]][rows, ] <- part[[nm]]
+      }
+      out$cat_disc[rows, , ] <- part$cat_disc
+      out$cat_undisc[rows, , ] <- part$cat_undisc
+      if (budget_years > 0L) out$cat_years[rows, , , ] <- part$cat_years
+      if (keep_trace) {
+        for (nm in prep$strategies) out$traces[[nm]][rows, , ] <- part$traces[[nm]]
+      }
+    }
+    return(out)
+  }
+  # Each cycle's costs go to the years it spans, in proportion to its time in
+  # each, as in pex_budget_impact(): the years of cycle t are years_of[[t]].
+  if (budget_years > 0L) {
+    year_share <- .pex_year_shares(N, h, budget_years)
+    years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
+  }
+
+  k_exp <- if (prep$timing == "start") 0:(N - 1L) else seq_len(N)
+  df_c <- (1 + prep$r_c)^(-k_exp * h)
+  df_e <- (1 + prep$r_e)^(-k_exp * h)
+  tunnels <- which(L > 1L)
+  plain <- which(L == 1L)
+  alive <- which(!prep$dead)
+  L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
+  nb_max <- max(1L, min(N, .pex_block_size %/% (R * L_td)))
+  calc_static <- prep$calc_order[!prep$calc_td[prep$calc_order]]
+  calc_block <- prep$calc_order[prep$calc_td[prep$calc_order]]
+  sd_static <- calc_static[prep$calc_sd[calc_static]]
+  sd_all <- prep$calc_order[prep$calc_sd[prep$calc_order]]
+  occupancy <- function(before, after) {
+    switch(prep$correction, start = before, end = after, trapezoid = (before + after) * 0.5)
+  }
+
+  # Labels of the rows of a tunnel, for all cycles or for a block `tb`.
+  tunnel_label <- function(X, tb = NULL) {
+    nb <- length(tb)
+    where <- paste0(" in ", .pex_q(prep$states[X]))
+    function(idx) {
+      run <- label((idx - 1L) %% R + 1L)
+      if (nb == 0L) return(paste0(run, ", cycle ", (idx - 1L) %/% R + 1L, where))
+      paste0(run, ", cycle ", tb[((idx - 1L) %/% R) %% nb + 1L], ", cycle ",
+             (idx - 1L) %/% (R * nb) + 1L, where)
+    }
+  }
+  # Environment of a tunnel with `n` values per cycle in the state; it
+  # re-evaluates the calculations `calcs` that depend on the time in a state.
+  tunnel_env <- function(parent, X, n, lab, calcs) {
+    e <- new.env(parent = parent)
+    cis <- rep(seq_len(L[X]), each = n)
+    assign("cycle_in_state", cis, envir = e)
+    assign("time_in_state", (cis - 1) * h, envir = e)
+    for (k in calcs) {
+      assign(prep$calc_names[k],
+             .pex_eval(prep$calc_expr[[k]], e, n * L[X], prep$calc_where[k], lab,
+                       n_runs = R),
+             envir = e)
+    }
+    e
+  }
+
+  # A partitioned survival model takes the shares of the cohort from its
+  # curves (runs x alive states, in the order of the states), at a cycle
+  # boundary at `time` years: each must be between 0 and 1 and must not go up
+  # since the previous boundary (`C_prev`); a curve above the curve of a later
+  # state is lowered to the lowest later curve (`lim`). The first alive state
+  # has its curve, each later one its curve minus the previous one, and the
+  # dead state 1 minus the last.
+  psm <- prep$type == "psm"
+  if (psm) {
+    alive_states <- which(!prep$dead)
+    dead_state <- which(prep$dead)
+    J <- length(alive_states)
+  }
+  psm_shares <- function(C, C_prev, time, curves) {
+    at <- function(pos) paste0(label(pos[1L]), ", at year ", signif(time, 6))
+    bad <- C < -.pex_tol_cell | C > 1 + .pex_tol_cell
+    if (any(bad)) {
+      pos <- which(bad, arr.ind = TRUE)[1L, ]
+      stop(curves[[pos[2L]]]$where, ": the share is ", format(C[pos[1L], pos[2L]], digits = 6),
+           ", which is not between 0 and 1 (", at(pos), ").", call. = FALSE)
+    }
+    if (!is.null(C_prev)) {
+      up <- C > C_prev + .pex_tol_cell
+      if (any(up)) {
+        pos <- which(up, arr.ind = TRUE)[1L, ]
+        stop(curves[[pos[2L]]]$where, ": the curve goes up from ",
+             format(C_prev[pos[1L], pos[2L]], digits = 6), " to ",
+             format(C[pos[1L], pos[2L]], digits = 6), " (", at(pos), "); a survival curve ",
+             "cannot go up.", call. = FALSE)
+      }
+    }
+    C <- pmin(pmax(C, 0), 1)
+    lim <- C
+    for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(C[, q], lim[, q + 1L])
+    m <- matrix(0, R, S)
+    m[, alive_states[1L]] <- lim[, 1L]
+    for (q in seq_len(J)[-1L]) m[, alive_states[q]] <- lim[, q] - lim[, q - 1L]
+    m[, dead_state] <- 1 - lim[, J]
+    list(m = m, C = C, lim = lim)
+  }
+  # For the first run: the largest excess of each curve over the curve it is
+  # lowered to, the first time it is lowered (NA if never) and, at that time,
+  # the later alive state (its position among them) whose curve it takes.
+  track_limits <- function(limited, sh, time) {
+    ex <- sh$C[1L, ] - sh$lim[1L, ]
+    for (q in which(ex > .pex_tol_cell & is.na(limited[, 2L]))) {
+      later <- (q + 1L):J
+      limited[q, 2:3] <- c(time, later[which(sh$C[1L, later] == sh$lim[1L, q])[1L]])
+    }
+    limited[, 1L] <- pmax(limited[, 1L], ex)
+    limited
+  }
+
+  if (keep_cycles) {
+    out$trace <- list()
+    out$cycles <- list()
+    out$cycles_by_category <- list()
+    out$cycles_by_category_disc <- list()
+    out$start_values <- list()
+    out$by_state <- list()
+    out$diag <- list()
+  }
+
+  for (s in seq_len(K)) {
+    st <- prep$strat[[s]]
+    env <- new.env(parent = prep$sandbox)
+    for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
+    assign("cycle_length", h, envir = env)
+    assign("cycle_in_state", 1, envir = env)
+    assign("time_in_state", 0, envir = env)
+    for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = env)
+    for (k in calc_static) {
+      assign(prep$calc_names[k],
+             .pex_eval(prep$calc_expr[[k]], env, R, prep$calc_where[k], label),
+             envir = env)
+    }
+    t_env <- t_lab <- list()
+    for (X in tunnels) {
+      t_lab[[X]] <- tunnel_label(X)
+      t_env[[X]] <- tunnel_env(env, X, R, t_lab[[X]], sd_static)
+    }
+    in_tunnel <- function(cl, X) cl$sd && L[X] > 1L
+    row_ctx <- function(i, when) {
+      list(strategy = st$name, states = prep$states, from = prep$states[i],
+           when = when, label = if (L[i] > 1L) t_lab[[i]] else label)
+    }
+
+    # Transitions: runs x states from each state; a tunnel's rows are evaluated
+    # in its environment for every cycle in the state. `t_row` keeps the first
+    # rows of a tunnel (cycle 1 in the state, for the columns that do not
+    # change with the time in it) and its columns that change.
+    Prow <- lapply(L, function(l) matrix(0, R * l, S))
+    td_cells <- list()
+    for (cl in st$cells) {
+      if (cl$comp) next
+      if (cl$td) {
+        td_cells[[length(td_cells) + 1L]] <- cl
+      } else if (L[cl$i] > 1L) {
+        Prow[[cl$i]][, cl$j] <- .pex_eval(cl$expr, t_env[[cl$i]], R * L[cl$i], cl$where,
+                                          t_lab[[cl$i]], n_runs = R)
+      } else {
+        Prow[[cl$i]][, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+      }
+    }
+    t_row <- list()
+    split_row <- function(X) {
+      cols <- vector("list", S)
+      for (j in st$var_cols[[X]]) cols[[j]] <- Prow[[X]][, j]
+      list(first = Prow[[X]][seq_len(R), , drop = FALSE], cols = cols)
+    }
+    # The rows that do not depend on the cycle; their complement columns hold
+    # 0, as the complement is not evaluated.
+    for (i in which(!st$row_td & !psm)) {
+      comp_j <- st$comp_col[i]
+      comp <- .pex_row_complement(Prow[[i]], comp_j,
+                                  row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
+      if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
+      if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
+      if (L[i] > 1L) t_row[[i]] <- split_row(i)
+    }
+
+    # An environment for the runs at the cycles `cyc` and the years `time`
+    # (both run-fastest), with the calculations `calcs`, of those that depend
+    # on the time, evaluated again there.
+    at_times <- function(cyc, time, lab, calcs = calc_block) {
+      e <- new.env(parent = env)
+      assign("cycle", cyc, envir = e)
+      assign("time", time, envir = e)
+      for (k in calcs) {
+        assign(prep$calc_names[k],
+               .pex_eval(prep$calc_expr[[k]], e, length(cyc), prep$calc_where[k], lab,
+                         n_runs = R),
+               envir = e)
+      }
+      e
+    }
+    # The curves of a partitioned survival model at the cycle boundaries
+    # `ends` (cycles completed), runs x boundaries each. A curve built cycle
+    # by cycle takes its products from `built` (see built_block()); at time 0
+    # they are 1.
+    curves_at <- function(ends, built = NULL) {
+      n <- R * length(ends)
+      cyc_end <- rep(ends, each = R)
+      lab <- function(idx) {
+        paste0(label((idx - 1L) %% R + 1L), ", at year ", signif(cyc_end[idx] * h, 6))
+      }
+      e <- at_times(cyc_end, cyc_end * h, lab)
+      lapply(seq_along(st$curves), function(q) {
+        cl <- st$curves[[q]]
+        for (i in seq_along(cl$products)) {
+          assign(paste("surv_from_tp", i), if (is.null(built)) 1 else as.vector(built[[q]][[i]]),
+                 envir = e)
+        }
+        matrix(.pex_eval(cl$expr, e, n, cl$where, lab, n_runs = R), R, length(ends))
+      })
+    }
+    # The products of the curves built cycle by cycle (D129) at the ends of
+    # the cycles `tb` of a block, runs x cycles each, from `last`, the
+    # products at the end of the cycle before. Each probability is evaluated
+    # as the transitions of a Markov model are, at the start of its cycle.
+    built_block <- function(tb, last) {
+      nb <- length(tb)
+      cyc <- rep(tb, each = R)
+      lab <- \(idx) paste0(label((idx - 1L) %% R + 1L), ", cycle ", cyc[idx])
+      e <- at_times(cyc, (cyc - 1) * h, lab, calc_block[st$product_calcs[calc_block]])
+      lapply(seq_along(st$curves), function(q) {
+        cl <- st$curves[[q]]
+        lapply(seq_along(cl$products), function(i) {
+          p <- .pex_eval(cl$products[[i]], e, R * nb, cl$where, lab, n_runs = R)
+          if (min(p) < -.pex_tol_cell || max(p) > 1 + .pex_tol_cell) {
+            k <- which(p < -.pex_tol_cell | p > 1 + .pex_tol_cell)[1L]
+            stop(cl$where, ": the probability in surv_from_tp() is ", format(p[k], digits = 6),
+                 ", which is not between 0 and 1 (", lab(k), ").", call. = FALSE)
+          }
+          surv <- matrix(1 - pmin(pmax(p, 0), 1), R, nb)
+          now <- last[[q]][[i]]
+          for (ti in seq_len(nb)) {
+            now <- now * surv[, ti]
+            surv[, ti] <- now
+          }
+          surv
+        })
+      })
+    }
+    built_curves <- psm && any(vapply(st$curves, \(cl) length(cl$products) > 0L, TRUE))
+
+    # Values: utility then cost categories (sv); QALYs on entry then cost
+    # categories (ev); runs x states, except a value of a tunnel that changes
+    # with the time in the state, kept as runs x cycles in the state in
+    # `tun[[X]]`.
+    fill_static <- function(cells) {
+      V <- matrix(0, R, S)
+      tun <- vector("list", S)
+      td <- list()
+      for (cl in cells) {
+        if (cl$td) {
+          td[[length(td) + 1L]] <- cl
+        } else if (in_tunnel(cl, cl$j)) {
+          tun[[cl$j]] <- matrix(.pex_eval(cl$expr, t_env[[cl$j]], R * L[cl$j], cl$where,
+                                          t_lab[[cl$j]], n_runs = R), R, L[cl$j])
+        } else {
+          V[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+        }
+      }
+      list(V = V, tun = tun, td = td, used = length(cells) > 0L)
+    }
+    sv <- lapply(st$sv, fill_static)
+    ev <- lapply(st$ev, fill_static)
+    Vs <- lapply(sv, `[[`, "V")
+    Vt <- lapply(sv, `[[`, "tun")
+    Ve <- lapply(ev, `[[`, "V")
+    sv_used <- vapply(sv, `[[`, logical(1), "used")
+    ev_used <- vapply(ev, `[[`, logical(1), "used")
+    # Tunnels with a value that changes with the time in the state.
+    sd_states <- tunnels[vapply(tunnels, function(X) {
+      any(vapply(st$sv, function(l) any(vapply(l, function(cl) cl$j == X && cl$sd, TRUE)), TRUE))
+    }, TRUE)]
+    value <- function(v, occ, occ_t) {
+      x <- rowSums(occ * Vs[[v]])
+      for (X in sd_states) {
+        if (!is.null(Vt[[v]][[X]])) x <- x + rowSums(occ_t[[X]] * Vt[[v]][[X]])
+      }
+      x
+    }
+    # The same for the first run, by state: a tunnel's cycles in the state
+    # count for the state.
+    value_by_state <- function(v, occ, occ_t) {
+      x <- occ[1L, ] * Vs[[v]][1L, ]
+      for (X in sd_states) {
+        if (!is.null(Vt[[v]][[X]])) x[X] <- x[X] + sum(occ_t[[X]][1L, ] * Vt[[v]][[X]][1L, ])
+      }
+      x
+    }
+
+    if (psm) {
+      # The products of the curves built cycle by cycle, 1 at the start.
+      last <- lapply(st$curves, \(cl) rep(list(rep(1, R)), length(cl$products)))
+      sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
+      m_prev <- sh$m
+      C_prev <- sh$C
+      limited <- track_limits(matrix(c(0, NA, NA), J, 3L, byrow = TRUE), sh, 0)
+    } else if (is.null(st$start)) {
+      m_prev <- matrix(prep$init, R, S, byrow = TRUE)
+    } else {
+      m_prev <- matrix(0, R, S)
+      # The complement is not among the cells, so its column holds 0.
+      for (cl in st$start$cells) m_prev[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+      comp_j <- st$start$comp
+      comp <- .pex_row_complement(m_prev, comp_j, list(strategy = st$name, start = TRUE,
+                                                       states = prep$states, label = label))
+      if (!is.na(comp_j)) m_prev[, comp_j] <- comp
+      if (min(m_prev) < 0) m_prev[m_prev < 0] <- 0
+    }
+    # Values counted once at the start (D98): for each value (QALYs, then the
+    # cost categories), runs x states per person, and in `v0` their totals
+    # for the starting shares, undiscounted. They count in the first cycle.
+    v0 <- matrix(0, R, 1L + n_cat)
+    if (st$has_bv) {
+      V0 <- lapply(st$bv, function(cells) {
+        V <- matrix(0, R, S)
+        for (cl in cells) V[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+        V
+      })
+      for (v in seq_along(V0)) v0[, v] <- rowSums(m_prev * V0[[v]])
+    }
+    cat_d <- cat_u <- v0[, -1L, drop = FALSE]
+    qaly_d <- qaly_u <- v0[, 1L]
+    ly_d <- ly_u <- numeric(R)
+    if (budget_years > 0L) {
+      cat_y <- array(0, c(R, budget_years, n_cat))
+      cat_y[, 1L, ] <- v0[, -1L]
+    }
+    # Tunnel occupancy: runs x cycles in the state; everyone starts in the
+    # first cycle in their state.
+    tun <- list()
+    for (X in tunnels) {
+      tun[[X]] <- matrix(0, R, L[X])
+      tun[[X]][, 1L] <- m_prev[, X]
+    }
+    if (keep_trace) {
+      tr_s <- out$traces[[s]]
+      tr_s[, 1L, ] <- m_prev
+    }
+    if (keep_cycles) {
+      trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
+      trace[1L, ] <- m_prev[1L, ]
+      cyc <- matrix(0, N, 6L)
+      cyc_cat <- cyc_cat_d <- matrix(0, N, n_cat)
+      # Life years, QALYs and costs of each state: discounted, then
+      # undiscounted; the values at the start count for the starting states.
+      by_state <- matrix(0, S, 6L)
+      if (st$has_bv) {
+        by_state[, c(2L, 5L)] <- m_prev[1L, ] * V0[[1L]][1L, ]
+        c0_s <- numeric(S)
+        for (c in seq_len(n_cat)) c0_s <- c0_s + m_prev[1L, ] * V0[[c + 1L]][1L, ]
+        by_state[, c(3L, 6L)] <- c0_s
+      }
+      util_max <- rep(-Inf, S)
+      util_min <- rep(Inf, S)
+      cost_min <- rep(Inf, S)
+      cost_max <- rep(-Inf, S)
+      dead_out <- rep(0, S)
+    }
+
+    for (b0 in seq.int(1L, N, by = nb_max)) {
+      tb <- b0:min(N, b0 + nb_max - 1L)
+      nb <- length(tb)
+      n_blk <- R * nb
+      if (st$any_td) {
+        blk_label <- function(idx) {
+          paste0(label(((idx - 1L) %% R) + 1L), ", cycle ", tb[((idx - 1L) %/% R) + 1L])
+        }
+        cyc_vec <- rep(tb, each = R)
+        assign("cycle", cyc_vec, envir = env)
+        assign("time", (cyc_vec - 1) * h, envir = env)
+        for (k in calc_block) {
+          assign(prep$calc_names[k],
+                 .pex_eval(prep$calc_expr[[k]], env, n_blk, prep$calc_where[k],
+                           blk_label, n_runs = R),
+                 envir = env)
+        }
+        b_env <- b_lab <- list()
+        for (X in tunnels[st$state_td[tunnels]]) {
+          b_lab[[X]] <- tunnel_label(X, tb)
+          b_env[[X]] <- tunnel_env(env, X, n_blk, b_lab[[X]], sd_all)
+        }
+        # Per cell, a matrix of runs x cycles of the block, or in a tunnel of
+        # (runs x cycles of the block) x cycles in the state.
+        block_of <- function(cl, X, tunnel) {
+          if (tunnel) {
+            matrix(.pex_eval(cl$expr, b_env[[X]], n_blk * L[X], cl$where, b_lab[[X]],
+                             n_runs = R), n_blk, L[X])
+          } else {
+            matrix(.pex_eval(cl$expr, env, n_blk, cl$where, blk_label, n_runs = R), R, nb)
+          }
+        }
+        tr_blk <- lapply(td_cells, function(cl) block_of(cl, cl$i, L[cl$i] > 1L))
+        sv_blk <- lapply(sv, function(x) lapply(x$td, function(cl) {
+          block_of(cl, cl$j, in_tunnel(cl, cl$j))
+        }))
+        ev_blk <- lapply(ev, function(x) lapply(x$td, function(cl) block_of(cl, cl$j, FALSE)))
+      }
+
+      if (psm) {
+        built <- NULL
+        if (built_curves) {
+          built <- built_block(tb, last)
+          last <- lapply(built, \(x) lapply(x, \(surv) surv[, nb]))
+        }
+        cv_blk <- curves_at(tb, built)
+      }
+
+      for (ti in seq_len(nb)) {
+        t <- tb[ti]
+        if (st$any_td) {
+          rows_t <- (ti - 1L) * R + seq_len(R)
+          for (q in seq_along(td_cells)) {
+            cl <- td_cells[[q]]
+            Prow[[cl$i]][, cl$j] <- if (L[cl$i] > 1L) tr_blk[[q]][rows_t, ] else tr_blk[[q]][, ti]
+          }
+          for (i in which(st$row_td)) {
+            # The complement column holds the last cycle's complement.
+            comp_j <- st$comp_col[i]
+            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- 0
+            comp <- .pex_row_complement(Prow[[i]], comp_j, row_ctx(i, paste("at cycle", t)))
+            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
+            if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
+            if (L[i] > 1L) t_row[[i]] <- split_row(i)
+          }
+          for (v in seq_along(sv)) {
+            for (q in seq_along(sv[[v]]$td)) {
+              cl <- sv[[v]]$td[[q]]
+              if (in_tunnel(cl, cl$j)) {
+                Vt[[v]][[cl$j]] <- sv_blk[[v]][[q]][rows_t, , drop = FALSE]
+              } else {
+                Vs[[v]][, cl$j] <- sv_blk[[v]][[q]][, ti]
+              }
+            }
+          }
+          for (v in seq_along(ev)) {
+            for (q in seq_along(ev[[v]]$td)) {
+              Ve[[v]][, ev[[v]]$td[[q]]$j] <- ev_blk[[v]][[q]][, ti]
+            }
+          }
+        }
+
+        if (psm) {
+          sh <- psm_shares(do.call(cbind, lapply(cv_blk, function(x) x[, ti])), C_prev,
+                           t * h, st$curves)
+          m_new <- sh$m
+          C_prev <- sh$C
+          if (keep_cycles) limited <- track_limits(limited, sh, t * h)
+        } else if (length(tunnels) == 0L) {
+          m_new <- m_prev[, 1L] * Prow[[1L]]
+          if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Prow[[i]]
+          flow <- m_new
+        } else {
+          # flow: people arriving in each state (in an ordinary state, also
+          # those who stay). In a tunnel, those who stay move on by one cycle
+          # in the state, and stay in its last cycle; a column of its
+          # transitions that does not change with the time in the state
+          # applies to everyone in the state (m_prev). Sums over the cycles in a
+          # tunnel are rowSums(), not matrix products, which are faster: an
+          # optimized BLAS such as OpenBLAS rounds a run's sum differently with
+          # more runs in the matrix, so a run's results would change with the
+          # runs computed alongside it (chunks of runs, above).
+          flow <- matrix(0, R, S)
+          for (i in plain) flow <- flow + m_prev[, i] * Prow[[i]]
+          stay <- list()
+          for (X in tunnels) {
+            M <- tun[[X]]
+            tr_x <- t_row[[X]]
+            for (j in st$targets[[X]]) {
+              pj <- tr_x$cols[[j]]
+              flow[, j] <- flow[, j] +
+                if (is.null(pj)) m_prev[, X] * tr_x$first[, j] else rowSums(M * pj)
+            }
+            pj <- tr_x$cols[[X]]
+            stay[[X]] <- M * if (is.null(pj)) tr_x$first[, X] else pj
+          }
+          m_new <- flow
+          tun_prev <- tun
+          for (X in tunnels) {
+            lx <- L[X]
+            new <- stay[[X]][, c(1L, seq_len(lx - 1L)), drop = FALSE]
+            new[, 1L] <- flow[, X]
+            new[, lx] <- new[, lx] + stay[[X]][, lx]
+            tun[[X]] <- new
+            m_new[, X] <- flow[, X] + rowSums(stay[[X]])
+          }
+        }
+        occ <- occupancy(m_prev, m_new)
+        occ_t <- list()
+        for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]])
+        dfc <- df_c[t]
+        dfe <- df_e[t]
+
+        q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
+        l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h else numeric(R)
+        if (st$has_entry) {
+          if (psm) {
+            # Arrivals: the new deaths (values on entry are only for death).
+            inflow <- matrix(0, R, S)
+            inflow[, dead_state] <- m_new[, dead_state] - m_prev[, dead_state]
+          } else {
+            # Arrivals: in an ordinary state, everyone in it but those who stayed.
+            pdiag <- matrix(0, R, S)
+            for (j in plain) pdiag[, j] <- Prow[[j]][, j]
+            inflow <- flow - m_prev * pdiag
+          }
+          if (ev_used[1L]) q_t <- q_t + rowSums(inflow * Ve[[1L]])
+        }
+        c_tot <- numeric(R)
+        for (c in seq_len(n_cat)) {
+          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) else numeric(R)
+          if (st$has_entry && ev_used[c + 1L]) c_t <- c_t + rowSums(inflow * Ve[[c + 1L]])
+          cat_u[, c] <- cat_u[, c] + c_t
+          cat_d[, c] <- cat_d[, c] + c_t * dfc
+          c_tot <- c_tot + c_t
+          if (keep_cycles) {
+            cyc_cat[t, c] <- c_t[1L]
+            cyc_cat_d[t, c] <- c_t[1L] * dfc
+          }
+          if (budget_years > 0L) {
+            for (y in years_of[[t]]) cat_y[, y, c] <- cat_y[, y, c] + year_share[y, t] * c_t
+          }
+        }
+        qaly_u <- qaly_u + q_t
+        qaly_d <- qaly_d + q_t * dfe
+        ly_u <- ly_u + l_t
+        ly_d <- ly_d + l_t * dfe
+
+        if (keep_cycles) {
+          trace[t + 1L, ] <- m_new[1L, ]
+          cyc[t, ] <- c(c_tot, q_t, l_t, c_tot * dfc, q_t * dfe, l_t * dfe)
+          # The same values by state; values on entry count for the state entered.
+          l_s <- occ[1L, ] * h * !prep$dead
+          q_s <- value_by_state(1L, occ, occ_t) * h
+          c_s <- 0
+          for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t)
+          if (st$has_entry) {
+            q_s <- q_s + inflow[1L, ] * Ve[[1L]][1L, ]
+            for (c in seq_len(n_cat)) c_s <- c_s + inflow[1L, ] * Ve[[c + 1L]][1L, ]
+          }
+          by_state <- by_state + cbind(l_s * dfe, q_s * dfe, c_s * dfc, l_s, q_s, c_s)
+          util_max <- pmax(util_max, Vs[[1L]][1L, ])
+          util_min <- pmin(util_min, Vs[[1L]][1L, ])
+          for (X in sd_states) {
+            util_max[X] <- max(util_max[X], Vt[[1L]][[X]])
+            util_min[X] <- min(util_min[X], Vt[[1L]][[X]])
+          }
+          for (c in seq_len(n_cat)) {
+            cost_min <- pmin(cost_min, Vs[[c + 1L]][1L, ])
+            cost_max <- pmax(cost_max, Vs[[c + 1L]][1L, ])
+            for (X in sd_states) {
+              cost_min[X] <- min(cost_min[X], Vt[[c + 1L]][[X]])
+              cost_max[X] <- max(cost_max[X], Vt[[c + 1L]][[X]])
+            }
+          }
+          if (!psm) {
+            for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
+          }
+        }
+        if (keep_trace) tr_s[, t + 1L, ] <- m_new
+        m_prev <- m_new
+      }
+    }
+
+    out$cost[, s] <- rowSums(cat_d)
+    out$cost_undisc[, s] <- rowSums(cat_u)
+    out$qaly[, s] <- qaly_d
+    out$qaly_undisc[, s] <- qaly_u
+    out$ly[, s] <- ly_d
+    out$ly_undisc[, s] <- ly_u
+    out$cat_disc[, , s] <- cat_d
+    out$cat_undisc[, , s] <- cat_u
+    if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
+    if (keep_trace) out$traces[[s]] <- tr_s
+    if (keep_cycles) {
+      nm <- st$name
+      # The values at the start count in the first cycle, undiscounted.
+      c0 <- sum(v0[1L, -1L])
+      cyc[1L, ] <- cyc[1L, ] + c(c0, v0[1L, 1L], 0, c0, v0[1L, 1L], 0)
+      cyc_cat[1L, ] <- cyc_cat[1L, ] + v0[1L, -1L]
+      cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, -1L]
+      out$start_values[[nm]] <- v0[1L, ]
+      out$trace[[nm]] <- trace
+      out$by_state[[nm]] <- by_state
+      out$cycles[[nm]] <- data.frame(
+        cycle = seq_len(N), time = (seq_len(N) - 1) * h,
+        df_cost = df_c, df_effect = df_e,
+        cost = cyc[, 1L], qaly = cyc[, 2L], ly = cyc[, 3L],
+        cost_disc = cyc[, 4L], qaly_disc = cyc[, 5L], ly_disc = cyc[, 6L]
+      )
+      out$cycles_by_category[[nm]] <- cyc_cat
+      out$cycles_by_category_disc[[nm]] <- cyc_cat_d
+      limited_curves <- if (psm) {
+        q <- which(limited[, 1L] > .pex_tol_cell)
+        data.frame(state = alive_states[q], by = alive_states[limited[q, 3L]],
+                   excess = limited[q, 1L], time = limited[q, 2L])
+      }
+      out$diag[[nm]] <- list(util_max = util_max, util_min = util_min,
+                             cost_min = cost_min, cost_max = cost_max,
+                             dead_out = dead_out, limited = limited_curves)
+    }
+  }
+  out
+}
+
+.pex_make_results <- function(model, out, checks) {
+  if (model$type == "des") return(.pex_des_results(model, out, checks))
+  strategies <- model$strategies$name
+  cats <- model$cost_categories$name
+  K <- length(strategies)
+  summary <- data.frame(
+    strategy = strategies,
+    cost = unname(out$cost[1L, ]), qaly = unname(out$qaly[1L, ]),
+    ly = unname(out$ly[1L, ]),
+    cost_undisc = unname(out$cost_undisc[1L, ]),
+    qaly_undisc = unname(out$qaly_undisc[1L, ]),
+    ly_undisc = unname(out$ly_undisc[1L, ]),
+    stringsAsFactors = FALSE
+  )
+  costs_by_category <- data.frame(
+    strategy = rep(strategies, each = length(cats)),
+    category = rep(cats, K),
+    cost = as.vector(out$cat_disc[1L, , , drop = FALSE]),
+    cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]),
+    stringsAsFactors = FALSE
+  )
+  # A decision tree has no cycles or states, but paths (D119).
+  if (model$type == "decision_tree") {
+    paths <- do.call(rbind, unname(out$paths[strategies]))
+    rownames(paths) <- NULL
+    return(structure(list(model = model, summary = summary,
+                          costs_by_category = costs_by_category, paths = paths,
+                          checks = checks[checks$severity == "warning", , drop = FALSE]),
+                     class = "pex_results"))
+  }
+  # Each strategy's cost per cycle by category, category after category
+  # (no rows without categories).
+  cycles_by_category <- do.call(rbind, lapply(strategies, function(nm) {
+    m <- out$cycles_by_category[[nm]]
+    cy <- out$cycles[[nm]]
+    data.frame(strategy = rep(nm, length(m)), category = rep(cats, each = nrow(m)),
+               cycle = rep(cy$cycle, length(cats)), time = rep(cy$time, length(cats)),
+               cost = as.vector(m), cost_disc = as.vector(out$cycles_by_category_disc[[nm]]),
+               stringsAsFactors = FALSE)
+  }))
+  # The values counted once at the start of each strategy (D98): its cost
+  # categories, then QALYs.
+  start_values <- data.frame(
+    strategy = rep(strategies, each = length(cats) + 1L),
+    value = rep(c(cats, "qaly"), K),
+    amount = unlist(lapply(strategies, function(nm) {
+      v <- out$start_values[[nm]]
+      unname(c(v[-1L], v[1L]))
+    })),
+    stringsAsFactors = FALSE
+  )
+  states <- model$states$name
+  # Unnamed: do.call() makes names symbols, which a session whose encoding has
+  # no accents writes with a warning for each run.
+  bs <- do.call(rbind, unname(out$by_state[strategies]))
+  by_state <- data.frame(strategy = rep(strategies, each = length(states)),
+                         state = rep(states, K), ly = bs[, 1L], qaly = bs[, 2L],
+                         cost = bs[, 3L], ly_undisc = bs[, 4L], qaly_undisc = bs[, 5L],
+                         cost_undisc = bs[, 6L], stringsAsFactors = FALSE)
+  structure(list(model = model, summary = summary,
+                 costs_by_category = costs_by_category, by_state = by_state,
+                 trace = out$trace, cycles = out$cycles,
+                 cycles_by_category = cycles_by_category, start_values = start_values,
+                 checks = checks[checks$severity == "warning", , drop = FALSE]),
+            class = "pex_results")
+}
+
+#' Run the base case of a PEx Easy model
+#'
+#' Validates the model with [pex_validate()] (stopping if there are errors)
+#' and runs the deterministic base case.
+#'
+#' @param model A `pex_model` from [pex_model()].
+#'
+#' @return An object of class `pex_results`, a list with:
+#'   * `model`: the model.
+#'   * `summary`: one row per strategy with discounted `cost`, `qaly` and `ly`
+#'     and their undiscounted versions.
+#'   * `costs_by_category`: discounted and undiscounted costs by strategy and
+#'     cost category.
+#'   * `by_state`: discounted and undiscounted life years, QALYs and costs by
+#'     strategy and state (see [pex_by_state()]).
+#'   * `trace`: per strategy, a matrix with the proportion of the cohort in
+#'     each state at the start (row 1) and at the end of each cycle (row
+#'     `t + 1` for cycle `t`).
+#'   * `cycles`: per strategy, the undiscounted and discounted cost, QALYs
+#'     and life years of each cycle, with the discount factors. Cycle 1 also
+#'     holds the values counted at the start (`start_values`), undiscounted
+#'     in both, so that the cycles add up to `summary`.
+#'   * `cycles_by_category`: the undiscounted (`cost`) and discounted
+#'     (`cost_disc`) cost of each strategy, cost category and cycle, with the
+#'     cycle's start `time` in years. Cycle 1 also holds the costs counted at
+#'     the start, undiscounted in both.
+#'   * `start_values`: the costs (by category) and QALYs of each strategy
+#'     counted once at the start (see the `start_values` argument of
+#'     [pex_model()]), with `strategy`, `value` (a cost category or
+#'     `"qaly"`) and `amount`; 0 when the model has none. Included in the
+#'     other results.
+#'   * `checks`: warnings from [pex_validate()].
+#'
+#'   For a patient-level simulation (`type = "des"`), `by_state` and `trace`
+#'   are `NULL`, and the list also holds `outcomes` (the total of each
+#'   outcome), `mc_se` (Monte Carlo standard errors), `events` (how often
+#'   each event happens), `patients` (the results of each patient) and
+#'   `survival` (the share of patients whose simulation has not ended, at
+#'   time 0 and at each time a simulation ends). Its `cycles` and
+#'   `cycles_by_category` hold the mean results of each year, without the
+#'   discount factors: year `k` runs from time `k - 1` up to `k`, so a value
+#'   counted at an event at exactly time `k` falls in year `k + 1`. The years
+#'   add up to `summary`.
+#'
+#'   For a decision tree (`type = "decision_tree"`), whose values are not
+#'   discounted (the undiscounted results are the same), `by_state`,
+#'   `trace`, `cycles`, `cycles_by_category` and `start_values` are `NULL`,
+#'   and the list also holds `paths`: a row for each strategy and end node,
+#'   in the order of a walk of the tree that takes each node's children in
+#'   the order of `nodes`, with `strategy`, `node` (the end node), `path` (the
+#'   nodes after the first one, joined by `" > "`; the first node's name in a
+#'   tree of one node), `probability` (of taking the path) and the `cost`,
+#'   `qaly` and `ly` of a person who takes it (the sums of the values of the
+#'   nodes on it, the first node's included). A strategy's probabilities add
+#'   up to 1, and the sums of probability times value are its results.
+#'
+#'   Use [summary()] for incremental results.
+#' @seealso [pex_run_dsa()], [pex_run_psa()], [pex_icer()]
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("hiv"))
+#' res$summary
+#' summary(res)
+pex_run <- function(model) {
+  model <- .pex_read_model(model, "pex_run")
+  chk <- .pex_check_and_run(model)
+  .pex_stop_on_errors(chk$checks)
+  .pex_make_results(model, chk$out, chk$checks)
+}
+
+#' @export
+print.pex_results <- function(x, ...) {
+  cat("PEx Easy base case:", x$model$name, "\n\n")
+  s <- x$summary
+  out <- data.frame(Strategy = s$strategy,
+                    Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt_small(s$qaly),
+                    `Life years` = .pex_fmt_small(s$ly), check.names = FALSE)
+  print(out, row.names = FALSE, right = FALSE)
+  if (identical(x$model$type, "des")) {
+    cat("\nMeans over ", format(x$model$settings$patients, big.mark = ","),
+        " simulated patients in each strategy.\n", sep = "")
+  }
+  if (nrow(x$checks) > 0L) {
+    cat("\n", nrow(x$checks), " warning(s); see $checks.\n", sep = "")
+  }
+  cat("\nUse summary() for incremental results",
+      if (identical(x$model$type, "des")) " and Monte Carlo errors", ".\n", sep = "")
+  invisible(x)
+}
+
+.pex_fmt <- function(x, digits) {
+  # A value that rounds to zero shows as 0, not as -0.000.
+  x[!is.na(x) & round(x, digits) == 0] <- 0
+  ifelse(is.na(x), "-", formatC(x, format = "f", digits = digits, big.mark = ","))
+}
+
+# The decimals for a set of values that are not money, such as a column of
+# QALYs: `digits`, or more when its smallest value needs them to show two
+# significant digits, so that small values that differ do not look the same (a
+# decision tree's QALYs per attack are 0.0011 and 0.0006, D120). Values below a
+# hundredth of the largest, or below 1e-9 (rounding errors), do not count: they
+# show as they would beside the others, rather than give the set 6 decimals.
+.pex_small_digits <- function(x, digits = 3) {
+  a <- abs(x[is.finite(x)])
+  a <- a[a >= max(1e-9, a / 100)]
+  if (length(a) == 0L) return(digits)
+  max(digits, 1 - floor(log10(min(a))))
+}
+
+.pex_fmt_small <- function(x, digits = 3) .pex_fmt(x, .pex_small_digits(x, digits))
+
+# A column whose rows hold different outcomes: each row with its `digits`, and
+# the rows of each `set` (NA for none, as for costs) with the decimals of
+# .pex_small_digits() for their values together.
+.pex_fmt_rows <- function(x, digits, set) {
+  for (s in unique(set[!is.na(set)])) {
+    k <- which(set == s)
+    digits[k] <- .pex_small_digits(x[k], max(digits[k]))
+  }
+  vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[[k]]), "")
+}
+
+# Means with their 95% intervals, "mean (lower to upper)"; with `small`, all
+# three take the decimals of .pex_small_digits() for their values together.
+.pex_fmt_interval <- function(m, lo, hi, digits, small = FALSE) {
+  if (small) digits <- .pex_small_digits(c(m, lo, hi), digits)
+  paste0(.pex_fmt(m, digits), " (", .pex_fmt(lo, digits), " to ", .pex_fmt(hi, digits), ")")
+}

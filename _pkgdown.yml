@@ -1,32 +1,36 @@
-url: https://jsanchezalv.github.io/WARDEN/
+url: https://aaqibsh.github.io/PExEasy/
 template:
   bootstrap: 5
-  includes:
-    in_header: |
-       <!-- Global site tag (gtag.js) - Google Analytics -->
-       <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZEDNGW5QRP" ></script>
-       <script>
-         window.dataLayer = window.dataLayer || [];
-         function gtag(){dataLayer.push(arguments);}
-         gtag('js', new Date());
-
-         gtag('config', 'G-ZEDNGW5QRP');
-       </script>
-       <!-- Google tag (gtag.js) -->
 
 destination: docs
 
+# The footer's left part stays empty: pkgdown's default, "Developed by" and
+# DESCRIPTION's authors, would name WARDEN's author as PEx Easy's developer
+# (D152).
+footer:
+  components:
+    developed_by: ""
+
 navbar:
-  title: "WARDEN"
+  title: "PEx Easy"
   left:
     - icon: fa-home
       href: index.html
       aria-label: View Index
+    - text: "Open PEx Easy"
+      href: app/index.html
+      aria-label: Open the PEx Easy app, which runs in your browser
+    - text: "Guide"
+      href: articles/pexeasy.html
+    - text: "Validation"
+      href: articles/pexeasy_validation.html
+    - text: "About"
+      href: articles/about.html
     - text: "Reference"
       href: reference/index.html
-    - text: "Articles"
+    - text: "WARDEN engine"
       menu:
-        - text: "Core Tutorials"
+        - text: "Articles from WARDEN (discrete event simulation)"
         - text: "Warden Explained"
           href: articles/warden_explained.html
         - text: "Sick-Sicker-Dead Model (SSD)"
@@ -52,15 +56,91 @@ navbar:
           href: articles/example_ssd_sobol.html
         - text: "Degeling (2025) using WARDEN instead of simmer"
           href: articles/example_colon_degeling.html
-        - text: "Lin and Briggs (2025) Scottish CVD DES using WARDEN'"
+        - text: "Lin and Briggs (2025) Scottish CVD DES using WARDEN"
           href: articles/example_ScotCVD_LinBriggs.html
   right:
     - icon: fa-github
-      href: https://github.com/jsanchezalv/WARDEN
+      href: https://github.com/aaqibsh/PExEasy
       aria-label: View on Github
 
 reference:
-  - title: Main Modelling Functions
+  - title: PEx Easy (cohort models)
+  - subtitle: About the package
+    contents:
+      - PExEasy-package
+  - subtitle: Browser app
+    contents:
+      - run_pexeasy
+  - subtitle: Build and check a model
+    contents:
+      - pex_model
+      - pex_settings
+      - pex_analysis_settings
+      - pex_validate
+      - pex_checklist
+      - pex_event_effects
+      - pex_example
+      - pex_conversions
+      - pex_se_from_ci
+      - pex_set_covariance
+      - pex_set_samples
+      - pex_survival
+      - pex_fit_survival
+      - pex_reconstruct_ipd
+      - pex_survival_fit
+      - pex_survival_curve
+      - pex_add_survival_fit
+  - subtitle: Run and analyse
+    contents:
+      - pex_run
+      - pex_icer
+      - pex_compare
+      - pex_horizon
+      - pex_by_state
+      - pex_survival_summary
+      - pex_compare_observed
+      - pex_run_dsa
+      - pex_dsa_fill_ranges
+      - pex_tornado
+      - pex_threshold
+      - pex_twoway
+      - pex_calibrate
+      - pex_compare_targets
+      - pex_run_scenarios
+      - pex_apply_scenario
+      - pex_compare_scenarios
+      - pex_set_subgroups
+      - pex_run_subgroups
+      - pex_compare_subgroups
+      - pex_run_psa
+      - pex_psa
+      - pex_sample_parameters
+      - pex_ceac
+      - pex_evpi
+      - pex_evppi
+      - pex_evsi
+      - pex_enbs
+      - pex_expected_loss
+      - pex_population
+      - pex_convergence
+      - pex_replicate
+      - pex_budget_impact
+  - subtitle: Plots and diagrams
+    contents:
+      - pex_plots
+      - pex_plot_calibration
+      - pex_diagram_svg
+  - subtitle: Save and export
+    contents:
+      - pex_to_json
+      - pex_changes
+      - pex_to_link
+      - pex_to_r_script
+      - pex_report
+      - pex_methods
+
+  - title: "WARDEN engine: main modelling functions"
+    desc: Functions of the WARDEN package, which PExEasy includes.
   - subtitle: Core Functions
     contents:
       - run_sim
@@ -116,7 +196,7 @@ reference:
       - summary_results_sim
       
 
-  - title: Statistics Functions
+  - title: "WARDEN engine: statistics functions"
   - subtitle: Auxiliary Functions
     contents:
       - draw_tte
@@ -154,7 +234,7 @@ reference:
       - pcond_gompertz
       
 
-  - title: Other Functions and Utilities
+  - title: "WARDEN engine: other functions and utilities"
     contents:
       - disc_cycle_v
       - disc_instant_v
@@ -164,9 +244,8 @@ reference:
       - extract_from_reactions
       - extract_psa_result
       - tte.df
-      
-      
-  - title: Deprecated Functions
+
+  - title: "WARDEN engine: deprecated functions"
     contents:
       - add_item2
       - modify_item

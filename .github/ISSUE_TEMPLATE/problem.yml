@@ -1,0 +1,52 @@
+name: Report a problem
+description: Something in PEx Easy does not work as it should, or gives a wrong result.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Never post patient data, confidential prices or confidential models here. Show the problem with an example (`pex_example()`) or with a copy of the model whose numbers are made up. For anything that cannot be public, write to [support@ipen.page](mailto:support@ipen.page).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and any message PEx Easy gave.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again
+      description: The steps from opening PEx Easy, or the R code. Attach a model file only if it holds nothing confidential.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the app, Help > About PEx Easy; in R, packageVersion("PExEasy").
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The web version
+        - The app in R
+        - The R functions
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      description: For the web version or the app, for example Firefox 133 on Windows 11.
+  - type: checkboxes
+    id: confidential
+    attributes:
+      label: Confidential information
+      options:
+        - label: This report holds no patient data, confidential prices or confidential models.
+          required: true

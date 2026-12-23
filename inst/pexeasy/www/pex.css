@@ -1,0 +1,610 @@
+/* PEx Easy app styles */
+
+.pex-intro {
+  max-width: 62rem;
+  margin-bottom: 1rem;
+  color: #333333;
+}
+
+.pex-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.pex-inline > .form-group,
+.pex-inline > .shiny-input-container {
+  margin-bottom: 0.75rem;
+}
+
+/* A cost and the two ends of its 95% interval (D109): three columns that
+   wrap only when the card is too narrow for them. */
+.pex-cost-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: 0.75rem;
+  align-items: end;
+  max-width: 45rem;
+}
+
+.pex-cost-row > .shiny-input-container {
+  margin-bottom: 0.75rem;
+}
+
+.pex-btn-inline {
+  margin-bottom: 0.75rem;
+}
+
+.pex-history {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+}
+
+/* A Save button while the model has changes that are not saved
+   (pex-app.js). */
+.pex-save.pex-unsaved {
+  font-weight: 600;
+}
+
+.pex-save.pex-unsaved::after {
+  content: "\2022";
+  content: "\2022" / "";
+  margin-left: 0.35em;
+}
+
+.pex-actions {
+  margin: 0.5rem 0 1.5rem;
+}
+
+.pex-share {
+  margin-top: 0.75rem;
+}
+
+.pex-share-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.pex-share-copy {
+  flex: none;
+  white-space: nowrap;
+}
+
+.pex-or {
+  margin: 0;
+  text-align: center;
+  color: #666666;
+}
+
+/* Grids */
+
+.pex-grid {
+  margin-bottom: 1.5rem;
+}
+
+.pex-grid-wrap {
+  overflow-x: auto;
+  max-height: 34rem;
+  overflow-y: auto;
+  border: 1px solid #e7e7e7;
+  border-radius: 6px;
+}
+
+.pex-grid-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.pex-grid-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f6f7f9;
+  color: #191919;
+  font-weight: 600;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #c2c2c2;
+  white-space: nowrap;
+}
+
+.pex-grid-table td {
+  padding: 0.15rem 0.25rem;
+  border-bottom: 1px solid #eeeeee;
+  vertical-align: middle;
+}
+
+.pex-grid-table tbody tr:hover td {
+  background: #fafbfc;
+}
+
+.pex-grid-table td .form-control,
+.pex-grid-table td .form-select {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  min-width: 5rem;
+}
+
+.pex-grid-table td.pex-col-number .form-control {
+  min-width: 6rem;
+}
+
+.pex-grid-table td.pex-col-formula .form-control {
+  min-width: 9rem;
+}
+
+.pex-grid-table td.pex-col-select .form-select {
+  min-width: 8.5rem;
+}
+
+/* The longer choices of a simulation's items and reactions. */
+.pex-grid-table td.pex-key-action .form-select,
+.pex-grid-table td.pex-key-level .form-select {
+  min-width: 12.5rem;
+}
+
+.pex-grid-table td.pex-key-name .form-control {
+  min-width: 8rem;
+}
+
+.pex-grid-table td.pex-key-description .form-control {
+  min-width: 12rem;
+}
+
+.pex-grid-table td.pex-key-expression .form-control {
+  min-width: 18rem;
+}
+
+.pex-grid-table td .form-control:hover,
+.pex-grid-table td .form-select:hover {
+  border-color: #c2c2c2;
+}
+
+.pex-grid-table td .form-control:focus,
+.pex-grid-table td .form-select:focus {
+  border-color: #257de0;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(37, 125, 224, 0.2);
+}
+
+.pex-grid-table td .pex-invalid,
+.pex-grid-table td .pex-invalid:hover {
+  border-color: #ec4647;
+  background-color: #fff3f3;
+}
+
+.pex-grid-table td.pex-col-check {
+  text-align: center;
+}
+
+.pex-grid-table th.pex-col-number {
+  text-align: right;
+}
+
+.pex-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.pex-grid-label {
+  display: inline-block;
+  padding: 0 0.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pex-grid-empty {
+  color: #666666;
+  font-style: italic;
+  padding: 0.75rem !important;
+}
+
+.pex-grid-del {
+  border: none;
+  background: transparent;
+  color: #666666;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+.pex-grid-del:hover,
+.pex-grid-del:focus {
+  color: #ec4647;
+  background: #fff3f3;
+}
+
+.pex-grid-add {
+  margin-top: 0.5rem;
+}
+
+/* Diagram and tables */
+
+/* Shiny passes an output with children through (display: contents), and such
+   a box cannot scroll: only the diagram should, not its whole card. It also
+   spans the card's padding, as the image has margins of its own (D96). */
+.pex-diagram {
+  display: block;
+  overflow-x: auto;
+  margin-left: -1rem;
+  margin-right: -1rem;
+}
+
+.pex-diagram-box {
+  margin: 0 auto;
+}
+
+.pex-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pex-scroll {
+  overflow: auto;
+  max-height: 30rem;
+}
+
+.pex-table {
+  overflow-x: auto;
+}
+
+.pex-table table,
+.pex-scroll table {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line under a plot that reads it at the pointer (D123): its height kept
+   while it is empty or one line long, so that the page does not move. */
+.pex-readout {
+  min-height: 1.5rem;
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.875rem;
+  color: #666666;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-table caption {
+  caption-side: top;
+  color: #666666;
+}
+
+.tab-pane > .card {
+  margin-bottom: 1rem;
+}
+
+.pex-checks code {
+  white-space: nowrap;
+}
+
+/* The help tables keep to their card: long entries, such as WARDEN's
+   functions, wrap at their spaces (or, for a name too long for the column,
+   anywhere). */
+.pex-help-table {
+  table-layout: fixed;
+}
+
+.pex-help-table th:first-child {
+  width: 40%;
+}
+
+.pex-help-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pex-help-example {
+  margin-top: 0.15rem;
+}
+
+/* Status sidebar */
+
+.pex-status-table {
+  font-size: 0.8125rem;
+}
+
+.pex-status-table td:not(:first-child),
+.pex-status-table th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-status-list {
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+}
+
+/* Checks */
+
+.pex-checks {
+  list-style: none;
+  padding: 0;
+}
+
+.pex-check {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.4rem;
+  border-left: 4px solid;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.pex-check-error {
+  border-left-color: #ec4647;
+}
+
+.pex-check-warning {
+  border-left-color: #f2a600;
+}
+
+.pex-check-tag {
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+
+.pex-check-section {
+  color: #666666;
+  margin-right: 0.5rem;
+}
+
+.pex-check-section::after {
+  content: ":";
+}
+
+/* Checklist: the tasks at step 8 and the next steps in the Status panel */
+
+.pex-next-steps {
+  list-style: none;
+  padding-left: 0;
+  font-size: 0.8125rem;
+}
+
+/* Width and style only: the color comes from the task's status class. */
+.pex-next-steps li {
+  border-left-width: 3px;
+  border-left-style: solid;
+  padding-left: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.pex-task-todo {
+  border-left-color: #257de0;
+}
+
+.pex-task-check {
+  border-left-color: #f2a600;
+}
+
+.pex-task-done {
+  border-left-color: #008a17;
+}
+
+/* Help */
+
+.pex-glossary dt {
+  margin-top: 0.75rem;
+}
+
+.pex-glossary dd {
+  margin-bottom: 0;
+  color: #333333;
+}
+
+/* Pasted matrix */
+
+#mx_text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  white-space: pre;
+}
+
+/* Views (D85): the guided view hides the expert-only options; any other
+   view, which is also the page before pex-app.js has run, hides the guided
+   notes. An expert-only card in a grid takes its cell with it, in a rule of
+   its own: a browser without :has() drops a whole rule it cannot read. */
+.pex-view-guided .pex-expert,
+html:not(.pex-view-guided) .pex-guided {
+  display: none !important;
+}
+
+.pex-view-guided .bslib-grid-item:has(> .pex-expert) {
+  display: none !important;
+}
+
+.pex-guided {
+  max-width: 62rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #257de0;
+  border-radius: 0 0.375rem 0.375rem 0;
+  background: #f1f6fd;
+  color: #333333;
+}
+
+.pex-guided.small {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.pex-guided p {
+  margin-bottom: 0.5rem;
+}
+
+.pex-guided p:last-child {
+  margin-bottom: 0;
+}
+
+.pex-guided-title {
+  font-weight: 600;
+}
+
+.pex-view-switch {
+  padding: 0.25rem 0.5rem;
+}
+
+/* Build a model step by step (D124) */
+
+.pex-wizard-table caption {
+  caption-side: top;
+  color: #555555;
+}
+
+.pex-wizard-table th,
+.pex-wizard-table td {
+  vertical-align: middle;
+}
+
+.pex-wizard-table input.pex-wz-number {
+  min-width: 6rem;
+}
+
+/* Text that is not a number; the dialog refuses it at Next. */
+.pex-wz-number:invalid {
+  border-color: #b02a37;
+}
+
+/* Shiny shows a conditional panel as display: contents, so the buttons it
+   holds in the dialog's footer take the footer's spacing themselves. */
+.modal-footer .shiny-panel-conditional > .btn {
+  margin: calc(var(--bs-modal-footer-gap, 0.5rem) * 0.5);
+}
+
+/* The digitizer of page 6a (D128): the figure at its zoom, in a box that
+   scrolls, with the clicks drawn over it at the same size at any zoom. */
+
+.pex-dg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.pex-dg-zoom {
+  margin-left: 0.5rem;
+  color: #666666;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-dg-view {
+  position: relative;
+  overflow: auto;
+  min-height: 8rem;
+  max-height: 36rem;
+  border: 1px dashed #adb5bd;
+  border-radius: 0.25rem;
+  background: #f8f9fa;
+}
+
+.pex-dg-view.pex-dg-drop {
+  border-color: #0d6efd;
+  background: #e7f1ff;
+}
+
+.pex-dg-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: #666666;
+}
+
+.pex-dg-stage {
+  display: none;
+  position: relative;
+  background: #ffffff;
+  cursor: crosshair;
+}
+
+.pex-dg-has-image .pex-dg-empty {
+  display: none;
+}
+
+.pex-dg-has-image .pex-dg-stage {
+  display: block;
+}
+
+.pex-dg-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  user-select: none;
+}
+
+/* Above 100%, each pixel of the figure shows as a square, not blurred. */
+.pex-dg-pixelated .pex-dg-img {
+  image-rendering: pixelated;
+}
+
+.pex-dg-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pex-dg-overlay * {
+  vector-effect: non-scaling-stroke;
+}
+
+.pex-dg-halo {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 4px;
+}
+
+.pex-dg-axis {
+  fill: none;
+  stroke: #b45309;
+  stroke-width: 2px;
+}
+
+.pex-dg-label {
+  fill: #b45309;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+}
+
+.pex-dg-point {
+  fill: none;
+  stroke: #c026d3;
+  stroke-width: 2px;
+}
+
+/* A refused point: filled, larger, and named in the note under the box. */
+.pex-dg-bad {
+  fill: #dc2626;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+/* In Trace a curve, the part of the figure a trace looks at. */
+.pex-dg-region {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+
+.pex-dg-prompt {
+  min-height: 1.5rem;
+  margin-bottom: 0.5rem;
+}

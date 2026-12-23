@@ -1,0 +1,4056 @@
+# PEx Easy analyses -------------------------------------------------------------
+
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+.pex_comparator <- function(model, comparator = NULL) {
+  comp <- comparator %||% model$settings$comparator
+  if (is.null(comp) || is.na(comp)) comp <- model$strategies$name[1L]
+  comp
+}
+
+.pex_assert_strategy <- function(x, strategies, fn, what) {
+  if (length(x) != 1L || is.na(x) || !x %in% strategies) {
+    stop(fn, "(): the ", what, " ", .pex_q(as.character(x)[1L]),
+         " is not one of the strategies.", call. = FALSE)
+  }
+}
+
+# Incremental analysis --------------------------------------------------------------
+
+#' Full incremental cost-effectiveness analysis
+#'
+#' Sorts strategies by cost, removes strongly dominated and then extendedly
+#' dominated strategies, and computes incremental cost-effectiveness ratios
+#' (ICERs) along the efficiency frontier.
+#'
+#' A strategy is *dominated* if another costs the same or less and is at least
+#' as effective (and better on one of the two). It is *extendedly dominated*
+#' if its ICER is higher than that of the next more effective strategy on the
+#' frontier, so a mix of its neighbors would do better. Strategies with
+#' exactly the same costs and effects as a cheaper-listed one are marked
+#' `"identical"`.
+#'
+#' @param cost,effect Numeric vectors of costs and effects (e.g. QALYs).
+#' @param strategy Character vector of strategy names.
+#'
+#' @return A data frame ordered by cost with `strategy`, `cost`, `effect`,
+#'   `status` (`"reference"`, `"frontier"`, `"dominated"`,
+#'   `"extendedly dominated"` or `"identical"`), `compared_to`, `inc_cost`,
+#'   `inc_effect`, `icer` and an explanatory `note`.
+#' @seealso [pex_compare()] for comparisons against one comparator.
+#' @export
+#'
+#' @examples
+#' pex_icer(cost = c(0, 10000, 30000, 25000, 35000),
+#'          effect = c(0, 1, 1.5, 1.2, 1.4),
+#'          strategy = c("A", "B", "C", "D", "E"))
+pex_icer <- function(cost, effect, strategy) {
+  n <- length(strategy)
+  if (length(cost) != n || length(effect) != n || n == 0L) {
+    stop("pex_icer(): 'cost', 'effect' and 'strategy' must have the same ",
+         "non-zero length.", call. = FALSE)
+  }
+  if (any(!is.finite(cost)) || any(!is.finite(effect))) {
+    stop("pex_icer(): costs and effects must be finite numbers.", call. = FALSE)
+  }
+  o <- order(cost, -effect)
+  cst <- cost[o]
+  eff <- effect[o]
+  nm <- as.character(strategy[o])
+  status <- rep("", n)
+  note <- rep("", n)
+  for (a in seq_len(n)) {
+    for (b in seq_len(a - 1L)) {
+      if (status[b] != "identical" && cst[a] == cst[b] && eff[a] == eff[b]) {
+        status[a] <- "identical"
+        note[a] <- paste0("Same costs and effects as ", nm[b], ".")
+        break
+      }
+    }
+  }
+  cand <- which(status == "")
+  for (a in cand) {
+    dom <- cand[cand != a & cst[cand] <= cst[a] & eff[cand] >= eff[a] &
+                  (cst[cand] < cst[a] | eff[cand] > eff[a])]
+    if (length(dom) > 0L) {
+      status[a] <- "dominated"
+      note[a] <- paste0("Dominated by ", nm[dom[1L]],
+                        ": it costs at least as much and is no more effective.")
+    }
+  }
+  fr <- which(status == "")
+  repeat {
+    m <- length(fr)
+    if (m < 3L) break
+    ic <- (cst[fr[-1L]] - cst[fr[-m]]) / (eff[fr[-1L]] - eff[fr[-m]])
+    viol <- which(ic[-length(ic)] > ic[-1L])
+    if (length(viol) == 0L) break
+    k <- viol[1L]
+    a <- fr[k + 1L]
+    status[a] <- "extendedly dominated"
+    note[a] <- paste0("Extendedly dominated by a mix of ", nm[fr[k]], " and ",
+                      nm[fr[k + 2L]], ".")
+    fr <- fr[-(k + 1L)]
+  }
+  compared_to <- rep(NA_character_, n)
+  inc_cost <- inc_effect <- icer <- rep(NA_real_, n)
+  status[fr[1L]] <- "reference"
+  note[fr[1L]] <- "Lowest-cost strategy on the efficiency frontier."
+  for (k in seq_along(fr)[-1L]) {
+    a <- fr[k]
+    b <- fr[k - 1L]
+    status[a] <- "frontier"
+    compared_to[a] <- nm[b]
+    inc_cost[a] <- cst[a] - cst[b]
+    inc_effect[a] <- eff[a] - eff[b]
+    icer[a] <- inc_cost[a] / inc_effect[a]
+    note[a] <- paste0("On the efficiency frontier, compared with ", nm[b], ".")
+  }
+  data.frame(strategy = nm, cost = cst, effect = eff, status = status,
+             compared_to = compared_to, inc_cost = inc_cost,
+             inc_effect = inc_effect, icer = icer, note = note,
+             stringsAsFactors = FALSE)
+}
+
+#' Compare strategies with one comparator
+#'
+#' Computes incremental costs, effects, the ICER and the incremental net
+#' monetary benefit (INMB) of every strategy against a comparator, and says
+#' which quadrant of the cost-effectiveness plane each lies in. The ICER is
+#' only reported when costs and effects move in the same direction; in the
+#' south-west quadrant (less costly, less effective) it is the saving per QALY
+#' lost, and the strategy is cost-effective when it exceeds the threshold.
+#'
+#' @inheritParams pex_icer
+#' @param comparator Name of the comparator strategy.
+#' @param wtp Willingness-to-pay threshold per unit of effect.
+#'
+#' @return A data frame with `strategy`, `comparator`, `inc_cost`,
+#'   `inc_effect`, `icer`, `inmb`, `quadrant` and `cost_effective`
+#'   (`inmb > 0`).
+#' @export
+#'
+#' @examples
+#' pex_compare(cost = c(100, 200), effect = c(1, 2),
+#'             strategy = c("old", "new"), comparator = "old", wtp = 150)
+pex_compare <- function(cost, effect, strategy, comparator, wtp) {
+  if (length(comparator) != 1L || !comparator %in% strategy) {
+    stop("pex_compare(): comparator '", comparator, "' is not one of the ",
+         "strategies.", call. = FALSE)
+  }
+  ref <- match(comparator, strategy)
+  others <- setdiff(seq_along(strategy), ref)
+  dc <- cost[others] - cost[ref]
+  de <- effect[others] - effect[ref]
+  quadrant <- ifelse(
+    de > 0 & dc <= 0, "dominant (less or equally costly, more effective)",
+    ifelse(de < 0 & dc >= 0, "dominated (more or equally costly, less effective)",
+    ifelse(de > 0, "more costly, more effective",
+    ifelse(de < 0, "less costly, less effective",
+    ifelse(dc < 0, "same effect, less costly",
+    ifelse(dc > 0, "same effect, more costly", "same costs and effects"))))))
+  same_sign <- (dc > 0 & de > 0) | (dc < 0 & de < 0)
+  icer <- rep(NA_real_, length(others))
+  icer[same_sign] <- dc[same_sign] / de[same_sign]
+  inmb <- wtp * de - dc
+  data.frame(strategy = as.character(strategy[others]),
+             comparator = rep(comparator, length(others)),
+             inc_cost = dc, inc_effect = de, icer = icer, inmb = inmb,
+             quadrant = quadrant, cost_effective = inmb > 0,
+             stringsAsFactors = FALSE)
+}
+
+#' Results by time horizon
+#'
+#' Gives the discounted costs, QALYs and life years of every strategy for
+#' every time horizon from one cycle to the model's, with the incremental
+#' results against a comparator and the strategy with the highest net
+#' monetary benefit at each horizon.
+#'
+#' Nothing that happens in a cycle of a Markov cohort model depends on the
+#' cycles after it, so the results with a horizon of k cycles are the totals
+#' of the first k cycles of the full run, with the same half-cycle correction
+#' and discounting. One run therefore gives the results of every horizon,
+#' exactly as [pex_run()] would with that number of cycles. The values
+#' counted at the start (see [pex_model()]) are in the first cycle, so every
+#' horizon includes them.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param wtp Willingness-to-pay threshold per QALY; defaults to the model
+#'   setting.
+#' @param comparator Comparator strategy; defaults to the model setting (or
+#'   the first strategy).
+#'
+#' @return A data frame with one row per strategy and cycle, ordered by
+#'   strategy and then cycle: `cycle` (the horizon in cycles), `years` (the
+#'   horizon in years), `strategy`, the discounted `cost`, `qaly` and `ly` of
+#'   a model with that horizon, the net monetary benefit `nmb`, `inc_cost`,
+#'   `inc_qaly` and `inmb` against the comparator (0 for the comparator),
+#'   `icer` (only when costs and QALYs move in the same direction, as in
+#'   [pex_compare()]) and `optimal` (`TRUE` for the strategy with the highest
+#'   net monetary benefit at that horizon, the first one on ties), with
+#'   attributes `wtp`, `comparator` and `strategies`.
+#' @seealso [pex_plot_horizon()]
+#' @export
+#'
+#' @examples
+#' h <- pex_horizon(pex_run(pex_example("hiv")))
+#' h[h$optimal & h$cycle %in% c(1, 5, 10, 20), c("years", "strategy", "nmb")]
+#' pex_plot_horizon(h, currency = "GBP")
+pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
+  if (!inherits(results, "pex_results")) {
+    stop("pex_horizon(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  .pex_assert_cohort(model, "pex_horizon")
+  .pex_assert_not_tree(model, "pex_horizon", "a decision tree has no time")
+  strategies <- model$strategies$name
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_horizon(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_horizon", "comparator")
+  cycles <- results$cycles[strategies]
+  n <- nrow(cycles[[1L]])
+  K <- length(strategies)
+  running_total <- function(column) {
+    matrix(vapply(cycles, \(x) cumsum(x[[column]]), numeric(n)), n, K)
+  }
+  cost <- running_total("cost_disc")
+  qaly <- running_total("qaly_disc")
+  ly <- running_total("ly_disc")
+  ic <- match(comparator, strategies)
+  inc_cost <- cost - cost[, ic]
+  inc_qaly <- qaly - qaly[, ic]
+  same_sign <- (inc_cost > 0 & inc_qaly > 0) | (inc_cost < 0 & inc_qaly < 0)
+  icer <- rep(NA_real_, n * K)
+  icer[same_sign] <- inc_cost[same_sign] / inc_qaly[same_sign]
+  nmb <- wtp * qaly - cost
+  optimal <- col(nmb) == .pex_nmb_best(nmb)
+  out <- data.frame(cycle = rep(seq_len(n), K),
+                    years = rep(seq_len(n) * model$settings$cycle_length, K),
+                    strategy = rep(strategies, each = n),
+                    cost = as.vector(cost), qaly = as.vector(qaly), ly = as.vector(ly),
+                    nmb = as.vector(nmb), inc_cost = as.vector(inc_cost),
+                    inc_qaly = as.vector(inc_qaly),
+                    inmb = as.vector(wtp * inc_qaly - inc_cost), icer = icer,
+                    optimal = as.vector(optimal), stringsAsFactors = FALSE)
+  attr(out, "wtp") <- wtp
+  attr(out, "comparator") <- comparator
+  attr(out, "strategies") <- strategies
+  out
+}
+
+# One sentence naming the strategy with the highest net monetary benefit over
+# each range of horizons, from a pex_horizon() table.
+.pex_horizon_sentence <- function(horizon, currency) {
+  best <- horizon[horizon$optimal, , drop = FALSE]
+  best <- best[order(best$cycle), , drop = FALSE]
+  n <- nrow(best)
+  first <- which(c(TRUE, best$strategy[-1L] != best$strategy[-n]))
+  last <- c(first[-1L] - 1L, n)
+  years <- function(k) {
+    label <- .pex_num_label(best$years[k], 3)
+    paste(label, ifelse(label == "1", "year", "years"))
+  }
+  r <- length(first)
+  where <- if (r == 1L) {
+    "at every time horizon"
+  } else {
+    c(paste("with time horizons up to", years(last[1L])),
+      ifelse(first == last, paste("at", years(first)),
+             paste("from", .pex_num_label(best$years[first], 3), "to", years(last)))[-c(1L, r)],
+      paste("from", years(first[r])))
+  }
+  parts <- paste(best$strategy[first], where)
+  listed <- if (r == 1L) parts else
+    paste(paste(parts[-r], collapse = ", "), "and", parts[r])
+  paste0("At ", .pex_money(attr(horizon, "wtp"), currency), " per QALY, the strategy ",
+         "with the highest net monetary benefit is ", listed, ".")
+}
+
+#' Budget impact analysis
+#'
+#' Gives what adopting a new technology would cost a health care budget in
+#' each year: the costs of the people who start each strategy in each year,
+#' with the current mix of treatments (without the new technology) and with
+#' the new mix, and the difference between the two. From a probabilistic
+#' sensitivity analysis, it gives the budget impact of each sample, with its
+#' mean and 95% interval; from a scenario analysis, the budget impact of the
+#' base case and of each scenario.
+#'
+#' The people who start in a year follow the model from its start, so their
+#' cost in each later year is the model's cost per person in that year after
+#' starting: the sum of its undiscounted costs per cycle in that year, with
+#' the model's half-cycle correction and one-off costs. A cycle that spans the
+#' end of a year is shared between the two years in proportion to its time in
+#' each, which is exact when the cycles divide a year. The costs counted at
+#' the start (see [pex_model()]) are in the first year, whatever the cycle
+#' length. The cost of a budget
+#' year is the sum, over strategies and over the years up to it, of the
+#' people who started in each year times their cost per person in that year.
+#' Costs are not discounted, as a budget is the money spent in each year.
+#'
+#' The PSA of a model with a budget table ([pex_run_psa()]) keeps each
+#' sample's costs per person in the years of the table, so that the budget
+#' impact of a PSA is that of each sample, with the people of the budget
+#' table. The table changes no result, so it may change after the PSA; a
+#' table with more years than the PSA kept needs the PSA to be run again.
+#'
+#' The budget impact of a scenario is that of the scenario's model:
+#' `pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))`, and the
+#' PSA of a scenario gives the budget impact of its samples. A scenario
+#' analysis ([pex_run_scenarios()]) keeps each run's costs per cycle, so that
+#' its budget impact gives each run's, with the same people starting each
+#' strategy and the costs of each scenario's own model, as ISPOR recommends
+#' for the sensitivity analysis of a budget impact. A scenario whose time
+#' horizon is shorter than the budget is not computed.
+#'
+#' @param results A `pex_results` object from [pex_run()], a `pex_psa`
+#'   object from [pex_run_psa()] for the budget impact of each of its
+#'   samples, or a `pex_scenarios` object from [pex_run_scenarios()] for the
+#'   budget impact of the base case and of each scenario.
+#' @param budget A data frame with `year`, `strategy`, `current` and `new`:
+#'   the people who start each strategy in each year without and with the new
+#'   technology, as the `budget` argument of [pex_model()]. Defaults to the
+#'   model's budget table. A strategy without a row for a year has no one
+#'   starting it that year.
+#' @param categories The cost categories to include; defaults to all.
+#'
+#' @return An object of class `pex_budget_impact`, a list of data frames:
+#'   * `years`: for each year, `cost_current` and `cost_new` (the costs with
+#'     each mix), `impact` (new minus current) and `cumulative_impact`;
+#'   * `by_strategy`: the same by year and strategy, with the people who start
+#'     it that year (`people_current`, `people_new`);
+#'   * `by_category`: the costs by year and cost category;
+#'   * `per_person`: the cost per person of each strategy in each year after
+#'     starting it (year 1 is the first).
+#'
+#'   Attributes `categories` (those included), `currency` and `strategies`.
+#'
+#'   For a PSA, the costs, the budget impact and the costs per person are
+#'   means over the samples; `years` adds `impact_lower` and `impact_upper`
+#'   (the 2.5th and 97.5th percentiles of the year's budget impact over the
+#'   samples), `cumulative_lower` and `cumulative_upper` (those of the
+#'   cumulative impact) and `prob_increase` (the share of samples in which
+#'   the year's budget impact is above 0: the new mix costs more); `samples`
+#'   gives each sample's `cost_current`, `cost_new`, `impact` and
+#'   `cumulative_impact` by `sample` and `year`; and attributes `n_sim` and
+#'   `scenario` (that of the PSA, or `NULL`) are added.
+#'
+#'   For a scenario analysis, an object of class `pex_budget_scenarios`, a
+#'   list of two data frames: `years`, with the `scenario` (the base case is
+#'   `"Base case"`), `year`, `cost_current`, `cost_new`, `impact` and
+#'   `cumulative_impact`; and `totals`, with each run's `total_impact` over
+#'   the years of the budget (its cumulative impact in the last year), its
+#'   `change` from the base case and a `note` saying why a scenario has no
+#'   budget impact (`NA` when it has one, and `NA` values in its rows). Its
+#'   attributes are `categories`, `currency` and `strategies`.
+#' @references Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact
+#'   analysis - principles of good practice: report of the ISPOR 2012 Budget
+#'   Impact Analysis Good Practice II Task Force. Value Health.
+#'   2014;17(1):5-14. \doi{10.1016/j.jval.2013.08.2291}
+#' @seealso [pex_plot_budget_impact()]
+#' @export
+#'
+#' @examples
+#' bia <- pex_budget_impact(pex_run(pex_example("hiv")))
+#' bia
+#' pex_plot_budget_impact(bia)
+#' # The budget impact of each PSA sample
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' psa_bia <- pex_budget_impact(psa)
+#' psa_bia
+#' pex_plot_budget_impact(psa_bia)
+#' # The budget impact of each scenario
+#' scenarios_bia <- pex_budget_impact(pex_run_scenarios(pex_example("hiv")))
+#' scenarios_bia
+#' pex_plot_budget_impact(scenarios_bia)
+pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
+  psa <- inherits(results, "pex_psa")
+  scenarios <- inherits(results, "pex_scenarios")
+  if (!inherits(results, "pex_results") && !psa && !scenarios) {
+    stop("pex_budget_impact(): 'results' must come from pex_run() or pex_run_psa(), or be a ",
+         "scenario analysis from pex_run_scenarios().", call. = FALSE)
+  }
+  if (psa && .pex_psa_from_samples(results)) {
+    stop("pex_budget_impact(): 'results' is a PSA made from samples by pex_psa(), with no ",
+         "model to compute the budget impact from.", call. = FALSE)
+  }
+  model <- results$model
+  .pex_assert_cohort(model, "pex_budget_impact")
+  # The PSA of a scenario ran the scenario's model (D92).
+  scenario <- if (psa) results$scenario
+  if (!is.null(scenario)) model <- pex_apply_scenario(model, scenario)
+  if (!is.null(budget)) {
+    .pex_warn_unknown(list(budget = budget), "pex_budget_impact")
+    model$budget <- .pex_norm_budget(budget)
+  }
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L) {
+    stop("pex_budget_impact(): the model has no budget table. Give the people who start ",
+         "each strategy in each year in its 'budget' section, or as 'budget'.", call. = FALSE)
+  }
+  groups <- .pex_row_groups(b$problem)
+  if (length(groups) > 0L) {
+    stop("pex_budget_impact(): the budget table has rows that cannot be used: ",
+         paste(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""), collapse = "; "),
+         ".", call. = FALSE)
+  }
+  too_long <- .pex_budget_too_long(model, b)
+  if (!is.null(too_long)) {
+    stop("pex_budget_impact(): the budget ", too_long,
+         if (!is.null(scenario)) paste0(" in scenario ", .pex_q(scenario)),
+         ". Lengthen the time horizon to compute it.", call. = FALSE)
+  }
+  cats <- model$cost_categories$name
+  if (length(cats) == 0L) {
+    stop("pex_budget_impact(): the model has no cost categories, so all its costs are zero.",
+         call. = FALSE)
+  }
+  if (is.null(categories)) categories <- cats
+  if (!is.character(categories) || length(categories) == 0L) {
+    stop("pex_budget_impact(): 'categories' must name cost categories of the model.",
+         call. = FALSE)
+  }
+  unknown <- setdiff(categories, cats)
+  if (length(unknown) > 0L) {
+    stop("pex_budget_impact(): ", .pex_q(unknown[1L]), " is not a cost category of the ",
+         "model.", call. = FALSE)
+  }
+  categories <- cats[cats %in% categories]
+
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  C <- length(categories)
+  years <- seq_len(max(b$year))
+  Y <- length(years)
+  people <- .pex_budget_people(b, Y, strategies)
+  if (scenarios) return(.pex_budget_of_scenarios(results, b, people, categories))
+  # The cost per person of each strategy and category in each year after
+  # starting it (years x strategies x categories): for a PSA, the mean over
+  # its samples of the costs it kept (D94).
+  if (psa) {
+    problem <- .pex_psa_kept_problem(results, Y)
+    if (!is.null(problem)) {
+      stop("pex_budget_impact(): ", problem, ". Run the PSA again to see the budget impact ",
+           "of its samples.", call. = FALSE)
+    }
+    kept <- results$costs_by_year[, years, strategies, categories, drop = FALSE]
+    pp <- colMeans(kept)
+  } else if (model$type == "decision_tree") {
+    # A tree's costs all count in the year people start (D119).
+    cc <- results$costs_by_category
+    key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
+    pp <- array(0, c(Y, K, C))
+    pp[1L, , ] <- cc$cost_undisc[match(key, paste(cc$strategy, cc$category, sep = "\r"))]
+  } else {
+    N <- model$settings$n_cycles
+    cc <- results$cycles_by_category
+    per_cycle <- lapply(strategies, function(k) {
+      x <- cc[cc$strategy == k, , drop = FALSE]
+      matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)), nrow = N)
+    })
+    sv <- results$start_values
+    at_start <- if (!is.null(sv)) {
+      key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
+      matrix(sv$amount[match(key, paste(sv$strategy, sv$value, sep = "\r"))], K, C)
+    }
+    pp <- .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
+                                 at_start)
+  }
+  cost <- lapply(people, .pex_budget_costs, pp = pp)
+  per_person <- rowSums(pp, dims = 2L)
+  total <- lapply(cost, rowSums)
+  by_strategy <- lapply(cost, rowSums, dims = 2L)
+  by_category <- lapply(cost, \(a) apply(a, c(1L, 3L), sum))
+  by_year <- function(m) as.vector(t(m))
+  out <- list(
+    years = data.frame(year = years, cost_current = total$current, cost_new = total$new,
+                       impact = total$new - total$current,
+                       cumulative_impact = cumsum(total$new - total$current)),
+    by_strategy = data.frame(
+      year = rep(years, each = K), strategy = rep(strategies, Y),
+      people_current = by_year(people$current), people_new = by_year(people$new),
+      cost_current = by_year(by_strategy$current), cost_new = by_year(by_strategy$new),
+      impact = by_year(by_strategy$new - by_strategy$current), stringsAsFactors = FALSE),
+    by_category = data.frame(
+      year = rep(years, each = C), category = rep(categories, Y),
+      cost_current = by_year(by_category$current), cost_new = by_year(by_category$new),
+      impact = by_year(by_category$new - by_category$current), stringsAsFactors = FALSE),
+    per_person = data.frame(strategy = rep(strategies, each = Y), year = rep(years, K),
+                            cost = as.vector(per_person), stringsAsFactors = FALSE))
+  n_sim <- NULL
+  if (psa) {
+    n_sim <- dim(kept)[1L]
+    # Each sample's costs per person (samples x years x strategies), and its
+    # costs of each budget year with each mix (samples x years).
+    per_sample <- rowSums(kept, dims = 3L)
+    sample_cost <- lapply(people, function(p) {
+      m <- matrix(0, n_sim, Y)
+      for (i in seq_len(K)) {
+        for (x in which(p[, i] != 0)) {
+          later <- x:Y
+          m[, later] <- m[, later] + p[x, i] * per_sample[, seq_along(later), i]
+        }
+      }
+      m
+    })
+    impact <- sample_cost$new - sample_cost$current
+    cumulative <- impact
+    for (t in seq_len(Y)[-1L]) cumulative[, t] <- cumulative[, t - 1L] + impact[, t]
+    interval <- function(m) apply(m, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
+    qi <- interval(impact)
+    qc <- interval(cumulative)
+    out$years$impact_lower <- qi[1L, ]
+    out$years$impact_upper <- qi[2L, ]
+    out$years$cumulative_lower <- qc[1L, ]
+    out$years$cumulative_upper <- qc[2L, ]
+    out$years$prob_increase <- colMeans(impact > 0)
+    out$samples <- data.frame(sample = rep(seq_len(n_sim), each = Y), year = rep(years, n_sim),
+                              cost_current = by_year(sample_cost$current),
+                              cost_new = by_year(sample_cost$new), impact = by_year(impact),
+                              cumulative_impact = by_year(cumulative))
+  }
+  structure(out, class = "pex_budget_impact", categories = categories,
+            currency = model$settings$currency, strategies = strategies, n_sim = n_sim,
+            scenario = scenario)
+}
+
+#' @export
+print.pex_budget_impact <- function(x, ...) {
+  n_sim <- attr(x, "n_sim")
+  scenario <- attr(x, "scenario")
+  cat("Budget impact", if (!is.null(scenario)) paste(" of scenario", .pex_q(scenario)),
+      ", undiscounted (", attr(x, "currency"), ")", sep = "")
+  if (is.null(n_sim)) {
+    cat("\n")
+    print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+  } else {
+    cat(": means over ", format(n_sim, big.mark = ","), " PSA samples, with 95% intervals\n",
+        sep = "")
+    print(.pex_budget_psa_table(x), row.names = FALSE, right = TRUE)
+  }
+  cat("Cost categories: ", paste(attr(x, "categories"), collapse = ", "), "\n", sep = "")
+  invisible(x)
+}
+
+# The share of each cycle in each of the first `years` years after starting
+# (years x cycles): 0 or 1 when the cycles divide a year, whose number of
+# cycles is then made whole (D72). pex_budget_impact() and the engine (D94)
+# share it.
+.pex_year_shares <- function(n_cycles, cycle_length, years) {
+  per_year <- 1 / cycle_length
+  if (abs(per_year - round(per_year)) < 1e-9 * per_year) per_year <- round(per_year)
+  y <- seq_len(years)
+  k <- seq_len(n_cycles)
+  share <- outer(y * per_year, k, pmin) - outer((y - 1) * per_year, k - 1, pmax)
+  share[share < 0] <- 0
+  share
+}
+
+# The people who start each strategy in each of the `Y` years of the budget
+# table `b` (years x strategies), with the current and with the new mix.
+.pex_budget_people <- function(b, Y, strategies) {
+  K <- length(strategies)
+  people <- list(current = matrix(0, Y, K), new = matrix(0, Y, K))
+  for (i in seq_len(K)) {
+    rows <- b$strategy == strategies[i]
+    for (w in c("current", "new")) people[[w]][b$year[rows], i] <- b[[w]][rows]
+  }
+  people
+}
+
+# The cost per person of each strategy and category in each year after
+# starting it (years x strategies x categories): the share of each cycle in
+# each year (`share`, years x cycles, from .pex_year_shares()) times each
+# strategy's undiscounted cost of each cycle and category (`per_cycle`, a
+# list of cycles x categories matrices, one per strategy). The costs counted
+# once at the start (`at_start`, strategies x categories, or NULL), which the
+# first cycle includes, go to the first year whatever the cycle length (D98).
+.pex_budget_per_person <- function(share, per_cycle, at_start = NULL) {
+  pp <- array(0, c(nrow(share), length(per_cycle), ncol(per_cycle[[1L]])))
+  for (i in seq_along(per_cycle)) {
+    x <- per_cycle[[i]]
+    if (is.null(at_start)) {
+      pp[, i, ] <- share %*% x
+    } else {
+      x[1L, ] <- x[1L, ] - at_start[i, ]
+      pp[, i, ] <- share %*% x
+      pp[1L, i, ] <- pp[1L, i, ] + at_start[i, ]
+    }
+  }
+  pp
+}
+
+# The cost in each budget year of the people who start each strategy in each
+# year with one mix (`people`, years x strategies), from the cost per person
+# in each year after starting (`pp`, years x strategies x categories).
+.pex_budget_costs <- function(people, pp) {
+  d <- dim(pp)
+  cost <- array(0, d)
+  for (i in seq_len(d[2L])) {
+    for (j in seq_len(d[3L])) {
+      cost[, i, j] <- vapply(seq_len(d[1L]), \(t) sum(people[seq_len(t), i] * pp[t:1, i, j]),
+                             numeric(1))
+    }
+  }
+  cost
+}
+
+# The budget impact of the base case and of each scenario of a scenario
+# analysis `sc` (D95), each from its own run's costs per cycle, with the
+# budget table `b` (whose people are `people`, from .pex_budget_people()) and
+# the cost categories `categories`. pex_budget_impact() has checked the base
+# case; a scenario whose time horizon is shorter than the budget gets NA and
+# a note.
+.pex_budget_of_scenarios <- function(sc, b, people, categories) {
+  kept <- sc$costs_by_cycle
+  if (is.null(kept)) {
+    stop("pex_budget_impact(): the scenario analysis has no costs per cycle, as an earlier ",
+         "version of PEx Easy ran it. Run it again to see the budget impact of each ",
+         "scenario.", call. = FALSE)
+  }
+  model <- sc$model
+  strategies <- model$strategies$name
+  Y <- nrow(people$current)
+  # The costs each run counts once at the start (D98); none in a scenario
+  # analysis of an earlier version, whose first cycles hold them.
+  at_start <- if (is.null(sc$costs_at_start)) {
+    vector("list", length(kept))
+  } else {
+    sc$costs_at_start[names(kept)]
+  }
+  runs <- Map(function(costs, start) {
+    n <- dim(costs)[1L]
+    run_model <- model
+    run_model$settings$n_cycles <- n
+    too_long <- .pex_budget_too_long(run_model, b)
+    if (!is.null(too_long)) {
+      return(list(current = rep(NA_real_, Y), new = rep(NA_real_, Y),
+                  note = paste("the budget", too_long)))
+    }
+    per_cycle <- lapply(strategies, \(k) matrix(costs[, k, categories], nrow = n))
+    # A decision tree's one "cycle" is all in the year people start (D119).
+    share <- if (model$type == "decision_tree") {
+      matrix(c(1, numeric(Y - 1L)), Y, 1L)
+    } else {
+      .pex_year_shares(n, model$settings$cycle_length, Y)
+    }
+    pp <- .pex_budget_per_person(share, per_cycle,
+                                 if (!is.null(start)) start[strategies, categories, drop = FALSE])
+    c(lapply(people, \(p) rowSums(.pex_budget_costs(p, pp))), note = NA_character_)
+  }, kept, at_start)
+  labels <- names(kept)
+  impact <- lapply(runs, \(r) r$new - r$current)
+  cumulative <- lapply(impact, cumsum)
+  total <- vapply(cumulative, \(x) x[Y], numeric(1), USE.NAMES = FALSE)
+  out <- list(
+    years = data.frame(scenario = rep(labels, each = Y), year = rep(seq_len(Y), length(runs)),
+                       cost_current = unlist(lapply(runs, `[[`, "current"), use.names = FALSE),
+                       cost_new = unlist(lapply(runs, `[[`, "new"), use.names = FALSE),
+                       impact = unlist(impact, use.names = FALSE),
+                       cumulative_impact = unlist(cumulative, use.names = FALSE),
+                       stringsAsFactors = FALSE),
+    totals = data.frame(scenario = labels, total_impact = total, change = total - total[1L],
+                        note = vapply(runs, `[[`, character(1), "note", USE.NAMES = FALSE),
+                        stringsAsFactors = FALSE))
+  structure(out, class = "pex_budget_scenarios", categories = categories,
+            currency = model$settings$currency, strategies = strategies)
+}
+
+#' @export
+print.pex_budget_scenarios <- function(x, ...) {
+  cat("Budget impact of each scenario, undiscounted (", attr(x, "currency"), ")\n", sep = "")
+  t <- .pex_budget_scenarios_table(x)
+  # The names of the scenarios read best on the left, the numbers on the right.
+  padded <- format(c("Scenario", t$Scenario))
+  t$Scenario <- padded[-1L]
+  names(t)[1L] <- padded[1L]
+  print(t, row.names = FALSE, right = TRUE)
+  cat("Cost categories: ", paste(attr(x, "categories"), collapse = ", "), "\n", sep = "")
+  notes <- .pex_budget_scenarios_notes(x)
+  if (length(notes) > 0L) cat("Not computed:\n", paste0("  - ", notes, "\n"), sep = "")
+  invisible(x)
+}
+
+# Why a PSA cannot give the budget impact of a budget of `years` years, or
+# NULL when it kept the yearly costs this needs (D94).
+.pex_psa_kept_problem <- function(psa, years) {
+  kept <- psa$costs_by_year
+  if (is.null(kept)) {
+    return(paste("the PSA kept no yearly costs, as the model had no budget table it could use",
+                 "when the PSA ran"))
+  }
+  n_kept <- dim(kept)[2L]
+  if (n_kept >= years) return(NULL)
+  first <- if (n_kept == 1L) "first year" else paste("first", n_kept, "years")
+  paste0("the PSA kept the costs of the ", first, " after starting, the years of the budget ",
+         "table when it ran, and this budget runs for ", years, " years")
+}
+
+# The years after starting whose costs the PSA of `model` keeps for the budget
+# impact of its samples: those of the budget table, or none (0) when the
+# budget impact cannot be computed (D94).
+.pex_psa_budget_years <- function(model) {
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) return(0L)
+  as.integer(max(b$year))
+}
+
+#' Results by health state
+#'
+#' Tabulates the QALYs, life years or costs of each strategy by health state,
+#' with the increments against a comparator: the disaggregated results that
+#' health technology assessment submissions report, which show where a
+#' strategy gains its QALYs and incurs its costs.
+#'
+#' The life years of a state are the time the cohort spends in it, and death
+#' states have none. QALYs and costs on entry (the values counted when people
+#' move into a state) count for the state entered, so a cost of dying
+#' appears in the death state, and values counted at the start count for the
+#' states where the cohort starts. Costs add up the cost categories (the
+#' results of [pex_run()] also give the costs by category). A state that
+#' tracks the time spent in it is one state.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param outcome `"qaly"` (the default), `"ly"` (life years) or `"cost"`.
+#' @param comparator Comparator strategy; defaults to the model setting (or
+#'   the first strategy).
+#' @param discounted `TRUE` (the default) for discounted values, `FALSE` for
+#'   undiscounted ones.
+#'
+#' @return A data frame with one row per state and a last row `"Total"`
+#'   (the totals of the results' summary): `state`, one column per strategy
+#'   and, for each strategy other than the comparator, its increment against
+#'   the comparator in a column named `"<strategy> vs <comparator>"`, with
+#'   attributes `outcome`, `comparator` and `discounted`. All the values are
+#'   in the `by_state` element of the results.
+#' @seealso [pex_run()]
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("sick_sicker"))
+#' pex_by_state(res)
+#' pex_by_state(res, "cost", comparator = "B")
+pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator = NULL,
+                         discounted = TRUE) {
+  outcome <- match.arg(outcome)
+  if (!inherits(results, "pex_results")) {
+    stop("pex_by_state(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  .pex_assert_cohort(results$model, "pex_by_state",
+                     "a simulation has events rather than health states")
+  .pex_assert_not_tree(results$model, "pex_by_state",
+                       "a decision tree has nodes rather than health states")
+  if (is.null(results$by_state)) {
+    stop("pex_by_state(): these results have no values by health state; run the model ",
+         "again with pex_run().", call. = FALSE)
+  }
+  if (!isTRUE(discounted) && !isFALSE(discounted)) {
+    stop("pex_by_state(): 'discounted' must be TRUE or FALSE.", call. = FALSE)
+  }
+  model <- results$model
+  strategies <- model$strategies$name
+  states <- model$states$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_by_state", "comparator")
+  column <- if (discounted) outcome else paste0(outcome, "_undisc")
+  values <- matrix(results$by_state[[column]], length(states), length(strategies))
+  ic <- match(comparator, strategies)
+  others <- setdiff(seq_along(strategies), ic)
+  values <- cbind(values, values[, others, drop = FALSE] - rep(values[, ic], length(others)))
+  values <- rbind(values, colSums(values))
+  out <- data.frame(state = c(states, "Total"), values, stringsAsFactors = FALSE)
+  names(out) <- make.unique(c("state", strategies, sprintf("%s vs %s", strategies[others],
+                                                           comparator)))
+  attr(out, "outcome") <- outcome
+  attr(out, "comparator") <- comparator
+  attr(out, "discounted") <- discounted
+  out
+}
+
+# Survival curves of the base case, from the trace: in a partitioned survival
+# model, the curve of alive state j is the share in the alive states up to j
+# (as the model used it, after any lowering); otherwise the only curve is
+# the share alive. One data frame per strategy: the time of each cycle
+# boundary, then one column per curve.
+.pex_survival_curves <- function(results, fn) {
+  if (!inherits(results, "pex_results")) {
+    stop(fn, "(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  .pex_assert_cohort(model, fn, "it uses the cohort's trace by cycle")
+  .pex_assert_not_tree(model, fn, "a decision tree has no time")
+  alive <- !model$states$dead
+  J <- sum(alive)
+  if (model$type == "psm" && J > 1L) {
+    states <- model$states$name[alive]
+    curve_names <- c(vapply(seq_len(J - 1L),
+                            function(j) paste(states[seq_len(j)], collapse = " or "), ""),
+                     "Alive (overall survival)")
+    sum_to <- 1 * upper.tri(diag(J), diag = TRUE)
+  } else {
+    curve_names <- "Alive (overall survival)"
+    sum_to <- matrix(1, J, 1L)
+  }
+  s <- model$settings
+  time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  lapply(results$trace, function(tr) {
+    out <- data.frame(time, tr[, alive, drop = FALSE] %*% sum_to)
+    names(out) <- c("time", curve_names)
+    out
+  })
+}
+
+# Years until a curve first falls to 50% or below, with straight lines
+# between the cycle boundaries; NA if it stays above 50%.
+.pex_median_time <- function(S, time) {
+  k <- match(TRUE, S <= 0.5)
+  if (is.na(k)) return(NA_real_)
+  if (k == 1L) return(time[1L])
+  time[k - 1L] + (time[k] - time[k - 1L]) * (S[k - 1L] - 0.5) / (S[k - 1L] - S[k])
+}
+
+#' Survival of each strategy
+#'
+#' Summarizes the share of the cohort alive (overall survival) of each
+#' strategy and, in a partitioned survival model, the share under each of its
+#' survival curves, as the base case uses them: their medians and their means
+#' over the time horizon, to compare with a trial and to judge whether the
+#' extrapolation is plausible.
+#'
+#' The curves come from the trace of the results. In a partitioned survival
+#' model, the curve of an alive state is the share in that state or an
+#' earlier alive state of the states table, as the model used it: a curve
+#' that was lowered because it crossed a later one is lowered here too. A
+#' Markov model has overall survival only: the share in the states that are
+#' not death.
+#'
+#' The median is the time when the curve first falls to 50% or below, with
+#' straight lines between the cycle boundaries. The mean is the time under the
+#' curve over the time horizon, undiscounted and with the model's half-cycle
+#' correction, so the mean of overall survival equals the undiscounted life
+#' years of the results. It is restricted to the time horizon: if a curve is
+#' still well above zero at the end, the mean over a lifetime is longer.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#'
+#' @return A data frame with one row per curve and strategy, by curve:
+#'   `curve` (the names of the states it covers; the last one is
+#'   `"Alive (overall survival)"`), `strategy`, `median` (years; `NA` if the
+#'   curve stays above 50% over the time horizon), `mean` (years) and
+#'   `at_end` (the share at the end of the time horizon).
+#' @seealso [pex_plot_survival()] to plot the curves.
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("cancer_psm"))
+#' pex_survival_summary(res)
+pex_survival_summary <- function(results) {
+  curves <- .pex_survival_curves(results, "pex_survival_summary")
+  s <- results$model$settings
+  n <- s$n_cycles
+  out <- do.call(rbind, lapply(names(curves), function(strategy) {
+    cv <- curves[[strategy]]
+    S <- as.matrix(cv[-1L])
+    before <- S[-(n + 1L), , drop = FALSE]
+    after <- S[-1L, , drop = FALSE]
+    occupancy <- switch(s$correction, start = before, end = after,
+                        trapezoid = (before + after) * 0.5)
+    data.frame(q = seq_len(ncol(S)), curve = names(cv)[-1L], strategy = strategy,
+               median = unname(apply(S, 2L, .pex_median_time, time = cv[[1L]])),
+               mean = unname(colSums(occupancy)) * s$cycle_length,
+               at_end = unname(S[n + 1L, ]), stringsAsFactors = FALSE)
+  }))
+  # order() is stable, so the strategies keep their order within a curve.
+  out <- out[order(out$q), -1L]
+  rownames(out) <- NULL
+  out
+}
+
+#' Compare the model's survival with observed survival
+#'
+#' Compares each survival curve of the model, as [pex_survival_summary()]
+#' names them, with the observed survival saved with the model (the
+#' `observed` table of [pex_model()]), such as the Kaplan-Meier estimates of
+#' the trial the curves were fitted to. A curve far from the data it was
+#' fitted to often means a parameter in other units or another
+#' parametrization than the formula expects; [pex_plot_survival()] draws the
+#' data over the curves.
+#'
+#' The model's curve is joined by straight lines between the cycle
+#' boundaries, as for the median, and compared with each observed point
+#' within the time horizon. The absolute value of the largest difference is
+#' the Kolmogorov-Smirnov distance between the curves at the observed times.
+#' Rows that [pex_validate()] reports as unusable are left out.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#'
+#' @return A data frame with one row per curve and strategy with observed
+#'   points, by curve as in [pex_survival_summary()]: `curve`, `strategy`,
+#'   `points` (the observed points within the time horizon, which are
+#'   compared), `last_time` (years: the time of the last observed point),
+#'   `largest_difference` (the model's survival minus the observed survival
+#'   where their difference is largest in absolute value; `NA` without points
+#'   to compare) and `at_time` (years: where it is).
+#' @seealso [pex_plot_survival()] to draw the observed survival with the
+#'   curves.
+#' @export
+#'
+#' @examples
+#' # Overall survival in the NCCTG lung cancer trial against the Weibull curve
+#' # that flexsurv fits to it (shape 1.32, scale 1.14 years)
+#' if (requireNamespace("survival", quietly = TRUE)) {
+#'   os <- survival::Surv(survival::lung$time / 365.25,
+#'                        survival::lung$status == 2)
+#'   km <- summary(survival::survfit(os ~ 1), times = seq(0, 2.5, 0.5))
+#'   m <- pex_model(
+#'     type = "psm",
+#'     settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120),
+#'     states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+#'     strategies = "Trial cohort",
+#'     curves = data.frame(state = "Alive",
+#'                         expression = "surv_weibull(time, 1.32, 1.14)"),
+#'     observed = data.frame(strategy = "Trial cohort", time = km$time,
+#'                           survival = km$surv))
+#'   pex_compare_observed(pex_run(m))
+#' }
+pex_compare_observed <- function(results) {
+  curves <- .pex_survival_curves(results, "pex_compare_observed")
+  model <- results$model
+  ob <- .pex_observed(model)
+  ob <- ob[is.na(ob$problem), , drop = FALSE]
+  s <- model$settings
+  # A point at the end of the time horizon is compared even if the product
+  # below rounds the horizon down by a bit.
+  horizon <- s$n_cycles * s$cycle_length * (1 + 1e-12)
+  groups <- unique(ob[c("q", "strategy")])
+  groups <- groups[order(groups$q, match(groups$strategy, model$strategies$name)), ,
+                   drop = FALSE]
+  rows <- lapply(seq_len(nrow(groups)), function(g) {
+    d <- ob[ob$q == groups$q[g] & ob$strategy == groups$strategy[g], , drop = FALSE]
+    d <- d[order(d$time), , drop = FALSE]
+    cv <- curves[[groups$strategy[g]]]
+    inside <- d$time <= horizon
+    diff <- stats::approx(cv$time, cv[[groups$q[g] + 1L]], xout = d$time[inside],
+                          rule = 2)$y - d$survival[inside]
+    k <- which.max(abs(diff))
+    data.frame(curve = names(cv)[groups$q[g] + 1L], strategy = groups$strategy[g],
+               points = sum(inside), last_time = d$time[nrow(d)],
+               largest_difference = if (length(k) == 1L) diff[k] else NA_real_,
+               at_time = if (length(k) == 1L) d$time[inside][k] else NA_real_,
+               stringsAsFactors = FALSE)
+  })
+  empty <- data.frame(curve = character(0), strategy = character(0), points = integer(0),
+                      last_time = numeric(0), largest_difference = numeric(0),
+                      at_time = numeric(0), stringsAsFactors = FALSE)
+  do.call(rbind, c(list(empty), rows))
+}
+
+.pex_money <- function(x, currency, digits = 0) {
+  sep <- if (nchar(currency) <= 1L) "" else " "
+  paste0(currency, sep, formatC(x, format = "f", digits = digits, big.mark = ","))
+}
+
+.pex_interpret <- function(pairwise, incremental, currency, wtp,
+                           effect = "QALY") {
+  money <- \(x) .pex_money(abs(x), currency)
+  # The decimals of the comparison table's increments (D120).
+  digits <- .pex_small_digits(pairwise$inc_effect)
+  eff <- \(x) formatC(abs(x), format = "f", digits = digits)
+  lines <- character(0)
+  for (k in seq_len(nrow(pairwise))) {
+    p <- pairwise[k, ]
+    head <- paste0(p$strategy, " compared with ", p$comparator, ": ")
+    more_less_cost <- if (p$inc_cost >= 0) "more" else "less"
+    more_less_eff <- if (p$inc_effect >= 0) "more" else "fewer"
+    base <- paste0("costs ", money(p$inc_cost), " ", more_less_cost, " and gives ",
+                   eff(p$inc_effect), " ", more_less_eff, " ", effect, "s")
+    detail <- if (grepl("^dominant", p$quadrant)) {
+      paste0(base, ", so it is dominant (better and not more costly).")
+    } else if (grepl("^dominated", p$quadrant)) {
+      paste0(base, ", so it is dominated (worse and not cheaper).")
+    } else if (!is.na(p$icer) && p$inc_effect > 0) {
+      paste0(base, ": an ICER of ", money(p$icer), " per ", effect, " gained.")
+    } else if (!is.na(p$icer)) {
+      paste0(base, ": it saves ", money(p$icer), " per ", effect, " lost.")
+    } else {
+      paste0(base, ".")
+    }
+    verdict <- paste0(" At ", money(wtp), " per ", effect, " it is ",
+                      if (p$inmb > 0) "cost-effective" else if (p$inmb < 0)
+                        "not cost-effective" else "borderline",
+                      " (incremental net monetary benefit ", if (p$inmb < 0) "-",
+                      money(p$inmb), ").")
+    lines <- c(lines, paste0(head, detail, verdict))
+  }
+  fr <- incremental$strategy[incremental$status %in% c("reference", "frontier")]
+  lines <- c(lines, paste0("Efficiency frontier: ", paste(fr, collapse = " -> "), "."))
+  for (st in c("dominated", "extendedly dominated")) {
+    nm <- incremental$strategy[incremental$status == st]
+    if (length(nm)) {
+      lines <- c(lines, paste0(paste(nm, collapse = ", "),
+                               if (length(nm) > 1L) " are " else " is ", st, "."))
+    }
+  }
+  lines
+}
+
+#' @rdname pex_run
+#' @param object A `pex_results` object.
+#' @param comparator Comparator strategy; defaults to the model setting (or
+#'   the first strategy).
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param ... Not used.
+#' @export
+summary.pex_results <- function(object, comparator = NULL, wtp = NULL, ...) {
+  model <- object$model
+  comparator <- .pex_comparator(model, comparator)
+  wtp <- wtp %||% model$settings$wtp
+  s <- object$summary
+  pairwise <- pex_compare(s$cost, s$qaly, s$strategy, comparator, wtp)
+  incremental <- pex_icer(s$cost, s$qaly, s$strategy)
+  out <- list(results = s, pairwise = pairwise, incremental = incremental,
+              comparator = comparator, wtp = wtp, currency = model$settings$currency,
+              interpretation = .pex_interpret(pairwise, incremental,
+                                              model$settings$currency, wtp))
+  # A simulation's means come from a sample of patients.
+  if (!is.null(object$mc_se)) out$mc_se <- .pex_des_mc_se(model, object$patients, comparator)
+  # A decision tree's values are not discounted (D119).
+  if (identical(model$type, "decision_tree")) out$discounted <- FALSE
+  structure(out, class = "pex_summary")
+}
+
+#' @export
+print.pex_summary <- function(x, ...) {
+  cur <- x$currency
+  s <- x$results
+  cat(if (isFALSE(x$discounted)) "Results\n" else "Results (discounted)\n")
+  print(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+                   QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
+                   check.names = FALSE), row.names = FALSE, right = FALSE)
+  if (nrow(x$pairwise) > 0L) {
+    cat("\nCompared with ", x$comparator, " (threshold ", .pex_money(x$wtp, cur),
+        " per QALY)\n", sep = "")
+    p <- x$pairwise
+    print(data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+                     `Inc. QALYs` = .pex_fmt_small(p$inc_effect),
+                     ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
+                     Quadrant = p$quadrant, check.names = FALSE),
+          row.names = FALSE, right = FALSE)
+  }
+  se <- x$mc_se
+  if (!is.null(se)) {
+    pick <- function(measure, col) se[[col]][se$measure == measure]
+    cat("\nMonte Carlo standard errors of the means (the simulated patients are a sample)\n")
+    print(data.frame(Strategy = se$strategy[se$measure == "cost"],
+                     Cost = .pex_fmt(pick("cost", "se"), 1),
+                     QALYs = .pex_fmt_small(pick("qaly", "se"), 4),
+                     `Inc. cost` = .pex_fmt(pick("cost", "se_difference"), 1),
+                     `Inc. QALYs` = .pex_fmt_small(pick("qaly", "se_difference"), 4),
+                     check.names = FALSE), row.names = FALSE, right = FALSE)
+  }
+  cat("\nFull incremental analysis\n")
+  i <- x$incremental
+  print(data.frame(Strategy = i$strategy, Status = i$status,
+                   `Compared with` = ifelse(is.na(i$compared_to), "-", i$compared_to),
+                   ICER = .pex_fmt(i$icer, 0), check.names = FALSE),
+        row.names = FALSE, right = FALSE)
+  cat("\n", paste(strwrap(x$interpretation, width = 78), collapse = "\n"), "\n",
+      sep = "")
+  invisible(x)
+}
+
+# PSA -------------------------------------------------------------------------------
+
+.pex_qtriangle <- function(u, a, mode, b) {
+  fc <- (mode - a) / (b - a)
+  ifelse(u < fc, a + sqrt(u * (b - a) * (mode - a)),
+         b - sqrt((1 - u) * (b - a) * (b - mode)))
+}
+
+.pex_quantile <- function(par, u) {
+  v <- par$value
+  switch(par$dist,
+         normal = stats::qnorm(u, v, par$se),
+         beta = qbeta_mse(u, v, par$se),
+         gamma = qgamma_mse(u, v, par$se),
+         lognormal = stats::qlnorm(u, log(v), par$se),
+         uniform = stats::qunif(u, par$min, par$max),
+         triangular = .pex_qtriangle(u, par$min, v, par$max),
+         rep(v, length(u)))
+}
+
+#' Standard error from a confidence interval
+#'
+#' Converts a confidence interval into the standard error that a PEx Easy
+#' parameter's distribution takes, for estimates published with an interval
+#' only.
+#'
+#' For a lognormal distribution the standard error is on the log scale,
+#' \eqn{(\log(upper) - \log(lower)) / (2 z)}{(log(upper) - log(lower)) /
+#' (2 z)}, where \eqn{z} is the standard normal quantile of the confidence
+#' level (1.96 for 95%): the interval of a ratio, such as a hazard ratio, is
+#' symmetric on that scale. For the normal, beta and gamma distributions it
+#' is \eqn{(upper - lower) / (2 z)}{(upper - lower) / (2 z)}, the normal
+#' approximation; beta and gamma distributions with this standard error have
+#' an interval close to the published one unless it is very skewed. The app
+#' shows the interval each distribution then has, to check.
+#'
+#' @param lower,upper Lower and upper limits of the interval (vectors of the
+#'   same length).
+#' @param dist The parameter's distribution: `"normal"`, `"lognormal"`,
+#'   `"beta"` or `"gamma"`. It has no default, because the lognormal's
+#'   standard error is on another scale.
+#' @param level Confidence level of the interval.
+#'
+#' @return The standard error, one per interval.
+#' @export
+#'
+#' @examples
+#' # A hazard ratio of 0.509 (95% CI 0.365 to 0.710), a lognormal parameter
+#' pex_se_from_ci(0.365, 0.710, "lognormal")
+#' # A utility of 0.85 (95% CI 0.79 to 0.91), a beta parameter
+#' pex_se_from_ci(0.79, 0.91, "beta")
+pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
+  dist <- match.arg(dist, c("normal", "lognormal", "beta", "gamma"))
+  if (length(lower) != length(upper)) {
+    stop("pex_se_from_ci(): 'lower' and 'upper' must have the same length.", call. = FALSE)
+  }
+  if (!is.numeric(lower) || !is.numeric(upper) || length(lower) == 0L ||
+      !all(is.finite(lower) & is.finite(upper) & lower < upper)) {
+    stop("pex_se_from_ci(): 'lower' and 'upper' must be numbers, each lower limit below ",
+         "its upper limit.", call. = FALSE)
+  }
+  if (!is.numeric(level) || length(level) != 1L || !is.finite(level) || level <= 0 ||
+      level >= 1) {
+    stop("pex_se_from_ci(): 'level' must be a number between 0 and 1, such as 0.95.",
+         call. = FALSE)
+  }
+  bad <- switch(dist, lognormal = any(lower <= 0), beta = any(lower < 0 | upper > 1),
+                gamma = any(lower < 0), FALSE)
+  if (bad) {
+    stop("pex_se_from_ci(): a ", dist, " interval needs limits ",
+         switch(dist, lognormal = "greater than 0", beta = "between 0 and 1",
+                gamma = "of 0 or more"), ".", call. = FALSE)
+  }
+  z <- stats::qnorm((1 + level) / 2)
+  if (dist == "lognormal") (log(upper) - log(lower)) / (2 * z) else (upper - lower) / (2 * z)
+}
+
+.pex_check_n <- function(x, arg, max = Inf) {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 ||
+      x != round(x) || x > max) {
+    range <- if (is.finite(max)) {
+      paste("between 1 and", format(max, big.mark = ",", scientific = FALSE))
+    } else {
+      "of at least 1"
+    }
+    stop("'", arg, "' must be a whole number ", range, ".", call. = FALSE)
+  }
+  as.integer(x)
+}
+
+#' Sample parameter values for probabilistic sensitivity analysis
+#'
+#' Draws `n_sim` values of every parameter from its distribution by inverse
+#' transform sampling: one uniform draw per sample and uncertain parameter,
+#' in the order of the parameters table, mapped through the distribution's
+#' quantile function ([qbeta_mse()], [qgamma_mse()], [stats::qnorm()],
+#' [stats::qlnorm()], [stats::qunif()] or a triangular quantile). Fixed
+#' parameters keep their value.
+#'
+#' Correlated parameters (the `correlations` of [pex_model()]) are sampled
+#' with a Gaussian copula, as in heemod: their uniform draws are turned into
+#' standard normal scores, multiplied by the Cholesky factor of their
+#' correlation matrix and turned back into uniforms before the quantile
+#' functions. Normal parameters then have exactly the given correlations (and
+#' with their standard errors a multivariate normal distribution), lognormal
+#' parameters have them between their logarithms, and the other
+#' distributions between their normal scores, whose rank (Spearman)
+#' correlation is \eqn{6 \arcsin(\rho / 2) / \pi}, within 0.02 of
+#' \eqn{\rho}. Each parameter keeps its own distribution, and parameters
+#' without correlations get the same samples as in a model without any.
+#'
+#' Parameters with the distribution `"samples"` take no uniform number: they
+#' are drawn from their sets of samples (the `samples` of [pex_model()], see
+#' [pex_set_samples()]), after the uniform numbers of the other parameters,
+#' so that these take the values they would take with those parameters
+#' fixed. In each sample, the parameters of a set take the values of one of
+#' its samples together, which keeps their joint distribution; the sets are
+#' drawn independently, in the order of their first rows, with the rule of
+#' hesim's `custom()` distribution: a set with as many samples as `n_sim`
+#' gives sample i its sample i; a larger set, the first `n_sim` of its
+#' samples in a random order (`order(runif(n))`, without replacement); a
+#' smaller one, samples drawn with replacement (`ceiling(n * runif(n_sim))`
+#' for a set of `n` samples).
+#'
+#' @param model A `pex_model`.
+#' @param n_sim Number of samples.
+#' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
+#'   the same seed always gives the same samples.
+#'
+#' @return A numeric matrix with one row per sample and one column per
+#'   parameter.
+#' @export
+#'
+#' @examples
+#' head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))
+pex_sample_parameters <- function(model, n_sim, seed = NULL) {
+  model <- .pex_read_model(model, "pex_sample_parameters")
+  n_sim <- .pex_check_n(n_sim, "n_sim", max = 1e6)
+  log <- .pex_new_log()
+  .pex_check_parameters(log, model)
+  .pex_check_correlations(log, model)
+  .pex_stop_on_errors(.pex_log_df(log))
+  p <- model$parameters
+  out <- matrix(rep(p$value, each = n_sim), n_sim, nrow(p),
+                dimnames = list(NULL, p$name))
+  unc <- which(!p$dist %in% c("fixed", "samples"))
+  if (!is.null(seed)) set.seed(seed)
+  u <- matrix(stats::runif(n_sim * length(unc)), n_sim, length(unc))
+  r <- .pex_correlation_matrix(model)
+  if (!is.null(r)) {
+    # Gaussian copula. pnorm() rounds to exactly 1 above about 8.3 standard
+    # deviations; the uniforms stay inside (0, 1), as those of runif() do, so
+    # that every quantile is finite.
+    cols <- match(rownames(r), p$name[unc])
+    z <- stats::qnorm(u[, cols, drop = FALSE]) %*% chol(r)
+    u[, cols] <- pmin(pmax(stats::pnorm(z), .Machine$double.xmin),
+                      1 - .Machine$double.eps / 2)
+  }
+  for (q in seq_along(unc)) {
+    k <- unc[q]
+    out[, k] <- .pex_quantile(p[k, ], u[, q])
+  }
+  for (set in .pex_samples_sets(model)) {
+    out[, colnames(set$values)] <- set$values[.pex_samples_rows(set$n, n_sim), , drop = FALSE]
+  }
+  out
+}
+
+# The number of samples of each set of a model (D127) from which parameters
+# are drawn, named by set, in the order of the sets' first rows in the table
+# (whichever parameters are drawn). Only for samples that pass
+# .pex_check_samples().
+.pex_samples_sizes <- function(model) {
+  sm <- model$samples
+  p <- model$parameters
+  drawn <- .pex_rows(sm, sm$parameter %in% p$name[p$dist == "samples"])
+  if (nrow(drawn) == 0L) return(stats::setNames(numeric(), character()))
+  n <- tapply(drawn$sample, drawn$set, max)
+  sets <- intersect(unique(sm$set), names(n))
+  stats::setNames(as.vector(n[sets]), sets)
+}
+
+# The sets of .pex_samples_sizes(), each a list of its `name`, its number of
+# samples `n` and its `values`, a matrix with a row per sample and a column
+# per parameter drawn from it.
+.pex_samples_sets <- function(model) {
+  sizes <- .pex_samples_sizes(model)
+  sm <- model$samples
+  p <- model$parameters
+  sm <- .pex_rows(sm, sm$parameter %in% p$name[p$dist == "samples"])
+  lapply(names(sizes), function(set) {
+    rows <- sm$set == set
+    pars <- unique(sm$parameter[rows])
+    values <- matrix(NA_real_, sizes[[set]], length(pars), dimnames = list(NULL, pars))
+    values[cbind(sm$sample[rows], match(sm$parameter[rows], pars))] <- sm$value[rows]
+    list(name = set, n = sizes[[set]], values = values)
+  })
+}
+
+# The rows of a set of n samples that the N samples of a PSA take, as hesim's
+# custom() takes them: in order when there are as many, the first N of a
+# random order when there are more, and drawn with replacement when there are
+# fewer. runif() gives numbers strictly between 0 and 1, so the rows drawn
+# with replacement are 1 to n.
+.pex_samples_rows <- function(n, N) {
+  if (n == N) return(seq_len(n))
+  if (n > N) return(order(stats::runif(n))[seq_len(N)])
+  ceiling(n * stats::runif(N))
+}
+
+# The uniform numbers that .pex_samples_rows() draws for the sets of a model
+# in a PSA of N samples.
+.pex_samples_draws <- function(model, N) {
+  n <- .pex_samples_sizes(model)
+  sum(n[n > N]) + N * sum(n < N)
+}
+
+#' Run a probabilistic sensitivity analysis
+#'
+#' Samples all uncertain parameters with [pex_sample_parameters()] and runs
+#' the model once per sample. All samples are evaluated together as vectors,
+#' in chunks of `chunk_size` samples to bound memory.
+#'
+#' @param model A `pex_model`.
+#' @param n_sim Number of samples.
+#' @param seed Random seed (see [pex_sample_parameters()]).
+#' @param chunk_size Maximum number of samples evaluated at once.
+#' @param progress Optional function called as `progress(done, total)` after
+#'   each chunk.
+#' @param cores Number of the computer's cores to run a patient-level
+#'   simulation's samples on, from 1 to the cores available. With more than
+#'   one, WARDEN's [run_sim_parallel()] runs the samples in that many R
+#'   sessions, which take a few seconds to start; the results are the same,
+#'   as WARDEN seeds each sample by its number. Each of those sessions loads
+#'   the installed PExEasy, so more than one core needs PExEasy loaded with
+#'   `library(PExEasy)` (not `devtools::load_all()`). A cohort model's
+#'   samples are evaluated together as vectors, so it does not use them. Not
+#'   available in the web version.
+#' @param scenario `NULL` for the PSA of the base case, or the name of one of
+#'   the model's scenarios (see the `scenarios` argument of [pex_model()]) for
+#'   the PSA of that scenario: exactly the PSA of
+#'   `pex_apply_scenario(model, scenario)`. A parameter whose value the
+#'   scenario changes keeps its distribution and standard error, centered on
+#'   the new value (its mean; its median for lognormal and its mode for
+#'   triangular distributions); a uniform distribution is drawn from its
+#'   minimum to its maximum, and a parameter of a set of samples from its
+#'   samples, whatever the value. With the same seed, the other
+#'   parameters take the same values in every sample as in the base case's
+#'   PSA, so the two analyses differ by the scenario, not by the samples.
+#'
+#' @param x A `pex_psa` object from `pex_run_psa()` or [pex_psa()].
+#' @param row.names,optional Not used; for compatibility with the generic.
+#'
+#' @return An object of class `pex_psa`: a list with the `model` (the model
+#'   given, with its scenarios), the `scenario` (its name, or `NULL`),
+#'   `checks` (the warnings of the scenario's model that the base case does
+#'   not have, with the parameter warnings about distributions but not those
+#'   about DSA ranges or the calibration; the rounding of its time horizon to
+#'   whole cycles; and its changes of uniform parameters and of parameters
+#'   drawn from samples, which the PSA does not use), then, for the base case
+#'   too, the sets of samples smaller than the PSA, whose samples are drawn
+#'   with replacement (section `"Samples"`): a data frame with `section`,
+#'   `item` and `message`; `n_sim`, `seed`, the sampled parameters `params`
+#'   (samples x parameters), matrices (samples x strategies) `cost`, `qaly`,
+#'   `ly` and their undiscounted versions, and `costs_by_year`: for a cohort
+#'   model whose budget impact can be computed, each sample's undiscounted
+#'   cost per person of each strategy, by cost category, in each year after
+#'   starting it up to the last year of the budget table (an array of samples
+#'   x years x strategies x cost categories, for [pex_budget_impact()]), and
+#'   `NULL` otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
+#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. [pex_psa()] makes a
+#'   `pex_psa` from the samples of a PSA made elsewhere. `as.data.frame()`
+#'   gives a data frame with one row per sample: `sample` (its number;
+#'   `Sample number` when a parameter is called `sample`), the value of each
+#'   parameter in the sample (a parameter without a distribution keeps its
+#'   value), then each strategy's discounted costs, QALYs and life years (none
+#'   for a PSA made by [pex_psa()]), in columns named `Cost (<strategy>)`,
+#'   `QALYs (<strategy>)` and `Life years (<strategy>)`.
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' summary(psa)
+#' head(as.data.frame(psa))
+#' # The PSA of a scenario
+#' short <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
+#'                      scenario = "Time horizon 10 years")
+#' summary(short)
+pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
+                        progress = NULL, cores = 1L, scenario = NULL) {
+  model <- .pex_read_model(model, "pex_run_psa")
+  .pex_check_n(n_sim, "n_sim", max = 1e6)
+  chunk_size <- .pex_check_n(chunk_size, "chunk_size")
+  cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
+  rows <- if (!is.null(scenario)) .pex_scenario_rows(model, scenario, "pex_run_psa")
+  base <- .pex_check_and_run(model)
+  .pex_stop_on_errors(base$checks)
+  run_model <- model
+  checks <- data.frame(section = character(), item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  if (!is.null(scenario)) {
+    # The scenario's model is checked and run once, as in pex_run_scenarios().
+    run_model <- .pex_apply_changes(model, rows)
+    res <- .pex_check_and_run(run_model)
+    .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
+                          paste0("Scenario ", .pex_q(scenario), " cannot be run"))
+    base_keys <- .pex_warning_key(base$checks$message[base$checks$severity == "warning"])
+    checks <- .pex_scenario_warnings(res$checks, base_keys, rows, parameters = TRUE)
+    uniform <- .pex_uniform_changes(model, rows)
+    if (nrow(uniform) > 0L) {
+      checks <- rbind(checks, data.frame(
+        section = "Parameters", item = uniform$parameter,
+        message = paste0("Parameter ", .pex_q(uniform$parameter), ": its uniform ",
+                         "distribution is drawn from its minimum to its maximum (",
+                         .pex_num_label(uniform$min, 6), " to ",
+                         .pex_num_label(uniform$max, 6), ") whatever its value, ",
+                         "so the PSA does not use the scenario's value (",
+                         .pex_num_label(uniform$value, 6), ")."),
+        stringsAsFactors = FALSE))
+    }
+    drawn <- .pex_samples_changes(model, rows)
+    if (nrow(drawn) > 0L) {
+      checks <- rbind(checks, data.frame(
+        section = "Parameters", item = drawn$parameter,
+        message = paste0("Parameter ", .pex_q(drawn$parameter), ": its samples are drawn ",
+                         "from the set ", .pex_q(drawn$set), " whatever its value, so the ",
+                         "PSA does not use the scenario's value (",
+                         .pex_num_label(drawn$value, 6), ")."),
+        stringsAsFactors = FALSE))
+    }
+  }
+  pm <- pex_sample_parameters(run_model, n_sim, seed)
+  n_sim <- nrow(pm)
+  sizes <- .pex_samples_sizes(run_model)
+  few <- sizes[sizes < n_sim]
+  if (length(few) > 0L) {
+    checks <- rbind(checks, data.frame(
+      section = "Samples", item = names(few),
+      message = paste0("Set ", .pex_q(names(few)), " has ",
+                       formatC(unname(few), format = "d", big.mark = ","),
+                       " samples, fewer than the PSA's ",
+                       formatC(n_sim, format = "d", big.mark = ","),
+                       ", so they are drawn with replacement and some are used more than ",
+                       "once."),
+      stringsAsFactors = FALSE))
+  }
+  prep <- .pex_prepare(run_model)
+  costs_by_year <- NULL
+  if (model$type == "des") {
+    # A simulation's samples are one run_sim(), which seeds each sample by
+    # its number, so they cannot be split into chunks.
+    parts <- list(.pex_des_engine(prep, pm, \(i) paste("PSA sample", i), psa = TRUE,
+                                  cores = cores))
+    if (is.function(progress)) progress(n_sim, n_sim)
+  } else {
+    # With a budget table, each sample's costs per person in its years, for
+    # the budget impact of the samples (D94).
+    years <- .pex_psa_budget_years(run_model)
+    if (years > 0L) {
+      costs_by_year <- array(0, c(n_sim, years, prep$K, length(prep$cats)),
+                             dimnames = list(NULL, NULL, prep$strategies, prep$cats))
+    }
+    chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))
+    parts <- vector("list", length(chunks))
+    done <- 0L
+    for (k in seq_along(chunks)) {
+      idx <- chunks[[k]]
+      parts[[k]] <- .pex_engine(prep, pm[idx, , drop = FALSE],
+                                run_labels = function(i) paste("PSA sample", idx[i]),
+                                budget_years = years)
+      if (years > 0L) costs_by_year[idx, , , ] <- parts[[k]]$cat_years
+      done <- done + length(idx)
+      if (is.function(progress)) progress(done, n_sim)
+    }
+  }
+  stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
+  structure(list(model = model, scenario = scenario, checks = checks, n_sim = n_sim,
+                 seed = seed, strategies = model$strategies$name, params = pm,
+                 cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
+                 cost_undisc = stack("cost_undisc"),
+                 qaly_undisc = stack("qaly_undisc"),
+                 ly_undisc = stack("ly_undisc"), costs_by_year = costs_by_year),
+            class = "pex_psa")
+}
+
+#' @rdname pex_run_psa
+#' @export
+as.data.frame.pex_psa <- function(x, row.names = NULL, optional = FALSE, ...) {
+  label <- \(what) paste0(what, " (", x$strategies, ")")
+  pars <- colnames(x$params)
+  # A parameter may be called "sample". A model's parameters have no spaces
+  # in their names, but those of a PSA made from samples (pex_psa()) may
+  # have the name of another column.
+  id <- if ("sample" %in% pars) "Sample number" else "sample"
+  others <- c(id, label("Cost"), label("QALYs"), if (!is.null(x$ly)) label("Life years"))
+  clash <- pars[pars %in% others]
+  if (length(clash) > 0L) {
+    stop("as.data.frame(): the parameter ", .pex_q(clash[1L]), " has the name of another ",
+         "column; rename it.", call. = FALSE)
+  }
+  # data.frame() takes a matrix of no columns, the parameters of a PSA
+  # without them, for one of no rows; a PSA made from samples has no life
+  # years.
+  tables <- list(x$params, x$cost, x$qaly, x$ly)
+  tables <- tables[vapply(tables, \(m) !is.null(m) && ncol(m) > 0L, logical(1))]
+  out <- do.call(data.frame, c(list(sample = seq_len(nrow(x$cost))), tables,
+                               list(check.names = FALSE)))
+  names(out) <- c(id, pars, others[-1L])
+  out
+}
+
+.pex_nmb_best <- function(nmb) max.col(nmb, ties.method = "first")
+
+#' @rdname pex_run_psa
+#' @param object A `pex_psa` object.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param ... Not used.
+#' @export
+summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
+  model <- object$model
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, object$strategies, "summary", "comparator")
+  wtp <- wtp %||% model$settings$wtp
+  ci <- function(m) {
+    q <- apply(m, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
+    list(mean = unname(colMeans(m)), lower = unname(q[1L, ]), upper = unname(q[2L, ]))
+  }
+  cs <- ci(object$cost)
+  qs <- ci(object$qaly)
+  # A PSA made from samples (pex_psa()) has no life years.
+  none <- rep(NA_real_, length(object$strategies))
+  ls <- if (is.null(object$ly)) list(mean = none, lower = none, upper = none) else ci(object$ly)
+  results <- data.frame(strategy = object$strategies,
+                        cost_mean = cs$mean, cost_lower = cs$lower, cost_upper = cs$upper,
+                        qaly_mean = qs$mean, qaly_lower = qs$lower, qaly_upper = qs$upper,
+                        ly_mean = ls$mean, ly_lower = ls$lower, ly_upper = ls$upper,
+                        stringsAsFactors = FALSE)
+  ref <- match(comparator, object$strategies)
+  others <- setdiff(seq_along(object$strategies), ref)
+  pair <- lapply(others, function(k) {
+    dc <- object$cost[, k] - object$cost[, ref]
+    dq <- object$qaly[, k] - object$qaly[, ref]
+    qc <- stats::quantile(dc, c(0.025, 0.975), names = FALSE)
+    qq <- stats::quantile(dq, c(0.025, 0.975), names = FALSE)
+    data.frame(strategy = object$strategies[k], comparator = comparator,
+               inc_cost_mean = mean(dc), inc_cost_lower = qc[1L], inc_cost_upper = qc[2L],
+               inc_qaly_mean = mean(dq), inc_qaly_lower = qq[1L], inc_qaly_upper = qq[2L],
+               icer = if (mean(dq) != 0) mean(dc) / mean(dq) else NA_real_,
+               inmb_mean = mean(wtp * dq - dc), prob_cost_effective = mean(wtp * dq - dc > 0),
+               stringsAsFactors = FALSE)
+  })
+  pairwise <- do.call(rbind, pair)
+  best <- .pex_nmb_best(wtp * object$qaly - object$cost)
+  prob <- data.frame(strategy = object$strategies,
+                     prob = tabulate(best, length(object$strategies)) / object$n_sim,
+                     stringsAsFactors = FALSE)
+  structure(list(results = results, pairwise = pairwise, prob_cost_effective = prob,
+                 comparator = comparator, wtp = wtp, n_sim = object$n_sim,
+                 currency = model$settings$currency, scenario = object$scenario,
+                 checks = object$checks),
+            class = "pex_psa_summary")
+}
+
+#' @export
+print.pex_psa_summary <- function(x, ...) {
+  r <- x$results
+  cat(if (is.null(x$scenario)) "PSA results" else paste0("PSA results of scenario ",
+                                                          .pex_q(x$scenario)),
+      ", mean (95% interval) over ", x$n_sim, " samples\n", sep = "")
+  print(data.frame(Strategy = r$strategy,
+                   Cost = .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+                   QALYs = .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3,
+                                             small = TRUE),
+                   check.names = FALSE), row.names = FALSE, right = FALSE)
+  if (!is.null(x$pairwise) && nrow(x$pairwise) > 0L) {
+    p <- x$pairwise
+    cat("\nCompared with ", x$comparator, "\n", sep = "")
+    print(data.frame(Strategy = p$strategy,
+                     `Inc. cost` = .pex_fmt_interval(p$inc_cost_mean, p$inc_cost_lower,
+                                                     p$inc_cost_upper, 0),
+                     `Inc. QALYs` = .pex_fmt_interval(p$inc_qaly_mean, p$inc_qaly_lower,
+                                                      p$inc_qaly_upper, 3, small = TRUE),
+                     ICER = .pex_fmt(p$icer, 0),
+                     `P(cost-effective)` = .pex_fmt(p$prob_cost_effective, 3),
+                     check.names = FALSE), row.names = FALSE, right = FALSE)
+  }
+  cat("\nProbability each strategy is optimal at ", .pex_money(x$wtp, x$currency),
+      " per QALY:\n", sep = "")
+  pr <- x$prob_cost_effective
+  cat(paste0("  ", pr$strategy, ": ", .pex_fmt(pr$prob, 3), collapse = "\n"), "\n")
+  chk <- x$checks
+  sets <- chk$section == "Samples"
+  if (any(!sets)) {
+    cat("\nWarnings of the scenario's model\n")
+    cat(paste0("  - ", chk$message[!sets]), sep = "\n")
+  }
+  if (any(sets)) {
+    cat("\nSamples for the PSA\n")
+    cat(paste0("  - ", chk$message[sets]), sep = "\n")
+  }
+  invisible(x)
+}
+
+#' A PSA made elsewhere
+#'
+#' Makes a probabilistic sensitivity analysis (PSA) from its samples, made
+#' in a spreadsheet, in TreeAge or with another R package: each sample's
+#' costs and effects of each strategy and, for the value of information of
+#' parameters, each sample's values of the parameters. The result is a
+#' `pex_psa`, as [pex_run_psa()] gives, so that [`summary()`][pex_run_psa()],
+#' [pex_ceac()], [pex_expected_loss()], [pex_evpi()], [pex_evppi()],
+#' [pex_evsi()] (and with it [pex_enbs()]), [pex_convergence()] and
+#' [pex_plot_ce_plane()] take it, as the web tools SAVI and BCEAweb take a
+#' PSA's samples (Tuffaha et al. 2021).
+#'
+#' The columns of `cost` and `effect` are the strategies, taken in order, as
+#' dampack, BCEA and voi take them. A file written by [utils::write.csv()]
+#' keeps the row names as a first column unless `row.names = FALSE`: leave
+#' that column out, or it is read as a strategy. The strategies are named by
+#' `strategies`, else by the column names of `cost`, else by those of
+#' `effect`, else "Strategy 1", "Strategy 2" and so on. Without
+#' `strategies`, columns of `cost` and `effect` named differently are
+#' refused, as they may be in different orders: `strategies` takes them in
+#' their order. With `strategies`, a table whose columns are those
+#' strategies in another order is refused.
+#'
+#' The effects are called QALYs in the results: the net benefit is the
+#' threshold times the effects less the costs, so with another measure of
+#' effect, such as life years, the threshold is per unit of it. Each column
+#' of `parameters` is a parameter, named as the column is, spaces included.
+#' One that takes the same value in every sample is fixed, so that
+#' [pex_evppi()] estimates by default the EVPPI of the others; groups of
+#' parameters are given to [pex_evppi()].
+#'
+#' Such a PSA has no model, so [pex_report()], [pex_methods()] and
+#' [pex_budget_impact()] refuse it, and no life years (its summary gives
+#' `NA`), undiscounted results or costs by year.
+#'
+#' @param cost The costs: a data frame or matrix of numbers with a row per
+#'   sample and a column per strategy.
+#' @param effect The effects, usually QALYs, as `cost`: the same samples and
+#'   strategies, in the same order.
+#' @param parameters `NULL`, or the values of the parameters: a data frame
+#'   or matrix of numbers with a row per sample (the samples of `cost`, in
+#'   the same order) and a column per parameter, named by the parameter.
+#' @param strategies The names of the strategies, one per column of `cost`;
+#'   by default the column names of `cost` (or of `effect`).
+#' @param wtp Willingness-to-pay threshold per QALY, the default of the
+#'   functions that analyze the PSA, as a model's setting.
+#' @param comparator The strategy the others are compared with, or `NA` for
+#'   the first.
+#' @param currency Currency label used when displaying results.
+#' @param seed Random seed of the standard errors of [pex_evppi()] and of
+#'   the study's data in [pex_evsi()] (their default `seed`), or `NULL` to
+#'   continue the session's random numbers. If the samples were drawn in R,
+#'   give a seed other than theirs: [pex_evppi()] and [pex_evsi()] start
+#'   their draws past one uniform per sample and parameter, and the samples
+#'   may have taken more (two per draw of [stats::rnorm()], for one), which
+#'   those draws would then reuse.
+#'
+#' @return A `pex_psa` object (see [pex_run_psa()]) whose `model` is not a
+#'   model but a list of what the functions that analyze a PSA read:
+#'   `strategies`, `settings` (`wtp`, `comparator` and `currency`),
+#'   `parameters` (`name`, `description` and `dist`, `"fixed"` for a
+#'   parameter with one value and `"samples"` for the others) and
+#'   `parameter_groups` (none). `ly`, the undiscounted results and
+#'   `costs_by_year` are `NULL`.
+#' @references Tuffaha H, Rothery C, Kunst N, Jackson C, Strong M, Birch S.
+#'   A review of web-based tools for value-of-information analysis. Appl
+#'   Health Econ Health Policy. 2021;19(5):645-651.
+#'   \doi{10.1007/s40258-021-00662-4}
+#' @seealso [pex_run_psa()] for the PSA of a model.
+#' @export
+#'
+#' @examples
+#' # A PSA's costs, effects and parameters, as a spreadsheet would write
+#' # them: here those of a PSA of the HIV example.
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 500, seed = 1)
+#' files <- tempfile(c("costs", "effects", "parameters"), fileext = ".csv")
+#' utils::write.csv(psa$cost, files[1], row.names = FALSE)
+#' utils::write.csv(psa$qaly, files[2], row.names = FALSE)
+#' utils::write.csv(psa$params, files[3], row.names = FALSE)
+#' made <- pex_psa(utils::read.csv(files[1]), utils::read.csv(files[2]),
+#'                 utils::read.csv(files[3]), wtp = 6300)
+#' summary(made)
+#' pex_evppi(made)
+pex_psa <- function(cost, effect, parameters = NULL, strategies = NULL, wtp = 20000,
+                    comparator = NA, currency = "GBP", seed = 12345L) {
+  fail <- function(...) stop("pex_psa(): ", ..., call. = FALSE)
+  count <- \(n) formatC(n, format = "d", big.mark = ",")
+  # A column named in messages by its name, or by its number when it has none.
+  column <- function(names, j, arg) {
+    name <- if (is.null(names)) "" else trimws(names[j])
+    paste0("column ", if (is.na(name) || !nzchar(name)) j else .pex_q(name), " of '", arg, "'")
+  }
+  # A data frame or matrix of finite numbers as a matrix of doubles with its
+  # column names, if any, and no row names.
+  read_table <- function(x, arg, per) {
+    if (is.data.frame(x)) {
+      plain <- vapply(x, \(v) is.numeric(v) && is.null(dim(v)), logical(1))
+      if (!all(plain)) {
+        fail(column(names(x), which(!plain)[1L], arg), " must be a column of numbers.")
+      }
+      x <- matrix(as.double(unlist(x, use.names = FALSE)), nrow(x), ncol(x),
+                  dimnames = list(NULL, names(x)))
+    } else if (is.matrix(x) && is.numeric(x)) {
+      storage.mode(x) <- "double"
+      dimnames(x) <- list(NULL, colnames(x))
+    } else {
+      fail("'", arg, "' must be a data frame or matrix of numbers, with a row per sample and a ",
+           "column per ", per, ".")
+    }
+    bad <- which(!is.finite(x), arr.ind = TRUE)
+    if (nrow(bad) > 0L) {
+      bad <- bad[order(bad[, "col"], bad[, "row"]), , drop = FALSE]
+      fail(column(colnames(x), bad[1L, "col"], arg), " has a value that is not a finite number ",
+           "(sample ", bad[1L, "row"], ").")
+    }
+    x
+  }
+  cost <- read_table(cost, "cost", "strategy")
+  effect <- read_table(effect, "effect", "strategy")
+  if (!is.null(parameters)) {
+    parameters <- read_table(parameters, "parameters", "parameter, or NULL")
+  }
+  n <- nrow(cost)
+  k <- ncol(cost)
+  if (n < 2L) fail("a PSA needs two or more samples; 'cost' has ", count(n), ".")
+  if (k < 2L) {
+    fail("a PSA compares two or more strategies; 'cost' has ", k, if (k == 1L) " column." else
+      " columns.")
+  }
+  if (!identical(dim(effect), dim(cost))) {
+    size <- \(x) paste(count(nrow(x)), "x", count(ncol(x)))
+    fail("'effect' must have a row per sample and a column per strategy, as 'cost' (",
+         size(cost), "); it has ", size(effect), ".")
+  }
+  if (is.null(parameters)) parameters <- matrix(numeric(0), n, 0L)
+  if (nrow(parameters) != n) {
+    fail("'parameters' must have a row per sample, as 'cost' (", count(n), "); it has ",
+         count(nrow(parameters)), ".")
+  }
+  pars <- .pex_text(colnames(parameters) %||% character(ncol(parameters)))
+  if (!all(nzchar(pars))) {
+    fail("column ", which(!nzchar(pars))[1L], " of 'parameters' needs a name, the parameter's.")
+  }
+  if (anyDuplicated(pars)) {
+    fail(.pex_q(pars[anyDuplicated(pars)]), " names more than one column of 'parameters'.")
+  }
+  if (ncol(parameters) > 0L) colnames(parameters) <- pars
+  # The strategies, whose columns are taken in order (D137).
+  named <- list(cost = colnames(cost), effect = colnames(effect))
+  named <- lapply(named[!vapply(named, is.null, logical(1))], .pex_text)
+  if (is.null(strategies) && length(named) == 0L) {
+    strategies <- paste("Strategy", seq_len(k))
+  } else if (is.null(strategies)) {
+    from <- names(named)[1L]
+    strategies <- named[[from]]
+    if (!all(nzchar(strategies)) || anyDuplicated(strategies)) {
+      fail("the columns of '", from, "' must have different names, the strategies'; or give ",
+           "them in 'strategies'.")
+    }
+    j <- if (length(named) == 2L) match(TRUE, named$effect != strategies) else NA
+    if (!is.na(j)) {
+      fail("column ", j, " of 'cost' is ", .pex_q(strategies[j]), " but column ", j,
+           " of 'effect' is ", .pex_q(named$effect[j]), ": give the strategies' names in ",
+           "'strategies' to take the columns in their order.")
+    }
+  } else {
+    each <- paste0("'strategies' must name the ", k, " strategies, one per column of 'cost', ",
+                   "each once.")
+    if (!(is.character(strategies) || is.factor(strategies)) || length(strategies) != k) {
+      fail(each)
+    }
+    strategies <- .pex_text(strategies)
+    if (!all(nzchar(strategies)) || anyDuplicated(strategies)) fail(each)
+    for (arg in names(named)) {
+      given <- named[[arg]]
+      j <- match(TRUE, given != strategies)
+      if (!is.na(j) && setequal(given, strategies)) {
+        fail("the columns of '", arg, "' are the strategies in another order (column ", j,
+             " is ", .pex_q(given[j]), "): put them in the order of 'strategies'.")
+      }
+    }
+  }
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    fail("'wtp' must be a number of at least 0.")
+  }
+  if (is.null(comparator) || (length(comparator) == 1L && is.na(comparator))) {
+    comparator <- NA_character_
+  } else {
+    .pex_assert_strategy(comparator, strategies, "pex_psa", "comparator")
+    comparator <- as.character(comparator)
+  }
+  if (!is.character(currency) || length(currency) != 1L || is.na(currency)) {
+    fail("'currency' must be a single string.")
+  }
+  .pex_check_seed(seed, "pex_psa")
+  dimnames(cost) <- list(NULL, strategies)
+  dimnames(effect) <- list(NULL, strategies)
+  # A parameter with one value in every sample is fixed, so that the EVPPI
+  # by default estimates the others, as a model's with distributions.
+  varies <- vapply(seq_len(ncol(parameters)), \(j) any(parameters[, j] != parameters[1L, j]),
+                   logical(1))
+  model <- list(strategies = data.frame(name = strategies),
+                settings = list(wtp = as.numeric(wtp), comparator = comparator,
+                                currency = .pex_text(currency)),
+                parameters = data.frame(name = pars, description = rep("", length(pars)),
+                                        dist = c("fixed", "samples")[varies + 1L]),
+                parameter_groups = data.frame(group = character(), parameter = character()))
+  checks <- data.frame(section = character(), item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  structure(list(model = model, scenario = NULL, checks = checks, n_sim = n, seed = seed,
+                 strategies = strategies, params = parameters, cost = cost, qaly = effect,
+                 ly = NULL, cost_undisc = NULL, qaly_undisc = NULL, ly_undisc = NULL,
+                 costs_by_year = NULL),
+            class = "pex_psa")
+}
+
+# Whether a PSA was made from samples by pex_psa(), with no model of its own.
+.pex_psa_from_samples <- function(psa) !inherits(psa$model, "pex_model")
+
+#' Cost-effectiveness acceptability curve
+#'
+#' For each willingness-to-pay threshold, the probability that each strategy
+#' has the highest net monetary benefit across PSA samples, and whether it is
+#' the strategy with the highest *expected* net monetary benefit (the
+#' cost-effectiveness acceptability frontier). Ties go to the first strategy.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
+#' @param wtp Numeric vector of thresholds.
+#'
+#' @return A data frame with `wtp`, `strategy`, `prob` and `optimal`.
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' pex_ceac(psa, wtp = c(0, 5000, 10000))
+pex_ceac <- function(psa, wtp) {
+  .pex_assert_psa(psa)
+  K <- length(psa$strategies)
+  res <- lapply(wtp, function(w) {
+    nmb <- w * psa$qaly - psa$cost
+    data.frame(wtp = w, strategy = psa$strategies,
+               prob = tabulate(.pex_nmb_best(nmb), K) / nrow(nmb),
+               optimal = seq_len(K) == which.max(colSums(nmb)),
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, res)
+  rownames(out) <- NULL
+  out
+}
+
+#' Expected value of perfect information
+#'
+#' EVPI from a PSA: the expected net monetary benefit with perfect
+#' information (the mean over samples of the best strategy's NMB) minus the
+#' expected NMB of the strategy that is best on average, per person or, with
+#' `population`, for everyone the decision affects.
+#'
+#' @inheritParams pex_ceac
+#' @param population Number of people the decision affects, usually from
+#'   [pex_population()]; the default 1 gives values per person.
+#'
+#' @return A data frame with `wtp` and `evpi` (per person times
+#'   `population`), with the attribute `population`.
+#' @seealso [pex_evppi()], [pex_plot_evpi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' pex_evpi(psa, wtp = c(0, 5000, 10000))
+#' pex_evpi(psa, wtp = c(0, 5000, 10000), population = pex_population(1000, 10))
+pex_evpi <- function(psa, wtp, population = 1) {
+  .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_evpi")
+  n <- nrow(psa$cost)
+  evpi <- vapply(wtp, function(w) {
+    nmb <- w * psa$qaly - psa$cost
+    best <- nmb[cbind(seq_len(n), .pex_nmb_best(nmb))]
+    max_mean <- max(colSums(nmb)) / n
+    e <- sum(best) / n - max_mean
+    if (e < 0 && e > -1e-9 * max(1, abs(max_mean))) e <- 0
+    e
+  }, numeric(1))
+  .pex_voi_population(data.frame(wtp = wtp, evpi = evpi), "evpi", population)
+}
+
+#' Expected loss curves
+#'
+#' For each willingness-to-pay threshold, the expected loss of each strategy:
+#' the net monetary benefit given up on average, over the PSA samples, by
+#' choosing it rather than the strategy that is best in each sample
+#' (Alarid-Escudero et al. 2019). The strategy with the lowest expected loss
+#' has the highest expected net monetary benefit, and its expected loss is
+#' the EVPI. Unlike the acceptability curves, which say how often a strategy
+#' is best, the expected loss also counts how much is lost when it is not.
+#'
+#' @inheritParams pex_evpi
+#'
+#' @return A data frame with `wtp`, `strategy`, `loss` (per person times
+#'   `population`) and `optimal` (the strategy with the highest expected net
+#'   monetary benefit, as in [pex_ceac()]; ties go to the first strategy),
+#'   with the attribute `population`.
+#' @references Alarid-Escudero F, Enns EA, Kuntz KM, Michaud TL, Jalal H.
+#'   "Time traveling is just too dangerous" but some methods are worth
+#'   revisiting: the advantages of expected loss curves over
+#'   cost-effectiveness acceptability curves and frontier. Value Health.
+#'   2019;22(5):611-618. \doi{10.1016/j.jval.2019.02.008}
+#' @seealso [pex_ceac()], [pex_evpi()], [pex_plot_expected_loss()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' pex_expected_loss(psa, wtp = c(0, 5000, 10000))
+pex_expected_loss <- function(psa, wtp, population = 1) {
+  .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_expected_loss")
+  n <- nrow(psa$cost)
+  K <- length(psa$strategies)
+  res <- lapply(wtp, function(w) {
+    nmb <- w * psa$qaly - psa$cost
+    best <- sum(nmb[cbind(seq_len(n), .pex_nmb_best(nmb))]) / n
+    sums <- colSums(nmb)
+    loss <- best - sums / n
+    # The same guard as pex_evpi(): each sample's best is at least every
+    # strategy's net benefit, so a loss below 0 is rounding.
+    loss[loss < 0 & loss > -1e-9 * max(1, abs(max(sums) / n))] <- 0
+    data.frame(wtp = w, strategy = psa$strategies, loss = loss,
+               optimal = seq_len(K) == which.max(sums), stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, res)
+  rownames(out) <- NULL
+  .pex_voi_population(out, "loss", population)
+}
+
+#' Number of people a decision affects
+#'
+#' The number of people who would receive the chosen strategy while the
+#' decision applies, with later years discounted, to turn per-person values
+#' of information into population values (Rothery et al. 2020, equation 15):
+#' \deqn{\sum_{k=1}^{years} \frac{n_k}{(1 + discount)^{k - 1}}}{
+#' sum over k = 1, ..., years of n[k] / (1 + discount)^(k - 1)}
+#' where \eqn{n_k}{n[k]} is the number of people treated in year k
+#' (`per_year`). People treated in the first year are not discounted, as
+#' costs and effects in the first cycle of a model that discounts from the
+#' start of each cycle. The voi package's `pop_voi()` and `enbs()` discount
+#' continuously instead, `per_year * (1 - exp(-discount * years)) /
+#' discount` for the same number each year: about 2% fewer people over 10
+#' years at 3.5% (388,124 rather than 395,954 for 46,000 a year). Give that
+#' number as the population to reproduce their results.
+#'
+#' @param per_year Number of people who would be treated each year: one
+#'   number, or one per year (to allow for a growing uptake, for example).
+#' @param years Number of years the decision applies (often 10 to 20), a
+#'   whole number from 1 to 1,000.
+#' @param discount Discount rate per year, e.g. `0.035` for 3.5%.
+#'
+#' @return One number.
+#' @references Rothery C, Strong M, Koffijberg HE, et al. Value of
+#'   information analytical methods: report 2 of the ISPOR Value of
+#'   Information Analysis Emerging Good Practices Task Force. Value Health.
+#'   2020;23(3):277-286. \doi{10.1016/j.jval.2020.01.004}
+#' @seealso [pex_evpi()], [pex_evppi()]
+#' @export
+#'
+#' @examples
+#' pex_population(1000, years = 10, discount = 0.035)
+#' pex_population(c(500, 800, 1000, 1000, 1000), years = 5)
+pex_population <- function(per_year, years, discount = 0.035) {
+  if (!is.numeric(years) || length(years) != 1L || !is.finite(years) ||
+      years < 1 || years > 1000 || years != round(years)) {
+    stop("pex_population(): 'years' must be a whole number from 1 to 1,000.",
+         call. = FALSE)
+  }
+  if (!is.numeric(per_year) || !length(per_year) %in% c(1L, years) ||
+      !all(is.finite(per_year)) || any(per_year < 0)) {
+    stop("pex_population(): 'per_year' must be one number of 0 or more, or one ",
+         "per year (", years, ").", call. = FALSE)
+  }
+  if (!is.numeric(discount) || length(discount) != 1L || !is.finite(discount) ||
+      discount < 0) {
+    stop("pex_population(): 'discount' must be a number of 0 or more.", call. = FALSE)
+  }
+  sum(rep_len(per_year, years) / (1 + discount)^(seq_len(years) - 1L))
+}
+
+.pex_check_population <- function(population, fn) {
+  if (!is.numeric(population) || length(population) != 1L ||
+      !is.finite(population) || population < 0) {
+    stop(fn, "(): 'population' must be a number of 0 or more.", call. = FALSE)
+  }
+}
+
+# Multiplies the per-person values of information in `column`, their
+# standard errors (a column `se`) and the EVPI and EVPPI that an EVPPI or
+# EVSI result carries by the population, and records it.
+.pex_voi_population <- function(x, column, population) {
+  x[[column]] <- x[[column]] * population
+  if (!is.null(x[["se"]])) x[["se"]] <- x[["se"]] * population
+  if (!is.null(attr(x, "evpi"))) attr(x, "evpi") <- attr(x, "evpi") * population
+  if (!is.null(attr(x, "evppi"))) attr(x, "evppi") <- attr(x, "evppi") * population
+  attr(x, "population") <- population
+  x
+}
+
+.pex_assert_psa <- function(psa) {
+  if (!inherits(psa, "pex_psa")) {
+    stop("'psa' must be a pex_psa object from pex_run_psa() or pex_psa().", call. = FALSE)
+  }
+}
+
+# Stops `fn` unless `seed` is NULL or a seed for set.seed().
+.pex_check_seed <- function(seed, fn) {
+  if (!is.null(seed) &&
+      (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed != round(seed) ||
+       abs(seed) > .Machine$integer.max)) {
+    stop(fn, "(): 'seed' must be NULL or a whole number between -2147483647 and ",
+         "2147483647.", call. = FALSE)
+  }
+}
+
+# A function that puts the session's random number state back as it is now,
+# or removes the state if there is none, for on.exit().
+.pex_keep_random <- function() {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  function() {
+    if (had) {
+      assign(".Random.seed", old, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  }
+}
+
+# Sets the random numbers to `seed`, skips `skip` uniforms (those the PSA
+# drew), a million at a time, and returns the state there.
+.pex_seed_past <- function(seed, skip) {
+  set.seed(seed)
+  while (skip > 0) {
+    k <- min(skip, 1e6)
+    stats::runif(k)
+    skip <- skip - k
+  }
+  get(".Random.seed", envir = globalenv())
+}
+
+#' Expected value of partial perfect information
+#'
+#' Estimates, for each parameter or group of parameters, the expected value
+#' of partial perfect information (EVPPI) per person: how much removing the
+#' uncertainty in that parameter alone, or in the parameters of the group
+#' together, would be worth at one willingness-to-pay threshold. It shows
+#' which parameters most deserve further research; a group answers what a
+#' study that measures several parameters at once would be worth, which the
+#' EVPPIs of its parameters do not (they do not add up). The EVPI (all
+#' parameters at once) is the most any parameter or group can be worth.
+#'
+#' The estimates use the PSA samples only, with the regression method of
+#' Strong, Oakley and Brennan (2014): each strategy's incremental net benefit
+#' against the comparator is regressed on the parameter, and the fitted
+#' values estimate the expected net benefit given the parameter. The EVPPI is
+#' the mean of the best fitted value minus the best mean. The regression is a
+#' penalized cubic regression spline with 10 knots at evenly spaced distinct
+#' values of the parameter, or a straight line, whichever has the lower
+#' generalized cross-validation score. The score has a factor of 1.4 on the
+#' degrees of freedom so the fit does not follow noise; the spline is the one
+#' of `mgcv::gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)` with
+#' the same knots. A parameter spread over many orders of magnitude has its
+#' spline built on its ranks, and one with fewer than four distinct values (a
+#' fixed one) uses the mean at each value.
+#'
+#' A group of two to four parameters is regressed on the tensor product of
+#' the parameters' splines, as the voi package does: the spline of
+#' `mgcv::gam(y ~ te(x1, x2, bs = "cr", k = 5), method = "GCV.Cp",
+#' gamma = 1.4)`, with 5 knots per parameter (4 for four parameters) and one
+#' penalty per parameter. It has many more coefficients, so a group needs at
+#' least 50 PSA samples for two parameters, 250 for three and 512 for four;
+#' four parameters take a few seconds per strategy. Parameters without
+#' uncertainty in the PSA (fixed ones) are left out of a group: they change
+#' nothing.
+#'
+#' A group of five or more parameters, which would need too many
+#' coefficients, is estimated by Gaussian process regression (Strong, Oakley
+#' and Brennan 2014), as voi's `evppi(method = "gp")` does: the incremental
+#' net benefit is a linear function of the parameters plus a Gaussian
+#' process with squared exponential correlations and a nugget, each
+#' parameter rescaled to 0 to 1. The correlation lengths and the nugget are
+#' at their posterior mode, with voi's priors, found by Nelder-Mead on the
+#' first min(30 x parameters, 250) samples. The fit uses the first 5,000
+#' samples at most, as its cost grows with the cube of their number. With
+#' 1,000 samples, a group of five takes a few seconds per strategy and one of
+#' a dozen up to a minute, as the search for the correlation lengths grows
+#' with the number of parameters; 5,000 samples add about 15 seconds. With
+#' more samples, the EVPPI of such a group comes from the first 5,000 and the
+#' EVPI (attribute `evpi`) from all of them. Such a group needs at least 512
+#' samples and has at most 100 parameters.
+#'
+#' The estimates vary with the samples, most when the EVPPI comes from a few
+#' samples in a tail of the parameter's distribution, and can then even
+#' exceed the EVPI, which the true values cannot, or put a group below one of
+#' its parameters: use several thousand samples. The app and [pex_report()]
+#' say when an estimate is more than 1% above the EVPI or a group's is more
+#' than 1% below that of one of its parameters.
+#'
+#' With `se = TRUE`, each estimate has a standard error, as voi's
+#' `evppi(se = TRUE)` gives for its regressions by mgcv, following Strong,
+#' Oakley and Brennan (2014): for each strategy, 1,000 sets of the regression's
+#' coefficients are drawn from their approximate posterior, normal with the
+#' fitted coefficients as mean and the covariance of mgcv's `vcov()` for the
+#' fit's penalties (the residual variance times the inverse of the penalized
+#' cross-products), independently for each strategy; each set gives fitted
+#' values and their EVPPI, and the standard error is the standard deviation of
+#' the 1,000 EVPPIs. It shows how precisely the samples determine the
+#' regressions, not the estimates' tendency to be too high when few samples
+#' change the decision, nor any doubt about the form of the regression: an
+#' estimate can be two standard errors above the true value. A parameter without
+#' uncertainty in the PSA has a standard error of 0, and a group of five or more
+#' (a Gaussian process) has none (`NA`). With a seed, the draws of each
+#' parameter or group start again from the same point of the seeded random
+#' numbers, past the PSA's own uniforms, so that a standard error does not
+#' depend on the other estimates and its draws do not depend on the samples; the
+#' session's random number state is restored afterwards. Samples drawn in R and
+#' made a PSA by [pex_psa()] may have taken more uniforms than are skipped (see
+#' its `seed`): the draws are then independent of them only with a seed other
+#' than theirs. A standard error itself varies by about 2% with the draws.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param parameters Names of the parameters, one EVPPI each; or a list
+#'   whose elements are a parameter's name or the names of a group of
+#'   parameters, labeled by the list's names (an unnamed group by its
+#'   parameters joined with " + "). By default every parameter with a
+#'   distribution, then every usable group of the model's
+#'   `parameter_groups` that the PSA has enough samples for.
+#' @inheritParams pex_evpi
+#' @param seed Random seed of the draws of the standard errors; by default
+#'   the PSA's. `NULL` continues the session's random numbers.
+#' @param se Whether to estimate the standard error of each EVPPI: `TRUE` or
+#'   `FALSE`.
+#'
+#' @return A data frame with `parameter` (the parameter or the group's
+#'   label), `description` (a group's parameters), `n_parameters`, `evppi`
+#'   (per person times `population`) and, with `se = TRUE`, `se` (its
+#'   standard error, times `population`; `NA` for a group of five or more),
+#'   the largest EVPPI first, with attributes `wtp`, `evpi` (the EVPI at the
+#'   same threshold, times `population`) and `population`.
+#' @references Strong M, Oakley JE, Brennan A. Estimating multiparameter
+#'   partial expected value of perfect information from a probabilistic
+#'   sensitivity analysis sample: a nonparametric regression approach. Med
+#'   Decis Making. 2014;34(3):311-326. \doi{10.1177/0272989X13505910}
+#' @seealso [pex_evpi()], [pex_plot_evppi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
+#' pex_evppi(psa)
+#' # A group of parameters, near the ICER, where the decision is uncertain
+#' pex_evppi(psa, wtp = 6300,
+#'           parameters = list("rr_comb", "c_med_A",
+#'                             Costs = c("c_med_A", "c_med_B", "c_med_C")))
+#' # With the standard errors of the estimates
+#' pex_evppi(psa, wtp = 6300, parameters = c("rr_comb", "c_med_A"), se = TRUE)
+pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed = psa$seed,
+                      se = FALSE) {
+  .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_evppi")
+  if (!isTRUE(se) && !isFALSE(se)) {
+    stop("pex_evppi(): 'se' must be TRUE or FALSE.", call. = FALSE)
+  }
+  # Only the standard errors use the seed: the PSA's, which pex_run_psa()
+  # takes as set.seed() does, is checked only for them.
+  if (se || !missing(seed)) .pex_check_seed(seed, "pex_evppi")
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_evppi(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  n <- nrow(psa$cost)
+  if (is.null(parameters)) parameters <- .pex_evppi_targets(model, n)$targets
+  if (!is.character(parameters) &&
+      !(is.list(parameters) && all(vapply(parameters, is.character, logical(1))))) {
+    stop("pex_evppi(): 'parameters' must be parameter names, or a list of names ",
+         "and groups of names.", call. = FALSE)
+  }
+  # A vector of names is one parameter per name, labeled by itself.
+  if (is.character(parameters)) parameters <- as.list(unname(parameters))
+  groups <- lapply(parameters, unique)
+  if (any(lengths(groups) == 0L)) {
+    stop("pex_evppi(): every group in 'parameters' needs a parameter.", call. = FALSE)
+  }
+  p <- model$parameters
+  unknown <- setdiff(unlist(groups), p$name)
+  if (length(unknown) > 0L) {
+    stop("pex_evppi(): ", paste(.pex_q(unknown), collapse = ", "),
+         if (length(unknown) == 1L) " is not a parameter" else " are not parameters",
+         if (.pex_psa_from_samples(psa)) " of the PSA." else " of the model.", call. = FALSE)
+  }
+  labels <- names(parameters) %||% character(length(groups))
+  unnamed <- is.na(labels) | !nzchar(labels)
+  labels[unnamed] <- vapply(groups[unnamed], paste, "", collapse = " + ")
+  nmb <- wtp * psa$qaly - psa$cost
+  ic <- match(.pex_comparator(model), psa$strategies)
+  inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+  # With a seed, the draws of each standard error start again from one state,
+  # past the PSA's uniforms and the draws of its sets of samples, so that they
+  # depend neither on the other estimates nor on the PSA's samples.
+  start <- NULL
+  if (se && !is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    start <- .pex_seed_past(seed, nrow(psa$params) * ncol(psa$params) +
+                              .pex_samples_draws(model, nrow(psa$params)))
+  }
+  values <- vapply(seq_along(groups), function(i) {
+    xs <- psa$params[, .pex_evppi_varying(psa$params, groups[[i]]), drop = FALSE]
+    d <- ncol(xs)
+    fit <- if (d <= 1L) {
+      .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, posterior = se)
+    } else {
+      label <- .pex_q(labels[i])
+      if (n < .pex_group_samples(d)) {
+        stop("pex_evppi(): the EVPPI of ", label, " (", d, " parameters) needs a PSA of ",
+             "at least ", .pex_group_samples(d), " samples",
+             if (d > 4L) ", as for a group of four", "; this one has ", n, ".",
+             call. = FALSE)
+      }
+      # The splines need as many distinct values as knots; the Gaussian
+      # process does not.
+      if (d <= 4L) {
+        few <- apply(xs, 2L, \(v) length(unique(v))) < .pex_group_knots(d)
+        if (any(few)) {
+          stop("pex_evppi(): ", .pex_q(colnames(xs)[few][1L]), " takes fewer than ",
+               .pex_group_knots(d), " different values in the PSA, too few for the ",
+               "EVPPI of ", label, ".", call. = FALSE)
+        }
+      }
+      tryCatch(if (d <= 4L) .pex_tensor_fit(xs, inb, posterior = se) else .pex_gp_fit(xs, inb),
+               error = function(e) {
+        stop("pex_evppi(): the EVPPI of ", label, " cannot be estimated: ",
+             conditionMessage(e), ".", call. = FALSE)
+      })
+    }
+    # Expected incremental net benefit given the parameters, the comparator's
+    # being 0, for each sample of the fit (the first 5,000 for a Gaussian
+    # process).
+    g <- cbind(0, fit)
+    rows <- nrow(g)
+    best <- g[cbind(seq_len(rows), max.col(g, ties.method = "first"))]
+    # Never negative but for rounding: the mean of the row maxima is at least
+    # the largest column mean.
+    evppi <- max(sum(best) / rows - max(colSums(g)) / rows, 0)
+    # A Gaussian process gives no posterior: its standard error is NA.
+    if (!se || is.null(attr(fit, "posterior"))) return(c(evppi, NA_real_))
+    if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
+    c(evppi, .pex_voi_se(fit, attr(fit, "posterior")))
+  }, numeric(2))
+  single <- lengths(groups) == 1L
+  description <- vapply(groups, paste, "", collapse = ", ")
+  description[single] <- p$description[match(unlist(groups[single]), p$name)]
+  out <- data.frame(parameter = labels, description = description,
+                    n_parameters = lengths(groups), evppi = values[1L, ])
+  if (se) out$se <- values[2L, ]
+  out <- out[order(-out$evppi), , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "wtp") <- wtp
+  attr(out, "evpi") <- pex_evpi(psa, wtp)$evpi
+  .pex_voi_population(out, "evppi", population)
+}
+
+# The parameters of `group` whose samples in `params` (a PSA's) vary: the
+# EVPPI is regressed on these alone, so a group of five or more parameters
+# of which four or fewer vary has splines, not a Gaussian process.
+.pex_evppi_varying <- function(params, group) {
+  group[apply(params[, group, drop = FALSE], 2L, \(v) any(v != v[1L]))]
+}
+
+# The default targets of pex_evppi(): every parameter with a distribution,
+# then the model's usable groups that n PSA samples are enough for.
+# `left_out` lists the groups that need more samples.
+.pex_evppi_targets <- function(model, n) {
+  p <- model$parameters
+  groups <- .pex_parameter_groups(model)$groups
+  need <- .pex_group_samples(unname(lengths(groups)))
+  enough <- n >= need
+  list(targets = c(as.list(p$name[p$dist != "fixed"]), groups[enough]),
+       left_out = data.frame(group = names(groups)[!enough],
+                             parameters = unname(lengths(groups)[!enough]),
+                             samples = need[!enough]))
+}
+
+#' Expected value of sample information
+#'
+#' Estimates the expected value of sample information (EVSI) per person: how
+#' much a study of a given design would be worth at one willingness-to-pay
+#' threshold, for each of several numbers of people in it. A study learns
+#' less about its parameters than perfect information would, so its EVSI
+#' lies between 0 and the EVPPI of those parameters, which it approaches as
+#' the study grows. Times the population, it is the most such a study could
+#' be worth: the first step towards choosing its size.
+#'
+#' The EVSI is estimated from the PSA alone, with no new runs of the model,
+#' by the regression of Strong et al. (2015), the default of the voi
+#' package's `evsi()`. For each PSA sample, the study's data are simulated
+#' from the sample's parameter values and summed up in a statistic that
+#' holds all their information; each strategy's incremental net benefit
+#' against the comparator is regressed on the statistic as in [pex_evppi()]
+#' (on two statistics as on a group of two parameters); and the EVSI is the
+#' mean of the largest fitted net benefit (the comparator's being 0) minus
+#' the largest mean net benefit. The designs are voi's built-in studies:
+#' * `"binary"`: `n` people, each with an event of probability `p` (one
+#'   parameter whose PSA values are between 0 and 1); the statistic is the
+#'   number with the event, binomial with size `n` and probability `p`.
+#' * `"trial_binary"`: two groups of `n` people, with probabilities `p1` and
+#'   `p2` (two such parameters); the statistics are the numbers with the
+#'   event in each group. The regression on both needs five distinct values
+#'   of each, which a small study of a rare event may not give: when the
+#'   count with fewer values (the first group's on a tie) takes fewer than
+#'   five, the net benefit is regressed on the other count separately for
+#'   each of its values.
+#' * `"normal_known"`: `n` observations, each normal with mean `theta` (one
+#'   parameter) and standard deviation `sd`; the statistic is their mean,
+#'   normal with mean `theta` and standard deviation `sd / sqrt(n)`.
+#'
+#' The statistics come from uniform random numbers by inverse CDF,
+#' `qbinom(u, n, p)` and `theta + sd / sqrt(n) * qnorm(u)`, with the same
+#' uniforms for every `n`, so that the EVSI changes smoothly with the size.
+#' The uniforms follow the PSA's own: after `set.seed(seed)`, as many are
+#' skipped as the PSA has samples times parameters, plus those that drew the
+#' rows of its sets of samples, so the study's data are independent of the
+#' parameters' values, and the session's random number state is restored
+#' afterwards. With `seed = NULL` they continue the session's random numbers
+#' instead. Samples drawn in R and made a PSA by [pex_psa()] may have taken
+#' more uniforms (two per draw of [stats::rnorm()], for one): the study's
+#' data are then independent of them only with a seed other than theirs.
+#'
+#' As for the EVPPI, the estimates vary with the samples and tend to be too
+#' high, most when few samples change the best strategy or a small study of
+#' a rare event gives counts with few values: an estimate can then be far
+#' too high, fall as the study grows or exceed the EVPPI, which true values
+#' cannot. Use more samples until the EVSI rises with the size of the study
+#' and stays below the EVPPI. With 5,000 samples of `pex_example("thr")`
+#' (seed 12345) at 2,200 per QALY, a binary study of 25 people of `omrPTHR`,
+#' a risk of 2% on average, gives 1.12 per person; three PSAs of 50,000 give
+#' 0.03 to 0.21.
+#'
+#' With `se = TRUE`, each size's EVSI has a standard error, as voi's
+#' `evsi(se = TRUE)` gives for its regressions by mgcv: 1,000 draws of each
+#' strategy's regression coefficients from their approximate posterior, as for
+#' the EVPPI (see [pex_evppi()]), each giving an EVSI; the standard error is
+#' their standard deviation. A trial's fits for each value of one count share
+#' one residual variance, as one model would. It shows how precisely the samples
+#' determine the regression, not the estimates' bias: in the example above, the
+#' study of 25 people gives 1.12 with a standard error of 0.46. The draws of
+#' each size start again from the same point of the seeded random numbers, past
+#' the study's uniforms.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
+#' @param parameters Names of the parameters the study informs: one for
+#'   `"binary"` and `"normal_known"`, two for `"trial_binary"`.
+#' @param design The study: `"binary"`, `"trial_binary"` or
+#'   `"normal_known"`.
+#' @param n Numbers of people in the study (in each group for
+#'   `"trial_binary"`), whole numbers of at least 1.
+#' @param sd For `"normal_known"` only: the standard deviation of one
+#'   observation, a number above 0.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param seed Random seed of the study's data and of the draws of the
+#'   standard errors; by default the PSA's. `NULL` continues the session's
+#'   random numbers.
+#' @param se Whether to estimate the standard error of each size's EVSI:
+#'   `TRUE` or `FALSE`.
+#' @inheritParams pex_evpi
+#'
+#' @return A data frame with `n` (the distinct numbers of people, in
+#'   increasing order), `evsi` (per person times `population`) and, with
+#'   `se = TRUE`, `se` (its standard error, times `population`), with
+#'   attributes `wtp`, `evpi` and `evppi` (the EVPI and the EVPPI of
+#'   `parameters` together, at the same threshold, times `population`),
+#'   `population`, `design`, `parameters`, `sd` (`NULL` but for
+#'   `"normal_known"`) and `seed`.
+#' @references Strong M, Oakley JE, Brennan A, Breeze P. Estimating the
+#'   expected value of sample information using the probabilistic
+#'   sensitivity analysis sample: a fast, nonparametric regression-based
+#'   method. Med Decis Making. 2015;35(5):570-583.
+#'   \doi{10.1177/0272989X15575286}
+#' @seealso [pex_evppi()], [pex_plot_evsi()]; [pex_report()] and
+#'   [pex_methods()] take the result with the PSA it was estimated from.
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
+#' # A study of the utility after a successful operation, near the ICER,
+#' # where the decision is uncertain
+#' ev <- pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200)
+#' ev
+#' pex_plot_evsi(ev, currency = "GBP")
+pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "normal_known"),
+                     n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL, wtp = NULL,
+                     population = 1, seed = psa$seed, se = FALSE) {
+  .pex_assert_psa(psa)
+  design <- .pex_match_arg(design, "design", "pex_evsi")
+  .pex_check_population(population, "pex_evsi")
+  if (!isTRUE(se) && !isFALSE(se)) {
+    stop("pex_evsi(): 'se' must be TRUE or FALSE.", call. = FALSE)
+  }
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_evsi(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  if (!is.numeric(n) || length(n) == 0L || any(!is.finite(n)) || any(n < 1) ||
+      any(n != round(n))) {
+    stop("pex_evsi(): 'n' must be one or more whole numbers of at least 1.", call. = FALSE)
+  }
+  n <- sort(unique(as.numeric(n)))
+  if (design == "normal_known") {
+    if (!is.numeric(sd) || length(sd) != 1L || !is.finite(sd) || sd <= 0) {
+      stop("pex_evsi(): the design 'normal_known' needs 'sd', the standard deviation of ",
+           "one observation, a number above 0.", call. = FALSE)
+    }
+  } else if (!is.null(sd)) {
+    stop("pex_evsi(): 'sd' is only for the design 'normal_known'.", call. = FALSE)
+  }
+  .pex_check_seed(seed, "pex_evsi")
+  if (!is.character(parameters)) {
+    stop("pex_evsi(): 'parameters' must be parameter names.", call. = FALSE)
+  }
+  m <- if (design == "trial_binary") 2L else 1L
+  if (length(parameters) != m) {
+    stop("pex_evsi(): the design ", .pex_q(design), " informs ",
+         if (m == 1L) "one parameter" else "two parameters", "; 'parameters' has ",
+         length(parameters), ".", call. = FALSE)
+  }
+  unknown <- setdiff(parameters, model$parameters$name)
+  if (length(unknown) > 0L) {
+    stop("pex_evsi(): ", .pex_q(unknown[1L]), " is not a parameter of the ",
+         if (.pex_psa_from_samples(psa)) "PSA." else "model.", call. = FALSE)
+  }
+  if (anyDuplicated(parameters)) {
+    stop("pex_evsi(): the two groups of the design 'trial_binary' need different ",
+         "parameters (for one parameter, use 'binary' with twice the people).", call. = FALSE)
+  }
+  n_sim <- nrow(psa$params)
+  if (m == 2L && n_sim < .pex_group_samples(2L)) {
+    stop("pex_evsi(): the design 'trial_binary' needs a PSA of at least ",
+         .pex_group_samples(2L), " samples; this one has ", n_sim, ".", call. = FALSE)
+  }
+  x <- psa$params[, parameters, drop = FALSE]
+  for (j in seq_len(m)) {
+    if (all(x[, j] == x[1L, j])) {
+      stop("pex_evsi(): ", .pex_q(parameters[j]), " does not vary in the PSA, so a study ",
+           "of it would change nothing.", call. = FALSE)
+    }
+    if (design != "normal_known" && any(x[, j] < 0 | x[, j] > 1)) {
+      stop("pex_evsi(): the design ", .pex_q(design), " needs a probability, but ",
+           .pex_q(parameters[j]), " takes values outside 0 to 1 in the PSA.", call. = FALSE)
+    }
+  }
+  # The EVPPI of the study's parameters, which the EVSI approaches as the
+  # study grows, comes first, so that a failure stops before the study's fits.
+  # Its regressions draw no random numbers.
+  ev <- tryCatch(pex_evppi(psa, wtp, parameters = list(parameters)), error = function(e) {
+    stop("pex_evsi(): the EVPPI of the study's parameters cannot be estimated (",
+         sub("^pex_evppi\\(\\): ", "", conditionMessage(e)), ").", call. = FALSE)
+  })
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    # The PSA drew one uniform per sample and uncertain parameter, and the
+    # draws of its sets of samples; skipping as many leaves the study's
+    # uniforms independent of the parameters' values.
+    .pex_seed_past(seed, n_sim * ncol(psa$params) + .pex_samples_draws(model, n_sim))
+  }
+  u <- matrix(stats::runif(n_sim * m), n_sim, m)
+  # The draws of the standard errors start here again for each size, past the
+  # study's uniforms.
+  start <- if (se && !is.null(seed)) get(".Random.seed", envir = globalenv())
+  nmb <- wtp * psa$qaly - psa$cost
+  ic <- match(.pex_comparator(model), psa$strategies)
+  inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+  values <- vapply(n, function(size) {
+    fit <- switch(design,
+      binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb, posterior = se),
+      normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb,
+                                     posterior = se),
+      trial_binary = {
+        counts <- cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
+                        stats::qbinom(u[, 2L], size, x[, 2L]))
+        distinct <- apply(counts, 2L, \(v) length(unique(v)))
+        if (min(distinct) >= .pex_group_knots(2L)) {
+          tryCatch(.pex_tensor_fit(counts, inb, posterior = se), error = function(e) {
+            stop("pex_evsi(): the regression on the counts of two groups of ", size,
+                 " people failed (", conditionMessage(e), ").", call. = FALSE)
+          })
+        } else {
+          # The count with few values as a category: a regression on the
+          # other count for each of its values, whose posteriors are blocks of
+          # its rows.
+          level <- which.min(distinct)
+          by_level <- inb
+          blocks <- rep(list(list()), ncol(inb))
+          residual <- 0
+          for (rows in split(seq_len(n_sim), counts[, level])) {
+            # With se, each fit's posterior is for a residual variance of 1,
+            # scaled below.
+            f <- .pex_smooth_fit(counts[rows, 3L - level], inb[rows, , drop = FALSE],
+                                 posterior = se, sigma2 = if (se) rep(1, ncol(inb)))
+            by_level[rows, ] <- f
+            if (se) {
+              residual <- residual + attr(f, "residual")
+              for (j in seq_along(blocks)) {
+                blocks[[j]] <- c(blocks[[j]], lapply(attr(f, "posterior")[[j]], function(b) {
+                  b$rows <- if (is.null(b$rows)) rows else rows[b$rows]
+                  b
+                }))
+              }
+            }
+          }
+          if (se) {
+            # One residual variance for the fits of all values, as one model
+            # with a fit for each value has: a value with as many values of
+            # the other count as samples leaves no residual of its own.
+            scale <- unname(sqrt(residual["rss", ] / residual["df", ]))
+            attr(by_level, "posterior") <- lapply(seq_along(blocks), function(j) {
+              lapply(blocks[[j]], function(b) {
+                b$L <- b$L * scale[j]
+                b
+              })
+            })
+          }
+          by_level
+        }
+      })
+    # As for the EVPPI: the mean of the row maxima minus the largest column
+    # mean, never negative but for rounding.
+    g <- cbind(0, fit)
+    best <- g[cbind(seq_len(n_sim), max.col(g, ties.method = "first"))]
+    evsi <- max(sum(best) / n_sim - max(colSums(g)) / n_sim, 0)
+    if (!se) return(c(evsi, NA_real_))
+    if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
+    c(evsi, .pex_voi_se(fit, attr(fit, "posterior")))
+  }, numeric(2))
+  out <- data.frame(n = n, evsi = values[1L, ])
+  if (se) out$se <- values[2L, ]
+  attr(out, "wtp") <- wtp
+  attr(out, "evpi") <- attr(ev, "evpi")
+  attr(out, "evppi") <- ev$evppi
+  attr(out, "design") <- design
+  attr(out, "parameters") <- parameters
+  attr(out, "sd") <- sd
+  attr(out, "seed") <- seed
+  .pex_voi_population(out, "evsi", population)
+}
+
+#' Expected net benefit of sampling
+#'
+#' Weighs the value of a study against its cost for each number of people in
+#' it: the expected net benefit of sampling (ENBS) is the population EVSI,
+#' from [pex_evsi()], minus the study's cost. A study is worth running only if
+#' its ENBS is above 0, and the size with the highest ENBS is the best of
+#' those estimated.
+#'
+#' The study's cost is the setup cost plus the cost per person times the
+#' people in it: `n`, or `2 * n` for a trial of two groups of `n` people
+#' (`"trial_binary"`). The population EVSI is the EVSI per person times the
+#' number of people the decision affects, usually summed over the years it
+#' applies with discounting, as by [pex_population()].
+#'
+#' The ENBS of each size is as in the voi package's `enbs()` without
+#' smoothing: the best size is the best of those given, so a finer grid of
+#' sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
+#' whose ENBS is within 5% of the highest (voi's `pcut`) are given too: they
+#' are nearly as good, and another PSA could make one of them the best.
+#' To reproduce voi's ENBS of a trial, give half its cost per participant,
+#' which it multiplies by `n`, the size of each group, and its population,
+#' which it discounts continuously (see [pex_population()]).
+#'
+#' A cost is known unless given a 95% interval (`setup_cost_range`,
+#' `cost_per_person_range`). With known costs, an EVSI with standard errors
+#' (`pex_evsi(se = TRUE)`) gives the ENBS's. An uncertain cost is taken as
+#' normal, with a standard deviation of its interval's width over 2 x 1.96
+#' (voi divides by 4, which makes it 2% smaller), and the costs as
+#' independent of each other and of the EVSI's estimate. Only an interval's
+#' width is used, the cost being the mean, so an interval that is far from
+#' symmetric about its cost is not reproduced. The standard
+#' deviation of the ENBS of a size is then the square root of the sum of the
+#' squares of those of the setup cost, of the cost of the people in the study
+#' and of the population EVSI (its standard error, where there is one), and
+#' the probability that a study of that size is worth its cost is that of an
+#' ENBS above 0 under a normal distribution with that standard deviation, as
+#' voi's `enbs()` works them out.
+#'
+#' @param evsi A result of [pex_evsi()].
+#' @param setup_cost The cost of setting up the study, whatever its size: a
+#'   number of 0 or more.
+#' @param cost_per_person The cost of each person in the study (in both
+#'   groups of a trial): a number of 0 or more.
+#' @param population Number of people the decision affects, e.g. from
+#'   [pex_population()]. By default, the population the EVSI was estimated
+#'   for, which must then not be 1 (a value per person); a population given
+#'   with an EVSI for another population rescales it.
+#' @param setup_cost_range,cost_per_person_range Optional 95% intervals of
+#'   the costs, when they are uncertain: each the lower and upper ends, two
+#'   numbers of 0 or more that hold the cost, which stays the estimate.
+#'   `NULL` (the default) for a known cost.
+#'
+#' @return A data frame of class `pex_enbs` with one row per size, in the
+#'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
+#'   trial), `evsi` (for the population), `cost`, `enbs` and, when the EVSI
+#'   has standard errors (`pex_evsi(se = TRUE)`), `se`: the standard error of
+#'   the population EVSI (and of the ENBS, when the costs are known). With an
+#'   interval of a cost, also `cost_sd`, the standard deviation of the
+#'   study's cost; `enbs_sd`, that of the ENBS; and `p_worth`, the
+#'   probability that a study of that size is worth its cost (both `NA`
+#'   where the EVSI's standard error is). Its attributes are `best_n` (the
+#'   size with the highest ENBS, the smallest of tied sizes), `best_enbs`,
+#'   `near` (the smallest and largest sizes whose ENBS is within 5% of the
+#'   highest), `population`, `setup_cost`, `cost_per_person`, the intervals
+#'   given (`setup_cost_range`, `cost_per_person_range`), and the EVSI's
+#'   `wtp`, `evpi` and `evppi` (both for the population), `design`,
+#'   `parameters`, `sd` and `seed`.
+#' @references Ades AE, Lu G, Claxton K. Expected value of sample information
+#'   calculations in medical decision modeling. Med Decis Making.
+#'   2004;24(2):207-227. \doi{10.1177/0272989X04263162}
+#' @seealso [pex_evsi()], [pex_plot_enbs()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
+#' ev <- pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200)
+#' # 40,000 operations a year for 10 years, discounted at 3.5% a year
+#' en <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+#'                population = pex_population(40000, years = 10))
+#' en
+#' pex_plot_enbs(en, currency = "GBP")
+#' # The same costs, uncertain: the probability that each size is worth its
+#' # cost, with bands around the cost and the ENBS
+#' unsure <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+#'                    population = pex_population(40000, years = 10),
+#'                    setup_cost_range = c(60000, 140000),
+#'                    cost_per_person_range = c(300, 700))
+#' unsure
+#' pex_plot_enbs(unsure, currency = "GBP")
+pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
+                     setup_cost_range = NULL, cost_per_person_range = NULL) {
+  if (!.pex_is_evsi(evsi)) {
+    stop("pex_enbs(): 'evsi' must be the result of pex_evsi().", call. = FALSE)
+  }
+  cost_ok <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0
+  if (!cost_ok(setup_cost)) {
+    stop("pex_enbs(): 'setup_cost' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (!cost_ok(cost_per_person)) {
+    stop("pex_enbs(): 'cost_per_person' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (!is.null(setup_cost_range) && !.pex_cost_range_ok(setup_cost_range, setup_cost)) {
+    stop("pex_enbs(): 'setup_cost_range' must be NULL or two numbers of 0 or more, the lower ",
+         "and upper ends of a 95% interval that holds 'setup_cost'.", call. = FALSE)
+  }
+  if (!is.null(cost_per_person_range) &&
+      !.pex_cost_range_ok(cost_per_person_range, cost_per_person)) {
+    stop("pex_enbs(): 'cost_per_person_range' must be NULL or two numbers of 0 or more, the ",
+         "lower and upper ends of a 95% interval that holds 'cost_per_person'.", call. = FALSE)
+  }
+  if (!is.null(population) && !(is.numeric(population) && length(population) == 1L &&
+                                is.finite(population) && population > 0)) {
+    stop("pex_enbs(): 'population' must be a number above 0.", call. = FALSE)
+  }
+  own <- attr(evsi, "population")
+  if (own == 0) {
+    stop("pex_enbs(): 'evsi' was estimated for a population of 0, which keeps no values per ",
+         "person; estimate it again with population = 1.", call. = FALSE)
+  }
+  if (is.null(population)) {
+    if (own == 1) {
+      stop("pex_enbs(): 'evsi' is per person; give the 'population' the decision affects ",
+           "(see pex_population()).", call. = FALSE)
+    }
+    population <- own
+  }
+  scale <- population / own
+  design <- attr(evsi, "design")
+  people <- if (design == "trial_binary") 2 * evsi$n else evsi$n
+  value <- evsi$evsi * scale
+  cost <- setup_cost + cost_per_person * people
+  out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
+                    enbs = value - cost)
+  if (!is.null(evsi[["se"]])) out$se <- evsi[["se"]] * scale
+  if (!is.null(setup_cost_range) || !is.null(cost_per_person_range)) {
+    # A cost's 95% interval is taken as a normal distribution's (D109), whose
+    # standard deviation is the width over 2 x 1.96. The ENBS's standard
+    # deviation adds the population EVSI's standard error, where there is
+    # one, and the probability that a study is worth its cost is that of an
+    # ENBS above 0: as voi's enbs() works them out, by the same operations.
+    sd_of <- \(range) if (is.null(range)) 0 else diff(range) / (2 * stats::qnorm(0.975))
+    out$cost_sd <- sqrt(sd_of(setup_cost_range)^2 + people^2 * sd_of(cost_per_person_range)^2)
+    se <- if (is.null(out[["se"]])) 0 else out$se
+    out$enbs_sd <- sqrt(se^2 + out$cost_sd^2)
+    out$p_worth <- stats::pnorm(0, out$enbs, out$enbs_sd, lower.tail = FALSE)
+  }
+  best <- .pex_enbs_best(out$n, out$enbs)
+  structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
+            best_enbs = best$enbs, near = best$near, population = population,
+            setup_cost = setup_cost, cost_per_person = cost_per_person,
+            setup_cost_range = if (!is.null(setup_cost_range)) as.numeric(setup_cost_range),
+            cost_per_person_range = if (!is.null(cost_per_person_range)) {
+              as.numeric(cost_per_person_range)
+            },
+            wtp = attr(evsi, "wtp"), evpi = attr(evsi, "evpi") * scale,
+            evppi = attr(evsi, "evppi") * scale, design = design,
+            parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"),
+            seed = attr(evsi, "seed"))
+}
+
+# The size with the highest ENBS (the smallest of tied sizes), that ENBS, and
+# the smallest and largest sizes whose ENBS is within 5% of it, voi's 'pcut';
+# a size at that bound counts, so the best size is always in the range.
+.pex_enbs_best <- function(n, enbs) {
+  best <- max(enbs)
+  list(n = min(n[enbs == best]), enbs = best,
+       near = range(n[enbs >= best - abs(0.05 * best)]))
+}
+
+# Whether `range` is the 95% interval of a cost (D109): two finite numbers of
+# 0 or more, in order, that hold `cost`.
+.pex_cost_range_ok <- function(range, cost) {
+  is.numeric(range) && length(range) == 2L && all(is.finite(range)) && range[1L] >= 0 &&
+    range[1L] <= cost && cost <= range[2L]
+}
+
+# Whether `x` is a whole result of pex_enbs(): its columns with finite values
+# (standard errors of 0 or more, or NA), sizes of at least 1 (for the plot's
+# log axis) and valid attributes for its print and plot. The columns of
+# uncertain costs (D109) come together, with at least one cost's interval,
+# and an interval only with them. Changed values print as a data frame.
+.pex_is_enbs <- function(x) {
+  columns <- c("n", "evsi", "cost", "enbs")
+  one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
+  design <- attr(x, "design")
+  parameters <- attr(x, "parameters")
+  if (!inherits(x, "pex_enbs") || !is.data.frame(x) || nrow(x) == 0L ||
+      !all(columns %in% names(x)) ||
+      !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
+      !all(x$n >= 1) || !isTRUE(design %in% c("binary", "trial_binary", "normal_known")) ||
+      !.pex_se_ok(x[["se"]])) {
+    return(FALSE)
+  }
+  k <- if (design == "trial_binary") 2L else 1L
+  if (!(is.character(parameters) && length(parameters) == k &&
+        one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
+        one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
+        one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
+        (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0)))) {
+    return(FALSE)
+  }
+  costs <- c("setup_cost", "cost_per_person")
+  given <- vapply(costs, \(a) !is.null(attr(x, paste0(a, "_range"))), logical(1))
+  for (a in costs[given]) {
+    if (!.pex_cost_range_ok(attr(x, paste0(a, "_range")), attr(x, a))) return(FALSE)
+  }
+  spread <- c("cost_sd", "enbs_sd", "p_worth") %in% names(x)
+  if (!any(spread)) return(!any(given))
+  p <- x[["p_worth"]]
+  all(spread) && any(given) && is.numeric(x$cost_sd) && all(is.finite(x$cost_sd)) &&
+    all(x$cost_sd >= 0) && is.numeric(x$enbs_sd) && .pex_se_ok(x$enbs_sd) &&
+    is.numeric(p) && all(is.na(p) | (p >= 0 & p <= 1))
+}
+
+#' @export
+print.pex_enbs <- function(x, ...) {
+  # The best size is worked out from the rows shown, which a change to the
+  # values after pex_enbs() would leave out of step with the attributes.
+  if (!.pex_is_enbs(x)) return(NextMethod())
+  cat("Expected net benefit of sampling (ENBS) at ", .pex_num_label(attr(x, "wtp"), 6),
+      " per QALY\nStudy: ", .pex_evsi_study(x), "\nPopulation ",
+      .pex_report_num(attr(x, "population")), "; the study costs ",
+      .pex_enbs_cost(x, "setup_cost", .pex_report_num), " to set up and ",
+      .pex_enbs_cost(x, "cost_per_person", .pex_report_num), " per person",
+      if (identical(attr(x, "design"), "trial_binary")) " (two groups of each size)", "\n\n",
+      sep = "")
+  print(.pex_enbs_table(x), row.names = FALSE, right = TRUE)
+  cat("\n", paste(.pex_enbs_best_text(x, \(v) .pex_fmt(v, 0)), collapse = "\n"), "\n", sep = "")
+  invisible(x)
+}
+
+# Rows or columns of a result of pex_enbs() are plain data: its best size and
+# the sizes near it may not be among them.
+#' @export
+`[.pex_enbs` <- function(x, ...) {
+  out <- NextMethod()
+  if (!is.data.frame(out)) return(out)
+  for (a in setdiff(names(attributes(out)), c("names", "row.names", "class"))) {
+    attr(out, a) <- NULL
+  }
+  class(out) <- "data.frame"
+  out
+}
+
+#' Convergence of a probabilistic sensitivity analysis
+#'
+#' Shows whether a PSA has enough samples. PSA results are averages over
+#' random samples, so they carry Monte Carlo error, which shrinks as more
+#' samples are drawn. For each strategy other than the comparator, this
+#' gives the mean incremental net monetary benefit (INMB) of the first 1, 2,
+#' ..., n samples with its 95% Monte Carlo interval: the mean plus or minus
+#' 1.96 times the standard deviation of those samples divided by the square
+#' root of their number. When the mean no longer drifts and the interval is
+#' narrow compared with it (or clearly on one side of 0), more samples would
+#' not change the conclusion. The interval describes the precision of the
+#' mean only, not the uncertainty in the parameters, which the
+#' cost-effectiveness plane and the acceptability curves show.
+#'
+#' The INMB is used rather than the ICER: it is an average, so its Monte
+#' Carlo error is known, whereas an ICER jumps when the mean incremental
+#' QALYs come near 0.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param comparator Strategy the others are compared with; defaults to the
+#'   model's comparator.
+#'
+#' @return A data frame with one row per number of samples `n` and strategy
+#'   other than the comparator: `strategy`, `inmb` (the mean INMB of the
+#'   first `n` samples), `lower` and `upper` (its 95% Monte Carlo interval,
+#'   `NA` for one sample), with attributes `wtp`, `comparator` and
+#'   `strategies` (all strategies, in order). With one strategy it has no
+#'   rows.
+#' @seealso [pex_plot_convergence()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' conv <- pex_convergence(psa)
+#' conv[c(100, 500, 1000), ]
+#' pex_plot_convergence(conv, currency = "GBP")
+pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
+  .pex_assert_psa(psa)
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_convergence(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, psa$strategies, "pex_convergence", "comparator")
+  ic <- match(comparator, psa$strategies)
+  n <- seq_len(nrow(psa$cost))
+  z <- stats::qnorm(0.975)
+  nmb <- wtp * psa$qaly - psa$cost
+  parts <- lapply(setdiff(seq_along(psa$strategies), ic), function(k) {
+    x <- nmb[, k] - nmb[, ic]
+    # Sums of the INMB minus its overall mean keep the sums of squares
+    # accurate when the mean is large compared with the spread.
+    center <- mean(x)
+    s1 <- cumsum(x - center)
+    s2 <- cumsum((x - center)^2)
+    se <- sqrt(pmax(s2 - s1^2 / n, 0) / (n - 1) / n)
+    se[1L] <- NA
+    inmb <- center + s1 / n
+    data.frame(n = n, strategy = psa$strategies[k], inmb = inmb,
+               lower = inmb - z * se, upper = inmb + z * se)
+  })
+  out <- if (length(parts) > 0L) do.call(rbind, parts) else
+    data.frame(n = integer(0), strategy = character(0), inmb = numeric(0),
+               lower = numeric(0), upper = numeric(0))
+  attr(out, "wtp") <- wtp
+  attr(out, "comparator") <- comparator
+  attr(out, "strategies") <- psa$strategies
+  out
+}
+
+# The "cr" basis of mgcv (Wood 2017, section 5.3.1) for x, with K knots at
+# evenly spaced distinct values of x (x has at least K): the n x K basis X
+# and the K x K penalty S, the integral of the squared second derivative.
+# Knots more than a million times closer together than others (a parameter
+# spread over many orders of magnitude) leave too few accurate digits: the
+# basis is then built on the ranks of x, whose knots are evenly spread.
+.pex_cr_basis <- function(x, K) {
+  ux <- sort(unique(x))
+  knot_at <- unique(round(seq(1, length(ux), length.out = K)))
+  v <- x
+  knots <- ux[knot_at]
+  if (max(diff(knots)) > 1e6 * min(diff(knots))) {
+    v <- rank(x)
+    knots <- sort(unique(v))[knot_at]
+  }
+  # The spline is built on v scaled to [0, 1]; each knot is a value of v, so
+  # its row of the basis is a row of the identity and the basis has full rank.
+  vs <- (v - knots[1L]) / (knots[K] - knots[1L])
+  ks <- (knots - knots[1L]) / (knots[K] - knots[1L])
+  h <- diff(ks)
+  # A natural cubic spline is set by its values beta at the knots: its second
+  # derivatives there are F2 beta, and the integral of its squared second
+  # derivative is beta' S beta. Between knots j and j + 1, with weights a and
+  # b = 1 - a, it is a beta_j + b beta_j+1 plus the second-derivative terms.
+  D <- matrix(0, K - 2L, K)
+  B <- matrix(0, K - 2L, K - 2L)
+  for (i in seq_len(K - 2L)) {
+    D[i, i:(i + 2L)] <- c(1 / h[i], -1 / h[i] - 1 / h[i + 1L], 1 / h[i + 1L])
+    B[i, i] <- (h[i] + h[i + 1L]) / 3
+    if (i > 1L) B[i, i - 1L] <- B[i - 1L, i] <- h[i] / 6
+  }
+  BD <- solve(B, D)
+  F2 <- rbind(0, BD, 0)
+  j <- findInterval(vs, ks, rightmost.closed = TRUE, all.inside = TRUE)
+  a <- (ks[j + 1L] - vs) / h[j]
+  b <- 1 - a
+  id <- diag(K)
+  X <- a * id[j, ] + b * id[j + 1L, ] + (a^3 - a) * h[j]^2 / 6 * F2[j, ] +
+    (b^3 - b) * h[j]^2 / 6 * F2[j + 1L, ]
+  list(X = X, S = crossprod(D, BD))
+}
+
+# Expected value of each column of the matrix y given x: a penalized cubic
+# regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
+# 10 knots at evenly spaced distinct values of x and one basis for all
+# columns, or the straight line, whichever has the lower generalized
+# cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
+# of freedom so the fit does not follow noise, and it also chooses each
+# column's penalty, from none to large. With fewer than four distinct values
+# of x, the mean of y at each value.
+#
+# With `posterior = TRUE`, the fit has the attribute "posterior": for each
+# column of y, a list of blocks list(rows, X, L), rows NULL for all rows, such
+# that X L z, z standard normal, is a draw from the posterior of the fitted
+# values less the fit (.pex_voi_se()): L L' is the covariance of the
+# coefficients, mgcv's vcov() for the fit's penalty, with the residual
+# variance RSS / (n - effective degrees of freedom), or `sigma2` (one per
+# column) if given. The attribute "residual" then has each column's RSS and
+# residual degrees of freedom (rows "rss" and "df"), for a variance pooled
+# over several fits.
+.pex_smooth_fit <- function(x, y, posterior = FALSE, sigma2 = NULL) {
+  gamma <- 1.4
+  n <- nrow(y)
+  ux <- sort(unique(x))
+  if (length(ux) < 4L) {
+    fit <- y
+    for (d in seq_len(ncol(y))) fit[, d] <- stats::ave(y[, d], x)
+    if (posterior) {
+      # The means are independent, each with the residual variance over its
+      # number of samples; with as many values as samples, the variance is
+      # unknown (NaN).
+      group <- match(x, ux)
+      indicators <- outer(group, seq_along(ux), "==") * 1
+      size <- tabulate(group, length(ux))
+      residual <- rbind(rss = colSums((y - fit)^2), df = n - length(ux))
+      s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+      attr(fit, "posterior") <- lapply(s2, function(v) {
+        list(list(rows = NULL, X = indicators, L = diag(sqrt(v / size), length(ux))))
+      })
+      attr(fit, "residual") <- residual
+    }
+    return(fit)
+  }
+  K <- min(10L, length(ux))
+  basis <- .pex_cr_basis(x, K)
+  X <- basis$X
+  S <- basis$S
+  # With X'X = R'R (X'X is at least the identity, so R is accurate) and
+  # R'^-1 S R^-1 = U diag(ev) U', the coefficients for penalty lambda are
+  # R^-1 U diag(1 / (1 + lambda ev)) z, with z = U'R'^-1 X'y. The two smallest
+  # eigenvalues are 0 (the straight lines, which the penalty leaves alone);
+  # rounding can make others 0 too, which then stay unpenalized.
+  Ri <- backsolve(chol(crossprod(X)), diag(K))
+  eg <- eigen(crossprod(Ri, S %*% Ri), symmetric = TRUE)
+  ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
+  RiU <- Ri %*% eg$vectors
+  z <- crossprod(RiU, crossprod(X, y))
+  rss_unpenalized <- colSums((y - X %*% (RiU %*% z))^2)
+  lambda <- c(0, 10^seq(log10(1e-3 / max(ev)), log10(1e3 / min(ev[ev > 0])), by = 0.001))
+  shrink <- 1 / (1 + outer(lambda, ev))
+  edf <- rowSums(shrink)
+  rss <- (1 - shrink)^2 %*% z^2 + rep(rss_unpenalized, each = length(lambda))
+  gcv <- n * rss / (n - gamma * edf)^2
+  gcv[n - gamma * edf <= 0, ] <- Inf
+  best <- apply(gcv, 2L, which.min)
+  fit <- X %*% (RiU %*% (t(shrink[best, , drop = FALSE]) * z))
+  # The straight line is the spline's limit for a large penalty; fitting it
+  # directly makes it exact, also when the spline is built on the ranks.
+  xc <- x - mean(x)
+  line <- rep(colMeans(y), each = n) + outer(xc, drop(crossprod(xc, y)) / sum(xc^2))
+  rss_line <- colSums((y - line)^2)
+  use_line <- n * rss_line / (n - gamma * 2)^2 <= gcv[cbind(best, seq_along(best))]
+  fit[, use_line] <- line[, use_line]
+  if (posterior) {
+    # The line's intercept (the mean) and slope are independent. The spline's
+    # coefficients for penalty lambda have covariance sigma^2 (X'X + lambda
+    # S)^-1 = sigma^2 R^-1 U diag(1 / (1 + lambda ev)) U' R'^-1.
+    line_x <- cbind(1, xc)
+    residual <- rbind(rss = ifelse(use_line, rss_line, rss[cbind(best, seq_along(best))]),
+                      df = ifelse(use_line, n - 2, n - edf[best]))
+    s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+    attr(fit, "posterior") <- lapply(seq_len(ncol(y)), function(d) {
+      if (use_line[d]) {
+        list(list(rows = NULL, X = line_x, L = diag(sqrt(s2[d] / c(n, sum(xc^2))))))
+      } else {
+        list(list(rows = NULL, X = X, L = RiU * rep(sqrt(s2[d] * shrink[best[d], ]), each = K)))
+      }
+    })
+    attr(fit, "residual") <- residual
+  }
+  fit
+}
+
+# Knots per parameter of the regression of a group, as in the voi package:
+# mgcv's five for two or three parameters, four for four.
+.pex_group_knots <- function(d) ifelse(d >= 4, 4L, 5L)
+
+# PSA samples a group of d parameters needs: twice the number of
+# coefficients of its regression (50, 250 and 512), and 512 for a Gaussian
+# process of five or more, as a larger group never needs fewer.
+.pex_group_samples <- function(d) {
+  d <- pmin(d, 4)
+  2 * .pex_group_knots(d)^d
+}
+
+# Expected value of each column of the matrix y given the two to four
+# columns of xs (a group of parameters): the tensor product of the
+# parameters' cubic regression splines, mgcv's te(..., bs = "cr"), with one
+# penalty per parameter. The product is constrained to have mean 0, so it is
+# orthogonal to the intercept, which is the mean of y. The penalties are
+# chosen for each column of y by GCV with the factor 1.4 of .pex_smooth_fit(),
+# between 1e-5 and 1e7 times the mean diagonal of X'X. At the upper end the
+# fit is the penalties' limit, the products of straight lines in each
+# parameter, to a negligible difference; past it, rounding in the penalties
+# (about 1e-16 of their size) would start to penalize those products too.
+# Smaller penalties would make M too close to singular to factorize where the
+# samples barely determine some coefficients, as in the corners of the
+# parameters' range. With `posterior = TRUE`, the attribute "posterior" is as
+# in .pex_smooth_fit(), with two blocks per column: the intercept and the
+# product, whose coefficients are independent as the product is centered.
+.pex_tensor_fit <- function(xs, y, posterior = FALSE) {
+  gamma <- 1.4
+  n <- nrow(y)
+  d <- ncol(xs)
+  k <- .pex_group_knots(d)
+  X <- matrix(1, n, 1L)
+  S <- list()
+  for (j in seq_len(d)) {
+    m <- .pex_cr_basis(xs[, j], k)
+    # Each parameter's penalty is scaled to a largest eigenvalue of 1, as in
+    # mgcv. Row by row, X becomes the Kronecker product of X and the new basis,
+    # so the index of an earlier parameter changes slowest, as does the first
+    # factor's in kronecker().
+    Sj <- m$S / max(eigen(m$S, symmetric = TRUE, only.values = TRUE)$values)
+    p <- ncol(X)
+    X <- X[, rep(seq_len(p), each = k), drop = FALSE] * m$X[, rep(seq_len(k), p), drop = FALSE]
+    S <- c(lapply(S, \(s) s %x% diag(k)), list(diag(p) %x% Sj))
+  }
+  # The columns of X Z sum to 0: Z spans the directions orthogonal to the
+  # column sums of X.
+  Z <- qr.Q(qr(colSums(X)), complete = TRUE)[, -1L, drop = FALSE]
+  X <- X %*% Z
+  S <- lapply(S, \(s) crossprod(Z, s %*% Z))
+  mu <- colMeans(y)
+  yc <- y - rep(mu, each = n)
+  G <- crossprod(X)
+  Xy <- crossprod(X, yc)
+  scale <- mean(diag(G))
+  lower <- log(1e-5 * scale)
+  upper <- log(1e7 * scale)
+  penalized <- function(rho) {
+    M <- G
+    for (j in seq_len(d)) M <- M + exp(rho[j]) * S[[j]]
+    M
+  }
+  # Larger penalties only add to M, so if M is positive definite at the lower
+  # bound, it is at every penalty searched.
+  if (inherits(try(chol(penalized(rep(lower, d))), silent = TRUE), "try-error")) {
+    stop("its parameters are too closely related in the PSA samples", call. = FALSE)
+  }
+  coefficients <- function(R, col) {
+    backsolve(R, forwardsolve(R, Xy[, col], upper.tri = TRUE, transpose = TRUE))
+  }
+  score <- function(rho, col) {
+    R <- chol(penalized(rho))
+    edf <- 1 + sum(chol2inv(R) * G)
+    rss <- sum((yc[, col] - X %*% coefficients(R, col))^2)
+    n * rss / (n - gamma * edf)^2
+  }
+  # The search, on the logs of the penalties: the best common penalty on a
+  # grid, then L-BFGS-B. The GCV score often has several local minima, so each
+  # penalty alone is then tried over the grid, and L-BFGS-B starts again from
+  # any better point, until no penalty alone improves the score.
+  grid <- seq(lower, upper, length.out = 13L)
+  fit <- matrix(mu, n, ncol(y), byrow = TRUE)
+  blocks <- vector("list", ncol(y))
+  ones <- matrix(1, n, 1L)
+  for (col in seq_len(ncol(y))) {
+    f <- function(rho) score(rho, col)
+    common <- vapply(grid, \(r) f(rep(r, d)), numeric(1))
+    rho <- rep(grid[which.min(common)], d)
+    repeat {
+      opt <- stats::optim(rho, f, method = "L-BFGS-B", lower = lower, upper = upper)
+      rho <- opt$par
+      best <- opt$value
+      moved <- FALSE
+      for (j in seq_len(d)) {
+        trial <- vapply(grid, \(r) f(replace(rho, j, r)), numeric(1))
+        if (min(trial) < best * (1 - 1e-9)) {
+          rho[j] <- grid[which.min(trial)]
+          best <- min(trial)
+          moved <- TRUE
+        }
+      }
+      if (!moved) break
+    }
+    R <- chol(penalized(rho))
+    product <- X %*% coefficients(R, col)
+    fit[, col] <- fit[, col] + product
+    if (posterior) {
+      # The residual variance over n less the effective degrees of freedom,
+      # those of the intercept and of the product; the product's coefficients
+      # have covariance sigma^2 M^-1 = sigma^2 R^-1 R'^-1.
+      s2 <- sum((yc[, col] - product)^2) / (n - 1 - sum(chol2inv(R) * G))
+      blocks[[col]] <- list(list(rows = NULL, X = ones, L = matrix(sqrt(s2 / n))),
+                            list(rows = NULL, X = X,
+                                 L = sqrt(s2) * backsolve(R, diag(ncol(X)))))
+    }
+  }
+  if (posterior) attr(fit, "posterior") <- blocks
+  fit
+}
+
+# Standard error of a value of information (EVPPI or EVSI) estimated from
+# `fit`, the fitted incremental net benefits of each strategy but the
+# comparator, as voi's se = TRUE: the standard deviation of the values of
+# `draws` draws of the fitted values from their posterior, the blocks of
+# .pex_smooth_fit() and .pex_tensor_fit() for each column. Each value is the
+# mean of the largest fitted value (the comparator's being 0) minus the
+# largest mean, which only rounding could take below 0; as in voi, it is not
+# floored at 0. NA when a residual variance is unknown.
+.pex_voi_se <- function(fit, posterior, draws = 1000L) {
+  blocks <- unlist(posterior, recursive = FALSE)
+  if (!all(vapply(blocks, \(b) all(is.finite(b$L)), logical(1)))) return(NA_real_)
+  n <- nrow(fit)
+  k <- ncol(fit)
+  # The normals of every column and block first, in order, so that they do
+  # not depend on the chunks: L z for each, ncol(L) x draws.
+  lz <- lapply(posterior, function(column) {
+    lapply(column, \(b) b$L %*% matrix(stats::rnorm(ncol(b$L) * draws), ncol(b$L)))
+  })
+  # A million fitted values at a time, of which a few matrices are kept at
+  # once: about 40 MB.
+  chunk <- max(1L, min(draws, floor(1e6 / n)))
+  values <- numeric(draws)
+  for (first in seq(1L, draws, by = chunk)) {
+    idx <- first:min(draws, first + chunk - 1L)
+    best <- matrix(0, n, length(idx))
+    means <- matrix(0, k + 1L, length(idx))
+    for (j in seq_len(k)) {
+      g <- matrix(fit[, j], n, length(idx))
+      for (b in seq_along(posterior[[j]])) {
+        rows <- posterior[[j]][[b]]$rows
+        add <- posterior[[j]][[b]]$X %*% lz[[j]][[b]][, idx, drop = FALSE]
+        if (is.null(rows)) g <- g + add else g[rows, ] <- g[rows, ] + add
+      }
+      best <- pmax(best, g)
+      means[j + 1L, ] <- colMeans(g)
+    }
+    values[idx] <- colMeans(best) - apply(means, 2L, max)
+  }
+  stats::sd(values)
+}
+
+# Expected value of each column of the matrix y given the five or more
+# columns of xs (a group of parameters), by Gaussian process regression
+# (Strong, Oakley and Brennan 2014) as in voi's gp(): on the first max_n
+# samples, each parameter rescaled to 0 to 1 over them, with the
+# hyperparameters of each column of y from its first min(30 x parameters,
+# 250) samples.
+.pex_gp_fit <- function(xs, y, max_n = 5000L) {
+  n <- min(nrow(xs), max_n)
+  x <- xs[seq_len(n), , drop = FALSE]
+  # A parameter constant over these samples changes nothing (as a fixed one)
+  # and has no range to rescale by.
+  x <- x[, apply(x, 2L, \(v) any(v != v[1L])), drop = FALSE]
+  if (ncol(x) == 0L) {
+    stop("its parameters take a single value over the first ", n, " samples",
+         call. = FALSE)
+  }
+  # From 111 parameters voi's prior, a product of densities, is 0 even at
+  # the starting point.
+  if (ncol(x) > 100L) {
+    stop("a Gaussian process is fitted for up to 100 parameters; this group has ",
+         ncol(x), call. = FALSE)
+  }
+  lo <- apply(x, 2L, min)
+  x <- sweep(sweep(x, 2L, lo), 2L, apply(x, 2L, max) - lo, "/")
+  y <- y[seq_len(n), , drop = FALSE]
+  d <- ncol(x)
+  first <- seq_len(min(30L * d, 250L, n))
+  for (j in seq_len(ncol(y))) {
+    hyper <- .pex_gp_hyper(x[first, , drop = FALSE], y[first, j])
+    y[, j] <- .pex_gp_fitted(x, y[, j], hyper[seq_len(d)], hyper[d + 1L])
+  }
+  y
+}
+
+# Correlation lengths and nugget of a Gaussian process of the vector y on
+# the rows of x, at their posterior mode, as voi's estimate.hyperparameters():
+# Nelder-Mead from log values of 0, started again from its last solution
+# until they move less than 0.05 in total, which voi repeats without a limit.
+.pex_gp_hyper <- function(x, y) {
+  d <- ncol(x)
+  sq <- lapply(seq_len(d), \(k) outer(x[, k], x[, k], "-")^2)
+  H <- cbind(1, x)
+  theta <- numeric(d + 1L)
+  for (run in 1:50) {
+    new <- stats::optim(theta, .pex_gp_log_post, sq = sq, y = y, H = H,
+                        method = "Nelder-Mead",
+                        control = list(fnscale = -1, maxit = 10000L))$par
+    settled <- sum(abs(new - theta)) < 0.05
+    theta <- new
+    if (settled) return(exp(theta))
+  }
+  stop("the hyperparameters of its Gaussian process did not settle in 50 runs of ",
+       "the optimizer", call. = FALSE)
+}
+
+# Log posterior density of theta, the logs of the correlation lengths delta
+# and of the nugget nu, given the vector y at the rows of H = (1, x), whose
+# squared differences are the list sq, one matrix per parameter: voi's
+# post.density(). The correlation of two rows is exp(-sum_k ((x_k - x'_k) /
+# delta_k)^2); beta (flat prior) and sigma^2 (inverse gamma(0.001, 0.001))
+# are integrated out, with a ridge of 1e-7 on H' S^-1 H; log delta_k ~
+# N(0, 10^5) and nu ~ inverse gamma(0.001, 1). The prior is the product of
+# the densities, as in voi, so it underflows to 0 for a small nugget (below
+# 1/712 for five parameters, 1/410 for 50): the mode never has such a
+# nugget, which keeps S well conditioned. A correlation matrix that cannot
+# be factored gives -Inf too.
+.pex_gp_log_post <- function(theta, sq, y, H) {
+  d <- length(sq)
+  delta <- exp(theta[seq_len(d)])
+  nu <- exp(theta[d + 1L])
+  D <- sq[[1L]] / delta[1L]^2
+  for (k in seq_len(d)[-1L]) D <- D + sq[[k]] / delta[k]^2
+  S <- exp(-D)
+  diag(S) <- diag(S) + nu
+  R <- tryCatch(chol(S), error = \(e) NULL)
+  if (is.null(R)) return(-Inf)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  M <- crossprod(h) + 1e-7 * diag(ncol(H))
+  hz <- crossprod(h, z)
+  rss <- sum(z^2) - sum(hz * solve(M, hz))
+  prior <- prod(stats::dnorm(theta[seq_len(d)], 0, sqrt(1e5))) *
+    (1 / gamma(0.001) * nu^-1.001 * exp(-1 / nu))
+  -sum(log(diag(R))) - sum(log(diag(chol(M)))) -
+    (nrow(H) - ncol(H) + 0.002) / 2 * log(rss / 2 + 0.001) + log(prior)
+}
+
+# Fitted values of the vector y given the rows of x, for correlation lengths
+# delta and nugget nu: the posterior mean H beta + A S^-1 (y - H beta), with
+# A the correlations, S = A + nu I, H = (1, x) and beta = (H' S^-1 H +
+# 1e-7 I)^-1 H' S^-1 y, written y - nu S^-1 (y - H beta) as A = S - nu I. S
+# is built a column at a time and solved with its Cholesky factor, so at
+# most two n x n matrices are held at once (400 MB for 5,000 samples).
+.pex_gp_fitted <- function(x, y, delta, nu) {
+  n <- nrow(x)
+  xt <- t(x)
+  S <- matrix(0, n, n)
+  for (j in seq_len(n)) {
+    s <- exp(-colSums(((xt - xt[, j]) / delta)^2))
+    s[j] <- s[j] + nu
+    S[, j] <- s
+  }
+  R <- chol(S)
+  rm(S)
+  H <- cbind(1, x)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  beta <- solve(crossprod(h) + 1e-7 * diag(ncol(H)), crossprod(h, z))
+  r <- y - H %*% beta
+  c(y - nu * backsolve(R, backsolve(R, r, transpose = TRUE)))
+}
+
+# DSA -------------------------------------------------------------------------------
+
+#' Run a deterministic (one-way) sensitivity analysis
+#'
+#' Sets each parameter that has both `dsa_low` and `dsa_high` to each bound in
+#' turn, keeping the others at their base value, and runs the model. All runs
+#' are evaluated together.
+#'
+#' @param model A `pex_model`.
+#'
+#' @return An object of class `pex_dsa`: a list with the `model`, the `base`
+#'   results (`strategy`, `cost`, `qaly`, `ly`) and `runs`, a data frame with
+#'   `parameter`, `description`, `bound` (`"low"` or `"high"`), `value`,
+#'   `strategy`, `cost`, `qaly` and `ly`. Use [pex_tornado()].
+#' @seealso [pex_dsa_fill_ranges()]
+#' @export
+#'
+#' @examples
+#' dsa <- pex_run_dsa(pex_example("sick_sicker"))
+#' head(pex_tornado(dsa, intervention = "B"))
+pex_run_dsa <- function(model) {
+  model <- .pex_read_model(model, "pex_run_dsa")
+  chk <- .pex_check_and_run(model)
+  .pex_stop_on_errors(chk$checks)
+  p <- model$parameters
+  var <- which(is.finite(p$dsa_low) & is.finite(p$dsa_high))
+  if (length(var) == 0L) {
+    stop("No parameter has both a DSA low and high value. Add them to the ",
+         "parameters table or use pex_dsa_fill_ranges().", call. = FALSE)
+  }
+  base <- .pex_base_values(model)
+  nr <- 2L * length(var)
+  pm <- matrix(base, nr, length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
+  bound <- rep(c("low", "high"), length(var))
+  par_idx <- rep(var, each = 2L)
+  value <- ifelse(bound == "low", p$dsa_low[par_idx], p$dsa_high[par_idx])
+  pm[cbind(seq_len(nr), par_idx)] <- value
+  labels <- paste0("DSA run with ", p$name[par_idx], " = ", format(value, digits = 6),
+                   " (", bound, ")")
+  out <- .pex_engine(.pex_prepare(model), pm, run_labels = labels)
+  K <- length(model$strategies$name)
+  runs <- data.frame(parameter = rep(p$name[par_idx], each = K),
+                     description = rep(p$description[par_idx], each = K),
+                     bound = rep(bound, each = K), value = rep(value, each = K),
+                     strategy = rep(model$strategies$name, nr),
+                     cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
+                     ly = as.vector(t(out$ly)), stringsAsFactors = FALSE)
+  b <- chk$out
+  base_df <- data.frame(strategy = model$strategies$name, cost = unname(b$cost[1L, ]),
+                        qaly = unname(b$qaly[1L, ]), ly = unname(b$ly[1L, ]),
+                        stringsAsFactors = FALSE)
+  structure(list(model = model, base = base_df, runs = runs), class = "pex_dsa")
+}
+
+#' Tornado diagram data from a DSA
+#'
+#' Summarizes a [pex_run_dsa()] result for one intervention against a
+#' comparator, sorted by how much each parameter moves the outcome.
+#'
+#' @param dsa A `pex_dsa` object.
+#' @param intervention Strategy of interest.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param outcome `"inmb"` (incremental net monetary benefit, the default),
+#'   `"icer"`, `"inc_cost"` or `"inc_qaly"`. ICERs are `NA` when the
+#'   incremental QALYs are 0, and an ICER tornado can mislead when the
+#'   incremental QALYs change sign.
+#' @param wtp Threshold for the INMB; defaults to the model setting.
+#'
+#' @return A data frame with `parameter`, `description`, `low_value`,
+#'   `high_value`, `low_result`, `high_result`, `base_result` and `range`,
+#'   sorted by decreasing `range`.
+#' @export
+#'
+#' @examples
+#' dsa <- pex_run_dsa(pex_example("sick_sicker"))
+#' pex_tornado(dsa, intervention = "B", outcome = "inmb", wtp = 100000)
+pex_tornado <- function(dsa, intervention, comparator = NULL,
+                        outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
+                        wtp = NULL) {
+  if (!inherits(dsa, "pex_dsa")) {
+    stop("'dsa' must be a pex_dsa object from pex_run_dsa().", call. = FALSE)
+  }
+  outcome <- match.arg(outcome)
+  model <- dsa$model
+  comparator <- .pex_comparator(model, comparator)
+  wtp <- wtp %||% model$settings$wtp
+  strategies <- model$strategies$name
+  .pex_assert_strategy(intervention, strategies, "pex_tornado", "intervention")
+  .pex_assert_strategy(comparator, strategies, "pex_tornado", "comparator")
+  if (identical(intervention, comparator)) {
+    stop("pex_tornado(): the intervention must differ from the comparator ('",
+         comparator, "').", call. = FALSE)
+  }
+  metric <- function(ci, qi, cc, qc) {
+    dc <- ci - cc
+    dq <- qi - qc
+    switch(outcome,
+           inmb = wtp * dq - dc,
+           icer = ifelse(dq == 0, NA_real_, dc / dq),
+           inc_cost = dc,
+           inc_qaly = dq)
+  }
+  b <- dsa$base
+  base_result <- metric(b$cost[b$strategy == intervention], b$qaly[b$strategy == intervention],
+                        b$cost[b$strategy == comparator], b$qaly[b$strategy == comparator])
+  r <- dsa$runs
+  ri <- r[r$strategy == intervention, ]
+  rc <- r[r$strategy == comparator, ]
+  res <- metric(ri$cost, ri$qaly, rc$cost, rc$qaly)
+  params <- unique(ri$parameter)
+  low <- ri$bound == "low"
+  out <- data.frame(parameter = params,
+                    description = ri$description[low][match(params, ri$parameter[low])],
+                    low_value = ri$value[low][match(params, ri$parameter[low])],
+                    high_value = ri$value[!low][match(params, ri$parameter[!low])],
+                    low_result = res[low][match(params, ri$parameter[low])],
+                    high_result = res[!low][match(params, ri$parameter[!low])],
+                    base_result = base_result, stringsAsFactors = FALSE)
+  out$range <- abs(out$high_result - out$low_result)
+  out <- out[order(-out$range, na.last = TRUE), , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "outcome") <- outcome
+  attr(out, "intervention") <- intervention
+  attr(out, "comparator") <- comparator
+  out
+}
+
+#' Fill missing DSA ranges from the PSA distributions
+#'
+#' Sets `dsa_low` and `dsa_high` to the lower and upper quantiles of each
+#' parameter's distribution (by default the 2.5% and 97.5% quantiles), or
+#' of its samples for a parameter drawn from a set of samples (R's default
+#' quantiles, [stats::quantile()] type 7). Parameters with a `"fixed"`
+#' distribution are left unchanged.
+#'
+#' @param model A `pex_model`.
+#' @param level Width of the interval, between 0 and 1.
+#' @param overwrite If `TRUE`, replaces existing values; by default only
+#'   missing values are filled.
+#'
+#' @return The model with updated `dsa_low` and `dsa_high`.
+#' @export
+#'
+#' @examples
+#' m <- pex_dsa_fill_ranges(pex_example("hiv"))
+#' m$parameters[, c("name", "value", "dsa_low", "dsa_high")]
+pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
+  model <- .pex_read_model(model, "pex_dsa_fill_ranges")
+  if (!is.numeric(level) || length(level) != 1L || level <= 0 || level >= 1) {
+    stop("'level' must be a number between 0 and 1.", call. = FALSE)
+  }
+  p <- model$parameters
+  a <- (1 - level) / 2
+  sm <- model$samples
+  for (k in which(p$dist != "fixed")) {
+    q <- if (p$dist[k] == "samples") {
+      v <- sm$value[sm$parameter == p$name[k] & is.finite(sm$value)]
+      stats::quantile(v, c(a, 1 - a), names = FALSE)
+    } else {
+      suppressWarnings(.pex_quantile(p[k, ], c(a, 1 - a)))
+    }
+    if (any(!is.finite(q))) next
+    if (overwrite || !is.finite(p$dsa_low[k])) p$dsa_low[k] <- q[1L]
+    if (overwrite || !is.finite(p$dsa_high[k])) p$dsa_high[k] <- q[2L]
+  }
+  model$parameters <- p
+  model
+}
+
+# Threshold analysis ----------------------------------------------------------------
+
+#' Threshold analysis of one parameter
+#'
+#' Finds the values of one parameter at which a strategy's incremental net
+#' monetary benefit (INMB) against the comparator is 0, with every other input
+#' at its base-case value: the values at which the decision changes. Where the
+#' strategy gains QALYs, an INMB of 0 is an ICER equal to the threshold.
+#'
+#' The model is run at `n` evenly spaced values of the parameter, and every
+#' change of sign of the INMB between two of them is refined with
+#' [stats::uniroot()] to 1e-14 of the range. Two thresholds between the same
+#' two values (the INMB dipping below 0 and back) are missed; the plot of
+#' [pex_plot_threshold()] shows the curve. When the INMB is 0 at every value
+#' (the strategies do not differ), there is no threshold.
+#'
+#' @param model A `pex_model`.
+#' @param parameter Name of the parameter.
+#' @param intervention Strategy compared with the comparator.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param range Lowest and highest value to search; by default the
+#'   parameter's DSA low and high values.
+#' @param n Number of values at which the model is run, at least 3.
+#'
+#' @return An object of class `pex_threshold`: a list with the `model`,
+#'   `parameter`, `intervention`, `comparator`, `wtp`, `range`, `base` (the
+#'   base-case `value` and `inmb`), `curve` (a data frame with `value` and
+#'   `inmb` at the `n` values), `thresholds` (the values where the INMB is 0,
+#'   sorted) and `regions` (a data frame with `from`, `to` and
+#'   `cost_effective`: the parts of the range between thresholds and whether
+#'   the INMB is positive in each).
+#' @seealso [pex_plot_threshold()], [pex_run_dsa()]
+#' @export
+#'
+#' @examples
+#' th <- pex_threshold(pex_example("hiv"), "c_lami", "Combination",
+#'                     range = c(0, 10000))
+#' th
+pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
+                          range = NULL, n = 50L) {
+  model <- .pex_read_model(model, "pex_threshold")
+  .pex_assert_cohort(model, "pex_threshold",
+                     "it runs the model many times, which is slow for a simulation")
+  p <- model$parameters
+  if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
+    stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
+         " is not a parameter of the model.", call. = FALSE)
+  }
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(intervention, strategies, "pex_threshold", "intervention")
+  .pex_assert_strategy(comparator, strategies, "pex_threshold", "comparator")
+  if (identical(intervention, comparator)) {
+    stop("pex_threshold(): the intervention must differ from the comparator ('",
+         comparator, "').", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_threshold(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  j <- match(parameter, p$name)
+  if (is.null(range)) {
+    range <- c(p$dsa_low[j], p$dsa_high[j])
+    if (!all(is.finite(range))) {
+      stop("pex_threshold(): give the 'range' to search, or the DSA low and high ",
+           "values of ", .pex_q(parameter), ".", call. = FALSE)
+    }
+  }
+  if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range)) ||
+      range[1L] >= range[2L]) {
+    stop("pex_threshold(): 'range' must be two finite numbers, the lower one first.",
+         call. = FALSE)
+  }
+  n <- .pex_check_n(n, "n")
+  if (n < 3L) stop("pex_threshold(): 'n' must be at least 3.", call. = FALSE)
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+  prep <- .pex_prepare(model)
+  base <- .pex_base_values(model)
+  ii <- match(intervention, strategies)
+  ic <- match(comparator, strategies)
+  inmb <- function(values) {
+    pm <- matrix(base, length(values), length(base), byrow = TRUE,
+                 dimnames = list(NULL, names(base)))
+    pm[, j] <- values
+    out <- .pex_engine(prep, pm, run_labels = paste0("threshold run with ", parameter,
+                                                     " = ", signif(values, 6)))
+    wtp * (out$qaly[, ii] - out$qaly[, ic]) - (out$cost[, ii] - out$cost[, ic])
+  }
+  grid <- seq(range[1L], range[2L], length.out = n)
+  f <- inmb(grid)
+  if (!all(is.finite(f))) {
+    stop("pex_threshold(): the net monetary benefit is not a finite number at ",
+         parameter, " = ", signif(grid[!is.finite(f)][1L], 6),
+         "; search a narrower range.", call. = FALSE)
+  }
+  thresholds <- if (all(f == 0)) numeric(0) else grid[f == 0]
+  for (k in which(sign(f[-n]) * sign(f[-1L]) < 0)) {
+    thresholds <- c(thresholds,
+                    stats::uniroot(inmb, grid[c(k, k + 1L)], f.lower = f[k],
+                                   f.upper = f[k + 1L], tol = 1e-14 * diff(range))$root)
+  }
+  thresholds <- sort(thresholds)
+  # Each part of the range between thresholds has one sign; the grid values in
+  # it where the INMB is not 0 give it (none: the INMB is 0 throughout).
+  edges <- unique(c(range[1L], thresholds, range[2L]))
+  from <- edges[-length(edges)]
+  to <- edges[-1L]
+  cost_effective <- vapply(seq_along(from), function(k) {
+    v <- f[grid >= from[k] & grid <= to[k] & f != 0]
+    length(v) > 0L && v[1L] > 0
+  }, logical(1))
+  structure(list(model = model, parameter = parameter, intervention = intervention,
+                 comparator = comparator, wtp = wtp, range = range,
+                 base = list(value = unname(base[j]), inmb = inmb(base[j])),
+                 curve = data.frame(value = grid, inmb = f), thresholds = thresholds,
+                 regions = data.frame(from = from, to = to, cost_effective = cost_effective)),
+            class = "pex_threshold")
+}
+
+# The result of a threshold analysis in words.
+.pex_threshold_sentence <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  lo <- x$range[1L]
+  hi <- x$range[2L]
+  at <- paste0(" (at ", .pex_money(x$wtp, x$model$settings$currency), " per QALY) ")
+  searched <- paste0(" (searched from ", num(lo), " to ", num(hi), ").")
+  if (all(x$curve$inmb == 0)) {
+    return(paste0(x$intervention, " has the same net monetary benefit as ", x$comparator,
+                  at, "at every value of ", x$parameter, searched))
+  }
+  # Neighboring regions on the same side are merged before they are named.
+  runs <- rle(x$regions$cost_effective)
+  last <- cumsum(runs$lengths)
+  first <- last - runs$lengths + 1L
+  from <- x$regions$from[first[runs$values]]
+  to <- x$regions$to[last[runs$values]]
+  where <- if (length(from) == 0L) {
+    paste("at any value of", x$parameter)
+  } else if (from[1L] == lo && to[1L] == hi) {
+    paste("at every value of", x$parameter)
+  } else {
+    parts <- ifelse(from == lo, paste("below", num(to)),
+                    ifelse(to == hi, paste("above", num(from)),
+                           paste("between", num(from), "and", num(to))))
+    paste("when", x$parameter, "is", paste(parts, collapse = " or "))
+  }
+  paste0(x$intervention, if (length(from) == 0L) " is not" else " is",
+         " cost-effective compared with ", x$comparator, at, where, searched)
+}
+
+#' @export
+print.pex_threshold <- function(x, ...) {
+  cat("Threshold analysis of ", x$parameter, " (base case ",
+      .pex_num_label(x$base$value, 6), ")\n\n",
+      .pex_threshold_sentence(x), "\n", sep = "")
+  invisible(x)
+}
+
+# Two-way sensitivity analysis ------------------------------------------------------
+
+#' Two-way sensitivity analysis
+#'
+#' Runs the model over a grid of values of two parameters, every other input
+#' at its base-case value, and finds the strategy with the highest net
+#' monetary benefit at each point: a map of where each strategy is the best
+#' choice. With two strategies, its edge is where the intervention's
+#' incremental net monetary benefit is 0 (a two-way threshold).
+#'
+#' The model is run at the `n` x `n` combinations of `n` evenly spaced values
+#' of the two parameters, together as vectors (in chunks of 5,000 runs), and
+#' at the base case. Ties go to the strategy listed first, as in the PSA.
+#'
+#' @param model A `pex_model`.
+#' @param x,y Names of the two parameters (on the horizontal and the vertical
+#'   axis of [pex_plot_twoway()]).
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param x_range,y_range Lowest and highest value of each parameter; by
+#'   default its DSA low and high values.
+#' @param n Number of values of each parameter, from 3 to 101.
+#'
+#' @return An object of class `pex_twoway`: a list with the `model`, `x`,
+#'   `y`, `wtp`, `x_values` and `y_values` (the `n` values of each), `grid` (a
+#'   data frame with `x`, `y` and `optimal`, the strategy with the highest net
+#'   benefit, for the `n`^2 combinations, `x` varying fastest), `cost` and
+#'   `qaly` (matrices of combinations x strategies) and `base` (a list with
+#'   the base-case values `x` and `y` and the `optimal` strategy there).
+#' @seealso [pex_plot_twoway()], [pex_threshold()]
+#' @export
+#'
+#' @examples
+#' tw <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
+#'                  x_range = c(0, 10000), n = 21)
+#' tw
+pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
+                       n = 31L) {
+  model <- .pex_read_model(model, "pex_twoway")
+  .pex_assert_cohort(model, "pex_twoway",
+                     "it runs the model many times, which is slow for a simulation")
+  if (nrow(model$strategies) < 2L) {
+    stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
+  }
+  p <- model$parameters
+  for (par in list(x, y)) {
+    if (!is.character(par) || length(par) != 1L || !par %in% p$name) {
+      stop("pex_twoway(): ", .pex_q(as.character(par)[1L]),
+           " is not a parameter of the model.", call. = FALSE)
+    }
+  }
+  if (x == y) {
+    stop("pex_twoway(): 'x' and 'y' must be different parameters.", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_twoway(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  jx <- match(x, p$name)
+  jy <- match(y, p$name)
+  check_range <- function(range, j, arg) {
+    if (is.null(range)) {
+      range <- c(p$dsa_low[j], p$dsa_high[j])
+      if (!all(is.finite(range))) {
+        stop("pex_twoway(): give '", arg, "', or the DSA low and high values of ",
+             .pex_q(p$name[j]), ".", call. = FALSE)
+      }
+    }
+    if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range)) ||
+        range[1L] >= range[2L]) {
+      stop("pex_twoway(): '", arg, "' must be two finite numbers, the lower one first.",
+           call. = FALSE)
+    }
+    range
+  }
+  x_range <- check_range(x_range, jx, "x_range")
+  y_range <- check_range(y_range, jy, "y_range")
+  n <- .pex_check_n(n, "n", max = 101)
+  if (n < 3L) stop("pex_twoway(): 'n' must be at least 3.", call. = FALSE)
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+  x_values <- seq(x_range[1L], x_range[2L], length.out = n)
+  y_values <- seq(y_range[1L], y_range[2L], length.out = n)
+  base <- .pex_base_values(model)
+  # The n^2 combinations, x varying fastest, then the base case.
+  grid <- seq_len(n * n)
+  pm <- matrix(base, n * n + 1L, length(base), byrow = TRUE,
+               dimnames = list(NULL, names(base)))
+  pm[grid, jx] <- rep(x_values, n)
+  pm[grid, jy] <- rep(y_values, each = n)
+  prep <- .pex_prepare(model)
+  chunks <- split(seq_len(nrow(pm)), ceiling(seq_len(nrow(pm)) / 5000))
+  parts <- lapply(chunks, function(idx) {
+    .pex_engine(prep, pm[idx, , drop = FALSE], run_labels = function(i) {
+      paste0("two-way run with ", x, " = ", signif(pm[idx[i], jx], 6), ", ", y, " = ",
+             signif(pm[idx[i], jy], 6))
+    })
+  })
+  strategies <- model$strategies$name
+  stack <- function(field) {
+    out <- do.call(rbind, lapply(parts, `[[`, field))
+    dimnames(out) <- list(NULL, strategies)
+    out
+  }
+  cost <- stack("cost")
+  qaly <- stack("qaly")
+  optimal <- strategies[.pex_nmb_best(wtp * qaly - cost)]
+  structure(list(model = model, x = x, y = y, wtp = wtp, x_values = x_values,
+                 y_values = y_values,
+                 grid = data.frame(x = pm[grid, jx], y = pm[grid, jy],
+                                   optimal = optimal[grid]),
+                 cost = cost[grid, , drop = FALSE], qaly = qaly[grid, , drop = FALSE],
+                 base = list(x = unname(base[jx]), y = unname(base[jy]),
+                             optimal = optimal[n * n + 1L])),
+            class = "pex_twoway")
+}
+
+# The result of a two-way analysis in words.
+.pex_twoway_sentence <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  count <- table(factor(x$grid$optimal, levels = x$model$strategies$name))
+  count <- sort(count[count > 0L], decreasing = TRUE)
+  pct <- 100 * count / sum(count)
+  shares <- paste(names(count), "at", ifelse(pct < 1, "under 1%", paste0(round(pct), "%")))
+  if (length(shares) > 1L) {
+    shares <- paste(paste(shares[-length(shares)], collapse = ", "), "and",
+                    shares[length(shares)])
+  }
+  over <- paste0("Over the grid (", x$x, " from ", num(x$x_values[1L]), " to ",
+                 num(x$x_values[length(x$x_values)]), " and ", x$y, " from ",
+                 num(x$y_values[1L]), " to ", num(x$y_values[length(x$y_values)]), ", ",
+                 length(x$x_values), " values each), ")
+  paste0("At ", .pex_money(x$wtp, x$model$settings$currency), " per QALY, ",
+         x$base$optimal, " is optimal in the base case (", x$x, " = ", num(x$base$x),
+         ", ", x$y, " = ", num(x$base$y), "). ", over,
+         if (length(count) == 1L) {
+           paste(names(count), "is optimal at every combination.")
+         } else {
+           paste0("the optimal strategy is ", shares, " of the combinations.")
+         })
+}
+
+#' @export
+print.pex_twoway <- function(x, ...) {
+  cat("Two-way sensitivity analysis of ", x$x, " and ", x$y, "\n\n",
+      .pex_twoway_sentence(x), "\n", sep = "")
+  invisible(x)
+}
+
+# Scenarios -------------------------------------------------------------------------
+
+# The model with the changes in `ch` (rows of .pex_scenario_changes() without
+# problems) and without scenarios. In a calculation's scenario formula, the
+# calculation's own name stands for its base-case formula; the newlines keep
+# a comment at the end of that formula from hiding the closing bracket.
+.pex_apply_changes <- function(model, ch) {
+  x <- unclass(model)
+  for (k in seq_len(nrow(ch))) {
+    input <- ch$input[k]
+    if (ch$kind[k] == "parameter") {
+      x$parameters$value[x$parameters$name == input] <- ch$number[k]
+    } else if (ch$kind[k] == "calculation") {
+      row <- x$calculations$name == input
+      base <- paste0("(\n", x$calculations$expression[row][1L], "\n)")
+      x$calculations$expression[row] <-
+        .pex_rename_symbols(ch$text[k], stats::setNames(base, input))
+    } else if (input == "time_horizon") {
+      x$settings$n_cycles <- as.integer(ch$n_cycles[k])
+    } else if (input %in% c("correction", "discount_timing")) {
+      x$settings[[input]] <- ch$text[k]
+    } else {
+      x$settings[[input]] <- ch$number[k]
+    }
+  }
+  x$scenarios <- NULL
+  .pex_as_model(x)
+}
+
+# Warnings that differ only in their numbers (outside quoted names) are the
+# same warning: a scenario that shortens the horizon changes how much of the
+# cohort is still alive at the end, not the warning that some of it is.
+.pex_warning_key <- function(message) {
+  vapply(strsplit(message, "'", fixed = TRUE), function(p) {
+    outside <- seq_along(p) %% 2L == 1L
+    p[outside] <- gsub("[0-9][0-9.e+-]*", "#", p[outside])
+    paste(p, collapse = "'")
+  }, character(1))
+}
+
+#' Apply a scenario to a PEx Easy model
+#'
+#' Returns the model with the changes of one of its scenarios (see the
+#' `scenarios` argument of [pex_model()]), for example to run a DSA or a
+#' threshold analysis of that scenario. [pex_run_psa()] runs the PSA of a
+#' scenario itself, with the warnings of the scenario's model.
+#'
+#' @param model A `pex_model` with scenarios.
+#' @param scenario Name of the scenario.
+#'
+#' @return The changed `pex_model`, without scenarios. Parameters keep their
+#'   distribution and DSA range: a new value moves the distribution (its mean;
+#'   its median for lognormal and its mode for triangular distributions).
+#' @seealso [pex_run_scenarios()], [pex_run_psa()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$scenarios
+#' short <- pex_apply_scenario(m, "Time horizon 10 years")
+#' short$settings$n_cycles
+pex_apply_scenario <- function(model, scenario) {
+  model <- .pex_read_model(model, "pex_apply_scenario")
+  .pex_apply_changes(model, .pex_scenario_rows(model, scenario, "pex_apply_scenario"))
+}
+
+# The changes of one scenario of the model (rows of .pex_scenario_changes()),
+# for `fn`, named in the messages: stops when `scenario` is not the name of
+# one of the model's scenarios or the scenario has problems.
+.pex_scenario_rows <- function(model, scenario, fn) {
+  if (!is.character(scenario) || length(scenario) != 1L || is.na(scenario)) {
+    stop(fn, "(): 'scenario' must be the name of one of the model's scenarios.",
+         call. = FALSE)
+  }
+  if (!nzchar(scenario) || !scenario %in% model$scenarios$scenario) {
+    stop(fn, "(): ", .pex_q(scenario), " is not one of the scenarios of the model.",
+         call. = FALSE)
+  }
+  ch <- .pex_scenario_changes(model)
+  ch <- ch[ch$scenario == scenario, , drop = FALSE]
+  .pex_stop_on_problems(ch$problem[!is.na(ch$problem)],
+                        paste0("Scenario ", .pex_q(scenario), " cannot be applied"))
+  ch
+}
+
+# The warnings of a scenario's run (`checks`, from .pex_check_and_run()) that
+# the base case's do not include (`base_keys`, from .pex_warning_key()), then
+# the rounding of its time horizon (`rows`, its changes), as section, item and
+# message. Parameter warnings concern the PSA and the DSA: the scenario
+# analysis leaves them out (`parameters = FALSE`), and the PSA of a scenario
+# keeps those about distributions, leaving out the two about DSA ranges
+# (from .pex_check_parameters()) and the one about a value outside the range
+# of its samples, which the PSA's own warning replaces (D127). Those about
+# the calibration, which runs on the base case alone, are left out.
+.pex_scenario_warnings <- function(checks, base_keys, rows, parameters) {
+  in_parameters <- checks$section == "Parameters"
+  unused <- paste0("DSA needs both a low and a high value|the base value is outside the DSA ",
+                   "range|is outside the range of its samples")
+  left_out <- if (parameters) in_parameters & grepl(unused, checks$message) else in_parameters
+  left_out <- left_out | checks$section %in% .pex_calibration_sections
+  w <- checks[checks$severity == "warning" & !left_out &
+                !.pex_warning_key(checks$message) %in% base_keys, , drop = FALSE]
+  notes <- rows$note[!is.na(rows$note)]
+  data.frame(section = c(w$section, rep("Settings", length(notes))),
+             item = c(w$item, rep("time_horizon", length(notes))),
+             message = c(w$message, notes), stringsAsFactors = FALSE)
+}
+
+# The changes of a scenario (`rows`) to parameters with a uniform
+# distribution, which a PSA draws from their minimum to their maximum
+# whatever their value.
+.pex_uniform_changes <- function(model, rows) {
+  rows <- rows[rows$kind == "parameter", , drop = FALSE]
+  p <- model$parameters[match(rows$input, model$parameters$name), , drop = FALSE]
+  uniform <- p$dist == "uniform"
+  data.frame(parameter = rows$input[uniform], value = rows$number[uniform],
+             min = p$min[uniform], max = p$max[uniform], stringsAsFactors = FALSE)
+}
+
+# The changes of a scenario (`rows`) to parameters drawn from a set of samples
+# (D127), which a PSA draws from their samples whatever their value, with the
+# set of each.
+.pex_samples_changes <- function(model, rows) {
+  rows <- rows[rows$kind == "parameter", , drop = FALSE]
+  p <- model$parameters[match(rows$input, model$parameters$name), , drop = FALSE]
+  drawn <- p$dist == "samples"
+  sm <- model$samples
+  data.frame(parameter = rows$input[drawn], value = rows$number[drawn],
+             set = sm$set[match(rows$input[drawn], sm$parameter)], stringsAsFactors = FALSE)
+}
+
+#' Run a scenario analysis
+#'
+#' Runs the base case and the scenarios of a model (see the `scenarios`
+#' argument of [pex_model()]). Every scenario is checked and run as a model of
+#' its own, so its results are exactly those of [pex_run()] on
+#' `pex_apply_scenario(model, scenario)`.
+#'
+#' @param model A `pex_model` with scenarios.
+#' @param scenarios Names of the scenarios to run; all by default.
+#'
+#' @return An object of class `pex_scenarios`: a list with the `model`,
+#'   `runs`, a data frame with `scenario` (the base case is `"Base case"`),
+#'   `strategy` and the discounted `cost`, `qaly` and `ly`, and `checks`, the
+#'   warnings of each scenario that the base case does not have (with the
+#'   `scenario`, `section`, `item` and `message`), and time horizons that were
+#'   rounded to whole cycles. A warning the base case has with other numbers
+#'   counts as the same warning, and warnings about parameter distributions,
+#'   DSA ranges and the calibration are left out: they do not affect these
+#'   results. Use [pex_compare_scenarios()] for incremental results. For a
+#'   cohort model, `costs_by_cycle` holds each run's undiscounted cost of each
+#'   cycle, with the half-cycle correction and one-off costs (the `cost` of
+#'   [pex_run()]'s `cycles_by_category`): a list with an array cycles x
+#'   strategies x cost categories for each run, named as in `runs`, from
+#'   which [pex_budget_impact()] gives the budget impact of each scenario.
+#'   `costs_at_start` holds, in the same way, a matrix strategies x cost
+#'   categories of the costs each run counts once at the start, which its
+#'   first cycle includes. Both are `NULL` for a patient-level simulation.
+#' @seealso [pex_apply_scenario()], [pex_plot_scenarios()]
+#' @export
+#'
+#' @examples
+#' sc <- pex_run_scenarios(pex_example("hiv"))
+#' sc
+#' pex_compare_scenarios(sc)
+pex_run_scenarios <- function(model, scenarios = NULL) {
+  model <- .pex_read_model(model, "pex_run_scenarios")
+  ch <- .pex_scenario_changes(model)
+  if (nrow(ch) == 0L) {
+    stop("The model has no scenarios. Add them to its scenarios table.", call. = FALSE)
+  }
+  named <- unique(ch$scenario[nzchar(ch$scenario)])
+  if (is.null(scenarios)) {
+    scenarios <- named
+    used <- rep(TRUE, nrow(ch))
+  } else {
+    if (!is.character(scenarios) || length(scenarios) == 0L || anyNA(scenarios)) {
+      stop("pex_run_scenarios(): 'scenarios' must be scenario names.", call. = FALSE)
+    }
+    unknown <- setdiff(scenarios, named)
+    if (length(unknown) > 0L) {
+      stop("pex_run_scenarios(): ", paste(.pex_q(unknown), collapse = ", "),
+           if (length(unknown) > 1L) " are not scenarios" else " is not a scenario",
+           " of the model.", call. = FALSE)
+    }
+    scenarios <- unique(scenarios)
+    used <- ch$scenario %in% scenarios
+  }
+  .pex_stop_on_problems(ch$problem[used & !is.na(ch$problem)],
+                        "Some scenarios cannot be run")
+  base <- .pex_check_and_run(model)
+  .pex_stop_on_errors(base$checks)
+  base_warnings <- .pex_warning_key(base$checks$message[base$checks$severity == "warning"])
+  outs <- list(base$out)
+  checks <- data.frame(scenario = character(), section = character(),
+                       item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  for (s in scenarios) {
+    rows <- ch[ch$scenario == s, , drop = FALSE]
+    res <- .pex_check_and_run(.pex_apply_changes(model, rows))
+    .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
+                          paste0("Scenario ", .pex_q(s), " cannot be run"))
+    w <- .pex_scenario_warnings(res$checks, base_warnings, rows, parameters = FALSE)
+    checks <- rbind(checks, data.frame(scenario = rep(s, nrow(w)), w,
+                                       stringsAsFactors = FALSE))
+    outs[[length(outs) + 1L]] <- res$out
+  }
+  strategies <- model$strategies$name
+  labels <- c(.pex_base_label, scenarios)
+  total <- function(what) unlist(lapply(outs, \(o) unname(o[[what]][1L, ])))
+  runs <- data.frame(scenario = rep(labels, each = length(strategies)),
+                     strategy = rep(strategies, length(outs)), cost = total("cost"),
+                     qaly = total("qaly"), ly = total("ly"), stringsAsFactors = FALSE)
+  # Each run's undiscounted cost of each cycle, strategy and category, for
+  # the budget impact of each scenario (D95).
+  categories <- model$cost_categories$name
+  # A decision tree's undiscounted costs (strategies x categories), all at
+  # the start, as one cycle (D119).
+  tree_costs <- function(o) {
+    m <- t(matrix(o$cat_undisc, length(categories), length(strategies)))
+    dimnames(m) <- list(strategies, categories)
+    m
+  }
+  costs_by_cycle <- if (model$type == "decision_tree") {
+    stats::setNames(lapply(outs, function(o) {
+      array(tree_costs(o), c(1L, length(strategies), length(categories)),
+            dimnames = list(NULL, strategies, categories))
+    }), labels)
+  } else if (model$type != "des") {
+    stats::setNames(lapply(outs, function(o) {
+      n <- nrow(o$cycles[[strategies[1L]]])
+      costs <- array(0, c(n, length(strategies), length(categories)),
+                     dimnames = list(NULL, strategies, categories))
+      for (k in strategies) costs[, k, ] <- o$cycles_by_category[[k]]
+      costs
+    }), labels)
+  }
+  # The costs each run counts once at the start, which its first cycle
+  # includes (D98).
+  costs_at_start <- if (model$type == "decision_tree") {
+    stats::setNames(lapply(outs, tree_costs), labels)
+  } else if (model$type != "des") {
+    stats::setNames(lapply(outs, function(o) {
+      costs <- matrix(0, length(strategies), length(categories),
+                      dimnames = list(strategies, categories))
+      for (k in strategies) costs[k, ] <- o$start_values[[k]][-1L]
+      costs
+    }), labels)
+  }
+  structure(list(model = model, runs = runs, checks = checks, costs_by_cycle = costs_by_cycle,
+                 costs_at_start = costs_at_start),
+            class = "pex_scenarios")
+}
+
+#' Compare strategies in every scenario
+#'
+#' Compares strategies with a comparator in the base case and in every
+#' scenario of a [pex_run_scenarios()] result, as [pex_compare()] does.
+#'
+#' @param x A `pex_scenarios` object from [pex_run_scenarios()].
+#' @param intervention Strategies to compare with the comparator; by default
+#'   all the others.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#'
+#' @return A data frame with one row per strategy and scenario, the base case
+#'   first: `scenario`, `strategy`, `comparator`, `inc_cost`, `inc_qaly`,
+#'   `icer`, `inmb`, `inmb_change` (the INMB minus that of the base case),
+#'   `quadrant` and `cost_effective`.
+#' @seealso [pex_plot_scenarios()]
+#' @export
+#'
+#' @examples
+#' sc <- pex_run_scenarios(pex_example("hiv"))
+#' pex_compare_scenarios(sc, wtp = 10000)
+pex_compare_scenarios <- function(x, intervention = NULL, comparator = NULL,
+                                  wtp = NULL) {
+  if (!inherits(x, "pex_scenarios")) {
+    stop("'x' must be a pex_scenarios object from pex_run_scenarios().", call. = FALSE)
+  }
+  model <- x$model
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_compare_scenarios", "comparator")
+  intervention <- intervention %||% setdiff(strategies, comparator)
+  for (iv in intervention) {
+    .pex_assert_strategy(iv, strategies, "pex_compare_scenarios", "intervention")
+  }
+  if (comparator %in% intervention) {
+    stop("pex_compare_scenarios(): the intervention must differ from the comparator (",
+         .pex_q(comparator), ").", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  r <- x$runs
+  labels <- unique(r$scenario)
+  out <- do.call(rbind, lapply(labels, function(s) {
+    d <- r[r$scenario == s, , drop = FALSE]
+    p <- pex_compare(d$cost, d$qaly, d$strategy, comparator, wtp)
+    p <- p[match(intervention, p$strategy), , drop = FALSE]
+    data.frame(scenario = rep(s, nrow(p)), p, stringsAsFactors = FALSE)
+  }))
+  base <- out[out$scenario == .pex_base_label, , drop = FALSE]
+  out$inmb_change <- out$inmb - base$inmb[match(out$strategy, base$strategy)]
+  names(out)[names(out) == "inc_effect"] <- "inc_qaly"
+  out <- out[order(match(out$strategy, intervention), match(out$scenario, labels)),
+             c("scenario", "strategy", "comparator", "inc_cost", "inc_qaly", "icer",
+               "inmb", "inmb_change", "quadrant", "cost_effective"), drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+#' @export
+print.pex_scenarios <- function(x, ...) {
+  s <- x$model$settings
+  cmp <- pex_compare_scenarios(x)
+  n <- length(unique(x$runs$scenario)) - 1L
+  cat("Scenario analysis: the base case and ", n, " scenario", if (n != 1L) "s", "\n",
+      sep = "")
+  if (nrow(cmp) > 0L) {
+    cat("Compared with ", cmp$comparator[1L], " (threshold ", .pex_money(s$wtp, s$currency),
+        " per QALY)\n", sep = "")
+  }
+  for (st in unique(cmp$strategy)) {
+    d <- cmp[cmp$strategy == st, , drop = FALSE]
+    cat("\n", st, "\n", sep = "")
+    print(data.frame(Scenario = d$scenario, `Inc. cost` = .pex_fmt(d$inc_cost, 0),
+                     `Inc. QALYs` = .pex_fmt_small(d$inc_qaly), ICER = .pex_fmt(d$icer, 0),
+                     INMB = .pex_fmt(d$inmb, 0), check.names = FALSE),
+          row.names = FALSE, right = FALSE)
+  }
+  if (nrow(x$checks) > 0L) {
+    cat("\nWarnings\n")
+    cat(paste0("  - Scenario ", .pex_q(x$checks$scenario), ": ", x$checks$message),
+        sep = "\n")
+  }
+  invisible(x)
+}
