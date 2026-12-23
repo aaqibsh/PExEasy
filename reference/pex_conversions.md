@@ -1,0 +1,173 @@
+# Convert between rates, probabilities and odds
+
+Standard conversions for health economic models. They are vectorized and
+are available inside PEx Easy formulas.
+
+## Usage
+
+``` r
+rate_to_prob(rate, time = 1)
+
+prob_to_rate(prob, time = 1)
+
+rescale_prob(prob, from = 1, to = 1)
+
+prob_to_odds(prob)
+
+odds_to_prob(odds)
+
+apply_hr(prob, hr)
+
+apply_rr(prob, rr)
+
+apply_or(prob, or)
+
+competing_prob(prob, ...)
+
+rescale_competing(prob, ..., from, to, alone = FALSE)
+```
+
+## Arguments
+
+- rate:
+
+  Non-negative rate per unit of time.
+
+- time:
+
+  Length of the period the probability or rate refers to.
+
+- prob:
+
+  Probability in \[0, 1\] (\[0, 1) for `prob_to_odds()`). For
+  `competing_prob()`, the first way's probability alone; for
+  `rescale_competing()`, its share over the period `from`.
+
+- from, to:
+
+  Length of the original and the target period.
+
+- odds:
+
+  Non-negative odds (`Inf` gives 1).
+
+- hr:
+
+  Non-negative hazard ratio.
+
+- rr:
+
+  Non-negative relative risk.
+
+- or:
+
+  Non-negative odds ratio.
+
+- ...:
+
+  For `competing_prob()`, the probabilities of the other ways out alone;
+  for `rescale_competing()`, their shares over the period `from`. In any
+  order.
+
+- alone:
+
+  `TRUE` for the first way's probability alone in a period `to`, rather
+  than with the other ways competing.
+
+## Value
+
+A numeric vector.
+
+## Details
+
+- `rate_to_prob()`: \\p = 1 - e^{-r t}\\, assuming a constant rate.
+
+- `prob_to_rate()`: \\r = -\log(1 - p) / t\\.
+
+- `rescale_prob()`: converts a probability over a period `from` to a
+  period `to` (same units), \\1 - (1 - p)^{to / from}\\. For example, an
+  annual probability of 0.2 for monthly cycles is
+  `rescale_prob(0.2, from = 1, to = 1/12)`.
+
+- `prob_to_odds()` and `odds_to_prob()`: \\o = p / (1 - p)\\ and back.
+
+- `apply_hr()`: applies a hazard ratio to a probability assuming
+  constant hazards within the period, \\1 - (1 - p)^{HR}\\.
+
+- `apply_rr()`: multiplies a probability by a relative risk. The result
+  can exceed 1; PEx Easy stops if it is used as a transition
+  probability.
+
+- `apply_or()`: applies an odds ratio,
+  `odds_to_prob(prob_to_odds(p) * or)`.
+
+- `competing_prob()`: for a state with two or more ways out, the
+  probability of leaving by the first way in a cycle, from each way's
+  probability alone, the probability of leaving by it in the cycle if it
+  were the only way out (as a curve fitted with the other ways censored
+  gives it), the way's own first. The probability of leaving, \\1 -
+  \prod_k (1 - p_k)\\, is shared between the ways in proportion to their
+  cumulative hazards in the cycle, \\H_k = -\log(1 - p_k)\\. This is
+  exact when the hazards keep the same ratio within the cycle, as
+  constant hazards do; the probabilities used as they are would count
+  some people twice. Ways that are certain on their own (a probability
+  of 1) share the probability of leaving equally. Write one for each
+  way, with the same probabilities: `competing_prob(p1, p2)` and
+  `competing_prob(p2, p1)`.
+
+- `rescale_competing()`: the same from the shares of a cohort that left
+  by each way over a period `from`, observed with the ways competing,
+  for a period `to`: with constant hazards, the probability of leaving,
+  \\1 - (1 - Q)^{to / from}\\ with \\Q\\ the sum of the shares, split in
+  proportion to the shares. Each share converted on its own with
+  `rescale_prob()` would not give the shares back (Gidwani and Russell
+  2020). With `alone = TRUE`, it gives the first way's probability alone
+  in a period `to`, \\1 - (1 - Q)^{(q_1 / Q)(to / from)}\\, which
+  `apply_hr()` can change before `competing_prob()` combines the ways.
+  `from` and `to` must be named. Shares that add up to more than 1 are
+  refused: in a PSA, draw the share that left and each way's part of it
+  rather than each share on its own.
+
+A value within 1e-9 of a limit it may take counts as that limit, as a
+transition probability does: `1 - 0.32 - 0.68`, which a computer works
+out as -1.1e-16, is 0 to `apply_hr()`, and `0.34 + 0.56 + 0.1` is 1.
+Values further out are refused.
+
+## References
+
+Fleurence RL, Hollenbeak CS. Rates and probabilities in economic
+modelling: transformation, translation and appropriate application.
+*PharmacoEconomics*. 2007;25(1):3-6.
+
+Gidwani R, Russell LB. Estimating transition probabilities from
+published evidence: a tutorial for decision modelers.
+*PharmacoEconomics*. 2020;38(11):1153-1164.
+[doi:10.1007/s40273-020-00937-z](https://doi.org/10.1007/s40273-020-00937-z)
+
+## Examples
+
+``` r
+rate_to_prob(0.1)
+#> [1] 0.09516258
+prob_to_rate(0.2, time = 5)
+#> [1] 0.04462871
+rescale_prob(0.2, from = 1, to = 1 / 12)
+#> [1] 0.01842347
+apply_hr(0.2, hr = 0.7)
+#> [1] 0.1446123
+apply_or(0.2, or = 1.5)
+#> [1] 0.2727273
+
+# Progression and death, with their probabilities alone in a cycle
+competing_prob(0.2, 0.1) # to progression
+#> [1] 0.1901961
+competing_prob(0.1, 0.2) # to death
+#> [1] 0.08980389
+
+# Of 124 candidates for a transplant, 92 had one and 23 died within 3
+# years (Gidwani and Russell 2020): the probabilities in a year
+rescale_competing(92 / 124, 23 / 124, from = 3, to = 1)
+#> [1] 0.4662943
+rescale_competing(23 / 124, 92 / 124, from = 3, to = 1)
+#> [1] 0.1165736
+```

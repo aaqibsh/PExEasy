@@ -1,0 +1,194 @@
+# Calibrate parameters to targets
+
+Looks for the values of one or more parameters at which the model's
+shares of the cohort in states at given times best match observed
+values, the targets: the values that minimize the weighted sum of
+squared differences between the model's shares and the targets, with
+every other input at its base-case value.
+
+## Usage
+
+``` r
+pex_calibrate(
+  model,
+  parameters = NULL,
+  targets = NULL,
+  start = NULL,
+  lower = NULL,
+  upper = NULL,
+  method = NULL,
+  control = list()
+)
+```
+
+## Arguments
+
+- model:
+
+  A Markov or partitioned survival `pex_model`.
+
+- parameters:
+
+  Names of the parameters to calibrate; by default those of the model's
+  `calibration_parameters` (see
+  [`pex_model()`](https://pexeasy.ipen.page/reference/pex_model.md)),
+  whose bounds and starts are then the defaults of `lower`, `upper` and
+  `start`.
+
+- targets:
+
+  A data frame with a row per target: `strategy`, `state`, `time`
+  (years, within the time horizon), `share` (from 0 to 1) and optionally
+  `weight` (at least 0; 1 when missing); by default the model's
+  `calibration_targets`.
+
+- start:
+
+  Where each search starts: by default the base-case values (or the
+  starts of the model's parameters to calibrate); a numeric vector named
+  by the parameters or in their order; or a data frame or matrix with a
+  row per start and a column per parameter. Brent's method searches the
+  whole range between the bounds, so it takes one start at most, which
+  only gives the shares at the start.
+
+- lower, upper:
+
+  Bounds of the parameters, named by the parameters or in their order.
+  By default there are none (or those of the model's parameters to
+  calibrate), and for Brent's method they are the lower and the higher
+  of the parameter's DSA low and high values.
+
+- method:
+
+  `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"` or `"Brent"`; by default Brent
+  for one parameter and Nelder-Mead for more. BFGS takes no bounds.
+
+- control:
+
+  A list of settings for
+  [`stats::optim()`](https://rdrr.io/r/stats/optim.html), such as
+  `maxit`, `reltol` or `parscale`.
+
+## Value
+
+An object of class `pex_calibration`: a list with
+
+- `model`: the model with the calibrated values as base-case values;
+
+- `method` and `control`;
+
+- `parameters`: a data frame with `name`, `lower`, `upper`, `start` and
+  `calibrated`;
+
+- `targets`: the targets with their `weight` and the model's shares at
+  the start, `start`, and at the calibrated values, `calibrated`;
+
+- `start_values` and `values`: matrices with a row per search and a
+  column per parameter, where each search started and the values it
+  reached;
+
+- `searches`: a data frame with a row per search: `sum_of_squares`,
+  `convergence` (the code of
+  [`stats::optim()`](https://rdrr.io/r/stats/optim.html), 0 when it
+  converged), `message`, `evaluations` (the sets of values tried) and
+  `infeasible` (the infeasible ones);
+
+- `best`: the search with the lowest sum, whose start and values
+  `parameters`, `targets` and `model` show;
+
+- `warnings`: the warnings given, without the function's name;
+
+- `traces`: `start` and `calibrated`, each a list with, for each
+  strategy with targets, the share of its cohort in each state (columns)
+  at each cycle boundary (rows) at the start and at the calibrated
+  values of the best search, as
+  [`pex_run()`](https://pexeasy.ipen.page/reference/pex_run.md) gives
+  them.
+
+## Details
+
+Each target is the share of one strategy's cohort in one state at a time
+in years, such as survival (1 minus the share in the dead state), the
+prevalence of a state or the share free of progression. Between two
+cycle boundaries the share is joined by a straight line, as in the
+survival curves of
+[`pex_survival_summary()`](https://pexeasy.ipen.page/reference/pex_survival_summary.md),
+so a target at a boundary is compared with the model's share there. The
+sum is \$\$\sum_i w_i (m_i - y_i)^2\$\$ with \\m_i\\ the model's share,
+\\y_i\\ the target and \\w_i\\ its weight: a weight of 1 / SE^2 gives a
+chi-squared measure of fit, 1 / target^2 compares relative differences,
+and 0 leaves a target out.
+
+The search uses [`stats::optim()`](https://rdrr.io/r/stats/optim.html)
+with its default settings, as heemod's `calibrate_model()` does:
+Nelder-Mead (the default with two or more parameters), BFGS, L-BFGS-B
+(which keeps within the bounds) or, for one parameter, Brent's method
+(the default then), which searches between the bounds. A step outside
+the bounds, to a value that the parameter's distribution does not allow
+(such as a beta value outside 0 to 1) or to values at which the model
+cannot run (such as a probability above 1) is infeasible: its sum is
+infinite, and Nelder-Mead moves away from it. Brent's method needs every
+value between the bounds to be feasible, and warns when it meets one
+that is not. The model must run at each start. Only the strategies with
+targets are run. [`optim()`](https://rdrr.io/r/stats/optim.html) takes
+steps of the same size for every parameter, so parameters of very
+different sizes may need `control = list(parscale = ...)`.
+
+Several starts show whether the targets identify the parameters: when
+searches from different starts reach different values with about the
+same sum, they do not, and the decision may depend on which values are
+used. The calibrated parameters keep their distributions and DSA ranges,
+so the PSA does not include the uncertainty of the calibration.
+
+## References
+
+Vanni T, Karnon J, Madan J, et al. Calibrating models in economic
+evaluation: a seven-step approach. Pharmacoeconomics. 2011;29(1):35-49.
+
+Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.
+Nonidentifiability in model calibration and implications for medical
+decision making. Med Decis Making. 2018;38(7):810-821.
+
+## See also
+
+[`pex_compare_targets()`](https://pexeasy.ipen.page/reference/pex_compare_targets.md)
+and
+[`pex_plot_calibration()`](https://pexeasy.ipen.page/reference/pex_plot_calibration.md);
+[`pex_threshold()`](https://pexeasy.ipen.page/reference/pex_threshold.md)
+for the value of one parameter at which the decision changes.
+
+## Examples
+
+``` r
+# The hip replacement model with 2.5 and 0.8 of every 1,000 people in
+# revision surgery after 19 years, the example's illustrative targets: the
+# log Weibull shape of the revision hazard and the log relative risk of
+# revision with the new prosthesis, the example's parameters to calibrate
+m <- pex_example("thr")
+m$calibration_targets
+#>   strategy       state time  share weight
+#> 1 Standard RevisionTHR   19 0.0025     NA
+#> 2      NP1 RevisionTHR   19 0.0008     NA
+cal <- pex_calibrate(m)
+cal
+#> Calibration of 2 parameters to 2 targets (Nelder-Mead)
+#> 
+#>  Parameter Start    Calibrated
+#>  lngamma   0.374097 0.400834  
+#>  lnrrNP1   -1.34447 -1.16012  
+#> 
+#>  Target                            Share  Start       Calibrated 
+#>  Standard, RevisionTHR at 19 years 0.0025 0.00219523  0.00249996 
+#>  NP1, RevisionTHR at 19 years      0.0008 0.000583662 0.000799982
+#> 
+#> Sum of squared differences: 1.55e-15; converged after 59 evaluations
+pex_plot_calibration(cal)
+
+# The same calibration with the parameters and the targets given
+targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
+                      time = 19, share = c(2.5, 0.8) / 1000)
+pex_calibrate(m, c("lngamma", "lnrrNP1"), targets)$parameters
+#>      name lower upper      start calibrated
+#> 1 lngamma  -Inf   Inf  0.3740968  0.4008338
+#> 2 lnrrNP1  -Inf   Inf -1.3444740 -1.1601233
+```
