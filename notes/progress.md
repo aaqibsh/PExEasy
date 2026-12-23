@@ -25444,8 +25444,11 @@ walk through the desktop dialog.
 
 Status (11.22). Implemented in `R/pex_app_wizard_f.R`, with D164, NEWS,
 the article, CLAUDE.md and the function index. Checks (D157's minimal
-level): the wizard's test file passes in C.UTF-8 and C; the app's, the
-guided view's and the wizard's test files together; one walk through the
+level): the wizard's test file passes in C.UTF-8 and C on the final
+code; the app's and the guided view's test files pass (one run of the
+three files, which began before the last fix of a message, so that the
+wizard's newest test failed there on the old wording "A event name");
+one walk through the
 desktop dialog with two events (Fall and Stay in hospital, 2 a year in
 each living state, a rate ratio of 0.5, costs and drops): every box has
 its question, Next refuses a drop without its weeks, and step 8 counts
