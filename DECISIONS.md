@@ -7132,3 +7132,62 @@ later), **Open** (needs your input before going further).
   or below, which only an edit after Create can give, stop the effect at
   once at the end of the years in full, and years in full below 0 start
   the fading before the start, in both kinds of model.
+
+### D174. PExEasy presented as a tool of its own, crediting WARDEN among the tools it builds on — In design
+
+- **Status:** answers of 24 December 2026 recorded below; the Reference
+  page's layout, the wording of the authors' note and more simulation
+  examples are still asked (task 311). Nothing is built yet; 11.31 waits.
+- **Why:** the user (24 December 2026): "At many places, this website
+  just feels like a second version of the WARDEN package, whereas in
+  actuality, this website is a new tool that solves a new problem
+  statement and addresses a need, and uses many existing solutions for
+  it, one of which is this package ... It should look like a tool that
+  addresses a need and where crediting things it may credit WARDEN also,
+  just like many other things I'm using." The audit found WARDEN's 13
+  articles in the site's menu, its 81 functions under four "adapted from
+  WARDEN" titles of the Reference (PExEasy's own under "PExEasy (cohort
+  models)"), 13 of the app's 20 examples labelled "(WARDEN's example)",
+  WARDEN first and longest in every credit, and an R script for
+  WARDEN from CRAN in the web version's run box, while PExEasy's own
+  code is about three times WARDEN's (about 41,000 lines against
+  13,000) and WARDEN's engine serves one of its four kinds of model.
+- **Answers:**
+  1. (1A) The need, in one line, on the README (the site's home), in
+     DESCRIPTION, About and the app: "Health economic models without
+     code: build, check and analyze the decision models that HTA needs,
+     in your browser, free, with every result reproducible in R."
+  2. (2A, and 4 "as recommended") WARDEN's 13 articles leave the site
+     and the repository; their models stay as examples and in the tests,
+     and the credits link to WARDEN's own site.
+  3. Reference page: not a folded list ("Think of something better");
+     the options are asked again.
+  4. (4A, names "fine") The 13 examples are named by what they model,
+     their source credited in their descriptions, with new R names
+     (`ssd_sim`, `markov_sim`, `ranges_sim`, `ssd_streams_sim`, `ebc_sim`,
+     `ebc_psa_sim`, `cycles_sim`, `no_cycles_sim`, `ipd_sim`, `colon_sim`,
+     `colon_cycles_sim`, `beds_sim`, `scotcvd_sim`); the old names still
+     work. Examples from other packages, "Whichever, we have already
+     validated, for whichever you already have all the data, please go
+     ahead": the cross-check's knee replacement (rdecision SM02),
+     prosthetic heart valve (SM00), Tegaderm (DT02), diet or exercise
+     (DT00), heart transplant candidates (Gidwani and Russell 2020) and
+     hesim's individual-level hip replacement. The list is "a mix
+     categorized by type", not WARDEN's examples first or last, "and if
+     possible, bring more examples".
+  5. (5A) One even "Built with" list naming the many tools PExEasy
+     uses; the detailed list of changes to WARDEN's code moves to the
+     copyright notes.
+  6. (6A) "PExEasy's simulation engine (adapted from WARDEN)" at the
+     first mention, then "the simulation engine"; WARDEN stays cited.
+  7. (7A) The run box offers PExEasy alone (the model file and an R
+     script with `library(PExEasy)`), with a note that the script also
+     runs with WARDEN from CRAN, which draws other numbers.
+  8. (8A) WARDEN's authors stay in the authors list, the only outside
+     names, as no other package's code is included; a note says why,
+     "and also somehow give the indication because we are improving ...
+     correcting mistakes ... and building further on top of them".
+  9. Tests (question 3 "as you recommended"): the expected wording of
+     existing tests may change to the new wording; no numbers, no checks
+     removed.
+  10. The GitHub repository's description and topics: not yet answered.
