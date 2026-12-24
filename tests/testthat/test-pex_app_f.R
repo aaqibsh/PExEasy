@@ -910,6 +910,44 @@ test_that("a simulation's downloads and analyses run it when needed, and long an
   })
 })
 
+test_that("a simulation's threshold and two-way analyses run in the app, and long ones ask first", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  panels <- character(0)
+  walk <- function(x) {
+    if (inherits(x, "shiny.tag")) {
+      if (!is.null(shiny::tagGetAttribute(x, "data-display-if"))) {
+        panels <<- c(panels, as.character(x))
+      }
+      lapply(x$children, walk)
+    } else if (is.list(x)) {
+      lapply(x, walk)
+    }
+  }
+  walk(ui)
+  expect_false(any(grepl("id=\"th_parameter\"", panels, fixed = TRUE)))
+  expect_match(as.character(ui), "<option value=\"11\">11 x 11</option>", fixed = TRUE)
+  shiny::testServer(.pex_server(app_ssd(30L)), {
+    session$flushReact()
+    session$setInputs(th_parameter = "cost.int", th_intervention = "int", th_low = 500,
+                      th_high = 4500, run_th = 1)
+    expect_s3_class(th_res()$res, "pex_threshold")
+    expect_match(output$th_text$html, "Every run simulated the same 30 patients", fixed = TRUE)
+    r <- sim_res()
+    r$seconds <- 1000
+    sim_res(r)
+    session$setInputs(tw_x = "cost.int", tw_y = "HR_int", tw_x_low = 500, tw_x_high = 4500,
+                      tw_y_low = 0.5, tw_y_high = 0.9, tw_n = "11", run_tw = 1)
+    expect_null(tw_res())
+    expect_false(is.null(pending_analysis()))
+    session$setInputs(confirm_analysis = 1)
+    expect_length(tw_res()$res$x_values, 11L)
+    expect_match(output$tw_text$html, "the edges between the strategies would move",
+                 fixed = TRUE)
+  })
+})
+
 test_that("server writes its CSV files in UTF-8 in the C locale", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

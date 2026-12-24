@@ -1269,7 +1269,6 @@ pexeasy_app <- function(model = NULL) {
   tree <- "input.set_type == 'decision_tree'"
   des <- "input.set_type == 'des'"
   not_tree <- "input.set_type != 'decision_tree'"
-  cohort_only <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
   cycles_only <- function(...) shiny::conditionalPanel(cycles, ...)
   tree_only <- function(...) shiny::conditionalPanel(tree, ...)
   not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
@@ -1909,7 +1908,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480, readout = TRUE),
       .pex_table_div("dsa_table"),
-      cohort_only(bslib::card(
+      bslib::card(
         bslib::card_header("Threshold"),
         shiny::p(class = "text-muted",
                  "The value of one parameter at which the strategy stops (or starts) being",
@@ -1928,7 +1927,7 @@ pexeasy_app <- function(model = NULL) {
                    shiny::actionButton("run_th", "Find threshold",
                                        class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("th_text"),
-        .pex_plot_output("th_plot", 380, readout = TRUE)))),
+        .pex_plot_output("th_plot", 380, readout = TRUE))),
     bslib::nav_panel(
       "Two-way", value = "twoway",
       shiny::p(class = "text-muted",
@@ -1952,7 +1951,8 @@ pexeasy_app <- function(model = NULL) {
                                      updateOn = "blur")),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_n", "Grid size",
-                                    c("21 x 21" = "21", "31 x 31" = "31", "51 x 51" = "51"),
+                                    c("11 x 11" = "11", "21 x 21" = "21", "31 x 31" = "31",
+                                      "51 x 51" = "51"),
                                     selected = "31", width = "10rem"),
                  shiny::actionButton("run_tw", "Run two-way",
                                      class = "btn-primary pex-btn-inline")),
@@ -2724,7 +2724,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::updateNumericInput(session, id, value = value)
       }
       grid <- as.character(a$twoway_grid)
-      if (!isTRUE(grid %in% c("21", "31", "51"))) grid <- "31"
+      if (!isTRUE(grid %in% c("11", "21", "31", "51"))) grid <- "31"
       expect_echo("tw_n", grid)
       shiny::updateSelectInput(session, "tw_n", selected = grid)
       p <- a$replicate_patients
@@ -2750,9 +2750,9 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectizeInput(session, "psa_scenario", choices = choices, selected = selected)
     }
 
-    # The type menu, and the build steps of the model's type (type_pages);
-    # a simulation has no two-way analysis. A change of type, or undo, can
-    # hide the step on screen; the step in its place is then opened.
+    # The type menu, and the build steps of the model's type (type_pages). A
+    # change of type, or undo, can hide the step on screen; the step in its
+    # place is then opened.
     show_type <- function() {
       type <- shiny::isolate(model())$type
       shown <- type_pages[[type]]
@@ -2767,14 +2767,6 @@ pexeasy_app <- function(model = NULL) {
         bslib::nav_show("build_step", page, select = identical(page, open))
       }
       for (page in hidden) bslib::nav_hide("build_step", page)
-      if (type == "des") {
-        if (identical(shiny::isolate(input$sensitivity_tab), "twoway")) {
-          bslib::nav_select("sensitivity_tab", "dsa")
-        }
-        bslib::nav_hide("sensitivity_tab", "twoway")
-      } else {
-        bslib::nav_show("sensitivity_tab", "twoway")
-      }
     }
 
     # The settings inputs show the model's settings.
@@ -3902,9 +3894,10 @@ pexeasy_app <- function(model = NULL) {
     # run, and asks before it starts when its `runs` (runs of the simulation
     # other than the base case, which is kept) would take longer than
     # .pex_long_run_seconds; `size` is their mean number of patients over the
-    # base case's. `run` runs the analysis. The web version gives the files
-    # that run the simulation on the user's computer instead (D146).
-    start_analysis <- function(runs, run, size = 1, cores = 1L) {
+    # base case's; `about`: `runs` is an estimate. `run` runs the analysis.
+    # The web version gives the files that run the simulation on the user's
+    # computer instead (D146).
+    start_analysis <- function(runs, run, size = 1, cores = 1L, about = FALSE) {
       if (!is_des()) return(run())
       if (web) return(run_elsewhere())
       if (!simulate()) return(cannot_simulate())
@@ -3917,7 +3910,8 @@ pexeasy_app <- function(model = NULL) {
       }
       shiny::showModal(shiny::modalDialog(
         title = "This analysis may take a while",
-        paste0("It runs the simulation ", format(runs, big.mark = ","), " times", patients,
+        paste0("It runs the simulation ", if (about) "about ", format(runs, big.mark = ","),
+               " times", patients,
                ", which would take about ", .pex_duration(seconds), " at the speed of the base ",
                "case", if (cores > 1L) paste0(" on ", cores, " cores"),
                ". The app waits until it ends. Fewer patients or samples take less time."),
@@ -4010,15 +4004,27 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification(problem, type = "error", duration = 10)
         return()
       }
-      out <- tryCatch(pex_threshold(m, p$name[j], iv, range = range), error = function(e) {
-        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-        NULL
-      })
-      if (!is.null(out)) th_res(list(res = out, version = results_version()))
+      # A simulation runs at the n values, the base case twice and about 15
+      # steps of the search.
+      n <- 50L
+      start_analysis(n + 17L, function() {
+        out <- tryCatch(shiny::withProgress(pex_threshold(m, p$name[j], iv, range = range, n = n),
+                                            message = "Finding the threshold"),
+                        error = analysis_error)
+        if (!is.null(out)) th_res(list(res = out, version = results_version()))
+      }, about = TRUE)
     })
+    # A simulation's runs all had the same patients (D169).
+    same_patients <- function(res) {
+      note <- .pex_same_patients_note(res)
+      if (!is.null(note)) shiny::p(class = "text-muted small", note)
+    }
     output$th_text <- shiny::renderUI({
       r <- th_res()
-      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_threshold_sentence(r$res)))
+      if (!is.null(r)) {
+        shiny::tagList(stale_note(r), shiny::p(.pex_threshold_sentence(r$res)),
+                       same_patients(r$res))
+      }
     })
     .pex_readout_plot(input, output, "th_plot", function() {
       r <- th_res()
@@ -4055,19 +4061,23 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification(problem, type = "error", duration = 10)
         return()
       }
-      n <- if (length(input$tw_n) == 1L) as.integer(input$tw_n) else 31L
-      out <- tryCatch(pex_twoway(m, p$name[ax[[1L]]$j], p$name[ax[[2L]]$j],
-                                 x_range = ax[[1L]]$range, y_range = ax[[2L]]$range, n = n),
-                      error = function(e) {
-                        shiny::showNotification(conditionMessage(e), type = "error",
-                                                duration = 10)
-                        NULL
-                      })
-      if (!is.null(out)) tw_res(list(res = out, version = results_version()))
+      # A grid size the box does not offer is the default.
+      n <- if (isTRUE(input$tw_n %in% c("11", "21", "31", "51"))) as.integer(input$tw_n) else 31L
+      # A simulation runs at the n^2 combinations and the base case twice.
+      start_analysis(n * n + 2L, function() {
+        out <- tryCatch(shiny::withProgress(
+          pex_twoway(m, p$name[ax[[1L]]$j], p$name[ax[[2L]]$j], x_range = ax[[1L]]$range,
+                     y_range = ax[[2L]]$range, n = n),
+          message = "Running the two-way analysis"), error = analysis_error)
+        if (!is.null(out)) tw_res(list(res = out, version = results_version()))
+      })
     })
     output$tw_text <- shiny::renderUI({
       r <- tw_res()
-      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_twoway_sentence(r$res)))
+      if (!is.null(r)) {
+        shiny::tagList(stale_note(r), shiny::p(.pex_twoway_sentence(r$res)),
+                       same_patients(r$res))
+      }
     })
     .pex_readout_plot(input, output, "tw_plot", function() {
       r <- tw_res()

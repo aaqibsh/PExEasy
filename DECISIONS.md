@@ -6788,3 +6788,49 @@ later), **Open** (needs your input before going further).
   which the test "the parts of the app that need time or states are shown
   for models with cycles" does not expect: it fails until the user allows
   its change (progress.md 11.26).
+
+### D169. A simulation's threshold and two-way analyses — Adopted **[discuss]**
+- **What:** `pex_threshold()` and `pex_twoway()` take patient-level
+  simulations (on the desktop; the web version gives the files that run
+  them on the user's computer, as for a simulation's other analyses). The
+  app shows the *Threshold* card and the *Two-way* tab for simulations;
+  the report and the methods file describe them.
+- **How:** each value, or combination of values, is a run of the
+  simulation with every other input at its base-case value. Every run
+  simulates the same patients with the same random numbers (the model's
+  seed and each patient's own stream, D103), as the one-way analysis
+  does, so the net benefit changes only with the parameters (common random
+  numbers) and the base case is that of `pex_run()`. A simulation's
+  thresholds are located to a millionth of the range searched (a cohort
+  model's to 1e-14 of it), as each step of the search is a run of the
+  simulation. The results printed, shown in the app and reported carry a
+  note: every run had the same patients, and other patients would move the
+  result by its Monte Carlo error. The defaults stay (50 values; 31 x 31):
+  the app adds an 11 x 11 grid for every model and, for a simulation,
+  estimates the time from the base case's run and asks before an analysis
+  of more than two minutes, as for the PSA. (Planned, then dropped: a
+  change to the budget lines of a simulation's R script. A simulation's R
+  script is WARDEN's script of its base case alone, `.pex_des_script()`,
+  with no analyses, so there was nothing left over from 11.26; see
+  progress.md 11.27.)
+- **Why:** the user, 24 December 2026: "Please continue building the due
+  features of patient simulation ... and do not stop but continue working
+  documenting decisions" (progress.md 11.27); D86's phase 2 left these two
+  analyses for later.
+- **[discuss]:** (1) a simulation's threshold is that of its simulated
+  patients: with another seed, or more patients, it moves by its Monte
+  Carlo error, which is not computed (`pex_replicate()` shows that of the
+  base case); (2) the search's precision, a millionth of the range, is
+  coarser than a cohort model's, as each step costs a run; (3) the defaults
+  of 50 values and a 31 x 31 grid are kept for simulations, rather than
+  defaults that depend on the type of model, since the grid size is saved
+  with the model (31 unless chosen) and the R script writes it only when it
+  is not 31: an R call without `n` can take long (961 runs for the
+  two-way), which the help says; (4) the runs are not spread over several
+  cores (WARDEN's parallel runs split the simulations of a PSA, not
+  sensitivity runs); (5) the app's estimate for a threshold analysis counts
+  its values, two runs of the base case and 15 steps of the search, and
+  says "about"; (6) the base case's net benefit in the result of
+  `pex_threshold()` (`base$inmb`) no longer carries the intervention's name,
+  for every type of model, as its value (`base$value`) never did (found by
+  the new test, which compares it with a plain number).

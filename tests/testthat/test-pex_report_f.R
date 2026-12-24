@@ -129,6 +129,22 @@ test_that("pex_report adds two-way analyses", {
   expect_error(pex_report(m, twoway = list(tw, pex_run(m))), "'twoway'")
 })
 
+test_that("pex_report says that a simulation's threshold and two-way runs had the same patient", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_des()
+  th <- pex_threshold(m, "cost_on", "B", range = c(50, 150), n = 3)
+  tw <- pex_twoway(m, "cost_on", "cost_check", x_range = c(50, 150), y_range = c(0, 100),
+                   n = 3)
+  html <- pex_report(m, threshold = th, twoway = tw)
+  expect_match(html, ">Threshold analysis</h2>", fixed = TRUE)
+  expect_match(html, ">Two-way sensitivity analysis</h2>", fixed = TRUE)
+  expect_match(html, paste("Every run simulated the same patient, with the same random numbers:",
+                           "with other patients, the thresholds would differ by their Monte",
+                           "Carlo error."), fixed = TRUE)
+  expect_match(html, "the edges between the strategies would move by their Monte Carlo error.",
+               fixed = TRUE)
+})
+
 test_that("the report's PSA section ranks the parameters by EVPPI", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_three_state()

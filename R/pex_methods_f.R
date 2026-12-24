@@ -789,8 +789,8 @@ li { margin: 0.2em 0; }"
   rc <- s$discount_costs
   re <- s$discount_effects
   rate <- .pex_methods_rate
-  names_ran <- c(dsa = "one-way", scenarios = "scenario",
-                 psa = .pex_methods_psa_label(analyses$psa))
+  names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
+                 scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   costs <- oc$variable[oc$kind == "cost"]
   qalys <- oc$variable[oc$kind == "qaly"]
@@ -1356,6 +1356,14 @@ li { margin: 0.2em 0; }"
   code <- .pex_doc_code
   comparator <- .pex_comparator(model)
   several <- nrow(model$strategies) > 1L
+  # Each run of a simulation's threshold and two-way analyses had the same
+  # patients (D169).
+  des <- model$type == "des"
+  same <- if (des) {
+    paste0("the same ", if (s$patients == 1) "patient" else
+             paste(formatC(s$patients, format = "d", big.mark = ","), "patients"),
+           " and random numbers")
+  }
   out <- c(out, list(.pex_doc_p("The analyses below were run on this version of the model; ",
                                 "their results are in the report of the model.")))
   if (!is.null(analyses$dsa)) {
@@ -1380,10 +1388,13 @@ li { margin: 0.2em 0; }"
                .pex_doc_p("For ", code(th$parameter), ", the value at which the incremental net ",
                           "monetary benefit of ", th$intervention, " against ", th$comparator,
                           " at ", money(th$wtp), " per QALY was 0 was searched for from ",
-                          num(th$range[1L]), " to ", num(th$range[2L]), ": the model was run at ",
-                          nrow(th$curve), " evenly spaced values, every other input at its ",
-                          "base-case value, and each change of sign between neighboring values ",
-                          "was located by root finding (", code("uniroot()"), " in R).")
+                          num(th$range[1L]), " to ", num(th$range[2L]), ": the ",
+                          if (des) "simulation" else "model", " was run at ", nrow(th$curve),
+                          " evenly spaced values, every other input at its base-case value",
+                          if (des) paste(" and every run with", same), ", and each change of ",
+                          "sign between neighboring values was located by root finding (",
+                          code("uniroot()"), " in R)", if (des) " to a millionth of the range",
+                          ".")
              }))
   }
   if (length(analyses$twoway) > 0L) {
@@ -1394,7 +1405,10 @@ li { margin: 0.2em 0; }"
                           num(tw$x_values[n]), ") and ", code(tw$y), " (from ",
                           num(tw$y_values[1L]), " to ", num(tw$y_values[n]), ") were varied ",
                           "together over a grid of ", n, " \u00d7 ", n, " evenly spaced values, ",
-                          "every other input at its base-case value. At each combination, the ",
+                          "every other input at its base-case value",
+                          if (des) paste(" and each combination a run of the simulation with",
+                                         same),
+                          ". At each combination, the ",
                           "optimal strategy was the one with the highest net monetary benefit at ",
                           money(tw$wtp), " per QALY (ties went to the strategy listed first).")
              }))

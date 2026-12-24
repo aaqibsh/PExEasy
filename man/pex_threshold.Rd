@@ -52,6 +52,16 @@ change of sign of the INMB between two of them is refined with
 two values (the INMB dipping below 0 and back) are missed; the plot of
 \code{\link[=pex_plot_threshold]{pex_plot_threshold()}} shows the curve. When the INMB is 0 at every value
 (the strategies do not differ), there is no threshold.
+
+In a patient-level simulation, each value is a run of the simulation with
+the same patients and random numbers as the base case, so the INMB changes
+only with the parameter and the base case's INMB is that of \code{\link[=pex_run]{pex_run()}}.
+The thresholds are those of the simulated patients: with other patients,
+they would differ by their Monte Carlo error, which more patients reduce.
+The search stops at 1e-6 of the range, as each of its steps is a run. A
+simulation runs about \code{n} + 17 times (the values, the base case twice and
+about 15 steps of the search for each threshold), so give a slow
+simulation a smaller \code{n}.
 }
 \examples{
 th <- pex_threshold(pex_example("hiv"), "c_lami", "Combination",

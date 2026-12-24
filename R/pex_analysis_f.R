@@ -3519,6 +3519,16 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
 #' [pex_plot_threshold()] shows the curve. When the INMB is 0 at every value
 #' (the strategies do not differ), there is no threshold.
 #'
+#' In a patient-level simulation, each value is a run of the simulation with
+#' the same patients and random numbers as the base case, so the INMB changes
+#' only with the parameter and the base case's INMB is that of [pex_run()].
+#' The thresholds are those of the simulated patients: with other patients,
+#' they would differ by their Monte Carlo error, which more patients reduce.
+#' The search stops at 1e-6 of the range, as each of its steps is a run. A
+#' simulation runs about `n` + 17 times (the values, the base case twice and
+#' about 15 steps of the search for each threshold), so give a slow
+#' simulation a smaller `n`.
+#'
 #' @param model A `pex_model`.
 #' @param parameter Name of the parameter.
 #' @param intervention Strategy compared with the comparator.
@@ -3545,8 +3555,6 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
 pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
                           range = NULL, n = 50L) {
   model <- .pex_read_model(model, "pex_threshold")
-  .pex_assert_cohort(model, "pex_threshold",
-                     "it runs the model many times, which is slow for a simulation")
   p <- model$parameters
   if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
     stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
@@ -3600,10 +3608,12 @@ pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp
          "; search a narrower range.", call. = FALSE)
   }
   thresholds <- if (all(f == 0)) numeric(0) else grid[f == 0]
+  # Each step of a simulation's search is a run of the simulation.
+  tol <- diff(range) * if (model$type == "des") 1e-6 else 1e-14
   for (k in which(sign(f[-n]) * sign(f[-1L]) < 0)) {
     thresholds <- c(thresholds,
                     stats::uniroot(inmb, grid[c(k, k + 1L)], f.lower = f[k],
-                                   f.upper = f[k + 1L], tol = 1e-14 * diff(range))$root)
+                                   f.upper = f[k + 1L], tol = tol)$root)
   }
   thresholds <- sort(thresholds)
   # Each part of the range between thresholds has one sign; the grid values in
@@ -3617,7 +3627,7 @@ pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp
   }, logical(1))
   structure(list(model = model, parameter = parameter, intervention = intervention,
                  comparator = comparator, wtp = wtp, range = range,
-                 base = list(value = unname(base[j]), inmb = inmb(base[j])),
+                 base = list(value = unname(base[j]), inmb = unname(inmb(base[j]))),
                  curve = data.frame(value = grid, inmb = f), thresholds = thresholds,
                  regions = data.frame(from = from, to = to, cost_effective = cost_effective)),
             class = "pex_threshold")
@@ -3654,11 +3664,28 @@ pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp
          " cost-effective compared with ", x$comparator, at, where, searched)
 }
 
+# For a simulation's threshold or two-way analysis `x`, the note that every
+# run had the same patients; NULL for other models.
+.pex_same_patients_note <- function(x) {
+  if (x$model$type != "des") return(NULL)
+  n <- x$model$settings$patients
+  paste0("Every run simulated the same ",
+         if (n == 1) "patient" else paste(formatC(n, format = "d", big.mark = ","), "patients"),
+         ", with the same random numbers: with other patients, ",
+         if (inherits(x, "pex_threshold")) {
+           "the thresholds would differ by their Monte Carlo error."
+         } else {
+           "the edges between the strategies would move by their Monte Carlo error."
+         })
+}
+
 #' @export
 print.pex_threshold <- function(x, ...) {
   cat("Threshold analysis of ", x$parameter, " (base case ",
       .pex_num_label(x$base$value, 6), ")\n\n",
       .pex_threshold_sentence(x), "\n", sep = "")
+  note <- .pex_same_patients_note(x)
+  if (!is.null(note)) cat(note, "\n", sep = "")
   invisible(x)
 }
 
@@ -3675,6 +3702,13 @@ print.pex_threshold <- function(x, ...) {
 #' The model is run at the `n` x `n` combinations of `n` evenly spaced values
 #' of the two parameters, together as vectors (in chunks of 5,000 runs), and
 #' at the base case. Ties go to the strategy listed first, as in the PSA.
+#'
+#' In a patient-level simulation, each combination is a run of the simulation
+#' with the same patients and random numbers as the base case, so the map
+#' changes only with the parameters; with other patients, the edges between
+#' the strategies would move by their Monte Carlo error. A simulation runs
+#' `n`^2 + 2 times (the default grid of 31 x 31: 963 runs), so give a slow
+#' simulation a smaller `n`.
 #'
 #' @param model A `pex_model`.
 #' @param x,y Names of the two parameters (on the horizontal and the vertical
@@ -3700,8 +3734,6 @@ print.pex_threshold <- function(x, ...) {
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                        n = 31L) {
   model <- .pex_read_model(model, "pex_twoway")
-  .pex_assert_cohort(model, "pex_twoway",
-                     "it runs the model many times, which is slow for a simulation")
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
   }
@@ -3806,6 +3838,8 @@ pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
 print.pex_twoway <- function(x, ...) {
   cat("Two-way sensitivity analysis of ", x$x, " and ", x$y, "\n\n",
       .pex_twoway_sentence(x), "\n", sep = "")
+  note <- .pex_same_patients_note(x)
+  if (!is.null(note)) cat(note, "\n", sep = "")
   invisible(x)
 }
 

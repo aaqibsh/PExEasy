@@ -576,6 +576,38 @@ test_that("analyses that need cycles refuse simulations", {
   for (f in calls) expect_error(f(), "not available for patient-level simulations")
 })
 
+test_that("a simulation's threshold analysis runs the same patients at every value", {
+  m <- ssd_patients(100L)
+  inmb <- function(model) {
+    s <- pex_run(model)$summary
+    model$settings$wtp * (s$qaly[s$strategy == "int"] - s$qaly[s$strategy == "noint"]) -
+      (s$cost[s$strategy == "int"] - s$cost[s$strategy == "noint"])
+  }
+  th <- pex_threshold(m, "cost.int", "int", range = c(500, 4500), n = 5)
+  expect_equal(th$base$inmb, inmb(m))
+  f <- th$curve$inmb
+  expect_lt(max(abs(diff(f, differences = 2))), 1e-9 * max(abs(f)))
+  expect_length(th$thresholds, 1L)
+  expect_lt(abs(th$thresholds - (500 - f[1] * 4000 / (f[5] - f[1]))), 1e-6 * 4000)
+  m$parameters$value[m$parameters$name == "cost.int"] <- 1500
+  expect_equal(f[2], inmb(m))
+  expect_output(print(th), "Every run simulated the same 100 patients", fixed = TRUE)
+})
+
+test_that("a simulation's two-way analysis runs the same patients at every combination", {
+  m <- ssd_patients(100L)
+  tw <- pex_twoway(m, "cost.int", "HR_int", x_range = c(500, 4500), y_range = c(0.5, 0.9),
+                   n = 3)
+  s <- pex_run(m)$summary
+  expect_identical(tw$base$optimal, s$strategy[which.max(m$settings$wtp * s$qaly - s$cost)])
+  m$parameters$value[match(c("cost.int", "HR_int"), m$parameters$name)] <- c(4500, 0.9)
+  s <- pex_run(m)$summary
+  expect_equal(unlist(tw$grid[9L, c("x", "y")]), c(x = 4500, y = 0.9))
+  expect_equal(unname(tw$cost[9L, s$strategy]), s$cost)
+  expect_equal(unname(tw$qaly[9L, s$strategy]), s$qaly)
+  expect_output(print(tw), "the edges between the strategies would move", fixed = TRUE)
+})
+
 test_that("a simulation survives JSON and gives a WARDEN script", {
   m <- pex_example("warden_ssd")
   expect_identical(pex_from_json(pex_to_json(m)), m)

@@ -1348,10 +1348,12 @@ img, svg { max-width: 100%; height: auto; }
                   "monetary benefit against the comparator is 0, with every other input ",
                   "at its base-case value: where the decision changes.</p>"))
   for (th in thresholds) {
+    note <- .pex_same_patients_note(th)
     out <- c(out,
              paste0("<h3>", .pex_xml(th$parameter), ": ", .pex_xml(th$intervention),
                     " compared with ", .pex_xml(th$comparator), "</h3>"),
              paste0("<p>", .pex_xml(.pex_threshold_sentence(th)), "</p>"),
+             if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
              .pex_html_plot(function() pex_plot_threshold(th),
                             paste("Net monetary benefit of", th$intervention, "against",
                                   th$parameter)))
@@ -1365,8 +1367,10 @@ img, svg { max-width: 100%; height: auto; }
                   "parameters change together, every other input at its base-case ",
                   "value.</p>"))
   for (tw in twoways) {
+    note <- .pex_same_patients_note(tw)
     out <- c(out, paste0("<h3>", .pex_xml(tw$x), " and ", .pex_xml(tw$y), "</h3>"),
              paste0("<p>", .pex_xml(.pex_twoway_sentence(tw)), "</p>"),
+             if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
              .pex_html_plot(function() pex_plot_twoway(tw),
                             paste("Optimal strategy over", tw$x, "and", tw$y),
                             height = 5.5))

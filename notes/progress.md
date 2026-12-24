@@ -26115,3 +26115,139 @@ with `findInterval()` (a curve of one time, when every simulation ends at
 0, needs no interpolation), and `?pex_plots` says what a simulation's
 returned times are.
 
+
+## 11.27 A simulation's threshold and two-way analyses (D86 phase 2, D169)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop but continue
+working documenting decisions"). `pex_threshold()` and `pex_twoway()`
+refused simulations ("it runs the model many times, which is slow for a
+simulation"); the engine already runs a simulation's rows of parameter
+values as WARDEN's sensitivity runs, with the same patients in every run
+(the one-way analysis uses it). A run of `warden_ssd` with 1,000 patients
+takes about 0.8 s, so a 31 x 31 grid takes about 13 minutes.
+
+Design.
+
+- Both analyses take simulations. Every run simulates the same patients
+  with the same random numbers (the model's seed, each patient's own
+  stream), so the net benefit changes only with the parameters, and the
+  base case is `pex_run()`'s; checked: one call of three rows gives the
+  results of three calls of one row and of the base case.
+- The search for a simulation's thresholds stops at a millionth of the
+  range (a cohort model's at 1e-14 of it): each step is a run, and the
+  threshold's Monte Carlo error is far larger.
+- A note in the printed results, the app, the report and the methods:
+  every run had the same patients; other patients would move the result
+  by its Monte Carlo error.
+- The defaults stay (50 values, a 31 x 31 grid); the app adds an
+  11 x 11 grid for every model and, for a simulation, estimates the time
+  from the base case's run and asks before a long analysis (more than two
+  minutes), as for the PSA; the web version gives the files that run the
+  simulation elsewhere.
+- Left over from 11.26: the R script of a simulation writes the budget
+  impact of its base case only (its PSA and scenarios give none), with its
+  cost outcomes as the categories.
+
+Specification.
+
+1. `pex_threshold()`: no `.pex_assert_cohort()`; the root search's
+   `tol` is `1e-6 * diff(range)` for a simulation, `1e-14 * diff(range)`
+   otherwise. Nothing else changes.
+2. `pex_twoway()`: no `.pex_assert_cohort()`. Nothing else changes.
+3. `.pex_same_patients_note(model, rest)`: NULL unless the model is a
+   simulation; else "Every run simulated the same N patients, with the
+   same random numbers: with other patients, " followed by `rest` (N with
+   a thousands separator; "the same patient" for one). The threshold's
+   `rest`: "the thresholds would differ by their Monte Carlo error."; the
+   two-way's: "the edges between the strategies would move by their Monte
+   Carlo error."
+4. `print.pex_threshold()` and `print.pex_twoway()` print the note after
+   the sentence.
+5. App (`R/pex_app_f.R`): the *Threshold* card is in no panel of type
+   (was `cohort_only()`); `show_type()` no longer hides the *Two-way* tab
+   for simulations; the grid sizes are 11, 21, 31 and 51 (a saved 11 is
+   shown); `run_th` and `run_tw` run through `start_analysis()`, the
+   threshold with `n + 17` runs (n = 50: 67) and `about = TRUE`, the
+   two-way with `n^2 + 2`, inside `shiny::withProgress()` ("Finding the
+   threshold", "Running the two-way analysis"), errors through
+   `analysis_error()`; `th_text` and `tw_text` add the note (small, muted)
+   for a simulation. `start_analysis(runs, run, size = 1, cores = 1L,
+   about = FALSE)` says "It runs the simulation about N times" when
+   `about`.
+6. Report: `.pex_report_threshold()` and `.pex_report_twoway()` add the
+   note after each sentence.
+7. Methods: for a simulation, the threshold paragraph says "the
+   simulation was run at n evenly spaced values, every other input at its
+   base-case value and every run with the same N patients and random
+   numbers" and locates each change of sign "to a millionth of the range";
+   the two-way paragraph adds "each combination a run of the simulation
+   with the same N patients and random numbers". A simulation's key points
+   list the threshold and two-way analyses among those that ran.
+8. R script (`.pex_script_analyses()`): the budget's categories are
+   `.pex_cost_names(model)`; a simulation has no budget lines for its PSA
+   or scenarios.
+9. Docs: `?pex_threshold` and `?pex_twoway` describe simulations; NEWS;
+   the article; D169; CLAUDE.md; the function index.
+
+Plan (tests first, then the code):
+1. `test-pex_des_f.R`: a simulation's threshold (`warden_ssd` with 100
+   patients, `cost.int` from 0 to 10,000, n = 5): the base case's INMB is
+   `pex_run()`'s; the curve is a straight line (same patients: second
+   differences 0 to rounding); the threshold is the line's root to a
+   millionth of the range; the curve at 2,500 is `pex_run()`'s INMB with
+   `cost.int` = 2,500; the print has the note. A simulation's two-way
+   (`cost.int` and `HR_int`, n = 3): the corner combination's costs and
+   QALYs are `pex_run()`'s with those values; the base case's optimal
+   strategy is `pex_run()`'s; the print has the note.
+2. `test-pex_report_f.R`: a simulation's report with both analyses has
+   both sections and their notes.
+3. `test-pex_methods_f.R`: a simulation's methods with both analyses: the
+   key points list them; the paragraphs say the same patients and a
+   millionth of the range.
+4. `test-pex_app_f.R`: the threshold card is in no panel of type and the
+   grid offers 11 x 11; the server runs a simulation's threshold
+   (`app_ssd(30L)`) with the note; a long two-way asks first, then runs
+   with 11 values and the note.
+5. `test-pex_io_f.R`: the R script of a simulation with a budget and a
+   saved threshold: the threshold's line, the base case's budget line with
+   a cost outcome as the category, no PSA budget line.
+Implementation in the files of the specification; no new dependency.
+Speed: a simulation's grid is one call of WARDEN (sensitivity runs), the
+search one run per step, stopped at a millionth of the range.
+
+Plan review against the specification: items 1 to 8 have tests in steps
+1 to 5 (item 9 is documentation); item 1's precision is tested by the
+straight line's root, found to a millionth of the range. Cohort models
+keep their paths: the tolerance branches on the type, and
+`start_analysis()` runs a cohort model's analysis at once, so the app's
+existing threshold and two-way tests keep their results; the saved grid
+sizes 21 and 51 of the settings test are still offered. No existing test
+expects a simulation's threshold or two-way to be refused (the refusal
+test covers `pex_by_state()` and `pex_plot_trace()` only).
+
+Status (24 December 2026): done, with one test awaiting the user. Items 1 to
+7 and 9 are implemented as specified, with two changes found on the way:
+- Item 3: the note's helper takes the result, `.pex_same_patients_note(x)`,
+  and picks the threshold's or the two-way's ending by its class, so its
+  three callers (print, app, report) pass only the result.
+- Item 8 is dropped. A simulation's R script is WARDEN's script of its base
+  case alone (`pex_to_r_script()` calls `.pex_des_script()`), with no
+  analyses: `.pex_script_analyses()` runs only for cohort models and trees,
+  so the leftover found in design does not exist (it was misread). The test
+  written for it (`test-pex_io_f.R`, "the R script of a simulation runs its
+  threshold and its base case's budget impact") fails and is kept until the
+  user answers whether to remove it.
+- The first run found that `pex_threshold()`'s `base$inmb` carried the
+  intervention's name (a 1-row matrix's column picked by number keeps its
+  name); it is now a plain number for every type of model, as `base$value`
+  was (D169 point 6).
+- Code review: the app's two-way now takes only the grid sizes its box
+  offers (else 31), as the saved setting does, so that a size sent by a
+  modified browser cannot reach the simulation's time estimate as NA.
+Checks (minimal, D157): the changed files' tests in C.UTF-8 (des, analysis,
+report, methods: no failures; io: the test above; app: the two known
+failures of 11.26's older test) and in C; one walk in Chromium of
+`warden_ssd` with 200 patients: the threshold of `cost.int` (932.496, with
+the note), the *Two-way* tab with an 11 x 11 grid (with the note), no
+console errors.

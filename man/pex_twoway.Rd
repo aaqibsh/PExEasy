@@ -38,6 +38,13 @@ incremental net monetary benefit is 0 (a two-way threshold).
 The model is run at the \code{n} x \code{n} combinations of \code{n} evenly spaced values
 of the two parameters, together as vectors (in chunks of 5,000 runs), and
 at the base case. Ties go to the strategy listed first, as in the PSA.
+
+In a patient-level simulation, each combination is a run of the simulation
+with the same patients and random numbers as the base case, so the map
+changes only with the parameters; with other patients, the edges between
+the strategies would move by their Monte Carlo error. A simulation runs
+\code{n}^2 + 2 times (the default grid of 31 x 31: 963 runs), so give a slow
+simulation a smaller \code{n}.
 }
 \examples{
 tw <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",

@@ -164,6 +164,21 @@ test_that("pex_methods describes each sensitivity analysis it is given", {
   expect_identical(heads[heads %in% paste("###", analyses)], paste("###", analyses))
 })
 
+test_that("pex_methods says that a simulation's threshold and two-way runs had the same patients", {
+  m <- pex_test_des()
+  th <- pex_threshold(m, "cost_on", "B", range = c(50, 150), n = 3)
+  tw <- pex_twoway(m, "cost_on", "cost_check", x_range = c(50, 150), y_range = c(0, 100),
+                   n = 3)
+  md <- pex_methods(m, threshold = th, twoway = tw)
+  for (x in c("Sensitivity analyses: threshold and two-way.",
+              "the simulation was run at 3 evenly spaced values",
+              "every run with the same patient and random numbers",
+              "to a millionth of the range",
+              "each combination a run of the simulation with the same patient and random")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+})
+
 test_that("pex_methods says when the PSA gives the budget impact of its samples", {
   m <- pex_test_budget_psa()
   psa <- pex_run_psa(m, n_sim = 30, seed = 1)
