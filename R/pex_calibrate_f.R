@@ -927,6 +927,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   ok[positive] <- ok[positive] & x[positive] > 0
   tri <- p$dist %in% c("triangular", "pert")
   ok[tri] <- ok[tri] & x[tri] >= p$min[tri] & x[tri] <= p$max[tri]
+  cut <- p$dist == "truncnormal"
+  ok[cut] <- ok[cut] & (is.na(p$min[cut]) | x[cut] >= p$min[cut]) &
+    (is.na(p$max[cut]) | x[cut] <= p$max[cut])
   ok
 }
 

@@ -10,7 +10,7 @@
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular", "pert", "dirichlet", "samples"),
+           "triangular", "pert", "truncnormal", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known"),
@@ -738,12 +738,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
 #'   `"lognormal"`, `"uniform"`, `"triangular"`, `"pert"` (beta-PERT),
+#'   `"truncnormal"` (a normal distribution cut at `min` and `max`),
 #'   `"dirichlet"`, drawn with its group of the `dirichlet` table, or
 #'   `"samples"`, drawn from the `samples`), `se` (standard error for normal,
-#'   beta and gamma; standard error on the log scale for lognormal, whose
-#'   `value` is the median), `min` and `max` (uniform, triangular and PERT, the
-#'   last two with their mode at `value`), `dsa_low` and `dsa_high` (bounds for
-#'   deterministic sensitivity analysis).
+#'   beta and gamma, the standard deviation of a truncated normal before it is
+#'   cut; standard error on the log scale for lognormal, whose `value` is the
+#'   median), `min` and `max` (uniform, triangular and PERT, the last two with
+#'   their mode at `value`; a truncated normal's bounds, either left blank for
+#'   none), `dsa_low` and `dsa_high` (bounds for deterministic sensitivity
+#'   analysis).
 #' @param calculations Data frame of calculated parameters: `name`,
 #'   `description`, `expression`. They may be listed in any order.
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
@@ -2273,6 +2276,21 @@ pex_set_samples <- function(model, samples, set = "Samples",
         } else if (v < lo || v > hi) {
           log$add("error", "Parameters", nm, lab, "the value (the mode of the PERT ",
                   "distribution) must be between min and max.")
+        }
+      },
+      truncnormal = {
+        if (!need_se("truncated normal")) {
+          NULL
+        } else if (is.finite(lo) && is.finite(hi) && lo >= hi) {
+          log$add("error", "Parameters", nm, lab, "a truncated normal distribution needs ",
+                  "min below max.")
+        } else if ((is.finite(lo) && v < lo) || (is.finite(hi) && v > hi)) {
+          log$add("error", "Parameters", nm, lab, "the value (the mean of the normal ",
+                  "distribution before it is cut) must be between min and max.")
+        } else if (!is.finite(lo) && !is.finite(hi)) {
+          log$add("warning", "Parameters", nm, lab, "a truncated normal distribution ",
+                  "without a min or a max is a normal distribution: give the bounds that ",
+                  "cut it.")
         }
       },
       dirichlet = {

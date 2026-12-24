@@ -593,7 +593,8 @@ pexeasy_app <- function(model = NULL) {
 # "fit" takes the standard error fitted to both limits and "width" the normal
 # approximation, and the sentence gives the other too (D60).
 .pex_ci_note <- function(par, lower, upper, level, method = "width") {
-  d <- par$dist
+  # A truncated normal's standard error is the normal's before it is cut.
+  d <- if (identical(par$dist, "truncnormal")) "normal" else par$dist
   none <- function(...) list(se = NA_real_, text = paste0(...))
   if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
     return(none("Give ", par$name, " a normal, beta, gamma or lognormal distribution in ",
@@ -1626,8 +1627,9 @@ pexeasy_app <- function(model = NULL) {
         "Parameters are the inputs of the model. For the probabilistic analysis, give",
         "each uncertain parameter a distribution: beta for probabilities and utilities,",
         "gamma for costs, lognormal for ratios (its value is the median and its SE is",
-        "on the log scale), normal otherwise; uniform, triangular and PERT ones take a",
-        "minimum and a maximum (the value is the mode of the last two). DSA low and",
+        "on the log scale), normal otherwise, or truncated normal to cut it at a minimum",
+        "or a maximum; uniform, triangular and PERT ones take a minimum and a maximum",
+        "(the value is the mode of the last two). DSA low and",
         "high values are used in the",
         "one-way sensitivity analysis. Write numbers with a point for decimals and no",
         "thousands separators (1500.5). You can paste a block of cells copied from a",

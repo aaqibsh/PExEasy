@@ -8292,3 +8292,21 @@ later), **Open** (needs your input before going further).
 - **Test:** the rank correlation of 20,000 samples within 2% of the given
   one; a wrong kind refused; triangles read from tabs and spaces; a cell
   empty on both sides refused.
+
+### D209. A truncated normal distribution — Adopted **[discuss]**
+
+- **What:** the distribution `"truncnormal"`: a normal with mean `value` and
+  standard deviation `se`, cut at `min` and `max`, either blank for none.
+- **Why:** D138 (1), postponed by D143: models built with dampack or in
+  spreadsheets give utilities truncated normal distributions, and porting
+  them needs it; the beta stays the usual choice for a utility.
+- **How:** drawn through its quantile function from the PSA's uniforms
+  (the upper tail's probabilities when both bounds are above the mean), so
+  correlations, Latin hypercube sampling and the DSA's ranges work as for
+  the others. The value must lie between the bounds; no bound is a warning.
+  The SE card treats its SE as the normal's before it is cut.
+- **[discuss]:** (1) `value` is the mean before the cut, so the PSA's mean
+  differs from the base case (dampack's convention); (2) the value must be
+  inside the bounds; (3) no bound at all is a warning, not an error.
+- **Test:** samples within the bound with the truncated mean; the quantile
+  function against its formula and far in the upper tail; the checks.

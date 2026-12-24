@@ -1418,6 +1418,24 @@ print.pex_summary <- function(x, ...) {
   a + r * stats::qbeta(u, 1 + 4 * (mode - a) / r, 1 + 4 * (b - mode) / r)
 }
 
+# Quantiles of a normal distribution with mean `mu` and standard deviation
+# `sigma` cut at `a` and `b`, either missing for none (D209). Above the mean,
+# the upper tail's probabilities keep their digits.
+.pex_qtruncnorm <- function(u, mu, sigma, a, b) {
+  a <- if (length(a) == 0L || is.na(a)) -Inf else a
+  b <- if (length(b) == 0L || is.na(b)) Inf else b
+  x <- if (a > mu) {
+    qa <- stats::pnorm(a, mu, sigma, lower.tail = FALSE)
+    qb <- stats::pnorm(b, mu, sigma, lower.tail = FALSE)
+    stats::qnorm(qa - u * (qa - qb), mu, sigma, lower.tail = FALSE)
+  } else {
+    pa <- stats::pnorm(a, mu, sigma)
+    pb <- stats::pnorm(b, mu, sigma)
+    stats::qnorm(pa + u * (pb - pa), mu, sigma)
+  }
+  pmin(pmax(x, a), b)
+}
+
 .pex_quantile <- function(par, u) {
   v <- par$value
   switch(par$dist,
@@ -1428,6 +1446,7 @@ print.pex_summary <- function(x, ...) {
          uniform = stats::qunif(u, par$min, par$max),
          triangular = .pex_qtriangle(u, par$min, v, par$max),
          pert = .pex_qpert(u, par$min, v, par$max),
+         truncnormal = .pex_qtruncnorm(u, v, par$se, par$min, par$max),
          rep(v, length(u)))
 }
 
@@ -1559,8 +1578,8 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' transform sampling: one uniform draw per sample and uncertain parameter,
 #' in the order of the parameters table, mapped through the distribution's
 #' quantile function ([qbeta_mse()], [qgamma_mse()], [stats::qnorm()],
-#' [stats::qlnorm()], [stats::qunif()], a triangular or a beta-PERT
-#' quantile). Fixed parameters keep their value.
+#' [stats::qlnorm()], [stats::qunif()], a triangular, a beta-PERT or a
+#' truncated normal quantile). Fixed parameters keep their value.
 #'
 #' Correlated parameters (the `correlations` of [pex_model()]) are sampled
 #' with a Gaussian copula, as in heemod: their uniform draws are turned into

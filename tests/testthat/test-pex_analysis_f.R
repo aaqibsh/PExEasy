@@ -843,6 +843,26 @@ test_that("a beta-PERT parameter is drawn from its minimum to its maximum around
   expect_match(pex_validate(bad)$message, "PERT distribution needs min below max", all = FALSE)
 })
 
+test_that("a truncated normal parameter stays within its bounds", {
+  par <- data.frame(name = c("u", "x"), value = c(0.95, 7), dist = c("truncnormal", "fixed"),
+                    se = c(0.05, NA), min = NA, max = c(1, NA))
+  m <- pex_model(states = c("A", "B"), strategies = "s", parameters = par)
+  expect_false(any(pex_validate(m)$section == "Parameters"))
+  s <- pex_sample_parameters(m, n_sim = 20000, seed = 1)
+  expect_true(all(s[, "u"] <= 1))
+  expect_lt(abs(mean(s[, "u"]) - (0.95 - 0.05 * dnorm(1) / pnorm(1))), 0.001)
+  expect_equal(.pex_qtruncnorm(c(0.25, 0.5), 0, 1, -1, 1), qnorm(pnorm(-1) + c(0.25, 0.5) *
+                                                                  (pnorm(1) - pnorm(-1))))
+  far <- .pex_qtruncnorm(c(0.01, 0.5, 0.99), 0, 1, 6, NA)
+  expect_true(all(is.finite(far) & far >= 6) && !is.unsorted(far))
+  bad <- m
+  bad$parameters$value[1] <- 1.2
+  expect_match(pex_validate(bad)$message, "must be between min and max", all = FALSE)
+  bad$parameters$max[1] <- NA
+  bad$parameters$value[1] <- 0.95
+  expect_match(pex_validate(bad)$message, "without a min or a max", all = FALSE)
+})
+
 test_that("a Latin hypercube puts one sample in each equal part of every distribution", {
   u <- .pex_psa_uniforms(40, 3, "latin")
   for (j in 1:3) expect_identical(sort(ceiling(40 * u[, j])), as.numeric(1:40))

@@ -521,12 +521,16 @@ img, svg { max-width: 100%; height: auto; }
   total <- vapply(dirichlet$group[j], \(g) sum(dirichlet$count[dirichlet$group %in% g]), 0)
   groups <- paste0("count ", .pex_report_num(dirichlet$count[j]), " of ",
                    .pex_report_num(total), " in group ", dirichlet$group[j])
+  cut <- ifelse(is.na(p$min), ifelse(is.na(p$max), "", paste(", up to", .pex_report_num(p$max))),
+                paste0(", from ", .pex_report_num(p$min),
+                       ifelse(is.na(p$max), "", paste(" to", .pex_report_num(p$max)))))
   ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
+         ifelse(p$dist == "truncnormal", paste0("SE ", .pex_report_num(p$se), cut),
          ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
                 ifelse(p$dist %in% c("uniform", "triangular", "pert"),
                        paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)),
                        ifelse(p$dist == "samples" & !is.na(k), sets,
-                              ifelse(p$dist == "dirichlet" & !is.na(j), groups, "")))))
+                              ifelse(p$dist == "dirichlet" & !is.na(j), groups, ""))))))
 }
 
 # Each parameter of each set of samples of a model (D127), in the order of

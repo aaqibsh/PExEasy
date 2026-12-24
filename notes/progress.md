@@ -27587,6 +27587,14 @@ methods tables and sentence; `.pex_parse_matrix()` completes a triangle.
 Tests run once: the new one (5 expectations), the paste test (12) and the
 changed one (5) passed; report and methods run once.
 
+## 11.79 A truncated normal distribution (D209)
+
+`.pex_choices$dist` gains "truncnormal"; checks in
+`.pex_check_parameters()`; `.pex_qtruncnorm()` in `.pex_quantile()`; report
+uncertainty text, methods sentence, calibration bounds, app help text and
+SE card. One new test, run once (7 expectations, after correcting its own
+validation check to the Parameters section).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
