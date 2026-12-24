@@ -108,6 +108,7 @@ reference:
   - title: Budget impact
     contents:
       - pex_budget_impact
+      - pex_set_budget
   - title: Plots and diagrams
     contents:
       - pex_plots

@@ -27556,6 +27556,17 @@ posterior in. One new test, run once, passed (14 expectations); the methods
 and report were run once on the hip example. Untried: the card in a
 browser.
 
+## 11.76 The budget impact's people, health outcomes and market shares (D206)
+
+`pex_budget_impact()` adds `outcomes` (life years, QALYs per year, from
+`.pex_budget_outcomes_per_person()`) and `states` (people in each state at
+each year's end, `.pex_budget_state_shares()`); `pex_set_budget()` fills the
+budget table from eligible people and market shares; the app's budget card
+has two new tables and the *Fill from market shares* dialog
+(`.pex_number_list()`); print, report and methods updated. Two new tests,
+run once, passed (6 and 7 expectations); report and methods run once.
+Untried: the dialog in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

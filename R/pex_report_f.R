@@ -1286,6 +1286,31 @@ img, svg { max-width: 100%; height: auto; }
              `Budget impact` = .pex_fmt(k$impact, 0), check.names = FALSE)
 }
 
+# The life years and QALYs of each year and the people in each state at the
+# end of each year (D206), as shown in the app, the report and the print
+# method.
+.pex_budget_outcomes_table <- function(impact) {
+  o <- impact$outcomes
+  fmt <- function(a, b, d) {
+    digits <- .pex_small_digits(c(a, b), 1)
+    list(.pex_fmt(a, digits), .pex_fmt(b, digits), .pex_fmt(d, digits))
+  }
+  l <- fmt(o$ly_current, o$ly_new, o$ly_difference)
+  q <- fmt(o$qaly_current, o$qaly_new, o$qaly_difference)
+  data.frame(Year = o$year, `Life years, current mix` = l[[1L]],
+             `Life years, new mix` = l[[2L]], `Life years, difference` = l[[3L]],
+             `QALYs, current mix` = q[[1L]], `QALYs, new mix` = q[[2L]],
+             `QALYs, difference` = q[[3L]], check.names = FALSE)
+}
+
+.pex_budget_states_table <- function(impact) {
+  s <- impact$states
+  digits <- .pex_small_digits(c(s$people_current, s$people_new), 1)
+  data.frame(Year = s$year, State = s$state, `Current mix` = .pex_fmt(s$people_current, digits),
+             `New mix` = .pex_fmt(s$people_new, digits),
+             Difference = .pex_fmt(s$difference, digits), check.names = FALSE)
+}
+
 .pex_budget_note <- paste(
   "The cost of each year, undiscounted, of the people who start each strategy in that year",
   "and in the years before, with the current mix of treatments and with the new mix. Each",
@@ -1407,6 +1432,12 @@ img, svg { max-width: 100%; height: auto; }
     if (length(attr(bia, "categories")) > 1L) {
       .pex_html_table(.pex_budget_category_table(bia), "rlrrr",
                       caption = "Budget impact by cost category")
+    },
+    .pex_html_table(.pex_budget_outcomes_table(bia), "rrrrrrr",
+                    caption = "Life years and QALYs of each year, undiscounted"),
+    if (!is.null(bia$states)) {
+      .pex_html_table(.pex_budget_states_table(bia), "rlrrr",
+                      caption = "People in each state at the end of each year")
     })
 }
 

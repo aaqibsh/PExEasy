@@ -31,7 +31,17 @@ each mix), \code{impact} (new minus current) and \code{cumulative_impact};
 it that year (\code{people_current}, \code{people_new});
 \item \code{by_category}: the costs by year and cost category;
 \item \code{per_person}: the cost per person of each strategy in each year after
-starting it (year 1 is the first).
+starting it (year 1 is the first);
+\item \code{outcomes}: for each year, the life years lived in it (\code{ly_current},
+\code{ly_new} and \code{ly_difference}, new minus current), which are the mean
+numbers of people alive in the year, and the QALYs (\code{qaly_current},
+\code{qaly_new} and \code{qaly_difference}), undiscounted, counted as the costs
+are from the life years and QALYs per person in each year after
+starting (\code{NULL} for a PSA);
+\item \code{states}: for a Markov or partitioned survival model, the people in
+each state at the end of each year (\code{people_current}, \code{people_new} and
+\code{difference}), from each strategy's trace at that time after starting,
+linear between cycles (\code{NULL} for other models and for a PSA).
 }
 
 Attributes \code{categories} (those included), \code{currency} and \code{strategies}.
@@ -122,5 +132,6 @@ Impact Analysis Good Practice II Task Force. Value Health.
 2014;17(1):5-14. \doi{10.1016/j.jval.2013.08.2291}
 }
 \seealso{
-\code{\link[=pex_plot_budget_impact]{pex_plot_budget_impact()}}
+\code{\link[=pex_plot_budget_impact]{pex_plot_budget_impact()}}, \code{\link[=pex_set_budget]{pex_set_budget()}} to fill the budget
+table from the eligible people and market shares
 }

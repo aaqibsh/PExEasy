@@ -2291,6 +2291,22 @@ lowers the costs of medical care:
 pex_budget_impact(res, categories = "medical")$years
 ```
 
+`bi$outcomes` gives the life years and QALYs of each year with both mixes,
+undiscounted (the life years of a year are the mean number of people alive in
+it), and `bi$states` the people in each state at the end of each year.
+`pex_set_budget()` fills the budget table from the people eligible to start
+each year and each strategy's market share in both mixes; these shares give
+the example's table:
+
+```{r}
+bi$outcomes
+shares <- rbind(c(Monotherapy = 0.75, Combination = 0.25), c(0.5, 0.5), c(0.3, 0.7),
+                c(0.2, 0.8), c(0.2, 0.8))
+b2 <- pex_set_budget(res$model, eligible = c(1000, 250, 250, 250, 250),
+                     current = c(Monotherapy = 1), new = shares)$budget
+all.equal(b2$new, res$model$budget$new)
+```
+
 The PSA of a model with a budget table also keeps each sample's costs in the
 years of the table, so `pex_budget_impact()` of the PSA gives the budget
 impact of each sample: each year's mean over the samples with its 95%

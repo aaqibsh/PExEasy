@@ -2621,7 +2621,18 @@ li { margin: 0.2em 0; }"
              "below)"),
         kappa, bi))
   }
-  c(out, equation,
+  outcomes <- switch(
+    model$type,
+    decision_tree = paste("The life years and QALYs of each year were counted in the same way,",
+                          "those of a strategy in the year people start it."),
+    des = paste("The life years and QALYs of each year, undiscounted, were counted in the same",
+                "way, from the simulated patients' mean life years and QALYs in each year of the",
+                "simulation."),
+    paste("The life years and QALYs of each year, undiscounted, were counted in the same way,",
+          "from the life years and QALYs per person in each year after starting, and the people",
+          "in each state at the end of each year from each strategy's trace at that time after",
+          "starting, linear between cycles."))
+  c(out, equation, list(.pex_doc_p(outcomes)),
     list(.pex_doc_table(data.frame(Year = .pex_report_num(raw$year), Strategy = raw$strategy,
                                    `People, current mix` = .pex_report_num(raw$current),
                                    `People, new mix` = .pex_report_num(raw$new),

@@ -292,6 +292,37 @@ test_that("pex_budget_impact says when the model has no cost categories", {
                "the model has no cost categories, so all its costs are zero", fixed = TRUE)
 })
 
+test_that("pex_budget_impact gives each year's life years, QALYs and people in each state", {
+  res <- pex_run(pex_example("hiv"))
+  bia <- pex_budget_impact(res)
+  mono <- res$cycles$Monotherapy
+  expect_equal(bia$outcomes$ly_current[1], 1000 * mono$ly[1])
+  expect_equal(bia$outcomes$qaly_current[2], 1000 * mono$qaly[2] + 250 * mono$qaly[1])
+  expect_equal(bia$outcomes$ly_difference, bia$outcomes$ly_new - bia$outcomes$ly_current)
+  tr <- res$trace$Monotherapy
+  expect_equal(bia$states$people_current[bia$states$year == 2],
+               unname(1000 * tr[3, ] + 250 * tr[2, ]))
+  b <- res$model$budget
+  expect_equal(unname(c(tapply(bia$states$people_new, bia$states$year, sum))),
+               cumsum(unname(c(tapply(b$new, b$year, sum)))))
+  expect_null(pex_budget_impact(pex_run_psa(res$model, n_sim = 20, seed = 1))$outcomes)
+})
+
+test_that("pex_set_budget fills the budget table from eligible people and market shares", {
+  m <- pex_set_budget(pex_example("hiv"), eligible = c(1000, 250), current = c(Monotherapy = 1),
+                      new = rbind(c(Monotherapy = 0.75, Combination = 0.25), c(0.5, 0.5)))
+  expect_equal(m$budget$strategy, rep(c("Monotherapy", "Combination"), 2))
+  expect_equal(m$budget$current, c(1000, 0, 250, 0))
+  expect_equal(m$budget$new, c(750, 250, 125, 125))
+  expect_error(pex_set_budget(m, 100, c(Monotherapy = 80, Combination = 20), c(Monotherapy = 1)),
+               "fractions from 0 to 1")
+  expect_error(pex_set_budget(m, 100, c(Monotherapy = 0.5), c(Monotherapy = 1)), "add up to 0.5")
+  expect_error(pex_set_budget(m, 100, c(Other = 1), c(Monotherapy = 1)),
+               "'Other' in 'current' is not a strategy")
+  expect_error(pex_set_budget(m, 1:3, c(Monotherapy = 1),
+                              rbind(c(Monotherapy = 1), c(Monotherapy = 1))), "'new' gives 2 years")
+})
+
 test_that("pex_budget_impact of a PSA gives the budget impact of each sample", {
   m <- pex_test_budget_psa()
   psa <- pex_run_psa(m, n_sim = 40, seed = 3)

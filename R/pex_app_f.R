@@ -2076,6 +2076,8 @@ pexeasy_app <- function(model = NULL) {
                "A block copied from a spreadsheet can be pasted from any column. The table is",
                "saved with the model and changes no other result."),
       .pex_grid_div("grid_budget"),
+      shiny::div(shiny::actionButton("budget_shares", "Fill from market shares",
+                                     class = "btn-sm btn-outline-secondary mb-2")),
       shiny::conditionalPanel(
         "output.budget_several_categories",
         shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
@@ -2085,7 +2087,10 @@ pexeasy_app <- function(model = NULL) {
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
-        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")))),
+        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")),
+        bslib::accordion_panel("Life years and QALYs", .pex_table_div("res_budget_outcomes")),
+        bslib::accordion_panel("People in each state at the end of each year",
+                               .pex_table_div("res_budget_states")))),
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
@@ -2711,6 +2716,15 @@ pexeasy_app <- function(model = NULL) {
 
 # The methods of the Calibration card; "auto" leaves the choice to
 # pex_calibrate().
+# Numbers typed in one box, separated by spaces or semicolons, as the
+# budget dialog takes them (D206): numeric(0) for a blank box, NA where a
+# piece is not a number in decimal notation (a comma is never one).
+.pex_number_list <- function(text) {
+  text <- trimws(paste(text, collapse = " "))
+  if (!nzchar(text)) return(numeric(0))
+  .pex_as_number(strsplit(text, "[[:space:];]+")[[1L]])
+}
+
 .pex_calibration_methods <- c(
   "Automatic (Brent's method for one parameter, Nelder-Mead for more)" = "auto",
   "Nelder-Mead" = "Nelder-Mead", "BFGS (no bounds)" = "BFGS", "L-BFGS-B" = "L-BFGS-B",
@@ -4414,6 +4428,100 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "res_budget_plot", \() pex_plot_budget_impact(budget_run()))
     output$res_budget_strategy <- shiny::renderTable(.pex_budget_strategy_table(budget_run()),
                                                      align = "rlrrrr")
+    output$res_budget_outcomes <- shiny::renderTable(.pex_budget_outcomes_table(budget_run()),
+                                                     align = "rrrrrrr")
+    output$res_budget_states <- shiny::renderTable({
+      bia <- budget_run()
+      shiny::validate(shiny::need(!is.null(bia$states), paste(
+        "The people in each state are given for Markov and partitioned survival models, whose",
+        "cohort moves between the states.")))
+      .pex_budget_states_table(bia)
+    }, align = "rlrrr")
+    # The budget table filled from the eligible people and market shares
+    # (D206), each box a number for every year or one for each year.
+    shiny::observeEvent(input$budget_shares, {
+      strategies <- model()$strategies$name
+      row <- function(i) {
+        shiny::tags$tr(
+          shiny::tags$td(strategies[i]),
+          shiny::tags$td(shiny::textInput(paste0("bs_current_", i), NULL, width = "100%")),
+          shiny::tags$td(shiny::textInput(paste0("bs_new_", i), NULL, width = "100%")))
+      }
+      shiny::showModal(shiny::modalDialog(
+        title = "Fill the budget table from market shares",
+        shiny::p(paste(
+          "Give the people eligible to start a strategy in each year, counting people already",
+          "treated in year 1, and each strategy's share of them without the new technology",
+          "(current mix) and with it (new mix). A box takes one number for every year, or one",
+          "for each year separated by spaces, such as 10 20 30 for years 1 to 3. Each year's",
+          "shares add up to 100% in each mix, and a blank share is 0. The table replaces the",
+          "budget table.")),
+        shiny::textInput("bs_eligible", "People eligible each year", width = "100%"),
+        shiny::tags$table(
+          class = "table table-sm",
+          shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Strategy"),
+                                           shiny::tags$th("Current mix (%)"),
+                                           shiny::tags$th("New mix (%)"))),
+          shiny::tags$tbody(lapply(seq_along(strategies), row))),
+        footer = shiny::tagList(shiny::modalButton("Cancel"),
+                                shiny::actionButton("bs_fill", "Fill the table",
+                                                    class = "btn-primary")),
+        easyClose = TRUE))
+    })
+    shiny::observeEvent(input$bs_fill, {
+      m <- model()
+      strategies <- m$strategies$name
+      eligible <- .pex_number_list(input$bs_eligible)
+      shares <- lapply(c(current = "bs_current_", new = "bs_new_"), function(prefix) {
+        lapply(seq_along(strategies), \(i) .pex_number_list(input[[paste0(prefix, i)]]))
+      })
+      typed <- c(list(eligible), unlist(shares, recursive = FALSE))
+      Y <- max(lengths(typed))
+      problem <- if (length(eligible) == 0L) {
+        "Give the people eligible to start a strategy in each year."
+      } else if (anyNA(unlist(typed))) {
+        paste("Write each number in decimal notation without thousands separators, and",
+              "separate the years' numbers with spaces.")
+      } else if (any(!lengths(typed) %in% c(0L, 1L, Y))) {
+        paste0("Each box takes one number for every year or one for each of the ", Y,
+               " years.")
+      } else if (any(!is.finite(eligible)) || any(eligible < 0)) {
+        "The people eligible must be numbers of people, 0 or more."
+      } else if (any(unlist(shares) < 0 | unlist(shares) > 100)) {
+        "The shares must be percentages from 0 to 100."
+      }
+      mixes <- lapply(shares, function(s) {
+        x <- matrix(0, Y, length(strategies), dimnames = list(NULL, strategies))
+        for (i in seq_along(s)) if (length(s[[i]]) > 0L) x[, i] <- rep_len(s[[i]], Y)
+        x
+      })
+      if (is.null(problem)) {
+        for (w in names(mixes)) {
+          sums <- rowSums(mixes[[w]])
+          bad <- which(abs(sums - 100) > 0.1)
+          if (length(bad) > 0L) {
+            problem <- paste0("The shares of the ", w, " mix add up to ",
+                              format(sums[bad[1L]], digits = 4), "%",
+                              if (Y > 1L) paste(" in year", bad[1L]), " rather than 100%.")
+            break
+          }
+        }
+      }
+      if (is.null(problem)) {
+        res <- tryCatch(pex_set_budget(m, eligible, mixes$current / 100, mixes$new / 100),
+                        error = \(e) e)
+        if (inherits(res, "error")) {
+          problem <- sub("^pex_set_budget\\(\\): ", "", conditionMessage(res))
+        }
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "warning")
+        return()
+      }
+      set_model(res)
+      push_grid("budget")
+      shiny::removeModal()
+    })
     output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),
                                                      align = "rlrrr")
     # Simulated patients

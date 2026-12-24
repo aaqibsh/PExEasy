@@ -342,7 +342,17 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'     it that year (`people_current`, `people_new`);
 #'   * `by_category`: the costs by year and cost category;
 #'   * `per_person`: the cost per person of each strategy in each year after
-#'     starting it (year 1 is the first).
+#'     starting it (year 1 is the first);
+#'   * `outcomes`: for each year, the life years lived in it (`ly_current`,
+#'     `ly_new` and `ly_difference`, new minus current), which are the mean
+#'     numbers of people alive in the year, and the QALYs (`qaly_current`,
+#'     `qaly_new` and `qaly_difference`), undiscounted, counted as the costs
+#'     are from the life years and QALYs per person in each year after
+#'     starting (`NULL` for a PSA);
+#'   * `states`: for a Markov or partitioned survival model, the people in
+#'     each state at the end of each year (`people_current`, `people_new` and
+#'     `difference`), from each strategy's trace at that time after starting,
+#'     linear between cycles (`NULL` for other models and for a PSA).
 #'
 #'   Attributes `categories` (those included), `currency` and `strategies`.
 #'
@@ -368,7 +378,8 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'   analysis - principles of good practice: report of the ISPOR 2012 Budget
 #'   Impact Analysis Good Practice II Task Force. Value Health.
 #'   2014;17(1):5-14. \doi{10.1016/j.jval.2013.08.2291}
-#' @seealso [pex_plot_budget_impact()]
+#' @seealso [pex_plot_budget_impact()], [pex_set_budget()] to fill the budget
+#'   table from the eligible people and market shares
 #' @export
 #'
 #' @examples
@@ -522,6 +533,25 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
       impact = by_year(by_category$new - by_category$current), stringsAsFactors = FALSE),
     per_person = data.frame(strategy = rep(strategies, each = Y), year = rep(years, K),
                             cost = as.vector(per_person), stringsAsFactors = FALSE))
+  # The life years, QALYs and people in each state of each year (D206); a
+  # PSA keeps no yearly outcomes.
+  if (!psa) {
+    po <- .pex_budget_outcomes_per_person(results, Y)
+    oc <- lapply(people, \(p) apply(.pex_budget_costs(p, po), c(1L, 3L), sum))
+    out$outcomes <- data.frame(
+      year = years, ly_current = oc$current[, 2L], ly_new = oc$new[, 2L],
+      ly_difference = oc$new[, 2L] - oc$current[, 2L], qaly_current = oc$current[, 1L],
+      qaly_new = oc$new[, 1L], qaly_difference = oc$new[, 1L] - oc$current[, 1L])
+    if (model$type %in% c("markov", "psm")) {
+      occ <- .pex_budget_state_shares(results, Y)
+      sc <- lapply(people, \(p) apply(.pex_budget_costs(p, occ), c(1L, 3L), sum))
+      S <- dim(occ)[3L]
+      out$states <- data.frame(
+        year = rep(years, each = S), state = rep(model$states$name, Y),
+        people_current = by_year(sc$current), people_new = by_year(sc$new),
+        difference = by_year(sc$new - sc$current), stringsAsFactors = FALSE)
+    }
+  }
   n_sim <- NULL
   if (psa) {
     n_sim <- dim(kept)[1L]
@@ -568,6 +598,10 @@ print.pex_budget_impact <- function(x, ...) {
   if (is.null(n_sim)) {
     cat("\n")
     print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+    if (!is.null(x$outcomes)) {
+      cat("Life years and QALYs, undiscounted\n")
+      print(.pex_budget_outcomes_table(x), row.names = FALSE, right = TRUE)
+    }
   } else {
     cat(": means over ", format(n_sim, big.mark = ","), " PSA samples, with 95% intervals\n",
         sep = "")
@@ -638,6 +672,167 @@ print.pex_budget_impact <- function(x, ...) {
     }
   }
   cost
+}
+
+# The QALYs and life years per person of each strategy in each year after
+# starting it (years x strategies x 2, QALYs first), undiscounted and shared
+# between the years as the costs are (D206): a decision tree's in the first
+# year, a simulation's mean of each year of the simulation (0 after its
+# last), and a cohort model's cycles shared by .pex_year_shares(), with the
+# QALYs counted at the start in the first year.
+.pex_budget_outcomes_per_person <- function(results, Y) {
+  model <- results$model
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  po <- array(0, c(Y, K, 2L))
+  if (model$type == "decision_tree") {
+    i <- match(strategies, results$summary$strategy)
+    po[1L, , 1L] <- results$summary$qaly_undisc[i]
+    po[1L, , 2L] <- results$summary$ly_undisc[i]
+  } else if (model$type == "des") {
+    for (i in seq_len(K)) {
+      cy <- results$cycles[[strategies[i]]]
+      keep <- cy$cycle <= Y
+      po[cy$cycle[keep], i, 1L] <- cy$qaly[keep]
+      po[cy$cycle[keep], i, 2L] <- cy$ly[keep]
+    }
+  } else {
+    per_cycle <- lapply(strategies, \(k) cbind(results$cycles[[k]]$qaly, results$cycles[[k]]$ly))
+    sv <- results$start_values
+    at_start <- if (!is.null(sv)) {
+      cbind(sv$amount[match(paste(strategies, "qaly", sep = "\r"),
+                            paste(sv$strategy, sv$value, sep = "\r"))], 0)
+    }
+    po <- .pex_budget_per_person(
+      .pex_year_shares(model$settings$n_cycles, model$settings$cycle_length, Y), per_cycle,
+      at_start)
+  }
+  po
+}
+
+# The share of each strategy's cohort in each state at the end of each year
+# after starting it (years x strategies x states), from its trace, linear
+# between the cycles around the end of a year, so exact when cycles divide a
+# year (D206). The budget is never longer than the time horizon.
+.pex_budget_state_shares <- function(results, Y) {
+  model <- results$model
+  strategies <- model$strategies$name
+  states <- model$states$name
+  at <- seq_len(Y) / model$settings$cycle_length
+  whole <- abs(at - round(at)) < 1e-9 * at
+  at[whole] <- round(at[whole])
+  lo <- floor(at)
+  w <- at - lo
+  occ <- array(0, c(Y, length(strategies), length(states)))
+  for (i in seq_along(strategies)) {
+    tr <- results$trace[[strategies[i]]][, states, drop = FALSE]
+    hi <- pmin(lo + 2, nrow(tr))
+    occ[, i, ] <- tr[lo + 1, , drop = FALSE] * (1 - w) + tr[hi, , drop = FALSE] * w
+  }
+  occ
+}
+
+#' Fill a model's budget table from the eligible people and market shares
+#'
+#' Sets the budget table of a model, the people who start each strategy in
+#' each year (see [pex_budget_impact()]), from the number of people eligible
+#' to start in each year and the market share of each strategy in each year,
+#' without the new technology (the current mix) and with it (the new mix):
+#' the people who start a strategy in a year are the year's eligible people
+#' times the strategy's share.
+#'
+#' The number of years is the longest of `eligible` and the rows of
+#' `current` and `new`, each of which gives one value for every year or one
+#' for each year. Count the people already treated as eligible in year 1:
+#' each year's people follow the model from its start. The table replaces
+#' the model's budget table, with a row for each year and each strategy that
+#' either mix names.
+#'
+#' @param model A `pex_model` from [pex_model()].
+#' @param eligible The number of people eligible to start a strategy in each
+#'   year: one number for every year, or one for each year.
+#' @param current,new The market shares of the strategies in each year
+#'   without and with the new technology, as fractions from 0 to 1 that add
+#'   up to 1 in each year: a vector named by strategy (the same shares every
+#'   year), or a matrix or data frame with a column named by each strategy
+#'   and a row for each year (one row for every year). A strategy not named
+#'   has a share of 0.
+#'
+#' @return The model, with its budget table set.
+#' @seealso [pex_budget_impact()]
+#' @export
+#'
+#' @examples
+#' m <- pex_set_budget(pex_example("hiv"), eligible = c(1000, 250, 250, 250),
+#'                     current = c(Monotherapy = 1, Combination = 0),
+#'                     new = rbind(c(Monotherapy = 0.75, Combination = 0.25),
+#'                                 c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)))
+#' m$budget
+#' pex_budget_impact(pex_run(m))
+pex_set_budget <- function(model, eligible, current, new) {
+  model <- .pex_read_model(model, "pex_set_budget")
+  fn <- "pex_set_budget(): "
+  strategies <- model$strategies$name
+  if (!is.numeric(eligible) || length(eligible) == 0L || anyNA(eligible) ||
+      any(!is.finite(eligible)) || any(eligible < 0)) {
+    stop(fn, "'eligible' must be numbers of people, 0 or more.", call. = FALSE)
+  }
+  shares <- function(x, arg) {
+    if (is.data.frame(x)) x <- as.matrix(x)
+    if (is.null(dim(x)) && is.numeric(x)) {
+      x <- matrix(x, nrow = 1L, dimnames = list(NULL, names(x)))
+    }
+    if (!is.numeric(x) || length(dim(x)) != 2L || length(x) == 0L) {
+      stop(fn, "'", arg, "' must be shares named by strategy: a named vector, or a matrix ",
+           "or data frame with a column for each strategy.", call. = FALSE)
+    }
+    nm <- colnames(x)
+    if (is.null(nm) || anyNA(nm) || any(!nzchar(nm))) {
+      stop(fn, "'", arg, "' must name the strategy of each share.", call. = FALSE)
+    }
+    if (anyDuplicated(nm) > 0L) {
+      stop(fn, "'", arg, "' names ", .pex_q(nm[anyDuplicated(nm)]), " twice.", call. = FALSE)
+    }
+    unknown <- setdiff(nm, strategies)
+    if (length(unknown) > 0L) {
+      stop(fn, .pex_q(unknown[1L]), " in '", arg, "' is not a strategy of the model.",
+           call. = FALSE)
+    }
+    if (anyNA(x) || any(!is.finite(x)) || any(x < 0) || any(x > 1)) {
+      stop(fn, "the shares in '", arg, "' must be fractions from 0 to 1 (0.8 for 80%).",
+           call. = FALSE)
+    }
+    sums <- rowSums(x)
+    bad <- which(abs(sums - 1) > 0.001)
+    if (length(bad) > 0L) {
+      stop(fn, "the shares in '", arg, "' add up to ", format(sums[bad[1L]], digits = 4),
+           if (nrow(x) > 1L) paste(" in year", bad[1L]), " rather than 1.", call. = FALSE)
+    }
+    x
+  }
+  current <- shares(current, "current")
+  new <- shares(new, "new")
+  given <- c(eligible = length(eligible), current = nrow(current), new = nrow(new))
+  Y <- max(given)
+  odd <- given[!given %in% c(1L, Y)]
+  if (length(odd) > 0L) {
+    stop(fn, "'", names(odd)[1L], "' gives ", odd[1L], " years where another gives ", Y,
+         ": give one value for every year, or one for each year.", call. = FALSE)
+  }
+  named <- strategies[strategies %in% c(colnames(current), colnames(new))]
+  eligible <- rep_len(eligible, Y)
+  # The people of each year and strategy, year after year.
+  people <- function(x) {
+    m <- matrix(0, Y, length(named))
+    for (j in seq_along(named)) {
+      if (named[j] %in% colnames(x)) m[, j] <- x[rep_len(seq_len(nrow(x)), Y), named[j]]
+    }
+    as.vector(t(m * eligible))
+  }
+  model$budget <- .pex_norm_budget(data.frame(
+    year = rep(seq_len(Y), each = length(named)), strategy = rep(named, Y),
+    current = people(current), new = people(new), stringsAsFactors = FALSE))
+  model
 }
 
 # The budget impact of the base case and of each scenario of a scenario

@@ -8219,3 +8219,34 @@ later), **Open** (needs your input before going further).
   with the same seed, the model with the posterior as a set and its PSA's
   means, refusals of a start and of parameters drawn from a set, the
   warning when every weight is 1.
+
+### D206. The budget impact's people, health outcomes and market shares — Adopted **[discuss]**
+
+- **What:** `pex_budget_impact()` gives the life years and QALYs of each
+  year with both mixes (`outcomes`) and, for Markov and partitioned
+  survival models, the people in each state at the end of each year
+  (`states`); `pex_set_budget()` and the app's *Fill from market shares*
+  fill the budget table from the people eligible each year and each
+  strategy's market share in both mixes.
+- **Why:** D72's postponed extras: the table held numbers of people that
+  users multiplied themselves, and only costs were reported.
+- **How:** the life years and QALYs per person in each year after starting
+  are shared between the years as the costs are (D72), and the cohorts are
+  added up as the costs are; the people in each state come from each
+  strategy's trace at the end of each year after starting, linear between
+  cycles. The app's boxes take a percentage for every year or one for each
+  year, separated by spaces (a comma is never a separator, so "1,000" is
+  refused rather than read as two numbers).
+- **[discuss]:** (1) life years and QALYs are undiscounted, as the costs;
+  (2) people in each state are counted at the end of each year, not as the
+  year's mean; (3) simulations and trees give no people by state (a
+  simulation's `state_trace` could later); (4) a PSA's budget impact gives
+  no outcomes (it keeps only yearly costs); (5) shares must add up to 1
+  within 0.001 and are used as given, not rescaled; (6) the eligible people
+  are starters, with people already treated counted in year 1, as D72's
+  table.
+- **Test:** the HIV example's life years, QALYs and people in each state by
+  hand from its cycles and trace; each year's people in the states add up to
+  the starters so far; no outcomes for a PSA; `pex_set_budget()` gives the
+  rows and refuses percentages, shares that do not add up, unknown
+  strategies and lists of other lengths.
