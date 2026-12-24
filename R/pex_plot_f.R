@@ -347,7 +347,8 @@
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier); for the PSAs of every scenario
-#'   ([pex_run_psa_scenarios()]), one panel per scenario, side by side.
+#'   ([pex_run_psa_scenarios()]) or subgroup ([pex_run_psa_subgroups()]),
+#'   one panel per scenario or subgroup, side by side.
 #' * `pex_plot_expected_loss()`: expected loss curves from
 #'   [pex_expected_loss()], per person or for a population, with the strategy
 #'   that is optimal on average highlighted (its loss is the EVPI). By default
@@ -814,8 +815,8 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
   keys <- c(strategies, "Optimal on average")
   lg <- .pex_legend_grid(keys)
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
-  # One panel of curves; the PSAs of every scenario have one each, on the
-  # same axes, each strategy in its own color in all of them.
+  # One panel of curves; the PSAs of every scenario or subgroup have one
+  # each, on the same axes, each strategy in its own color in all of them.
   panel <- function(d, main, name) {
     .pex_frame(range(ceac$wtp), c(0, 1), main, paste0("Willingness to pay per QALY", cur),
                "Probability cost-effective", ypct = TRUE)
@@ -838,15 +839,16 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
                 lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
                 ncol = lg$ncol)
   }
-  if (is.null(ceac$scenario)) {
+  key <- intersect(c("scenario", "subgroup"), names(ceac))[1L]
+  if (is.na(key)) {
     op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
     on.exit(graphics::par(op))
     panel(ceac, "Cost-effectiveness acceptability curves", "")
     legend()
     return(invisible(ceac))
   }
-  scenarios <- unique(ceac$scenario)
-  Q <- length(scenarios)
+  runs <- unique(ceac[[key]])
+  Q <- length(runs)
   nc <- if (Q <= 3L) Q else 2L
   op <- .pex_par()
   on.exit(graphics::par(op))
@@ -855,7 +857,7 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
   # Panels in one row are tall enough for text at full size, which mfrow
   # shrinks to 66% with three panels.
   if (Q <= nc) graphics::par(cex = 1)
-  for (s in scenarios) panel(ceac[ceac$scenario == s, , drop = FALSE], s, s)
+  for (s in runs) panel(ceac[ceac[[key]] == s, , drop = FALSE], s, s)
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
   legend()

@@ -7749,3 +7749,29 @@ later), **Open** (needs your input before going further).
   and long cycles), model traces with constant and changing rates, the
   refusal of a negative rate; `pex_validate()`'s checks.
 
+### D187. The PSA of every subgroup and of their population — Adopted **[discuss]**
+
+- **What:** `pex_run_psa_subgroups()` runs the PSA of the base case, of
+  each subgroup (the model `pex_run_subgroups()` runs for it) and of the
+  population, with the same samples and seed. A changed parameter keeps
+  its distribution, centered on the subgroup's value (D92's rule); a
+  subgroup that changes nothing reuses the base case's PSA. The
+  population's results in a sample are the subgroups' in that sample,
+  weighted by their shares; its parameter samples are the base case's.
+  `summary()`, `pex_ceac()` and `pex_plot_ceac()` share the code of the
+  PSA of every scenario (a column `subgroup`); the app's PSA tab has a
+  card *Every subgroup*.
+- **Why:** HTA bodies ask for the uncertainty of subgroup results and of
+  the whole population's; drawing each sample once for all subgroups
+  makes the population's PSA the uncertainty of one decision for the
+  mixed population, which separate PSAs per subgroup would not give.
+- **[discuss]:** (1) the population's EVPPI regresses on the base case's
+  parameter samples, which for a parameter the subgroups change are a
+  one-to-one transform of each subgroup's draw, not the draws themselves;
+  (2) report, methods and the session's R script do not include it yet;
+  (3) the result is not kept in saved files; (4) the subgroups' weights
+  are fixed, not uncertain.
+- **Test:** each subgroup's PSA equals the PSA of its model changed by
+  hand, the population is the weighted mean per sample, summary, curves,
+  plot, refusal without subgroups.
+

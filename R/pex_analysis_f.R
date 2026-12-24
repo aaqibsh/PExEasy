@@ -1564,7 +1564,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 # and run once as in pex_run_scenarios(), with the warnings that the base
 # case's `base_checks` do not have and the changes the PSA does not use. A
 # list with `model`, `scenario` and `checks`.
-.pex_psa_model <- function(model, base_checks, scenario, rows) {
+.pex_psa_model <- function(model, base_checks, scenario, rows, kind = "scenario") {
   run_model <- model
   checks <- data.frame(section = character(), item = character(), message = character(),
                        stringsAsFactors = FALSE)
@@ -1572,7 +1572,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
     run_model <- .pex_apply_changes(model, rows)
     res <- .pex_check_and_run(run_model)
     .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
-                          paste0("Scenario ", .pex_q(scenario), " cannot be run"))
+                          paste0(if (kind == "scenario") "Scenario " else "Subgroup ",
+                                 .pex_q(scenario), " cannot be run"))
     base_keys <- .pex_warning_key(base_checks$message[base_checks$severity == "warning"])
     checks <- .pex_scenario_warnings(res$checks, base_keys, rows, parameters = TRUE)
     uniform <- .pex_uniform_changes(model, rows)
@@ -1583,7 +1584,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                          "distribution is drawn from its minimum to its maximum (",
                          .pex_num_label(uniform$min, 6), " to ",
                          .pex_num_label(uniform$max, 6), ") whatever its value, ",
-                         "so the PSA does not use the scenario's value (",
+                         "so the PSA does not use the ", kind, "'s value (",
                          .pex_num_label(uniform$value, 6), ")."),
         stringsAsFactors = FALSE))
     }
@@ -1593,7 +1594,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
         section = "Parameters", item = drawn$parameter,
         message = paste0("Parameter ", .pex_q(drawn$parameter), ": its samples are drawn ",
                          "from the set ", .pex_q(drawn$set), " whatever its value, so the ",
-                         "PSA does not use the scenario's value (",
+                         "PSA does not use the ", kind, "'s value (",
                          .pex_num_label(drawn$value, 6), ")."),
         stringsAsFactors = FALSE))
     }
@@ -1862,26 +1863,36 @@ pex_run_psa_scenarios <- function(model, scenarios = NULL, n_sim = 1000L, seed =
 #' @param ... Not used.
 #' @export
 summary.pex_psa_scenarios <- function(object, comparator = NULL, wtp = NULL, ...) {
+  structure(.pex_psa_runs_summary(object, comparator, wtp, "scenario"),
+            class = "pex_psa_scenarios_summary")
+}
+
+# The summary of several PSAs of one model (`object$runs`, named), each named
+# in the first column, `key`, of the table and of the warnings: its means,
+# the INMB of each strategy against the comparator and the probability that
+# each is the most cost-effective, at `wtp`.
+.pex_psa_runs_summary <- function(object, comparator, wtp, key) {
   sms <- lapply(object$runs, summary, comparator = comparator, wtp = wtp)
   table <- do.call(rbind, lapply(names(sms), function(s) {
     sm <- sms[[s]]
     r <- sm$results
-    data.frame(scenario = s, strategy = r$strategy, cost_mean = r$cost_mean,
+    data.frame(run = s, strategy = r$strategy, cost_mean = r$cost_mean,
                qaly_mean = r$qaly_mean,
                inmb_mean = sm$pairwise$inmb_mean[match(r$strategy, sm$pairwise$strategy)],
                prob_cost_effective = sm$prob_cost_effective$prob,
                stringsAsFactors = FALSE)
   }))
   checks <- do.call(rbind, lapply(names(sms), function(s) {
-    data.frame(scenario = rep(s, nrow(sms[[s]]$checks)), sms[[s]]$checks,
+    data.frame(run = rep(s, nrow(sms[[s]]$checks)), sms[[s]]$checks,
                stringsAsFactors = FALSE)
   }))
+  names(table)[1L] <- key
+  names(checks)[1L] <- key
   rownames(table) <- NULL
   rownames(checks) <- NULL
-  structure(list(table = table, checks = checks, comparator = sms[[1L]]$comparator,
-                 wtp = sms[[1L]]$wtp, n_sim = sms[[1L]]$n_sim,
-                 currency = object$model$settings$currency),
-            class = "pex_psa_scenarios_summary")
+  list(table = table, checks = checks, comparator = sms[[1L]]$comparator,
+       wtp = sms[[1L]]$wtp, n_sim = sms[[1L]]$n_sim,
+       currency = object$model$settings$currency)
 }
 
 #' @export
@@ -1892,24 +1903,31 @@ print.pex_psa_scenarios <- function(x, ...) {
 
 #' @export
 print.pex_psa_scenarios_summary <- function(x, ...) {
+  n <- length(unique(x$table$scenario)) - 1L
+  .pex_print_psa_runs(x, "scenario", paste0("PSA of the base case and ", n,
+                                            if (n == 1L) " scenario" else " scenarios"))
+}
+
+# Prints a .pex_psa_runs_summary() whose runs are named in the column `key`,
+# under the heading `head`.
+.pex_print_psa_runs <- function(x, key, head) {
   t <- x$table
-  n <- length(unique(t$scenario)) - 1L
-  cat("PSA of the base case and ", n, if (n == 1L) " scenario" else " scenarios", ", ",
-      formatC(x$n_sim, format = "d", big.mark = ","), " samples each, at ",
+  cat(head, ", ", formatC(x$n_sim, format = "d", big.mark = ","), " samples each, at ",
       .pex_money(x$wtp, x$currency), " per QALY\n", sep = "")
   cat("Means; INMB: incremental net monetary benefit against ", x$comparator,
       "; P(optimal): probability of being the most cost-effective\n", sep = "")
   inmb <- .pex_fmt_cost(t$inmb_mean)
   inmb[is.na(t$inmb_mean)] <- "comparator"
-  print(data.frame(Scenario = ifelse(duplicated(t$scenario), "", t$scenario),
-                   Strategy = t$strategy, Cost = .pex_fmt_cost(t$cost_mean),
-                   QALYs = .pex_fmt_small(t$qaly_mean), INMB = inmb,
-                   `P(optimal)` = .pex_fmt(t$prob_cost_effective, 3),
-                   check.names = FALSE), row.names = FALSE, right = FALSE)
+  runs <- data.frame(ifelse(duplicated(t[[key]]), "", t[[key]]))
+  names(runs) <- paste0(toupper(substring(key, 1L, 1L)), substring(key, 2L))
+  print(cbind(runs, data.frame(Strategy = t$strategy, Cost = .pex_fmt_cost(t$cost_mean),
+                               QALYs = .pex_fmt_small(t$qaly_mean), INMB = inmb,
+                               `P(optimal)` = .pex_fmt(t$prob_cost_effective, 3),
+                               check.names = FALSE)), row.names = FALSE, right = FALSE)
   chk <- x$checks
   if (nrow(chk) > 0L) {
-    cat("\nWarnings of the scenarios' models and samples\n")
-    cat(paste0("  - ", chk$scenario, ": ", chk$message), sep = "\n")
+    cat("\nWarnings of the ", key, "s' models and samples\n", sep = "")
+    cat(paste0("  - ", chk[[key]], ": ", chk$message), sep = "\n")
   }
   invisible(x)
 }
@@ -2145,17 +2163,19 @@ pex_psa <- function(cost, effect, parameters = NULL, strategies = NULL, wtp = 20
 #'
 #' @return A data frame with `wtp`, `strategy`, `prob` and `optimal`; for the
 #'   PSAs of every scenario ([pex_run_psa_scenarios()]), first a column
-#'   `scenario`.
+#'   `scenario`, and for those of every subgroup ([pex_run_psa_subgroups()]),
+#'   a column `subgroup`.
 #' @export
 #'
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' pex_ceac(psa, wtp = c(0, 5000, 10000))
 pex_ceac <- function(psa, wtp) {
-  if (inherits(psa, "pex_psa_scenarios")) {
+  if (inherits(psa, c("pex_psa_scenarios", "pex_psa_subgroups"))) {
     out <- do.call(rbind, lapply(names(psa$runs), function(s) {
-      data.frame(scenario = s, pex_ceac(psa$runs[[s]], wtp), stringsAsFactors = FALSE)
+      data.frame(run = s, pex_ceac(psa$runs[[s]], wtp), stringsAsFactors = FALSE)
     }))
+    names(out)[1L] <- if (inherits(psa, "pex_psa_scenarios")) "scenario" else "subgroup"
     rownames(out) <- NULL
     return(out)
   }

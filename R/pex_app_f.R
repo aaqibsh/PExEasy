@@ -2423,7 +2423,26 @@ pexeasy_app <- function(model = NULL) {
                                          class = "btn-outline-primary")),
           shiny::uiOutput("psa_all_note"),
           .pex_table_div("psa_all_summary"),
-          .pex_plot_output("psa_all_ceac", 560, readout = TRUE)))))
+          .pex_plot_output("psa_all_ceac", 560, readout = TRUE))),
+      # Only for a model with subgroups (D187).
+      shiny::conditionalPanel(
+        "output.psa_has_subgroups",
+        bslib::card(
+          bslib::card_header("Every subgroup"),
+          shiny::p(class = "text-muted",
+                   "The PSA of the base case, of each subgroup (Sensitivity > Subgroups)",
+                   "and of the population they make up, with the number of samples, the",
+                   "seed and the highest threshold above. The parameters the subgroups do",
+                   "not change take the same values in every analysis, and the",
+                   "population's results in each sample are the subgroups', weighted by",
+                   "their shares. It takes as long as one PSA for each subgroup that",
+                   "changes something, and one for the base case."),
+          shiny::div(class = "mb-2",
+                     shiny::actionButton("run_psa_sub", "Run every subgroup",
+                                         class = "btn-outline-primary")),
+          shiny::uiOutput("psa_sub_note"),
+          .pex_table_div("psa_sub_summary"),
+          .pex_plot_output("psa_sub_ceac", 560, readout = TRUE)))))
 
   # Only the web version can make links that open the model (D73).
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
@@ -2727,6 +2746,7 @@ pexeasy_app <- function(model = NULL) {
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
     psa_all_res <- shiny::reactiveVal(NULL)
+    psa_sub_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
     sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
@@ -3073,6 +3093,7 @@ pexeasy_app <- function(model = NULL) {
       dsa_res(NULL)
       psa_res(NULL)
       psa_all_res(NULL)
+      psa_sub_res(NULL)
       scen_res(NULL)
       sg_res(NULL)
       th_res(NULL)
@@ -4816,40 +4837,70 @@ pexeasy_app <- function(model = NULL) {
         if (!is.null(out)) psa_all_res(list(res = out, version = results_version()))
       }, cores = s$cores)
     })
+    # The PSA of every subgroup and of their population (D187), as above.
+    shiny::observeEvent(input$run_psa_sub, {
+      m <- model()
+      s <- psa_settings(m)
+      if (is.null(s)) return()
+      start_analysis(s$n * (nrow(m$subgroups) + 1L), function() {
+        out <- tryCatch(
+          shiny::withProgress(message = "Running the PSA of every subgroup", value = 0, {
+            pex_run_psa_subgroups(m, n_sim = s$n, seed = s$seed,
+                                  chunk_size = max(100L, ceiling(s$n / 20)),
+                                  progress = function(done, total) {
+                                    shiny::setProgress(done / total)
+                                  },
+                                  cores = s$cores)
+          }),
+          error = analysis_error)
+        if (!is.null(out)) psa_sub_res(list(res = out, version = results_version()))
+      }, cores = s$cores)
+    })
     output$psa_has_scenarios <- function(...) length(.pex_psa_scenario_choices(model())) > 1L
     shiny::outputOptions(output, "psa_has_scenarios", suspendWhenHidden = FALSE)
-    psa_all <- shiny::reactive({
-      r <- psa_all_res()
-      shiny::validate(shiny::need(!is.null(r), "Press Run every scenario."))
-      r$res
-    })
-    output$psa_all_note <- shiny::renderUI({
-      r <- psa_all_res()
-      chk <- if (!is.null(r)) summary(r$res)$checks
-      shiny::tagList(
-        stale_note(r),
-        if (!is.null(chk) && nrow(chk) > 0L) {
-          shiny::div(class = "alert alert-light py-2",
-                     "Warnings of the scenarios' models and samples:",
-                     shiny::tags$ul(lapply(paste0(chk$scenario, ": ", chk$message),
-                                           shiny::tags$li)))
-        })
-    })
-    output$psa_all_summary <- shiny::renderTable({
-      t <- summary(psa_all())$table
-      inmb <- .pex_fmt_cost(t$inmb_mean)
-      inmb[is.na(t$inmb_mean)] <- "Comparator"
-      data.frame(Scenario = ifelse(duplicated(t$scenario), "", t$scenario),
-                 Strategy = t$strategy, `Cost, mean` = .pex_fmt_cost(t$cost_mean),
-                 `QALYs, mean` = .pex_fmt_small(t$qaly_mean),
-                 `Net benefit against the comparator` = inmb,
-                 `Probability most cost-effective` = .pex_fmt(t$prob_cost_effective, 3),
-                 check.names = FALSE)
-    }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
-    .pex_readout_plot(input, output, "psa_all_ceac", function() {
-      p <- psa_all()
-      pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
-    })
+    output$psa_has_subgroups <- function(...) nrow(model()$subgroups) > 0L
+    shiny::outputOptions(output, "psa_has_subgroups", suspendWhenHidden = FALSE)
+    # The warnings, the table at the PSA's threshold and the curves side by
+    # side of the PSAs of every scenario (`id` "psa_all", D185) or subgroup
+    # ("psa_sub", D187), whose runs are named in the column `key`.
+    psa_runs_outputs <- function(id, res, key, press) {
+      runs <- shiny::reactive({
+        r <- res()
+        shiny::validate(shiny::need(!is.null(r), press))
+        r$res
+      })
+      output[[paste0(id, "_note")]] <- shiny::renderUI({
+        r <- res()
+        chk <- if (!is.null(r)) summary(r$res)$checks
+        shiny::tagList(
+          stale_note(r),
+          if (!is.null(chk) && nrow(chk) > 0L) {
+            shiny::div(class = "alert alert-light py-2",
+                       paste0("Warnings of the ", key, "s' models and samples:"),
+                       shiny::tags$ul(lapply(paste0(chk[[key]], ": ", chk$message),
+                                             shiny::tags$li)))
+          })
+      })
+      output[[paste0(id, "_summary")]] <- shiny::renderTable({
+        t <- summary(runs())$table
+        inmb <- .pex_fmt_cost(t$inmb_mean)
+        inmb[is.na(t$inmb_mean)] <- "Comparator"
+        named <- data.frame(ifelse(duplicated(t[[key]]), "", t[[key]]))
+        names(named) <- paste0(toupper(substring(key, 1L, 1L)), substring(key, 2L))
+        cbind(named, data.frame(Strategy = t$strategy, `Cost, mean` = .pex_fmt_cost(t$cost_mean),
+                                `QALYs, mean` = .pex_fmt_small(t$qaly_mean),
+                                `Net benefit against the comparator` = inmb,
+                                `Probability most cost-effective` =
+                                  .pex_fmt(t$prob_cost_effective, 3),
+                                check.names = FALSE))
+      }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
+      .pex_readout_plot(input, output, paste0(id, "_ceac"), function() {
+        p <- runs()
+        pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
+      })
+    }
+    psa_runs_outputs("psa_all", psa_all_res, "scenario", "Press Run every scenario.")
+    psa_runs_outputs("psa_sub", psa_sub_res, "subgroup", "Press Run every subgroup.")
     psa <- shiny::reactive({
       r <- psa_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run PSA."))

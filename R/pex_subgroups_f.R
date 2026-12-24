@@ -187,6 +187,119 @@ pex_run_subgroups <- function(model) {
   structure(list(model = model, runs = runs, checks = checks), class = "pex_subgroups")
 }
 
+#' Run the PSA of every subgroup and of their population
+#'
+#' Runs the probabilistic sensitivity analysis (PSA) of the base case, of each
+#' subgroup of a model and of the population the subgroups make up, with the
+#' same number of samples and seed. A subgroup's PSA is that of its model, as
+#' [pex_run_subgroups()] runs it; a parameter whose value the subgroup changes
+#' keeps its distribution, centered on the new value, as in the PSA of a
+#' scenario ([pex_run_psa()]). The parameters the subgroups do not change
+#' take the same values in every sample of every analysis, and the
+#' population's costs, QALYs and life years in a sample are the subgroups' in
+#' that sample, weighted by their shares.
+#'
+#' @inheritParams pex_run_psa
+#' @param progress Optional function called as `progress(done, total)` after
+#'   each chunk, with the samples run in all the analyses.
+#'
+#' @return An object of class `pex_psa_subgroups`: a list with the `model`,
+#'   the subgroups' `weights` (their shares of the population) and `runs`,
+#'   the `pex_psa` objects of the base case (`"Base case"`), of each subgroup
+#'   and of the population (`"Population"`), named after them. A subgroup
+#'   that changes nothing has the base case's PSA. The population's samples
+#'   of the parameters are the base case's: those the subgroups do not change
+#'   are every subgroup's, and the others come from the same random numbers in
+#'   every subgroup. Every subgroup is checked and run once before the first
+#'   sample is drawn. [summary()], [pex_ceac()] and [pex_plot_ceac()] work as
+#'   for [pex_run_psa_scenarios()], with a column `subgroup`.
+#' @seealso [pex_run_subgroups()] for the subgroups' results without
+#'   uncertainty.
+#' @export
+#'
+#' @examples
+#' m <- pex_set_subgroups(pex_example("thr"),
+#'                        data.frame(age_init = c(50, 70), sex = c(0, 1)),
+#'                        names = c("Women 50", "Men 70"), weights = c(2, 1))
+#' all <- pex_run_psa_subgroups(m, n_sim = 100, seed = 1)
+#' all
+#' pex_plot_ceac(pex_ceac(all, wtp = seq(0, 10000, 500)))
+pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
+                                  progress = NULL, cores = 1L) {
+  fn <- "pex_run_psa_subgroups"
+  model <- .pex_read_model(model, fn)
+  .pex_check_n(n_sim, "n_sim", max = 1e6)
+  chunk_size <- .pex_check_n(chunk_size, "chunk_size")
+  cores <- .pex_check_cores(cores, fn, simulation = model$type == "des")
+  if (nrow(model$subgroups) == 0L) {
+    stop(fn, "(): the model has no subgroups. Add them to its subgroups table, or with ",
+         "pex_set_subgroups().", call. = FALSE)
+  }
+  ch <- .pex_subgroup_changes(model)
+  .pex_stop_on_problems(c(ch$problems$problem[!is.na(ch$problems$problem)],
+                          ch$values$problem[!is.na(ch$values$problem)]),
+                        "Some subgroups cannot be run")
+  x <- unclass(model)
+  x$subgroups <- NULL
+  x$subgroup_values <- NULL
+  bare <- .pex_as_model(x)
+  base <- .pex_check_and_run(bare)
+  .pex_stop_on_errors(base$checks)
+  subgroups <- model$subgroups$name
+  changes <- split(ch$values, factor(ch$values$subgroup, levels = subgroups))
+  changed <- vapply(changes, nrow, integer(1)) > 0L
+  runs <- c(list(.pex_psa_model(bare, base$checks, NULL, NULL)),
+            Map(function(s, rows) {
+              .pex_psa_model(bare, base$checks, s, rows, kind = "subgroup")
+            }, subgroups[changed], changes[changed]))
+  psas <- lapply(seq_along(runs), function(i) {
+    tick <- if (is.function(progress)) {
+      function(done, n) progress((i - 1L) * n + done, length(runs) * n)
+    }
+    psa <- .pex_psa_samples(bare, runs[[i]], n_sim, seed, chunk_size, tick, cores)
+    psa$scenario <- NULL
+    psa
+  })
+  out <- c(psas[1L], psas[ifelse(changed, 1L + cumsum(changed), 1L)])
+  names(out) <- c(.pex_base_label, subgroups)
+  # The population: in each sample, the subgroups' results weighted by their
+  # shares, with the base case's samples of the parameters.
+  pop <- out[[1L]]
+  for (f in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc",
+              if (!is.null(pop$costs_by_year)) "costs_by_year")) {
+    pop[[f]] <- Reduce(`+`, Map(\(psa, w) psa[[f]] * w, out[-1L], ch$weights))
+  }
+  pop$checks <- pop$checks[0L, , drop = FALSE]
+  out[[.pex_population_label]] <- pop
+  structure(list(model = model, weights = stats::setNames(ch$weights, subgroups), runs = out),
+            class = "pex_psa_subgroups")
+}
+
+#' @rdname pex_run_psa_subgroups
+#' @param object A `pex_psa_subgroups` object.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param ... Not used.
+#' @export
+summary.pex_psa_subgroups <- function(object, comparator = NULL, wtp = NULL, ...) {
+  structure(.pex_psa_runs_summary(object, comparator, wtp, "subgroup"),
+            class = "pex_psa_subgroups_summary")
+}
+
+#' @export
+print.pex_psa_subgroups <- function(x, ...) {
+  print(summary(x))
+  invisible(x)
+}
+
+#' @export
+print.pex_psa_subgroups_summary <- function(x, ...) {
+  n <- length(unique(x$table$subgroup)) - 2L
+  .pex_print_psa_runs(x, "subgroup", paste0("PSA of the base case, ", n,
+                                            if (n == 1L) " subgroup" else " subgroups",
+                                            " and their population"))
+}
+
 #' Compare strategies in every subgroup and in the population
 #'
 #' Compares strategies with a comparator in the base case, in every subgroup

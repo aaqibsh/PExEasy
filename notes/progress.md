@@ -27402,6 +27402,16 @@ by `.pex_rates_expm()`; checks in `.pex_check_rates()` and
 changes, report, methods. Two new tests ran once (passed). Next: plan item
 20 continues.
 
+## 11.57 The PSA of every subgroup and of their population (D187)
+
+Plan item 20 (B3's last part). `pex_run_psa_subgroups()` with `summary()`
+and `print()` in R/pex_subgroups_f.R; `.pex_psa_runs_summary()` and
+`.pex_print_psa_runs()` shared with the PSA of every scenario;
+`.pex_psa_model()` words its messages for subgroups; `pex_ceac()` and
+`pex_plot_ceac()` by subgroup; the app's card *Every subgroup*
+(`psa_runs_outputs()` serves both cards). One new test ran once (passed),
+and the two 11.55 tests rerun after the shared change (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

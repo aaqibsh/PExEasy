@@ -70,6 +70,37 @@ test_that("subgroups without weights count equally", {
                (r$qaly[r$subgroup == "Frail"] + r$qaly[r$subgroup == "Fit"]) / 2)
 })
 
+test_that("the PSA of every subgroup is each subgroup's PSA, and the population their mean", {
+  all <- pex_run_psa_subgroups(pex_test_subgroups(), n_sim = 20, seed = 3)
+  expect_s3_class(all, "pex_psa_subgroups")
+  expect_named(all$runs, c("Base case", "Frail", "Fit", "Population"))
+  expect_equal(unname(all$weights), c(0.25, 0.75))
+  frail <- pex_test_three_state()
+  frail$parameters$value[frail$parameters$name == "hr_new"] <- 0.5
+  frail$calculations$expression[frail$calculations$name == "p_HD"] <- "(0.01 + 0.001 * cycle) * 2"
+  for (run in list(list("Base case", pex_test_three_state()), list("Frail", frail))) {
+    one <- pex_run_psa(run[[2]], n_sim = 20, seed = 3)
+    for (f in c("params", "cost", "qaly", "ly")) {
+      expect_equal(all$runs[[run[[1]]]][[f]], one[[f]], label = paste(run[[1]], f))
+    }
+  }
+  pop <- all$runs$Population
+  expect_equal(pop$qaly, 0.25 * all$runs$Frail$qaly + 0.75 * all$runs$Fit$qaly)
+  expect_equal(pop$params, all$runs[["Base case"]]$params)
+  sm <- summary(all)
+  expect_equal(unique(sm$table$subgroup), names(all$runs))
+  expect_equal(sm$table$cost_mean[sm$table$subgroup == "Population"], unname(colMeans(pop$cost)))
+  expect_output(print(all), "PSA of the base case, 2 subgroups and their population")
+  cc <- pex_ceac(all, c(0, 20000))
+  expect_equal(names(cc)[1:2], c("subgroup", "wtp"))
+  expect_equal(cc[cc$subgroup == "Fit", -1], pex_ceac(all$runs$Fit, c(0, 20000)),
+               ignore_attr = TRUE)
+  grDevices::pdf(NULL)
+  expect_no_error(pex_plot_ceac(cc))
+  grDevices::dev.off()
+  expect_error(pex_run_psa_subgroups(pex_test_three_state(), n_sim = 10), "has no subgroups")
+})
+
 test_that("pex_compare_subgroups gives the population's ICER from its mean costs and QALYs", {
   sg <- pex_run_subgroups(pex_test_subgroups())
   cmp <- pex_compare_subgroups(sg, wtp = 30000)
