@@ -214,6 +214,79 @@
   .pex_as_model(x)
 }
 
+# The name of the hazard ratio that gives `strategy` its curve from another
+# strategy's (D215): "hr", the strategy and the curve's states (the state of a
+# partitioned survival model's curve, or a transition's two) in lower-case
+# ASCII, a name without such letters taking its kind and position
+# ("strategy2"), cut to the longest name a model takes.
+.pex_hr_name <- function(model, strategy, states) {
+  key <- function(x, kind, names) {
+    k <- gsub("^_+|_+$", "", gsub("[^a-z0-9]+", "_", tolower(.pex_wizard_ascii(x))))
+    ifelse(nzchar(k), k, paste0(kind, match(x, names)))
+  }
+  parts <- c("hr", key(strategy, "strategy", model$strategies$name),
+             key(states, "state", model$states$name))
+  sub("_+$", "", substr(paste(parts, collapse = "_"), 1L, .pex_max_name_chars))
+}
+
+# A curve's formula with hazard ratio `hr` (a name) and proportional hazards:
+# the survival raised to it (`psm`), or the probability of a transition
+# through apply_hr(), 1 - (1 - p)^hr, which is exact for each cycle.
+.pex_hr_formula <- function(formula, hr, psm) {
+  if (!psm) return(paste0("apply_hr(", formula, ", ", hr, ")"))
+  e <- str2lang(formula)
+  plain <- is.name(e) || is.numeric(e) ||
+    (is.call(e) && is.name(e[[1L]]) && make.names(as.character(e[[1L]])) == as.character(e[[1L]]))
+  paste0(if (plain) formula else paste0("(", formula, ")"), "^", hr)
+}
+
+# The model where `other` has `strategy`'s curve `formula` (already placed for
+# `strategy`) with hazard ratio `hr` (D215): a parameter, lognormal from its
+# 95% `interval` when one is given (the standard error on the log scale and the
+# interval as its DSA range), fixed otherwise; a parameter of its name is
+# replaced. A list of the model, the hazard ratio's name and the formula.
+.pex_place_hr <- function(model, strategy, other, formula, hr, interval = NULL, state = NULL,
+                          from = NULL, to = NULL) {
+  refuse <- function(...) stop(..., call. = FALSE)
+  if (identical(other, strategy)) {
+    refuse("Choose a strategy for the hazard ratio other than the curve's own.")
+  }
+  if (!other %in% model$strategies$name) refuse("There is no strategy ", .pex_q(other), ".")
+  if (!(length(hr) == 1L && is.finite(hr) && hr > 0)) {
+    refuse("The hazard ratio must be a number above 0.")
+  }
+  ci <- length(interval) > 0L
+  if (ci && !(length(interval) == 2L && all(is.finite(interval)) && interval[1L] > 0 &&
+              interval[1L] < interval[2L])) {
+    refuse("The 95% interval of the hazard ratio must be two numbers above 0, the lower one ",
+           "first, such as 0.55 0.89.")
+  }
+  if (ci && (hr < interval[1L] || hr > interval[2L])) {
+    refuse("The hazard ratio, ", hr, ", is not inside its 95% interval.")
+  }
+  psm <- model$type == "psm"
+  name <- .pex_hr_name(model, other, if (psm) state else c(from, to))
+  where <- if (psm) paste("curve of", state) else paste("transition from", from, "to", to)
+  row <- data.frame(name = name,
+                    description = paste0("Hazard ratio of ", other, "'s ", where, " versus ",
+                                         strategy, "'s"),
+                    value = hr, dist = if (ci) "lognormal" else "fixed",
+                    se = if (ci) pex_se_from_ci(interval[1L], interval[2L], "lognormal") else NA,
+                    min = NA_real_, max = NA_real_, dsa_low = if (ci) interval[1L] else NA,
+                    dsa_high = if (ci) interval[2L] else NA)
+  x <- unclass(model)
+  k <- match(name, x$parameters$name)
+  if (is.na(k)) {
+    x$parameters <- rbind(x$parameters, row)
+  } else {
+    x$parameters[k, names(row)] <- row
+  }
+  hr_formula <- .pex_hr_formula(formula, name, psm)
+  list(model = .pex_place_formula(.pex_as_model(x), other, hr_formula, state = state, from = from,
+                                  to = to),
+       name = name, formula = hr_formula)
+}
+
 # A message of pex_fit_survival() or pex_add_survival_fit() as the page shows
 # it: without the function's name, and a row of the data as its line in the
 # file (`lines` holds the line of each row the function was given).
@@ -722,9 +795,25 @@
                               shiny::selectInput("fit_from", "Transition from", character(0),
                                                  width = "12rem"),
                               shiny::selectInput("fit_to", "to", character(0),
-                                                 width = "12rem"))),
+                                                 width = "12rem")))),
+      # Another strategy's curve with a hazard ratio (D215).
+      shiny::div(class = "pex-inline",
+                 shiny::selectizeInput("fit_hr_strategy", "And for (optional)",
+                                       c("No other strategy" = ""), width = "14rem",
+                                       options = list(allowEmptyOption = TRUE,
+                                                      placeholder = "No other strategy")),
+                 shiny::textInput("fit_hr", "with the hazard ratio", "", width = "9rem",
+                                  placeholder = "such as 0.7"),
+                 shiny::textInput("fit_hr_ci", "and its 95% interval (optional)", "",
+                                  width = "13rem", placeholder = "such as 0.55 0.89"),
                  shiny::actionButton("fit_place", "Add the parameters and use the formula",
                                      class = "btn-primary pex-btn-inline")),
+      shiny::p(class = "text-muted",
+               "With another strategy and a hazard ratio, that strategy gets the same curve with",
+               "proportional hazards: its survival raised to the power of the hazard ratio, or",
+               "its transition's probability through apply_hr(). The hazard ratio becomes a",
+               "parameter, lognormal from its 95% interval when one is given (fixed in the",
+               "probabilistic analysis otherwise)."),
       shiny::uiOutput("fit_add_note")))
 }
 
@@ -1215,13 +1304,29 @@
       return()
     }
     formula <- if (psm) fm$survival[k] else fm$probability[k]
-    m <- tryCatch(.pex_place_formula(pex_add_survival_fit(model(), curve), input$fit_strategy,
-                                     formula, state = input$fit_state, from = input$fit_from,
-                                     to = input$fit_to),
-                  error = function(e) {
-                    notes$add <- .pex_fit_note(error = .pex_fit_message(conditionMessage(e)))
-                    NULL
-                  })
+    other <- input$fit_hr_strategy
+    hr <- NULL
+    m <- tryCatch({
+      if (chosen(other)) {
+        ci <- .pex_typed_text(input$fit_hr_ci)
+        hr <- list(value = .pex_read_number(input$fit_hr, "the hazard ratio"),
+                   interval = if (nzchar(ci)) {
+                     .pex_read_numbers(ci, "the 95% interval of the hazard ratio")
+                   })
+      }
+      m <- .pex_place_formula(pex_add_survival_fit(model(), curve), input$fit_strategy, formula,
+                              state = input$fit_state, from = input$fit_from, to = input$fit_to)
+      if (!is.null(hr)) {
+        hr <- c(hr, .pex_place_hr(m, input$fit_strategy, other, formula, hr$value, hr$interval,
+                                  state = input$fit_state, from = input$fit_from,
+                                  to = input$fit_to))
+        m <- hr$model
+      }
+      m
+    }, error = function(e) {
+      notes$add <- .pex_fit_note(error = .pex_fit_message(conditionMessage(e)))
+      NULL
+    })
     if (is.null(m)) return()
     set_model(m)
     show_model()
@@ -1231,7 +1336,13 @@
       paste("The transition from", .pex_q(input$fit_from), "to", .pex_q(input$fit_to), "for",
             .pex_q(input$fit_strategy))
     }
-    notes$add <- .pex_fit_note(paste0(added_text(curve), " ", where, " is now ", formula, "."))
+    with_hr <- if (!is.null(hr)) {
+      paste0(" For ", .pex_q(other), " it is ", hr$formula, ", with the hazard ratio ", hr$name,
+             if (length(hr$interval)) " (lognormal, from its 95% interval)" else
+               " (fixed in the probabilistic analysis)", ".")
+    }
+    notes$add <- .pex_fit_note(paste0(added_text(curve), " ", where, " is now ", formula, ".",
+                                      with_hr))
   })
   output$fit_add_note <- shiny::renderUI(notes$add)
   output$fit_km_note <- shiny::renderUI({
@@ -1289,6 +1400,12 @@
                              selected = keep("fit_from", m$states$name))
     shiny::updateSelectInput(session, "fit_to", choices = m$states$name,
                              selected = keep("fit_to", m$states$name))
+    other <- shiny::isolate(input$fit_hr_strategy)
+    shiny::updateSelectizeInput(session, "fit_hr_strategy",
+                                choices = c("No other strategy" = "", m$strategies$name),
+                                selected = if (chosen(other) && other %in% m$strategies$name) {
+                                  other
+                                } else "")
   })
 
   # The page as a saved file keeps it (D77): the file's data, the rebuilt

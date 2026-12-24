@@ -8408,3 +8408,27 @@ later), **Open** (needs your input before going further).
   that cannot be used is not computed (with a note) rather than stopping
   the budget impact; (6) the costs per person stay before price changes;
   (7) copying a strategy copies no price rows or scenario rows.
+
+### D215. A hazard ratio that gives another strategy the curve — Adopted **[discuss]**
+
+- **What:** D121's second point. Page 6a's *Add to the model* takes an
+  optional other strategy, a hazard ratio and its 95% interval: with *Add
+  the parameters and use the formula*, that strategy's curve of the same
+  state (or transition) becomes the curve with proportional hazards,
+  `S(t)^hr` in a partitioned survival model and `apply_hr(p, hr)`, exact
+  for each cycle, in a Markov model. The hazard ratio is a parameter
+  `hr_<strategy>_<states>`: lognormal with the standard error of
+  `pex_se_from_ci()` and the interval as its DSA range, or fixed without an
+  interval. One undo takes back both formulas and the parameters.
+- **Why:** an intervention's curve as a hazard ratio on the comparator's
+  fitted or published curve is the commonest way survival enters HTA
+  models; typing the formula and the parameter by hand is where mistakes
+  happen (the HR applied to a probability as if it were a rate, its
+  interval taken for a normal one).
+- **[discuss]:** (1) the hazard ratio applies to the whole curve, so a cure
+  model's cured share changes too (π^hr), rather than only the uncured;
+  (2) a parameter of the same name is replaced, so placing again corrects
+  it, and the note says what it became; (3) no waning of the hazard ratio
+  here (`waning_hr()` in the formula by hand); (4) the interval is taken as
+  a 95% one; (5) only from the card, no R function, where the formulas are
+  one line.

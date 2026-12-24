@@ -27636,6 +27636,12 @@ its `scenarios`; `pex_set_budget(scenario =)`. Five new tests, run once (the
 grid's column list read the model when none was given: fixed); the two
 examples run once.
 
+## 11.85 A hazard ratio that gives another strategy the curve (D215)
+
+Page 6a's *Add to the model*: `.pex_hr_name()`, `.pex_hr_formula()`,
+`.pex_place_hr()` and three inputs (strategy, hazard ratio, interval); the
+place button moved after them. Two new tests, run once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

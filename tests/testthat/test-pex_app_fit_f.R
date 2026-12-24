@@ -698,6 +698,44 @@ test_that("the fit page makes a curve from Stata's estimates", {
     expect_match(output$pc_note$html, "Choose the distribution.", fixed = TRUE)
   })
 })
+test_that(".pex_place_hr gives another strategy the curve with a hazard ratio", {
+  h <- pex_test_three_state()
+  out <- .pex_place_hr(h, "Old", "New", "tp_weibull(time, cycle_length, s, l)", 0.7, c(0.55, 0.89),
+                       from = "Sick", to = "Dead")
+  expect_equal(out$name, "hr_new_sick_dead")
+  tr <- out$model$transitions
+  expect_equal(tr$expression[tr$strategy == "New" & tr$from == "Sick" & tr$to == "Dead"],
+               "apply_hr(tp_weibull(time, cycle_length, s, l), hr_new_sick_dead)")
+  p <- out$model$parameters[out$model$parameters$name == "hr_new_sick_dead", ]
+  expect_equal(p$dist, "lognormal")
+  expect_equal(p$se, (log(0.89) - log(0.55)) / (2 * qnorm(0.975)))
+  expect_equal(c(p$value, p$dsa_low, p$dsa_high), c(0.7, 0.55, 0.89))
+  again <- .pex_place_hr(out$model, "Old", "New", "0.1", 0.8, from = "Sick", to = "Dead")
+  p <- again$model$parameters[again$model$parameters$name == "hr_new_sick_dead", ]
+  expect_equal(c(nrow(p), p$value), c(1, 0.8))
+  expect_equal(p$dist, "fixed")
+  expect_error(.pex_place_hr(h, "Old", "Old", "0.1", 0.7, from = "Sick", to = "Dead"),
+               "other than the curve's own", fixed = TRUE)
+  expect_error(.pex_place_hr(h, "Old", "New", "0.1", 0.95, c(0.55, 0.89), from = "Sick",
+                             to = "Dead"), "is not inside its 95% interval", fixed = TRUE)
+  expect_error(.pex_place_hr(h, "Old", "New", "0.1", 0, from = "Sick", to = "Dead"),
+               "a number above 0", fixed = TRUE)
+
+  m <- pex_example("cancer_psm")
+  s <- m$strategies$name
+  os <- m$curves$expression[m$curves$strategy == s[1] & m$curves$state == "Progressed"]
+  psm <- .pex_place_hr(m, s[1], s[2], os, 0.5, state = "Progressed")
+  cv <- psm$model$curves
+  expect_equal(cv$expression[cv$strategy == s[2] & cv$state == "Progressed"],
+               .pex_hr_formula(os, psm$name, TRUE))
+  expect_equal(.pex_hr_formula("surv_weibull(time, a, b)", "hr", TRUE),
+               "surv_weibull(time, a, b)^hr")
+  expect_equal(.pex_hr_formula("0.5 * surv_exponential(time, r)", "hr", TRUE),
+               "(0.5 * surv_exponential(time, r))^hr")
+  named <- list(strategies = data.frame(name = c(s[1], "\u4e2d")), states = m$states)
+  expect_equal(.pex_hr_name(named, "\u4e2d", "Progressed"), "hr_strategy2_progressed")
+})
+
 test_that("the fit page makes a curve from its parameters and puts it into a Markov model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -783,6 +821,34 @@ test_that("the fit page makes a curve from its parameters and puts it into a Mar
     expect_match(output$fit_add_note$html,
                  paste("This curve uses the time since entering a state, which the curves of a",
                        "partitioned survival model cannot: make it again."), fixed = TRUE)
+  })
+})
+
+test_that("the fit page gives another strategy the curve with a hazard ratio", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  initial <- pex_test_three_state()
+  shiny::testServer(.pex_server(initial), {
+    session$flushReact()
+    session$setInputs(pc_name = "os", pc_dist = "weibull", pc_unit = "months", pc_cure = "none",
+                      pc_weibull_shape = "1.2", pc_weibull_scale = "60", pc_cov = "",
+                      pc_clock = "time", pc_make = 1)
+    session$setInputs(fit_use = "parameters", fit_strategy = "Old", fit_from = "Sick",
+                      fit_to = "Dead", fit_hr_strategy = "New", fit_hr = "", fit_place = 1)
+    expect_match(output$fit_add_note$html, "Type the hazard ratio.", fixed = TRUE)
+    expect_identical(model(), initial)
+    session$setInputs(fit_hr = "0.7", fit_hr_ci = "0.55 0.89", fit_place = 2)
+    tr <- model()$transitions
+    want <- fit_page$curve()$formulas$probability
+    expect_equal(tr$expression[tr$strategy == "New" & tr$from == "Sick" & tr$to == "Dead"],
+                 paste0("apply_hr(", want, ", hr_new_sick_dead)"))
+    expect_equal(model()$parameters$dist[model()$parameters$name == "hr_new_sick_dead"],
+                 "lognormal")
+    expect_match(output$fit_add_note$html, "with the hazard ratio hr_new_sick_dead (lognormal",
+                 fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_identical(model(), initial)
   })
 })
 
