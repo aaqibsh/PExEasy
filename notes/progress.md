@@ -27654,6 +27654,12 @@ expectation added at the end of the app's plot test, run once.
 grid observer's step in R/pex_app_f.R; seven boxes. Two new tests, run
 once.
 
+## 11.88 Fitted curves on the log cumulative hazard plot (D218)
+
+`plot()`'s `fitted`; page 6a's *Log cumulative hazard, with the curves*.
+One new test and an expectation added at the end of the app's plot test,
+run once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -617,7 +617,9 @@
       shiny::selectInput("fit_plot_type", "Plot",
                          c("Survival" = "survival", "Hazard" = "hazard",
                            "Hazard, data smoothed" = "hazard_smooth",
-                           "Log cumulative hazard" = "cloglog"), width = "14rem"),
+                           "Log cumulative hazard" = "cloglog",
+                           "Log cumulative hazard, with the curves" = "cloglog_fit"),
+                         width = "18rem"),
       shiny::conditionalPanel(
         "input.fit_plot_type != 'cloglog'",
         shiny::checkboxGroupInput("fit_show", "Curves in the plot", character(0), inline = TRUE)),
@@ -629,7 +631,8 @@
                "smoothed with a kernel; in each curve, a shape that carries on beyond the data",
                "and decides the extrapolation.",
                "On the log cumulative hazard plot, parallel lines suggest that one curve with",
-               "a group effect suits the groups, and straight lines suggest a Weibull curve.",
+               "a group effect suits the groups, and straight lines suggest a Weibull curve;",
+               "with the curves, a curve whose line follows the data's suits them.",
                "Choose a curve by how closely it follows the data and by whether its",
                "extrapolation is plausible, not by AIC alone. A cure model's curve levels off",
                "at its cure fraction, the share of people who never have the event; the table",
@@ -1099,8 +1102,10 @@
     horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
     smooth <- type == "hazard_smooth"
+    fitted <- type == "cloglog_fit"
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time),
-         type = if (smooth) "hazard" else type, smooth = smooth)
+         type = if (smooth) "hazard" else if (fitted) "cloglog" else type, smooth = smooth,
+         fitted = fitted)
   }, res = 72)
 
   # A curve from its parameters (D121): the boxes are read in the order the

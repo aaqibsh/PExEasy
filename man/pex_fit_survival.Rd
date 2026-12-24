@@ -28,6 +28,7 @@ pex_fit_survival(
   at_risk = TRUE,
   smooth = FALSE,
   bandwidth = NULL,
+  fitted = FALSE,
   ...
 )
 }
@@ -81,7 +82,8 @@ each group against time, both on log scales, as survival's
 beyond the data and decides the extrapolation. On the log cumulative hazard
 plot, parallel lines suggest that one curve with a group effect suits the
 groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it
-shows the data only, so \code{max_time} is not used. The vertical axis of the
+shows the data only, and \code{max_time} is not used, unless \code{fitted = TRUE}
+(one panel per group with the curves). The vertical axis of the
 hazard plot runs to twice the data's largest hazard: a curve whose hazard
 rises higher, or is infinite at time 0 (a shape below 1), leaves the top
 of the plot.}
@@ -101,6 +103,13 @@ at which 10 people are at risk (the group's last time with fewer than
 \item{bandwidth}{For \code{smooth = TRUE}, the kernel's half-width in the
 unit of the data; by default a quarter of each group's last time, times
 (8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.}
+
+\item{fitted}{For \code{type = "cloglog"}, \code{TRUE} draws a panel per group with
+the cumulative hazard of each curve in \code{distributions}, -log S(t), over
+the Kaplan-Meier curve's, to \code{max_time}, both axes on log scales: a
+Weibull curve is a straight line, and the curve whose line follows the
+data's suits them. The vertical axis runs to 4 times the data's largest
+cumulative hazard.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of

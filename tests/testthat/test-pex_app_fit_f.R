@@ -432,6 +432,8 @@ test_that("the fit page draws the hazards and the log cumulative hazards", {
     expect_length(unique(plots), 3L)
     session$setInputs(fit_plot_type = "hazard_smooth")
     expect_false(output$fit_plot$src %in% plots)
+    session$setInputs(fit_plot_type = "cloglog_fit")
+    expect_false(output$fit_plot$src %in% plots)
   })
 })
 

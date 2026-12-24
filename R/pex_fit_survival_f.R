@@ -591,7 +591,8 @@
 #'   beyond the data and decides the extrapolation. On the log cumulative hazard
 #'   plot, parallel lines suggest that one curve with a group effect suits the
 #'   groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it
-#'   shows the data only, so `max_time` is not used. The vertical axis of the
+#'   shows the data only, and `max_time` is not used, unless `fitted = TRUE`
+#'   (one panel per group with the curves). The vertical axis of the
 #'   hazard plot runs to twice the data's largest hazard: a curve whose hazard
 #'   rises higher, or is infinite at time 0 (a shape below 1), leaves the top
 #'   of the plot.
@@ -608,6 +609,12 @@
 #' @param bandwidth For `smooth = TRUE`, the kernel's half-width in the
 #'   unit of the data; by default a quarter of each group's last time, times
 #'   (8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.
+#' @param fitted For `type = "cloglog"`, `TRUE` draws a panel per group with
+#'   the cumulative hazard of each curve in `distributions`, -log S(t), over
+#'   the Kaplan-Meier curve's, to `max_time`, both axes on log scales: a
+#'   Weibull curve is a straight line, and the curve whose line follows the
+#'   data's suits them. The vertical axis runs to 4 times the data's largest
+#'   cumulative hazard.
 #' @param ... Not used.
 #'
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
@@ -1088,7 +1095,7 @@ print.pex_survival_fits <- function(x, ...) {
 #' @export
 plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
                                    type = "survival", at_risk = TRUE, smooth = FALSE,
-                                   bandwidth = NULL, ...) {
+                                   bandwidth = NULL, fitted = FALSE, ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
   if (!is.character(type) || length(type) != 1L ||
       !type %in% c("survival", "hazard", "cloglog")) {
@@ -1096,6 +1103,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   }
   if (!isTRUE(at_risk) && !isFALSE(at_risk)) refuse("'at_risk' must be TRUE or FALSE.")
   if (!isTRUE(smooth) && !isFALSE(smooth)) refuse("'smooth' must be TRUE or FALSE.")
+  if (!isTRUE(fitted) && !isFALSE(fitted)) refuse("'fitted' must be TRUE or FALSE.")
   if (!is.null(bandwidth) && !(is.numeric(bandwidth) && length(bandwidth) == 1L &&
                                is.finite(bandwidth) && bandwidth > 0)) {
     refuse("'bandwidth' must be NULL or a number above 0.")
@@ -1125,20 +1133,32 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   }
   op <- .pex_par()
   on.exit(graphics::par(op))
-  if (type == "cloglog") {
+  cloglog <- type == "cloglog"
+  if (cloglog && !(fitted && length(x) > 0L)) {
     .pex_plot_cloglog(dat)
     return(invisible(x))
   }
   times <- seq(0, max_time, length.out = 201L)
   # Some hazards are infinite at time 0.
   if (type == "hazard") times <- times[-1L]
+  if (cloglog) {
+    # From the first event, on a log scale.
+    first <- min(dat$time[dat$event == 1 & dat$time > 0], max_time)
+    times <- exp(seq(log(first), log(max(max_time, first)), length.out = 201L))
+  }
   years <- times / .pex_unit_per_year[[dat$unit]]
-  value <- if (type == "survival") .pex_fit_survival_values else .pex_fit_hazard_values
+  value <- switch(type, survival = .pex_fit_survival_values, hazard = .pex_fit_hazard_values,
+                  cloglog = function(curve, row, time) {
+                    H <- -log(.pex_fit_survival_values(curve, row, time))
+                    # A log axis takes positive, finite values only.
+                    H[!(H > 0 & is.finite(H))] <- NA
+                    H
+                  })
   # Each curve keeps its color and line type whichever curves are drawn: past
   # eight, the colors repeat with dashed and then dotted lines.
   k <- match(distributions, c(names(.pex_mle_dists), .pex_spline_fits))
   smooth <- smooth && type == "hazard"
-  labels <- c(if (type == "survival") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
+  labels <- c(if (type != "hazard") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
                 "Data (events / time at risk)",
               vapply(x[distributions], \(cv) cv$curve$label, ""))
   G <- max(1L, length(dat$levels))
@@ -1159,6 +1179,19 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     curves <- lapply(distributions, \(d) value(x[[d]], g, years))
     if (type == "survival") {
       .pex_frame(c(0, max_time), c(0, 1), main, xlab, "Survival", ypct = TRUE)
+    } else if (cloglog) {
+      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+      above <- km$survival > 0
+      steps <- list(x = km$time[above], y = -log(km$survival[above]))
+      last <- max(dat$time[rows])
+      if (all(above) && last > km$time[length(km$time)]) {
+        steps <- list(x = c(steps$x, last), y = c(steps$y, steps$y[length(steps$y)]))
+      }
+      positive <- steps$y[steps$y > 0]
+      if (length(positive) == 0L) positive <- c(0.01, 1)
+      .pex_frame(range(times), c(min(positive) / 2, 4 * max(positive)), main,
+                 paste0("Time (", dat$unit, ", log scale)"), "Cumulative hazard (log scale)",
+                 xlog = TRUE, ylog = TRUE)
     } else {
       if (smooth) {
         # To the last time at which 10 people are at risk, where the estimate
@@ -1187,7 +1220,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
       surv <- c(1, km$survival)
       data <- list(x = c(0, km$time, max(dat$time[rows])), y = c(surv, surv[length(surv)]))
-    } else if (smooth) {
+    } else if (smooth || cloglog) {
       data <- steps
     } else {
       last <- nrow(steps)

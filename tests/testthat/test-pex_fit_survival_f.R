@@ -326,6 +326,32 @@ test_that("the data's smoothed hazard follows a constant hazard up to both ends"
                "'bandwidth' must be NULL or a number above 0.", fixed = TRUE)
 })
 
+test_that("the log cumulative hazard plot draws the fitted curves of each group", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "lognormal"))
+  text <- pex_drawn_text(function() {
+    expect_invisible(plot(fits, type = "cloglog", fitted = TRUE, max_time = 20))
+  })
+  for (label in c("Good", "Poor", "Kaplan-Meier", "Weibull", "log scale")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 72)
+  on.exit(grDevices::dev.off())
+  p <- .pex_record_readout(function() {
+    plot(fits, type = "cloglog", fitted = TRUE, distributions = "weibull", max_time = 20)
+  })
+  expect_length(p, 3L)
+  expect_true(p[[1]]$series[[1]]$step)
+  wb <- p[[1]]$series[[2]]
+  H <- -log(.pex_fit_survival_values(fits$weibull, 1L, wb$x))
+  expect_equal(wb$y, H)
+  # A Weibull curve is a straight line on log scales.
+  slope <- diff(log(wb$y)) / diff(log(wb$x))
+  expect_equal(slope, rep(fits$weibull$parameters$value[1], length(slope)), tolerance = 1e-6)
+  expect_error(plot(fits, type = "cloglog", fitted = NA), "'fitted' must be TRUE or FALSE.",
+               fixed = TRUE)
+})
+
 test_that("the Kaplan-Meier curve is survfit's", {
   v <- survival::veteran
   km <- .pex_kaplan_meier(v$time, v$status)

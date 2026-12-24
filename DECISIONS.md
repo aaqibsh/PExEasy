@@ -8472,3 +8472,19 @@ later), **Open** (needs your input before going further).
   pastes included; (3) a curve set for a dead state is copied to every
   strategy like any other cell; (4) no R function: in R a row with
   `strategy = NA` already sets every strategy.
+
+### D218. Fitted curves on the log cumulative hazard plot — Adopted **[discuss]**
+
+- **What:** D78's second postponed point. `plot()` of `pex_fit_survival()`
+  results takes `fitted`: with `type = "cloglog"`, `TRUE` draws a panel per
+  group, as the survival and hazard plots do, with each chosen curve's
+  -log S(t) over the Kaplan-Meier curve's, from the first event to
+  `max_time`, both axes on log scales. Page 6a's plot select adds *Log
+  cumulative hazard, with the curves*.
+- **Why:** a panel per group keeps each curve's color, as on the other
+  plots, where one panel of every group and curve would need a color per
+  group and a line type per curve; the single panel of the data alone
+  stays for comparing the groups.
+- **[discuss]:** (1) the vertical axis runs to 4 times the data's largest
+  cumulative hazard, so extrapolations leave the top of the plot; (2) the
+  curves start at the first event, below which the log scale has no data.
