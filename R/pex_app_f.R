@@ -815,7 +815,8 @@ pexeasy_app <- function(model = NULL) {
   "Within-cycle correction" = paste(
     "Transitions happen at any time within a cycle, not all at its start or",
     "end. The trapezoidal (half-cycle) correction counts the average of the",
-    "cohort at the start and end of each cycle."),
+    "cohort at the start and end of each cycle; Simpson's 1/3 rule weights",
+    "them 1/3 and 2/3, then 2/3 and 1/3, which is more exact for smooth curves."),
   "ICER" = paste(
     "Incremental cost-effectiveness ratio: the extra cost per extra QALY of",
     "one strategy compared with another."),
@@ -1481,6 +1482,7 @@ pexeasy_app <- function(model = NULL) {
             shiny::textOutput("horizon_note"),
             shiny::selectInput("set_correction", "Within-cycle correction",
                                c("Trapezoidal (half-cycle)" = "trapezoid",
+                                 "Simpson's 1/3 rule" = "simpson",
                                  "None: count people at the start of each cycle" = "start",
                                  "None: count people at the end of each cycle" = "end")),
             shiny::conditionalPanel(
@@ -2181,8 +2183,8 @@ pexeasy_app <- function(model = NULL) {
                "calculation (give its formula, in which its own name stands for its",
                "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
                "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
-               "correction (trapezoid, start or end), discount_timing (start, middle or",
-               "end) or discount_steps (cycle or year).",
+               "correction (trapezoid, simpson, start or end), discount_timing (start,",
+               "middle or end) or discount_steps (cycle or year).",
                "In a simulation, the settings a scenario can change are the discount rates."),
       .pex_guided("scenarios", "How to read this"),
       .pex_grid_div("grid_scenarios"),

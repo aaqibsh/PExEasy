@@ -211,6 +211,7 @@ print.pex_cheers <- function(x, ...) {
   analytics <- c(
     if (type %in% c("markov", "psm")) {
       c(trapezoid = "half-cycle correction by the trapezoidal rule",
+        simpson = "within-cycle correction by Simpson's 1/3 rule",
         start = "people counted at the start of each cycle",
         end = "people counted at the end of each cycle")[[s$correction]]
     },
@@ -611,6 +612,13 @@ li { margin: 0.2em 0; }"
       if (!tree) c(trapezoid = paste("People were counted in each cycle with the trapezoidal rule",
                           "(half-cycle correction): the average of the cohort at the start and",
                           "at the end of the cycle."),
+        simpson = paste0("People were counted in each cycle by Simpson's 1/3 rule: the cohort ",
+                         "at the start and at the end of the cycle weighted 1/3 and 2/3 in odd ",
+                         "cycles and 2/3 and 1/3 in even ones",
+                         if (s$n_cycles > 1L && s$n_cycles %% 2L == 1L) {
+                           paste(" (the last three cycles by Simpson's 3/8 rule: 3/8 and 5/8,",
+                                 "1/2 and 1/2, 5/8 and 3/8)")
+                         }, "."),
         start = paste("No within-cycle correction was applied: people were counted in the",
                       "state they were in at the start of each cycle."),
         end = paste("No within-cycle correction was applied: people were counted in the",
@@ -838,6 +846,24 @@ li { margin: 0.2em 0; }"
              eq("\\bar m_t = \\tfrac{1}{2}\\left(m_{t-1} + m_t\\right)",
                 paste0("<i>m&#772;</i><sub><i>t</i></sub> = &frac12;(<i>m</i><sub><i>t</i>",
                        "&minus;1</sub> + <i>m</i><sub><i>t</i></sub>)"))),
+           simpson = list(
+             .pex_doc_p("The people counted in each cycle weighted the cohort at its start and ",
+                        "at its end by Simpson's 1/3 rule (Elbasha and Chhatwal, 2016), the ",
+                        "weight of each cycle boundary shared evenly by the two cycles it ",
+                        "separates:"),
+             eq("\\bar m_t = w_t\\, m_{t-1} + \\left(1 - w_t\\right) m_t",
+                paste0("<i>m&#772;</i><sub><i>t</i></sub> = <i>w</i><sub><i>t</i></sub> ",
+                       "<i>m</i><sub><i>t</i>&minus;1</sub> + (1 &minus; <i>w</i><sub><i>t</i>",
+                       "</sub>) <i>m</i><sub><i>t</i></sub>")),
+             .pex_doc_p("with ", math("w_t", "<i>w</i><sub><i>t</i></sub>"), " = 1/3 in odd ",
+                        "cycles and 2/3 in even ones, so that two cycles weight their three ",
+                        "boundaries 1/3, 4/3 and 1/3",
+                        if (s$n_cycles == 1L) {
+                          "; with a single cycle, the trapezoidal rule's 1/2"
+                        } else if (s$n_cycles %% 2L == 1L) {
+                          paste0("; the number of cycles being odd, the last three followed ",
+                                 "Simpson's 3/8 rule, with weights 3/8, 1/2 and 5/8")
+                        }, ".")),
            start = list(
              .pex_doc_p("No within-cycle correction was applied: the people counted in each ",
                         "cycle were those at its start:"),
@@ -2596,7 +2622,7 @@ li { margin: 0.2em 0; }"
             alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
             briggs = !is.null(analyses$replicate),
             elbasha = !model$type %in% c("des", "decision_tree") &&
-              model$settings$correction == "trapezoid",
+              model$settings$correction %in% c("trapezoid", "simpson"),
             husereau = TRUE,
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),

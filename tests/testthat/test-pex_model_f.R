@@ -12,7 +12,8 @@ test_that("pex_settings stores defaults and rejects bad types", {
   expect_equal(s$discount_costs, 0.035)
   expect_equal(s$correction, "trapezoid")
   expect_equal(s$discount_timing, "start")
-  expect_error(pex_settings(correction = "simpson"), "correction")
+  expect_error(pex_settings(correction = "midpoint"), "correction")
+  expect_equal(pex_settings(correction = "simpson")$correction, "simpson")
   expect_error(pex_settings(discount_timing = "mid"), "discount_timing")
   expect_equal(s$discount_steps, "cycle")
   expect_error(pex_settings(discount_steps = "month"), "discount_steps")
@@ -1719,7 +1720,7 @@ test_that("pex_validate reports scenario rows that cannot be used as warnings", 
               c("S", "hr_new", "half", "number"),
               c("S", "discount_costs", "1.5", "0.015"),
               c("S", "time_horizon", "0.2", "horizon"),
-              c("S", "correction", "simpson", "simpson"),
+              c("S", "correction", "midpoint", "midpoint"),
               c("S", "p_HS", "rate_to_prob(base_ratee)", "base_ratee"),
               c("S", "p_HS", "system('ls')", "system"))
   for (b in bad) {

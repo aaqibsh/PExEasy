@@ -124,6 +124,7 @@ later), **Open** (needs your input before going further).
   needs it.
 - **Answered (D143):** kept: trapezoid by default; Simpson's rule
   postponed.
+- **Built (11.63, D193):** `correction = "simpson"`.
 
 ### D09. Discounting by exact time, at cycle start by default — Adopted **[discuss]**
 - Discount factor for cycle *t* is `1 / (1 + r)^((t - 1) * cycle_length)`
@@ -7886,3 +7887,30 @@ later), **Open** (needs your input before going further).
 - **Test:** the fit keeps the years lived, doubling years and refusal of a
   one-row table; the doubling years as a parameter and in the description,
   blank is 8, text and 0 refused; the app's *Fill in* messages.
+
+### D193. Simpson's rule as a within-cycle correction — Adopted **[discuss]**
+
+- **What:** `correction = "simpson"` (D08). The engine counts each cycle as a
+  weighted sum of the cohort at its start and end; Simpson's 1/3 rule's
+  boundary weights (1, 4, 2, 4, ..., 4, 1 times 1/3) are shared evenly by the
+  two cycles a boundary separates, so odd cycles weight their start and end
+  1/3 and 2/3 and even cycles 2/3 and 1/3, each adding up to 1. An odd number
+  of cycles ends with Simpson's 3/8 rule over the last three cycles (3/8 and
+  5/8, 1/2 and 1/2, 5/8 and 3/8); a single cycle takes the trapezoid. One
+  helper, `.pex_cycle_weights()`, serves the engine, the survival summary and
+  the builder's review.
+- **Why:** plan 5.4's smaller features; Elbasha and Chhatwal (2016) find
+  Simpson's rule more exact than the trapezoid for smooth curves. Values per
+  cycle (costs, utilities, discounting) stay as for the other corrections,
+  so with constant values the totals are Simpson's rule exactly.
+- **[discuss]:** (1) the even sharing of each boundary's weight between its
+  two cycles is one choice among several (a cycle's own values then weight
+  its counts); (2) the 3/8 rule for an odd number of cycles, where some
+  tools refuse odd numbers or use DARTH's alternating weights, which are not
+  Simpson's rule (the Sick-Sicker example keeps the trapezoid); (3) the
+  horizon analysis takes the first cycles of the full run, whose sum is not
+  Simpson's rule over those cycles alone when their number is odd; (4) the
+  trapezoid stays the default.
+- **Test:** the weights for 4, 5 and 1 cycles; life years of 6 and 7 cycles
+  equal to the trace weighted by Simpson's composite rules.
+

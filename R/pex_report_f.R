@@ -585,7 +585,7 @@ img, svg { max-width: 100%; height: auto; }
               .pex_cycle_text(s),
               paste0(s$n_cycles, " cycles (", format(signif(s$n_cycles * s$cycle_length, 6)),
                      " years)"),
-              c(trapezoid = "Trapezoidal (half-cycle)",
+              c(trapezoid = "Trapezoidal (half-cycle)", simpson = "Simpson's 1/3 rule",
                 start = "None: people are counted at the start of each cycle",
                 end = "None: people are counted at the end of each cycle")[[s$correction]],
               if (.pex_rates_model(model)) {

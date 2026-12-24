@@ -4,7 +4,7 @@
 
 .pex_choices <- list(
   type = c("markov", "psm", "des", "decision_tree"),
-  correction = c("trapezoid", "start", "end"),
+  correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
@@ -111,7 +111,12 @@
 #'   `"cycle"`.
 #' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
 #'   the average of the cohort at the start and end of each cycle), `"start"`
-#'   (cohort at the start of each cycle) or `"end"` (cohort at the end).
+#'   (cohort at the start of each cycle), `"end"` (cohort at the end) or
+#'   `"simpson"` (Simpson's 1/3 rule: the cohort at the start and end of a cycle
+#'   weighted 1/3 and 2/3 in odd cycles and 2/3 and 1/3 in even ones, so that
+#'   two cycles weight their three boundaries 1, 4 and 1 times 1/3; with an odd
+#'   number of cycles, the last three follow Simpson's 3/8 rule, and a single
+#'   cycle the trapezoid).
 #' @param transitions What the transition formulas of a Markov model give:
 #'   `"probabilities"` (the default), the probabilities of moving in a cycle;
 #'   or `"rates"`, the yearly rates of moving to each other state, from which
@@ -177,7 +182,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_costs = 0.035, discount_effects = 0.035,
                          discount_timing = c("start", "end", "middle"),
                          discount_steps = c("cycle", "year"),
-                         correction = c("trapezoid", "start", "end"),
+                         correction = c("trapezoid", "start", "end", "simpson"),
                          transitions = c("probabilities", "rates"),
                          wtp = 20000, currency = "GBP", comparator = NA,
                          cycle_unit = c("years", "months", "weeks", "days"),

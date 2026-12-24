@@ -2358,7 +2358,8 @@
     h <- set$cycle_length
     before <- trace[-(n + 1L), r$state, drop = FALSE]
     after <- trace[-1L, r$state, drop = FALSE]
-    held <- switch(set$correction, start = before, end = after, (before + after) / 2)
+    w <- .pex_cycle_weights(set$correction, n)
+    held <- before * w[, 1L] + after * w[, 2L]
     share <- .pex_wizard_effect_shares(ye[[s]], if (s %in% names(yf)) yf[[s]], h, n)
     early <- colSums(held * share) * h
     ref <- rates[rates$strategy == first & rates$event == e, ]

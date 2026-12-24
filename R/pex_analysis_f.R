@@ -954,8 +954,8 @@ pex_survival_summary <- function(results) {
     S <- as.matrix(cv[-1L])
     before <- S[-(n + 1L), , drop = FALSE]
     after <- S[-1L, , drop = FALSE]
-    occupancy <- switch(s$correction, start = before, end = after,
-                        trapezoid = (before + after) * 0.5)
+    w <- .pex_cycle_weights(s$correction, n)
+    occupancy <- before * w[, 1L] + after * w[, 2L]
     # A partitioned survival model's medians solved from its curves where
     # possible (D63), else straight lines.
     median <- unname(apply(S, 2L, .pex_median_time, time = cv[[1L]]))

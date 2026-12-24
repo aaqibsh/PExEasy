@@ -240,6 +240,24 @@
   }
 }
 
+# The weights of the cohort at the start and at the end of each of `n` cycles
+# in the people counted in it (D08, D193), an n x 2 matrix whose rows add up to
+# 1: the start, the end, the trapezoid's halves, or Simpson's 1/3 rule with
+# the weight of each cycle boundary shared evenly by the two cycles it
+# separates (1/3 and 2/3 in odd cycles, 2/3 and 1/3 in even ones). With an odd
+# number of cycles the last three follow Simpson's 3/8 rule, shared the same
+# way; a single cycle takes the trapezoid.
+.pex_cycle_weights <- function(correction, n) {
+  if (correction != "simpson" || n == 1L) {
+    w <- switch(correction, start = c(1, 0), end = c(0, 1), c(0.5, 0.5))
+    return(matrix(w, n, 2L, byrow = TRUE))
+  }
+  odd <- seq_len(n) %% 2L == 1L
+  w <- cbind(2 - odd, 1 + odd) / 3
+  if (n %% 2L == 1L) w[n - 2:0, ] <- rbind(c(3, 5), c(4, 4), c(5, 3)) / 8
+  w
+}
+
 # A row that is not a set of probabilities: the transitions from a state, a
 # strategy's starting shares when `ctx$start` is TRUE (D97), or the branches
 # of a node of a decision tree when `ctx$tree` is TRUE (D119).
@@ -441,8 +459,10 @@
   calc_block <- prep$calc_order[prep$calc_td[prep$calc_order]]
   sd_static <- calc_static[prep$calc_sd[calc_static]]
   sd_all <- prep$calc_order[prep$calc_sd[prep$calc_order]]
-  occupancy <- function(before, after) {
-    switch(prep$correction, start = before, end = after, trapezoid = (before + after) * 0.5)
+  w_cycle <- .pex_cycle_weights(prep$correction, N)
+  occupancy <- function(before, after, t) {
+    switch(prep$correction, start = before, end = after, trapezoid = (before + after) * 0.5,
+           before * w_cycle[t, 1L] + after * w_cycle[t, 2L])
   }
 
   # Labels of the rows of a tunnel, for all cycles or for a block `tb`.
@@ -951,9 +971,9 @@
             m_new[, X] <- flow[, X] + rowSums(stay[[X]])
           }
         }
-        occ <- occupancy(m_prev, m_new)
+        occ <- occupancy(m_prev, m_new, t)
         occ_t <- list()
-        for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]])
+        for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]], t)
         dfc <- df_c[t]
         dfe <- df_e[t]
 

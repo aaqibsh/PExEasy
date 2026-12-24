@@ -27449,6 +27449,15 @@ R/pex_life_table_f.R; pex-app.js's wizard number boxes take values from R
 (`receiveMessage`). New tests (life table fit; wizard parameter, answers,
 server), run once (passed). Not yet tried in a browser.
 
+## 11.63 Simpson's rule (D08, D193)
+
+`correction = "simpson"`: `.pex_cycle_weights()` in R/pex_engine_f.R, used by
+the engine, `pex_survival_summary()` and the builder's review; settings, app
+select and help, report, methods, CHEERS line. New engine test, run once
+(passed); two tests changed (list items 14, 15). Methods, report and a
+partitioned survival model tried once (mean overall survival = undiscounted
+life years).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27492,3 +27501,8 @@ and `wizard_competing()` at the top of the file):
 13. (11.56, D186) "the expert-only elements are the listed options and hold
    their inputs" (test-pex_app_guided_f.R): the expected options gain
    `transitions`, whose element holds `set_transitions`.
+14. (11.63, D193) "pex_settings returns defaults" or its first block
+   (test-pex_model_f.R): the refused correction is "midpoint", where it was
+   "simpson", which is now accepted (and checked to be kept).
+15. (11.63, D193) the scenario-warnings test (test-pex_model_f.R): the
+   unknown correction of a scenario is "midpoint", where it was "simpson".

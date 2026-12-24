@@ -11,7 +11,7 @@ pex_settings(
   discount_effects = 0.035,
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
-  correction = c("trapezoid", "start", "end"),
+  correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   wtp = 20000,
   currency = "GBP",
@@ -49,7 +49,12 @@ undiscounted. Cycles of a year or longer are discounted as with
 
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}
-(cohort at the start of each cycle) or \code{"end"} (cohort at the end).}
+(cohort at the start of each cycle), \code{"end"} (cohort at the end) or
+\code{"simpson"} (Simpson's 1/3 rule: the cohort at the start and end of a cycle
+weighted 1/3 and 2/3 in odd cycles and 2/3 and 1/3 in even ones, so that
+two cycles weight their three boundaries 1, 4 and 1 times 1/3; with an odd
+number of cycles, the last three follow Simpson's 3/8 rule, and a single
+cycle the trapezoid).}
 
 \item{transitions}{What the transition formulas of a Markov model give:
 \code{"probabilities"} (the default), the probabilities of moving in a cycle;

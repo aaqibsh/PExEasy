@@ -1248,3 +1248,31 @@ test_that("costs show cents when the largest of their set is below 100", {
   expect_match(paste(summary(res)$interpretation, collapse = " "),
                .pex_fmt(abs(inc[1]), 2), fixed = TRUE)
 })
+
+test_that("Simpson's rule weights each cycle's start and end and integrates smoothly", {
+  w <- .pex_cycle_weights("simpson", 4L)
+  expect_equal(w, rbind(c(1, 2), c(2, 1), c(1, 2), c(2, 1)) / 3)
+  w5 <- .pex_cycle_weights("simpson", 5L)
+  expect_equal(w5[3:5, ], rbind(c(3, 5), c(4, 4), c(5, 3)) / 8)
+  expect_equal(rowSums(w5), rep(1, 5))
+  expect_equal(.pex_cycle_weights("simpson", 1L), matrix(0.5, 1, 2))
+  expect_equal(.pex_cycle_weights("start", 2L), rbind(c(1, 0), c(1, 0)))
+  run <- function(n, correction) {
+    m <- pex_test_three_state()
+    m$settings$n_cycles <- n
+    m$settings$correction <- correction
+    m$settings$discount_effects <- 0
+    pex_run(m)
+  }
+  for (n in c(6L, 7L)) {
+    r <- run(n, "simpson")
+    alive <- 1 - r$trace[[1L]][, "Dead"]
+    wb <- numeric(n + 1L)
+    w <- .pex_cycle_weights("simpson", n)
+    wb[-(n + 1L)] <- w[, 1L]
+    wb[-1L] <- wb[-1L] + w[, 2L]
+    if (n == 6L) expect_equal(wb, c(1, 4, 2, 4, 2, 4, 1) / 3)
+    if (n == 7L) expect_equal(wb, c(1, 4, 2, 4, 1 + 9 / 8, 9 / 8 * 3, 9 / 8 * 3, 3 / 8 * 3) / 3)
+    expect_equal(r$summary$ly[1L], sum(wb * alive) * r$model$settings$cycle_length)
+  }
+})
