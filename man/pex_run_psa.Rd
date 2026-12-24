@@ -48,8 +48,8 @@ the PSA of that scenario: exactly the PSA of
 \code{pex_apply_scenario(model, scenario)}. A parameter whose value the
 scenario changes keeps its distribution and standard error, centered on
 the new value (its mean; its median for lognormal and its mode for
-triangular distributions); a uniform distribution is drawn from its
-minimum to its maximum, and a parameter of a set of samples from its
+triangular and PERT distributions); a uniform distribution is drawn from
+its minimum to its maximum, and a parameter of a set of samples from its
 samples, whatever the value. With the same seed, the other
 parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}

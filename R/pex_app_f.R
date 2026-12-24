@@ -589,8 +589,8 @@ pexeasy_app <- function(model = NULL) {
   if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
     return(none("Give ", par$name, " a normal, beta, gamma or lognormal distribution in ",
                 "the table first",
-                if (d %in% c("uniform", "triangular")) {
-                  ": a uniform or triangular one uses the minimum and maximum instead"
+                if (d %in% c("uniform", "triangular", "pert")) {
+                  ": a uniform, triangular or PERT one uses the minimum and maximum instead"
                 } else if (d == "dirichlet") {
                   ": a Dirichlet one uses the counts of its group instead"
                 }, "."))
@@ -1616,7 +1616,9 @@ pexeasy_app <- function(model = NULL) {
         "Parameters are the inputs of the model. For the probabilistic analysis, give",
         "each uncertain parameter a distribution: beta for probabilities and utilities,",
         "gamma for costs, lognormal for ratios (its value is the median and its SE is",
-        "on the log scale), normal otherwise. DSA low and high values are used in the",
+        "on the log scale), normal otherwise; uniform, triangular and PERT ones take a",
+        "minimum and a maximum (the value is the mode of the last two). DSA low and",
+        "high values are used in the",
         "one-way sensitivity analysis. Write numbers with a point for decimals and no",
         "thousands separators (1500.5). You can paste a block of cells copied from a",
         "spreadsheet. Renaming a parameter, calculation or table updates every formula",

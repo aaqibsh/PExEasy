@@ -27458,6 +27458,14 @@ select and help, report, methods, CHEERS line. New engine test, run once
 partitioned survival model tried once (mean overall survival = undiscounted
 life years).
 
+## 11.64 A beta-PERT distribution (D194)
+
+`dist = "pert"`: `.pex_qpert()` and `.pex_quantile()` in R/pex_analysis_f.R,
+the checks, correlations and calibration bounds as for the triangular, the
+app's hint and parameters text, report, methods. New test, run once
+(passed); two tests changed (list items 16, 17). A PSA and its methods
+tried once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27506,3 +27514,10 @@ and `wizard_competing()` at the top of the file):
    "simpson", which is now accepted (and checked to be kept).
 15. (11.63, D193) the scenario-warnings test (test-pex_model_f.R): the
    unknown correction of a scenario is "midpoint", where it was "simpson".
+16. (11.64, D194) the check of an unknown distribution
+   (test-pex_model_f.R, "Use one of: ..."): the list gains `pert` after
+   `triangular`.
+17. (11.64, D194; wording) the methods of the PSA of a scenario
+   (test-pex_methods_f.R): "its mode for triangular and PERT distributions",
+   where it was "for triangular distributions".
+

@@ -69,12 +69,13 @@ costs at the start are counted once in either unit.}
 
 \item{parameters}{Data frame of input parameters: \code{name}, \code{description},
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
-\code{"lognormal"}, \code{"uniform"}, \code{"triangular"}, \code{"dirichlet"}, drawn with its
-group of the \code{dirichlet} table, or \code{"samples"}, drawn from the
-\code{samples}), \code{se} (standard error for normal, beta and gamma; standard
-error on the log scale for lognormal, whose \code{value} is the median), \code{min}
-and \code{max} (uniform and triangular, whose mode is \code{value}), \code{dsa_low} and
-\code{dsa_high} (bounds for deterministic sensitivity analysis).}
+\code{"lognormal"}, \code{"uniform"}, \code{"triangular"}, \code{"pert"} (beta-PERT),
+\code{"dirichlet"}, drawn with its group of the \code{dirichlet} table, or
+\code{"samples"}, drawn from the \code{samples}), \code{se} (standard error for normal,
+beta and gamma; standard error on the log scale for lognormal, whose
+\code{value} is the median), \code{min} and \code{max} (uniform, triangular and PERT, the
+last two with their mode at \code{value}), \code{dsa_low} and \code{dsa_high} (bounds for
+deterministic sensitivity analysis).}
 
 \item{calculations}{Data frame of calculated parameters: \code{name},
 \code{description}, \code{expression}. They may be listed in any order.}

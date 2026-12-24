@@ -42,8 +42,8 @@ row and column must be of the logarithm (flexsurv's \code{vcov()} of a Weibull
 curve, for example, is of the log shape and the log scale). A normal
 parameter's are of its values. Gamma and beta parameters take the standard
 error of their values, and their correlations act between normal scores.
-Uniform and triangular parameters are set by their minimum and maximum, so
-they can only be in a correlation matrix.
+Uniform, triangular and PERT parameters are set by their minimum and
+maximum, so they can only be in a correlation matrix.
 
 The pairs of named parameters replace the ones the model had, except those
 with a correlation of exactly 0, which are left out; pairs with other

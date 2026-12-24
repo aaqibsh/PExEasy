@@ -7914,3 +7914,21 @@ later), **Open** (needs your input before going further).
 - **Test:** the weights for 4, 5 and 1 cycles; life years of 6 and 7 cycles
   equal to the trace weighted by Simpson's composite rules.
 
+### D194. A beta-PERT distribution — Adopted **[discuss]**
+
+- **What:** the distribution `"pert"` for parameters: `min` and `max` bound
+  it and `value` is its mode; the quantile is min + (max - min) times a beta
+  quantile of shapes 1 + 4 (mode - min) / (max - min) and
+  1 + 4 (max - mode) / (max - min) (`.pex_qpert()`), mean
+  (min + 4 mode + max) / 6. Checked like the triangular (min below max, mode
+  between them); in correlations and calibration it behaves as the
+  triangular.
+- **Why:** plan 5.4's "more distributions"; expert estimates given as a
+  lowest, most likely and highest value are often drawn from a PERT, which
+  puts less weight on the ends than the triangular.
+- **[discuss]:** (1) the usual weight 4 of the mode (the modified PERT's
+  other weights not offered); (2) the base case is the mode, as for the
+  triangular, not the mean.
+- **Test:** the mean and range of 40,000 draws, the quantiles against
+  `qbeta()`, the median of a symmetric PERT, both refusals.
+

@@ -783,6 +783,23 @@ test_that("parameter sampling is reproducible and recovers the moments", {
   expect_true(all(s[, "t"] >= 1 & s[, "t"] <= 10))
 })
 
+test_that("a beta-PERT parameter is drawn from its minimum to its maximum around its mode", {
+  par <- data.frame(name = c("k", "x"), value = c(4, 7), dist = c("pert", "fixed"),
+                    se = NA, min = c(1, NA), max = c(10, NA))
+  m <- pex_model(states = c("A", "B"), strategies = "s", parameters = par)
+  s <- pex_sample_parameters(m, n_sim = 40000, seed = 1)
+  expect_equal(mean(s[, "k"]), (1 + 4 * 4 + 10) / 6, tolerance = 0.005)
+  expect_true(all(s[, "k"] >= 1 & s[, "k"] <= 10))
+  u <- c(0, 0.1, 0.5, 0.9, 1)
+  expect_equal(.pex_qpert(u, 1, 4, 10), 1 + 9 * qbeta(u, 1 + 4 * 3 / 9, 1 + 4 * 6 / 9))
+  expect_equal(.pex_qpert(0.5, 2, 5, 8), 5)
+  bad <- m
+  bad$parameters$value[1] <- 12
+  expect_match(pex_validate(bad)$message, "mode of the PERT distribution", all = FALSE)
+  bad$parameters$min[1] <- 10
+  expect_match(pex_validate(bad)$message, "PERT distribution needs min below max", all = FALSE)
+})
+
 test_that("without correlations each parameter maps its own seeded uniforms", {
   m <- pex_test_three_state()
   s <- pex_sample_parameters(m, n_sim = 6, seed = 9)

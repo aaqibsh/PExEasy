@@ -302,7 +302,7 @@ test_that("the methods name the scenario of a PSA and its changes", {
                      "case with the changes below. A parameter whose value the scenario ",
                      "changed kept its distribution and standard error, centered on its value ",
                      "in the scenario (its mean; its median for lognormal and its mode for ",
-                     "triangular distributions)."),
+                     "triangular and PERT distributions)."),
               "Table: Changes of the scenario", "| c\\_new | `600` |", "| p\\_HD | `p_HD * 2` |",
               paste0("The scenario's value of `c_new` (600) was not used: its uniform ",
                      "distribution was drawn from 300 to 700 whatever its value."))) {

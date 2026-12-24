@@ -519,7 +519,7 @@ img, svg { max-width: 100%; height: auto; }
                    .pex_report_num(total), " in group ", dirichlet$group[j])
   ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
          ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
-                ifelse(p$dist %in% c("uniform", "triangular"),
+                ifelse(p$dist %in% c("uniform", "triangular", "pert"),
                        paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)),
                        ifelse(p$dist == "samples" & !is.na(k), sets,
                               ifelse(p$dist == "dirichlet" & !is.na(j), groups, "")))))
@@ -1841,7 +1841,7 @@ img, svg { max-width: 100%; height: auto; }
   c(paste0("<p>This analysis is of a scenario, ", .pex_xml(psa$scenario), ": the base case ",
            "with the changes listed here. A parameter whose value the scenario changes keeps ",
            "its distribution and standard error, centered on the new value (its mean; its ",
-           "median for lognormal and its mode for triangular distributions).",
+           "median for lognormal and its mode for triangular and PERT distributions).",
            if (nrow(chk) > 0L) {
              " The warnings are those of the scenario's model that the base case does not have."
            }, "</p>"),

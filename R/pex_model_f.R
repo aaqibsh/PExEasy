@@ -10,7 +10,7 @@
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular", "dirichlet", "samples"),
+           "triangular", "pert", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known")
@@ -724,12 +724,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   costs at the start are counted once in either unit.
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
-#'   `"lognormal"`, `"uniform"`, `"triangular"`, `"dirichlet"`, drawn with its
-#'   group of the `dirichlet` table, or `"samples"`, drawn from the
-#'   `samples`), `se` (standard error for normal, beta and gamma; standard
-#'   error on the log scale for lognormal, whose `value` is the median), `min`
-#'   and `max` (uniform and triangular, whose mode is `value`), `dsa_low` and
-#'   `dsa_high` (bounds for deterministic sensitivity analysis).
+#'   `"lognormal"`, `"uniform"`, `"triangular"`, `"pert"` (beta-PERT),
+#'   `"dirichlet"`, drawn with its group of the `dirichlet` table, or
+#'   `"samples"`, drawn from the `samples`), `se` (standard error for normal,
+#'   beta and gamma; standard error on the log scale for lognormal, whose
+#'   `value` is the median), `min` and `max` (uniform, triangular and PERT, the
+#'   last two with their mode at `value`), `dsa_low` and `dsa_high` (bounds for
+#'   deterministic sensitivity analysis).
 #' @param calculations Data frame of calculated parameters: `name`,
 #'   `description`, `expression`. They may be listed in any order.
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
@@ -1129,8 +1130,8 @@ pex_model <- function(name = "Untitled model", description = "",
 #' curve, for example, is of the log shape and the log scale). A normal
 #' parameter's are of its values. Gamma and beta parameters take the standard
 #' error of their values, and their correlations act between normal scores.
-#' Uniform and triangular parameters are set by their minimum and maximum, so
-#' they can only be in a correlation matrix.
+#' Uniform, triangular and PERT parameters are set by their minimum and
+#' maximum, so they can only be in a correlation matrix.
 #'
 #' The pairs of named parameters replace the ones the model had, except those
 #' with a correlation of exactly 0, which are left out; pairs with other
@@ -1192,7 +1193,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     stop(.pex_q(parameters[dist == "samples"][1L]), " is drawn from its samples, which give ",
          "its spread and correlations: give it another distribution first.", call. = FALSE)
   }
-  j <- match(TRUE, dist %in% c("uniform", "triangular"))
+  j <- match(TRUE, dist %in% c("uniform", "triangular", "pert"))
   if (type == "covariance" && !is.na(j)) {
     stop(.pex_q(parameters[j]), " has a ", dist[j], " distribution, which is set by its ",
          "minimum and maximum rather than a standard error, so it can only be in a ",
@@ -2243,6 +2244,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
         } else if (v < lo || v > hi) {
           log$add("error", "Parameters", nm, lab, "the value (the mode of the ",
                   "triangular distribution) must be between min and max.")
+        }
+      },
+      pert = {
+        if (!is.finite(lo) || !is.finite(hi) || lo >= hi) {
+          log$add("error", "Parameters", nm, lab, "a PERT distribution needs min below max.")
+        } else if (v < lo || v > hi) {
+          log$add("error", "Parameters", nm, lab, "the value (the mode of the PERT ",
+                  "distribution) must be between min and max.")
         }
       },
       dirichlet = {

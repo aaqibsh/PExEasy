@@ -1645,7 +1645,7 @@ test_that("pex_validate checks the sets of samples and the parameters drawn from
   t <- m
   t$parameters$dist[1] <- "weibull"
   expect_match(problems(t), paste0("Use one of: fixed, normal, beta, gamma, lognormal, ",
-                                   "uniform, triangular, dirichlet, samples."), fixed = TRUE)
+                                   "uniform, triangular, pert, dirichlet, samples."), fixed = TRUE)
   for (ex in c("migraine_tree", "ssd_sim")) {
     t <- pex_example(ex)
     t$parameters$dist[1] <- "samples"

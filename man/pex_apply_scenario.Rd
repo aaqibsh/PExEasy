@@ -14,7 +14,8 @@ pex_apply_scenario(model, scenario)
 \value{
 The changed \code{pex_model}, without scenarios. Parameters keep their
 distribution and DSA range: a new value moves the distribution (its mean;
-its median for lognormal and its mode for triangular distributions).
+its median for lognormal and its mode for triangular and PERT
+distributions).
 }
 \description{
 Returns the model with the changes of one of its scenarios (see the

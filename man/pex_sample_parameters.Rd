@@ -23,8 +23,8 @@ Draws \code{n_sim} values of every parameter from its distribution by inverse
 transform sampling: one uniform draw per sample and uncertain parameter,
 in the order of the parameters table, mapped through the distribution's
 quantile function (\code{\link[=qbeta_mse]{qbeta_mse()}}, \code{\link[=qgamma_mse]{qgamma_mse()}}, \code{\link[stats:Normal]{stats::qnorm()}},
-\code{\link[stats:Lognormal]{stats::qlnorm()}}, \code{\link[stats:Uniform]{stats::qunif()}} or a triangular quantile). Fixed
-parameters keep their value.
+\code{\link[stats:Lognormal]{stats::qlnorm()}}, \code{\link[stats:Uniform]{stats::qunif()}}, a triangular or a beta-PERT
+quantile). Fixed parameters keep their value.
 }
 \details{
 Correlated parameters (the \code{correlations} of \code{\link[=pex_model]{pex_model()}}) are sampled

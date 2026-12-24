@@ -1189,6 +1189,14 @@ print.pex_summary <- function(x, ...) {
          b - sqrt((1 - u) * (b - a) * (b - mode)))
 }
 
+# Quantiles of a beta-PERT distribution from a to b with its mode at `mode`
+# (D194): a + (b - a) times a beta quantile of shapes 1 + 4 (mode - a) / (b - a)
+# and 1 + 4 (b - mode) / (b - a); its mean is (a + 4 mode + b) / 6.
+.pex_qpert <- function(u, a, mode, b) {
+  r <- b - a
+  a + r * stats::qbeta(u, 1 + 4 * (mode - a) / r, 1 + 4 * (b - mode) / r)
+}
+
 .pex_quantile <- function(par, u) {
   v <- par$value
   switch(par$dist,
@@ -1198,6 +1206,7 @@ print.pex_summary <- function(x, ...) {
          lognormal = stats::qlnorm(u, log(v), par$se),
          uniform = stats::qunif(u, par$min, par$max),
          triangular = .pex_qtriangle(u, par$min, v, par$max),
+         pert = .pex_qpert(u, par$min, v, par$max),
          rep(v, length(u)))
 }
 
@@ -1329,8 +1338,8 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' transform sampling: one uniform draw per sample and uncertain parameter,
 #' in the order of the parameters table, mapped through the distribution's
 #' quantile function ([qbeta_mse()], [qgamma_mse()], [stats::qnorm()],
-#' [stats::qlnorm()], [stats::qunif()] or a triangular quantile). Fixed
-#' parameters keep their value.
+#' [stats::qlnorm()], [stats::qunif()], a triangular or a beta-PERT
+#' quantile). Fixed parameters keep their value.
 #'
 #' Correlated parameters (the `correlations` of [pex_model()]) are sampled
 #' with a Gaussian copula, as in heemod: their uniform draws are turned into
@@ -1502,8 +1511,8 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   `pex_apply_scenario(model, scenario)`. A parameter whose value the
 #'   scenario changes keeps its distribution and standard error, centered on
 #'   the new value (its mean; its median for lognormal and its mode for
-#'   triangular distributions); a uniform distribution is drawn from its
-#'   minimum to its maximum, and a parameter of a set of samples from its
+#'   triangular and PERT distributions); a uniform distribution is drawn from
+#'   its minimum to its maximum, and a parameter of a set of samples from its
 #'   samples, whatever the value. With the same seed, the other
 #'   parameters take the same values in every sample as in the base case's
 #'   PSA, so the two analyses differ by the scenario, not by the samples.
@@ -4198,7 +4207,8 @@ print.pex_twoway <- function(x, ...) {
 #'
 #' @return The changed `pex_model`, without scenarios. Parameters keep their
 #'   distribution and DSA range: a new value moves the distribution (its mean;
-#'   its median for lognormal and its mode for triangular distributions).
+#'   its median for lognormal and its mode for triangular and PERT
+#'   distributions).
 #' @seealso [pex_run_scenarios()], [pex_run_psa()]
 #' @export
 #'
