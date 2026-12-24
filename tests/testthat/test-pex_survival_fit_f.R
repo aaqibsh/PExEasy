@@ -7,6 +7,10 @@ fit_curve <- function(x, row, time, what = "survival", cycle_length = 1) {
   for (k in seq_len(nrow(x$parameters))) {
     assign(x$parameters$name[k], x$parameters$value[k], envir = env)
   }
+  tb <- x$tables
+  for (nm in unique(tb$name)) {
+    assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm), envir = env)
+  }
   env$time <- env$time_in_state <- time
   env$cycle_length <- cycle_length
   .pex_eval(.pex_parse(x$formulas[[what]][row], "test"), env, length(time), "test")
@@ -186,6 +190,62 @@ test_that("pex_add_survival_fit adds a curve's parameters and correlations and r
                           data.frame(name = "rfs_scale", description = "", expression = "1"))
   expect_error(pex_add_survival_fit(m, x), "'rfs_scale'")
   expect_error(pex_add_survival_fit(pex_example("cancer_psm"), list()), "pex_survival_fit")
+})
+
+test_that("pex_km_tail follows the Kaplan-Meier curve up to a time and the fitted curve after it", {
+  set.seed(3)
+  t <- rweibull(150, shape = 1.3, scale = 3)
+  dat <- data.frame(years = pmin(t, 4), died = as.numeric(t <= 4))
+  fits <- pex_fit_survival(dat, "years", "died", "os", distributions = c("weibull", "exponential"))
+  x <- pex_km_tail(fits, 2, "weibull")
+  km <- .pex_kaplan_meier(dat$years, dat$died)
+  km <- km[km$time <= 2, ]
+  expect_equal(x$tables, data.frame(name = "os_km", x = c(0, km$time), y = c(1, km$survival)))
+  w <- fits$weibull
+  expect_identical(x$parameters, w$parameters)
+  expect_equal(x$curve$km_at, 2)
+  expect_match(x$curve$label, "^Kaplan-Meier curve up to 2 years, then ")
+  times <- c(0, 0.5, 1.99, 2, 3, 7)
+  step <- c(1, km$survival)[findInterval(times, c(0, km$time))]
+  tail <- km$survival[nrow(km)] * fit_curve(w, 1L, times) / fit_curve(w, 1L, 2)
+  expect_equal(fit_curve(x, 1L, times), ifelse(times < 2, step, tail))
+  tt <- c(0, 1, 1.5, 1.75, 2, 2.5, 6)
+  expect_equal(fit_curve(x, 1L, tt, "probability", 0.5),
+               1 - fit_curve(x, 1L, tt + 0.5) / fit_curve(x, 1L, tt), tolerance = 1e-10)
+  z <- pex_km_tail(w, 2, data = data.frame(time = dat$years, event = dat$died == 1))
+  expect_equal(z$formulas, x$formulas)
+  expect_equal(z$tables, x$tables)
+  months <- pex_fit_survival(transform(dat, months = years * 12), "months", "died", "os",
+                             distributions = "weibull", unit = "months")
+  expect_equal(fit_curve(pex_km_tail(months, 24), 1L, times), fit_curve(x, 1L, times),
+               tolerance = 1e-4)
+  dat$arm <- rep(c("A", "B b"), length.out = 150)
+  g <- pex_km_tail(pex_fit_survival(dat, "years", "died", "os", group = "arm",
+                                    distributions = "weibull"), 2)
+  expect_equal(unique(g$tables$name), c("os_km_A", "os_km_B_b"))
+  expect_match(g$formulas$survival[2], "lookup(os_km_B_b, time)", fixed = TRUE)
+  expect_error(pex_km_tail(fits, 5, "weibull"),
+               "'at' (5) is beyond the follow-up, which ends at 4", fixed = TRUE)
+  expect_error(pex_km_tail(fits, 2), "'distribution' must name the curve to follow", fixed = TRUE)
+  expect_error(pex_km_tail(fits, 0, "weibull"), "'at' must be a time above 0", fixed = TRUE)
+})
+
+test_that("pex_add_survival_fit adds the Kaplan-Meier tables of pex_km_tail()", {
+  set.seed(4)
+  t <- rweibull(200, shape = 1.2, scale = 8)
+  dat <- data.frame(years = pmin(t, 3), died = t <= 3)
+  x <- pex_km_tail(pex_fit_survival(dat, "years", "died", "os", distributions = "weibull"), 2.5)
+  m <- pex_add_survival_fit(pex_example("cancer_psm"), x)
+  expect_equal(m$tables, x$tables)
+  expect_identical(pex_add_survival_fit(m, x)$tables, m$tables)
+  m$curves$expression[2] <- x$formulas$survival
+  months <- (0:240) / 12
+  expect_equal(unname(rowSums(pex_run(m)$trace[["Standard care"]][, 1:2])),
+               fit_curve(x, 1L, months), tolerance = 1e-10)
+  clash <- pex_example("cancer_psm")
+  clash$parameters$name[13] <- "os_km"
+  expect_error(pex_add_survival_fit(clash, x), "'os_km' is already the name of a parameter",
+               fixed = TRUE)
 })
 
 test_that("pex_survival_fit refuses fits and names it cannot use", {

@@ -59,6 +59,7 @@ reference:
       - pex_fit_survival
       - pex_survival_fit
       - pex_survival_curve
+      - pex_km_tail
       - pex_add_survival_fit
       - pex_reconstruct_ipd
   - title: Run and compare

@@ -7660,3 +7660,34 @@ later), **Open** (needs your input before going further).
 - **Test:** test-pex_model_f.R, test-pex_analysis_f.R, test-pex_io_f.R
   (one smoke run); the expected list of distributions in a model test
   now includes `dirichlet` (changed test 12).
+
+### D184. A Kaplan-Meier curve with a parametric tail — Adopted **[discuss]**
+
+- **What:** plan item 20 (D100's first point). `pex_km_tail(x, at,
+  distribution, data)` joins the Kaplan-Meier curve of a curve's data
+  with the fitted curve at `at` (in the curve's unit): S(t) = KM(t)
+  before `at`, KM(at) S_fit(t) / S_fit(at) after. The Kaplan-Meier
+  curve of each group is a lookup table (keys in the data's unit, from
+  0 to the last event time at or before `at`, named `<name>_km` or
+  `<name>_km_<group>`); the formulas are plain `ifelse()` and
+  `lookup()` around the fit's own formulas, so they read as written. A
+  Markov transition is 1 - S(t + h) / S(t): the table while t + h <=
+  `at`, the fit's own `tp_*()` formula once t >= `at`, both in the
+  cycle between. `pex_add_survival_fit()` adds the tables (replacing
+  tables of the same name; a parameter or calculation of the name is
+  refused). It takes curves from `pex_fit_survival()` (their data) or
+  one curve with `data` (columns `time`, `event`, and the group column
+  of its formulas). Refused: `at` beyond a group's follow-up (D100's
+  second point), a Kaplan-Meier curve at 0 by `at`, relative survival
+  curves. Page 6a: a box *Follow the Kaplan-Meier curve up to* under
+  *Add to the model*, for fitted curves.
+- **Why:** the observed curve during follow-up and a fitted tail is a
+  common NICE base case or scenario (TSD 14); it was writable by hand
+  but long and easy to get wrong in a Markov model.
+- **[discuss]:** (1) the tail is the curve fitted to all the data,
+  scaled to meet the Kaplan-Meier curve; a tail fitted to the later data
+  only is not offered; (2) the tables are fixed in the PSA (D100's third
+  point); (3) the joined curve drops a cure model's cure fraction from
+  its formulas and print.
+- **Test:** test-pex_survival_fit_f.R (smoke run of the two new tests
+  passed); the test helper `fit_curve()` gained the tables.

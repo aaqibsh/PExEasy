@@ -27372,6 +27372,18 @@ one smoke run: samples add up to 1, means as the values, DSA and
 scenario share the rest, PSA, report.
 Next: plan item 20 continues; the preview's engine step (11.52).
 
+## 11.54 A Kaplan-Meier curve with a parametric tail (D184)
+
+Plan item 20. `pex_km_tail()` joins a fit's Kaplan-Meier curve (as
+lookup tables) with the fitted curve at a time; `pex_add_survival_fit()`
+adds the tables; page 6a's *Add to the model* has the box for the time
+(the error shows under it). Tests written: the joined survival and
+transition formulas against the Kaplan-Meier curve and the fit (also in
+months and by group), refusals, the tables added and a partitioned
+survival model's trace; the two new tests ran once (passed). The test
+helper `fit_curve()` gained the tables (no expected result changed).
+Next: plan item 20 continues.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

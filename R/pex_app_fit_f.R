@@ -649,6 +649,17 @@
                  shiny::conditionalPanel(
                    "input.fit_use != 'parameters'",
                    shiny::selectInput("fit_pattern", "Group", character(0), width = "14rem"))),
+      # A fitted curve after the data's Kaplan-Meier curve (D184).
+      shiny::conditionalPanel(
+        "input.fit_use != 'parameters'",
+        shiny::textInput("fit_km_at", "Follow the Kaplan-Meier curve up to (optional)", "",
+                         width = "20rem", placeholder = "a time, in the data's unit"),
+        shiny::p(class = "text-muted",
+                 "With a time, the curve follows the data's Kaplan-Meier curve up to it and the",
+                 "fitted curve after it, scaled to meet it (a Kaplan-Meier curve with a parametric",
+                 "tail). The Kaplan-Meier curve of each group becomes a table of the model, fixed",
+                 "in the probabilistic analysis. Leave it blank for the fitted curve alone."),
+        shiny::uiOutput("fit_km_note")),
       .pex_table_div("fit_params"),
       .pex_table_div("fit_formulas"),
       shiny::div(class = "pex-actions",
@@ -1062,13 +1073,23 @@
                        "percent")
   }, res = 72)
 
+  # The fitted curve chosen under Add to the model, after the data's
+  # Kaplan-Meier curve where a time is given (D184): list(curve) or
+  # list(error), or an empty list.
+  fitted_curve <- shiny::reactive({
+    f <- fits()
+    if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(list())
+    if (!nzchar(.pex_typed_text(input$fit_km_at))) return(list(curve = f[[input$fit_use]]))
+    tryCatch({
+      at <- .pex_read_number(input$fit_km_at, "the time up to which the curve follows the data")
+      list(curve = pex_km_tail(f, at, distribution = input$fit_use))
+    }, error = function(e) list(error = .pex_fit_message(conditionMessage(e))))
+  })
   # The curve chosen under Add to the model: the one made from its parameters
   # or a fitted one, or NULL.
   use_curve <- function() {
     if (identical(input$fit_use, "parameters")) return(typed())
-    f <- fits()
-    if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(NULL)
-    f[[input$fit_use]]
+    fitted_curve()$curve
   }
   # The curve chosen to add, or NULL with a note.
   chosen_curve <- function() {
@@ -1078,16 +1099,24 @@
       return(NULL)
     }
     curve <- use_curve()
-    if (is.null(curve)) notes$add <- .pex_fit_note(error = "Choose a curve.")
+    if (is.null(curve)) {
+      error <- if (identical(input$fit_use, "parameters")) NULL else fitted_curve()$error
+      notes$add <- .pex_fit_note(error = if (is.null(error)) "Choose a curve." else error)
+    }
     curve
   }
   added_text <- function(curve) {
     p <- curve$parameters$name
     k <- nrow(curve$correlations)
+    tables <- unique(curve$tables$name)
     paste0("The model now has the curve's ", length(p),
            if (length(p) == 1L) " parameter (" else " parameters (", paste(p, collapse = ", "), ")",
            if (k == 1L) " and their correlation",
            if (k > 1L) paste(" and their", k, "correlations"),
+           if (length(tables) > 0L) {
+             paste0(", and its Kaplan-Meier ", if (length(tables) == 1L) "table " else "tables ",
+                    paste(tables, collapse = ", "))
+           },
            ".")
   }
   shiny::observeEvent(input$fit_add, {
@@ -1140,6 +1169,10 @@
     notes$add <- .pex_fit_note(paste0(added_text(curve), " ", where, " is now ", formula, "."))
   })
   output$fit_add_note <- shiny::renderUI(notes$add)
+  output$fit_km_note <- shiny::renderUI({
+    error <- fitted_curve()$error
+    if (!is.null(error)) .pex_fit_note(error = error)
+  })
   output$fit_params <- shiny::renderTable({
     curve <- use_curve()
     if (is.null(curve)) return(NULL)

@@ -1182,12 +1182,16 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 }
 
 # A curve's survival formula for covariate pattern `row` at `time` (the model's
-# years), with each parameter at its value, evaluated as the engine evaluates
-# formulas.
+# years), with each parameter at its value and the Kaplan-Meier tables of a
+# curve from pex_km_tail(), evaluated as the engine evaluates formulas.
 .pex_fit_survival_values <- function(curve, row, time) {
   env <- new.env(parent = .pex_sandbox())
   p <- curve$parameters
   for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
+  tb <- curve$tables
+  for (nm in unique(tb$name)) {
+    assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm), envir = env)
+  }
   env$time <- env$time_in_state <- time
   .pex_eval(.pex_parse(curve$formulas$survival[row], "plot"), env, length(time), "plot")
 }

@@ -9,21 +9,22 @@ pex_add_survival_fit(model, x)
 \arguments{
 \item{model}{A \code{pex_model}.}
 
-\item{x}{A curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_fit_survival]{pex_fit_survival()}} or
-\code{\link[=pex_survival_curve]{pex_survival_curve()}}.}
+\item{x}{A curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_fit_survival]{pex_fit_survival()}},
+\code{\link[=pex_survival_curve]{pex_survival_curve()}} or \code{\link[=pex_km_tail]{pex_km_tail()}}.}
 }
 \value{
-The model with the curve's parameters and correlations.
+The model with the curve's parameters, correlations and tables.
 }
 \description{
 Adds the parameters and correlations of a curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}},
-\code{\link[=pex_fit_survival]{pex_fit_survival()}} or \code{\link[=pex_survival_curve]{pex_survival_curve()}} to a model. A parameter that
-the model already has is replaced in its place, so a refitted curve updates
-a model without changing its formulas, and the model's correlations between
-two of the curve's parameters are replaced by the curve's. The formulas are
-not added: put \code{x$formulas$survival} in the model's curves, or
-\code{x$formulas$probability} in its transitions, where the model does not have
-them yet.
+\code{\link[=pex_fit_survival]{pex_fit_survival()}}, \code{\link[=pex_survival_curve]{pex_survival_curve()}} or \code{\link[=pex_km_tail]{pex_km_tail()}} to a model,
+with the Kaplan-Meier tables of a curve from \code{\link[=pex_km_tail]{pex_km_tail()}}. A parameter
+or table that the model already has is replaced in its place, so a
+refitted curve updates a model without changing its formulas, and the
+model's correlations between two of the curve's parameters are replaced by
+the curve's. The formulas are not added: put \code{x$formulas$survival} in the
+model's curves, or \code{x$formulas$probability} in its transitions, where the
+model does not have them yet.
 }
 \examples{
 \dontshow{if (requireNamespace("flexsurv", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

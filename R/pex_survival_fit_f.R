@@ -1104,22 +1104,205 @@ print.pex_survival_fit <- function(x, ...) {
   invisible(x)
 }
 
+#' A Kaplan-Meier curve with a parametric tail
+#'
+#' Joins the Kaplan-Meier curve of the data a curve was fitted to with the
+#' fitted curve at a chosen time: the observed curve during follow-up and the
+#' fitted curve after it, as many submissions to NICE do (NICE DSU TSD 14).
+#' The Kaplan-Meier curve becomes a lookup table of the model, and the
+#' formulas follow it before `at` and the fitted curve, scaled to meet it,
+#' from `at` on: S(t) = KM(t) for t < `at`, and KM(`at`) S_fit(t) /
+#' S_fit(`at`) after.
+#'
+#' @param x The curve to follow from `at` on: curves from
+#'   [pex_fit_survival()], which keep their data, with `distribution` naming
+#'   one of them, or one curve from [pex_survival_fit()],
+#'   [pex_fit_survival()] or [pex_survival_curve()] with its patient data in
+#'   `data`.
+#' @param at The time, in the curve's unit, at which the fitted curve takes
+#'   over: within the follow-up of each group, before its Kaplan-Meier curve
+#'   reaches 0.
+#' @param distribution For curves from [pex_fit_survival()], the curve to
+#'   follow, such as `"weibull"`; it can be left out when there is only one.
+#' @param data For one curve, the patient data: a data frame with the times,
+#'   in the curve's unit, in the column `time`, the events (1 or `TRUE` for an
+#'   event, 0 or `FALSE` for censoring) in the column `event` and, for a curve
+#'   with a formula per group, the groups in the column of the curve's
+#'   formulas that names them.
+#'
+#' @details A Markov model's probability of the transition in the cycle from
+#'   t to t + h is 1 - S(t + h) / S(t) of the joined curve: from the
+#'   Kaplan-Meier curve while t + h is at most `at`, the fitted curve's own
+#'   formula once t is at least `at`, and both in the cycle that crosses
+#'   `at`. The Kaplan-Meier tables are fixed in the probabilistic analysis,
+#'   where the fitted curve's parameters vary as they do without them, and
+#'   the curve meets the table at `at` in every sample.
+#'
+#' @return A `pex_survival_fit` object, as [pex_survival_fit()] returns, with
+#'   the fitted curve's parameters and correlations, its `formulas` joined to
+#'   the Kaplan-Meier tables, `tables` (rows of a model's `tables`: `name`,
+#'   `x`, `y`, a table per group named `<name>_km` or `<name>_km_<group>`,
+#'   from 0 to the last event time at or before `at`) and `km_at` in `curve`.
+#'   [pex_add_survival_fit()] adds the parameters, correlations and tables to
+#'   a model.
+#' @seealso [pex_fit_survival()], [pex_add_survival_fit()]
+#' @references
+#' Latimer N. *NICE DSU Technical Support Document 14: survival analysis for
+#' economic evaluations alongside clinical trials - extrapolation with
+#' patient-level data*. 2011 (updated 2013).
+#' @export
+#'
+#' @examples
+#' # Times to death of 200 people followed for up to 4 years, simulated here
+#' set.seed(1)
+#' t <- rweibull(200, shape = 1.2, scale = 5)
+#' trial <- data.frame(years = pmin(t, 4), died = t <= 4)
+#' fits <- pex_fit_survival(trial, "years", "died", "os",
+#'                          distributions = c("weibull", "lognormal"))
+#' # The Kaplan-Meier curve for 3 years, then the Weibull curve
+#' x <- pex_km_tail(fits, at = 3, distribution = "weibull")
+#' x$formulas$survival
+#' head(x$tables)
+pex_km_tail <- function(x, at, distribution = NULL, data = NULL) {
+  fn <- "pex_km_tail"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.numeric(at) || length(at) != 1L || !is.finite(at) || at <= 0) {
+    refuse("'at' must be a time above 0, in the curve's unit.")
+  }
+  if (inherits(x, "pex_survival_fits")) {
+    fitted <- names(x)
+    if (length(fitted) == 0L) refuse("no curve of 'x' converged, so there is none to follow.")
+    if (is.null(distribution) && length(fitted) == 1L) distribution <- fitted
+    if (!is.character(distribution) || length(distribution) != 1L ||
+        !distribution %in% fitted) {
+      refuse("'distribution' must name the curve to follow: one of ",
+             paste(.pex_q(fitted), collapse = ", "), ".")
+    }
+    dat <- attr(x, "data")
+    x <- x[[distribution]]
+    t <- dat$time
+    d <- dat$event
+    group_name <- dat$group_name
+    g <- if (is.null(group_name)) NULL else dat$levels[dat$group]
+  } else if (inherits(x, "pex_survival_fit")) {
+    if (!is.data.frame(data) || !all(c("time", "event") %in% names(data))) {
+      refuse("'data' must be the patient data the curve was fitted to: a data frame with the ",
+             "columns 'time' and 'event'.")
+    }
+    t <- data$time
+    d <- data$event
+    if (is.logical(d)) d <- as.numeric(d)
+    if (!is.numeric(t) || anyNA(t) || any(!is.finite(t) | t <= 0)) {
+      refuse("the column 'time' of 'data' must hold times above 0.")
+    }
+    if (!is.numeric(d) || anyNA(d) || any(d != 0 & d != 1)) {
+      refuse("the column 'event' of 'data' must hold 1 (event) or 0 (censored), or TRUE and ",
+             "FALSE.")
+    }
+    labels <- setdiff(names(x$formulas), c("survival", "probability", "cure_fraction"))
+    group_name <- NULL
+    g <- NULL
+    if (nrow(x$formulas) > 1L) {
+      if (length(labels) != 1L) {
+        refuse("the curve has a formula for each combination of several covariates; a ",
+               "Kaplan-Meier curve can be joined to curves with a formula for each group of one ",
+               "column.")
+      }
+      group_name <- labels
+      if (!group_name %in% names(data)) {
+        refuse("'data' has no column ", .pex_q(group_name), ", which names the groups of the ",
+               "curve's formulas.")
+      }
+      g <- as.character(data[[group_name]])
+    }
+  } else {
+    refuse("'x' must be curves from pex_fit_survival(), or a curve from pex_survival_fit(), ",
+           "pex_fit_survival() or pex_survival_curve().")
+  }
+  cv <- x$curve
+  if (isTRUE(cv$relative)) {
+    refuse("a relative survival curve is combined with the population's survival, so it ",
+           "cannot be joined to the Kaplan-Meier curve of all deaths.")
+  }
+
+  fm <- x$formulas
+  groups <- if (is.null(group_name)) NA_character_ else as.character(fm[[group_name]])
+  suffix <- gsub("^_+|_+$", "", gsub("[^A-Za-z0-9.]+", "_", groups))
+  bad <- !nzchar(suffix) | duplicated(suffix)
+  suffix[bad] <- seq_along(suffix)[bad]
+  km_names <- if (is.null(group_name)) paste0(cv$name, "_km") else
+    paste0(cv$name, "_km_", suffix)
+  unit_text <- c(years = "", months = " * 12", weeks = " * 365.25 / 7",
+                 days = " * 365.25")[[cv$unit]]
+  clock <- cv$clock
+  now <- paste0(clock, unit_text)
+  then <- if (nzchar(unit_text)) paste0("(", clock, " + cycle_length)", unit_text) else
+    paste0(clock, " + cycle_length")
+  a <- .pex_num_text(at)
+  # A formula whose outermost call is an operator, such as a cure model's,
+  # in parentheses.
+  wrap <- function(s) {
+    e <- parse(text = s, keep.source = FALSE)[[1L]]
+    if (!is.call(e) || grepl("^[A-Za-z.(]", as.character(e[[1L]]))) s else paste0("(", s, ")")
+  }
+  tables <- vector("list", nrow(fm))
+  for (k in seq_len(nrow(fm))) {
+    of_group <- if (is.null(group_name)) "" else paste0(" of the group ", .pex_q(groups[k]))
+    rows <- if (is.null(group_name)) rep(TRUE, length(t)) else g == groups[k]
+    if (!any(rows)) refuse("'data' has no rows", of_group, ".")
+    last <- max(t[rows])
+    if (at > last) {
+      refuse("'at' (", format(at), ") is beyond the follow-up", of_group, ", which ends at ",
+             format(last), ": the Kaplan-Meier curve says nothing after it.")
+    }
+    km <- .pex_kaplan_meier(t[rows], d[rows])
+    km <- km[km$time <= at, , drop = FALSE]
+    if (nrow(km) > 0L && km$survival[nrow(km)] <= 0) {
+      refuse("the Kaplan-Meier curve", of_group, " reaches 0 at ",
+             format(km$time[match(TRUE, km$survival <= 0)]), ", before 'at' (", format(at),
+             "): join the curves at an earlier time.")
+    }
+    tables[[k]] <- data.frame(name = km_names[k], x = c(0, km$time), y = c(1, km$survival))
+    lookup <- function(time) paste0("lookup(", km_names[k], ", ", time, ")")
+    s <- fm$survival[k]
+    s_at <- wrap(.pex_rename_symbols(s, stats::setNames(.pex_num_text(at /
+      .pex_unit_per_year[[cv$unit]]), clock)))
+    s_then <- wrap(.pex_rename_symbols(s, stats::setNames(paste0("(", clock, " + cycle_length)"),
+                                                          clock)))
+    fm$survival[k] <- paste0("ifelse(", now, " < ", a, ", ", lookup(now), ", ", lookup(a), " * ",
+                             wrap(s), " / ", s_at, ")")
+    fm$probability[k] <- paste0("ifelse(", then, " <= ", a, ", 1 - ", lookup(then), " / ",
+                                lookup(now), ", ifelse(", now, " >= ", a, ", ",
+                                fm$probability[k], ", 1 - ", lookup(a), " * ", s_then, " / ",
+                                s_at, " / ", lookup(now), "))")
+  }
+  fm$cure_fraction <- NULL
+  x$formulas <- fm
+  x$cure_fraction <- NULL
+  x$tables <- do.call(rbind, tables)
+  x$curve$label <- paste0("Kaplan-Meier curve up to ", format(at), " ", cv$unit, ", then ",
+                          cv$label)
+  x$curve$km_at <- at
+  x
+}
+
 #' Add a fitted survival curve to a model
 #'
 #' Adds the parameters and correlations of a curve from [pex_survival_fit()],
-#' [pex_fit_survival()] or [pex_survival_curve()] to a model. A parameter that
-#' the model already has is replaced in its place, so a refitted curve updates
-#' a model without changing its formulas, and the model's correlations between
-#' two of the curve's parameters are replaced by the curve's. The formulas are
-#' not added: put `x$formulas$survival` in the model's curves, or
-#' `x$formulas$probability` in its transitions, where the model does not have
-#' them yet.
+#' [pex_fit_survival()], [pex_survival_curve()] or [pex_km_tail()] to a model,
+#' with the Kaplan-Meier tables of a curve from [pex_km_tail()]. A parameter
+#' or table that the model already has is replaced in its place, so a
+#' refitted curve updates a model without changing its formulas, and the
+#' model's correlations between two of the curve's parameters are replaced by
+#' the curve's. The formulas are not added: put `x$formulas$survival` in the
+#' model's curves, or `x$formulas$probability` in its transitions, where the
+#' model does not have them yet.
 #'
 #' @param model A `pex_model`.
-#' @param x A curve from [pex_survival_fit()], [pex_fit_survival()] or
-#'   [pex_survival_curve()].
+#' @param x A curve from [pex_survival_fit()], [pex_fit_survival()],
+#'   [pex_survival_curve()] or [pex_km_tail()].
 #'
-#' @return The model with the curve's parameters and correlations.
+#' @return The model with the curve's parameters, correlations and tables.
 #' @seealso [pex_survival_fit()], [pex_survival_curve()], [pex_model()]
 #' @export
 #'
@@ -1159,5 +1342,18 @@ pex_add_survival_fit <- function(model, x) {
   cr <- out$correlations
   among <- cr$parameter_1 %in% p$name & cr$parameter_2 %in% p$name
   out$correlations <- rbind(cr[!among, , drop = FALSE], x$correlations)
+  # The Kaplan-Meier tables of a curve from pex_km_tail() (D184).
+  tb <- x$tables
+  if (!is.null(tb)) {
+    clash <- intersect(unique(tb$name), c(out$parameters$name, out$calculations$name))
+    if (length(clash) > 0L) {
+      stop("pex_add_survival_fit(): ", .pex_q(clash[1L]), " is already the name of a parameter ",
+           "or calculation of the model: rename it, or give the curve another name.",
+           call. = FALSE)
+    }
+    old <- out$tables
+    out$tables <- rbind(old[!old$name %in% tb$name, c("name", "x", "y"), drop = FALSE],
+                        tb[c("name", "x", "y")])
+  }
   .pex_as_model(out)
 }
