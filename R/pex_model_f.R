@@ -138,6 +138,13 @@
 #'   `FALSE` (the default) simulates the patients one after another: the
 #'   units of a resource carry over from patient to patient, and a shared
 #'   value keeps its starting value.
+#' @param state_item `NA` (none) or the name of an item of a simulation, of
+#'   the level `"patient"` or `"patient_strategy"`, that holds each patient's
+#'   health state: one number, one text or `TRUE`/`FALSE` after each event,
+#'   at most 50 different values. The base case then gives the life years,
+#'   QALYs and costs of each health state ([pex_by_state()]): a time between
+#'   two events counts for the state the patient is in during it, and a
+#'   value counted at an event for the state after the event.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -155,7 +162,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          accumulate = c("forward", "backward"),
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
-                         patient_weight = NA, constrained = FALSE) {
+                         patient_weight = NA, constrained = FALSE, state_item = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   correction <- .pex_match_arg(correction, "correction")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
@@ -167,6 +174,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
          "patient data.", call. = FALSE)
   }
   if (is.na(patient_weight) || !nzchar(patient_weight)) patient_weight <- NA_character_
+  if (length(state_item) != 1L || !is.atomic(state_item) ||
+      !(is.na(state_item) || is.character(state_item))) {
+    stop("pex_settings(): 'state_item' must be NA or the name of an item of the simulation.",
+         call. = FALSE)
+  }
+  if (is.na(state_item) || !nzchar(state_item)) state_item <- NA_character_
   if (!is.logical(constrained) || length(constrained) != 1L || is.na(constrained)) {
     stop("pex_settings(): 'constrained' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -203,7 +216,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     accumulate = accumulate,
     patient_rows = patient_rows,
     patient_weight = .pex_utf8(patient_weight),
-    constrained = constrained
+    constrained = constrained,
+    state_item = .pex_utf8(state_item)
   )
 }
 

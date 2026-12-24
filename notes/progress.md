@@ -27122,6 +27122,40 @@ without the check; a rate of two values stops at patient 1 with the
 message. The test "the first patient's draws stop at parameters that are
 not one number for each draw" is written and waits for the testing pass.
 
+## 11.35 Results by health state for simulations (D176)
+
+Built as D176 says: `pex_settings(state_item = )`, checked in
+`.pex_check_des_settings()` (an item of each patient, not an outcome);
+`.pex_des_args()` adds the item to `input_out` when the run keeps the
+patients' data; `.pex_des_by_state()` (R/pex_des_f.R) splits the base
+case, called from `.pex_des_patients()`; a reason without a table
+becomes a warning of the checks (`.pex_des_diagnostics()`);
+`pex_by_state()` takes a simulation with the table and keeps the words
+"not available for patient-level simulations" without it, so the test
+"analyses that need cycles refuse simulations" holds. App: the box
+`set_state_item` in the Simulation card (`.pex_state_item_choices()`),
+the by-state table in a panel of every model but a tree, with a note for
+a simulation without the table; report (settings row, section), methods
+(one sentence), files (JSON, R script of cohort models), changes.
+Quick check (thr_sim, 300 patients, item `state`): the states add up to
+the summary to 1e-12, accumulated forward and backward; an outcome named
+as the item, a run-level item and a run without the setting give their
+messages; report, methods, the app's box and a JSON round trip run.
+New tests (written, not run): "a simulation's results split by the item
+that holds the health state", "the item that holds the health state is
+checked" (des), "the simulation settings choose the item that holds each
+patient's health state" (app). Open question 5's proposed change
+(11.26) now also moves `res_by_state` from the loop over `cycles` to the
+check over `not_tree`:
+
+    for (id in c("set_disc_costs", "set_disc_effects", "res_survival",
+                 "res_horizon", "res_by_state")) {
+      expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
+    }
+
+Left for later (D176 [discuss] 5): the item in `thr_sim`,
+`sick_sicker_microsim` and the builder's simulations.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

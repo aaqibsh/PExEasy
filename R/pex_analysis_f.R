@@ -755,6 +755,14 @@ print.pex_budget_scenarios <- function(x, ...) {
 #' results of [pex_run()] also give the costs by category). A state that
 #' tracks the time spent in it is one state.
 #'
+#' A patient-level simulation has results by health state when its setting
+#' `state_item` names the item that holds each patient's health state (see
+#' [pex_settings()]): the states are the values of that item, numbers in
+#' increasing order or texts in the order they first appear. A time between
+#' two events counts for the state the patient is in during it, and a value
+#' counted at an event for the state after the event, so a cost of dying
+#' appears in the death state.
+#'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param outcome `"qaly"` (the default), `"ly"` (life years) or `"cost"`.
 #' @param comparator Comparator strategy; defaults to the model setting (or
@@ -781,10 +789,15 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   if (!inherits(results, "pex_results")) {
     stop("pex_by_state(): 'results' must come from pex_run().", call. = FALSE)
   }
-  .pex_assert_cohort(results$model, "pex_by_state",
-                     "a simulation has events rather than health states")
   .pex_assert_not_tree(results$model, "pex_by_state",
                        "a decision tree has nodes rather than health states")
+  des <- results$model$type == "des"
+  if (des && is.null(results$by_state)) {
+    stop("pex_by_state() is not available for patient-level simulations unless their ",
+         "setting state_item names the item that holds each patient's health state (see ",
+         "pex_settings()): set it and run the model again with pex_run(). The checks of the ",
+         "results say why a run with it has none.", call. = FALSE)
+  }
   if (is.null(results$by_state)) {
     stop("pex_by_state(): these results have no values by health state; run the model ",
          "again with pex_run().", call. = FALSE)
@@ -794,7 +807,7 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   }
   model <- results$model
   strategies <- model$strategies$name
-  states <- model$states$name
+  states <- if (des) unique(results$by_state$state) else model$states$name
   comparator <- .pex_comparator(model, comparator)
   .pex_assert_strategy(comparator, strategies, "pex_by_state", "comparator")
   column <- if (discounted) outcome else paste0(outcome, "_undisc")

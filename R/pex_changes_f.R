@@ -56,7 +56,8 @@
   simulation_seed = "Simulation seed", accumulate = "Values accumulate",
   patient_rows = "Patients from the patient data",
   patient_weight = "Weight of each patient in the draw",
-  constrained = "Patients share the resources (constrained)")
+  constrained = "Patients share the resources (constrained)",
+  state_item = "Item that holds each patient's health state")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",

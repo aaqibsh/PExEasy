@@ -14,6 +14,8 @@
 .pex_des_kinds <- c("cost", "qaly", "other")
 .pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
+# The most health states that the results of a simulation show (D176).
+.pex_des_max_states <- 50L
 
 # Resources the patients of a strategy share (D90): their kinds, the
 # functions of formulas that use them with the kind of resource each takes,
@@ -330,6 +332,21 @@
                !s$patient_weight %in% model$patient_data$variable) {
       log$add("error", "Settings", "patient_weight", .pex_q(s$patient_weight), " is not a ",
               "variable of the patient data, so it cannot give the weights of the draw.")
+    }
+  }
+  # The item that holds each patient's health state (D176): its values are
+  # checked as the base case runs.
+  st <- s$state_item
+  if (length(st) == 1L && !is.na(st)) {
+    it <- .pex_norm_items(model$items)
+    level <- it$level[match(st, it$name)]
+    if (st %in% .pex_norm_outcomes(model$outcomes)$variable) {
+      log$add("error", "Settings", "state_item", .pex_q(st), " is an outcome, so it cannot ",
+              "hold the health states: give the health state an item of its own.")
+    } else if (!isTRUE(level %in% c("patient", "patient_strategy"))) {
+      log$add("error", "Settings", "state_item", .pex_q(st), " is not an item of each ",
+              "patient (of the level 'patient' or 'patient_strategy'), so it cannot hold the ",
+              "health states.")
     }
   }
 }
@@ -2013,7 +2030,8 @@
     output_items = it$name[it$output], patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
     r_c = s$discount_costs, r_e = s$discount_effects,
-    patient_rows = s$patient_rows, patient_weight = s$patient_weight
+    patient_rows = s$patient_rows, patient_weight = s$patient_weight,
+    state_item = if (is.null(s$state_item)) NA_character_ else s$state_item
   )
 }
 
@@ -2096,7 +2114,13 @@
     list(npats = prep$patients,
          n_sim = if (index == "simulation") R else 1L,
          n_sensitivity = if (index == "sens") R else 1L,
-         psa_bool = psa_bool, input_out = prep$output_items, ipd = ipd,
+         psa_bool = psa_bool, ipd = ipd,
+         # The health state is kept only where the patients' data are (D176).
+         input_out = if (ipd == 1L && !is.na(prep$state_item)) {
+           union(prep$output_items, prep$state_item)
+         } else {
+           prep$output_items
+         },
          accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
 }
 
@@ -2367,6 +2391,7 @@
       integer(K)
     },
     years = .pex_des_by_year(prep, md),
+    by_state = .pex_des_by_state(prep, md),
     survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last])
   )
 }
@@ -2518,6 +2543,74 @@
                                 stringsAsFactors = FALSE))
 }
 
+# Each health state's results of a run (D176), from WARDEN's patient-level
+# data `md`, which keeps the value of the item that holds the health state
+# after each event (`prep$state_item`): a time between two events counts for
+# the state the patient is in during it, the state after the event that
+# starts it (with values accumulated backward, after the event before it;
+# a patient's first time, before the first event, after that event), and a
+# value counted at an event for the state after the event. The states add up
+# to the run's totals. Returns the life years, QALYs and costs of each state
+# of each strategy, as a cohort model has them, NULL without an item, or the
+# reason there are none as text.
+.pex_des_by_state <- function(prep, md) {
+  item <- prep$state_item
+  if (is.na(item)) return(NULL)
+  value <- md[[item]]
+  why <- paste0("The results by health state are not given: the item ", .pex_q(item),
+                ", which holds the health states, ")
+  if (is.null(value) || length(value) != nrow(md) ||
+      !(is.numeric(value) || is.character(value) || is.logical(value)) ||
+      anyNA(value)) {
+    return(paste0(why, "must be one number, one text or TRUE or FALSE after every event of ",
+                  "every patient."))
+  }
+  states <- if (is.character(value)) unique(value) else sort(unique(value))
+  if (length(states) > .pex_des_max_states) {
+    return(paste0(why, "takes ", length(states), " values, and the results can show at most ",
+                  .pex_des_max_states, " health states."))
+  }
+  strategies <- prep$strategies
+  S <- length(strategies)
+  J <- length(states)
+  arm <- match(md[["arm"]], strategies)
+  st <- match(value, states)
+  # The rows of a patient in a strategy are in the order of the events.
+  group <- paste(md[["arm"]], md[["pat_id"]], sep = "\r")
+  o <- order(match(group, unique(group)), seq_along(group))
+  during <- st
+  if (prep$backward) {
+    first <- !duplicated(group[o])
+    during[o] <- ifelse(first, st[o], c(NA_integer_, st[o][-length(o)]))
+  }
+  # Cell (s - 1) * J + j is state j of strategy s.
+  time_cell <- (arm - 1L) * J + during
+  event_cell <- (arm - 1L) * J + st
+  per_patient <- function(x, cell) {
+    out <- numeric(S * J)
+    sums <- rowsum(as.numeric(x), cell)
+    out[as.integer(rownames(sums))] <- sums[, 1L]
+    out / prep$patients
+  }
+  totals <- list(ly = per_patient(md[["lys"]], time_cell),
+                 ly_undisc = per_patient(md[["lys_undisc"]], time_cell),
+                 qaly = numeric(S * J), qaly_undisc = numeric(S * J),
+                 cost = numeric(S * J), cost_undisc = numeric(S * J))
+  oc <- prep$outcomes
+  for (k in which(oc$kind %in% c("cost", "qaly"))) {
+    v <- oc$variable[k]
+    cell <- if (oc$accrual[k] == "instant") event_cell else time_cell
+    kind <- oc$kind[k]
+    totals[[kind]] <- totals[[kind]] + per_patient(md[[v]], cell)
+    undisc <- paste0(kind, "_undisc")
+    totals[[undisc]] <- totals[[undisc]] + per_patient(md[[paste0(v, "_undisc")]], cell)
+  }
+  data.frame(strategy = rep(strategies, each = J), state = rep(as.character(states), S),
+             ly = totals$ly, qaly = totals$qaly, cost = totals$cost,
+             ly_undisc = totals$ly_undisc, qaly_undisc = totals$qaly_undisc,
+             cost_undisc = totals$cost_undisc, stringsAsFactors = FALSE)
+}
+
 # The share of patients whose simulation has not ended (life years are
 # counted until then), at time 0 and at each time a simulation ends, for
 # each strategy, from the time of each patient's last event.
@@ -2538,6 +2631,7 @@
 # first event is after time 0 when values accumulate forward.
 .pex_des_diagnostics <- function(log, model, out) {
   for (w in out$warnings) log$add("warning", "Run", "", "The simulation engine warned: ", w)
+  if (is.character(out$by_state)) log$add("warning", "Settings", "state_item", out$by_state)
   strategies <- model$strategies$name
   n <- model$settings$patients
   for (k in which(out$late_start > 0L)) {
@@ -2566,7 +2660,8 @@
     cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]), stringsAsFactors = FALSE)
   structure(list(model = model, summary = summary, costs_by_category = costs_by_category,
                  outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
-                 events = out$events, patients = out$patients, by_state = NULL,
+                 events = out$events, patients = out$patients,
+                 by_state = if (is.data.frame(out$by_state)) out$by_state,
                  trace = NULL, cycles = out$years$cycles,
                  cycles_by_category = out$years$by_category, survival = out$survival,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),

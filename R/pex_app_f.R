@@ -1154,6 +1154,19 @@ pexeasy_app <- function(model = NULL) {
   c("Equal weights" = "", stats::setNames(vars, vars))
 }
 
+# The choices of the box of the item that holds each patient's health state
+# (D176): none ("") and the items of each patient that are not outcomes, with
+# the model's item kept, so that the box shows it and the checks say what is
+# wrong with it.
+.pex_state_item_choices <- function(model, state_item = NA_character_) {
+  it <- .pex_norm_items(model$items)
+  keep <- it$level %in% c("patient", "patient_strategy") &
+    !it$name %in% .pex_norm_outcomes(model$outcomes)$variable
+  vars <- unique(c(it$name[keep], if (!is.na(state_item)) state_item))
+  vars <- vars[!is.na(vars) & nzchar(vars)]
+  c("None" = "", stats::setNames(vars, vars))
+}
+
 # The choices of the PSA's scenario box (D92): the base case ("") and the
 # names of the model's scenarios, in their order. A row without a name, or
 # with the base case's, is a problem of the scenarios, not a choice.
@@ -1383,6 +1396,12 @@ pexeasy_app <- function(model = NULL) {
                      "time order, so that they share the resources of 3. Events (the",
                      "constrained simulation engine); otherwise the patients are simulated one",
                      "after another."),
+            shiny::selectizeInput("set_state_item", "Item that holds each patient's health state",
+                                  c("None" = ""), width = "100%",
+                                  options = list(allowEmptyOption = TRUE, placeholder = "None")),
+            shiny::p(class = "text-muted small",
+                     "Chosen, the results give the life years, QALYs and costs of each value",
+                     "of this item (Results > Results by health state)."),
             .pex_expert(shiny::selectInput(
               "set_accumulate", "Count values that accrue over time, such as a cost per year",
               c("Forward: from the event that sets them to the next event" = "forward",
@@ -1885,7 +1904,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
-    cycles_only(bslib::accordion(
+    not_tree_only(bslib::accordion(
       open = FALSE,
       bslib::accordion_panel(
         "Results by health state",
@@ -1894,7 +1913,9 @@ pexeasy_app <- function(model = NULL) {
                                       c("QALYs" = "qaly", "Life years" = "ly", "Costs" = "cost"),
                                       width = "12rem"),
                    shiny::checkboxInput("res_state_discounted", "Discounted", TRUE)),
-        .pex_table_div("res_by_state")),
+        .pex_table_div("res_by_state")))),
+    cycles_only(bslib::accordion(
+      open = FALSE,
       bslib::accordion_panel(
         "Results by cycle",
         shiny::p(class = "text-muted",
@@ -3093,6 +3114,27 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectizeInput(session, "set_patient_weight", choices = choices,
                                   selected = selected)
     })
+    shiny::observeEvent(input$set_state_item, {
+      if (is_echo("set_state_item")) return()
+      w <- input$set_state_item
+      change_settings(state_item = if (nzchar(w)) w else NA_character_)
+    }, ignoreInit = TRUE)
+    # The box of the health state's item offers the items of each patient,
+    # sent again as the weight box is (D118).
+    state_choices <- NULL
+    shiny::observe({
+      m <- model()
+      w <- m$settings$state_item
+      if (is.null(w)) w <- NA_character_
+      choices <- .pex_state_item_choices(m, w)
+      selected <- if (is.na(w)) "" else w
+      if (identical(choices, state_choices) && is.null(echoes[["set_state_item"]]) &&
+          identical(shiny::isolate(input$set_state_item), selected)) return()
+      state_choices <<- choices
+      expect_echo("set_state_item", selected)
+      shiny::updateSelectizeInput(session, "set_state_item", choices = choices,
+                                  selected = selected)
+    })
     shiny::observeEvent(input$set_comparator, {
       if (is_echo("set_comparator")) return()
       comp <- input$set_comparator
@@ -3872,8 +3914,13 @@ pexeasy_app <- function(model = NULL) {
     }, align = "llrr")
     output$res_by_state <- shiny::renderTable({
       outcome <- input$res_state_outcome %||% "qaly"
-      tab <- pex_by_state(need_results(), outcome,
-                          discounted = !isFALSE(input$res_state_discounted))
+      res <- need_results()
+      shiny::validate(shiny::need(
+        !is.null(res$by_state),
+        paste("Choose the item that holds each patient's health state in Build > 2. Settings",
+              "(Simulation), then run the simulation again. If it is chosen, Build > 8. Check",
+              "says why there are no results by health state.")))
+      tab <- pex_by_state(res, outcome, discounted = !isFALSE(input$res_state_discounted))
       tab[-1L] <- lapply(tab[-1L], if (outcome == "cost") \(v) .pex_fmt(v, 0) else .pex_fmt_small)
       names(tab)[1L] <- "Health state"
       tab

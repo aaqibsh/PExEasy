@@ -704,6 +704,11 @@ img, svg { max-width: 100%; height: auto; }
       } else {
         "Not shared: the patients are simulated one after another (not constrained)"
       })
+    }) |>
+    rbind(if (isTRUE(!is.na(s$state_item))) {
+      data.frame(Setting = "Health states",
+                 Value = paste0("The values of the item ", s$state_item,
+                                " (results by health state)"))
     })
 }
 
@@ -868,6 +873,7 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
                     "llr", caption = "Events per patient", code = 2L),
+    if (!is.null(res$by_state)) .pex_report_by_state(res),
     .pex_report_survival(res),
     if (nrow(s) > 1L) .pex_report_horizon(res),
     .pex_report_budget(res))
@@ -1017,9 +1023,17 @@ img, svg { max-width: 100%; height: auto; }
     names(tab)[1L] <- "Health state"
     .pex_html_table(tab, paste0("l", strrep("r", ncol(tab) - 1L)), caption = caption)
   }
-  c("<h3>Results by health state</h3>",
+  note <- if (res$model$type == "des") {
+    paste0("<p>Discounted, per patient. The states are the values of the item ",
+           .pex_xml(res$model$settings$state_item), ": a time between two events counts for ",
+           "the state the patient is in during it, and a value counted at an event for the ",
+           "state after the event.</p>")
+  } else {
     paste0("<p>Discounted. Life years are the time spent in each state; QALYs and costs ",
-           "on entry count for the state entered.</p>"),
+           "on entry count for the state entered.</p>")
+  }
+  c("<h3>Results by health state</h3>",
+    note,
     table_of("qaly", "QALYs by health state"),
     table_of("ly", "Life years by health state"),
     table_of("cost", "Costs by health state"))

@@ -971,6 +971,13 @@ li { margin: 0.2em 0; }"
          .pex_doc_p("A patient's cost was the sum of the outcomes of kind cost, their QALYs the sum ",
                     "of the outcomes of kind QALY, and their life years the time over which values ",
                     "counted, up to their last event."),
+         if (isTRUE(!is.na(s$state_item))) {
+           .pex_doc_p("The results by health state split each patient's life years, QALYs and ",
+                      "costs by the value of the item ", .pex_doc_code(s$state_item), ", their ",
+                      "health state: a time between two events counted for the state the ",
+                      "patient was in during it, and a value counted at an event for the state ",
+                      "after the event.")
+         },
          .pex_doc_h(3, "Means over the patients"),
          .pex_doc_p("The result of each strategy was the mean over its patients:"),
          eq(paste0("C_k = \\frac{1}{N} \\sum_{i=1}^{N} C_{ik}, \\qquad Q_k = \\frac{1}{N} ",

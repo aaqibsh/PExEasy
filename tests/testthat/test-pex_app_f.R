@@ -2513,6 +2513,25 @@ test_that("the patient data panel sets how the simulated patients take its rows"
   })
 })
 
+test_that("the simulation settings choose the item that holds each patient's health state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_match(as.character(.pex_ui()), "id=\"set_state_item\"", fixed = TRUE)
+  m <- pex_example("thr_sim")
+  ch <- .pex_state_item_choices(m)
+  expect_identical(ch[[1L]], "")
+  expect_true("state" %in% ch)
+  expect_false(any(c(m$outcomes$variable, m$items$name[m$items$level == "run"]) %in% ch))
+  expect_identical(tail(.pex_state_item_choices(m, "gone"), 1L), c(gone = "gone"))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(set_state_item = "state")
+    expect_identical(model()$settings$state_item, "state")
+    session$setInputs(set_state_item = "")
+    expect_identical(model()$settings$state_item, NA_character_)
+  })
+})
+
 test_that("the weights of a draw leave out rows without a variable and keep a weight that is not one", {
   pd <- data.frame(patient = c(1, 2, 1), variable = c("age", "age", ""), value = c(50, 60, 1))
   expect_identical(.pex_weight_choices(pd), c("Equal weights" = "", age = "age"))

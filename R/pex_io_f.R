@@ -249,7 +249,7 @@ pex_from_json <- function(json) {
   s <- pex_settings()
   x[["settings"]] <- missing_back(x[["settings"]], s,
                                   c(names(s)[vapply(s, is.numeric, logical(1))], "comparator",
-                                    "patient_weight"))
+                                    "patient_weight", "state_item"))
   a <- pex_analysis_settings()
   x[["analysis_settings"]] <- missing_back(x[["analysis_settings"]], a,
                                            setdiff(names(a), c("budget_categories",
@@ -541,7 +541,7 @@ pex_to_r_script <- function(model, path = NULL) {
   # written only if they are not the defaults.
   s <- model$settings
   optional <- c("patients", "simulation_seed", "accumulate", "patient_rows",
-                "patient_weight", "constrained",
+                "patient_weight", "constrained", "state_item",
                 if (model$type == "decision_tree") {
                   c("cycle_length", "cycle_unit", "n_cycles", "discount_timing", "correction")
                 })

@@ -44,6 +44,14 @@ appears in the death state, and values counted at the start count for the
 states where the cohort starts. Costs add up the cost categories (the
 results of \code{\link[=pex_run]{pex_run()}} also give the costs by category). A state that
 tracks the time spent in it is one state.
+
+A patient-level simulation has results by health state when its setting
+\code{state_item} names the item that holds each patient's health state (see
+\code{\link[=pex_settings]{pex_settings()}}): the states are the values of that item, numbers in
+increasing order or texts in the order they first appear. A time between
+two events counts for the state the patient is in during it, and a value
+counted at an event for the state after the event, so a cost of dying
+appears in the death state.
 }
 \examples{
 res <- pex_run(pex_example("sick_sicker"))

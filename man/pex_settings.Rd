@@ -20,7 +20,8 @@ pex_settings(
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   patient_weight = NA,
-  constrained = FALSE
+  constrained = FALSE,
+  state_item = NA
 )
 }
 \arguments{
@@ -87,6 +88,14 @@ in time order, so a patient can wait for a unit another patient holds.
 \code{FALSE} (the default) simulates the patients one after another: the
 units of a resource carry over from patient to patient, and a shared
 value keeps its starting value.}
+
+\item{state_item}{\code{NA} (none) or the name of an item of a simulation, of
+the level \code{"patient"} or \code{"patient_strategy"}, that holds each patient's
+health state: one number, one text or \code{TRUE}/\code{FALSE} after each event,
+at most 50 different values. The base case then gives the life years,
+QALYs and costs of each health state (\code{\link[=pex_by_state]{pex_by_state()}}): a time between
+two events counts for the state the patient is in during it, and a
+value counted at an event for the state after the event.}
 }
 \value{
 A list of settings.

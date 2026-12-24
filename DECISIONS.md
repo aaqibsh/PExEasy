@@ -7328,3 +7328,39 @@ later), **Open** (needs your input before going further).
   100,000, the paper's ICER table's, and the currency US dollars;
   (4) hesim's continuous 3% is entered as exp(0.03) − 1, as in the hip
   replacement simulation (D149).
+
+### D176. Results by health state for patient-level simulations — Adopted **[discuss]**
+- **Status:** built (progress.md 11.35).
+- **What:** `pex_settings(state_item = )` names an item of each patient
+  (level `patient` or `patient_strategy`, not an outcome) that holds the
+  health state. The base case keeps its value after each event (WARDEN's
+  `input_out`, only in the run that keeps the patients' data), and
+  `.pex_des_by_state()` sums each patient's life years, QALYs and costs
+  into the states: a time between two events counts for the state the
+  patient is in during it (accumulated forward, the state after the event
+  that starts it; backward, the state after the event before it), and a
+  value counted at an event for the state after the event, so a cost of
+  dying appears in the death state. The states are the item's values,
+  numbers (and FALSE, TRUE) in increasing order, texts in the order they
+  first appear. `pex_by_state()`, the app's Results page (its table now
+  shows for every model but a tree), the report and the methods take them.
+- **Why:** D59's table was refused for simulations ("events rather than
+  health states"), but submissions report disaggregated results for
+  patient-level models too, and simulations usually keep the state in an
+  item (`thr_sim`, `sick_sicker_microsim`).
+- **[discuss]:** (1) at most 50 states; (2) an item that is missing,
+  holds NA, several values or more than 50 values gives a warning and no
+  table rather than an error, as the run's other results stand; (3)
+  numeric states are shown as numbers (labels could come later); (4)
+  accumulated backward, a patient's time before their first event counts
+  for the state after that event, as the value before it is not recorded
+  (no time is lost when the first event is at time 0, as in most
+  examples); (5) the examples `thr_sim` and `sick_sicker_microsim` and the
+  builder's simulations do not set the item yet, which waits for the
+  testing pass; (6) only the base case is split (one-way analyses, PSA and
+  scenarios are not).
+- **Test:** "the parts of the app that need time or states are shown for
+  models with cycles" now also expects `res_by_state` among the cycles'
+  panels; open question 5's proposed change (11.26) moves it to the
+  `not_tree` check with `res_survival` and `res_horizon`.
+

@@ -283,6 +283,75 @@ test_that("each year of a simulation with fixed times holds what happens in it",
   expect_equal(sv$alive, c(1, 0, 1, 0))
 })
 
+# pex_test_des() with an item that holds the health state (D176), set at the
+# events, and a cost at death.
+state_des <- function(accumulate = "forward") {
+  m <- pex_test_des(accumulate)
+  st <- m$items[1L, ]
+  st$name <- "st"
+  st$expression <- "\"well\""
+  m$items <- rbind(m$items, st)
+  m$reactions$expression[m$reactions$event == "death" & m$reactions$target == "c_inst"] <- "30"
+  rx <- m$reactions[m$reactions$event %in% c("check", "death") & m$reactions$target == "c_inst", ]
+  rx$target <- "st"
+  rx$expression <- c("\"sick\"", "\"dead\"")
+  m$reactions <- rbind(m$reactions, rx)
+  m$settings$state_item <- "st"
+  m
+}
+
+test_that("a simulation's results split by the item that holds the health state", {
+  res <- pex_run(state_des())
+  bs <- res$by_state
+  expect_identical(names(bs), c("strategy", "state", "ly", "qaly", "cost", "ly_undisc",
+                                "qaly_undisc", "cost_undisc"))
+  expect_identical(bs$strategy, c("A", "A", "B", "B"))
+  expect_identical(bs$state, c("sick", "dead", "sick", "dead"))
+  expect_equal(bs$ly, c(4, 0, 3, 0))
+  expect_equal(bs$qaly, c(4, 0, 3, 0))
+  expect_equal(bs$cost, c(450, 30, 650, 30))
+  tab <- pex_by_state(res, "cost")
+  expect_identical(tab$state, c("sick", "dead", "Total"))
+  expect_equal(tab$A, c(450, 30, 480))
+  back <- pex_run(state_des("backward"))
+  expect_equal(back$by_state$ly, c(5, 0, 4, 0))
+  disc <- state_des()
+  disc$settings$discount_costs <- disc$settings$discount_effects <- 0.035
+  cols <- c("ly", "qaly", "cost", "ly_undisc", "qaly_undisc", "cost_undisc")
+  for (r in list(res, back, pex_run(disc))) {
+    tot <- rowsum(as.matrix(r$by_state[cols]), r$by_state$strategy)
+    expect_equal(unname(tot[r$summary$strategy, ]), unname(as.matrix(r$summary[cols])))
+  }
+  expect_null(pex_run(pex_test_des())$by_state)
+  expect_error(pex_by_state(pex_run(pex_test_des())), "state_item")
+  expect_match(pex_report(state_des()), "<h3>Results by health state</h3>", fixed = TRUE)
+  expect_match(pex_methods(state_des()), "split each patient's life years", fixed = TRUE)
+})
+
+test_that("the item that holds the health state is checked", {
+  expect_identical(pex_settings()$state_item, NA_character_)
+  expect_identical(pex_settings(state_item = "")$state_item, NA_character_)
+  expect_error(pex_settings(state_item = 1), "state_item")
+  expect_error(pex_settings(state_item = c("a", "b")), "state_item")
+  m <- state_des()
+  expect_identical(pex_from_json(pex_to_json(m))$settings$state_item, "st")
+  m$settings$state_item <- "c_on"
+  expect_des_check(m, "Settings", "'c_on' is an outcome")
+  m$settings$state_item <- "nothing"
+  expect_des_check(m, "Settings", "'nothing' is not an item of each patient")
+  m <- state_des()
+  m$items$level[m$items$name == "st"] <- "run"
+  expect_des_check(m, "Settings", "'st' is not an item of each patient")
+  prep <- list(state_item = "st", strategies = "A", patients = 1L, backward = FALSE,
+               outcomes = data.frame(variable = character(0), kind = character(0),
+                                     accrual = character(0)))
+  md <- data.frame(arm = "A", pat_id = 1, lys = rep(1, 60), lys_undisc = 1, st = 1:60)
+  expect_match(.pex_des_by_state(prep, md), "takes 60 values", fixed = TRUE)
+  md$st[2] <- NA
+  expect_match(.pex_des_by_state(prep, md), "must be one number", fixed = TRUE)
+  expect_null(.pex_des_by_state(modifyList(prep, list(state_item = NA_character_)), md))
+})
+
 test_that("a run works when its caller holds WARDEN's reserved names", {
   f <- function() {
     i <- 1
