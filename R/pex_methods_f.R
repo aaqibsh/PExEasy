@@ -285,9 +285,9 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
 li { margin: 0.2em 0; }"
 
-# The web page: no scripts, nothing loaded, the style of the report.
-.pex_doc_html <- function(blocks, title) {
-  body <- unlist(lapply(blocks, function(b) {
+# The HTML of the blocks, also for the short summary of pex_report() (D48).
+.pex_doc_html_body <- function(blocks) {
+  unlist(lapply(blocks, function(b) {
     switch(b$type,
            h1 = , h2 = , h3 = paste0("<", b$type, ">", .pex_html_inline(b$text), "</", b$type, ">"),
            p = paste0("<p>", .pex_html_inline(b$text), "</p>"),
@@ -297,6 +297,11 @@ li { margin: 0.2em 0; }"
            eq = paste0("<p class=\"eq\">", .pex_html_stack(b$html), "</p>"),
            table = .pex_html_table(b$df, b$align, b$caption, b$code))
   }))
+}
+
+# The web page: no scripts, nothing loaded, the style of the report.
+.pex_doc_html <- function(blocks, title) {
+  body <- .pex_doc_html_body(blocks)
   paste(c("<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
           paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
                  "style-src 'unsafe-inline'\">"),

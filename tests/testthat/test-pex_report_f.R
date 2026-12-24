@@ -50,6 +50,21 @@ test_that("the report says how to read its warnings", {
   expect_match(pex_report(m), paste0("<p>", .pex_warnings_note, "</p>"), fixed = TRUE)
 })
 
+test_that("pex_report writes a short summary with the key points and the results only", {
+  m <- pex_example("hiv")
+  html <- pex_report(m, short = TRUE, dsa = pex_run_dsa(m))
+  expect_match(html, "<title>HIV: combination versus monotherapy | PExEasy summary</title>",
+               fixed = TRUE)
+  for (x in c("Short summary written on", "<h2>Key points</h2>", "<h2>Summary</h2>",
+              ">One-way sensitivity analysis</h2>")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  for (x in c("<h2>Checks</h2>", "<h2>Checklist</h2>", "Results without discounting")) {
+    expect_false(grepl(x, html, fixed = TRUE))
+  }
+  expect_error(pex_report(m, short = NA), "'short' must be TRUE or FALSE")
+})
+
 test_that("pex_report adds the analyses it is given and refuses others", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

@@ -9,7 +9,10 @@
 #' patient-level simulation, its repeated runs ([pex_replicate()]). The page
 #' has no scripts and loads nothing from the internet: plots are embedded
 #' images and state diagrams are SVG. Open it in a web browser to read it, or
-#' print it from the browser as a PDF.
+#' print it from the browser as a PDF. With `short = TRUE` it is a short
+#' summary for decision makers: the key points of the model, the base-case
+#' results and the analyses it is given, without the model's inputs,
+#' formulas, checks and detailed results.
 #'
 #' @param model A `pex_model` without errors.
 #' @param file Path of the HTML file to write, or `NULL` to only return the
@@ -60,6 +63,9 @@
 #'   they continue the session's random numbers, and the standard errors
 #'   differ from one report to the next. A study's standard errors come with
 #'   its result in `evsi` or `enbs`.
+#' @param short `TRUE` for the short summary (D48): the key points, the
+#'   summary of the base case (with the number of the model's warnings) and
+#'   the analyses given, as in the full report.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -74,12 +80,15 @@
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
-                       evsi = NULL, enbs = NULL, evppi_se = FALSE) {
+                       evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite", "pex_report")
   .pex_check_population(population, "pex_report")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
     stop("pex_report(): 'evppi_se' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!isTRUE(short) && !isFALSE(short)) {
+    stop("pex_report(): 'short' must be TRUE or FALSE.", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups, evsi, enbs, population)
@@ -88,14 +97,43 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
   checks <- res$checks
-  checklist <- pex_checklist(model, checks)
-  body <- c(
+  head <- c(
     paste0("<h1>", .pex_xml(model$name), "</h1>"),
     if (nzchar(model$description)) {
       paste0("<p>", gsub("\r?\n", "<br>", .pex_xml(model$description)), "</p>")
     },
-    paste0("<p class=\"meta\">Written on ", format(Sys.time(), "%Y-%m-%d at %H:%M"),
-           " with PExEasy ", .pex_version(), ".</p>"),
+    paste0("<p class=\"meta\">", if (short) "Short summary written on " else "Written on ",
+           format(Sys.time(), "%Y-%m-%d at %H:%M"), " with PExEasy ", .pex_version(), ".",
+           if (short) " The full report documents the model, its checks and every formula.",
+           "</p>"))
+  analyses_html <- c(
+    if (!is.null(calibration)) .pex_report_calibration(calibration, model),
+    if (!is.null(replicate)) .pex_report_replicate(replicate),
+    if (!is.null(dsa)) .pex_report_dsa(dsa, others),
+    if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
+    if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
+    if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
+    if (!is.null(psa)) {
+      .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs,
+                      evppi_se)
+    },
+    if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
+  if (short) {
+    n <- nrow(checks)
+    html <- .pex_report_page(model$name, "summary", c(
+      head, .pex_doc_html_body(.pex_methods_key_points(model, analyses)),
+      .pex_report_summary(res),
+      if (n > 0L) {
+        paste0("<p class=\"meta\">The model has ", n, " warning", if (n != 1L) "s",
+               ", listed in the full report.</p>")
+      },
+      analyses_html))
+    if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
+    return(invisible(html))
+  }
+  checklist <- pex_checklist(model, checks)
+  body <- c(
+    head,
     .pex_report_summary(res),
     .pex_report_model(model),
     "<h2>Checks</h2>",
@@ -115,28 +153,23 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
       check.names = FALSE)),
     .pex_report_results(res),
-    if (!is.null(calibration)) .pex_report_calibration(calibration, model),
-    if (!is.null(replicate)) .pex_report_replicate(replicate),
-    if (!is.null(dsa)) .pex_report_dsa(dsa, others),
-    if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
-    if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
-    if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
-    if (!is.null(psa)) {
-      .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs,
-                      evppi_se)
-    },
-    if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
-  html <- paste(c(
+    analyses_html)
+  html <- .pex_report_page(model$name, "report", body)
+  if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
+  invisible(html)
+}
+
+# The page of a report or of its short summary (`kind`), around its body.
+.pex_report_page <- function(name, kind, body) {
+  paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     # Nothing in the page may run code or load anything, whatever the model holds.
     paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
            "img-src data:; style-src 'unsafe-inline'\">"),
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-    paste0("<title>", .pex_xml(model$name), " | PExEasy report</title>"),
-    "<style>", .pex_report_css, "</style>", "</head>", "<body>", "<main>", body,
-    "</main>", "</body>", "</html>"), collapse = "\n")
-  if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
-  invisible(html)
+    paste0("<title>", .pex_xml(name), " | PExEasy ", kind, "</title>"),
+    "<style>", .pex_report_css, if (kind == "summary") .pex_methods_css, "</style>", "</head>",
+    "<body>", "<main>", body, "</main>", "</body>", "</html>"), collapse = "\n")
 }
 
 # The analyses given to pex_report() or pex_methods() (`fn`, named in the

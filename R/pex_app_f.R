@@ -2429,8 +2429,13 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(bslib::card_header("Report"),
                   shiny::p("A web page that describes the model, its inputs, checks and results,",
                            "with the sensitivity analyses that are up to date. Open it in a",
-                           "browser to read it or to print it as a PDF."),
-                  shiny::downloadButton("dl_report", "Download report (.html)")),
+                           "browser to read it or to print it as a PDF. The short summary,",
+                           "for decision makers, has the key points and the results only."),
+                  shiny::div(
+                    class = "d-flex flex-wrap gap-2",
+                    shiny::downloadButton("dl_report", "Download report (.html)"),
+                    shiny::downloadButton("dl_report_short", "Download short summary (.html)",
+                                          class = "btn-outline-secondary"))),
       bslib::card(bslib::card_header("Methods"),
                   shiny::p("The methods in fixed sentences and equations, to adapt for a paper,",
                            "a protocol or a submission: the structure, the equations, the inputs",
@@ -5193,23 +5198,29 @@ pexeasy_app <- function(model = NULL) {
       }
       writeLines(enc2utf8(text), file, useBytes = TRUE)
     }
-    output$dl_report <- shiny::downloadHandler(
-      filename = function() paste0(file_stub(), "_report.html"),
-      content = function(file) {
-        note <- web_note()
-        if (!is.null(note)) return(failed_download(file, "report", simpleError(note)))
-        # It runs the model again: a simulation can take a while.
-        tryCatch(
-          shiny::withProgress(
-            pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
-                       psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
-                       twoway = fresh(tw_res()), population = voi_population(),
-                       replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
-                       calibration = current_calibration(), evsi = current_evsi(),
-                       enbs = current_enbs(), evppi_se = isTRUE(input$evppi_se)),
-            message = "Writing the report"),
-          error = function(e) failed_download(file, "report", e))
-      })
+    report_download <- function(short) {
+      what <- if (short) "summary" else "report"
+      shiny::downloadHandler(
+        filename = function() paste0(file_stub(), "_", what, ".html"),
+        content = function(file) {
+          note <- web_note()
+          if (!is.null(note)) return(failed_download(file, what, simpleError(note)))
+          # It runs the model again: a simulation can take a while.
+          tryCatch(
+            shiny::withProgress(
+              pex_report(full_model(), file, dsa = fresh(dsa_res()),
+                         scenarios = fresh(scen_res()), psa = fresh(psa_res()), wtp = wtp_grid(),
+                         threshold = fresh(th_res()), twoway = fresh(tw_res()),
+                         population = voi_population(), replicate = fresh(rep_res()),
+                         subgroups = fresh(sg_res()), calibration = current_calibration(),
+                         evsi = current_evsi(), enbs = current_enbs(),
+                         evppi_se = isTRUE(input$evppi_se), short = short),
+              message = paste("Writing the", what)),
+            error = function(e) failed_download(file, what, e))
+        })
+    }
+    output$dl_report <- report_download(FALSE)
+    output$dl_report_short <- report_download(TRUE)
     methods_download <- function(format, extension) {
       shiny::downloadHandler(
         filename = function() paste0(file_stub(), "_methods.", extension),

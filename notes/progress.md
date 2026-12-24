@@ -27284,6 +27284,13 @@ methods, printout, changes and R script. One smoke run (factors exact,
 annual cycles unchanged, an older model reads as by cycle). Four tests
 written, not run; none changed.
 
+## 11.46 The short summary report (D48)
+
+Plan item 16, last part (item 16 done). `pex_report(short = TRUE)` and the
+app's *Download short summary*; `.pex_doc_html_body()` and
+`.pex_report_page()` shared. One smoke run (HIV with a DSA, a simulation).
+Two tests written, not run; none changed. Next: plan item 17 (test gaps).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

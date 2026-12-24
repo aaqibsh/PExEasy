@@ -19,7 +19,8 @@ pex_report(
   calibration = NULL,
   evsi = NULL,
   enbs = NULL,
-  evppi_se = FALSE
+  evppi_se = FALSE,
+  short = FALSE
 )
 }
 \arguments{
@@ -83,6 +84,10 @@ across the bars; slower. Their draws follow the PSA's seed; without one,
 they continue the session's random numbers, and the standard errors
 differ from one report to the next. A study's standard errors come with
 its result in \code{evsi} or \code{enbs}.}
+
+\item{short}{\code{TRUE} for the short summary (D48): the key points, the
+summary of the base case (with the number of the model's warnings) and
+the analyses given, as in the full report.}
 }
 \value{
 The HTML text, invisibly.
@@ -95,7 +100,10 @@ sensitivity analyses and the subgroup analysis it is given and, for a
 patient-level simulation, its repeated runs (\code{\link[=pex_replicate]{pex_replicate()}}). The page
 has no scripts and loads nothing from the internet: plots are embedded
 images and state diagrams are SVG. Open it in a web browser to read it, or
-print it from the browser as a PDF.
+print it from the browser as a PDF. With \code{short = TRUE} it is a short
+summary for decision makers: the key points of the model, the base-case
+results and the analyses it is given, without the model's inputs,
+formulas, checks and detailed results.
 }
 \examples{
 m <- pex_example("hiv")

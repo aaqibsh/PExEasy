@@ -736,6 +736,11 @@ later), **Open** (needs your input before going further).
   R.
 - **Answered (D143):** a short summary report (results only) is added
   (later); a Word version is postponed.
+- **Built (11.46):** `pex_report(short = TRUE)`: the methods' key points,
+  the summary of the base case (tables, frontier), the number of warnings
+  and the analyses given, as in the full report; no model description,
+  checks, checklist or detailed results (by state, trace, survival, budget
+  impact). Same page rules (no scripts, CSP); title "... | PExEasy summary".
 
 ### D49. Threshold analysis on the net monetary benefit — Adopted **[discuss]**
 - **Where the decision changes:** `pex_threshold()` finds the values of one

@@ -2369,7 +2369,10 @@ web page with the model in full (settings, states, strategies, parameters
 and every formula), its checks and results, and the sensitivity analyses it
 is given. It works offline and prints to PDF from the browser. The app's
 *Save and export* tab downloads the same report, with the analyses that are
-up to date.
+up to date. With `short = TRUE` (*Download short summary* in the app) it is
+a short summary for decision makers: the key points of the model, the
+base-case results and the analyses, without the inputs, formulas and
+checks.
 
 ```{r}
 report <- tempfile(fileext = ".html")
