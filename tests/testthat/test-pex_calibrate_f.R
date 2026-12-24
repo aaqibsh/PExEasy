@@ -266,6 +266,32 @@ test_that("pex_calibrate keeps its warnings and the traces at the start and the 
   expect_named(slow$traces$calibrated, c("A", "B"))
 })
 
+test_that("pex_calibrate's SIR draws a posterior that the model takes as a set of samples", {
+  m <- pex_example("thr")
+  m$calibration_targets$weight <- 1 / 0.0005^2
+  sir <- function(model, ...) {
+    pex_calibrate(model, method = "SIR", control = list(n_sim = 500, n_post = 200), ...)
+  }
+  cal <- sir(m)
+  expect_equal(dim(cal$posterior), c(200L, 2L))
+  expect_equal(colnames(cal$posterior), c("lngamma", "lnrrNP1"))
+  expect_equal(cal$parameters$calibrated, unname(colMeans(cal$posterior)))
+  expect_true(all(cal$parameters$low < cal$parameters$calibrated &
+                    cal$parameters$calibrated < cal$parameters$high))
+  expect_true(cal$sir$ess > 1 && cal$sir$ess <= 500)
+  expect_identical(sir(m)$posterior, cal$posterior)
+  expect_match(.pex_calibration_sentence(cal), "drew 500 samples of 2 parameters")
+  used <- .pex_use_calibration(cal, m)
+  expect_true(.pex_uses_calibration(cal, used))
+  expect_true(.pex_calibration_matches(cal, used))
+  expect_match(.pex_calibration_use_sentence(cal, used), "the set 'Calibration'", fixed = TRUE)
+  drawn <- pex_sample_parameters(used, 200, seed = 1)[, colnames(cal$posterior)]
+  expect_equal(unname(colMeans(drawn)), cal$parameters$calibrated)
+  expect_error(sir(m, start = 0.3), "takes no 'start'")
+  expect_error(sir(used), "drawn from a set of samples")
+  expect_warning(sir(pex_example("thr")), "every target has the weight 1")
+})
+
 test_that("pex_compare_targets compares the base case with the model's targets", {
   m <- pex_add_calibration(pex_test_calibration(), targets = data.frame(
     strategy = c("A", "B", "X"), state = "Dead", time = c(5, 4.5, 1), share = c(0.5, 0.6, 0.1),

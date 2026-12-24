@@ -32,19 +32,20 @@ the starts of the model's parameters to calibrate); a numeric vector
 named by the parameters or in their order; or a data frame or matrix
 with a row per start and a column per parameter. Brent's method searches
 the whole range between the bounds, so it takes one start at most, which
-only gives the shares at the start.}
+only gives the shares at the start. SIR takes none.}
 
 \item{lower, upper}{Bounds of the parameters, named by the parameters or in
 their order. By default there are none (or those of the model's
 parameters to calibrate), and for Brent's method they are the lower and
-the higher of the parameter's DSA low and high values.}
+the higher of the parameter's DSA low and high values. SIR gives the
+samples outside them no weight.}
 
-\item{method}{\code{"Nelder-Mead"}, \code{"BFGS"}, \code{"L-BFGS-B"} or \code{"Brent"}; by
-default Brent for one parameter and Nelder-Mead for more. BFGS takes no
-bounds.}
+\item{method}{\code{"Nelder-Mead"}, \code{"BFGS"}, \code{"L-BFGS-B"}, \code{"Brent"} or
+\code{"SIR"} (a Bayesian calibration, see Details); by default Brent for one
+parameter and Nelder-Mead for more. BFGS takes no bounds.}
 
 \item{control}{A list of settings for \code{\link[stats:optim]{stats::optim()}}, such as \code{maxit},
-\code{reltol} or \code{parscale}.}
+\code{reltol} or \code{parscale}; for SIR, \code{n_sim}, \code{n_post} and \code{seed}.}
 }
 \value{
 An object of class \code{pex_calibration}: a list with
@@ -68,7 +69,15 @@ reached;
 \item \code{traces}: \code{start} and \code{calibrated}, each a list with, for each
 strategy with targets, the share of its cohort in each state (columns)
 at each cycle boundary (rows) at the start and at the calibrated values
-of the best search, as \code{pex_run()} gives them.
+of the best search, as \code{pex_run()} gives them;
+\item for SIR, also \code{posterior}, the posterior samples (a matrix with a row
+per sample and a column per parameter), and \code{sir}: the effective
+sample size of the weights \code{ess}, the distinct samples in the
+posterior \code{unique} and the prior samples that weighed 0 \code{infeasible}.
+Its \code{parameters} also have the posterior's 2.5\% and 97.5\% percentiles,
+\code{low} and \code{high}, with the base-case values as \code{start} and the
+posterior means as \code{calibrated}; \code{searches} has one row, whose
+\code{evaluations} are the prior samples.
 }
 }
 \description{
@@ -107,8 +116,30 @@ need \code{control = list(parscale = ...)}.
 Several starts show whether the targets identify the parameters: when
 searches from different starts reach different values with about the same
 sum, they do not, and the decision may depend on which values are used.
-The calibrated parameters keep their distributions and DSA ranges, so the
-PSA does not include the uncertainty of the calibration.
+After a search, the calibrated parameters keep their distributions and DSA
+ranges, so the PSA does not include the uncertainty of the calibration.
+
+\code{method = "SIR"} calibrates the parameters the Bayesian way, by
+sampling-importance-resampling (Menzies et al., 2017), so that the PSA can
+include that uncertainty. The parameters' distributions are the priors:
+\code{control$n_sim} samples (10,000 by default) are drawn from them with
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}} and the seed \code{control$seed} (1 by default),
+every other input at its base-case value. Each sample weighs as much as
+the likelihood of the targets, each normal around the model's share with a
+variance of 1 / weight:
+\deqn{L \propto \exp(-\frac{1}{2} \sum_i w_i (m_i - y_i)^2)}{%
+L ~ exp(-sum of w * (m - y)^2 / 2)}
+so the weight of each target must be 1 / SE^2, with SE the standard error
+of its share. Samples outside the bounds, or at which the model cannot
+run, weigh 0. The posterior is \code{control$n_post} samples (1,000 by default)
+drawn from the prior samples with replacement, in proportion to their
+weights, and the calibrated values are its means. A small effective sample
+size of the weights means that few prior samples make up the posterior:
+draw more. The calibrated parameters need distributions of their own,
+neither fixed nor drawn from a set of samples or with a Dirichlet group.
+\code{pex_set_samples(cal$model, cal$posterior, "Calibration")} gives the model
+with the calibrated values and the posterior as a set of samples, from
+which the PSA draws the calibrated parameters together.
 }
 \examples{
 # The hip replacement model with 2.5 and 0.8 of every 1,000 people in
@@ -124,6 +155,12 @@ pex_plot_calibration(cal)
 targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
                       time = 19, share = c(2.5, 0.8) / 1000)
 pex_calibrate(m, c("lngamma", "lnrrNP1"), targets)$parameters
+# A Bayesian calibration, with standard errors of 0.0005 for the targets
+# (weights 1 / SE^2); the posterior then goes into the model for the PSA
+m$calibration_targets$weight <- 1 / 0.0005^2
+bayes <- pex_calibrate(m, method = "SIR", control = list(n_sim = 2000))
+bayes
+m2 <- pex_set_samples(bayes$model, bayes$posterior, "Calibration")
 }
 \references{
 Vanni T, Karnon J, Madan J, et al. Calibrating models in
@@ -133,6 +170,10 @@ economic evaluation: a seven-step approach. Pharmacoeconomics.
 Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.
 Nonidentifiability in model calibration and implications for medical
 decision making. Med Decis Making. 2018;38(7):810-821.
+
+Menzies NA, Soeteman DI, Pandya A, Kim JJ. Bayesian methods for
+calibrating health policy models: a tutorial. Pharmacoeconomics.
+2017;35(6):613-624.
 }
 \seealso{
 \code{\link[=pex_compare_targets]{pex_compare_targets()}} and \code{\link[=pex_plot_calibration]{pex_plot_calibration()}};

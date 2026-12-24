@@ -1440,10 +1440,15 @@ A column `weight` gives each target its weight in the sum: 1 / SE^2 for a
 target with a standard error gives a chi-squared measure of fit, 1 /
 share^2 compares relative differences, and 0 leaves a target out. `optim()`
 takes steps of the same size for every parameter, so parameters of very
-different sizes may need `control = list(parscale = ...)`. The calibrated
-parameters keep their distributions and DSA ranges, so the probabilistic
-analysis leaves out the uncertainty of the calibration, which a Bayesian
-calibration would keep (Menzies et al. 2017). Simulations cannot be
+different sizes may need `control = list(parscale = ...)`. After such a
+search, the calibrated parameters keep their distributions and DSA ranges,
+so the probabilistic analysis leaves out the uncertainty of the
+calibration. `method = "SIR"` keeps it with a Bayesian calibration
+(Menzies et al. 2017): the parameters' distributions are the priors, the
+weights are the targets' precisions (1 / SE^2), and the posterior, a set of
+samples, goes into the model with
+`pex_set_samples(cal$model, cal$posterior, "Calibration")`, so that the PSA
+draws the calibrated parameters together from it. Simulations cannot be
 calibrated this way: their results are noisy and slow to compute. The
 validation article compares `pex_calibrate()` with heemod's
 `calibrate_model()`: from the same start, both reach the same values.

@@ -36,8 +36,30 @@
 #' Several starts show whether the targets identify the parameters: when
 #' searches from different starts reach different values with about the same
 #' sum, they do not, and the decision may depend on which values are used.
-#' The calibrated parameters keep their distributions and DSA ranges, so the
-#' PSA does not include the uncertainty of the calibration.
+#' After a search, the calibrated parameters keep their distributions and DSA
+#' ranges, so the PSA does not include the uncertainty of the calibration.
+#'
+#' `method = "SIR"` calibrates the parameters the Bayesian way, by
+#' sampling-importance-resampling (Menzies et al., 2017), so that the PSA can
+#' include that uncertainty. The parameters' distributions are the priors:
+#' `control$n_sim` samples (10,000 by default) are drawn from them with
+#' [pex_sample_parameters()] and the seed `control$seed` (1 by default),
+#' every other input at its base-case value. Each sample weighs as much as
+#' the likelihood of the targets, each normal around the model's share with a
+#' variance of 1 / weight:
+#' \deqn{L \propto \exp(-\frac{1}{2} \sum_i w_i (m_i - y_i)^2)}{%
+#' L ~ exp(-sum of w * (m - y)^2 / 2)}
+#' so the weight of each target must be 1 / SE^2, with SE the standard error
+#' of its share. Samples outside the bounds, or at which the model cannot
+#' run, weigh 0. The posterior is `control$n_post` samples (1,000 by default)
+#' drawn from the prior samples with replacement, in proportion to their
+#' weights, and the calibrated values are its means. A small effective sample
+#' size of the weights means that few prior samples make up the posterior:
+#' draw more. The calibrated parameters need distributions of their own,
+#' neither fixed nor drawn from a set of samples or with a Dirichlet group.
+#' `pex_set_samples(cal$model, cal$posterior, "Calibration")` gives the model
+#' with the calibrated values and the posterior as a set of samples, from
+#' which the PSA draws the calibrated parameters together.
 #'
 #' @param model A Markov or partitioned survival `pex_model`.
 #' @param parameters Names of the parameters to calibrate; by default those of
@@ -52,16 +74,17 @@
 #'   named by the parameters or in their order; or a data frame or matrix
 #'   with a row per start and a column per parameter. Brent's method searches
 #'   the whole range between the bounds, so it takes one start at most, which
-#'   only gives the shares at the start.
+#'   only gives the shares at the start. SIR takes none.
 #' @param lower,upper Bounds of the parameters, named by the parameters or in
 #'   their order. By default there are none (or those of the model's
 #'   parameters to calibrate), and for Brent's method they are the lower and
-#'   the higher of the parameter's DSA low and high values.
-#' @param method `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"` or `"Brent"`; by
-#'   default Brent for one parameter and Nelder-Mead for more. BFGS takes no
-#'   bounds.
+#'   the higher of the parameter's DSA low and high values. SIR gives the
+#'   samples outside them no weight.
+#' @param method `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"`, `"Brent"` or
+#'   `"SIR"` (a Bayesian calibration, see Details); by default Brent for one
+#'   parameter and Nelder-Mead for more. BFGS takes no bounds.
 #' @param control A list of settings for [stats::optim()], such as `maxit`,
-#'   `reltol` or `parscale`.
+#'   `reltol` or `parscale`; for SIR, `n_sim`, `n_post` and `seed`.
 #'
 #' @return An object of class `pex_calibration`: a list with
 #'   * `model`: the model with the calibrated values as base-case values;
@@ -83,7 +106,15 @@
 #'   * `traces`: `start` and `calibrated`, each a list with, for each
 #'     strategy with targets, the share of its cohort in each state (columns)
 #'     at each cycle boundary (rows) at the start and at the calibrated values
-#'     of the best search, as `pex_run()` gives them.
+#'     of the best search, as `pex_run()` gives them;
+#'   * for SIR, also `posterior`, the posterior samples (a matrix with a row
+#'     per sample and a column per parameter), and `sir`: the effective
+#'     sample size of the weights `ess`, the distinct samples in the
+#'     posterior `unique` and the prior samples that weighed 0 `infeasible`.
+#'     Its `parameters` also have the posterior's 2.5% and 97.5% percentiles,
+#'     `low` and `high`, with the base-case values as `start` and the
+#'     posterior means as `calibrated`; `searches` has one row, whose
+#'     `evaluations` are the prior samples.
 #' @references Vanni T, Karnon J, Madan J, et al. Calibrating models in
 #'   economic evaluation: a seven-step approach. Pharmacoeconomics.
 #'   2011;29(1):35-49.
@@ -91,6 +122,10 @@
 #'   Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.
 #'   Nonidentifiability in model calibration and implications for medical
 #'   decision making. Med Decis Making. 2018;38(7):810-821.
+#'
+#'   Menzies NA, Soeteman DI, Pandya A, Kim JJ. Bayesian methods for
+#'   calibrating health policy models: a tutorial. Pharmacoeconomics.
+#'   2017;35(6):613-624.
 #' @seealso [pex_compare_targets()] and [pex_plot_calibration()];
 #'   [pex_threshold()] for the value of one parameter at which the decision
 #'   changes.
@@ -110,6 +145,12 @@
 #' targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
 #'                       time = 19, share = c(2.5, 0.8) / 1000)
 #' pex_calibrate(m, c("lngamma", "lnrrNP1"), targets)$parameters
+#' # A Bayesian calibration, with standard errors of 0.0005 for the targets
+#' # (weights 1 / SE^2); the posterior then goes into the model for the PSA
+#' m$calibration_targets$weight <- 1 / 0.0005^2
+#' bayes <- pex_calibrate(m, method = "SIR", control = list(n_sim = 2000))
+#' bayes
+#' m2 <- pex_set_samples(bayes$model, bayes$posterior, "Calibration")
 pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL,
                           lower = NULL, upper = NULL, method = NULL, control = list()) {
   model <- .pex_read_model(model, "pex_calibrate")
@@ -118,6 +159,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   .pex_assert_not_tree(model, "pex_calibrate",
                        "a decision tree has no health states whose shares the targets are")
   fn <- "pex_calibrate(): "
+  sir <- identical(method, "SIR")
   p <- model$parameters
   # Without 'parameters', the model's parameters to calibrate, whose bounds
   # and starts are the defaults of those arguments.
@@ -130,9 +172,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     }
     # A bound or start given as an argument replaces the section's, and with
     # it the section's problems; the arguments are checked below.
+    # SIR takes no starts, so their problems do not matter (D205).
     kinds <- c("parameter", if (is.null(lower) && is.null(upper)) "bounds",
-               if (is.null(start)) c("starts", "count"),
-               if (is.null(start) && is.null(lower) && is.null(upper)) "outside")
+               if (is.null(start) && !sir) c("starts", "count"),
+               if (is.null(start) && is.null(lower) && is.null(upper) && !sir) "outside")
     problem <- .pex_join_problems(section$problems[, kinds, drop = FALSE])
     .pex_stop_on_problems(.pex_row_problems(problem),
                           paste0(fn, "the parameters to calibrate cannot be used"))
@@ -157,10 +200,11 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   n_par <- length(parameters)
   j <- match(parameters, p$name)
 
-  methods <- c("Nelder-Mead", "BFGS", "L-BFGS-B", "Brent")
+  methods <- c("Nelder-Mead", "BFGS", "L-BFGS-B", "Brent", "SIR")
   method <- method %||% if (n_par == 1L) "Brent" else "Nelder-Mead"
   if (!is.character(method) || length(method) != 1L || !method %in% methods) {
-    stop(fn, "'method' must be one of Nelder-Mead, BFGS, L-BFGS-B and Brent.", call. = FALSE)
+    stop(fn, "'method' must be one of Nelder-Mead, BFGS, L-BFGS-B, Brent and SIR.",
+         call. = FALSE)
   }
   brent <- method == "Brent"
   if (brent && n_par > 1L) {
@@ -190,6 +234,13 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
          " must be below its upper bound.", call. = FALSE)
   }
   tg <- if (is.null(targets)) .pex_model_targets(model) else .pex_calibration_targets(targets, model)
+  if (sir) {
+    if (!is.null(start)) {
+      stop(fn, "SIR draws the parameters from their distributions and takes no 'start'.",
+           call. = FALSE)
+    }
+    return(.pex_calibrate_sir(model, parameters, lower, upper, tg, control, fn))
+  }
   start_given <- !is.null(start)
   if (!start_given && !is.null(section)) start <- .pex_section_starts(section, model)
   starts <- .pex_start_values(start, parameters, .pex_base_values(model)[parameters])
@@ -232,13 +283,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     .pex_engine(prep, pm, run_labels = paste("calibration run with", values_text(x)),
                 keep_trace = TRUE)$traces
   }
-  target_shares <- function(traces) {
-    vapply(seq_along(si), function(i) {
-      tr <- traces[[si[i]]]
-      (1 - cells$w1[i]) * tr[1L, cells$k0[i] + 1L, xi[i]] +
-        cells$w1[i] * tr[1L, cells$k1[i] + 1L, xi[i]]
-    }, numeric(1))
-  }
+  target_shares <- function(traces) .pex_target_shares(traces, cells, si, xi)[1L, ]
   shares_at <- function(x) target_shares(traces_at(x))
   # Each strategy's trace as pex_run() gives it: cycle boundaries x states.
   trace_matrices <- function(traces) {
@@ -399,6 +444,215 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     warnings = warnings_given,
     traces = lapply(traces, trace_matrices)
   ), class = "pex_calibration")
+}
+
+# A Bayesian calibration by sampling-importance-resampling (D205): the
+# parameters' distributions are the priors, and each target's share is normal
+# around the model's with a variance of 1 / weight. The prior samples are run
+# in chunks; a chunk that stops (a probability above 1 in one sample, say) is
+# run again one sample at a time, and the samples that cannot run weigh 0.
+.pex_calibrate_sir <- function(model, parameters, lower, upper, tg, control, fn) {
+  settings <- c("n_sim", "n_post", "seed")
+  if (!is.list(control) || (length(control) > 0L &&
+                            (is.null(names(control)) || !all(names(control) %in% settings)))) {
+    stop(fn, "SIR takes the settings n_sim, n_post and seed in 'control'.", call. = FALSE)
+  }
+  count <- function(x, arg, max) {
+    tryCatch(.pex_check_n(x, arg, max), error = \(e) stop(fn, conditionMessage(e), call. = FALSE))
+  }
+  n_sim <- count(control$n_sim %||% 10000, "control$n_sim", 1e6)
+  n_post <- count(control$n_post %||% 1000, "control$n_post", 1e5)
+  seed <- control$seed %||% 1
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed)) {
+    stop(fn, "'control$seed' must be a number.", call. = FALSE)
+  }
+  p <- model$parameters
+  j <- match(parameters, p$name)
+  why <- c(fixed = "is fixed: give it a distribution",
+           samples = paste("is drawn from a set of samples (an earlier calibration's posterior,",
+                           "say): give it a distribution of its own"),
+           dirichlet = paste("is drawn with its Dirichlet group: calibrate parameters with",
+                             "distributions of their own"))
+  k <- match(TRUE, p$dist[j] %in% names(why))
+  if (!is.na(k)) {
+    stop(fn, "SIR draws the parameters from their distributions, the priors, but ",
+         .pex_q(parameters[k]), " ", why[[p$dist[j[k]]]], ".", call. = FALSE)
+  }
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+
+  warnings_given <- character(0)
+  warn <- function(...) {
+    msg <- paste0(...)
+    warnings_given <<- c(warnings_given, msg)
+    warning(fn, msg, call. = FALSE)
+  }
+  if (all(tg$weight[tg$weight > 0] == 1)) {
+    warn("every target has the weight 1, which the likelihood takes as a standard error of 1, ",
+         "as wide as a share can be, so the posterior is close to the prior: give each target ",
+         "the weight 1 / SE^2, with SE the standard error of its share.")
+  }
+
+  # Only the strategies with targets are run, as in pex_calibrate().
+  prep <- .pex_prepare(model)
+  run <- prep$strategies %in% tg$strategy
+  prep$strategies <- prep$strategies[run]
+  prep$strat <- prep$strat[run]
+  prep$K <- sum(run)
+  cells <- .pex_target_cells(tg$time, prep$h, prep$N)
+  si <- match(tg$strategy, prep$strategies)
+  xi <- match(tg$state, prep$states)
+  base <- .pex_base_values(model)
+  n_tg <- nrow(tg)
+  traces_of <- function(x, labels) {
+    pm <- matrix(base, nrow(x), length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
+    pm[, parameters] <- x
+    .pex_engine(prep, pm, run_labels = labels, keep_trace = TRUE)$traces
+  }
+
+  draws <- pex_sample_parameters(model, n_sim, seed = seed)[, parameters, drop = FALSE]
+  ok <- rep(TRUE, n_sim)
+  for (k in seq_along(parameters)) {
+    x <- draws[, k]
+    ok <- ok & x >= lower[k] & x <= upper[k] &
+      .pex_value_fits(p[rep(j[k], n_sim), , drop = FALSE], x)
+  }
+  if (!any(ok)) {
+    stop(fn, "no prior sample is within the bounds: widen them, or check the parameters' ",
+         "distributions.", call. = FALSE)
+  }
+  shares <- matrix(NA_real_, n_sim, n_tg)
+  label <- function(i) paste("prior sample", i)
+  last_error <- NULL
+  one <- function(r) {
+    tryCatch(.pex_target_shares(traces_of(draws[r, , drop = FALSE], label(r)), cells, si, xi),
+             error = function(e) {
+               last_error <<- conditionMessage(e)
+               matrix(NA_real_, 1L, n_tg)
+             })
+  }
+  todo <- which(ok)
+  size <- max(1L, min(1000L, .pex_max_cells %/% ((prep$N + 1L) * prep$S * prep$K)))
+  for (from in seq.int(1L, length(todo), by = size)) {
+    rows <- todo[from:min(length(todo), from + size - 1L)]
+    part <- tryCatch(
+      .pex_target_shares(traces_of(draws[rows, , drop = FALSE], label(rows)), cells, si, xi),
+      error = \(e) NULL)
+    if (is.null(part)) part <- do.call(rbind, lapply(rows, one))
+    shares[rows, ] <- part
+  }
+  feasible <- ok & rowSums(!is.finite(shares)) == 0L
+  if (!any(feasible)) {
+    stop(fn, "the model could not run at any prior sample within the bounds",
+         if (!is.null(last_error)) paste0(" (the model: ", last_error, ")"), ".", call. = FALSE)
+  }
+
+  # Weights in proportion to the likelihoods, scaled by the largest so that
+  # they do not all round to 0.
+  log_lik <- rep(-Inf, n_sim)
+  d <- shares[feasible, , drop = FALSE] - rep(tg$share, each = sum(feasible))
+  log_lik[feasible] <- -0.5 * drop(d^2 %*% tg$weight)
+  w <- exp(log_lik - max(log_lik))
+  w <- w / sum(w)
+  ess <- 1 / sum(w^2)
+  picked <- sample.int(n_sim, n_post, replace = TRUE, prob = w)
+  posterior <- draws[picked, , drop = FALSE]
+  rownames(posterior) <- NULL
+  means <- colMeans(posterior)
+  pct <- apply(posterior, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
+  if (ess < 100) {
+    warn("the posterior rests on few prior samples (an effective sample size of ",
+         format(round(ess, 1)), " of ", n_sim, "): draw more prior samples, or check that ",
+         "the targets' weights are 1 / SE^2.")
+  }
+
+  traces <- list(start = traces_of(matrix(base[parameters], 1L), "the base case"),
+                 calibrated = traces_of(matrix(means, 1L), "the posterior means"))
+  start_shares <- .pex_target_shares(traces$start, cells, si, xi)[1L, ]
+  calibrated_shares <- .pex_target_shares(traces$calibrated, cells, si, xi)[1L, ]
+  trace_matrices <- function(traces) {
+    stats::setNames(lapply(traces, function(a) {
+      matrix(a[1L, , ], nrow = dim(a)[2L], dimnames = list(NULL, prep$states))
+    }), prep$strategies)
+  }
+  calibrated <- model
+  calibrated$parameters$value[j] <- unname(means)
+  infeasible <- sum(!feasible)
+  structure(list(
+    model = calibrated,
+    method = "SIR",
+    control = list(n_sim = n_sim, n_post = n_post, seed = seed),
+    parameters = data.frame(name = parameters, lower = unname(lower), upper = unname(upper),
+                            start = unname(base[parameters]), calibrated = unname(means),
+                            low = unname(pct[1L, ]), high = unname(pct[2L, ]),
+                            stringsAsFactors = FALSE),
+    targets = data.frame(tg, start = start_shares, calibrated = calibrated_shares,
+                         stringsAsFactors = FALSE),
+    start_values = matrix(base[parameters], 1L, dimnames = list(NULL, parameters)),
+    values = matrix(means, 1L, dimnames = list(NULL, parameters)),
+    searches = data.frame(sum_of_squares = sum(tg$weight * (calibrated_shares - tg$share)^2),
+                          convergence = NA_integer_, message = NA_character_,
+                          evaluations = n_sim, infeasible = infeasible,
+                          stringsAsFactors = FALSE),
+    best = 1L,
+    posterior = posterior,
+    sir = list(ess = ess, unique = length(unique(picked)), infeasible = infeasible),
+    warnings = warnings_given,
+    traces = lapply(traces, trace_matrices)
+  ), class = "pex_calibration")
+}
+
+# The model's shares at the targets in each run (runs x targets), from the
+# traces the engine keeps, joined by a straight line between cycle boundaries.
+.pex_target_shares <- function(traces, cells, si, xi) {
+  out <- matrix(NA_real_, dim(traces[[1L]])[1L], length(si))
+  for (i in seq_along(si)) {
+    tr <- traces[[si[i]]]
+    out[, i] <- (1 - cells$w1[i]) * tr[, cells$k0[i] + 1L, xi[i]] +
+      cells$w1[i] * tr[, cells$k1[i] + 1L, xi[i]]
+  }
+  out
+}
+
+# The set of samples of a model that holds a Bayesian calibration's posterior
+# (D205), or NA: the set's samples are the posterior's, column by column, and
+# its parameters are drawn from it.
+.pex_posterior_in <- function(cal, model) {
+  post <- cal$posterior
+  sm <- model$samples
+  if (is.null(post) || is.null(sm) || nrow(sm) == 0L) return(NA_character_)
+  p <- model$parameters
+  if (!isTRUE(all(p$dist[match(colnames(post), p$name)] == "samples"))) return(NA_character_)
+  pars <- rep(colnames(post), each = nrow(post))
+  for (set in unique(sm$set)) {
+    rows <- sm$set == set
+    if (identical(sm$parameter[rows], pars) && isTRUE(all(sm$value[rows] == as.vector(post)))) {
+      return(set)
+    }
+  }
+  NA_character_
+}
+
+# The model with a calibration's calibrated values as base-case values; for a
+# Bayesian calibration, also with its posterior as a set of samples (`set`,
+# by default "Calibration" or the first such name not taken), from which the
+# PSA draws the calibrated parameters together (D205).
+.pex_use_calibration <- function(cal, model, set = NULL) {
+  if (identical(cal$method, "SIR") && is.na(.pex_posterior_in(cal, model))) {
+    if (is.null(set)) {
+      taken <- unique(model$samples$set)
+      set <- "Calibration"
+      k <- 1L
+      while (set %in% taken) {
+        k <- k + 1L
+        set <- paste("Calibration", k)
+      }
+    }
+    model <- pex_set_samples(model, cal$posterior, set)
+  }
+  p <- model$parameters
+  p$value[match(cal$parameters$name, p$name)] <- cal$parameters$calibrated
+  model$parameters <- p
+  model
 }
 
 # A value per parameter from NULL (the default), a vector in the order of the
@@ -687,6 +941,15 @@ print.pex_calibration <- function(x, ...) {
   print(tables$parameters, row.names = FALSE, right = FALSE)
   cat("\n")
   print(tables$targets, row.names = FALSE, right = FALSE)
+  if (identical(x$method, "SIR")) {
+    s <- x$sir
+    cat("\nSum of squared differences at the calibrated values: ",
+        format(signif(x$searches$sum_of_squares, 3)), "\nPosterior: ", x$control$n_post,
+        " samples (", s$unique, " distinct) from ", x$control$n_sim, " prior samples (",
+        s$infeasible, " weighing 0); effective sample size ", format(round(s$ess, 1)), "\n",
+        sep = "")
+    return(invisible(x))
+  }
   sr <- x$searches[x$best, ]
   status <- if (is.na(sr$convergence) || sr$convergence != 0L) "did not converge" else "converged"
   cat("\nSum of squared differences: ", format(signif(sr$sum_of_squares, 3)), "; ", status,
@@ -709,6 +972,11 @@ print.pex_calibration <- function(x, ...) {
   p <- x$parameters
   parameters <- data.frame(Parameter = p$name, Start = num(p$start),
                            Calibrated = num(p$calibrated))
+  # A Bayesian calibration's posterior percentiles (D205).
+  if (identical(x$method, "SIR")) {
+    parameters[["2.5%"]] <- num(p$low)
+    parameters[["97.5%"]] <- num(p$high)
+  }
   if (any(is.finite(c(p$lower, p$upper)))) {
     parameters$Lower <- bound(p$lower)
     parameters$Upper <- bound(p$upper)
@@ -743,6 +1011,26 @@ print.pex_calibration <- function(x, ...) {
 .pex_calibration_sentence <- function(x) {
   plural <- function(n, word) paste0(n, " ", word, if (n != 1L) "s")
   fit <- function(v) format(signif(v, 3))
+  if (identical(x$method, "SIR")) {
+    s <- x$sir
+    tg <- x$targets
+    big <- function(v) format(v, big.mark = ",", scientific = FALSE)
+    return(paste0(
+      "The Bayesian calibration drew ", big(x$control$n_sim), " samples of ",
+      plural(nrow(x$parameters), "parameter"), " from their distributions, the priors, and ",
+      "weighed each by the likelihood of ", plural(nrow(tg), "target"), ", each normal around ",
+      "the model's share with a variance of 1 divided by its weight",
+      if (s$infeasible > 0L) {
+        paste0(" (", plural(s$infeasible, "sample"), " outside the bounds or at which the ",
+               "model could not run weighed 0)")
+      },
+      ". The posterior is ", big(x$control$n_post), " samples drawn from them with ",
+      "replacement in proportion to the weights (", big(s$unique), " distinct; an effective ",
+      "sample size of ", format(round(s$ess, 1), big.mark = ","), "), and the calibrated ",
+      "values are its means: the weighted sum of squared differences from the targets was ",
+      fit(sum(tg$weight * (tg$start - tg$share)^2)), " at the start and ",
+      fit(x$searches$sum_of_squares), " at the calibrated values."))
+  }
   method <- c("Nelder-Mead" = "the Nelder-Mead method", BFGS = "the BFGS method",
               "L-BFGS-B" = "the L-BFGS-B method", Brent = "Brent's method")[[x$method]]
   n <- nrow(x$searches)
@@ -768,9 +1056,17 @@ print.pex_calibration <- function(x, ...) {
   p <- model$parameters
   j <- match(cal$parameters$name, p$name)
   if (anyNA(j)) return(FALSE)
-  p$value[j] <- cal$model$parameters$value[match(cal$parameters$name, cal$model$parameters$name)]
+  # A model that uses a Bayesian calibration holds its posterior as a set of
+  # samples (D205): it is compared with the calibration's model holding it.
+  base <- cal$model
+  set <- .pex_posterior_in(cal, model)
+  if (!is.na(set)) {
+    base <- tryCatch(.pex_use_calibration(cal, base, set), error = \(e) NULL)
+    if (is.null(base)) return(FALSE)
+  }
+  p$value[j] <- base$parameters$value[match(cal$parameters$name, base$parameters$name)]
   model$parameters <- p
-  .pex_same_results(model, cal$model) &&
+  .pex_same_results(model, base) &&
     identical(model$calibration_targets, cal$model$calibration_targets) &&
     identical(model$calibration_parameters, cal$model$calibration_parameters)
 }
@@ -778,16 +1074,24 @@ print.pex_calibration <- function(x, ...) {
 # Whether the base case uses the calibrated values, exactly.
 .pex_uses_calibration <- function(cal, model) {
   p <- model$parameters
-  isTRUE(all(p$value[match(cal$parameters$name, p$name)] == cal$parameters$calibrated))
+  isTRUE(all(p$value[match(cal$parameters$name, p$name)] == cal$parameters$calibrated)) &&
+    (!identical(cal$method, "SIR") || !is.na(.pex_posterior_in(cal, model)))
 }
 
 .pex_calibration_use_sentence <- function(cal, model) {
-  if (.pex_uses_calibration(cal, model)) {
-    "The base case uses the calibrated values."
-  } else {
-    paste("The base case does not use the calibrated values: the results are those of the",
-          "base-case values of the parameters.")
+  p <- model$parameters
+  if (!isTRUE(all(p$value[match(cal$parameters$name, p$name)] == cal$parameters$calibrated))) {
+    return(paste("The base case does not use the calibrated values: the results are those of",
+                 "the base-case values of the parameters."))
   }
+  if (!identical(cal$method, "SIR")) return("The base case uses the calibrated values.")
+  set <- .pex_posterior_in(cal, model)
+  if (is.na(set)) {
+    return(paste("The base case uses the calibrated values, but the PSA does not draw the",
+                 "calibrated parameters from the posterior samples."))
+  }
+  paste0("The base case uses the calibrated values, and the PSA draws the calibrated ",
+         "parameters together from the posterior samples (the set ", .pex_q(set), ").")
 }
 
 # The comparison with the calibration targets as the app and the report show

@@ -675,7 +675,7 @@ pexeasy_app <- function(model = NULL) {
   dsa_intervention = "select", dsa_outcome = "select", psa_intervention = "select",
   scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
   sg_outcome = "select", cv_strategy = "select", rep_strategy = "select",
-  rep_outcome = "select", ev_strategy = "select", cal_method = "select",
+  rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
@@ -2026,11 +2026,19 @@ pexeasy_app <- function(model = NULL) {
                "numbers separated by spaces (0.5 0.8) run a search from each, which shows",
                "whether the targets pin the values down; a parameter with one start keeps it",
                "in every search. Brent's method, for one parameter, searches between the",
-               "bounds (blank: the DSA low and high values) and takes one start at most."),
+               "bounds (blank: the DSA low and high values) and takes one start at most.",
+               "The Bayesian method draws the parameters from their distributions, the",
+               "priors, weighs each sample by how well it fits the targets, with each",
+               "target's weight as 1 divided by the squared standard error of its share, and",
+               "keeps 1,000 samples, the posterior, from which the PSA can draw them."),
       .pex_grid_div("grid_calibration_parameters"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("cal_method", "Method", .pex_calibration_methods,
                                     width = "26rem"),
+                 shiny::conditionalPanel(
+                   "input.cal_method == 'SIR'",
+                   shiny::numericInput("cal_n_sim", "Prior samples", 10000, min = 100,
+                                       max = 1e6, step = 1000, width = "10rem")),
                  shiny::actionButton("run_cal", "Calibrate",
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("cal_text"),
@@ -2706,7 +2714,8 @@ pexeasy_app <- function(model = NULL) {
 .pex_calibration_methods <- c(
   "Automatic (Brent's method for one parameter, Nelder-Mead for more)" = "auto",
   "Nelder-Mead" = "Nelder-Mead", "BFGS (no bounds)" = "BFGS", "L-BFGS-B" = "L-BFGS-B",
-  "Brent's method (one parameter)" = "Brent")
+  "Brent's method (one parameter)" = "Brent",
+  "Bayesian: sampling-importance-resampling" = "SIR")
 
 # A duration of minutes or hours in words.
 .pex_duration <- function(seconds) {
@@ -4294,10 +4303,22 @@ pexeasy_app <- function(model = NULL) {
       m <- model()
       method <- input$cal_method
       if (length(method) != 1L || identical(method, "auto")) method <- NULL
+      control <- list()
+      if (identical(method, "SIR")) {
+        n <- input$cal_n_sim
+        if (!(is.numeric(n) && length(n) == 1L && is.finite(n) && n >= 1 && n <= 1e6 &&
+              n == round(n))) {
+          shiny::showNotification(paste("The number of prior samples must be a whole number",
+                                        "from 1 to 1,000,000."), type = "error")
+          return()
+        }
+        control <- list(n_sim = n)
+      }
       # The warnings of pex_calibrate() come back in its result.
       out <- tryCatch(
         withCallingHandlers(
-          shiny::withProgress(pex_calibrate(m, method = method), message = "Calibrating"),
+          shiny::withProgress(pex_calibrate(m, method = method, control = control),
+                              message = "Calibrating"),
           warning = function(w) {
             if (startsWith(conditionMessage(w), "pex_calibrate(): ")) {
               invokeRestart("muffleWarning")
@@ -4330,7 +4351,11 @@ pexeasy_app <- function(model = NULL) {
             })))
         },
         if (current && .pex_uses_calibration(r$res, model())) {
-          shiny::p("The base case uses the calibrated values.")
+          shiny::p(.pex_calibration_use_sentence(r$res, model()))
+        } else if (current && identical(r$res$method, "SIR")) {
+          shiny::p(class = "text-muted", paste(
+            "Using the calibrated values also puts the posterior samples into the model as a",
+            "set of samples, from which the PSA draws the calibrated parameters together."))
         })
     })
     cal_tables <- shiny::reactive({
@@ -4346,16 +4371,15 @@ pexeasy_app <- function(model = NULL) {
     output$res_cal_parameters <- cal_table_output("parameters")
     output$res_cal_targets <- cal_table_output("targets")
     output$res_cal_searches <- cal_table_output("searches")
-    # The calibrated values become the base case in one step; the calibration
+    # The calibrated values become the base case in one step, with a Bayesian
+    # calibration's posterior as a set of samples (D205); the calibration
     # stays current.
     shiny::observeEvent(input$cal_use, {
       if (!isTRUE(cal_current())) return()
       cal <- cal_res()$res
-      m <- model()
-      j <- match(cal$parameters$name, m$parameters$name)
-      m$parameters$value[j] <- cal$parameters$calibrated
-      set_model(m)
+      set_model(.pex_use_calibration(cal, model()))
       push_grid("parameters")
+      if (identical(cal$method, "SIR")) push_grid("correlations")
     })
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
     .pex_readout_plot(input, output, "res_horizon", function() {

@@ -27544,6 +27544,18 @@ has a *Parametrization* box with each software's boxes; the guide's survreg
 example uses it. Two new tests, run once, passed (15 and 9 expectations).
 Untried: the card in a browser.
 
+## 11.75 A Bayesian calibration whose posterior feeds the PSA (D205)
+
+`pex_calibrate(method = "SIR")` (`.pex_calibrate_sir()`, with the shares at
+the targets of many runs from `.pex_target_shares()`); the model takes the
+posterior as a set of samples (`.pex_use_calibration()`,
+`.pex_posterior_in()`); print, tables, sentence, report and methods
+(`.pex_methods_sir()`, Menzies et al. 2017); the app's Calibration card has
+the method and a box for the prior samples, and its Use button puts the
+posterior in. One new test, run once, passed (14 expectations); the methods
+and report were run once on the hip example. Untried: the card in a
+browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

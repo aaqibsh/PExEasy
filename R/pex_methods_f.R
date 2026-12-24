@@ -1528,6 +1528,7 @@ li { margin: 0.2em 0; }"
 # The calibration given to pex_methods(), run on this version of the model.
 .pex_methods_calibration <- function(cal, model) {
   if (is.null(cal)) return(NULL)
+  if (identical(cal$method, "SIR")) return(.pex_methods_sir(cal, model))
   code <- .pex_doc_code
   math <- .pex_doc_math
   i <- math("i", "<i>i</i>")
@@ -1618,6 +1619,78 @@ li { margin: 0.2em 0; }"
     list(.pex_doc_p("The calibrated parameters kept their distributions and DSA ranges, so the ",
                     "sensitivity analyses do not include the uncertainty of the calibration ",
                     "itself.")))
+}
+
+# The methods' Calibration section for a Bayesian calibration (D205).
+.pex_methods_sir <- function(cal, model) {
+  code <- .pex_doc_code
+  math <- .pex_doc_math
+  i <- math("i", "<i>i</i>")
+  p <- cal$parameters
+  n_par <- nrow(p)
+  n_tg <- nrow(cal$targets)
+  big <- function(v) format(v, big.mark = ",", scientific = FALSE)
+  names_code <- lapply(seq_len(n_par), function(k) {
+    list(if (k > 1L) if (k == n_par) " and " else ", ", code(p$name[k]))
+  })
+  tables <- .pex_calibration_tables(cal)
+  warnings <- cal$warnings
+  set <- .pex_posterior_in(cal, model)
+  c(list(
+    .pex_doc_h(2, "Calibration"),
+    .pex_doc_p(if (n_par == 1L) "The parameter " else paste0("The ", n_par, " parameters "),
+               names_code, if (n_par == 1L) " was" else " were", " calibrated to ", n_tg,
+               " target", if (n_tg != 1L) "s", ", each the share of one strategy's cohort in ",
+               "one health state at a time (Vanni et al., 2011), by Bayesian calibration ",
+               "with sampling-importance-resampling (Menzies et al., 2017). A total of ",
+               big(cal$control$n_sim), " samples were drawn from the parameters' ",
+               "distributions, the priors, with the seed ", cal$control$seed, ", every other ",
+               "input at its base-case value, and each sample was weighed by the likelihood ",
+               "of the targets, each normal around the model's share with a variance of 1 ",
+               "divided by its weight:"),
+    .pex_doc_eq(paste0("L(\\theta) \\propto \\exp\\left(-\\frac{1}{2} \\sum_{i=1}^{n} w_i\\, ",
+                       "\\left(m_i(\\theta) - t_i\\right)^2\\right)"),
+                paste0("<i>L</i>(<i>&theta;</i>) &prop; exp(&minus;&frac12; ",
+                       "&sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup> ",
+                       "<i>w</i><sub><i>i</i></sub> ",
+                       "(<i>m</i><sub><i>i</i></sub>(<i>&theta;</i>) &minus; ",
+                       "<i>t</i><sub><i>i</i></sub>)<sup>2</sup>)"))),
+    .pex_doc_where(
+      list(math("\\theta", "<i>&theta;</i>"), " = a sample of the calibrated parameters"),
+      list(math("m_i(\\theta)", "<i>m</i><sub><i>i</i></sub>(<i>&theta;</i>)"),
+           " = the model's share of target ", i, " at those values, from the cohort trace, ",
+           "joined by a straight line between the cycle boundaries"),
+      list(math("t_i", "<i>t</i><sub><i>i</i></sub>"), " = the share of target ", i),
+      list(math("w_i", "<i>w</i><sub><i>i</i></sub>"), " = the weight of target ", i,
+           ", 1 divided by the squared standard error of its share"),
+      list(math("n", "<i>n</i>"), " = the number of targets (", n_tg, ")")),
+    list(
+      .pex_doc_p("Samples outside the bounds, samples that a parameter's distribution does ",
+                 "not allow and samples at which the model could not run had a likelihood ",
+                 "of 0. The posterior is ", big(cal$control$n_post), " samples drawn from ",
+                 "the prior samples with replacement, with probabilities in proportion to ",
+                 "their likelihoods; the calibrated values are its means, and the table ",
+                 "gives its 2.5% and 97.5% percentiles."),
+      .pex_doc_table(tables$parameters, .pex_calibration_align(tables$parameters, "parameters"),
+                     caption = "Calibrated parameters", code = 1L),
+      .pex_doc_table(tables$targets, .pex_calibration_align(tables$targets, "targets"),
+                     caption = paste("The targets and the model's shares at the start and at",
+                                     "the calibrated values")),
+      .pex_doc_p(.pex_calibration_sentence(cal), " ",
+                 .pex_calibration_use_sentence(cal, model))),
+    if (length(warnings) > 0L) {
+      list(.pex_doc_p("The calibration warned:"),
+           do.call(.pex_doc_ul, as.list(paste0(toupper(substr(warnings, 1L, 1L)),
+                                               substring(warnings, 2L)))))
+    },
+    list(.pex_doc_p(if (is.na(set)) {
+      paste("The calibrated parameters kept their distributions and DSA ranges, so the",
+            "sensitivity analyses do not include the uncertainty of the calibration itself.")
+    } else {
+      paste("The PSA drew the calibrated parameters together from the posterior samples, so",
+            "it includes the uncertainty of the calibration; their DSA ranges are the",
+            "model's.")
+    })))
 }
 
 # How each sensitivity analysis was run, from its own settings.
@@ -2653,6 +2726,10 @@ li { margin: 0.2em 0; }"
     jackson = list(paste("Jackson C, Heath A. voi: Expected Value of Information. R package",
                          "version 1.0.3; 2024. "),
                    url("https://CRAN.R-project.org/package=voi")),
+    menzies = list(paste("Menzies NA, Soeteman DI, Pandya A, Kim JJ. Bayesian methods for",
+                         "calibrating health policy models: a tutorial. Pharmacoeconomics.",
+                         "2017;35(6):613-624. "),
+                   url("https://doi.org/10.1007/s40273-017-0494-4")),
     rothery = list(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
                          "analytical methods: report 2 of the ISPOR Value of Information",
                          "Analysis Emerging Good Practices Task Force. Value Health.",
@@ -2695,6 +2772,7 @@ li { margin: 0.2em 0; }"
             husereau = TRUE,
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),
+            menzies = !is.null(calibration) && identical(calibration$method, "SIR"),
             rothery = voi && population != 1, sanchez = des, strong = voi,
             strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
             sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),

@@ -8180,3 +8180,42 @@ later), **Open** (needs your input before going further).
   covariance it implies; Stata's PH Weibull, AFT log-logistic and AFT
   exponential convert as written; refusals; the card makes a curve from
   Stata's estimates.
+
+### D205. A Bayesian calibration whose posterior feeds the PSA — Adopted **[discuss]**
+
+- **What:** `pex_calibrate(method = "SIR")` calibrates by
+  sampling-importance-resampling (Menzies et al. 2017): `control$n_sim`
+  prior samples (10,000) from the parameters' distributions, weighed by the
+  likelihood of the targets, and `control$n_post` posterior samples (1,000)
+  drawn with replacement in proportion to the weights. The calibrated values
+  are the posterior means. The posterior goes into the model as a set of
+  samples (D127), from which the PSA draws the calibrated parameters
+  together; the app's *Use the calibrated values* button does so.
+- **Why:** D101's [discuss] (1): after a search, the PSA leaves out the
+  uncertainty of the calibration; HTA guidance asks for it to be carried
+  into the probabilistic analysis.
+- **How:** each target's share is normal around the model's with a
+  variance of 1 / weight, so the log-likelihood is minus half D101's
+  weighted sum of squares and the weights are precisions, 1 / SE^2. The
+  prior samples run in chunks, vectorized over runs; a chunk that stops is
+  run again a sample at a time, and samples outside the bounds or at which
+  the model cannot run weigh 0. Warnings when every weight is 1 and when
+  the effective sample size is below 100.
+- **[discuss]:** (1) SIR rather than IMIS or MCMC: simple and without
+  tuning, but it needs many prior samples when the targets are much more
+  precise than the priors; (2) a normal likelihood with the weight as its
+  precision, not a binomial one from counts; (3) the other parameters stay
+  at their base-case values during the calibration, so their uncertainty
+  does not widen the posterior; (4) the calibrated values are the posterior
+  means, not the best-fitting sample or the medians; (5) the calibrated
+  parameters need distributions of their own (not fixed, nor from a set of
+  samples or a Dirichlet group), so once the posterior is used a second
+  Bayesian calibration is refused until the set is removed and the priors
+  given again (the app's undo brings them back); (6) the posterior set
+  removes the calibrated parameters' correlations with others, as any set
+  does; (7) the result is not kept in saved files, as with D101.
+- **Test:** the hip example's two parameters with standard errors of
+  0.0005: the posterior's size, means and percentiles, the same posterior
+  with the same seed, the model with the posterior as a set and its PSA's
+  means, refusals of a start and of parameters drawn from a set, the
+  warning when every weight is 1.
