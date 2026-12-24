@@ -472,6 +472,103 @@ test_that("the years of a simulation add up to its totals and agree with WARDEN'
   }
 })
 
+test_that("a simulation's survival summary gives its step curve's median and area", {
+  sv <- pex_survival_summary(pex_run(pex_test_des()))
+  expect_identical(sv$curve, rep("Alive (overall survival)", 2L))
+  expect_identical(sv$strategy, c("A", "B"))
+  expect_equal(sv$median, c(5, 4))
+  expect_equal(sv$mean, c(5, 4))
+  expect_identical(sv$at_end, c(NA_real_, NA_real_))
+  res <- pex_run(ssd_patients(200L))
+  sv <- pex_survival_summary(res)
+  expect_equal(sv$mean, res$summary$ly_undisc)
+  p <- res$patients
+  for (s in sv$strategy) {
+    expect_equal(sv$median[sv$strategy == s],
+                 unname(stats::quantile(p$ly_undisc[p$strategy == s], 0.5, type = 1)))
+  }
+  expect_false(any(grepl("At the end", names(.pex_survival_table(sv)), fixed = TRUE)))
+})
+
+test_that("a simulation's results by time horizon are the running totals of its years", {
+  res <- pex_run(pex_test_des())
+  h <- pex_horizon(res)
+  expect_equal(h$years, rep(1:6, 2L))
+  expect_equal(h$cycle, rep(1:6, 2L))
+  expect_equal(h$cost[h$strategy == "A"], cumsum(c(0, 150, 100, 100, 100, 0)))
+  expect_equal(h$cost[h$strategy == "B"], cumsum(c(0, 250, 200, 200, 0, 0)))
+  last <- h[h$years == 6, ]
+  expect_equal(last$cost, res$summary$cost)
+  expect_equal(last$qaly, res$summary$qaly)
+  expect_equal(last$ly, res$summary$ly)
+  expect_equal(last$inc_cost, c(0, 200))
+})
+
+test_that("a simulation's survival is compared with observed survival on its step curve", {
+  m <- pex_add_observed(pex_test_des(), data.frame(
+    strategy = c("A", "A", "A", "B", "B"), curve = "Alive (overall survival)",
+    time = c(2, 5, 6, 3.9, 4), survival = c(0.9, 0.2, 0.5, 0.7, 0.1)))
+  expect_false(any(des_checks(m, "warning")$section == "Observed survival"))
+  cmp <- pex_compare_observed(pex_run(m))
+  expect_identical(cmp$strategy, c("A", "B"))
+  expect_identical(cmp$points, c(2L, 2L))
+  expect_equal(cmp$last_time, c(6, 4))
+  expect_equal(cmp$largest_difference, c(-0.2, 0.3))
+  expect_equal(cmp$at_time, c(5, 3.9))
+})
+
+test_that("a simulation checks its observed survival and its budget table", {
+  m <- pex_add_observed(pex_test_des(), data.frame(strategy = "A", curve = "Sick", time = 1,
+                                                   survival = 0.9))
+  expect_des_check(m, "Observed survival", "a simulation has overall survival only",
+                   "warning")
+  m <- pex_add_budget(pex_test_des(), data.frame(year = c(1, 8), strategy = c("C", "A"),
+                                                 current = 1, new = 1))
+  expect_des_check(m, "Budget table", "'C' is not a strategy of the model", "warning")
+  expect_false(any(grepl("longer than", des_checks(m, "warning")$message, fixed = TRUE)))
+})
+
+test_that("a simulation's budget impact takes its patients' costs in each year", {
+  b <- data.frame(year = rep(1:2, each = 2), strategy = c("A", "B"),
+                  current = c(10, 0, 10, 0), new = c(4, 6, 4, 6))
+  res <- pex_run(pex_add_budget(pex_test_des(), b))
+  bia <- pex_budget_impact(res)
+  expect_equal(bia$years$cost_current, c(0, 1500))
+  expect_equal(bia$years$cost_new, c(0, 2100))
+  expect_equal(bia$years$impact, c(0, 600))
+  expect_identical(attr(bia, "categories"), c("c_on", "c_inst"))
+  pp <- bia$per_person
+  expect_equal(pp$cost[pp$strategy == "B"], c(0, 250))
+  long <- pex_budget_impact(res, budget = rbind(b, data.frame(year = 8, strategy = "A",
+                                                              current = 0, new = 0)))
+  expect_equal(long$per_person$cost[long$per_person$strategy == "A"],
+               c(0, 150, 100, 100, 100, 0, 0, 0))
+  expect_equal(long$years$cost_current, c(0, 1500, 2500, 2000, 2000, 1000, 0, 0))
+  on <- pex_budget_impact(res, categories = "c_on")
+  expect_equal(on$years$cost_current, c(0, 1000))
+  expect_error(pex_budget_impact(res, categories = "drug"),
+               "'drug' is not a cost outcome of the simulation", fixed = TRUE)
+  m <- ssd_patients(20L)
+  expect_error(pex_budget_impact(pex_run_psa(m, n_sim = 2, seed = 3)),
+               "comes from its base case (pex_run()): its PSA keeps no yearly costs",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(pex_run_scenarios(m, "scenario_1")),
+               "pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))", fixed = TRUE)
+})
+
+test_that("pex_plot_survival draws a simulation's step curves with observed points", {
+  m <- pex_add_observed(pex_test_des(), data.frame(strategy = "B", curve =
+                                                     "Alive (overall survival)",
+                                                   time = 2, survival = 0.8))
+  res <- pex_run(m)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  curves <- pex_plot_survival(res)
+  expect_named(curves, c("A", "B"))
+  expect_equal(curves$B$time, c(0, 4))
+  expect_equal(curves$B[["Alive (overall survival)"]], c(1, 0))
+})
+
 test_that("analyses that need cycles refuse simulations", {
   m <- pex_test_des()
   res <- pex_run(m)

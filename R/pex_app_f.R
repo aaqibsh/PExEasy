@@ -1267,12 +1267,13 @@ pexeasy_app <- function(model = NULL) {
   # (a panel is a block).
   cycles <- "input.set_type == 'markov' || input.set_type == 'psm'"
   tree <- "input.set_type == 'decision_tree'"
+  des <- "input.set_type == 'des'"
   not_tree <- "input.set_type != 'decision_tree'"
   cohort_only <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
   cycles_only <- function(...) shiny::conditionalPanel(cycles, ...)
   tree_only <- function(...) shiny::conditionalPanel(tree, ...)
   not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
-  des_only <- function(...) shiny::conditionalPanel("input.set_type == 'des'", ...)
+  des_only <- function(...) shiny::conditionalPanel(des, ...)
   type_text <- \(cond, text) shiny::span(`data-display-if` = cond, `data-ns-prefix` = "", text)
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
@@ -1768,15 +1769,19 @@ pexeasy_app <- function(model = NULL) {
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380, readout = TRUE))),
-    cycles_only(bslib::card(
+    not_tree_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
-               "The share of the cohort alive (overall survival) of each strategy and, in a",
-               "partitioned survival model, the share under each survival curve, as the",
-               "model uses them."),
+               type_text(cycles, paste("The share of the cohort alive (overall survival) of",
+                                       "each strategy and, in a partitioned survival model,",
+                                       "the share under each survival curve, as the model",
+                                       "uses them.")),
+               type_text(des, paste("The share of the simulated patients of each strategy",
+                                    "whose simulation has not ended (overall survival)."))),
       .pex_plot_output("res_survival", 380, readout = TRUE),
       .pex_table_div("res_survival_table"),
-      shiny::p(class = "text-muted small", .pex_survival_note),
+      shiny::p(class = "text-muted small", type_text(cycles, .pex_survival_note),
+               type_text(des, .pex_survival_note_des)),
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel(
@@ -1791,7 +1796,8 @@ pexeasy_app <- function(model = NULL) {
                    "with the model and change no result."),
           .pex_grid_div("grid_observed"),
           .pex_table_div("res_observed"),
-          shiny::p(class = "text-muted small", .pex_observed_note))))),
+          shiny::p(class = "text-muted small", type_text(cycles, .pex_observed_note),
+                   type_text(des, .pex_observed_note_des)))))),
     cycles_only(bslib::card(
       bslib::card_header("Calibration"),
       shiny::p(class = "text-muted",
@@ -1830,16 +1836,17 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("res_cal_parameters"),
       .pex_table_div("res_cal_targets"),
       .pex_table_div("res_cal_searches"))),
-    cycles_only(bslib::card(
+    not_tree_only(bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
-               "The results the model gives when it stops after each cycle, compared with",
+               "The results the model gives when it stops after each",
+               type_text(cycles, "cycle,"), type_text(des, "year,"), "compared with",
                "the comparator. A strategy pays off from the time horizon where its net",
                "monetary benefit line crosses zero."),
       shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
       shiny::uiOutput("res_horizon_note"),
       .pex_plot_output("res_horizon", 380, readout = TRUE))),
-    cohort_only(bslib::card(
+    bslib::card(
       bslib::card_header("Budget impact"),
       shiny::p(class = "text-muted",
                "What adopting the new technology would cost the budget in each year. Enter the",
@@ -1850,6 +1857,9 @@ pexeasy_app <- function(model = NULL) {
                                        "costs are not discounted.")),
                type_text(tree, paste("A decision tree has no time, so its costs count in the",
                                      "year people start.")),
+               type_text(des, paste("Each year's people follow the simulation from its start,",
+                                    "with the simulated patients' mean cost in each year, and",
+                                    "costs are not discounted.")),
                "A block copied from a spreadsheet can be pasted from any column. The table is",
                "saved with the model and changes no other result."),
       .pex_grid_div("grid_budget"),
@@ -1862,7 +1872,7 @@ pexeasy_app <- function(model = NULL) {
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
-        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category"))))),
+        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")))),
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
@@ -2689,9 +2699,9 @@ pexeasy_app <- function(model = NULL) {
 
     # The boxes of the budget impact's cost categories show the saved choice
     # (.pex_budget_choice()) when a model is opened and when the categories
-    # change.
+    # change. A simulation's categories are its cost outcomes.
     update_category_input <- function(force = FALSE) {
-      cats <- shiny::isolate(model())$cost_categories$name
+      cats <- .pex_cost_names(shiny::isolate(model()))
       if (!force && identical(cats, shown_categories)) return(invisible())
       shown_categories <<- cats
       selected <- .pex_budget_choice(shiny::isolate(analysis())$budget_categories, cats)
@@ -2925,7 +2935,7 @@ pexeasy_app <- function(model = NULL) {
         for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
         if (sec == "parameters") update_parameter_input()
-        if (sec == "cost_categories") update_category_input()
+        if (sec %in% c("cost_categories", "outcomes")) update_category_input()
       })
     })
     for (sec in names(strategy_input)) {
@@ -3658,8 +3668,10 @@ pexeasy_app <- function(model = NULL) {
       pex_plot_trace(res, st)
     })
     .pex_readout_plot(input, output, "res_survival", \() pex_plot_survival(need_results()))
+    # A simulation's table has no share at the end (D168).
+    survival_table <- shiny::reactive(.pex_survival_table(pex_survival_summary(need_results())))
     output$res_survival_table <- shiny::renderTable(
-      .pex_survival_table(pex_survival_summary(need_results())), align = "llrrr")
+      survival_table(), align = \() paste0("ll", strrep("r", ncol(survival_table()) - 2L)))
     output$res_observed <- shiny::renderTable({
       cmp <- pex_compare_observed(need_results())
       if (nrow(cmp) > 0L) .pex_observed_table(cmp)
@@ -3783,14 +3795,14 @@ pexeasy_app <- function(model = NULL) {
     })
     # The category boxes show only when there is a choice. An output function
     # takes `...`, as Shiny passes it `name` and `shinysession`.
-    output$budget_several_categories <- function(...) nrow(model()$cost_categories) > 1L
+    output$budget_several_categories <- function(...) length(.pex_cost_names(model())) > 1L
     shiny::outputOptions(output, "budget_several_categories", suspendWhenHidden = FALSE)
     budget_run <- shiny::reactive({
       res <- need_results()
       shiny::validate(shiny::need(nrow(res$model$budget) > 0L, paste(
         "Enter the number of people who start each strategy in each year to see the",
         "budget impact.")))
-      all_categories <- res$model$cost_categories$name
+      all_categories <- .pex_cost_names(res$model)
       cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
       shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
                                   "Tick at least one cost category."))

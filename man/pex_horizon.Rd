@@ -28,9 +28,10 @@ attributes \code{wtp}, \code{comparator} and \code{strategies}.
 }
 \description{
 Gives the discounted costs, QALYs and life years of every strategy for
-every time horizon from one cycle to the model's, with the incremental
-results against a comparator and the strategy with the highest net
-monetary benefit at each horizon.
+every time horizon from one cycle (one year in a patient-level
+simulation) to the model's, with the incremental results against a
+comparator and the strategy with the highest net monetary benefit at each
+horizon.
 }
 \details{
 Nothing that happens in a cycle of a Markov cohort model depends on the
@@ -40,6 +41,11 @@ and discounting. One run therefore gives the results of every horizon,
 exactly as \code{\link[=pex_run]{pex_run()}} would with that number of cycles. The values
 counted at the start (see \code{\link[=pex_model]{pex_model()}}) are in the first cycle, so every
 horizon includes them.
+
+A patient-level simulation has no cycles: its horizons are whole years
+(\code{cycle} and \code{years} are both the horizon in years), and its results with
+a horizon of k years are the discounted totals of its first k years, the
+yearly results of \code{\link[=pex_run]{pex_run()}}.
 }
 \examples{
 h <- pex_horizon(pex_run(pex_example("hiv")))

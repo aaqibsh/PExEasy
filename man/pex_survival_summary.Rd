@@ -14,14 +14,16 @@ A data frame with one row per curve and strategy, by curve:
 \code{curve} (the names of the states it covers; the last one is
 \code{"Alive (overall survival)"}), \code{strategy}, \code{median} (years; \code{NA} if the
 curve stays above 50\% over the time horizon), \code{mean} (years) and
-\code{at_end} (the share at the end of the time horizon).
+\code{at_end} (the share at the end of the time horizon; \code{NA} in a
+patient-level simulation, whose curve ends at 0).
 }
 \description{
 Summarizes the share of the cohort alive (overall survival) of each
 strategy and, in a partitioned survival model, the share under each of its
 survival curves, as the base case uses them: their medians and their means
 over the time horizon, to compare with a trial and to judge whether the
-extrapolation is plausible.
+extrapolation is plausible. In a patient-level simulation, it summarizes
+the share of the simulated patients whose simulation has not ended.
 }
 \details{
 The curves come from the trace of the results. In a partitioned survival
@@ -37,6 +39,15 @@ curve over the time horizon, undiscounted and with the model's half-cycle
 correction, so the mean of overall survival equals the undiscounted life
 years of the results. It is restricted to the time horizon: if a curve is
 still well above zero at the end, the mean over a lifetime is longer.
+
+The curve of a patient-level simulation is a step curve, the \code{survival}
+of \code{\link[=pex_run]{pex_run()}}: it falls at each time a patient's simulation ends, and to
+0 when the last one ends. It is overall survival when a simulation ends
+at death; a simulation that ends at a time horizon ends the curve there.
+The median is the first time when the curve is 50\% or less, and the mean
+is the area under its steps, the mean time until a patient's simulation
+ends, undiscounted. It equals the undiscounted life years of the results
+when the first event of every patient is at time 0.
 }
 \examples{
 res <- pex_run(pex_example("cancer_psm"))

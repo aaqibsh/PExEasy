@@ -25933,3 +25933,185 @@ two expected rows of the tests (D167, point 7, for the user): years below
   hazard_draw - ... * max(0, years_effect_<s>)) / ...` and `schedule |
   treatment_end | max(0, years_cost_<s>)`, so that years below 0 count
   as 0, as in the Markov model.
+
+## 11.26 A simulation's survival, results by time horizon and budget impact (9.12b, D168)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop but continue
+working documenting decisions"). 9.12a (13 December) gave a simulation's
+results each year (`cycles`, `cycles_by_category`) and the share of its
+patients whose simulation has not ended (`survival`); 5.1's item 16
+narrowed the test of the analyses that refuse simulations to
+`pex_by_state()` and `pex_plot_trace()`. 9.12b, the analyses, the app's
+cards, the report and the methods, was left for later; it is done here.
+
+Design.
+
+- Survival: a simulation's one curve, "Alive (overall survival)", is the
+  share of its patients whose simulation has not ended (their life years
+  are counted until then): a step curve, at 1 at time 0 (less those that
+  end at 0), down at each time a simulation ends, 0 after the last.
+  `pex_survival_summary()` gives its median, the first time the share is
+  50% or less (exact for the step curve, never "not reached"), and its
+  mean, the area under it: the mean time to the end of a patient's
+  simulation, which is the undiscounted life years when every patient's
+  first event is at time 0 (or values accumulate backward). `at_end` is
+  NA: the curve is 0 when the last simulation ends, so the share at the
+  end says nothing (the tables leave the column out).
+- `pex_plot_survival()` draws each strategy's step curve (its own times);
+  `pex_compare_observed()` compares it with the observed points up to the
+  strategy's last end time, taking at each time the share just after it
+  (the step curve's value: a simulation that ends at that time no longer
+  counts).
+- Results by time horizon: the horizons are the simulation's whole years
+  (year k holds what happens before time k, 9.12a), the running totals of
+  each year's discounted results.
+- Budget impact of the base case: the cost per person of strategy j in
+  year a after starting it is the simulated patients' mean undiscounted
+  cost in year a of the simulation (`cycles_by_category`), by cost
+  outcome (a simulation's cost categories are its cost outcomes), and 0
+  after the simulation's last year, so no budget is too long for a
+  simulation. The PSA and the scenario analysis of a simulation keep no
+  yearly costs, so their budget impact is refused, with a message that
+  names the base case and, for a scenario,
+  `pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))`.
+- Checks: a simulation's observed survival and budget tables are checked
+  as a cohort model's (unusable rows are warned about and left out); its
+  one curve is overall survival.
+- App: the cards *Survival* (with *Compare with observed survival*),
+  *Results by time horizon* and *Budget impact* show for simulations,
+  with their own sentences; the budget's category boxes are the cost
+  outcomes. The PSA's and scenarios' budget parts stay hidden for
+  simulations.
+- Report: a simulation's results add *Survival*, *Results by time
+  horizon* (two strategies or more) and *Budget impact*; its inputs show
+  the observed survival and the budget table. Methods: a simulation's
+  budget impact, with the equation of a cohort model and its own
+  definition of the cost per person; with a PSA or scenarios, a sentence
+  that their budget impact was not computed.
+
+Specification.
+
+1. `.pex_survival_curves(results, fn)`: for a simulation, one data frame
+   per strategy with `time` and "Alive (overall survival)" from
+   `results$survival` (its own times per strategy); a simulation whose
+   results hold no survival stops with "<fn>(): the results hold no
+   survival of the simulated patients: run the model again with
+   pex_run().".
+2. `pex_survival_summary()`: for a simulation, `median` = the first time
+   whose share is 0.5 or less; `mean` = sum of share x (next time - time);
+   `at_end` = NA. `.pex_survival_table()` leaves out the column "At the end
+   of the time horizon" when every `at_end` is NA, and then names the mean
+   "Mean (years)". (Amended during implementation: the second part.)
+3. `pex_compare_observed()`: for a simulation, the model's survival at an
+   observed time t is the share at the last time of the curve at or
+   before t; points with t up to the strategy's last time are compared.
+4. `pex_plot_survival()`: per strategy, its own times; for a simulation,
+   `type = "s"`; the horizontal axis covers every strategy's times and the
+   observed times.
+5. `pex_horizon()`: for a simulation, `years` = `cycle` = 1 to the last
+   year; the rest as for a cohort model.
+6. `pex_budget_impact()`: for a simulation's base case, `pp[a, j, c]` =
+   `cycles_by_category$cost` of strategy j, outcome c, year a for a up to
+   the last year, 0 after. Categories: `.pex_cost_names(model)`, the cost
+   outcomes of a simulation and the cost categories of other models;
+   messages say "cost outcome" for a simulation: "'x' is not a cost
+   outcome of the simulation.", "The simulation has no cost outcomes, so
+   all its costs are zero.". A simulation's PSA: "pex_budget_impact(): the
+   budget impact of a PSA is not available for patient-level simulations.
+   A simulation's budget impact comes from its base case (pex_run()): its
+   PSA keeps no yearly costs."; its scenarios: "pex_budget_impact(): the
+   budget impact of a scenario analysis is not available for patient-level
+   simulations. A simulation's scenario analysis keeps no yearly costs.
+   For a scenario, use
+   pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))."
+   (Amended during testing: the first sentence keeps the words of the
+   earlier refusal, which two tests of `test-pex_analysis_f.R` expect.)
+7. `.pex_budget_too_long()`: NULL for a simulation. `.pex_budget_problem()`:
+   "The simulation has no cost outcomes" for a simulation without them.
+8. `.pex_observed()`: a simulation has one curve (q = 1) for
+   "Alive (overall survival)"; another curve's problem is "a simulation
+   has overall survival only: set the curve to 'Alive (overall
+   survival)'". `.pex_check_des_structure()` calls `.pex_check_observed()`
+   and `.pex_check_budget()`. (Amended during testing, D168 point 7:
+   overall survival is "Overall survival", as the grid offers it and a
+   blank curve becomes, or "Alive (overall survival)", in every type of
+   model; the problem says "set the curve to 'Overall survival'".)
+9. App (`R/pex_app_f.R`): *Survival* and *Results by time horizon* in
+   `not_tree_only()`, *Budget impact* for every type; sentences by type
+   (`type_text()` with a new condition `des`); notes
+   `.pex_survival_note_des` and `.pex_observed_note_des`; the category
+   boxes and the budget's categories from `.pex_cost_names()`.
+10. Report (`R/pex_report_f.R`): `.pex_report_des_results()` adds
+    `.pex_report_survival()`, `.pex_report_horizon()` and
+    `.pex_report_budget()`, which take a simulation's notes and
+    sentences; `.pex_report_inputs()` shows a simulation's observed
+    survival and budget table.
+11. Methods (`R/pex_methods_f.R`): `.pex_methods_budget()` for a
+    simulation's base case, κ_{j,a} = "the undiscounted cost per patient
+    of strategy j in year a after starting it: the simulated patients'
+    mean cost in that year of the simulation, 0 after its last event";
+    with a PSA or scenarios, "The budget impact of the probabilistic
+    sensitivity analysis and of the scenarios was not computed: a
+    simulation keeps the yearly costs of its base case only." (naming
+    those given); the reference to Sullivan et al. for a simulation too.
+12. Docs: `?pex_survival_summary`, `?pex_compare_observed`,
+    `?pex_horizon`, `?pex_budget_impact` and `?pex_plots` describe
+    simulations; NEWS; the article; D168; CLAUDE.md; the function index.
+
+Plan (tests first, next to the 9.12a tests in `test-pex_des_f.R`, and in
+the report's, methods' and app's test files; then the code):
+1. `test-pex_des_f.R`: the survival summary of the fixed-time model by
+   hand (medians 5 and 4, means 5 and 4, at_end NA) and of
+   `warden_ssd` with 200 patients (each patient's first event is at 0:
+   the mean is the undiscounted life years, the median the patients'
+   `quantile(type = 1)`); results by time horizon (years 1 to 6, the last
+   horizon's totals are the summary's); the comparison with observed
+   survival by hand; the checks of the two tables; the budget impact by
+   hand (the yearly costs 0, 150, 100, 100, 100, 0 and 0, 250, 200, 200,
+   0, 0; a budget of 8 years; one category; an unknown one); the PSA and
+   scenarios refused; the survival plot of a simulation with observed
+   points.
+2. `test-pex_report_f.R`, `test-pex_methods_f.R`, `test-pex_app_f.R`: the
+   sections, sentences and cards.
+Implementation in the files of the specification; no new dependency.
+Speed: the step curve's summaries are vectorized over each strategy's
+times; the budget reads the yearly table once.
+
+Plan review against the specification: each of items 1 to 11 has a test
+in step 1 or 2 (item 12 is documentation). Cohort models keep their
+code paths (each change branches on `type == "des"`, and the per-strategy
+times of the survival plot are the same for every strategy of a cohort
+model), so their tests keep their numbers. The test "analyses that need
+cycles refuse simulations" still holds: `pex_by_state()` and
+`pex_plot_trace()` keep refusing. The checks gain warnings only for a
+simulation with observed or budget rows, which no example has.
+
+Status (24 December 2026). Implemented as specified, with the three
+amendments above. Minimal checks (D157): the seven changed files' test
+files (`test-pex_des_f.R`, `test-pex_analysis_f.R`, `test-pex_plot_f.R`,
+`test-pex_model_f.R`, `test-pex_report_f.R`, `test-pex_methods_f.R`,
+`test-pex_app_f.R`) in C.UTF-8 and in C; one browser walk of
+`warden_ssd` with observed points and a budget table (the three cards
+show, with the step curves, the horizons by year and the budget's table
+and plot). One test fails, by design, until the user allows its change:
+"the parts of the app that need time or states are shown for models with
+cycles" (`test-pex_app_f.R`) expects `res_survival` and `res_horizon`
+inside panels for Markov and partitioned survival models only, and they
+are now inside the panels of every model but a decision tree. The
+proposed change moves the two ids from the loop over `cycles` to a check
+over `not_tree`:
+
+    for (id in c("set_disc_costs", "set_disc_effects", "res_survival",
+                 "res_horizon")) {
+      expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
+    }
+
+(with "res_survival" and "res_horizon" taken out of the first loop). The
+plan review had missed this test. The two locales gave the same results:
+these two failures, nothing else. Code review against the plan: no
+defects; a simulation's step curve in `pex_compare_observed()` is read
+with `findInterval()` (a curve of one time, when every simulation ends at
+0, needs no interpolation), and `?pex_plots` says what a simulation's
+returned times are.
+

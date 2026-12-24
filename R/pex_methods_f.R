@@ -364,8 +364,6 @@ li { margin: 0.2em 0; }"
   names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
                  scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
-  b <- .pex_budget(model)
-  budget <- nrow(b) > 0L && is.null(.pex_budget_problem(model, b))
   tree <- model$type == "decision_tree"
   nodes <- model$nodes
   n_end <- sum(!nodes$name %in% nodes$parent)
@@ -426,11 +424,16 @@ li { margin: 0.2em 0; }"
              }, "."),
       paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
       .pex_methods_subgroup_point(analyses$subgroups),
-      if (budget) {
-        years <- max(b$year)
-        paste0("Budget impact: the costs of the people starting each strategy over ", years,
-               " year", if (years != 1) "s", ".")
-      }))
+      .pex_methods_budget_point(model)))
+}
+
+# The key point of the budget impact, when it was computed.
+.pex_methods_budget_point <- function(model) {
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) return(NULL)
+  years <- max(b$year)
+  paste0("Budget impact: the costs of the people starting each strategy over ", years,
+         " year", if (years != 1) "s", ".")
 }
 
 .pex_methods_structure <- function(model) {
@@ -841,6 +844,7 @@ li { margin: 0.2em 0; }"
         paste0("Monte Carlo error: the base case was run ", r$n, " times for each of ",
                .pex_and(format(r$patients, big.mark = ",", trim = TRUE)), " patients.")
       },
+      .pex_methods_budget_point(model),
       "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PExEasy."))
 }
 
@@ -2101,7 +2105,8 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_budget <- function(model, psa = NULL, scenarios = NULL) {
   b <- .pex_budget(model)
-  if (nrow(b) == 0L || model$type == "des") return(NULL)
+  if (nrow(b) == 0L) return(NULL)
+  des <- model$type == "des"
   out <- list(.pex_doc_h(2, "Budget impact"))
   problem <- .pex_budget_problem(model, b)
   if (!is.null(problem)) {
@@ -2132,10 +2137,25 @@ li { margin: 0.2em 0; }"
              "strategy ", j, ", its expected cost under Calculations"),
         bi))
   } else {
+    a <- math("a", "<i>a</i>")
+    # A simulation's costs per patient come from its years (D168).
+    kappa <- if (des) {
+      list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the ",
+           "undiscounted cost per patient of strategy ", j, " in year ", a, " after starting ",
+           "it: the simulated patients' mean cost in that year of the simulation, 0 after its ",
+           "last event")
+    } else {
+      list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the ",
+           "undiscounted cost per person of strategy ", j, " in year ", a, " after starting it: ",
+           "the costs of its cycles in that year, with the within-cycle correction and one-off ",
+           "costs, a cycle across the end of a year shared between the two years in proportion ",
+           "to its time in each")
+    }
     c(list(.pex_doc_p("The budget impact (Sullivan et al., 2014) was the cost of each year, ",
                       "undiscounted, of the people who started each strategy in that year and ",
                       "in the years before, with the current mix of treatments and with the new ",
-                      "mix. The people who started in a year followed the model from its start:"),
+                      "mix. The people who started in a year followed the ",
+                      if (des) "simulation" else "model", " from its start:"),
            .pex_doc_eq(paste0("B_y = \\sum_{j} \\sum_{x=1}^{y} n_{x,j}\\, \\kappa_{j,\\,y-x+1}, ",
                               "\\qquad \\mathrm{BI}_y = B^{\\mathrm{new}}_y - ",
                               "B^{\\mathrm{current}}_y"),
@@ -2149,12 +2169,7 @@ li { margin: 0.2em 0; }"
         list(math("n_{x,j}", "<i>n</i><sub><i>x</i>,<i>j</i></sub>"), " = the people starting ",
              "strategy ", j, " in year ", math("x", "<i>x</i>"), " with one mix (the table ",
              "below)"),
-        list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the ",
-             "undiscounted cost per person of strategy ", j, " in year ", math("a", "<i>a</i>"),
-             " after starting it: the costs of its cycles in that year, with the within-cycle ",
-             "correction and one-off costs, a cycle across the end of a year shared between ",
-             "the two years in proportion to its time in each"),
-        bi))
+        kappa, bi))
   }
   c(out, equation,
     list(.pex_doc_table(data.frame(Year = .pex_report_num(raw$year), Strategy = raw$strategy,
@@ -2162,9 +2177,16 @@ li { margin: 0.2em 0; }"
                                    `People, new mix` = .pex_report_num(raw$new),
                                    check.names = FALSE),
                         "rlrr", caption = "People starting each strategy each year")),
+    # A simulation's PSA and scenario analysis keep no yearly costs (D168).
+    if (des && !(is.null(psa) && is.null(scenarios))) {
+      given <- c(if (!is.null(psa)) "the probabilistic sensitivity analysis",
+                 if (!is.null(scenarios)) "the scenarios")
+      list(.pex_doc_p("The budget impact of ", paste(given, collapse = " and of "), " was not ",
+                      "computed: a simulation keeps the yearly costs of its base case only."))
+    },
     # The PSA ran this version of the model (.pex_check_analyses()), so it
     # gives the budget impact when it kept enough years (D94).
-    if (!is.null(psa) && is.null(.pex_psa_kept_problem(psa, max(b$year)))) {
+    if (!des && !is.null(psa) && is.null(.pex_psa_kept_problem(psa, max(b$year)))) {
       of_scenario <- if (is.null(psa$scenario)) "" else paste0(" of the scenario ", psa$scenario)
       list(.pex_doc_p("The budget impact was also computed for each sample of the ",
                       "probabilistic sensitivity analysis", of_scenario, ", with that ",
@@ -2174,7 +2196,7 @@ li { margin: 0.2em 0; }"
     },
     # The scenarios too ran this version of the model; the runs whose time
     # horizon is shorter than the budget have no budget impact (D95).
-    if (!is.null(scenarios)) {
+    if (!des && !is.null(scenarios)) {
       bia <- .pex_analysis_budget(scenarios, model)
       if (inherits(bia, "pex_budget_scenarios")) {
         short <- bia$totals$scenario[!is.na(bia$totals$note)]
@@ -2283,7 +2305,7 @@ li { margin: 0.2em 0; }"
                                         logical(1))),
             rothery = voi && population != 1, sanchez = des, strong = voi,
             strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
-            sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
+            sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
             vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),
        .pex_doc_p("The model was built and run with PExEasy ", .pex_version(),

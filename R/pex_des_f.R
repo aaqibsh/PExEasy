@@ -1385,7 +1385,9 @@
   }
   .pex_check_scenarios(log, model)
   .pex_check_subgroups(log, model)
+  .pex_check_observed(log, model)
   .pex_check_parameter_groups(log, model)
+  .pex_check_budget(log, model)
   .pex_log_df(log)
 }
 
@@ -2478,7 +2480,7 @@
 .pex_des_results <- function(model, out, checks) {
   strategies <- model$strategies$name
   K <- length(strategies)
-  cats <- model$outcomes$variable[model$outcomes$kind == "cost"]
+  cats <- .pex_cost_names(model)
   summary <- data.frame(strategy = strategies, cost = unname(out$cost[1L, ]),
                         qaly = unname(out$qaly[1L, ]), ly = unname(out$ly[1L, ]),
                         cost_undisc = unname(out$cost_undisc[1L, ]),

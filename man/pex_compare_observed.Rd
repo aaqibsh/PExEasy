@@ -12,8 +12,9 @@ pex_compare_observed(results)
 \value{
 A data frame with one row per curve and strategy with observed
 points, by curve as in \code{\link[=pex_survival_summary]{pex_survival_summary()}}: \code{curve}, \code{strategy},
-\code{points} (the observed points within the time horizon, which are
-compared), \code{last_time} (years: the time of the last observed point),
+\code{points} (the observed points within the time horizon, or before the
+last simulation ends, which are compared), \code{last_time} (years: the time
+of the last observed point),
 \code{largest_difference} (the model's survival minus the observed survival
 where their difference is largest in absolute value; \code{NA} without points
 to compare) and \code{at_time} (years: where it is).
@@ -32,7 +33,10 @@ The model's curve is joined by straight lines between the cycle
 boundaries, as for the median, and compared with each observed point
 within the time horizon. The absolute value of the largest difference is
 the Kolmogorov-Smirnov distance between the curves at the observed times.
-Rows that \code{\link[=pex_validate]{pex_validate()}} reports as unusable are left out.
+Rows that \code{\link[=pex_validate]{pex_validate()}} reports as unusable are left out. The step
+curve of a patient-level simulation (see \code{\link[=pex_survival_summary]{pex_survival_summary()}}) is
+compared with the points up to the time its last simulation ends, with
+its value at each observed time.
 }
 \examples{
 # Overall survival in the NCCTG lung cancer trial against the Weibull curve

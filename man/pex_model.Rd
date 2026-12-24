@@ -121,7 +121,8 @@ Details).}
 
 \item{observed}{Data frame of observed survival to compare the model with,
 such as the Kaplan-Meier estimates of a trial, one row per point:
-\code{strategy}, \code{curve} (\code{"Overall survival"}, also when empty, or in a
+\code{strategy}, \code{curve} (\code{"Overall survival"}, also when empty or written
+\code{"Alive (overall survival)"} as in the survival tables, or in a
 partitioned survival model an alive state, for the curve of that state
 or an earlier one), \code{time} (years since the start) and \code{survival} (a
 share between 0 and 1). The data change no result: \code{\link[=pex_plot_survival]{pex_plot_survival()}}

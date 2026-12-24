@@ -324,11 +324,14 @@
 #' * `pex_plot_survival()`: the curves of [pex_survival_summary()], one panel
 #'   per curve (in a partitioned survival model, each survival curve as the
 #'   model used it, then overall survival; in a Markov model, overall
-#'   survival) and one line per strategy, with the observed survival saved
-#'   with the model (see [pex_compare_observed()]) as points in the
-#'   strategy's color; the time axis extends to the last observed point.
-#'   Returns a data frame per strategy: `time` (years at each cycle boundary)
-#'   and one column per curve.
+#'   survival; in a patient-level simulation, the step curve of the share
+#'   whose simulation has not ended) and one line per strategy, with the
+#'   observed survival saved with the model (see [pex_compare_observed()])
+#'   as points in the strategy's color; the time axis extends to the last
+#'   observed point.
+#'   Returns a data frame per strategy: `time` (years at each cycle boundary,
+#'   or in a simulation at 0 and at each time a simulation ends) and one
+#'   column per curve.
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
 #' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
 #'   mean and the threshold line.
@@ -527,7 +530,9 @@ pex_plot_survival <- function(results, strategy = NULL) {
   }
   k <- match(strategies, all_strategies)
   n <- length(strategies)
-  time <- curves[[1L]][[1L]]
+  # A simulation's step curves have times of their own (D168).
+  des <- results$model$type == "des"
+  time <- lapply(curves[strategies], `[[`, "time")
   labels <- names(curves[[1L]])[-1L]
   Q <- length(labels)
   ob <- .pex_observed(results$model)
@@ -547,11 +552,11 @@ pex_plot_survival <- function(results, strategy = NULL) {
   for (q in seq_len(Q)) {
     # With one strategy, its name goes in the title.
     main <- if (n == 1L) paste0(labels[q], ": ", strategies) else labels[q]
-    .pex_frame(range(time, ob$time), c(0, 1), main, "Years", "Share of the cohort",
-               ypct = TRUE)
+    .pex_frame(range(unlist(time), ob$time), c(0, 1), main, "Years",
+               if (des) "Share of the patients" else "Share of the cohort", ypct = TRUE)
     for (i in seq_len(n)) {
-      graphics::lines(time, curves[[strategies[i]]][[q + 1L]], col = .pex_series_col(k[i]),
-                      lty = .pex_series_lty(k[i]), lwd = 2)
+      graphics::lines(time[[i]], curves[[strategies[i]]][[q + 1L]], type = if (des) "s" else "l",
+                      col = .pex_series_col(k[i]), lty = .pex_series_lty(k[i]), lwd = 2)
     }
     # Points on top of every line.
     for (i in seq_len(n)) {
@@ -559,7 +564,8 @@ pex_plot_survival <- function(results, strategy = NULL) {
       graphics::points(ob$time[at], ob$survival[at], col = .pex_series_col(k[i]), pch = 1)
     }
     .pex_readout_panel(lapply(seq_len(n), function(i) {
-      list(name = strategies[i], x = time, y = curves[[strategies[i]]][[q + 1L]])
+      list(name = strategies[i], x = time[[i]], y = curves[[strategies[i]]][[q + 1L]],
+           step = des)
     }), \(x) paste("At", .pex_readout_n(x, "year", "years")), "percent", name = labels[q])
   }
   if (legend) {

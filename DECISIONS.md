@@ -6738,3 +6738,53 @@ later), **Open** (needs your input before going further).
   changes two expected rows of the tests, which needs the user's
   permission; years of 0 run as they should (the strategy then gives the
   first strategy's results).
+
+### D168. A simulation's survival, results by time horizon and budget impact — Adopted **[discuss]**
+- **What:** the analyses that read the results of each cycle of a cohort
+  model now take a simulation's base case, from its results of each year
+  and its survival (9.12a): `pex_survival_summary()`,
+  `pex_plot_survival()`, `pex_compare_observed()`, `pex_horizon()` (with
+  `pex_plot_horizon()`) and `pex_budget_impact()`. The app shows the
+  cards *Survival*, *Results by time horizon* and *Budget impact* for
+  simulations; the report and the methods file add their sections.
+- **How:** a simulation's one curve, "Alive (overall survival)", is the
+  share of its patients whose simulation has not ended, a step curve: its
+  median is the first time the share is 50% or less, its mean the area
+  under it, and it has no share at the end (the curve is 0 there). The
+  comparison with observed survival reads the step curve up to each
+  strategy's last end time. The horizons are whole years. The budget
+  impact takes, for the people who start a strategy in a year, the
+  simulated patients' mean undiscounted cost in each later year of the
+  simulation, by cost outcome (the categories of a simulation), and 0
+  after the simulation's last year. A simulation's observed survival and
+  budget table are checked as a cohort model's.
+- **Why:** the user, 24 December 2026: "Please continue building the due
+  features of patient simulation ... and do not stop but continue working
+  documenting decisions" (progress.md 11.26); 9.12b was specified on 13
+  December, after 5.1's item 16.
+- **[discuss]:** (1) the curve is the share whose simulation has not
+  ended: it is overall survival when a patient's simulation ends at death,
+  but a model that ends every simulation at a time horizon (an event that
+  ends it) has a curve that falls to 0 there; (2) the mean is the area
+  under the curve, the mean time to the end of a simulation, which is the
+  undiscounted life years only when every patient's first event is at
+  time 0 or values accumulate backward (with a first event after 0,
+  nothing counts before it); (3) the PSA and the scenario analysis of a
+  simulation give no budget impact, as they keep no yearly costs (doing so
+  would keep each sample's patients, or each scenario's): the budget
+  impact of a scenario is that of its model, run on its own; (4) a budget
+  longer than the simulation is not refused, as a cohort model's longer
+  than its time horizon is: the simulation's costs are 0 after its last
+  event; (5) a renamed cost outcome is not followed by the saved choice of
+  the budget's categories, which then keeps the others, or all of them if
+  none is left (as for cost categories that no longer exist); (6) the
+  threshold and two-way analyses keep refusing simulations until their own
+  batch (11.27); (7) overall survival in the observed table may be written
+  "Overall survival", as the grid offers it and a blank curve becomes, or
+  "Alive (overall survival)", the name the survival tables give it, in
+  every type of model: the specification named only the second for a
+  simulation, which the grid would then have refused; (8) the cards
+  *Survival* and *Results by time horizon* are shown for simulations,
+  which the test "the parts of the app that need time or states are shown
+  for models with cycles" does not expect: it fails until the user allows
+  its change (progress.md 11.26).

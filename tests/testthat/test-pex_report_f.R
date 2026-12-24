@@ -818,6 +818,25 @@ test_that("the report shows the survival curves and their medians", {
   expect_match(html, ">Not reached</td>", fixed = TRUE)
 })
 
+test_that("a simulation's report shows its survival, results by time horizon and budget impact", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_observed(pex_test_des(), data.frame(
+    strategy = "A", curve = "Alive (overall survival)", time = 2, survival = 0.9))
+  m <- pex_add_budget(m, data.frame(year = 1:2, strategy = "B", current = 0, new = 10))
+  html <- pex_report(m)
+  for (x in c(">Survival</h3>", .pex_xml(.pex_survival_note_des), "<caption>Observed survival",
+              .pex_xml(.pex_observed_note_des), "The model compared with observed survival",
+              ">Results by time horizon</h3>",
+              paste("The results the model gives when it stops after each year, with the",
+                    "same discounting."),
+              "<caption>People starting each strategy each year", "<h3>Budget impact</h3>",
+              .pex_xml(.pex_budget_des_note), "<caption>Budget impact by cost category")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  expect_false(grepl("At the end of the time horizon", html, fixed = TRUE))
+  expect_false(grepl("after each cycle", html, fixed = TRUE))
+})
+
 test_that("the report summarizes each variable of the patient data", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("warden_ipd")

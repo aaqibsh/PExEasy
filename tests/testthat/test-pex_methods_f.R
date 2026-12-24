@@ -199,6 +199,26 @@ test_that("pex_methods says when the budget impact of each scenario was computed
   expect_match(html, "with the costs of the scenario&#39;s model", fixed = TRUE)
 })
 
+test_that("pex_methods describes the budget impact of a simulation's base case only", {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  m <- pex_add_budget(m, data.frame(year = 1:2, strategy = "int", current = 0, new = 10))
+  md <- pex_methods(m)
+  budget <- sub("^.*\n## Budget impact\n", "", md)
+  expect_match(budget, paste("the simulated patients' mean cost in that year of the",
+                             "simulation, 0 after its last event"), fixed = TRUE)
+  expect_match(md, "Sullivan SD", fixed = TRUE)
+  expect_false(grepl("was not computed", md, fixed = TRUE))
+  psa <- pex_run_psa(m, n_sim = 2, seed = 1)
+  sc <- pex_run_scenarios(m, "scenario_1")
+  only <- "a simulation keeps the yearly costs of its base case only."
+  expect_match(pex_methods(m, psa = psa, scenarios = sc),
+               paste("The budget impact of the probabilistic sensitivity analysis and of the",
+                     "scenarios was not computed:", only), fixed = TRUE)
+  expect_match(pex_methods(m, scenarios = sc),
+               paste("The budget impact of the scenarios was not computed:", only), fixed = TRUE)
+})
+
 test_that("the comparison and the PSA give their rules for signs, ties and few values", {
   m <- pex_example("hiv")
   md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 50, seed = 1))

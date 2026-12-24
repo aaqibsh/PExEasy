@@ -641,7 +641,7 @@ img, svg { max-width: 100%; height: auto; }
                         "rr", caption = paste("Lookup table", nm))
       }))
     },
-    if (nrow(model$observed) > 0L && cohort) {
+    if (nrow(model$observed) > 0L && model$type != "decision_tree") {
       ob <- model$observed
       .pex_html_table(data.frame(Strategy = ob$strategy, Curve = ob$curve,
                                  `Time (years)` = .pex_report_num(ob$time),
@@ -649,7 +649,7 @@ img, svg { max-width: 100%; height: auto; }
                       "llrr", caption = paste("Observed survival, to compare with the model",
                                               "(it changes no result)"))
     },
-    if (nrow(model$budget) > 0L && model$type != "des") {
+    if (nrow(model$budget) > 0L) {
       b <- model$budget
       .pex_html_table(data.frame(Year = .pex_report_num(b$year), Strategy = b$strategy,
                                  `People, current mix` = .pex_report_num(b$current),
@@ -866,7 +866,10 @@ img, svg { max-width: 100%; height: auto; }
                     "lllrr", caption = "Outcomes", code = 2L),
     .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
-                    "llr", caption = "Events per patient", code = 2L))
+                    "llr", caption = "Events per patient", code = 2L),
+    .pex_report_survival(res),
+    if (nrow(s) > 1L) .pex_report_horizon(res),
+    .pex_report_budget(res))
 }
 
 # Decision trees (D119) --------------------------------------------------------------
@@ -1021,10 +1024,16 @@ img, svg { max-width: 100%; height: auto; }
     table_of("cost", "Costs by health state"))
 }
 
-# The survival summary as shown in the app and the report.
+# The survival summary as shown in the app and the report. A simulation's
+# curves have no share at the end (D168): their mean is over the whole
+# simulation.
 .pex_survival_table <- function(sv) {
-  data.frame(Curve = sv$curve, Strategy = sv$strategy,
-             `Median (years)` = ifelse(is.na(sv$median), "Not reached", .pex_fmt(sv$median, 2)),
+  median <- ifelse(is.na(sv$median), "Not reached", .pex_fmt(sv$median, 2))
+  if (all(is.na(sv$at_end))) {
+    return(data.frame(Curve = sv$curve, Strategy = sv$strategy, `Median (years)` = median,
+                      `Mean (years)` = .pex_fmt(sv$mean, 2), check.names = FALSE))
+  }
+  data.frame(Curve = sv$curve, Strategy = sv$strategy, `Median (years)` = median,
              `Mean over the time horizon (years)` = .pex_fmt(sv$mean, 2),
              `At the end of the time horizon` = paste0(.pex_fmt(100 * sv$at_end, 1), "%"),
              check.names = FALSE)
@@ -1035,6 +1044,12 @@ img, svg { max-width: 100%; height: auto; }
   "cycle boundaries (\"Not reached\": it stays above 50% over the time horizon). The mean",
   "is the time under the curve over the time horizon, undiscounted, with the model's",
   "half-cycle correction: for overall survival, the undiscounted life years.")
+
+.pex_survival_note_des <- paste(
+  "The median is the first time when the share of patients whose simulation has not ended",
+  "is 50% or less. The mean is the area under the curve, the mean time until the simulation",
+  "of a patient ends, undiscounted: the undiscounted life years when the first event of",
+  "each patient is at time 0.")
 
 # The comparison with observed survival as shown in the app and the report.
 .pex_observed_table <- function(cmp) {
@@ -1049,17 +1064,26 @@ img, svg { max-width: 100%; height: auto; }
   "with the observed points within the time horizon. The largest difference is the model's",
   "survival minus the observed survival where they differ most, in percentage points.")
 
+.pex_observed_note_des <- paste(
+  "The step curve of each strategy is compared with the observed points up to the time its",
+  "last simulation ends. The largest difference is the simulated survival minus the",
+  "observed survival where they differ most, in percentage points.")
+
 .pex_report_survival <- function(res) {
   sv <- pex_survival_summary(res)
   n_curves <- nrow(sv) / nrow(res$summary)
   cmp <- pex_compare_observed(res)
+  des <- res$model$type == "des"
+  tab <- .pex_survival_table(sv)
   c("<h3>Survival</h3>",
-    paste0("<p>", .pex_xml(.pex_survival_note), "</p>"),
-    .pex_html_table(.pex_survival_table(sv), "llrrr", caption = "Survival of each strategy"),
+    paste0("<p>", .pex_xml(if (des) .pex_survival_note_des else .pex_survival_note), "</p>"),
+    .pex_html_table(tab, paste0("ll", strrep("r", ncol(tab) - 2L)),
+                    caption = "Survival of each strategy"),
     .pex_html_plot(function() pex_plot_survival(res), "Survival curves of each strategy",
                    height = if (n_curves <= 3L) 4.5 else 7.5),
     if (nrow(cmp) > 0L) {
-      c(paste0("<p>", .pex_xml(.pex_observed_note), "</p>"),
+      c(paste0("<p>", .pex_xml(if (des) .pex_observed_note_des else .pex_observed_note),
+               "</p>"),
         .pex_html_table(.pex_observed_table(cmp), "llrrrr",
                         caption = "The model compared with observed survival"))
     })
@@ -1143,6 +1167,12 @@ img, svg { max-width: 100%; height: auto; }
   "The cost of each year, undiscounted, of the people who start each strategy in that year",
   "and in the years before, with the current mix of treatments and with the new mix. Each",
   "year's people follow the model from its start.")
+
+.pex_budget_des_note <- paste(
+  "The cost of each year, undiscounted, of the people who start each strategy in that year",
+  "and in the years before, with the current mix of treatments and with the new mix. Each",
+  "year's people follow the simulation from its start: their cost in a year is the simulated",
+  "patients' mean cost in that year of the simulation, and 0 after its last event.")
 
 .pex_budget_tree_note <- paste(
   "The cost of each year of the people who start each strategy in that year, with the",
@@ -1241,7 +1271,8 @@ img, svg { max-width: 100%; height: auto; }
   }
   bia <- pex_budget_impact(res)
   cur <- model$settings$currency
-  note <- if (model$type == "decision_tree") .pex_budget_tree_note else .pex_budget_note
+  note <- switch(model$type, decision_tree = .pex_budget_tree_note, des = .pex_budget_des_note,
+                 .pex_budget_note)
   c("<h3>Budget impact</h3>",
     paste0("<p>", .pex_xml(note), "</p>"),
     .pex_html_table(.pex_budget_table(bia), "rrrrr",
@@ -1264,8 +1295,9 @@ img, svg { max-width: 100%; height: auto; }
     paste0("The budget table has rows that cannot be used (see ", see, ")")
   } else if (!is.null(too_long)) {
     paste("The budget", too_long)
-  } else if (nrow(model$cost_categories) == 0L) {
-    "The model has no cost categories"
+  } else if (length(.pex_cost_names(model)) == 0L) {
+    if (model$type == "des") "The simulation has no cost outcomes" else
+      "The model has no cost categories"
   }
 }
 
@@ -1273,9 +1305,10 @@ img, svg { max-width: 100%; height: auto; }
   h <- pex_horizon(res)
   cur <- res$model$settings$currency
   c("<h3>Results by time horizon</h3>",
-    paste0("<p>The results the model gives when it stops after each cycle, with the same ",
-           "discounting and half-cycle correction. ", .pex_xml(.pex_horizon_sentence(h, cur)),
-           "</p>"),
+    paste0("<p>The results the model gives when it stops after each ",
+           if (res$model$type == "des") "year, with the same discounting. " else
+             "cycle, with the same discounting and half-cycle correction. ",
+           .pex_xml(.pex_horizon_sentence(h, cur)), "</p>"),
     .pex_html_plot(function() pex_plot_horizon(h, currency = cur),
                    "Incremental net monetary benefit by time horizon"))
 }

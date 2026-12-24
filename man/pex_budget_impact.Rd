@@ -10,7 +10,8 @@ pex_budget_impact(results, budget = NULL, categories = NULL)
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}, a \code{pex_psa}
 object from \code{\link[=pex_run_psa]{pex_run_psa()}} for the budget impact of each of its
 samples, or a \code{pex_scenarios} object from \code{\link[=pex_run_scenarios]{pex_run_scenarios()}} for the
-budget impact of the base case and of each scenario.}
+budget impact of the base case and of each scenario (the last two not
+from a patient-level simulation).}
 
 \item{budget}{A data frame with \code{year}, \code{strategy}, \code{current} and \code{new}:
 the people who start each strategy in each year without and with the new
@@ -18,7 +19,8 @@ technology, as the \code{budget} argument of \code{\link[=pex_model]{pex_model()
 model's budget table. A strategy without a row for a year has no one
 starting it that year.}
 
-\item{categories}{The cost categories to include; defaults to all.}
+\item{categories}{The cost categories to include (the cost outcomes of a
+patient-level simulation); defaults to all.}
 }
 \value{
 An object of class \code{pex_budget_impact}, a list of data frames:
@@ -89,6 +91,15 @@ its budget impact gives each run's, with the same people starting each
 strategy and the costs of each scenario's own model, as ISPOR recommends
 for the sensitivity analysis of a budget impact. A scenario whose time
 horizon is shorter than the budget is not computed.
+
+In a patient-level simulation, the cost categories are its cost outcomes,
+and the cost per person in a year after starting a strategy is the
+simulated patients' mean undiscounted cost in that year of the
+simulation, 0 after the last event of every patient, so a budget longer
+than the simulation is not refused. Only its base case gives a budget
+impact: the PSA and the scenario analysis of a simulation keep no yearly
+costs, and the budget impact of a scenario is
+\code{pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))}.
 }
 \examples{
 bia <- pex_budget_impact(pex_run(pex_example("hiv")))

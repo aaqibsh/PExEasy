@@ -841,6 +841,35 @@ test_that("server runs a simulation on demand and keeps its results while they a
   })
 })
 
+test_that("server shows a simulation's survival, results by time horizon and budget impact", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  ui <- as.character(.pex_ui())
+  for (x in c(.pex_survival_note_des, .pex_observed_note_des,
+              "follow the simulation from its start")) {
+    expect_match(ui, x, fixed = TRUE)
+  }
+  m <- pex_add_observed(pex_test_des(), data.frame(
+    strategy = "A", curve = "Alive (overall survival)", time = 2, survival = 0.9))
+  m <- pex_add_budget(m, data.frame(year = 1:2, strategy = "B", current = 0, new = 10))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(run_sim = 1)
+    expect_match(output$res_survival_table, "Alive (overall survival)", fixed = TRUE)
+    expect_false(grepl("At the end", output$res_survival_table, fixed = TRUE))
+    expect_match(output$res_observed, "10.0", fixed = TRUE)
+    expect_equal(res_horizon()$years, rep(1:6, 2L))
+    expect_match(output$res_horizon_note$html, .pex_horizon_sentence(res_horizon(), "GBP"),
+                 fixed = TRUE)
+    expect_true(output$budget_several_categories)
+    expect_match(output$res_budget, "2,500", fixed = TRUE)
+    session$setInputs(budget_categories = "c_inst")
+    expect_match(output$res_budget, "500", fixed = TRUE)
+    expect_false(grepl("2,500", output$res_budget, fixed = TRUE))
+  })
+})
+
 test_that("server shows the errors of a simulation's run in the checks", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

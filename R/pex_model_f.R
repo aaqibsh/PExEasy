@@ -372,6 +372,16 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
   if (length(chosen) == 0L && length(saved) > 0L) categories else chosen
 }
 
+# The names of a model's costs, the categories of its budget impact: its cost
+# categories, or a simulation's cost outcomes (D168).
+.pex_cost_names <- function(model) {
+  if (model$type == "des") {
+    model$outcomes$variable[model$outcomes$kind %in% "cost"]
+  } else {
+    model$cost_categories$name
+  }
+}
+
 #' Create a PExEasy model
 #'
 #' Builds the specification of a Markov cohort model, a partitioned survival
@@ -633,7 +643,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   category.
 #' @param observed Data frame of observed survival to compare the model with,
 #'   such as the Kaplan-Meier estimates of a trial, one row per point:
-#'   `strategy`, `curve` (`"Overall survival"`, also when empty, or in a
+#'   `strategy`, `curve` (`"Overall survival"`, also when empty or written
+#'   `"Alive (overall survival)"` as in the survival tables, or in a
 #'   partitioned survival model an alive state, for the curve of that state
 #'   or an earlier one), `time` (years since the start) and `survival` (a
 #'   share between 0 and 1). The data change no result: [pex_plot_survival()]
@@ -2972,14 +2983,18 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # The observed survival rows with the curve each is for (`q`, its column
 # among the curves of .pex_survival_curves(): an alive state's position in a
 # partitioned survival model, the last curve for overall survival) and why a
-# row cannot be used (`problem`, NA when it can; D68).
+# row cannot be used (`problem`, NA when it can; D68). A simulation has one
+# curve, overall survival (D168).
 .pex_observed <- function(model) {
   ob <- model$observed
   psm <- model$type == "psm"
+  des <- model$type == "des"
   alive <- model$states$name[!model$states$dead]
-  n_curves <- if (psm) length(alive) else as.integer(length(alive) > 0L)
+  n_curves <- if (des) 1L else if (psm) length(alive) else as.integer(length(alive) > 0L)
   q <- if (psm) match(ob$curve, alive) else rep(NA_integer_, nrow(ob))
-  q[ob$curve == .pex_os_curve & n_curves > 0L] <- n_curves
+  # Overall survival is named as in this table or as in the survival tables
+  # (D168).
+  q[ob$curve %in% c(.pex_os_curve, "Alive (overall survival)") & n_curves > 0L] <- n_curves
   s <- ob$survival
   problems <- cbind(
     ifelse(!nzchar(ob$strategy), "the strategy is missing",
@@ -2991,6 +3006,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
            } else if (psm) {
              paste0(.pex_q(ob$curve), " is not a curve of the model: use ",
                     .pex_q(.pex_os_curve), " or an alive state")
+           } else if (des) {
+             paste0("a simulation has overall survival only: set the curve to ",
+                    .pex_q(.pex_os_curve))
            } else {
              paste0("a Markov model has overall survival only: set the curve to ",
                     .pex_q(.pex_os_curve))
@@ -3141,10 +3159,11 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # "runs for 12 years, longer than the time horizon of 10 years" when the
 # rows with a usable year go beyond the time horizon, NULL otherwise (also
 # when the horizon is missing, which the checks of the settings report). A
-# decision tree counts its costs in the year people start, so no budget is
-# too long for it (D119).
+# decision tree counts its costs in the year people start, and a simulation's
+# costs are 0 after its last event, so no budget is too long for them (D119,
+# D168).
 .pex_budget_too_long <- function(model, budget) {
-  if (model$type == "decision_tree") return(NULL)
+  if (model$type %in% c("decision_tree", "des")) return(NULL)
   year <- budget$year[is.finite(budget$year) & budget$year >= 1 &
                         budget$year == round(budget$year)]
   s <- model$settings

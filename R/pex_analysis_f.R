@@ -163,9 +163,10 @@ pex_compare <- function(cost, effect, strategy, comparator, wtp) {
 #' Results by time horizon
 #'
 #' Gives the discounted costs, QALYs and life years of every strategy for
-#' every time horizon from one cycle to the model's, with the incremental
-#' results against a comparator and the strategy with the highest net
-#' monetary benefit at each horizon.
+#' every time horizon from one cycle (one year in a patient-level
+#' simulation) to the model's, with the incremental results against a
+#' comparator and the strategy with the highest net monetary benefit at each
+#' horizon.
 #'
 #' Nothing that happens in a cycle of a Markov cohort model depends on the
 #' cycles after it, so the results with a horizon of k cycles are the totals
@@ -174,6 +175,11 @@ pex_compare <- function(cost, effect, strategy, comparator, wtp) {
 #' exactly as [pex_run()] would with that number of cycles. The values
 #' counted at the start (see [pex_model()]) are in the first cycle, so every
 #' horizon includes them.
+#'
+#' A patient-level simulation has no cycles: its horizons are whole years
+#' (`cycle` and `years` are both the horizon in years), and its results with
+#' a horizon of k years are the discounted totals of its first k years, the
+#' yearly results of [pex_run()].
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param wtp Willingness-to-pay threshold per QALY; defaults to the model
@@ -202,7 +208,6 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
     stop("pex_horizon(): 'results' must come from pex_run().", call. = FALSE)
   }
   model <- results$model
-  .pex_assert_cohort(model, "pex_horizon")
   .pex_assert_not_tree(model, "pex_horizon", "a decision tree has no time")
   strategies <- model$strategies$name
   wtp <- wtp %||% model$settings$wtp
@@ -228,8 +233,9 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
   icer[same_sign] <- inc_cost[same_sign] / inc_qaly[same_sign]
   nmb <- wtp * qaly - cost
   optimal <- col(nmb) == .pex_nmb_best(nmb)
-  out <- data.frame(cycle = rep(seq_len(n), K),
-                    years = rep(seq_len(n) * model$settings$cycle_length, K),
+  # A simulation's results are by year (D168).
+  step <- if (model$type == "des") 1 else model$settings$cycle_length
+  out <- data.frame(cycle = rep(seq_len(n), K), years = rep(seq_len(n) * step, K),
                     strategy = rep(strategies, each = n),
                     cost = as.vector(cost), qaly = as.vector(qaly), ly = as.vector(ly),
                     nmb = as.vector(nmb), inc_cost = as.vector(inc_cost),
@@ -307,16 +313,27 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' for the sensitivity analysis of a budget impact. A scenario whose time
 #' horizon is shorter than the budget is not computed.
 #'
+#' In a patient-level simulation, the cost categories are its cost outcomes,
+#' and the cost per person in a year after starting a strategy is the
+#' simulated patients' mean undiscounted cost in that year of the
+#' simulation, 0 after the last event of every patient, so a budget longer
+#' than the simulation is not refused. Only its base case gives a budget
+#' impact: the PSA and the scenario analysis of a simulation keep no yearly
+#' costs, and the budget impact of a scenario is
+#' `pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))`.
+#'
 #' @param results A `pex_results` object from [pex_run()], a `pex_psa`
 #'   object from [pex_run_psa()] for the budget impact of each of its
 #'   samples, or a `pex_scenarios` object from [pex_run_scenarios()] for the
-#'   budget impact of the base case and of each scenario.
+#'   budget impact of the base case and of each scenario (the last two not
+#'   from a patient-level simulation).
 #' @param budget A data frame with `year`, `strategy`, `current` and `new`:
 #'   the people who start each strategy in each year without and with the new
 #'   technology, as the `budget` argument of [pex_model()]. Defaults to the
 #'   model's budget table. A strategy without a row for a year has no one
 #'   starting it that year.
-#' @param categories The cost categories to include; defaults to all.
+#' @param categories The cost categories to include (the cost outcomes of a
+#'   patient-level simulation); defaults to all.
 #'
 #' @return An object of class `pex_budget_impact`, a list of data frames:
 #'   * `years`: for each year, `cost_current` and `cost_new` (the costs with
@@ -379,7 +396,20 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
          "model to compute the budget impact from.", call. = FALSE)
   }
   model <- results$model
-  .pex_assert_cohort(model, "pex_budget_impact")
+  des <- model$type == "des"
+  # A simulation keeps its yearly costs in its base case only (D168).
+  if (des && (psa || scenarios)) {
+    stop("pex_budget_impact(): the budget impact of ",
+         if (psa) "a PSA" else "a scenario analysis",
+         " is not available for patient-level simulations. ",
+         if (psa) {
+           paste("A simulation's budget impact comes from its base case (pex_run()): its PSA",
+                 "keeps no yearly costs.")
+         } else {
+           paste("A simulation's scenario analysis keeps no yearly costs. For a scenario, use",
+                 "pex_budget_impact(pex_run(pex_apply_scenario(model, scenario))).")
+         }, call. = FALSE)
+  }
   # The PSA of a scenario ran the scenario's model (D92).
   scenario <- if (psa) results$scenario
   if (!is.null(scenario)) model <- pex_apply_scenario(model, scenario)
@@ -404,20 +434,23 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
          if (!is.null(scenario)) paste0(" in scenario ", .pex_q(scenario)),
          ". Lengthen the time horizon to compute it.", call. = FALSE)
   }
-  cats <- model$cost_categories$name
+  # A simulation's cost categories are its cost outcomes.
+  cats <- .pex_cost_names(model)
   if (length(cats) == 0L) {
-    stop("pex_budget_impact(): the model has no cost categories, so all its costs are zero.",
-         call. = FALSE)
+    stop("pex_budget_impact(): ", if (des) "the simulation has no cost outcomes" else
+           "the model has no cost categories", ", so all its costs are zero.", call. = FALSE)
   }
   if (is.null(categories)) categories <- cats
   if (!is.character(categories) || length(categories) == 0L) {
-    stop("pex_budget_impact(): 'categories' must name cost categories of the model.",
+    stop("pex_budget_impact(): 'categories' must name ", if (des)
+           "cost outcomes of the simulation" else "cost categories of the model", ".",
          call. = FALSE)
   }
   unknown <- setdiff(categories, cats)
   if (length(unknown) > 0L) {
-    stop("pex_budget_impact(): ", .pex_q(unknown[1L]), " is not a cost category of the ",
-         "model.", call. = FALSE)
+    stop("pex_budget_impact(): ", .pex_q(unknown[1L]), " is not a ", if (des)
+           "cost outcome of the simulation" else "cost category of the model", ".",
+         call. = FALSE)
   }
   categories <- cats[cats %in% categories]
 
@@ -439,6 +472,14 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
     }
     kept <- results$costs_by_year[, years, strategies, categories, drop = FALSE]
     pp <- colMeans(kept)
+  } else if (des) {
+    # A simulated patient's mean cost in each year of the simulation, and 0
+    # after its last year (D168).
+    cc <- results$cycles_by_category
+    keep <- cc$cycle <= Y & cc$category %in% categories
+    pp <- array(0, c(Y, K, C))
+    pp[cbind(cc$cycle[keep], match(cc$strategy[keep], strategies),
+             match(cc$category[keep], categories))] <- cc$cost[keep]
   } else if (model$type == "decision_tree") {
     # A tree's costs all count in the year people start (D119).
     cc <- results$costs_by_category
@@ -775,14 +816,28 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
 # model, the curve of alive state j is the share in the alive states up to j
 # (as the model used it, after any lowering); otherwise the only curve is
 # the share alive. One data frame per strategy: the time of each cycle
-# boundary, then one column per curve.
+# boundary, then one column per curve. A simulation's one curve is the share
+# of its patients whose simulation has not ended, at time 0 and at each time
+# one ends (D168).
 .pex_survival_curves <- function(results, fn) {
   if (!inherits(results, "pex_results")) {
     stop(fn, "(): 'results' must come from pex_run().", call. = FALSE)
   }
   model <- results$model
-  .pex_assert_cohort(model, fn, "it uses the cohort's trace by cycle")
   .pex_assert_not_tree(model, fn, "a decision tree has no time")
+  if (model$type == "des") {
+    sv <- results$survival
+    if (is.null(sv)) {
+      stop(fn, "(): the results hold no survival of the simulated patients: run the model ",
+           "again with pex_run().", call. = FALSE)
+    }
+    parts <- split(sv[c("time", "alive")], factor(sv$strategy, model$strategies$name))
+    return(lapply(parts, function(d) {
+      names(d) <- c("time", "Alive (overall survival)")
+      rownames(d) <- NULL
+      d
+    }))
+  }
   alive <- !model$states$dead
   J <- sum(alive)
   if (model$type == "psm" && J > 1L) {
@@ -819,7 +874,8 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
 #' strategy and, in a partitioned survival model, the share under each of its
 #' survival curves, as the base case uses them: their medians and their means
 #' over the time horizon, to compare with a trial and to judge whether the
-#' extrapolation is plausible.
+#' extrapolation is plausible. In a patient-level simulation, it summarizes
+#' the share of the simulated patients whose simulation has not ended.
 #'
 #' The curves come from the trace of the results. In a partitioned survival
 #' model, the curve of an alive state is the share in that state or an
@@ -835,13 +891,23 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
 #' years of the results. It is restricted to the time horizon: if a curve is
 #' still well above zero at the end, the mean over a lifetime is longer.
 #'
+#' The curve of a patient-level simulation is a step curve, the `survival`
+#' of [pex_run()]: it falls at each time a patient's simulation ends, and to
+#' 0 when the last one ends. It is overall survival when a simulation ends
+#' at death; a simulation that ends at a time horizon ends the curve there.
+#' The median is the first time when the curve is 50% or less, and the mean
+#' is the area under its steps, the mean time until a patient's simulation
+#' ends, undiscounted. It equals the undiscounted life years of the results
+#' when the first event of every patient is at time 0.
+#'
 #' @param results A `pex_results` object from [pex_run()].
 #'
 #' @return A data frame with one row per curve and strategy, by curve:
 #'   `curve` (the names of the states it covers; the last one is
 #'   `"Alive (overall survival)"`), `strategy`, `median` (years; `NA` if the
 #'   curve stays above 50% over the time horizon), `mean` (years) and
-#'   `at_end` (the share at the end of the time horizon).
+#'   `at_end` (the share at the end of the time horizon; `NA` in a
+#'   patient-level simulation, whose curve ends at 0).
 #' @seealso [pex_plot_survival()] to plot the curves.
 #' @export
 #'
@@ -850,6 +916,19 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
 #' pex_survival_summary(res)
 pex_survival_summary <- function(results) {
   curves <- .pex_survival_curves(results, "pex_survival_summary")
+  if (results$model$type == "des") {
+    # A step curve that ends at 0: its median is the first time it is 50% or
+    # less, its mean the area under its steps.
+    out <- do.call(rbind, lapply(names(curves), function(strategy) {
+      time <- curves[[strategy]]$time
+      S <- curves[[strategy]][[2L]]
+      data.frame(curve = "Alive (overall survival)", strategy = strategy,
+                 median = time[match(TRUE, S <= 0.5)], mean = sum(S[-length(S)] * diff(time)),
+                 at_end = NA_real_, stringsAsFactors = FALSE)
+    }))
+    rownames(out) <- NULL
+    return(out)
+  }
   s <- results$model$settings
   n <- s$n_cycles
   out <- do.call(rbind, lapply(names(curves), function(strategy) {
@@ -884,14 +963,18 @@ pex_survival_summary <- function(results) {
 #' boundaries, as for the median, and compared with each observed point
 #' within the time horizon. The absolute value of the largest difference is
 #' the Kolmogorov-Smirnov distance between the curves at the observed times.
-#' Rows that [pex_validate()] reports as unusable are left out.
+#' Rows that [pex_validate()] reports as unusable are left out. The step
+#' curve of a patient-level simulation (see [pex_survival_summary()]) is
+#' compared with the points up to the time its last simulation ends, with
+#' its value at each observed time.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #'
 #' @return A data frame with one row per curve and strategy with observed
 #'   points, by curve as in [pex_survival_summary()]: `curve`, `strategy`,
-#'   `points` (the observed points within the time horizon, which are
-#'   compared), `last_time` (years: the time of the last observed point),
+#'   `points` (the observed points within the time horizon, or before the
+#'   last simulation ends, which are compared), `last_time` (years: the time
+#'   of the last observed point),
 #'   `largest_difference` (the model's survival minus the observed survival
 #'   where their difference is largest in absolute value; `NA` without points
 #'   to compare) and `at_time` (years: where it is).
@@ -920,11 +1003,13 @@ pex_survival_summary <- function(results) {
 pex_compare_observed <- function(results) {
   curves <- .pex_survival_curves(results, "pex_compare_observed")
   model <- results$model
+  des <- model$type == "des"
   ob <- .pex_observed(model)
   ob <- ob[is.na(ob$problem), , drop = FALSE]
   s <- model$settings
   # A point at the end of the time horizon is compared even if the product
-  # below rounds the horizon down by a bit.
+  # below rounds the horizon down by a bit. A simulation's curve ends when
+  # its last simulation ends.
   horizon <- s$n_cycles * s$cycle_length * (1 + 1e-12)
   groups <- unique(ob[c("q", "strategy")])
   groups <- groups[order(groups$q, match(groups$strategy, model$strategies$name)), ,
@@ -933,9 +1018,16 @@ pex_compare_observed <- function(results) {
     d <- ob[ob$q == groups$q[g] & ob$strategy == groups$strategy[g], , drop = FALSE]
     d <- d[order(d$time), , drop = FALSE]
     cv <- curves[[groups$strategy[g]]]
-    inside <- d$time <= horizon
-    diff <- stats::approx(cv$time, cv[[groups$q[g] + 1L]], xout = d$time[inside],
-                          rule = 2)$y - d$survival[inside]
+    inside <- d$time <= if (des) cv$time[nrow(cv)] else horizon
+    # A simulation's step curve takes at each time the share after the
+    # simulations that end then.
+    curve <- cv[[groups$q[g] + 1L]]
+    modelled <- if (des) {
+      curve[findInterval(d$time[inside], cv$time)]
+    } else {
+      stats::approx(cv$time, curve, xout = d$time[inside], rule = 2)$y
+    }
+    diff <- modelled - d$survival[inside]
     k <- which.max(abs(diff))
     data.frame(curve = names(cv)[groups$q[g] + 1L], strategy = groups$strategy[g],
                points = sum(inside), last_time = d$time[nrow(d)],
