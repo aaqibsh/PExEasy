@@ -45,3 +45,25 @@ test_that("the web version offers its engine, and the computer when it cannot in
     expect_null(sim_res())
   })
 })
+
+test_that("the web version times a short run and offers the computer for a long one", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  old <- options(pexeasy.web = TRUE, pexeasy.web_engine = TRUE)
+  on.exit(options(old))
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 1e6
+  expect_match(as.character(.pex_run_elsewhere_dialog("m", "A reason.")), "A reason.",
+               fixed = TRUE)
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    dialog <- NULL
+    session$sendModal <- function(type, message) if (type == "show") dialog <<- message$html
+    session$setInputs(run_sim = 1)
+    expect_match(dialog, "its 1,000,000 patients would take about", fixed = TRUE)
+    expect_null(sim_res())
+    session$setInputs(run_elsewhere = 1)
+    expect_match(dialog, "would take a long time in your browser", fixed = TRUE)
+    expect_null(pending_run())
+  })
+})

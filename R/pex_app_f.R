@@ -137,14 +137,17 @@ pexeasy_app <- function(model = NULL) {
 # computer (D146), where the site has no simulation engine or it could not be
 # installed (D181): the model file opened in PExEasy, for every result and
 # analysis, or the R script of its base case, both run by PExEasy (D174).
-# `stub` is the name of both files without its extension.
-.pex_run_elsewhere_dialog <- function(stub) {
+# `stub` is the name of both files without its extension; `why`, the first
+# paragraph, if not that the site cannot run simulations (D182).
+.pex_run_elsewhere_dialog <- function(stub, why = NULL) {
   code <- \(...) shiny::tags$pre(paste(c(...), collapse = "\n"))
   shiny::modalDialog(
     title = "Run this simulation on your computer", size = "l", easyClose = TRUE,
-    shiny::p("This copy of the web version cannot run simulations in your browser: it has",
-             "no simulation engine, or could not install it. Run this one in R on your",
-             "computer, in one of two ways."),
+    shiny::p(if (is.null(why)) {
+      paste("This copy of the web version cannot run simulations in your browser: it has",
+            "no simulation engine, or could not install it. Run this one in R on your",
+            "computer, in one of two ways.")
+    } else why),
     shiny::h5("In PExEasy, with every result and analysis"),
     shiny::p("Download the model file, then run these lines in R. The first two install",
              "PExEasy once, a ready-made copy from R-universe, with the packages its app",
@@ -2546,6 +2549,9 @@ pexeasy_app <- function(model = NULL) {
 
 # An analysis of a simulation estimated to take longer asks before it starts.
 .pex_long_run_seconds <- 120
+# On the website, a simulation of more than five times this many patients
+# first runs this many, timed, to estimate its time (D182).
+.pex_web_trial_patients <- 100L
 
 # The methods of the Calibration card; "auto" leaves the choice to
 # pex_calibrate().
@@ -3779,15 +3785,61 @@ pexeasy_app <- function(model = NULL) {
         .pex_web_sim_note(shiny::isolate(engine_info()))
       }
     }
+    # On the website, a base case of more than five times
+    # .pex_web_trial_patients first runs that many, timed, and asks before a
+    # run estimated to take longer than .pex_long_run_seconds, offering R on
+    # the user's computer, which runs it faster (D182). `then` runs it.
+    pending_run <- shiny::reactiveVal(NULL)
+    web_trial <- function(then) {
+      m <- shiny::isolate(model())
+      n <- m$settings$patients
+      if (!web || isTRUE(shiny::isolate(base_run())$ran) ||
+          n <= 5L * .pex_web_trial_patients) {
+        return(then())
+      }
+      trial <- m
+      trial$settings$patients <- .pex_web_trial_patients
+      start <- proc.time()[["elapsed"]]
+      shiny::withProgress(try(.pex_check_and_run(trial), silent = TRUE),
+                          message = "Timing a short run of the simulation")
+      seconds <- (proc.time()[["elapsed"]] - start) * n / .pex_web_trial_patients
+      if (seconds <= .pex_long_run_seconds) return(then())
+      pending_run(then)
+      shiny::showModal(shiny::modalDialog(
+        title = "This simulation may take a while",
+        paste0("A short run of ", .pex_web_trial_patients, " patients says that its ",
+               format(n, big.mark = ",", scientific = FALSE), " patients would take about ",
+               .pex_duration(seconds), " in your browser, which waits until it ends. R on ",
+               "your computer runs it faster. Fewer patients take less time."),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("run_elsewhere", "Run it on your computer"),
+          shiny::actionButton("confirm_run", "Run it here", class = "btn-primary"))))
+    }
+    shiny::observeEvent(input$confirm_run, {
+      shiny::removeModal()
+      run <- pending_run()
+      pending_run(NULL)
+      if (is.function(run)) run()
+    })
+    shiny::observeEvent(input$run_elsewhere, {
+      pending_run(NULL)
+      pending_analysis(NULL)
+      shiny::showModal(.pex_run_elsewhere_dialog(file_stub(), paste(
+        "This simulation would take a long time in your browser, and R on your computer",
+        "runs it faster. Run it there in one of two ways.")))
+    })
     shiny::observeEvent(input$run_sim, {
       if (!is_des() || !can_simulate()) return()
       already <- isTRUE(base_run()$ran)
-      if (!simulate()) {
-        cannot_simulate()
-      } else if (already) {
-        shiny::showNotification(paste("The results are up to date: the model has not changed",
-                                      "since the simulation ran."), type = "message")
-      }
+      web_trial(function() {
+        if (!simulate()) {
+          cannot_simulate()
+        } else if (already) {
+          shiny::showNotification(paste("The results are up to date: the model has not",
+                                        "changed since the simulation ran."), type = "message")
+        }
+      })
     })
     summary_run <- shiny::reactive({
       res <- base_run()$results
@@ -4278,8 +4330,9 @@ pexeasy_app <- function(model = NULL) {
                    "The model has changed since this analysis was run. Run it again to update it.")
       }
     }
-    # An analysis of a simulation first runs the base case, which times a
-    # run, and asks before it starts when its `runs` (runs of the simulation
+    # An analysis of a simulation first runs the base case (on the website
+    # after its timed short run, D182), which times a run, and asks before it
+    # starts when its `runs` (runs of the simulation
     # other than the base case, which is kept) would take longer than
     # .pex_long_run_seconds; `size` is their mean number of patients over the
     # base case's; `about`: `runs` is an estimate. `run` runs the analysis.
@@ -4288,6 +4341,9 @@ pexeasy_app <- function(model = NULL) {
     start_analysis <- function(runs, run, size = 1, cores = 1L, about = FALSE) {
       if (!is_des()) return(run())
       if (!can_simulate()) return()
+      web_trial(\() ask_analysis(runs, run, size, cores, about))
+    }
+    ask_analysis <- function(runs, run, size, cores, about) {
       if (!simulate()) return(cannot_simulate())
       seconds <- runs * size * shiny::isolate(sim_res())$seconds / cores
       if (seconds <= .pex_long_run_seconds) return(run())
@@ -4305,6 +4361,7 @@ pexeasy_app <- function(model = NULL) {
                ". The app waits until it ends. Fewer patients or samples take less time."),
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
+          if (web) shiny::actionButton("run_elsewhere", "Run it on your computer"),
           shiny::actionButton("confirm_analysis", "Run it", class = "btn-primary"))))
     }
     shiny::observeEvent(input$confirm_analysis, {

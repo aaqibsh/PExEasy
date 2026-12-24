@@ -7610,3 +7610,17 @@ later), **Open** (needs your input before going further).
   packages the app already loaded are copied too but not downloaded.
 - **Test:** test-pex_app_engine_f.R (smoke run passed); the workflow's
   first run builds the engine.
+
+### D182. A timed short run on the website — Adopted **[discuss]**
+
+- **What:** plan item 18's third step. On the website, a base case of
+  more than 500 patients first runs 100 of them, timed (counted with the
+  checks and translation, so the estimate errs long); a run estimated over
+  two minutes (`.pex_long_run_seconds`) asks: Cancel, *Run it on your
+  computer* (D146's dialog, with this reason) or *Run it here*. The
+  analyses' own dialog of a long run also offers the computer there.
+- **Why:** webR runs the engine slower than R, so large simulations could
+  hold the browser for long without warning; R on the computer is the
+  better place for them.
+- **[discuss]:** the sizes (500, 100) and a linear estimate.
+- **Test:** test-pex_app_engine_f.R (smoke run passed).

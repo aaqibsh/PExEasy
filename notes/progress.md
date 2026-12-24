@@ -27329,6 +27329,14 @@ No test changed. Next: the timed trial run giving the expected time, the
 local version offered for large runs, the full web check's simulation
 step.
 
+## 11.50 A timed short run on the website (D182)
+
+On the website a base case of more than 500 patients first runs 100,
+timed; a run estimated over two minutes asks whether to run it here or
+gives the files for R (the analyses' long-run dialog offers it too). One
+smoke run: the new test passes. No test changed. Next: the full web
+check's simulation step (item 18's last step), then item 19.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
