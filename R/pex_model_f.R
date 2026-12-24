@@ -13,7 +13,8 @@
            "triangular", "pert", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
-  design = c("binary", "trial_binary", "normal_known")
+  design = c("binary", "trial_binary", "normal_known"),
+  sampling = c("random", "latin")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
@@ -406,6 +407,9 @@ pex_apply_preset <- function(model, preset) {
 #'   `NULL` uses the model's number of patients.
 #' @param psa_scenario Name of the scenario whose probabilistic analysis the
 #'   app runs ([pex_run_psa()]); `NA` runs that of the base case.
+#' @param psa_sampling How the probabilistic analysis draws its samples:
+#'   `"random"` (simple Monte Carlo) or `"latin"` (a Latin hypercube, see
+#'   [pex_sample_parameters()]).
 #'
 #' @return A list of analysis settings, for the `analysis_settings` argument
 #'   of [pex_model()].
@@ -427,7 +431,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
                                   twoway_grid = 31, population_people = NA,
                                   population_years = 10, population_discount = NA,
                                   budget_categories = NULL, replicate_runs = 20,
-                                  replicate_patients = NULL, psa_scenario = NA) {
+                                  replicate_patients = NULL, psa_scenario = NA,
+                                  psa_sampling = "random") {
   number <- function(v, arg, count = FALSE) {
     if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
@@ -487,7 +492,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     budget_categories = if (!is.null(budget_categories)) .pex_utf8(unname(budget_categories)),
     replicate_runs = number(replicate_runs, "replicate_runs", count = TRUE),
     replicate_patients = if (!is.null(replicate_patients)) as.numeric(unname(replicate_patients)),
-    psa_scenario = name(psa_scenario, "psa_scenario")
+    psa_scenario = name(psa_scenario, "psa_scenario"),
+    psa_sampling = if (is.character(psa_sampling) && length(psa_sampling) == 1L &&
+                       psa_sampling %in% .pex_choices$sampling) {
+      psa_sampling
+    } else {
+      stop("pex_analysis_settings(): 'psa_sampling' must be \"random\" or \"latin\".",
+           call. = FALSE)
+    }
   )
 }
 

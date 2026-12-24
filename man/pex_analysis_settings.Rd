@@ -25,7 +25,8 @@ pex_analysis_settings(
   budget_categories = NULL,
   replicate_runs = 20,
   replicate_patients = NULL,
-  psa_scenario = NA
+  psa_scenario = NA,
+  psa_sampling = "random"
 )
 }
 \arguments{
@@ -76,6 +77,10 @@ impact (\code{\link[=pex_budget_impact]{pex_budget_impact()}}); \code{NULL} incl
 
 \item{psa_scenario}{Name of the scenario whose probabilistic analysis the
 app runs (\code{\link[=pex_run_psa]{pex_run_psa()}}); \code{NA} runs that of the base case.}
+
+\item{psa_sampling}{How the probabilistic analysis draws its samples:
+\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin hypercube, see
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
 }
 \value{
 A list of analysis settings, for the \code{analysis_settings} argument

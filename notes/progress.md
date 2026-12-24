@@ -27476,6 +27476,15 @@ step 5's hazard ratios and years of effect), review (curves that cross,
 hazard ratios of 0 or above 1). One new test, run once (passed); one smoke
 run: the builder's curves reproduce `cancer_psm`'s life years by state.
 
+## 11.66 Latin hypercube sampling for the PSA (D196)
+
+`sampling = "latin"` in `pex_sample_parameters()` and the three PSA
+functions (`.pex_psa_uniforms()`), kept in the PSA result and in
+`pex_analysis_settings()` as `psa_sampling`; the app's *Sampling* box,
+the R script, the change log, `pex_report()` and `pex_methods()`; the
+EVPPI's and EVSI's standard errors skip the PSA's draws by
+`.pex_psa_draws()`. One new test, run once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27530,4 +27539,5 @@ and `wizard_competing()` at the top of the file):
 17. (11.64, D194; wording) the methods of the PSA of a scenario
    (test-pex_methods_f.R): "its mode for triangular and PERT distributions",
    where it was "for triangular distributions".
-
+18. 11.66 (D196 adds an analysis setting): test-pex_model_f.R "pex_analysis_settings stores the
+    app's defaults and rejects bad types" expects the names to end with `psa_sampling`.

@@ -78,7 +78,8 @@
   population_discount = "Value of information: discount rate",
   budget_categories = "Budget impact: cost categories",
   replicate_runs = "Repeated runs: number of runs",
-  replicate_patients = "Repeated runs: numbers of patients", psa_scenario = "PSA: scenario")
+  replicate_patients = "Repeated runs: numbers of patients", psa_scenario = "PSA: scenario",
+  psa_sampling = "PSA: sampling")
 
 # Values as text: numbers with `digits` significant digits and never in
 # scientific notation, TRUE and FALSE as "yes" and "no", missing values blank.

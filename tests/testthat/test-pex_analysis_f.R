@@ -800,6 +800,18 @@ test_that("a beta-PERT parameter is drawn from its minimum to its maximum around
   expect_match(pex_validate(bad)$message, "PERT distribution needs min below max", all = FALSE)
 })
 
+test_that("a Latin hypercube puts one sample in each equal part of every distribution", {
+  u <- .pex_psa_uniforms(40, 3, "latin")
+  for (j in 1:3) expect_identical(sort(ceiling(40 * u[, j])), as.numeric(1:40))
+  m <- pex_example("hiv")
+  x <- pex_sample_parameters(m, n_sim = 40, seed = 2, sampling = "latin")
+  expect_false(isTRUE(all.equal(x, pex_sample_parameters(m, n_sim = 40, seed = 2))))
+  psa <- pex_run_psa(m, n_sim = 40, seed = 2, sampling = "latin")
+  expect_identical(psa$sampling, "latin")
+  expect_equal(unname(psa$params), unname(x))
+  expect_error(pex_analysis_settings(psa_sampling = "sobol"), "'psa_sampling'", fixed = TRUE)
+})
+
 test_that("without correlations each parameter maps its own seeded uniforms", {
   m <- pex_test_three_state()
   s <- pex_sample_parameters(m, n_sim = 6, seed = 9)

@@ -27,7 +27,7 @@ test_that("pex_analysis_settings stores the app's defaults and rejects bad types
                     "twoway_x_low", "twoway_x_high", "twoway_y", "twoway_y_low",
                     "twoway_y_high", "twoway_grid", "population_people", "population_years",
                     "population_discount", "budget_categories", "replicate_runs",
-                    "replicate_patients", "psa_scenario"))
+                    "replicate_patients", "psa_scenario", "psa_sampling"))
   expect_identical(a[c("psa_samples", "psa_seed", "wtp_max", "twoway_grid", "population_years")],
                    list(psa_samples = 1000L, psa_seed = 12345L, wtp_max = 1e5,
                         twoway_grid = 31L, population_years = 10L))

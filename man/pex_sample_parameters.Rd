@@ -4,7 +4,12 @@
 \alias{pex_sample_parameters}
 \title{Sample parameter values for probabilistic sensitivity analysis}
 \usage{
-pex_sample_parameters(model, n_sim, seed = NULL)
+pex_sample_parameters(
+  model,
+  n_sim,
+  seed = NULL,
+  sampling = c("random", "latin")
+)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -13,6 +18,9 @@ pex_sample_parameters(model, n_sim, seed = NULL)
 
 \item{seed}{Random seed. If not \code{NULL}, \code{\link[=set.seed]{set.seed()}} is called with it, so
 the same seed always gives the same samples.}
+
+\item{sampling}{How the uniform numbers are drawn: \code{"random"} (independent
+draws, simple Monte Carlo) or \code{"latin"} (a Latin hypercube).}
 }
 \value{
 A numeric matrix with one row per sample and one column per
@@ -61,7 +69,25 @@ distribution of shape \eqn{\alpha_i} (\code{\link[stats:GammaDist]{stats::qgamma
 by the sum of its group's draws. Their means are then their values, each
 has a beta distribution with parameters \eqn{\alpha_i} and
 \eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
+
+With \code{sampling = "latin"}, the uniform numbers form a Latin hypercube
+(McKay, Beckman and Conover, 1979): for each uncertain parameter, the
+interval from 0 to 1 is split into \code{n_sim} equal parts, and each sample
+takes a point drawn uniformly in one of them, the parts in a random order
+of their own for each parameter. Each parameter's samples then cover its
+distribution evenly, which makes the PSA's means and percentiles more
+precise for the same number of samples. The points are drawn first, then
+each parameter's order (\code{order(runif(n_sim))}), so that the draws take
+twice as many random numbers. The Gaussian copula and the Dirichlet
+division come after: the first parameter of a correlated group keeps
+exactly one sample in each part, and the others, and the parameters of a
+Dirichlet group, keep it only approximately.
 }
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))
+# A Latin hypercube: one sample in each tenth of each distribution, such
+# as that of n_AA, a gamma distribution of shape 1251
+x <- pex_sample_parameters(pex_example("hiv"), n_sim = 10, seed = 1,
+                           sampling = "latin")
+sort(ceiling(10 * pgamma(x[, "n_AA"], 1251)))
 }

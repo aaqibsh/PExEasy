@@ -1945,6 +1945,14 @@ li { margin: 0.2em 0; }"
                       list("with seed ", format(psa$seed, scientific = FALSE), " (",
                            code("set.seed()"), " in R)"),
                     ", and ran the model once with each sample.",
+                    if (identical(psa$sampling, "latin")) {
+                      paste0(" The samples formed a Latin hypercube (McKay, Beckman and ",
+                             "Conover, 1979): for each parameter, the interval from 0 to 1 ",
+                             "was split into ", n_sim, " equal parts, each sample took a ",
+                             "uniform random number in one of them, and the parts were in a ",
+                             "random order of their own for each parameter, so that each ",
+                             "distribution was covered evenly.")
+                    },
                     if (named) {
                       list(" Each value ", if (length(sizes) > 0L) {
                         "of a parameter with a named distribution "

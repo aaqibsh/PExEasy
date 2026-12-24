@@ -7962,3 +7962,30 @@ later), **Open** (needs your input before going further).
   in each state; an exponential curve; the refusals of crossing numbers and
   of another starting state.
 
+### D196. Latin hypercube sampling for the PSA — Adopted **[discuss]**
+
+- **What:** `pex_sample_parameters()`, `pex_run_psa()`,
+  `pex_run_psa_scenarios()` and `pex_run_psa_subgroups()` take
+  `sampling = "latin"` (default `"random"`); `pex_analysis_settings()`
+  keeps it as `psa_sampling`, and the app's PSA page has a box *Sampling*
+  in both views. Each uncertain parameter's uniform numbers take one point
+  in each of `n_sim` equal parts of (0, 1), the parts in a random order of
+  its own: `(order(runif(n)) - 1 + runif(n)) / n`, the points drawn first.
+  The PSA result keeps `sampling`; the EVPPI's and EVSI's standard errors
+  start past twice as many random numbers after a Latin hypercube
+  (`.pex_psa_draws()`).
+- **Why:** D17 drew by inverse transform on seeded uniforms so that Latin
+  hypercube or Sobol points could come later (plan 5.4); a Latin hypercube
+  makes means and percentiles more precise for the same number of samples,
+  at no cost.
+- **[discuss]:** (1) the Gaussian copula and the Dirichlet division come
+  after, so the first parameter of a correlated group keeps exact strata and
+  the others only approximately (Iman and Conover's method would keep them
+  all, at more cost); (2) the default stays simple random sampling, which
+  the methods' formulas and HTA guidance assume; (3) the box is in both
+  views; (4) Sobol points are still not offered (they need a table of
+  direction numbers, or a package).
+- **Test:** each column of a Latin hypercube has one point in each part;
+  the PSA keeps `sampling` and draws the samples of
+  `pex_sample_parameters()`; a refused `psa_sampling`.
+

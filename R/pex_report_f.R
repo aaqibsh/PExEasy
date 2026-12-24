@@ -1618,7 +1618,9 @@ img, svg { max-width: 100%; height: auto; }
                   if (!is.null(psa$scenario)) " of a scenario", "</h2>"),
            if (!is.null(psa$scenario)) .pex_report_psa_scenario(psa),
            paste0("<p>", format(psa$n_sim, big.mark = ","), " samples of the parameters ",
-                  "with a distribution, drawn ", seed, ". Intervals are the 2.5th and ",
+                  "with a distribution, drawn ", seed,
+                  if (identical(psa$sampling, "latin")) " as a Latin hypercube",
+                  ". Intervals are the 2.5th and ",
                   "97.5th percentiles of the samples.</p>"),
            .pex_report_psa_sets(psa),
            .pex_html_table(data.frame(

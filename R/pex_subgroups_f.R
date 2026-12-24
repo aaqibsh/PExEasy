@@ -225,9 +225,11 @@ pex_run_subgroups <- function(model) {
 #' all
 #' pex_plot_ceac(pex_ceac(all, wtp = seq(0, 10000, 500)))
 pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
-                                  progress = NULL, cores = 1L) {
+                                  progress = NULL, cores = 1L,
+                                  sampling = c("random", "latin")) {
   fn <- "pex_run_psa_subgroups"
   model <- .pex_read_model(model, fn)
+  sampling <- .pex_match_arg(sampling, "sampling", fn)
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, fn, simulation = model$type == "des")
@@ -256,7 +258,7 @@ pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_siz
     tick <- if (is.function(progress)) {
       function(done, n) progress((i - 1L) * n + done, length(runs) * n)
     }
-    psa <- .pex_psa_samples(bare, runs[[i]], n_sim, seed, chunk_size, tick, cores)
+    psa <- .pex_psa_samples(bare, runs[[i]], n_sim, seed, chunk_size, tick, cores, sampling)
     psa$scenario <- NULL
     psa
   })

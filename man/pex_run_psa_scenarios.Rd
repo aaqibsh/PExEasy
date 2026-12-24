@@ -12,7 +12,8 @@ pex_run_psa_scenarios(
   seed = 12345L,
   chunk_size = 5000L,
   progress = NULL,
-  cores = 1L
+  cores = 1L,
+  sampling = c("random", "latin")
 )
 
 \method{summary}{pex_psa_scenarios}(object, comparator = NULL, wtp = NULL, ...)
@@ -40,6 +41,10 @@ the installed PExEasy, so more than one core needs PExEasy loaded with
 \code{library(PExEasy)} (not \code{devtools::load_all()}). A cohort model's
 samples are evaluated together as vectors, so it does not use them. Not
 available in the web version.}
+
+\item{sampling}{\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin
+hypercube, which covers each distribution evenly; see
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
 
 \item{object}{A \code{pex_psa_scenarios} object.}
 

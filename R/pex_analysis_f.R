@@ -1376,10 +1376,25 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' has a beta distribution with parameters \eqn{\alpha_i} and
 #' \eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
 #'
+#' With `sampling = "latin"`, the uniform numbers form a Latin hypercube
+#' (McKay, Beckman and Conover, 1979): for each uncertain parameter, the
+#' interval from 0 to 1 is split into `n_sim` equal parts, and each sample
+#' takes a point drawn uniformly in one of them, the parts in a random order
+#' of their own for each parameter. Each parameter's samples then cover its
+#' distribution evenly, which makes the PSA's means and percentiles more
+#' precise for the same number of samples. The points are drawn first, then
+#' each parameter's order (`order(runif(n_sim))`), so that the draws take
+#' twice as many random numbers. The Gaussian copula and the Dirichlet
+#' division come after: the first parameter of a correlated group keeps
+#' exactly one sample in each part, and the others, and the parameters of a
+#' Dirichlet group, keep it only approximately.
+#'
 #' @param model A `pex_model`.
 #' @param n_sim Number of samples.
 #' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
 #'   the same seed always gives the same samples.
+#' @param sampling How the uniform numbers are drawn: `"random"` (independent
+#'   draws, simple Monte Carlo) or `"latin"` (a Latin hypercube).
 #'
 #' @return A numeric matrix with one row per sample and one column per
 #'   parameter.
@@ -1387,9 +1402,15 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #'
 #' @examples
 #' head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))
-pex_sample_parameters <- function(model, n_sim, seed = NULL) {
+#' # A Latin hypercube: one sample in each tenth of each distribution, such
+#' # as that of n_AA, a gamma distribution of shape 1251
+#' x <- pex_sample_parameters(pex_example("hiv"), n_sim = 10, seed = 1,
+#'                            sampling = "latin")
+#' sort(ceiling(10 * pgamma(x[, "n_AA"], 1251)))
+pex_sample_parameters <- function(model, n_sim, seed = NULL, sampling = c("random", "latin")) {
   model <- .pex_read_model(model, "pex_sample_parameters")
   n_sim <- .pex_check_n(n_sim, "n_sim", max = 1e6)
+  sampling <- .pex_match_arg(sampling, "sampling", "pex_sample_parameters")
   log <- .pex_new_log()
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
@@ -1402,7 +1423,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   alpha <- stats::setNames(unlist(lapply(groups, `[[`, "alpha")),
                            unlist(lapply(groups, `[[`, "parameter")))
   if (!is.null(seed)) set.seed(seed)
-  u <- matrix(stats::runif(n_sim * length(unc)), n_sim, length(unc))
+  u <- .pex_psa_uniforms(n_sim, length(unc), sampling)
   r <- .pex_correlation_matrix(model)
   if (!is.null(r)) {
     # Gaussian copula. pnorm() rounds to exactly 1 above about 8.3 standard
@@ -1433,6 +1454,32 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
     out[, colnames(set$values)] <- set$values[.pex_samples_rows(set$n, n_sim), , drop = FALSE]
   }
   out
+}
+
+# The PSA's uniform numbers, a matrix with a row per sample and a column per
+# uncertain parameter: independent draws, or a Latin hypercube (D196), whose
+# columns each take a point in every one of n equal parts of (0, 1), the parts
+# in a random order. A Latin hypercube draws the points, then each column's
+# order, so that it always takes 2 n k random numbers (.pex_psa_draws()).
+.pex_psa_uniforms <- function(n, k, sampling = "random") {
+  u <- matrix(stats::runif(n * k), n, k)
+  if (sampling == "latin" && k > 0L) {
+    parts <- matrix(vapply(seq_len(k), \(j) order(stats::runif(n)), integer(n)), n, k)
+    # runif() never gives 0 or 1; the bound keeps a sum rounded up to 1 out.
+    u <- pmin((parts - 1 + u) / n, 1 - .Machine$double.eps / 2)
+  }
+  u
+}
+
+# The random numbers that a PSA took (D196): its uniform numbers, twice as
+# many for a Latin hypercube, and the draws of its sets of samples. A PSA's
+# `params` hold every parameter, fixed ones too, so that this counts at least
+# as many as it drew, and the draws that start past them are independent of
+# its samples.
+.pex_psa_draws <- function(psa, model) {
+  n <- nrow(psa$params)
+  (if (identical(psa$sampling, "latin")) 2 else 1) * n * ncol(psa$params) +
+    .pex_samples_draws(model, n)
 }
 
 # The number of samples of each set of a model (D127) from which parameters
@@ -1516,6 +1563,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   samples, whatever the value. With the same seed, the other
 #'   parameters take the same values in every sample as in the base case's
 #'   PSA, so the two analyses differ by the scenario, not by the samples.
+#' @param sampling `"random"` (simple Monte Carlo) or `"latin"` (a Latin
+#'   hypercube, which covers each distribution evenly; see
+#'   [pex_sample_parameters()]).
 #'
 #' @param x A `pex_psa` object from `pex_run_psa()` or [pex_psa()].
 #' @param row.names,optional Not used; for compatibility with the generic.
@@ -1529,8 +1579,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   drawn from samples, which the PSA does not use), then, for the base case
 #'   too, the sets of samples smaller than the PSA, whose samples are drawn
 #'   with replacement (section `"Samples"`): a data frame with `section`,
-#'   `item` and `message`; `n_sim`, `seed`, the sampled parameters `params`
-#'   (samples x parameters), matrices (samples x strategies) `cost`, `qaly`,
+#'   `item` and `message`; `n_sim`, `seed`, `sampling`, the sampled
+#'   parameters `params` (samples x parameters), matrices (samples x
+#'   strategies) `cost`, `qaly`,
 #'   `ly` and their undiscounted versions, and `costs_by_year`: for a cohort
 #'   model whose budget impact can be computed, each sample's undiscounted
 #'   cost per person of each strategy, by cost category, in each year after
@@ -1556,16 +1607,18 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'                      scenario = "Time horizon 10 years")
 #' summary(short)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
-                        progress = NULL, cores = 1L, scenario = NULL) {
+                        progress = NULL, cores = 1L, scenario = NULL,
+                        sampling = c("random", "latin")) {
   model <- .pex_read_model(model, "pex_run_psa")
   .pex_check_n(n_sim, "n_sim", max = 1e6)
+  sampling <- .pex_match_arg(sampling, "sampling", "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
   rows <- if (!is.null(scenario)) .pex_scenario_rows(model, scenario, "pex_run_psa")
   base <- .pex_check_and_run(model)
   .pex_stop_on_errors(base$checks)
   .pex_psa_samples(model, .pex_psa_model(model, base$checks, scenario, rows), n_sim, seed,
-                   chunk_size, progress, cores)
+                   chunk_size, progress, cores, sampling)
 }
 
 # The model a PSA runs and its warnings (D92): the model given for the base
@@ -1613,11 +1666,12 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 
 # The samples of a PSA and the results of `run`'s model (from
 # .pex_psa_model()) in each: a pex_psa object of `model`, the model given.
-.pex_psa_samples <- function(model, run, n_sim, seed, chunk_size, progress, cores) {
+.pex_psa_samples <- function(model, run, n_sim, seed, chunk_size, progress, cores,
+                             sampling = "random") {
   run_model <- run$model
   scenario <- run$scenario
   checks <- run$checks
-  pm <- pex_sample_parameters(run_model, n_sim, seed)
+  pm <- pex_sample_parameters(run_model, n_sim, seed, sampling)
   n_sim <- nrow(pm)
   sizes <- .pex_samples_sizes(run_model)
   few <- sizes[sizes < n_sim]
@@ -1663,7 +1717,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   }
   stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
   structure(list(model = model, scenario = scenario, checks = checks, n_sim = n_sim,
-                 seed = seed, strategies = model$strategies$name, params = pm,
+                 seed = seed, sampling = sampling, strategies = model$strategies$name,
+                 params = pm,
                  cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
                  cost_undisc = stack("cost_undisc"),
                  qaly_undisc = stack("qaly_undisc"),
@@ -1823,9 +1878,11 @@ print.pex_psa_summary <- function(x, ...) {
 #' all
 #' pex_plot_ceac(pex_ceac(all, wtp = seq(0, 20000, 500)))
 pex_run_psa_scenarios <- function(model, scenarios = NULL, n_sim = 1000L, seed = 12345L,
-                                  chunk_size = 5000L, progress = NULL, cores = 1L) {
+                                  chunk_size = 5000L, progress = NULL, cores = 1L,
+                                  sampling = c("random", "latin")) {
   fn <- "pex_run_psa_scenarios"
   model <- .pex_read_model(model, fn)
+  sampling <- .pex_match_arg(sampling, "sampling", fn)
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, fn, simulation = model$type == "des")
@@ -1859,7 +1916,7 @@ pex_run_psa_scenarios <- function(model, scenarios = NULL, n_sim = 1000L, seed =
     tick <- if (is.function(progress)) {
       function(done, n) progress((i - 1L) * n + done, length(runs) * n)
     }
-    .pex_psa_samples(model, runs[[i]], n_sim, seed, chunk_size, tick, cores)
+    .pex_psa_samples(model, runs[[i]], n_sim, seed, chunk_size, tick, cores, sampling)
   })
   names(out) <- c(.pex_base_label, scenarios)
   structure(list(model = model, runs = out), class = "pex_psa_scenarios")
@@ -2561,8 +2618,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   if (se && !is.null(seed)) {
     restore <- .pex_keep_random()
     on.exit(restore(), add = TRUE)
-    start <- .pex_seed_past(seed, nrow(psa$params) * ncol(psa$params) +
-                              .pex_samples_draws(model, nrow(psa$params)))
+    start <- .pex_seed_past(seed, .pex_psa_draws(psa, model))
   }
   values <- vapply(seq_along(groups), function(i) {
     xs <- psa$params[, .pex_evppi_varying(psa$params, groups[[i]]), drop = FALSE]
@@ -2822,7 +2878,7 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
     # The PSA drew one uniform per sample and uncertain parameter, and the
     # draws of its sets of samples; skipping as many leaves the study's
     # uniforms independent of the parameters' values.
-    .pex_seed_past(seed, n_sim * ncol(psa$params) + .pex_samples_draws(model, n_sim))
+    .pex_seed_past(seed, .pex_psa_draws(psa, model))
   }
   u <- matrix(stats::runif(n_sim * m), n_sim, m)
   # The draws of the standard errors start here again for each size, past the

@@ -13,7 +13,8 @@ pex_run_psa(
   chunk_size = 5000L,
   progress = NULL,
   cores = 1L,
-  scenario = NULL
+  scenario = NULL,
+  sampling = c("random", "latin")
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -54,6 +55,10 @@ samples, whatever the value. With the same seed, the other
 parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}
 
+\item{sampling}{\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin
+hypercube, which covers each distribution evenly; see
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
+
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{row.names, optional}{Not used; for compatibility with the generic.}
@@ -76,8 +81,9 @@ whole cycles; and its changes of uniform parameters and of parameters
 drawn from samples, which the PSA does not use), then, for the base case
 too, the sets of samples smaller than the PSA, whose samples are drawn
 with replacement (section \code{"Samples"}): a data frame with \code{section},
-\code{item} and \code{message}; \code{n_sim}, \code{seed}, the sampled parameters \code{params}
-(samples x parameters), matrices (samples x strategies) \code{cost}, \code{qaly},
+\code{item} and \code{message}; \code{n_sim}, \code{seed}, \code{sampling}, the sampled
+parameters \code{params} (samples x parameters), matrices (samples x
+strategies) \code{cost}, \code{qaly},
 \code{ly} and their undiscounted versions, and \code{costs_by_year}: for a cohort
 model whose budget impact can be computed, each sample's undiscounted
 cost per person of each strategy, by cost category, in each year after

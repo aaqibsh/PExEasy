@@ -2270,6 +2270,9 @@ pexeasy_app <- function(model = NULL) {
                                      updateOn = "blur"),
                  shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
                                      width = "10rem", updateOn = "blur"),
+                 shiny::selectInput("psa_sampling", "Sampling",
+                                    c("Random (Monte Carlo)" = "random",
+                                      "Latin hypercube" = "latin"), width = "13rem"),
                  if (!web) des_only(.pex_cores_input("psa_cores")),
                  shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
                                      min = 0, step = 10000, width = "16rem",
@@ -3020,6 +3023,8 @@ pexeasy_app <- function(model = NULL) {
       if (!isTRUE(grid %in% c("11", "21", "31", "51"))) grid <- "31"
       expect_echo("tw_n", grid)
       shiny::updateSelectInput(session, "tw_n", selected = grid)
+      expect_echo("psa_sampling", a$psa_sampling)
+      shiny::updateSelectInput(session, "psa_sampling", selected = a$psa_sampling)
       p <- a$replicate_patients
       patients <- if (is.null(p)) "" else paste(.pex_num_text(p), collapse = " ")
       expect_echo("rep_patients", patients)
@@ -3536,6 +3541,10 @@ pexeasy_app <- function(model = NULL) {
                        if (length(v) == 1L && nzchar(v)) v else NA_character_)
       }, ignoreInit = TRUE)
     })
+    shiny::observeEvent(input$psa_sampling, {
+      if (is_echo("psa_sampling")) return()
+      store_analysis("psa_sampling", input$psa_sampling)
+    }, ignoreInit = TRUE)
     shiny::observeEvent(input$tw_n, {
       if (is_echo("tw_n")) return()
       n <- suppressWarnings(as.numeric(input$tw_n))
@@ -4913,7 +4922,8 @@ pexeasy_app <- function(model = NULL) {
         FALSE
       })
       if (isFALSE(seed)) return(NULL)
-      list(n = round(n), cores = cores, seed = seed)
+      sampling <- if (identical(input$psa_sampling, "latin")) "latin" else "random"
+      list(n = round(n), cores = cores, seed = seed, sampling = sampling)
     }
     shiny::observeEvent(input$run_psa, {
       m <- model()
@@ -4928,7 +4938,7 @@ pexeasy_app <- function(model = NULL) {
             pex_run_psa(m, n_sim = s$n, seed = s$seed,
                         chunk_size = max(100L, ceiling(s$n / 20)),
                         progress = function(done, total) shiny::setProgress(done / total),
-                        cores = s$cores, scenario = scenario)
+                        cores = s$cores, scenario = scenario, sampling = s$sampling)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_res(list(res = out, version = results_version()))
@@ -4948,7 +4958,7 @@ pexeasy_app <- function(model = NULL) {
                                   progress = function(done, total) {
                                     shiny::setProgress(done / total)
                                   },
-                                  cores = s$cores)
+                                  cores = s$cores, sampling = s$sampling)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_all_res(list(res = out, version = results_version()))
@@ -4967,7 +4977,7 @@ pexeasy_app <- function(model = NULL) {
                                   progress = function(done, total) {
                                     shiny::setProgress(done / total)
                                   },
-                                  cores = s$cores)
+                                  cores = s$cores, sampling = s$sampling)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_sub_res(list(res = out, version = results_version()))
