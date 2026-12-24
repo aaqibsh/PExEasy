@@ -1157,8 +1157,7 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
              range(d$evsi, d$cost, d$enbs, 0, lower, upper, cost_upper,
                    if (!is.null(curve)) smoothed, finite = TRUE),
              paste("ENBS at", money, "per QALY"),
-             if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
-               "People in the study",
+             if (.pex_study_groups(enbs) > 1) "People per group" else "People in the study",
              paste0("Value and cost for the population", cur), xlog = TRUE)
   if (!is.null(cost_sd)) .pex_se_band(d$n, cost_lower, cost_upper, cols[2L])
   if (!is.null(spread)) .pex_se_band(d$n, lower, upper, cols[3L])
@@ -1188,7 +1187,7 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
     .pex_legend(legend = keys, col = cols, lty = c(1, 2, 0, 1), lwd = c(2, 1.5, 2, 2),
                 pch = c(NA, NA, 19, NA), ncol = lg$ncol)
   }
-  people <- if (identical(attr(enbs, "design"), "trial_binary")) "per group" else "in the study"
+  people <- if (.pex_study_groups(enbs) > 1) "per group" else "in the study"
   .pex_readout_panel(c(list(list(name = keys[1L], x = d$n, y = d$evsi),
                             list(name = keys[2L], x = d$n, y = d$cost),
                             list(name = keys[3L], x = d$n, y = d$enbs)),

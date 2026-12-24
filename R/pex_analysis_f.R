@@ -3443,7 +3443,20 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' ENBS above 0 under a normal distribution with that standard deviation, as
 #' voi's `enbs()` works them out.
 #'
-#' @param evsi A result of [pex_evsi()].
+#' An EVSI estimated elsewhere, such as by voi's `evsi()` with its moment
+#' matching or importance sampling, which [pex_evsi()] does not offer, is
+#' given as a data frame of the sizes `n` and the EVSI per person `evsi`,
+#' with standard errors `se` if known, together with `wtp`, the threshold
+#' it was estimated at, and `groups`, the number of groups of `n` people in
+#' the study (voi's `n` is the size of each group). voi's result at several
+#' thresholds has their column `k`, whose rows at `wtp` are taken. Such an
+#' ENBS has the design `"given"`, without the EVSI's EVPI and EVPPI, so
+#' [pex_report()] and [pex_methods()], which check an ENBS against their
+#' PSA, do not take it.
+#'
+#' @param evsi A result of [pex_evsi()], or an EVSI estimated elsewhere: a
+#'   data frame of the sizes `n`, the EVSI per person `evsi` and, if known,
+#'   its standard errors `se` (see Details).
 #' @param setup_cost The cost of setting up the study, whatever its size: a
 #'   number of 0 or more.
 #' @param cost_per_person The cost of each person in the study (in both
@@ -3459,6 +3472,10 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' @param smooth `TRUE` to smooth the ENBS over the sizes and read the best
 #'   size off the smoothed curve (four sizes or more); `FALSE`, the default,
 #'   takes the best of the sizes estimated.
+#' @param wtp,groups Only for an EVSI estimated elsewhere: the threshold it
+#'   was estimated at (by default the single value of its column `k`, if it
+#'   has one), and the number of groups of `n` people in the study, 1 by
+#'   default (2 for a trial of two groups of `n` each).
 #'
 #' @return A data frame of class `pex_enbs` with one row per size, in the
 #'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
@@ -3478,7 +3495,8 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   which `stats::splinefun(knots, values, method = "natural")` joins),
 #'   `population`, `setup_cost`, `cost_per_person`, the intervals
 #'   given (`setup_cost_range`, `cost_per_person_range`), and the EVSI's
-#'   `wtp`, `evpi` and `evppi` (both for the population), `design`,
+#'   `wtp`, `evpi` and `evppi` (both for the population; `NA` for an EVSI
+#'   estimated elsewhere, whose design is `"given"`, with `groups`), `design`,
 #'   `parameters`, `sd` and `seed`.
 #' @references Ades AE, Lu G, Claxton K. Expected value of sample information
 #'   calculations in medical decision modeling. Med Decis Making.
@@ -3505,11 +3523,26 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' # Smoothed over the sizes: the best size between those estimated
 #' pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
 #'          population = pex_population(40000, years = 10), smooth = TRUE)
+#' # An EVSI estimated elsewhere, as voi's evsi() gives it (made-up values,
+#' # per person), of trials of two groups of n people each
+#' given <- data.frame(n = c(50, 100, 200, 400), evsi = c(0.8, 1.2, 1.5, 1.6))
+#' pex_enbs(given, setup_cost = 100000, cost_per_person = 500,
+#'          population = pex_population(40000, years = 10), wtp = 20000,
+#'          groups = 2)
 pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
                      setup_cost_range = NULL, cost_per_person_range = NULL,
-                     smooth = FALSE) {
-  if (!.pex_is_evsi(evsi)) {
-    stop("pex_enbs(): 'evsi' must be the result of pex_evsi().", call. = FALSE)
+                     smooth = FALSE, wtp = NULL, groups = NULL) {
+  if (.pex_is_evsi(evsi)) {
+    if (!is.null(wtp) || !is.null(groups)) {
+      stop("pex_enbs(): 'wtp' and 'groups' are for an EVSI estimated elsewhere, given as a ",
+           "data frame; a result of pex_evsi() has its own.", call. = FALSE)
+    }
+  } else if (is.data.frame(evsi) && is.null(attr(evsi, "design"))) {
+    evsi <- .pex_given_evsi(evsi, wtp, groups)
+  } else {
+    stop("pex_enbs(): 'evsi' must be the result of pex_evsi(), or an EVSI estimated ",
+         "elsewhere: a data frame of the sizes 'n' and the EVSI per person 'evsi'.",
+         call. = FALSE)
   }
   cost_ok <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0
   if (!cost_ok(setup_cost)) {
@@ -3551,7 +3584,7 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   }
   scale <- population / own
   design <- attr(evsi, "design")
-  people <- if (design == "trial_binary") 2 * evsi$n else evsi$n
+  people <- .pex_study_groups(evsi) * evsi$n
   value <- evsi$evsi * scale
   cost <- setup_cost + cost_per_person * people
   out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
@@ -3586,8 +3619,68 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
             },
             wtp = attr(evsi, "wtp"), evpi = attr(evsi, "evpi") * scale,
             evppi = attr(evsi, "evppi") * scale, design = design,
-            parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"),
-            seed = attr(evsi, "seed"))
+            groups = attr(evsi, "groups"), parameters = attr(evsi, "parameters"),
+            sd = attr(evsi, "sd"), seed = attr(evsi, "seed"))
+}
+
+# An EVSI estimated elsewhere (D221), such as by voi's evsi(): a data frame
+# of the sizes `n` and the EVSI per person `evsi`, with standard errors `se`
+# if known and, as voi gives several thresholds, `k`, whose rows at `wtp` are
+# kept. Returned in the form of pex_evsi()'s result for a population of 1,
+# with the design "given", `groups` groups of n people and no EVPI or EVPPI.
+.pex_given_evsi <- function(evsi, wtp, groups) {
+  fail <- \(...) stop("pex_enbs(): ", ..., call. = FALSE)
+  one <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  if (!all(c("n", "evsi") %in% names(evsi))) {
+    fail("'evsi' must be the result of pex_evsi(), or an EVSI estimated elsewhere: a data ",
+         "frame of the sizes 'n' and the EVSI per person 'evsi'.")
+  }
+  if (!is.null(wtp) && !(one(wtp) && wtp >= 0)) fail("'wtp' must be a number of at least 0.")
+  k <- evsi[["k"]]
+  if (!is.null(k)) {
+    if (!is.numeric(k) || anyNA(k)) fail("the thresholds 'k' of 'evsi' must be numbers.")
+    thresholds <- unique(k)
+    if (is.null(wtp)) {
+      if (length(thresholds) > 1L) {
+        fail("'evsi' holds the EVSI at ", length(thresholds), " thresholds (its column 'k'); ",
+             "choose one with 'wtp'.")
+      }
+      wtp <- thresholds
+    }
+    keep <- abs(k - wtp) <= 1e-9 * max(1, abs(wtp))
+    if (!any(keep)) fail("'evsi' has no rows at the threshold ", wtp, " in its column 'k'.")
+    evsi <- evsi[keep, , drop = FALSE]
+  }
+  if (is.null(wtp)) fail("give 'wtp', the threshold at which 'evsi' was estimated.")
+  groups <- groups %||% 1
+  if (!(one(groups) && groups >= 1 && groups == round(groups))) {
+    fail("'groups' must be a whole number of at least 1: the number of groups of n people in ",
+         "the study.")
+  }
+  n <- evsi$n
+  if (nrow(evsi) == 0L || !is.numeric(n) || !all(is.finite(n) & n >= 1)) {
+    fail("the sizes 'n' of 'evsi' must be numbers of at least 1.")
+  }
+  if (anyDuplicated(n)) {
+    fail("'evsi' has more than one row for the size ", n[duplicated(n)][1L], ".")
+  }
+  if (!is.numeric(evsi$evsi) || !all(is.finite(evsi$evsi))) {
+    fail("the EVSI of each size (column 'evsi') must be a number.")
+  }
+  if (!.pex_se_ok(evsi[["se"]])) {
+    fail("the standard errors 'se' of 'evsi' must be numbers of 0 or more, or NA.")
+  }
+  out <- data.frame(n = as.numeric(n), evsi = as.numeric(evsi$evsi))
+  if (!is.null(evsi[["se"]])) out$se <- as.numeric(evsi$se)
+  structure(out, wtp = as.numeric(wtp), evpi = NA_real_, evppi = NA_real_, population = 1,
+            design = "given", groups = groups)
+}
+
+# The number of groups of n people in the study of an EVSI or an ENBS: two
+# in a trial, as many as given for an EVSI estimated elsewhere (D221), else
+# one.
+.pex_study_groups <- function(x) {
+  switch(attr(x, "design"), trial_binary = 2, given = attr(x, "groups"), 1)
 }
 
 # The size with the highest ENBS (the smallest of tied sizes), that ENBS, and
@@ -3674,12 +3767,20 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   if (!inherits(x, "pex_enbs") || !is.data.frame(x) || nrow(x) == 0L ||
       !all(columns %in% names(x)) ||
       !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
-      !all(x$n >= 1) || !isTRUE(design %in% c("binary", "trial_binary", "normal_known")) ||
+      !all(x$n >= 1) ||
+      !isTRUE(design %in% c("binary", "trial_binary", "normal_known", "given")) ||
       !.pex_se_ok(x[["se"]])) {
     return(FALSE)
   }
   k <- if (design == "trial_binary") 2L else 1L
-  if (!(is.character(parameters) && length(parameters) == k &&
+  groups <- attr(x, "groups")
+  # An EVSI estimated elsewhere (D221) names no parameters but its groups.
+  study_ok <- if (design == "given") {
+    is.null(parameters) && one(groups) && groups >= 1 && groups == round(groups)
+  } else {
+    is.character(parameters) && length(parameters) == k
+  }
+  if (!(study_ok &&
         one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
         one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
         one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
@@ -3723,8 +3824,7 @@ print.pex_enbs <- function(x, ...) {
       .pex_report_num(attr(x, "population")), "; the study costs ",
       .pex_enbs_cost(x, "setup_cost", .pex_report_num), " to set up and ",
       .pex_enbs_cost(x, "cost_per_person", .pex_report_num), " per person",
-      if (identical(attr(x, "design"), "trial_binary")) " (two groups of each size)", "\n\n",
-      sep = "")
+      .pex_study_groups_text(x), "\n\n", sep = "")
   print(.pex_enbs_table(x), row.names = FALSE, right = TRUE)
   cat("\n", paste(.pex_enbs_best_text(x, \(v) .pex_fmt(v, 0)), collapse = "\n"), "\n", sep = "")
   invisible(x)

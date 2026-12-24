@@ -300,6 +300,12 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   if (is.null(enbs)) return(NULL)
   # Also the EVSI's attributes that the text and the check use.
   whole <- \(x) .pex_is_enbs(x) && .pex_is_evsi(x)
+  elsewhere <- \(x) .pex_is_enbs(x) && identical(attr(x, "design"), "given")
+  if (elsewhere(enbs) ||
+      (is.list(enbs) && !is.data.frame(enbs) && any(vapply(enbs, elsewhere, logical(1))))) {
+    stop(fn, "(): 'enbs' comes from an EVSI estimated outside PExEasy, which cannot be checked ",
+         "against the PSA; print it or draw it with pex_plot_enbs().", call. = FALSE)
+  }
   if (whole(enbs)) enbs <- list(enbs)
   if (!is.list(enbs) || is.data.frame(enbs) || !all(vapply(enbs, whole, logical(1)))) {
     stop(fn, "(): 'enbs' must be the result of pex_enbs() or a list of them.", call. = FALSE)
@@ -2085,7 +2091,16 @@ img, svg { max-width: 100%; height: auto; }
                                "size, of probability ", p[1L], " in the first group and ", p[2L],
                                " in the second"),
          normal_known = paste0("the mean of measurements of ", p, ", each with a standard ",
-                               "deviation of ", .pex_num_label(attr(evsi, "sd"), 6)))
+                               "deviation of ", .pex_num_label(attr(evsi, "sd"), 6)),
+         given = "one whose EVSI was estimated outside PExEasy")
+}
+
+# " (two groups of each size)", or as many as the study of an ENBS has; ""
+# for a study of one group.
+.pex_study_groups_text <- function(x) {
+  groups <- .pex_study_groups(x)
+  if (groups == 1) return("")
+  paste0(" (", if (groups == 2) "two" else groups, " groups of each size)")
 }
 
 # Notes under the EVSI of a study (from pex_evsi()): estimates that true values
@@ -2197,7 +2212,8 @@ img, svg { max-width: 100%; height: auto; }
 .pex_enbs_costs_text <- function(enbs, money) {
   paste0("It costs ", .pex_enbs_cost(enbs, "setup_cost", money), " to set up and ",
          .pex_enbs_cost(enbs, "cost_per_person", money), " per person",
-         if (identical(attr(enbs, "design"), "trial_binary")) ", in both groups", ".")
+         switch(as.character(min(.pex_study_groups(enbs), 3)), "1" = ".",
+                "2" = ", in both groups.", ", in every group."))
 }
 
 # The best size of a result of pex_enbs(), worked out from its rows or from
@@ -2206,7 +2222,7 @@ img, svg { max-width: 100%; height: auto; }
 # (D109), the probability that a study of the best size is worth its cost,
 # unless it is missing or the best size is not one estimated.
 .pex_enbs_best_text <- function(enbs, money) {
-  people <- if (identical(attr(enbs, "design"), "trial_binary")) "people per group" else "people"
+  people <- if (.pex_study_groups(enbs) > 1) "people per group" else "people"
   curve <- attr(enbs, "smooth")
   smoothed <- !is.null(curve)
   best <- if (smoothed) .pex_enbs_smooth_best(curve, enbs$n) else .pex_enbs_best(enbs$n, enbs$enbs)
@@ -2242,8 +2258,8 @@ img, svg { max-width: 100%; height: auto; }
 .pex_enbs_table <- function(enbs) {
   out <- data.frame(.pex_report_num(enbs$n), .pex_fmt(enbs$evsi, 0), .pex_fmt(enbs$cost, 0),
                     .pex_fmt(enbs$enbs, 0))
-  names(out) <- c(if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
-                    "People", "Population EVSI", "Study cost", "ENBS")
+  names(out) <- c(if (.pex_study_groups(enbs) > 1) "People per group" else "People",
+                  "Population EVSI", "Study cost", "ENBS")
   if (!is.null(enbs[["enbs_smooth"]])) out[["Smoothed ENBS"]] <- .pex_fmt(enbs$enbs_smooth, 0)
   if (!is.null(enbs[["se"]])) out[["Standard error"]] <- .pex_fmt(enbs[["se"]], 0)
   if (!is.null(enbs[["enbs_sd"]])) {

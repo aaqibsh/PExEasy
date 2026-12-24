@@ -27679,6 +27679,17 @@ passed once; its first run had a mistake of the new test itself, two
 patterns in one `expect_match()`, fixed before the commit). No existing
 expectation changed.
 
+## 11.91 EVSI estimated elsewhere in the ENBS (D221)
+
+`pex_enbs()` takes a data frame `n`, `evsi` per person (`se` if known), as
+voi's `evsi()` returns it, with `wtp` (filters voi's column `k`) and
+`groups`; `.pex_given_evsi()` checks it, `.pex_study_groups()` and
+`.pex_study_groups_text()` replace the trial-only "per group" tests in the
+ENBS print, table, texts and plot; report and methods refuse such an ENBS.
+New test in test-pex_analysis_f.R (14 checks) and one changed expectation
+(Changed tests 21), both run once and passing. Not done: the cross-check
+of D140 could pass voi's result directly (testing pass).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27741,3 +27752,8 @@ and `wizard_competing()` at the top of the file):
 20. 11.78 (D208 adds the correlations' `kind`): test-pex_model_f.R "pex_model keeps
     correlations and drops blank rows" expects `kind = c("normal", "normal")` in the two
     tables it compares (after pex_model() and after pex_set_covariance()).
+21. 11.91 (D221 takes a plain data frame as an EVSI estimated elsewhere):
+    test-pex_analysis_f.R "pex_enbs explains what it needs" expects, for
+    `pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 10)`, the message "give 'wtp', the
+    threshold at which 'evsi' was estimated." where it was "'evsi' must be the result of
+    pex_evsi()." (same input).

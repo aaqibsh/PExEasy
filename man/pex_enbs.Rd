@@ -11,11 +11,15 @@ pex_enbs(
   population = NULL,
   setup_cost_range = NULL,
   cost_per_person_range = NULL,
-  smooth = FALSE
+  smooth = FALSE,
+  wtp = NULL,
+  groups = NULL
 )
 }
 \arguments{
-\item{evsi}{A result of \code{\link[=pex_evsi]{pex_evsi()}}.}
+\item{evsi}{A result of \code{\link[=pex_evsi]{pex_evsi()}}, or an EVSI estimated elsewhere: a
+data frame of the sizes \code{n}, the EVSI per person \code{evsi} and, if known,
+its standard errors \code{se} (see Details).}
 
 \item{setup_cost}{The cost of setting up the study, whatever its size: a
 number of 0 or more.}
@@ -36,6 +40,11 @@ numbers of 0 or more that hold the cost, which stays the estimate.
 \item{smooth}{\code{TRUE} to smooth the ENBS over the sizes and read the best
 size off the smoothed curve (four sizes or more); \code{FALSE}, the default,
 takes the best of the sizes estimated.}
+
+\item{wtp, groups}{Only for an EVSI estimated elsewhere: the threshold it
+was estimated at (by default the single value of its column \code{k}, if it
+has one), and the number of groups of \code{n} people in the study, 1 by
+default (2 for a trial of two groups of \code{n} each).}
 }
 \value{
 A data frame of class \code{pex_enbs} with one row per size, in the
@@ -56,7 +65,8 @@ smoothed curve as its knots, logarithms of sizes, and its values there,
 which \code{stats::splinefun(knots, values, method = "natural")} joins),
 \code{population}, \code{setup_cost}, \code{cost_per_person}, the intervals
 given (\code{setup_cost_range}, \code{cost_per_person_range}), and the EVSI's
-\code{wtp}, \code{evpi} and \code{evppi} (both for the population), \code{design},
+\code{wtp}, \code{evpi} and \code{evppi} (both for the population; \code{NA} for an EVSI
+estimated elsewhere, whose design is \code{"given"}, with \code{groups}), \code{design},
 \code{parameters}, \code{sd} and \code{seed}.
 }
 \description{
@@ -107,6 +117,17 @@ and of the population EVSI (its standard error, where there is one), and
 the probability that a study of that size is worth its cost is that of an
 ENBS above 0 under a normal distribution with that standard deviation, as
 voi's \code{enbs()} works them out.
+
+An EVSI estimated elsewhere, such as by voi's \code{evsi()} with its moment
+matching or importance sampling, which \code{\link[=pex_evsi]{pex_evsi()}} does not offer, is
+given as a data frame of the sizes \code{n} and the EVSI per person \code{evsi},
+with standard errors \code{se} if known, together with \code{wtp}, the threshold
+it was estimated at, and \code{groups}, the number of groups of \code{n} people in
+the study (voi's \code{n} is the size of each group). voi's result at several
+thresholds has their column \code{k}, whose rows at \code{wtp} are taken. Such an
+ENBS has the design \code{"given"}, without the EVSI's EVPI and EVPPI, so
+\code{\link[=pex_report]{pex_report()}} and \code{\link[=pex_methods]{pex_methods()}}, which check an ENBS against their
+PSA, do not take it.
 }
 \examples{
 psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
@@ -127,6 +148,12 @@ pex_plot_enbs(unsure, currency = "GBP")
 # Smoothed over the sizes: the best size between those estimated
 pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
          population = pex_population(40000, years = 10), smooth = TRUE)
+# An EVSI estimated elsewhere, as voi's evsi() gives it (made-up values,
+# per person), of trials of two groups of n people each
+given <- data.frame(n = c(50, 100, 200, 400), evsi = c(0.8, 1.2, 1.5, 1.6))
+pex_enbs(given, setup_cost = 100000, cost_per_person = 500,
+         population = pex_population(40000, years = 10), wtp = 20000,
+         groups = 2)
 }
 \references{
 Ades AE, Lu G, Claxton K. Expected value of sample information

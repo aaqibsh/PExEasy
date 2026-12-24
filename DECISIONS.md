@@ -5853,7 +5853,8 @@ later), **Open** (needs your input before going further).
   over the sizes, in base R, as voi's `enbs(smooth = TRUE)` does with
   mgcv, to find the best size between the sizes computed and through the
   noise of their estimates.
-- **Answered (D143):** postponed.
+- **Answered (D143):** postponed. (1) and (3) were built by D213 and (2)
+  by D221.
 
 ### D141. flexsurv's vignettes — Adopted **[discuss]**
 - **What:** the cross-check repeats what PEx Easy can compute of
@@ -8541,3 +8542,25 @@ later), **Open** (needs your input before going further).
   population over horizons of different lengths has no results by cycle
   (none are given now either); (4) simulations and trees refuse it, as
   their horizon is not a number of cycles.
+
+### D221. An EVSI estimated elsewhere in the ENBS — Adopted **[discuss]**
+
+- **What:** D140's second point. `pex_enbs()` also takes a data frame of
+  the sizes `n` and the EVSI per person `evsi` (with `se` if known), as
+  voi's `evsi()` returns it, with `wtp`, the threshold it was estimated
+  at, and `groups`, the number of groups of `n` people in the study (1 by
+  default; voi's `n` is the size of each group). voi's column `k` of
+  thresholds is filtered at `wtp`, or gives `wtp` when it holds one. The
+  result has the design `"given"`, its `groups`, and no EVPI or EVPPI;
+  print and `pex_plot_enbs()` take it, `pex_report()` and
+  `pex_methods()` refuse it with a reason. A data frame with a pex_evsi
+  design attribute is still checked as a result of `pex_evsi()`.
+- **Why:** voi's moment matching and importance sampling estimate EVSIs
+  of designs PExEasy does not offer; weighing them against a study's
+  costs needs only the sizes and values, as `pex_psa()` takes a PSA made
+  elsewhere.
+- **[discuss]:** (1) `wtp` is required, for the labels, even when the
+  net benefits were made at a known threshold; (2) the report and the
+  methods do not take it (they check an ENBS's EVSI against their PSA);
+  (3) the cross-check's hand-built EVSI (D140) still uses `pex_evsi()`'s
+  form and could now pass voi's result directly; (4) not in the app.

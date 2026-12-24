@@ -2256,7 +2256,8 @@ test_that("pex_enbs explains what it needs", {
   ev <- structure(data.frame(n = 10, evsi = 1), wtp = 2200, evpi = 5, evppi = 3,
                   population = 1, design = "binary", parameters = "p", seed = 1)
   expect_error(pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 10),
-               "pex_enbs(): 'evsi' must be the result of pex_evsi().", fixed = TRUE)
+               "pex_enbs(): give 'wtp', the threshold at which 'evsi' was estimated.",
+               fixed = TRUE)
   expect_error(pex_enbs(ev, 0, 0),
                paste("pex_enbs(): 'evsi' is per person; give the 'population' the decision",
                      "affects (see pex_population())."), fixed = TRUE)
@@ -2274,6 +2275,44 @@ test_that("pex_enbs explains what it needs", {
   expect_error(pex_enbs(ev, 0, 0, 10),
                paste("pex_enbs(): 'evsi' was estimated for a population of 0, which keeps no",
                      "values per person; estimate it again with population = 1."), fixed = TRUE)
+})
+
+test_that("pex_enbs takes an EVSI estimated elsewhere, such as voi's", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5), se = c(0.5, 0.25, 0.2)),
+                  wtp = 2200, evpi = 5, evppi = 3, population = 1, design = "trial_binary",
+                  parameters = c("p1", "p2"), seed = 1)
+  own <- pex_enbs(ev, 10, 1, 100)
+  given <- pex_enbs(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5), se = c(0.5, 0.25, 0.2)),
+                    10, 1, 100, wtp = 2200, groups = 2)
+  expect_equal(given[names(own)], own[names(own)])
+  expect_equal(attributes(given)[c("best_n", "best_enbs", "near", "wtp", "design", "groups")],
+               list(best_n = 40, best_enbs = 160, near = c(40, 40), wtp = 2200,
+                    design = "given", groups = 2))
+  expect_output(print(given), "estimated outside PExEasy", fixed = TRUE)
+  expect_output(print(given), "The best of these sizes is 40 people per group (ENBS 160).",
+                fixed = TRUE)
+  voi <- data.frame(n = rep(c(10, 20, 40), each = 2), k = rep(c(2000, 2200), 3),
+                    evsi = c(9, 1, 9, 2, 9, 2.5))
+  at <- pex_enbs(voi, 10, 1, 100, wtp = 2200)
+  expect_equal(at$evsi, c(100, 200, 250))
+  expect_equal(at$people, c(10, 20, 40))
+  expect_equal(attr(pex_enbs(voi[voi$k == 2000, ], 10, 1, 100), "wtp"), 2000)
+  expect_error(pex_enbs(voi, 10, 1, 100),
+               "'evsi' holds the EVSI at 2 thresholds (its column 'k'); choose one with 'wtp'.",
+               fixed = TRUE)
+  expect_error(pex_enbs(voi, 10, 1, 100, wtp = 3000), "no rows at the threshold 3000",
+               fixed = TRUE)
+  expect_error(pex_enbs(data.frame(n = c(10, 10), evsi = 1:2), 0, 0, 100, wtp = 1),
+               "more than one row for the size 10", fixed = TRUE)
+  expect_error(pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 100, wtp = 1, groups = 1.5),
+               "'groups' must be a whole number of at least 1", fixed = TRUE)
+  expect_error(pex_enbs(ev, 10, 1, 100, groups = 2),
+               "'wtp' and 'groups' are for an EVSI estimated elsewhere", fixed = TRUE)
+  expect_error(.pex_check_enbs(given, NULL, 100, "pex_report"),
+               "'enbs' comes from an EVSI estimated outside PExEasy", fixed = TRUE)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_silent(pex_plot_enbs(given))
 })
 
 test_that("pex_enbs keeps the EVSI's EVPI and seed, and parts of it are plain data", {

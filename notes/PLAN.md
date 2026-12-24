@@ -639,7 +639,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D138: no truncated normal; dampack's unread draws (question A3).
 - D139: 1% allowed against voi's regression.
 - D140: the population discounted yearly, not continuously; the ENBS
-  needs PEx Easy's own EVSI; no smoothing over sizes.
+  needs PEx Easy's own EVSI; no smoothing over sizes (all three built:
+  D213, D221).
 - D141: one move per cycle (question B3, built in D186); standardized
   curves (built in D219).
 - D142: ways certain on their own share equally; the builder keeps
