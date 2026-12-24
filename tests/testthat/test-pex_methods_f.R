@@ -22,6 +22,15 @@ test_that("pex_methods writes the methods of the HIV model in Markdown", {
                                         "Software and references")))
 })
 
+test_that("pex_methods describes discounting from the middle and by whole years", {
+  m <- pex_test_two_state(cycle_length = 1 / 12, n_cycles = 24, discount_timing = "middle")
+  expect_match(pex_methods(m), "$$d_t = (1 + r)^{-(t - 1/2) h}$$", fixed = TRUE)
+  m$settings$discount_steps <- "year"
+  md <- pex_methods(m)
+  expect_match(md, "$$d_t = (1 + r)^{-(\\lfloor (t - 1) h \\rfloor + 1/2)}$$", fixed = TRUE)
+  expect_match(md, "each cycle as the middle of the year it started in", fixed = TRUE)
+})
+
 test_that("the correction, the discounting, one-off values and tunnels choose the equations", {
   ss <- pex_methods(pex_example("sick_sicker"))
   expect_match(ss, "\\bar m_t = \\tfrac{1}{2}\\left(m_{t-1} + m_t\\right)$$", fixed = TRUE)

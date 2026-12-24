@@ -9,7 +9,8 @@ pex_settings(
   n_cycles = 20L,
   discount_costs = 0.035,
   discount_effects = 0.035,
-  discount_timing = c("start", "end"),
+  discount_timing = c("start", "end", "middle"),
+  discount_steps = c("cycle", "year"),
   correction = c("trapezoid", "start", "end"),
   wtp = 20000,
   currency = "GBP",
@@ -35,7 +36,15 @@ for effects (QALYs and life years), e.g. \code{0.035} for 3.5\%.}
 
 \item{discount_timing}{When each cycle is discounted: \code{"start"} uses
 \eqn{(1 + r)^{-(t - 1) h}} (the first cycle is undiscounted), \code{"end"}
-uses \eqn{(1 + r)^{-t h}}, for cycle \eqn{t} of length \eqn{h} years.}
+uses \eqn{(1 + r)^{-t h}} and \code{"middle"} uses
+\eqn{(1 + r)^{-(t - 1/2) h}}, for cycle \eqn{t} of length \eqn{h} years.}
+
+\item{discount_steps}{\code{"cycle"} discounts each cycle at its own time;
+\code{"year"}, for cycles shorter than a year, discounts every cycle that
+starts in a year as that year's start, middle or end (by
+\code{discount_timing}): with \code{"start"}, all the cycles of the first year are
+undiscounted. Cycles of a year or longer are discounted as with
+\code{"cycle"}.}
 
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}

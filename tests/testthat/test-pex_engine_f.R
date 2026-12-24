@@ -33,6 +33,25 @@ test_that("two-state model matches closed form for all settings", {
   }
 })
 
+test_that("cycles are discounted from their middle, or by whole years", {
+  run <- function(...) {
+    pex_run(pex_test_two_state(cycle_length = 1 / 12, n_cycles = 36, discount_costs = 0.05,
+                               discount_effects = 0.02, ...))$cycles$Base
+  }
+  t <- 0:35
+  mid <- run(discount_timing = "middle")
+  expect_equal(mid$df_cost, 1.05^(-(t + 0.5) / 12))
+  expect_equal(mid$df_effect, 1.02^(-(t + 0.5) / 12))
+  for (timing in c("start", "middle", "end")) {
+    at <- c(start = 0, middle = 0.5, end = 1)[[timing]]
+    got <- run(discount_timing = timing, discount_steps = "year")
+    expect_equal(got$df_cost, 1.05^(-(t %/% 12 + at)), info = timing)
+  }
+  yearly <- pex_test_two_state(n_cycles = 10, discount_timing = "middle", discount_steps = "year")
+  expect_equal(pex_run(yearly)$summary,
+               pex_run(pex_test_two_state(n_cycles = 10, discount_timing = "middle"))$summary)
+})
+
 test_that("trace and per-cycle outputs are returned for the base case", {
   res <- pex_run(pex_test_two_state(n_cycles = 5))
   tr <- res$trace$Base

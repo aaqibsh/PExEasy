@@ -359,8 +359,7 @@ li { margin: 0.2em 0; }"
   rc <- s$discount_costs
   re <- s$discount_effects
   rate <- .pex_methods_rate
-  timing <- c(start = "each cycle from its start (the first cycle was not discounted)",
-              end = "each cycle from its end")[[s$discount_timing]]
+  timing <- .pex_discount_text(s, past = TRUE)
   names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
                  scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
@@ -720,18 +719,33 @@ li { margin: 0.2em 0; }"
   rc <- s$discount_costs
   re <- s$discount_effects
   rate <- .pex_methods_rate
-  start <- s$discount_timing == "start"
+  at <- s$discount_timing
+  by_year <- .pex_discount_by_year(s)
   # Values counted once at the start (D98).
   at_start <- nrow(model$start_values) > 0L
   c0 <- math("c_0", "<i>c</i><sub>0</sub>")
   q0 <- math("q_0", "<i>q</i><sub>0</sub>")
   totals <- c(
     list(.pex_doc_h(3, "Discounting and totals"),
-         .pex_doc_p(if (start) "Each cycle was discounted from its start, so the first cycle " else
-           "Each cycle was discounted from its end:", if (start) "was not discounted:"),
-         if (start) {
+         .pex_doc_p(if (by_year) {
+           paste0("Each cycle was discounted as the ", at, " of the year it started in",
+                  if (at == "start") ", so the first year was not discounted:" else ":")
+         } else {
+           paste0("Each cycle was discounted from its ", at,
+                  if (at == "start") ", so the first cycle was not discounted:" else ":")
+         }),
+         if (by_year) {
+           shift <- c(start = "", middle = " + 1/2", end = " + 1")[[at]]
+           eq(paste0("d_t = (1 + r)^{-(\\lfloor (t - 1) h \\rfloor", shift, ")}"),
+              paste0("<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;(&lfloor;(<i>t</i> ",
+                     "&minus; 1)<i>h</i>&rfloor;", sub("1/2", "&frac12;", shift), ")</sup>"))
+         } else if (at == "start") {
            eq("d_t = (1 + r)^{-(t - 1) h}",
               "<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;(<i>t</i> &minus; 1)<i>h</i></sup>")
+         } else if (at == "middle") {
+           eq("d_t = (1 + r)^{-(t - 1/2) h}",
+              paste0("<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;(<i>t</i> &minus; ",
+                     "&frac12;)<i>h</i></sup>"))
          } else {
            eq("d_t = (1 + r)^{-t h}", "<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;<i>t h</i></sup>")
          }),

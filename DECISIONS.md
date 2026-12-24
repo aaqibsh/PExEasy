@@ -140,6 +140,13 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** start of cycle stays the default; mid-cycle timing
   and, for cycles shorter than a year, discounting by whole years are
   added later.
+- **Built (11.45):** `discount_timing = "middle"` uses
+  `(1 + r)^-((t - 1/2) h)`; `discount_steps = "year"` discounts a cycle as
+  the start, middle or end of the year it starts in, exponent
+  `floor((t - 1) h) + 0, 1/2 or 1`. A cycle that spans two years counts for
+  the year it starts in. With cycles of a year or longer it changes nothing
+  (equal for one year; longer cycles have no year to round to). Scenarios can
+  change it; the R script writes it only when it is `"year"`.
 
 ### D10. Units: utilities are annual, costs are per cycle — Adopted **[discuss]**
 - Utilities are entered as annual QALY weights and multiplied by the cycle

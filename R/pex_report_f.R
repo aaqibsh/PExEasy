@@ -515,6 +515,21 @@ img, svg { max-width: 100%; height: auto; }
   stats::setNames(g$rows, vapply(g$columns, `[[`, "", "label"))
 }
 
+# How each cycle is discounted (D09), for the report's settings or, in the
+# past tense, for the methods.
+.pex_discount_text <- function(s, past = FALSE) {
+  at <- s$discount_timing
+  first <- function(what) {
+    if (at == "start") paste0(" (the first ", what, if (past) " was" else " is", " not discounted)")
+  }
+  if (.pex_discount_by_year(s)) {
+    paste0(if (past) "each cycle as the " else "By whole years: each cycle as the ", at,
+           " of the year it ", if (past) "started" else "starts", " in", first("year"))
+  } else {
+    paste0(if (past) "each cycle from its " else "From its ", at, first("cycle"))
+  }
+}
+
 # Settings, structure, inputs and every formula of the model.
 .pex_report_model <- function(model) {
   if (model$type == "des") return(.pex_report_des_model(model))
@@ -534,8 +549,7 @@ img, svg { max-width: 100%; height: auto; }
                 start = "None: people are counted at the start of each cycle",
                 end = "None: people are counted at the end of each cycle")[[s$correction]],
               pct(s$discount_costs), pct(s$discount_effects),
-              c(start = "From its start (the first cycle is not discounted)",
-                end = "From its end")[[s$discount_timing]],
+              .pex_discount_text(s),
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))
   formulas <- function(section, k, caption) {
     df <- .pex_formula_table(model, section, k)

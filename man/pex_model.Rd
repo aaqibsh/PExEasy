@@ -103,8 +103,8 @@ parameter (\code{value} is its value in the scenario), a calculation (\code{valu
 is its formula, which can use the calculation's own name for its
 base-case formula, e.g. \code{p_sick * 1.2}) or one of the settings
 \code{discount_costs} and \code{discount_effects} (annual rates, e.g. \code{0.015}),
-\code{time_horizon} (years, rounded to whole cycles), \code{correction} and
-\code{discount_timing}. Values are stored as text.}
+\code{time_horizon} (years, rounded to whole cycles), \code{correction},
+\code{discount_timing} and \code{discount_steps}. Values are stored as text.}
 
 \item{correlations}{Data frame of correlations between parameters for the
 probabilistic analysis, one row per pair: \code{parameter_1}, \code{parameter_2}

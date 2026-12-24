@@ -14,6 +14,8 @@ test_that("pex_settings stores defaults and rejects bad types", {
   expect_equal(s$discount_timing, "start")
   expect_error(pex_settings(correction = "simpson"), "correction")
   expect_error(pex_settings(discount_timing = "mid"), "discount_timing")
+  expect_equal(s$discount_steps, "cycle")
+  expect_error(pex_settings(discount_steps = "month"), "discount_steps")
   expect_error(pex_settings(n_cycles = "ten"), "n_cycles")
 })
 

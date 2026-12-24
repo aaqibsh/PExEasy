@@ -27275,6 +27275,15 @@ the fits' tables, statistics, printouts and page 6a's table;
 errors. One smoke run (parser, warning, distributions, printout). Three
 tests written, not run; one changed (see below).
 
+## 11.45 Mid-cycle and yearly discounting (D09)
+
+Plan item 16, third part. `discount_timing = "middle"` and
+`discount_steps = c("cycle", "year")` in `pex_settings()`, the engine
+(`.pex_discount_times()`), scenarios, the app's Settings page, the report,
+methods, printout, changes and R script. One smoke run (factors exact,
+annual cycles unchanged, an older model reads as by cycle). Four tests
+written, not run; none changed.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

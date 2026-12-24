@@ -5,7 +5,8 @@
 .pex_choices <- list(
   type = c("markov", "psm", "des", "decision_tree"),
   correction = c("trapezoid", "start", "end"),
-  discount_timing = c("start", "end"),
+  discount_timing = c("start", "end", "middle"),
+  discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
            "triangular", "samples"),
@@ -73,7 +74,9 @@
 # Settings a scenario can change (the time horizon is in years), and the name
 # of the results without changes.
 .pex_scenario_settings <- c("discount_costs", "discount_effects", "time_horizon",
-                            "correction", "discount_timing")
+                            "correction", "discount_timing", "discount_steps")
+# The settings among them whose values are words.
+.pex_scenario_words <- c("correction", "discount_timing", "discount_steps")
 .pex_base_label <- "Base case"
 # The name of the subgroups' results together (D87).
 .pex_population_label <- "Population"
@@ -96,7 +99,14 @@
 #'   for effects (QALYs and life years), e.g. `0.035` for 3.5%.
 #' @param discount_timing When each cycle is discounted: `"start"` uses
 #'   \eqn{(1 + r)^{-(t - 1) h}} (the first cycle is undiscounted), `"end"`
-#'   uses \eqn{(1 + r)^{-t h}}, for cycle \eqn{t} of length \eqn{h} years.
+#'   uses \eqn{(1 + r)^{-t h}} and `"middle"` uses
+#'   \eqn{(1 + r)^{-(t - 1/2) h}}, for cycle \eqn{t} of length \eqn{h} years.
+#' @param discount_steps `"cycle"` discounts each cycle at its own time;
+#'   `"year"`, for cycles shorter than a year, discounts every cycle that
+#'   starts in a year as that year's start, middle or end (by
+#'   `discount_timing`): with `"start"`, all the cycles of the first year are
+#'   undiscounted. Cycles of a year or longer are discounted as with
+#'   `"cycle"`.
 #' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
 #'   the average of the cohort at the start and end of each cycle), `"start"`
 #'   (cohort at the start of each cycle) or `"end"` (cohort at the end).
@@ -154,7 +164,8 @@
 #' pex_settings(cycle_length = 1 / 12, n_cycles = 120, cycle_unit = "months")
 pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_costs = 0.035, discount_effects = 0.035,
-                         discount_timing = c("start", "end"),
+                         discount_timing = c("start", "end", "middle"),
+                         discount_steps = c("cycle", "year"),
                          correction = c("trapezoid", "start", "end"),
                          wtp = 20000, currency = "GBP", comparator = NA,
                          cycle_unit = c("years", "months", "weeks", "days"),
@@ -164,6 +175,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                                           "without_replacement"),
                          patient_weight = NA, constrained = FALSE, state_item = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
+  discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
   accumulate <- .pex_match_arg(accumulate, "accumulate")
@@ -207,6 +219,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     discount_costs = as.numeric(discount_costs),
     discount_effects = as.numeric(discount_effects),
     discount_timing = discount_timing,
+    discount_steps = discount_steps,
     correction = correction,
     wtp = as.numeric(wtp),
     currency = .pex_utf8(currency),
@@ -638,8 +651,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   is its formula, which can use the calculation's own name for its
 #'   base-case formula, e.g. `p_sick * 1.2`) or one of the settings
 #'   `discount_costs` and `discount_effects` (annual rates, e.g. `0.015`),
-#'   `time_horizon` (years, rounded to whole cycles), `correction` and
-#'   `discount_timing`. Values are stored as text.
+#'   `time_horizon` (years, rounded to whole cycles), `correction`,
+#'   `discount_timing` and `discount_steps`. Values are stored as text.
 #' @param correlations Data frame of correlations between parameters for the
 #'   probabilistic analysis, one row per pair: `parameter_1`, `parameter_2`
 #'   and `correlation` (strictly between -1 and 1). Both parameters need a
@@ -2882,7 +2895,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
                                       input, kind[k], value, number[k], symbols, tables))
     }
     if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
-    if (input %in% c("correction", "discount_timing")) {
+    if (input %in% .pex_scenario_words) {
       choices <- .pex_choices[[input]]
       if (value %in% choices) return(NA_character_)
       return(paste0(lab, input, " must be one of ", paste(.pex_q(choices), collapse = ", "),
@@ -3788,7 +3801,8 @@ print.pex_model <- function(x, ...) {
         " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
         sep = "")
     cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
-        100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
+        100 * s$discount_effects, "% (", s$discount_timing,
+        if (.pex_discount_by_year(s)) " of each year" else " of cycle", "); correction: ",
         s$correction, "\n", sep = "")
   }
   len <- if (des || tree) integer() else .pex_tracked_states(m)

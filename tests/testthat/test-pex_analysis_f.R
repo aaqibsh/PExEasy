@@ -2372,6 +2372,14 @@ test_that("a calculation's own name in its scenario formula is its base-case for
   expect_equal(pex_run(pex_apply_scenario(m, "Double"))$summary, pex_run(by_hand)$summary)
 })
 
+test_that("a scenario can discount by whole years", {
+  m <- pex_test_three_state()
+  m$settings$cycle_length <- 1 / 12
+  m <- pex_add_scenarios(m, data.frame(scenario = "Yearly", input = "discount_steps",
+                                       value = "year"))
+  expect_equal(pex_apply_scenario(m, "Yearly")$settings$discount_steps, "year")
+})
+
 test_that("pex_apply_scenario changes only what the scenario lists", {
   m <- pex_test_three_state()
   m$settings$cycle_length <- 1 / 12

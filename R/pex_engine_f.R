@@ -181,9 +181,27 @@
     h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
     # A category's costs per year count for the length of each cycle (D178).
     cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
-    r_e = s$discount_effects, timing = s$discount_timing,
+    r_e = s$discount_effects, disc_times = .pex_discount_times(s),
     correction = s$correction, sandbox = .pex_sandbox()
   )
+}
+
+# Whether a model's cycles are discounted by whole years (D09): asked for, and
+# cycles shorter than a year.
+.pex_discount_by_year <- function(s) {
+  identical(s$discount_steps, "year") && s$cycle_length < 1
+}
+
+# The time in years at which each cycle is discounted (D09): its start, middle
+# or end, or by whole years, the start, middle or end of the year it starts in.
+.pex_discount_times <- function(s) {
+  at <- c(start = 0, middle = 0.5, end = 1)[[s$discount_timing]]
+  before <- seq_len(s$n_cycles) - 1L
+  if (.pex_discount_by_year(s)) {
+    floor(before * s$cycle_length + 1e-9) + at
+  } else {
+    (before + at) * s$cycle_length
+  }
 }
 
 # A row that is not a set of probabilities: the transitions from a state, a
@@ -315,9 +333,8 @@
     years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
   }
 
-  k_exp <- if (prep$timing == "start") 0:(N - 1L) else seq_len(N)
-  df_c <- (1 + prep$r_c)^(-k_exp * h)
-  df_e <- (1 + prep$r_e)^(-k_exp * h)
+  df_c <- (1 + prep$r_c)^(-prep$disc_times)
+  df_e <- (1 + prep$r_e)^(-prep$disc_times)
   tunnels <- which(L > 1L)
   plain <- which(L == 1L)
   alive <- which(!prep$dead)

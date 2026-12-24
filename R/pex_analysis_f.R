@@ -3941,7 +3941,7 @@ print.pex_twoway <- function(x, ...) {
         .pex_rename_symbols(ch$text[k], stats::setNames(base, input))
     } else if (input == "time_horizon") {
       x$settings$n_cycles <- as.integer(ch$n_cycles[k])
-    } else if (input %in% c("correction", "discount_timing")) {
+    } else if (input %in% .pex_scenario_words) {
       x$settings[[input]] <- ch$text[k]
     } else {
       x$settings[[input]] <- ch$number[k]

@@ -1509,9 +1509,15 @@ pexeasy_app <- function(model = NULL) {
             shiny::numericInput("set_disc_effects",
                                 "Discount rate for QALYs and life years (% per year)",
                                 3.5, min = 0, step = 0.5, updateOn = "blur")),
-          cycles_only(shiny::selectInput(
-            "set_discount_timing", "Discount each cycle from",
-            c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end"))),
+          cycles_only(
+            shiny::selectInput(
+              "set_discount_timing", "Discount each cycle from",
+              c("Its start (the first cycle is not discounted)" = "start",
+                "Its middle" = "middle", "Its end" = "end")),
+            shiny::selectInput(
+              "set_discount_steps", "Discount by",
+              c("Each cycle's own time" = "cycle",
+                "Whole years: every cycle as the year it starts in" = "year"))),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
@@ -2118,7 +2124,8 @@ pexeasy_app <- function(model = NULL) {
                "calculation (give its formula, in which its own name stands for its",
                "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
                "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
-               "correction (trapezoid, start or end) or discount_timing (start or end).",
+               "correction (trapezoid, start or end), discount_timing (start, middle or",
+               "end) or discount_steps (cycle or year).",
                "In a simulation, the settings a scenario can change are the discount rates."),
       .pex_guided("scenarios", "How to read this"),
       .pex_grid_div("grid_scenarios"),
@@ -2943,7 +2950,8 @@ pexeasy_app <- function(model = NULL) {
         set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
         set_patients = s$patients, set_simulation_seed = s$simulation_seed)
       selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
-                      set_discount_timing = s$discount_timing, set_accumulate = s$accumulate,
+                      set_discount_timing = s$discount_timing,
+                      set_discount_steps = s$discount_steps, set_accumulate = s$accumulate,
                       set_patient_rows = s$patient_rows)
       # A text box drops line breaks and a text area writes them as "\n": each
       # is given the text the browser will report.
@@ -3267,6 +3275,10 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_discount_timing, {
       if (is_echo("set_discount_timing")) return()
       change_settings(discount_timing = input$set_discount_timing)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_discount_steps, {
+      if (is_echo("set_discount_steps")) return()
+      change_settings(discount_steps = input$set_discount_steps)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_correction, {
       if (is_echo("set_correction")) return()
