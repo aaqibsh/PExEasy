@@ -1930,7 +1930,19 @@ pexeasy_app <- function(model = NULL) {
         shiny::p(class = "text-muted",
                  "Cycle 1 also holds the one-off costs and QALYs counted at the start."),
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
-        shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))))
+        shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))),
+    des_only(bslib::accordion(
+      open = FALSE,
+      bslib::accordion_panel(
+        "Results by year",
+        shiny::p(class = "text-muted",
+                 "Each year's results per patient, year 1 being the time from 0 to 1. A time",
+                 "between two events is shared between the years it covers, and a value",
+                 "counted at an event goes to the year of the event. With the item that holds",
+                 "the health state, the last columns give the share of the patients in each",
+                 "state at the end of the year."),
+        shiny::selectInput("res_years_strategy", "Strategy", character(0)),
+        shiny::div(class = "pex-scroll", shiny::tableOutput("res_years"))))))
 
   sensitivity <- bslib::navset_card_underline(
     id = "sensitivity_tab",
@@ -2714,7 +2726,7 @@ pexeasy_app <- function(model = NULL) {
       for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
                    "np_strategy", "nv_strategy", "tree_strategy", "rx_strategy",
                    "res_trace_strategy", "res_state_trace_strategy", "res_cycles_strategy",
-                   "res_paths_strategy",
+                   "res_years_strategy", "res_paths_strategy",
                    "copy_from")) {
         choose(id, s, s[1L], opening)
       }
@@ -3959,6 +3971,24 @@ pexeasy_app <- function(model = NULL) {
                         `Discounted QALYs` = .pex_fmt_small(d$qaly_disc, 4), check.names = FALSE)
       cbind(out, as.data.frame(lapply(as.data.frame(tr), function(v) .pex_fmt(v, 4)),
                                check.names = FALSE))
+    })
+    # A simulation's years (D168), with its share in each health state at
+    # the end of each year, or just before the last simulation ends (D177).
+    output$res_years <- shiny::renderTable({
+      res <- need_results()
+      st <- input$res_years_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$cycles), "Choose a strategy."))
+      d <- res$cycles[[st]]
+      out <- data.frame(Year = d$cycle, `Start (years)` = d$time,
+                        `Life years` = .pex_fmt_small(d$ly, 4), Cost = .pex_fmt(d$cost, 2),
+                        QALYs = .pex_fmt_small(d$qaly, 4),
+                        `Discounted cost` = .pex_fmt(d$cost_disc, 2),
+                        `Discounted QALYs` = .pex_fmt_small(d$qaly_disc, 4), check.names = FALSE)
+      tr <- res$state_trace
+      if (is.null(tr)) return(out)
+      at <- pmax(findInterval(d$cycle, tr$time), 1L)
+      cbind(out, as.data.frame(lapply(as.data.frame(tr$shares[[st]][at, , drop = FALSE]),
+                                      function(v) .pex_fmt(v, 4)), check.names = FALSE))
     })
 
     # DSA

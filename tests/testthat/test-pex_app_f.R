@@ -2521,6 +2521,20 @@ test_that("the results of a simulation plot its patients in each health state", 
   expect_match(html, "Patients in each health state", fixed = TRUE)
 })
 
+test_that("the results of a simulation give each year's results", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  m <- pex_example("thr_sim")
+  m$settings$patients <- 50L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(run_sim = 1, res_years_strategy = "NP1", res_state_trace_strategy = "NP1")
+    expect_match(output$res_years, "Discounted QALYs", fixed = TRUE)
+    expect_match(output$res_years, "Dead", fixed = TRUE)
+    expect_true(is.list(output$res_state_trace))
+  })
+})
+
 test_that("the simulation settings choose the item that holds each patient's health state", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -27168,6 +27168,14 @@ methods sentence. One quick run (thr_sim 300 patients: the share not dead
 equals the survival curve; sick_sicker_microsim: no Dead column). Tests
 written, not run.
 
+## 11.37 A simulation's results by year in the app
+
+Des-only accordion *Results by year* (`res_years`, `res_years_strategy`):
+`res$cycles` (D168) with life years, and the share in each state at the
+end of each year from `state_trace` (the last grid time at or before it).
+One quick render (thr_sim, 50 patients). Test "the results of a simulation
+give each year's results" written, not run.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
