@@ -193,7 +193,9 @@
     "finds the value of one parameter at which the decision changes."),
   twoway = paste(
     "The map shows the strategy with the highest net monetary benefit for each pair of",
-    "values of the two parameters: the decision changes where the color changes."),
+    "values of the two parameters: the decision changes where the color changes. The",
+    "other maps show by how much a strategy's net benefit differs from the comparator's",
+    "and, with samples at each point, how likely it is to be cost-effective."),
   scenarios = paste(
     "A scenario runs the model again with other assumptions, such as a shorter time",
     "horizon or another source for a parameter. Use scenarios for choices that a range of",

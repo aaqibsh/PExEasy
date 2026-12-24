@@ -4123,6 +4123,17 @@ print.pex_threshold <- function(x, ...) {
 #' `n`^2 + 2 times (the default grid of 31 x 31: 963 runs), so give a slow
 #' simulation a smaller `n`.
 #'
+#' With `n_sim` samples (a two-way PSA), the parameters are drawn as in
+#' [pex_run_psa()], once, and the same `n_sim` samples are run at every
+#' combination with `x` and `y` set to its values, and at the base values of
+#' `x` and `y`: `n_sim` x (`n`^2 + 1) runs. A Dirichlet group that holds `x`
+#' or `y` gives what they leave to its other parameters, in proportion to
+#' their draws. Parameters correlated with `x` or `y` keep their draws: they
+#' are not drawn given its value. The optimal strategy is then the one with
+#' the highest expected net benefit, and `prob` the share of samples in which
+#' each strategy has the highest net benefit: its probability of being
+#' cost-effective. Not offered for patient-level simulations.
+#'
 #' @param model A `pex_model`.
 #' @param x,y Names of the two parameters (on the horizontal and the vertical
 #'   axis of [pex_plot_twoway()]).
@@ -4130,13 +4141,22 @@ print.pex_threshold <- function(x, ...) {
 #' @param x_range,y_range Lowest and highest value of each parameter; by
 #'   default its DSA low and high values.
 #' @param n Number of values of each parameter, from 3 to 101.
+#' @param n_sim Number of samples of the other parameters at each
+#'   combination, up to 100,000; 0 (the default) keeps them at their base
+#'   values.
+#' @param seed,sampling Random seed and sampling of the samples, as in
+#'   [pex_run_psa()].
+#' @param progress Optional function called after each chunk of runs with the
+#'   number of runs done and the total.
 #'
 #' @return An object of class `pex_twoway`: a list with the `model`, `x`,
 #'   `y`, `wtp`, `x_values` and `y_values` (the `n` values of each), `grid` (a
 #'   data frame with `x`, `y` and `optimal`, the strategy with the highest net
 #'   benefit, for the `n`^2 combinations, `x` varying fastest), `cost` and
-#'   `qaly` (matrices of combinations x strategies) and `base` (a list with
-#'   the base-case values `x` and `y` and the `optimal` strategy there).
+#'   `qaly` (matrices of combinations x strategies; with samples, their
+#'   means), `base` (a list with the base-case values `x` and `y` and the
+#'   `optimal` strategy there), `n_sim`, and with samples `seed`, `sampling`,
+#'   `prob` (a matrix of combinations x strategies) and `base$prob`.
 #' @seealso [pex_plot_twoway()], [pex_threshold()]
 #' @export
 #'
@@ -4144,8 +4164,13 @@ print.pex_threshold <- function(x, ...) {
 #' tw <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
 #'                  x_range = c(0, 10000), n = 21)
 #' tw
+#' # A two-way PSA: 100 samples of the other parameters at each combination
+#' tw_psa <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
+#'                      x_range = c(0, 10000), n = 11, n_sim = 100)
+#' pex_plot_twoway(tw_psa, show = "probability")
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
-                       n = 31L) {
+                       n = 31L, n_sim = 0L, seed = 12345L,
+                       sampling = c("random", "latin"), progress = NULL) {
   model <- .pex_read_model(model, "pex_twoway")
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
@@ -4185,41 +4210,125 @@ pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
   y_range <- check_range(y_range, jy, "y_range")
   n <- .pex_check_n(n, "n", max = 101)
   if (n < 3L) stop("pex_twoway(): 'n' must be at least 3.", call. = FALSE)
+  if (!(is.numeric(n_sim) && length(n_sim) == 1L && is.finite(n_sim) && n_sim >= 0 &&
+        n_sim == round(n_sim) && n_sim <= 1e5)) {
+    stop("pex_twoway(): 'n_sim' must be 0 (no samples) or a whole number of samples up ",
+         "to 100,000.", call. = FALSE)
+  }
+  n_sim <- as.integer(n_sim)
+  if (n_sim > 0L && model$type == "des") {
+    stop("pex_twoway(): a two-way PSA is not offered for patient-level simulations, where ",
+         "each sample at each combination would be a run of the simulation. Use n_sim = 0.",
+         call. = FALSE)
+  }
+  sampling <- .pex_match_arg(sampling, "sampling", "pex_twoway")
   .pex_stop_on_errors(.pex_check_and_run(model)$checks)
   x_values <- seq(x_range[1L], x_range[2L], length.out = n)
   y_values <- seq(y_range[1L], y_range[2L], length.out = n)
   base <- .pex_base_values(model)
   # The n^2 combinations, x varying fastest, then the base case.
   grid <- seq_len(n * n)
-  pm <- matrix(base, n * n + 1L, length(base), byrow = TRUE,
-               dimnames = list(NULL, names(base)))
-  pm[grid, jx] <- rep(x_values, n)
-  pm[grid, jy] <- rep(y_values, each = n)
-  prep <- .pex_prepare(model)
-  chunks <- split(seq_len(nrow(pm)), ceiling(seq_len(nrow(pm)) / 5000))
-  parts <- lapply(chunks, function(idx) {
-    .pex_engine(prep, pm[idx, , drop = FALSE], run_labels = function(i) {
-      paste0("two-way run with ", x, " = ", signif(pm[idx[i], jx], 6), ", ", y, " = ",
-             signif(pm[idx[i], jy], 6))
-    })
-  })
-  strategies <- model$strategies$name
-  stack <- function(field) {
-    out <- do.call(rbind, lapply(parts, `[[`, field))
-    dimnames(out) <- list(NULL, strategies)
-    out
+  last <- n * n + 1L
+  gx <- c(rep(x_values, n), base[[jx]])
+  gy <- c(rep(y_values, each = n), base[[jy]])
+  label <- function(g) {
+    paste0("two-way run with ", x, " = ", signif(gx[g], 6), ", ", y, " = ", signif(gy[g], 6))
   }
-  cost <- stack("cost")
-  qaly <- stack("qaly")
+  prep <- .pex_prepare(model)
+  strategies <- model$strategies$name
+  prob <- NULL
+  if (n_sim > 0L) {
+    psa <- .pex_twoway_psa(model, prep, jx, jy, gx, gy, wtp, n_sim, seed, sampling,
+                           progress, label)
+    cost <- psa$cost
+    qaly <- psa$qaly
+    prob <- psa$prob
+  } else {
+    pm <- matrix(base, last, length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
+    pm[, jx] <- gx
+    pm[, jy] <- gy
+    chunks <- split(seq_len(last), ceiling(seq_len(last) / 5000))
+    parts <- lapply(chunks, function(idx) {
+      out <- .pex_engine(prep, pm[idx, , drop = FALSE], run_labels = \(i) label(idx[i]))
+      if (is.function(progress)) progress(idx[length(idx)], last)
+      out
+    })
+    stack <- function(field) {
+      out <- do.call(rbind, lapply(parts, `[[`, field))
+      dimnames(out) <- list(NULL, strategies)
+      out
+    }
+    cost <- stack("cost")
+    qaly <- stack("qaly")
+  }
   optimal <- strategies[.pex_nmb_best(wtp * qaly - cost)]
   structure(list(model = model, x = x, y = y, wtp = wtp, x_values = x_values,
                  y_values = y_values,
-                 grid = data.frame(x = pm[grid, jx], y = pm[grid, jy],
-                                   optimal = optimal[grid]),
+                 grid = data.frame(x = gx[grid], y = gy[grid], optimal = optimal[grid]),
                  cost = cost[grid, , drop = FALSE], qaly = qaly[grid, , drop = FALSE],
-                 base = list(x = unname(base[jx]), y = unname(base[jy]),
-                             optimal = optimal[n * n + 1L])),
+                 base = c(list(x = gx[last], y = gy[last], optimal = optimal[last]),
+                          if (n_sim > 0L) list(prob = prob[last, ])),
+                 n_sim = n_sim, seed = if (n_sim > 0L) seed,
+                 sampling = if (n_sim > 0L) sampling,
+                 prob = if (n_sim > 0L) prob[grid, , drop = FALSE]),
             class = "pex_twoway")
+}
+
+# A two-way PSA (D203): the samples of the model's parameters, drawn once,
+# run at each combination of `gx` and `gy` (the grid, then the base case)
+# with x and y (columns `jx`, `jy`) set to its values. The runs go through
+# the combinations x samples in order, 5,000 at a time, never all at once;
+# each combination's mean costs and QALYs and the share of its samples in
+# which each strategy has the highest net benefit (`prob`) add up chunk by
+# chunk. A list of three matrices of combinations x strategies.
+.pex_twoway_psa <- function(model, prep, jx, jy, gx, gy, wtp, n_sim, seed, sampling,
+                            progress, label) {
+  samples <- pex_sample_parameters(model, n_sim, seed, sampling)
+  K <- prep$K
+  G <- length(gx)
+  total <- G * n_sim
+  cost <- qaly <- wins <- matrix(0, G, K, dimnames = list(NULL, model$strategies$name))
+  set_cols <- c(jx, jy)
+  groups <- Filter(function(g) any(g$col %in% set_cols), prep$dirichlet)
+  for (start in seq(1, total, by = 5000)) {
+    idx <- start:min(start + 4999, total)
+    g <- (idx - 1L) %/% n_sim + 1L
+    s <- (idx - 1L) %% n_sim + 1L
+    run_label <- \(i) paste0(label(g[i]), ", PSA sample ", s[i])
+    pm <- samples[s, , drop = FALSE]
+    pm[, jx] <- gx[g]
+    pm[, jy] <- gy[g]
+    # A Dirichlet group with x or y (D183): its other parameters share what
+    # x and y leave of the sample's total, in proportion to their draws.
+    for (gr in groups) {
+      set <- gr$col %in% set_cols
+      if (all(set)) next
+      left <- rowSums(samples[s, gr$col, drop = FALSE]) -
+        rowSums(pm[, gr$col[set], drop = FALSE])
+      if (any(left < -1e-9)) {
+        stop(run_label(which(left < -1e-9)[1L]), ": the probabilities of Dirichlet group ",
+             .pex_q(gr$group), " that it sets add up to more than the group's total, so ",
+             "the others of the group cannot make up the rest. Keep them within it.",
+             call. = FALSE)
+      }
+      free <- pm[, gr$col[!set], drop = FALSE]
+      sums <- rowSums(free)
+      zero <- sums == 0
+      if (any(zero)) {
+        free[zero, ] <- matrix(gr$value[!set], sum(zero), ncol(free), byrow = TRUE)
+        sums[zero] <- sum(gr$value[!set])
+      }
+      pm[, gr$col[!set]] <- free * (pmax(left, 0) / sums)
+    }
+    out <- .pex_engine(prep, pm, run_labels = run_label)
+    at <- unique(g)
+    cost[at, ] <- cost[at, ] + rowsum(out$cost, g, reorder = FALSE)
+    qaly[at, ] <- qaly[at, ] + rowsum(out$qaly, g, reorder = FALSE)
+    best <- .pex_nmb_best(wtp * out$qaly - out$cost)
+    wins[at, ] <- wins[at, ] + rowsum(diag(K)[best, , drop = FALSE], g, reorder = FALSE)
+    if (is.function(progress)) progress(idx[length(idx)], total)
+  }
+  list(cost = cost / n_sim, qaly = qaly / n_sim, prob = wins / n_sim)
 }
 
 # The result of a two-way analysis in words.
@@ -4237,13 +4346,33 @@ pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                  num(x$x_values[length(x$x_values)]), " and ", x$y, " from ",
                  num(x$y_values[1L]), " to ", num(x$y_values[length(x$y_values)]), ", ",
                  length(x$x_values), " values each), ")
-  paste0("At ", .pex_money(x$wtp, x$model$settings$currency), " per QALY, ",
-         x$base$optimal, " is optimal in the base case (", x$x, " = ", num(x$base$x),
-         ", ", x$y, " = ", num(x$base$y), "). ", over,
+  at <- paste0("At ", .pex_money(x$wtp, x$model$settings$currency), " per QALY, ")
+  base <- paste0("(", x$x, " = ", num(x$base$x), ", ", x$y, " = ", num(x$base$y), ")")
+  if (!isTRUE(x$n_sim > 0L)) {
+    return(paste0(at, x$base$optimal, " is optimal in the base case ", base, ". ", over,
+                  if (length(count) == 1L) {
+                    paste(names(count), "is optimal at every combination.")
+                  } else {
+                    paste0("the optimal strategy is ", shares, " of the combinations.")
+                  }))
+  }
+  # A two-way PSA (D203): the expected net benefit decides, and the
+  # probability of the base case's optimal strategy over the grid.
+  k <- x$base$optimal
+  range <- unique(.pex_pct(range(x$prob[, k])))
+  paste0(at, "with ", x$x, " and ", x$y, " at their base values ", base, " and the other ",
+         "parameters drawn in ", formatC(x$n_sim, format = "d", big.mark = ","),
+         " samples, ", k, " has the highest expected net benefit, and the highest net ",
+         "benefit in ", .pex_pct(x$base$prob[[k]]), " of the samples. ", over,
          if (length(count) == 1L) {
-           paste(names(count), "is optimal at every combination.")
+           paste(names(count), "has the highest expected net benefit at every combination")
          } else {
-           paste0("the optimal strategy is ", shares, " of the combinations.")
+           paste0("the strategy with the highest expected net benefit is ", shares,
+                  " of the combinations")
+         },
+         ", and the probability that ", k, " is cost-effective ",
+         if (length(range) == 1L) paste("is", range, "at every one.") else {
+           paste0("ranges from ", range[1L], " to ", range[2L], ".")
          })
 }
 

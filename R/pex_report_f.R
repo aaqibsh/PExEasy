@@ -1517,15 +1517,24 @@ img, svg { max-width: 100%; height: auto; }
   out <- c("<h2>Two-way sensitivity analysis</h2>",
            paste0("<p>The strategy with the highest net monetary benefit when two ",
                   "parameters change together, every other input at its base-case ",
-                  "value.</p>"))
+                  "value or, in a two-way PSA, drawn in samples.</p>"))
   for (tw in twoways) {
     note <- .pex_same_patients_note(tw)
+    k <- tw$base$optimal
     out <- c(out, paste0("<h3>", .pex_xml(tw$x), " and ", .pex_xml(tw$y), "</h3>"),
              paste0("<p>", .pex_xml(.pex_twoway_sentence(tw)), "</p>"),
              if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
              .pex_html_plot(function() pex_plot_twoway(tw),
                             paste("Optimal strategy over", tw$x, "and", tw$y),
-                            height = 5.5))
+                            height = 5.5),
+             # A two-way PSA (D203): the probability of the base case's
+             # optimal strategy, as the sentence gives its range.
+             if (isTRUE(tw$n_sim > 0L)) {
+               .pex_html_plot(function() pex_plot_twoway(tw, "probability", k),
+                              paste("Probability that", k, "is cost-effective over", tw$x,
+                                    "and", tw$y),
+                              height = 5.5)
+             })
   }
   out
 }

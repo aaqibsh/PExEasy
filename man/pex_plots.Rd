@@ -76,7 +76,11 @@ pex_plot_subgroups(
 
 pex_plot_threshold(threshold)
 
-pex_plot_twoway(twoway)
+pex_plot_twoway(
+  twoway,
+  show = c("optimal", "inmb", "probability"),
+  strategy = NULL
+)
 
 pex_plot_oneway(oneway, parameter = NULL)
 
@@ -86,8 +90,8 @@ pex_plot_budget_impact(impact, currency = NULL)
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
 
 \item{strategy}{Strategies to plot; all by default. For
-\code{pex_plot_replicate()}, one strategy: by default the first that is not
-the comparator.}
+\code{pex_plot_replicate()} and the maps of \code{pex_plot_twoway()}, one strategy:
+by default the first that is not the comparator.}
 
 \item{tornado}{A data frame from \code{\link[=pex_tornado]{pex_tornado()}}.}
 
@@ -136,6 +140,9 @@ the default, or \code{"cost"}, \code{"qaly"} or \code{"ly"} of any strategy.}
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 
 \item{twoway}{A \code{pex_twoway} object from \code{\link[=pex_twoway]{pex_twoway()}}.}
+
+\item{show}{For \code{pex_plot_twoway()}, the map: \code{"optimal"} (the optimal
+strategy, the default), \code{"inmb"} or \code{"probability"} (of \code{strategy}).}
 
 \item{oneway}{A \code{pex_oneway} object from \code{\link[=pex_oneway]{pex_oneway()}}.}
 
@@ -249,7 +256,12 @@ and the base case as a point.
 over the grid of \code{\link[=pex_twoway]{pex_twoway()}}, with white lines where it changes, the
 names inside the regions where they fit and the base case as a point.
 Between grid values each strategy's net benefit is interpolated
-bilinearly, for the drawing only.
+bilinearly, for the drawing only. With \code{show = "inmb"}, the incremental
+net monetary benefit of \code{strategy} versus the comparator in bands, in
+tints of the comparator's color below 0 and of the strategy's above,
+with a line at 0; with \code{show = "probability"} (a two-way PSA), the
+probability that \code{strategy} is cost-effective in bands of 20\%, with a
+line at 50\%. With samples, net benefits are expected net benefits.
 \item \code{pex_plot_oneway()}: with \code{parameter}, or with one parameter in the
 analysis of \code{\link[=pex_oneway]{pex_oneway()}}, every strategy's net monetary benefit over
 its range, the highest in a wide gray band, with dashed lines where the

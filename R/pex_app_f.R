@@ -2168,6 +2168,12 @@ pexeasy_app <- function(model = NULL) {
                "The strategy with the highest net monetary benefit when two parameters",
                "change together, the others at their base values. Blank values use the",
                "parameters' DSA low and high values."),
+      shiny::conditionalPanel(
+        "input.set_type != 'des'",
+        shiny::p(class = "text-muted",
+                 "With samples at each point (a two-way PSA), the other parameters are drawn",
+                 "as in the PSA, with its random seed and sampling: the maps show expected",
+                 "net benefits, and the probability that a strategy is cost-effective.")),
       .pex_guided("twoway", "How to read this"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_x", "First parameter (across)", character(0),
@@ -2188,9 +2194,24 @@ pexeasy_app <- function(model = NULL) {
                                     c("11 x 11" = "11", "21 x 21" = "21", "31 x 31" = "31",
                                       "51 x 51" = "51"),
                                     selected = "31", width = "10rem"),
+                 shiny::conditionalPanel(
+                   "input.set_type != 'des'",
+                   shiny::selectInput("tw_samples", "Samples at each point",
+                                      c("None" = "0", "100" = "100", "500" = "500",
+                                        "1,000" = "1000"), width = "12rem")),
                  shiny::actionButton("run_tw", "Run two-way",
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("tw_text"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_show", "Map",
+                                    c("Optimal strategy" = "optimal",
+                                      "Incremental net benefit" = "inmb",
+                                      "Probability cost-effective" = "probability"),
+                                    width = "16rem"),
+                 shiny::conditionalPanel(
+                   "input.tw_show != 'optimal'",
+                   shiny::selectInput("tw_strategy", "Strategy", character(0),
+                                      width = "14rem"))),
       .pex_plot_output("tw_plot", 520, readout = TRUE)),
     bslib::nav_panel(
       "Scenarios",
@@ -2671,6 +2692,11 @@ pexeasy_app <- function(model = NULL) {
 
 # An analysis of a simulation estimated to take longer asks before it starts.
 .pex_long_run_seconds <- 120
+
+# The most runs of a two-way PSA in the app (D203): the grid's points and the
+# base case times the samples. About 45 seconds for the HIV example; in R,
+# pex_twoway() runs any number.
+.pex_twoway_psa_runs <- 3e5
 # On the website, a simulation of more than five times this many patients
 # first runs this many, timed, to estimate its time (D182).
 .pex_web_trial_patients <- 100L
@@ -2991,7 +3017,7 @@ pexeasy_app <- function(model = NULL) {
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
       for (id in c("dsa_intervention", "scen_intervention", "sg_intervention",
-                   "th_intervention")) {
+                   "th_intervention", "tw_strategy")) {
         choose(id, others, others[1L], opening)
       }
       choose("rep_strategy", s, c(others, comp)[1L], opening)
@@ -4695,12 +4721,39 @@ pexeasy_app <- function(model = NULL) {
       }
       # A grid size the box does not offer is the default.
       n <- if (isTRUE(input$tw_n %in% c("11", "21", "31", "51"))) as.integer(input$tw_n) else 31L
+      # A two-way PSA (D203), with the PSA page's seed and sampling; a
+      # simulation, whose box is hidden, has none.
+      n_sim <- 0L
+      if (m$type != "des" && isTRUE(input$tw_samples %in% c("100", "500", "1000"))) {
+        n_sim <- as.integer(input$tw_samples)
+      }
+      runs <- n_sim * (n * n + 1)
+      if (runs > .pex_twoway_psa_runs) {
+        shiny::showNotification(
+          paste0("A grid of ", n, " x ", n, " with ", format(n_sim, big.mark = ","),
+                 " samples at each point is ", format(runs, big.mark = ","), " runs, more ",
+                 "than the app's ", format(.pex_twoway_psa_runs, big.mark = ",",
+                                          scientific = FALSE),
+                 ": choose a smaller grid or fewer samples."),
+          type = "error", duration = 10)
+        return()
+      }
+      seed <- if (n_sim > 0L) {
+        tryCatch(.pex_psa_seed(input$psa_seed), error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error")
+          FALSE
+        })
+      }
+      if (isFALSE(seed)) return()
+      sampling <- if (identical(input$psa_sampling, "latin")) "latin" else "random"
       # A simulation runs at the n^2 combinations and the base case twice.
       start_analysis(n * n + 2L, function() {
         out <- tryCatch(shiny::withProgress(
           pex_twoway(m, p$name[ax[[1L]]$j], p$name[ax[[2L]]$j], x_range = ax[[1L]]$range,
-                     y_range = ax[[2L]]$range, n = n),
-          message = "Running the two-way analysis"), error = analysis_error)
+                     y_range = ax[[2L]]$range, n = n, n_sim = n_sim, seed = seed,
+                     sampling = sampling,
+                     progress = function(done, total) shiny::setProgress(done / total)),
+          message = "Running the two-way analysis", value = 0), error = analysis_error)
         if (!is.null(out)) tw_res(list(res = out, version = results_version()))
       })
     })
@@ -4714,7 +4767,20 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "tw_plot", function() {
       r <- tw_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run two-way."))
-      pex_plot_twoway(r$res)
+      show <- if (isTRUE(input$tw_show %in% c("inmb", "probability"))) input$tw_show else "optimal"
+      shiny::validate(shiny::need(
+        show != "probability" || isTRUE(r$res$n_sim > 0L),
+        if (r$res$model$type == "des") {
+          "A simulation has no two-way PSA, so no map of the probability."
+        } else {
+          "Run the two-way analysis with samples at each point to see this map."
+        }))
+      # The strategy box follows the current model: another strategy, or the
+      # comparator, is the default.
+      strategy <- input$tw_strategy
+      others <- setdiff(r$res$model$strategies$name, .pex_comparator(r$res$model))
+      if (!isTRUE(strategy %in% others)) strategy <- NULL
+      pex_plot_twoway(r$res, show, strategy)
     })
 
     # Scenarios

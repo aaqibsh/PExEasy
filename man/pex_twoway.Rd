@@ -4,7 +4,19 @@
 \alias{pex_twoway}
 \title{Two-way sensitivity analysis}
 \usage{
-pex_twoway(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL, n = 31L)
+pex_twoway(
+  model,
+  x,
+  y,
+  wtp = NULL,
+  x_range = NULL,
+  y_range = NULL,
+  n = 31L,
+  n_sim = 0L,
+  seed = 12345L,
+  sampling = c("random", "latin"),
+  progress = NULL
+)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -18,14 +30,26 @@ axis of \code{\link[=pex_plot_twoway]{pex_plot_twoway()}}).}
 default its DSA low and high values.}
 
 \item{n}{Number of values of each parameter, from 3 to 101.}
+
+\item{n_sim}{Number of samples of the other parameters at each
+combination, up to 100,000; 0 (the default) keeps them at their base
+values.}
+
+\item{seed, sampling}{Random seed and sampling of the samples, as in
+\code{\link[=pex_run_psa]{pex_run_psa()}}.}
+
+\item{progress}{Optional function called after each chunk of runs with the
+number of runs done and the total.}
 }
 \value{
 An object of class \code{pex_twoway}: a list with the \code{model}, \code{x},
 \code{y}, \code{wtp}, \code{x_values} and \code{y_values} (the \code{n} values of each), \code{grid} (a
 data frame with \code{x}, \code{y} and \code{optimal}, the strategy with the highest net
 benefit, for the \code{n}^2 combinations, \code{x} varying fastest), \code{cost} and
-\code{qaly} (matrices of combinations x strategies) and \code{base} (a list with
-the base-case values \code{x} and \code{y} and the \code{optimal} strategy there).
+\code{qaly} (matrices of combinations x strategies; with samples, their
+means), \code{base} (a list with the base-case values \code{x} and \code{y} and the
+\code{optimal} strategy there), \code{n_sim}, and with samples \code{seed}, \code{sampling},
+\code{prob} (a matrix of combinations x strategies) and \code{base$prob}.
 }
 \description{
 Runs the model over a grid of values of two parameters, every other input
@@ -45,11 +69,26 @@ changes only with the parameters; with other patients, the edges between
 the strategies would move by their Monte Carlo error. A simulation runs
 \code{n}^2 + 2 times (the default grid of 31 x 31: 963 runs), so give a slow
 simulation a smaller \code{n}.
+
+With \code{n_sim} samples (a two-way PSA), the parameters are drawn as in
+\code{\link[=pex_run_psa]{pex_run_psa()}}, once, and the same \code{n_sim} samples are run at every
+combination with \code{x} and \code{y} set to its values, and at the base values of
+\code{x} and \code{y}: \code{n_sim} x (\code{n}^2 + 1) runs. A Dirichlet group that holds \code{x}
+or \code{y} gives what they leave to its other parameters, in proportion to
+their draws. Parameters correlated with \code{x} or \code{y} keep their draws: they
+are not drawn given its value. The optimal strategy is then the one with
+the highest expected net benefit, and \code{prob} the share of samples in which
+each strategy has the highest net benefit: its probability of being
+cost-effective. Not offered for patient-level simulations.
 }
 \examples{
 tw <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
                  x_range = c(0, 10000), n = 21)
 tw
+# A two-way PSA: 100 samples of the other parameters at each combination
+tw_psa <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
+                     x_range = c(0, 10000), n = 11, n_sim = 100)
+pex_plot_twoway(tw_psa, show = "probability")
 }
 \seealso{
 \code{\link[=pex_plot_twoway]{pex_plot_twoway()}}, \code{\link[=pex_threshold]{pex_threshold()}}

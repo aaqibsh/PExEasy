@@ -2448,6 +2448,29 @@ test_that("pex_twoway explains what it cannot do", {
   expect_error(pex_twoway(m, "rr_comb", "c_med_A", x_range = c(0.5, 6)), "rr_comb = ")
 })
 
+test_that("a two-way PSA runs the same samples at every combination", {
+  m <- pex_example("hiv")
+  tw <- pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000), y_range = c(0.3, 0.9),
+                   n = 3, n_sim = 20, seed = 1)
+  expect_equal(dim(tw$prob), c(9L, 2L))
+  expect_equal(unname(rowSums(tw$prob)), rep(1, 9))
+  s <- pex_sample_parameters(m, 20, seed = 1)
+  s[, "c_lami"] <- 0
+  s[, "rr_comb"] <- 0.3
+  r <- .pex_engine(.pex_prepare(m), s)
+  expect_equal(unname(tw$cost[1L, ]), unname(colMeans(r$cost)))
+  best <- max.col(tw$wtp * r$qaly - r$cost, ties.method = "first")
+  expect_equal(unname(tw$prob[1L, ]), tabulate(best, 2L) / 20)
+  nmb <- tw$wtp * tw$qaly - tw$cost
+  expect_equal(tw$grid$optimal, colnames(nmb)[max.col(nmb, ties.method = "first")])
+  expect_match(.pex_twoway_sentence(tw), "probability that")
+  expect_error(pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 1), n_sim = -1), "'n_sim'")
+  des <- pex_example("exacerbations")
+  p <- des$parameters$name
+  expect_error(pex_twoway(des, p[1L], p[2L], x_range = c(0, 1), y_range = c(0, 1), n_sim = 5),
+               "not offered")
+})
+
 test_that("each scenario equals a run of the model changed by hand", {
   waning <- "ifelse(cycle <= 5, rate_to_prob(base_rate * hr_new), p_HS)"
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

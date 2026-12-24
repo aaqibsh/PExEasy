@@ -417,7 +417,12 @@
 #'   over the grid of [pex_twoway()], with white lines where it changes, the
 #'   names inside the regions where they fit and the base case as a point.
 #'   Between grid values each strategy's net benefit is interpolated
-#'   bilinearly, for the drawing only.
+#'   bilinearly, for the drawing only. With `show = "inmb"`, the incremental
+#'   net monetary benefit of `strategy` versus the comparator in bands, in
+#'   tints of the comparator's color below 0 and of the strategy's above,
+#'   with a line at 0; with `show = "probability"` (a two-way PSA), the
+#'   probability that `strategy` is cost-effective in bands of 20%, with a
+#'   line at 50%. With samples, net benefits are expected net benefits.
 #' * `pex_plot_oneway()`: with `parameter`, or with one parameter in the
 #'   analysis of [pex_oneway()], every strategy's net monetary benefit over
 #'   its range, the highest in a wide gray band, with dashed lines where the
@@ -439,8 +444,8 @@
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default. For
-#'   `pex_plot_replicate()`, one strategy: by default the first that is not
-#'   the comparator.
+#'   `pex_plot_replicate()` and the maps of `pex_plot_twoway()`, one strategy:
+#'   by default the first that is not the comparator.
 #' @param tornado A data frame from [pex_tornado()].
 #' @param n Maximum number of parameters shown.
 #' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
@@ -467,6 +472,8 @@
 #'   the default, or `"cost"`, `"qaly"` or `"ly"` of any strategy.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
+#' @param show For `pex_plot_twoway()`, the map: `"optimal"` (the optimal
+#'   strategy, the default), `"inmb"` or `"probability"` (of `strategy`).
 #' @param oneway A `pex_oneway` object from [pex_oneway()].
 #' @param parameter For `pex_plot_oneway()`, the parameter whose net
 #'   benefits to draw; by default the bars of every parameter.
@@ -1609,14 +1616,37 @@ pex_plot_threshold <- function(threshold) {
 
 #' @rdname pex_plots
 #' @export
-pex_plot_twoway <- function(twoway) {
+pex_plot_twoway <- function(twoway, show = c("optimal", "inmb", "probability"),
+                            strategy = NULL) {
   if (!inherits(twoway, "pex_twoway")) {
     stop("'twoway' must be the result of pex_twoway().", call. = FALSE)
   }
+  show <- match.arg(show)
   tw <- twoway
   strategies <- tw$model$strategies$name
   K <- length(strategies)
+  psa <- isTRUE(tw$n_sim > 0L)
+  if (show == "probability" && !psa) {
+    stop("pex_plot_twoway(): the map of the probability of being cost-effective needs a ",
+         "two-way PSA: run pex_twoway() with 'n_sim' samples.", call. = FALSE)
+  }
+  comp <- .pex_comparator(tw$model)
+  if (show != "optimal") {
+    strategy <- strategy %||% setdiff(strategies, comp)[1L]
+    .pex_assert_strategy(strategy, strategies, "pex_plot_twoway", "strategy")
+    if (show == "inmb" && strategy == comp) {
+      stop("pex_plot_twoway(): the strategy must differ from the comparator ('", comp, "').",
+           call. = FALSE)
+    }
+  }
   ink <- .pex_ink[["primary"]]
+  money <- .pex_money(tw$wtp, tw$model$settings$currency)
+  # Colors mixed with white: weight w of the color, both recycled.
+  mix <- function(col, w) {
+    n <- max(length(col), length(w))
+    rgb01 <- grDevices::col2rgb(rep_len(col, n)) / 255
+    grDevices::rgb(t(1 - (1 - rgb01) * rep(rep_len(w, n), each = 3L)))
+  }
   # Each strategy's net benefit on a finer grid of m x m points, interpolated
   # bilinearly between the model's grid values: Ax %*% N %*% t(Ay).
   m <- 201L
@@ -1633,14 +1663,18 @@ pex_plot_twoway <- function(twoway) {
   fy <- fine_axis(tw$y_values)
   nmb <- tw$wtp * tw$qaly - tw$cost
   nx <- length(tw$x_values)
-  fine <- vapply(seq_len(K), function(k) fx$A %*% matrix(nmb[, k], nx) %*% t(fy$A),
-                 matrix(0, m, m))
+  fine_of <- function(v) fx$A %*% matrix(v, nx) %*% t(fy$A)
+  base_shown <- tw$base$x >= tw$x_values[1L] && tw$base$x <= tw$x_values[nx] &&
+    tw$base$y >= tw$y_values[1L] && tw$base$y <= tw$y_values[length(tw$y_values)]
+  if (show != "optimal") {
+    return(invisible(.pex_plot_twoway_bands(tw, show, strategy, comp, fx, fy,
+                                            fine_of, nmb, mix, money, base_shown)))
+  }
+  fine <- vapply(seq_len(K), \(k) fine_of(nmb[, k]), matrix(0, m, m))
   best <- matrix(.pex_nmb_best(matrix(fine, m * m, K)), m, m)
   shown <- sort(unique(c(best)))
   # Opaque tints of the strategies' colors, so they read as areas.
-  tint <- grDevices::rgb(t(1 - 0.45 * (1 - grDevices::col2rgb(.pex_series_col(seq_len(K))) / 255)))
-  base_shown <- tw$base$x >= tw$x_values[1L] && tw$base$x <= tw$x_values[nx] &&
-    tw$base$y >= tw$y_values[1L] && tw$base$y <= tw$y_values[length(tw$y_values)]
+  tint <- mix(.pex_series_col(seq_len(K)), 0.45)
   keys <- c(strategies[shown], if (base_shown) "Base case")
   lg <- .pex_legend_grid(keys)
   op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
@@ -1648,8 +1682,8 @@ pex_plot_twoway <- function(twoway) {
   op2 <- graphics::par(xaxs = "i", yaxs = "i")
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
   .pex_frame(range(tw$x_values), range(tw$y_values),
-             paste("Optimal strategy at", .pex_money(tw$wtp, tw$model$settings$currency),
-                   "per QALY"), tw$x, tw$y)
+             paste(if (psa) "Strategy with the highest expected net benefit at" else
+                     "Optimal strategy at", money, "per QALY"), tw$x, tw$y)
   graphics::image(fx$at, fy$at, best, col = tint, breaks = seq(0.5, K + 0.5),
                   useRaster = TRUE, add = TRUE)
   # Where the optimal strategy changes: each strategy's net benefit minus the
@@ -1699,6 +1733,70 @@ pex_plot_twoway <- function(twoway) {
               pt.cex = c(rep(2, length(shown)), if (base_shown) 1.5), pt.lwd = 1.5,
               ncol = lg$ncol)
   invisible(twoway)
+}
+
+# The maps of pex_plot_twoway() in bands (D203): the incremental net benefit
+# of `strategy` versus `comp` ("inmb"), in tints of the comparator's color
+# below 0 and of the strategy's above, deeper the further from 0, with a line
+# at 0; or the probability that `strategy` is cost-effective ("probability",
+# a two-way PSA), in five bands of its color, with a line at 50%. The fine
+# grid, `nmb`, `mix()`, `money` and `base_shown` are pex_plot_twoway()'s.
+.pex_plot_twoway_bands <- function(tw, show, strategy, comp, fx, fy, fine_of, nmb, mix,
+                                   money, base_shown) {
+  strategies <- tw$model$strategies$name
+  psa <- isTRUE(tw$n_sim > 0L)
+  ink <- .pex_ink[["primary"]]
+  k <- match(strategy, strategies)
+  if (show == "inmb") {
+    z <- fine_of(nmb[, k] - nmb[, match(comp, strategies)])
+    breaks <- pretty(range(z), 7L)
+    if (length(breaks) < 2L) breaks <- breaks + c(-1, 1)
+    mid <- (breaks[-1L] + breaks[-length(breaks)]) / 2
+    col <- mix(.pex_series_col(ifelse(mid > 0, k, match(comp, strategies))),
+               0.12 + 0.78 * abs(mid) / max(abs(breaks)))
+    labels <- .pex_tick_labels(breaks)
+    keys <- paste(labels[-length(labels)], "to", labels[-1L])
+    line_at <- 0
+    line_key <- "No difference"
+    title <- paste0(if (psa) "Expected INMB" else "INMB", " of ", strategy, " versus ", comp,
+                    " at ", money, " per QALY")
+  } else {
+    # Bilinear interpolation stays within 0 and 1 but for rounding.
+    z <- pmin(pmax(fine_of(tw$prob[, k]), 0), 1)
+    breaks <- seq(0, 1, 0.2)
+    col <- mix(.pex_series_col(k), c(0.1, 0.28, 0.46, 0.64, 0.82))
+    keys <- c("0 to 20%", "20 to 40%", "40 to 60%", "60 to 80%", "80 to 100%")
+    line_at <- 0.5
+    line_key <- "50%"
+    title <- paste0("Probability that ", strategy, " is cost-effective at ", money,
+                    " per QALY")
+  }
+  nb <- length(col)
+  line_shown <- min(z) < line_at && max(z) > line_at
+  keys <- c(keys, if (line_shown) line_key, if (base_shown) "Base case")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  op2 <- graphics::par(xaxs = "i", yaxs = "i")
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  .pex_frame(range(tw$x_values), range(tw$y_values), title, tw$x, tw$y)
+  graphics::image(fx$at, fy$at, z, col = col, breaks = breaks, useRaster = TRUE, add = TRUE)
+  if (line_shown) {
+    graphics::contour(fx$at, fy$at, z, levels = line_at, drawlabels = FALSE, add = TRUE,
+                      col = ink, lwd = 2)
+  }
+  if (base_shown) {
+    graphics::points(tw$base$x, tw$base$y, pch = 21, cex = 1.6, lwd = 2, col = "white",
+                     bg = ink)
+  }
+  .pex_readout_items(.pex_twoway_readout(tw), tw$grid$x, tw$grid$y)
+  .pex_legend(legend = keys, pch = c(rep(22, nb), if (line_shown) NA, if (base_shown) 21),
+              pt.bg = c(col, if (line_shown) NA, if (base_shown) ink),
+              col = c(col, if (line_shown) ink, if (base_shown) "white"),
+              pt.cex = c(rep(2, nb), if (line_shown) 1, if (base_shown) 1.5), pt.lwd = 1.5,
+              lty = c(rep(NA, nb), if (line_shown) 1, if (base_shown) NA),
+              lwd = c(rep(NA, nb), if (line_shown) 2, if (base_shown) NA), ncol = lg$ncol)
+  tw
 }
 
 #' @rdname pex_plots
@@ -1822,13 +1920,19 @@ pex_plot_oneway <- function(oneway, parameter = NULL) {
 # the map, so that the plot's record keeps only the analysis.
 .pex_twoway_readout <- function(tw) {
   nmb <- tw$wtp * tw$qaly - tw$cost
+  psa <- isTRUE(tw$n_sim > 0L)
   function(i) {
     best <- .pex_nmb_best(nmb[i, , drop = FALSE])
     values <- vapply(nmb[i, ], .pex_readout_value, "", format = "money")
-    paste0("Net monetary benefit when ", tw$x, " is ", .pex_num_label(tw$grid$x[i], 4), " and ",
-           tw$y, " is ", .pex_num_label(tw$grid$y[i], 4), ": ",
+    paste0(if (psa) "Expected net" else "Net", " monetary benefit when ", tw$x, " is ",
+           .pex_num_label(tw$grid$x[i], 4), " and ", tw$y, " is ",
+           .pex_num_label(tw$grid$y[i], 4), ": ",
            paste0(colnames(nmb), " ", values, ifelse(seq_along(values) == best, " (optimal)", ""),
-                  collapse = "; "))
+                  collapse = "; "),
+           if (psa) {
+             paste0(". Probability cost-effective: ",
+                    paste(colnames(nmb), .pex_pct(tw$prob[i, ]), collapse = "; "))
+           })
   }
 }
 

@@ -1809,6 +1809,20 @@ values. The lines where the optimal strategy changes are the two-way
 thresholds; between grid values the plot interpolates each strategy's net
 benefit, so they are smooth.
 
+With `n_sim`, `pex_twoway()` runs a two-way PSA: the other parameters are
+drawn as in the PSA, the same samples at every point, so the map shows the
+strategy with the highest expected net benefit, and `pex_plot_twoway()`
+can show the probability that a strategy is cost-effective. Its
+`show = "inmb"` maps the incremental net benefit, with or without samples.
+Each point runs every sample: 11 x 11 points and the base values with 100
+samples are 12,200 runs.
+
+```{r}
+tw_psa <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
+                     x_range = c(0, 10000), n = 11, n_sim = 100)
+pex_plot_twoway(tw_psa, show = "probability")
+```
+
 The probabilistic analysis draws all uncertain parameters at once. The same
 seed always gives the same results.
 

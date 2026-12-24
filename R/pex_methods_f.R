@@ -1701,16 +1701,37 @@ li { margin: 0.2em 0; }"
     out <- c(out, list(.pex_doc_h(3, "Two-way sensitivity analysis")),
              lapply(analyses$twoway, function(tw) {
                n <- length(tw$x_values)
+               # A two-way PSA (D203): the same samples at every combination.
+               psa <- isTRUE(tw$n_sim > 0L)
+               how <- c(if (identical(tw$sampling, "latin")) "a Latin hypercube",
+                        if (!is.null(tw$seed)) paste("random seed", tw$seed))
                .pex_doc_p(code(tw$x), " (from ", num(tw$x_values[1L]), " to ",
                           num(tw$x_values[n]), ") and ", code(tw$y), " (from ",
                           num(tw$y_values[1L]), " to ", num(tw$y_values[n]), ") were varied ",
                           "together over a grid of ", n, " \u00d7 ", n, " evenly spaced values, ",
-                          "every other input at its base-case value",
+                          if (psa) {
+                            paste0("the other parameters drawn from their distributions in ",
+                                   formatC(tw$n_sim, format = "d", big.mark = ","),
+                                   " samples, the same at every combination",
+                                   if (length(how) > 0L) {
+                                     paste0(" (", paste(how, collapse = "; "), ")")
+                                   })
+                          } else {
+                            "every other input at its base-case value"
+                          },
                           if (des) paste(" and each combination a run of the simulation with",
                                          same),
-                          ". At each combination, the ",
-                          "optimal strategy was the one with the highest net monetary benefit at ",
-                          money(tw$wtp), " per QALY (ties went to the strategy listed first).")
+                          ". At each combination, the optimal strategy was the one with the ",
+                          "highest ", if (psa) "expected ", "net monetary benefit at ",
+                          money(tw$wtp), " per QALY (ties went to the strategy listed first)",
+                          if (psa) {
+                            paste0(", and the probability that a strategy was cost-effective ",
+                                   "was the share of the samples in which its net monetary ",
+                                   "benefit was the highest. A Dirichlet group holding a varied ",
+                                   "parameter gave what the parameter left to its other ",
+                                   "parameters, in proportion to their draws; parameters ",
+                                   "correlated with the varied ones kept their draws")
+                          }, ".")
              }))
   }
   if (!is.null(analyses$scenarios)) {

@@ -8116,3 +8116,32 @@ later), **Open** (needs your input before going further).
 - **Test:** a two-level tree's costs and QALYs match the hand calculation,
   its siblings' tops add up to 1, its PSA runs, and step 2 refuses a point
   with one branch.
+
+### D203. Maps of the INMB and a two-way PSA — Adopted **[discuss]**
+
+- **What:** the two-way analysis (D52) gains what D52 left out: a map of
+  the incremental net benefit of a strategy versus the comparator, and a
+  two-way PSA, `pex_twoway(n_sim = )`, whose maps show the strategy with
+  the highest expected net benefit and the probability that a strategy is
+  cost-effective at each point. App: samples at each point (none, 100, 500,
+  1,000), a map and a strategy box; report: the probability map of the base
+  case's optimal strategy; methods: the samples.
+- **Why:** PLAN 5.4 ("a two-way PSA") and D52's [discuss]: the optimal
+  strategy alone hides by how much and how surely it is optimal.
+- **How:** the samples are drawn once (`pex_sample_parameters()`) and run at
+  every point with x and y set, 5,000 runs at a time, sums kept per point
+  by `rowsum()`; a Dirichlet group holding x or y gives what they leave to
+  its others in proportion to their draws. The INMB map uses tints of the
+  comparator's color below 0 and of the strategy's above, deeper further
+  from 0, bands from `pretty()`; the probability map five bands of 20% in
+  the strategy's color, a line at 50%.
+- **[discuss]:** (1) parameters correlated with x or y keep their draws
+  rather than being drawn given x and y; (2) the app refuses more than
+  300,000 runs (about 45 seconds for the HIV example) rather than asking;
+  (3) the app takes the PSA page's seed and sampling; (4) not for
+  simulations; (5) the samples are not kept in saved files or the session
+  script, and the report draws only the probability map; (6) the INMB map
+  is of one strategy versus the comparator, not of every pair.
+- **Test:** at one point the means and probabilities equal a PSA's samples
+  run with x and y set by hand; each map draws; the probability map needs
+  samples.

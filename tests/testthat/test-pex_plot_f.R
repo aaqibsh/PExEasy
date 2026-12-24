@@ -257,6 +257,19 @@ test_that("pex_plot_twoway maps the optimal strategy", {
   expect_error(pex_plot_twoway(ss$grid), "pex_twoway")
 })
 
+test_that("pex_plot_twoway maps the incremental net benefit and the probability", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  hiv <- pex_example("hiv")
+  tw <- pex_twoway(hiv, "c_lami", "rr_comb", x_range = c(0, 10000), n = 5)
+  expect_invisible(pex_plot_twoway(tw, "inmb"))
+  expect_error(pex_plot_twoway(tw, "probability"), "two-way PSA")
+  expect_error(pex_plot_twoway(tw, "inmb", strategy = .pex_comparator(hiv)), "comparator")
+  psa <- pex_twoway(hiv, "c_lami", "rr_comb", x_range = c(0, 10000), n = 3, n_sim = 10)
+  expect_invisible(pex_plot_twoway(psa, "probability"))
+  expect_invisible(pex_plot_twoway(psa))
+})
+
 test_that("pex_plot_evppi draws one bar per parameter", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

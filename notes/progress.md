@@ -27526,6 +27526,15 @@ run once (12 of 13 passed; the failing check was the test's own, which
 counted the QALY row of an end as a chance; corrected before any rerun).
 Untried: the dialog in a browser.
 
+## 11.73 Maps of the INMB and a two-way PSA (D203)
+
+`pex_twoway(n_sim = )` runs a two-way PSA (`.pex_twoway_psa()`), and
+`pex_plot_twoway(show = "inmb" / "probability", strategy)` draws the two
+new maps (`.pex_plot_twoway_bands()`); the app's Two-way tab has the
+samples, map and strategy boxes; report and methods updated; guide
+paragraph. Two new tests, run once, passed (8 and 5 expectations); the
+report and methods were run once. Untried: the tab in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
