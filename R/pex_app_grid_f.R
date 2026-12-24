@@ -843,6 +843,34 @@
   list(model = .pex_as_model(x), ids = NULL, error = NULL)
 }
 
+# The cells that an edit of strategy `strategy`'s matrix grid changed, set the
+# same in every other strategy (D217): `before` and `after` are the model
+# before and after the edit. A cell is a row of the grid's table by its key
+# columns; a cell the edit cleared is removed from every strategy, and one it
+# filled or changed gets the same formula in every strategy.
+.pex_grid_spread <- function(before, after, section, strategy) {
+  target <- if (section %in% .pex_tree_grids) "node_values" else section
+  keys <- switch(section, transitions = c("from", "to"), curves = , initial_shares = "state",
+                 node_probabilities = , node_payoffs = c("node", "value"), c("state", "value"))
+  cell <- \(d) do.call(paste, c(unname(as.list(d[keys])), sep = "\r"))
+  old <- before[[target]][before[[target]]$strategy == strategy, , drop = FALSE]
+  new <- after[[target]][after[[target]]$strategy == strategy, , drop = FALSE]
+  old_key <- cell(old)
+  new_key <- cell(new)
+  filled <- new[!new_key %in% old_key |
+                  new$expression != old$expression[match(new_key, old_key)], , drop = FALSE]
+  changed <- c(cell(filled), setdiff(old_key, new_key))
+  others <- setdiff(after$strategies$name, strategy)
+  if (length(changed) == 0L || length(others) == 0L) return(after)
+  rows <- after[[target]]
+  copies <- filled[rep(seq_len(nrow(filled)), times = length(others)), , drop = FALSE]
+  copies$strategy <- rep(others, each = nrow(filled))
+  x <- unclass(after)
+  x[[target]] <- rbind(rows[!(rows$strategy %in% others & cell(rows) %in% changed), , drop = FALSE],
+                       copies)
+  .pex_as_model(x)
+}
+
 # Adds strategy `name` as a copy of strategy `from`: its description and its
 # rows of transitions, state values, values on entry, curves, starting
 # shares, values at the start and node values. Models keep one row per

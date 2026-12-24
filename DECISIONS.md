@@ -8452,3 +8452,23 @@ later), **Open** (needs your input before going further).
   group's last time with fewer than 20 people); (4) fitted curves on the
   log cumulative hazard plot (D78's second point) still wait; (5) the
   steps stay the default.
+
+### D217. Edits made in every strategy at once — Adopted **[discuss]**
+
+- **What:** D12's postponed point, met without a shared table. A box
+  *Make my edits in every strategy* under each strategy's select
+  (transitions and starting shares, curves, state values, entry values,
+  start values, a tree's probabilities and values): the cells that an edit
+  changed in the strategy shown, found by comparing its rows before and
+  after, are set to the same formula in every other strategy, and a cell
+  cleared is cleared in all (`.pex_grid_spread()`). One undo step.
+- **Why:** the commonest edit in a model with several strategies is a
+  number they share (a probability of death, a state's cost), which had to
+  be typed in each strategy; a shared table with changes per strategy
+  would hide which formula a strategy uses, which D12 refused.
+- **[discuss]:** (1) only the cells changed are copied, so cells already
+  different in other strategies stay so; (2) the box is off by default and
+  not saved in files, and it applies to every edit while ticked,
+  pastes included; (3) a curve set for a dead state is copied to every
+  strategy like any other cell; (4) no R function: in R a row with
+  `strategy = NA` already sets every strategy.

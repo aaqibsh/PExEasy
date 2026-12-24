@@ -36,6 +36,38 @@ test_that("server applies edits of the correlations between parameters", {
   })
 })
 
+test_that("the box under a strategy's select makes an edit in every strategy", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  ui <- as.character(.pex_ui())
+  for (id in c("tr_strategy_all", "sv_strategy_all", "np_strategy_all")) {
+    expect_match(ui, paste0("id=\"", id, "\""), fixed = TRUE)
+  }
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    edit <- function() {
+      g <- .pex_grid_get(model(), "transitions", "New")
+      g$rows$k3[g$rows$from == "Sick"] <- "0.3"
+      session$setInputs(grid_transitions = as.character(jsonlite::toJSON(
+        list(rows = g$rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    }
+    sick_dead <- function() {
+      tr <- model()$transitions
+      tr$expression[tr$from == "Sick" & tr$to == "Dead"]
+    }
+    session$setInputs(tr_strategy = "New", tr_strategy_all = FALSE)
+    edit()
+    expect_equal(sick_dead(), c("p_SD", "0.3"))
+    session$setInputs(undo = 1)
+    session$setInputs(tr_strategy_all = TRUE)
+    edit()
+    expect_equal(sick_dead(), c("0.3", "0.3"))
+    session$setInputs(undo = 2)
+    expect_equal(sick_dead(), c("p_SD", "p_SD"))
+  })
+})
+
 test_that("server applies edits of observed survival and keeps the analyses", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

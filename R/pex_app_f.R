@@ -1210,6 +1210,13 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_grid_div <- function(id) shiny::div(id = id, class = "pex-grid")
 
+# The box under a strategy's select that makes the edits of its grids in
+# every strategy (D217): each cell changed in the strategy shown is set the
+# same in the others.
+.pex_spread_box <- function(id) {
+  shiny::checkboxInput(id, "Make my edits in every strategy", FALSE)
+}
+
 .pex_intro <- function(...) shiny::div(class = "pex-intro", ...)
 
 # Plots keep their height (in pixels, or "auto" for one the server gives): in
@@ -1744,6 +1751,7 @@ pexeasy_app <- function(model = NULL) {
         "one cell of each row for \"everyone else\" (1 minus the rest of the row).")),
       .pex_guided("transitions"),
       shiny::selectInput("tr_strategy", "Strategy", character(0)),
+      .pex_spread_box("tr_strategy_all"),
       .pex_grid_div("grid_transitions"),
       bslib::card(
         bslib::card_header("Starting shares in this strategy"),
@@ -1770,6 +1778,7 @@ pexeasy_app <- function(model = NULL) {
         "surv_spline() takes a spline curve fitted with flexsurvspline() (see Help).")),
       .pex_guided("curves"),
       shiny::selectInput("cv_strategy", "Strategy", character(0)),
+      .pex_spread_box("cv_strategy_all"),
       .pex_grid_div("grid_curves"),
       bslib::card(
         bslib::card_header("Curves as the model uses them"),
@@ -1828,6 +1837,7 @@ pexeasy_app <- function(model = NULL) {
         "\"everyone else\" (1 minus the others). Leave a cell empty for 0.")),
       .pex_guided("probabilities"),
       shiny::selectInput("np_strategy", "Strategy", character(0)),
+      .pex_spread_box("np_strategy_all"),
       .pex_grid_div("grid_node_probabilities"),
       bslib::card(
         bslib::card_header("Tree diagram"),
@@ -1855,10 +1865,12 @@ pexeasy_app <- function(model = NULL) {
       tree_only(
         shiny::h5("Costs and effects at each node"),
         shiny::selectInput("nv_strategy", "Strategy", character(0)),
+        .pex_spread_box("nv_strategy_all"),
         .pex_grid_div("grid_node_payoffs")),
       cycles_only(
         shiny::h5("Values in each state"),
         shiny::selectInput("sv_strategy", "Strategy", character(0)),
+        .pex_spread_box("sv_strategy_all"),
         .pex_grid_div("grid_state_values"),
         bslib::accordion(
           open = FALSE,
@@ -1868,6 +1880,7 @@ pexeasy_app <- function(model = NULL) {
                      "For example the cost of a surgery or of end-of-life care, counted once",
                      "for each person who moves into the state."),
             shiny::selectInput("ev_strategy", "Strategy", character(0)),
+            .pex_spread_box("ev_strategy_all"),
             .pex_grid_div("grid_entry_values")),
           bslib::accordion_panel(
             "One-off costs and QALYs at the start",
@@ -1875,6 +1888,7 @@ pexeasy_app <- function(model = NULL) {
                      "For example the cost of an operation that starts the strategy, counted",
                      "once for each person who starts in the state, without discounting."),
             shiny::selectInput("start_strategy", "Strategy", character(0)),
+            .pex_spread_box("start_strategy_all"),
             .pex_grid_div("grid_start_values"))))),
     bslib::nav_panel(
       "7. Reactions and outcomes", value = "reactions",
@@ -3419,6 +3433,17 @@ pexeasy_app <- function(model = NULL) {
         # The full model, so that renames reach the analysis settings.
         current <- full_model()
         res <- .pex_grid_set(current, sec, inp$rows, ids = ids[[sec]], context = inp$context)
+        # The box under the strategy's select sets the changed cells in every
+        # strategy (D217).
+        if (is.null(res$error) && sec %in% names(strategy_input) &&
+            isTRUE(input[[paste0(strategy_input[[sec]], "_all")]])) {
+          res$model <- tryCatch(
+            .pex_grid_spread(current, res$model, sec, unlist(inp$context$strategy)),
+            error = function(e) {
+              res$error <<- conditionMessage(e)
+              NULL
+            })
+        }
         if (!is.null(res$error)) {
           shiny::showNotification(res$error, type = "error", duration = 8)
           push_grid(sec)

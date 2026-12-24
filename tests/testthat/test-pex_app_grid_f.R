@@ -142,6 +142,40 @@ test_that("a copied strategy has the formulas and results of the original", {
                ignore_attr = TRUE)
 })
 
+test_that(".pex_grid_spread sets the cells an edit changed in every strategy", {
+  m <- .pex_copy_strategy(pex_test_three_state(), "New", "Newer")
+  g <- .pex_grid_get(m, "transitions", "New")
+  rows <- g$rows
+  rows$k3[rows$from == "Sick"] <- "p_SD * 2"
+  rows$k1[rows$from == "Sick"] <- ""
+  after <- .pex_grid_set(m, "transitions", rows, context = g$context)$model
+  spread <- .pex_grid_spread(m, after, "transitions", "New")
+  cell <- function(model, s, from, to) {
+    tr <- model$transitions
+    tr$expression[tr$strategy == s & tr$from == from & tr$to == to]
+  }
+  for (s in c("Old", "New", "Newer")) {
+    expect_equal(cell(spread, s, "Sick", "Dead"), "p_SD * 2")
+    expect_length(cell(spread, s, "Sick", "Healthy"), 0L)
+    expect_equal(cell(spread, s, "Sick", "Sick"), "C")
+  }
+  expect_equal(cell(spread, "Old", "Healthy", "Sick"), "p_HS")
+  expect_equal(cell(spread, "Newer", "Healthy", "Sick"), "p_HS_new")
+  expect_equal(nrow(spread$transitions), nrow(m$transitions) - 3L)
+  expect_identical(.pex_grid_spread(m, m, "transitions", "New"), m)
+
+  g <- .pex_grid_get(m, "state_values", "Old")
+  rows <- g$rows
+  rows$k2[rows$state == "Sick"] <- "1500"
+  after <- .pex_grid_set(m, "state_values", rows, context = g$context)$model
+  sv <- .pex_grid_spread(m, after, "state_values", "Old")$state_values
+  cost <- \(s, state) sv$expression[sv$strategy == s & sv$state == state & sv$value == "cost"]
+  expect_equal(vapply(c("Old", "New", "Newer"), cost, "", "Sick"),
+               c(Old = "1500", New = "1500", Newer = "1500"))
+  expect_equal(vapply(c("Old", "New", "Newer"), cost, "", "Healthy"),
+               c(Old = "100", New = "100 + c_new", Newer = "100 + c_new"))
+})
+
 test_that("cost category renames propagate to values", {
   m <- pex_example("hiv")
   g <- .pex_grid_get(m, "cost_categories")
