@@ -364,6 +364,7 @@
   a$curves <- table(a$curves, c("state", "first", "second"), c("first", "second"))
   a$curve_effects <- table(a$curve_effects, c("strategy", "state", "hr"))
   if (.pex_wizard_none(a$type)) a$type <- "markov"
+  a$ranges <- if (is.null(a$ranges)) 0 else suppressWarnings(as.numeric(a$ranges))[1L]
   a
 }
 
@@ -1081,6 +1082,9 @@
     if (!(.pex_wizard_finite(a$wtp) && a$wtp >= 0)) {
       return("The threshold must be a number of 0 or more.")
     }
+    if (!(.pex_wizard_finite(a$ranges) && a$ranges >= 0 && a$ranges < 1)) {
+      return("How much higher or lower each number could be must be from 0% to below 100%.")
+    }
     NULL
   })
 
@@ -1373,6 +1377,7 @@
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
               c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars, .pex_des_reserved())
+  pars <- .pex_wizard_ranges(pars, a)
   name <- stats::setNames(pars$name, pars$id)
   # A drop of d for w weeks loses d * w * 7 / 365.25 QALYs.
   loss <- function(drop, weeks) {
@@ -1421,6 +1426,145 @@
          paste0("some strategies' ", .pex_wizard_and(lasting), " last only some years from the ",
                 "start (step", if (length(steps) > 1L) "s", " ", .pex_wizard_and(steps), ")")
        })
+}
+
+# The range of each number for the sensitivity analyses (D200): `a$ranges`
+# of its value either way, within the number's limits, as a beta-PERT
+# distribution with its mode at the value and as the DSA's low and high
+# values. Numbers of 0 stay fixed, as do the ages, the life table's numbers,
+# the horizon, the times at which the curves are read and the durations (the
+# years that effects and costs last, the weeks of the drops in quality of
+# life), which are better tested as scenarios. The ranges allow no model that
+# the checks of the answers refuse: a curve's number at the first time stays
+# above the midpoint of its two numbers, and that at the second time below
+# it, both halfway to 1 at most; and where the tops of the ranges would make
+# the moves out of a state add up to more than steps 4 and 5 allow, or an
+# event happen more often than step 4 and its drops in quality of life allow
+# (D164), the tops of the ranges concerned are pulled toward their values, by
+# the same share for all, until they do not.
+.pex_wizard_ranges <- function(pars, a) {
+  pars$dist <- "fixed"
+  pars[c("min", "max", "dsa_low", "dsa_high")] <- NA_real_
+  share <- a$ranges
+  if (!(share > 0)) return(pars)
+  id <- .pex_wizard_pid
+  part <- strsplit(pars$id, "\r", fixed = TRUE)
+  arg <- \(k) vapply(part, \(x) if (length(x) >= k) x[[k]] else "", character(1))
+  kind <- arg(1L)
+  v <- pars$value
+  lo <- v - share * abs(v)
+  hi <- v + share * abs(v)
+  lo[kind != "u"] <- pmax(lo[kind != "u"], 0)
+  unit <- kind %in% c("p", "pf", "ts", "u", "ud0", "uda", "ude")
+  hi[unit] <- pmin(hi[unit], 1)
+  curve <- kind %in% c("s1", "s2")
+  hi[curve] <- pmin(hi[curve], (v[curve] + 1) / 2)
+  for (x in arg(2L)[kind == "s2"]) {
+    k1 <- which(kind == "s1" & arg(2L) == x)
+    k2 <- which(kind == "s2" & arg(2L) == x)
+    mid <- (v[k1] + v[k2]) / 2
+    lo[k1] <- max(lo[k1], mid)
+    hi[k2] <- min(hi[k2], mid)
+  }
+  # Pulls the tops of rows k toward their values, by the largest share of
+  # their ranges for which worst(), of all the tops, is at most `limit`.
+  pull <- function(k, worst, limit) {
+    top <- function(f) {
+      h <- hi
+      h[k] <- v[k] + f * (hi[k] - v[k])
+      h
+    }
+    if (worst(top(1)) <= limit) return(hi)
+    f <- c(0, 1)
+    for (i in 1:50) {
+      mid <- mean(f)
+      f[if (worst(top(mid)) <= limit) 1L else 2L] <- mid
+    }
+    top(f[1L])
+  }
+  at <- function(h, keys, base) {
+    k <- match(keys, pars$id)
+    base[!is.na(k)] <- h[k[!is.na(k)]]
+    base
+  }
+  # The moves out of each state, in the first year in it and later (D165),
+  # with each strategy's hazard ratios in a Markov model, also in the cycles
+  # in which an effect ends or fades away, as step 5 checks them (a
+  # simulation's hazard ratios multiply rates, which have no limit).
+  mv <- .pex_wizard_up(a)
+  markov <- a$type == "markov"
+  for (x in unique(mv$from)) {
+    r <- which(mv$from == x)
+    later_key <- id("p", mv$from[r], mv$to[r])
+    first_key <- id("pf", mv$from[r], mv$to[r])
+    blank <- is.na(mv$first[r])
+    sets <- function(h) {
+      later <- at(h, later_key, mv$number[r] / 100)
+      list(later, ifelse(blank, later, at(h, first_key, mv$first[r] / 100)))
+    }
+    ratios <- list()
+    for (s in if (markov) a$strategies[-1L]) {
+      hr_key <- id("hr", s, mv$from[r], mv$to[r])
+      if (!any(hr_key %in% pars$id)) next
+      shares <- 1
+      if (s %in% names(a$effect_years)) {
+        fade <- if (s %in% names(a$effect_fade)) a$effect_fade[[s]]
+        f <- .pex_wizard_effect_shares(a$effect_years[[s]], fade,
+                                       .pex_wizard_cycles[[a$cycle]]$length,
+                                       .pex_wizard_n_cycles(a))
+        shares <- c(1, unique(f[f > 0 & f < 1]))
+      }
+      ratios[[s]] <- list(key = hr_key, shares = shares)
+    }
+    worst <- function(h) {
+      n <- sets(h)
+      totals <- vapply(n, sum, numeric(1))
+      for (q in ratios) {
+        hr <- at(h, q$key, rep(1, length(r)))
+        for (f in q$shares) {
+          totals <- c(totals, vapply(n, \(m) sum(apply_hr(m, 1 + (hr - 1) * f)), numeric(1)))
+        }
+      }
+      max(totals)
+    }
+    k <- which(pars$id %in% c(later_key, first_key, unlist(lapply(ratios, `[[`, "key"))))
+    limit <- if (a$type == "des") 1 - .pex_wizard_tol else max(1, worst(v))
+    if (length(k)) hi <- pull(k, worst, limit)
+  }
+  # The events that happen again and again (D164), at their highest rate: a
+  # simulation takes at most .pex_wizard_max_rate a year, and their drops in
+  # quality of life must fit in a year.
+  for (e in unique(arg(2L)[kind == "rate"])) {
+    k <- which(kind == "rate" & arg(2L) == e | kind %in% c("rr", "tr") & arg(3L) == e)
+    worst <- function(h) {
+      max(h[kind == "rate" & arg(2L) == e]) * max(1, h[kind == "rr" & arg(3L) == e]) *
+        prod(pmax(1, h[kind == "tr" & arg(3L) == e]))
+    }
+    weeks <- v[kind == "uwe" & arg(2L) == e]
+    limit <- min(if (a$type == "des") .pex_wizard_max_rate,
+                 if (length(weeks)) (1 + .pex_wizard_tol) * 365.25 / (7 * weeks), Inf)
+    if (is.finite(limit)) hi <- pull(k, worst, max(limit, worst(v)))
+  }
+  fixed <- c("age", "age_sd", "other", "doubling", "horizon", "t1", "t2", "ye", "yf", "yc",
+             "uw0", "uwa", "uwe")
+  ranged <- !(kind %in% fixed) & hi > lo
+  pars$dist[ranged] <- "pert"
+  pars$min[ranged] <- pars$dsa_low[ranged] <- lo[ranged]
+  pars$max[ranged] <- pars$dsa_high[ranged] <- hi[ranged]
+  pars
+}
+
+# The sentence of a built model's description on the ranges of its numbers
+# for the sensitivity analyses (D200).
+.pex_wizard_ranges_note <- function(share) {
+  if (!(share > 0)) {
+    return("Next: give each parameter's uncertainty (5) for the probabilistic analysis.")
+  }
+  paste0("Each parameter (5) varies up to ", .pex_wizard_num(100 * share), "% of its value ",
+         "either way in the sensitivity analyses, within its limits, as a beta-PERT ",
+         "distribution with its mode at the value: an assumption, to replace with ranges from ",
+         "studies where they exist. The ages, death from other causes, the time horizon, the ",
+         "times at which curves are read and how long effects, costs and drops last stay fixed.")
 }
 
 # The Markov model of checked answers and their parts, or the partitioned
@@ -1722,7 +1866,7 @@
                  ", or the share of the effect left, on average, as it fades"
                })
       },
-      ". Next: give each parameter's uncertainty (5) for the probabilistic analysis."),
+      ". ", .pex_wizard_ranges_note(a$ranges)),
     settings = pex_settings(cycle_length = cycle$length, n_cycles = .pex_wizard_n_cycles(a),
                             discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
@@ -1746,7 +1890,8 @@
                         paste("Costs of the events that happen again and again, such as a stay",
                               "in hospital, from their yearly numbers")
                       })),
-    parameters = p$pars[c("name", "description", "value")],
+    parameters = p$pars[c("name", "description", "value", "dist", "min", "max", "dsa_low",
+                          "dsa_high")],
     calculations = calculations,
     type = if (psm) "psm" else "markov",
     transitions = transitions,
@@ -2323,13 +2468,14 @@
       if (!is.null(p$lasting)) paste0(". S", substring(p$lasting, 2L)),
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "calculations (5) turn the yearly numbers into rates, the items (6) hold each person's ",
-      "values and the reactions (7) what each event changes. Next: give each parameter's ",
-      "uncertainty (5) for the probabilistic analysis."),
+      "values and the reactions (7) what each event changes. ",
+      .pex_wizard_ranges_note(a$ranges)),
     settings = pex_settings(discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
                             currency = p$currency, comparator = p$first, patients = a$patients),
     strategies = strategies,
-    parameters = p$pars[c("name", "description", "value")],
+    parameters = p$pars[c("name", "description", "value", "dist", "min", "max", "dsa_low",
+                          "dsa_high")],
     calculations = calculations,
     items = items,
     events = events,
@@ -3147,7 +3293,11 @@
     event_drops = drops(happening, "event", "wz_de", "wz_we"),
     currency = if (is.na(currency)) "" else trimws(currency),
     discount = required(get("wz_discount")),
-    wtp = required(get("wz_wtp")))
+    wtp = required(get("wz_wtp")),
+    ranges = {
+      ranges <- number(get("wz_ranges"))
+      if (is.null(ranges)) 0 else ranges
+    })
 }
 
 # A number box with its question as its accessible name. The class gives it
@@ -3782,7 +3932,16 @@
                    "year in full health (a QALY). Take it from the guidelines you report to."),
              shiny::uiOutput("wz_utilities"),
              .pex_wizard_field("wz_wtp", number("wz_wtp", 20000),
-                               "Threshold per year in full health (QALY)", width = "18rem")),
+                               "Threshold per year in full health (QALY)", width = "18rem"),
+             intro("The sensitivity analyses vary each number within a range: give one for",
+                   "all of them here, and ranges from studies later where you have them",
+                   "(Build > Parameters)."),
+             shiny::selectInput(
+               "wz_ranges", "Each number could be", width = "18rem",
+               c("10% higher or lower" = "0.1", "20% higher or lower" = "0.2",
+                 "30% higher or lower" = "0.3", "50% higher or lower" = "0.5",
+                 "Leave without ranges" = "0"),
+               selected = text("wz_ranges", "0.2"))),
         step(8, "Is this sensible?",
              cycles_only(intro("The model is built from your answers and run. Check what it",
                                "implies, and go back to change an answer.")),

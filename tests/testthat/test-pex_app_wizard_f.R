@@ -225,6 +225,24 @@ test_that("step 3 fills in death from other causes from a country's life table",
   })
 })
 
+test_that("the builder gives each number a range that keeps the model valid", {
+  expect_true(all(.pex_wizard_model(wizard_answers())$parameters$dist == "fixed"))
+  m <- .pex_wizard_model(wizard_answers(
+    moves = data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                       number = c(80, 15, 20)),
+    effects = data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 1.1),
+    ranges = 0.2))
+  p <- m$parameters
+  top <- stats::setNames(p$max, p$name)
+  expect_equal(unlist(p[p$name == "p_sick_dead", c("min", "max", "dsa_low", "dsa_high")],
+                      use.names = FALSE), c(0.16, 0.24, 0.16, 0.24))
+  expect_equal(top[["u_healthy"]], 1)
+  expect_lte(top[["p_healthy_sick"]] + top[["p_healthy_dead"]], 1)
+  expect_lte(apply_hr(top[["p_healthy_sick"]], top[["hr_statin_healthy_sick"]]) +
+               top[["p_healthy_dead"]], 1)
+  expect_no_error(pex_run_psa(m, n_sim = 50))
+})
+
 test_that(".pex_wizard_model names the step of each answer it cannot use", {
   bad <- function(pattern, ...) {
     expect_error(.pex_wizard_model(wizard_answers(...)), pattern)

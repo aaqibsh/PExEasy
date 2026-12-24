@@ -27502,6 +27502,12 @@ line. Two new tests, each run once (passed); plots looked at once.
 `.pex_report_by_state()` adds the undiscounted life-year table (clinical
 outcomes). One new test, run once (passed).
 
+## 11.70 Ranges for the builder's numbers (D200)
+
+Step 7 asks how much higher or lower each number could be;
+`.pex_wizard_ranges()` gives each parameter a beta-PERT range and DSA values
+that keep the model valid. One new test, run once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -8044,3 +8044,30 @@ later), **Open** (needs your input before going further).
   (2) the app shows them with its own box (Discounted off), as before.
 - **Test:** the caption is in the report of the three-state model.
 
+### D200. Ranges for the builder's numbers — Adopted **[discuss]**
+
+- **What:** step 7 of *Build a model step by step* asks how much higher or
+  lower each number could be (10%, 20%, the default, 30% or 50% either
+  way, or no ranges); every parameter then gets that range, within its
+  limits, as a beta-PERT distribution with its mode at the value (D194)
+  and as its DSA low and high values, and the description says so.
+- **Why:** D124's open point (4): the models opened without uncertainty,
+  so the DSA and PSA needed every range typed in first.
+- **How:** bounded draws keep every run a valid model: numbers of 100 and
+  qualities of life stay at most 1, a curve's two readings keep their
+  order (split at their midpoint) and stay at most halfway to 1, and where
+  the tops of the ranges would let the moves out of a state add up past
+  what steps 4 and 5 allow (with hazard ratios, in the cycles in which
+  effects end or fade) or an event happen more often than a simulation
+  takes or its drops fit in a year, the tops of those numbers are pulled
+  toward their values by one share, found by bisection.
+- **[discuss]:** (1) a 20% default, an assumption labelled as such, rather
+  than no ranges; (2) beta-PERT for every kind of number rather than beta,
+  gamma and lognormal by kind (their tails would break the limits); (3)
+  durations (years of effects and costs, weeks of drops), ages, death from
+  other causes, the horizon and the times curves are read stay fixed; (4)
+  pulled tops make some ranges lopsided; (5) the choice applies to every
+  number at once, not one by one.
+- **Test:** a model with two competing moves and a hazard ratio keeps
+  their sums within 1 at the tops, and its PSA runs.
+
