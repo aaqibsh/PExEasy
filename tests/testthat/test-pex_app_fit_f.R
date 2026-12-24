@@ -337,6 +337,33 @@ test_that("the fit page rebuilds published curves and puts a probability into a 
   })
 })
 
+test_that("a saved file keeps the fit page's data, choices and fits", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  saved <- tempfile(fileext = ".json")
+  want <- NULL
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"),
+                      fit_unit = "years", fit_time = "recyrs", fit_event = "censrec",
+                      fit_name = "rfs", fit_dists = c("exponential", "weibull"), fit_run = 1)
+    want <<- fit_page$fits()
+    file.copy(output$dl_json, saved, overwrite = TRUE)
+  })
+  expect_false(is.null(want))
+  expect_identical(pex_read_json(saved), pex_example("cancer_psm"))
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    session$setInputs(open_file = list(datapath = saved, name = "saved.json"))
+    expect_equal(fit_page$data(), utils::read.csv(path))
+    expect_equal(fit_page$fits(), want)
+    expect_match(output$fit_file_note$html, "kept in the model's file", fixed = TRUE)
+  })
+})
+
 test_that("the fit page checks percentages and names the lines of a file", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

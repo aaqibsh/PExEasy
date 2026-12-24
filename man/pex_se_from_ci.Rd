@@ -4,7 +4,7 @@
 \alias{pex_se_from_ci}
 \title{Standard error from a confidence interval}
 \usage{
-pex_se_from_ci(lower, upper, dist, level = 0.95)
+pex_se_from_ci(lower, upper, dist, level = 0.95, value = NULL)
 }
 \arguments{
 \item{lower, upper}{Lower and upper limits of the interval (vectors of the
@@ -15,6 +15,11 @@ same length).}
 standard error is on another scale.}
 
 \item{level}{Confidence level of the interval.}
+
+\item{value}{The parameter's value (the mean of a beta or gamma
+distribution), one for all intervals or one each, to fit the standard
+error of a beta or gamma distribution to both limits; \code{NULL}, the
+default, gives the normal approximation.}
 }
 \value{
 The standard error, one per interval.
@@ -32,12 +37,20 @@ level (1.96 for 95\%): the interval of a ratio, such as a hazard ratio, is
 symmetric on that scale. For the normal, beta and gamma distributions it
 is \eqn{(upper - lower) / (2 z)}{(upper - lower) / (2 z)}, the normal
 approximation; beta and gamma distributions with this standard error have
-an interval close to the published one unless it is very skewed. The app
-shows the interval each distribution then has, to check.
+an interval close to the published one unless it is very skewed. Given
+the parameter's \code{value}, the standard error of a beta or gamma
+distribution is instead fitted to both limits: the one whose distribution
+with that mean has the interval closest to them (least squares of the two
+limits). The normal's formula above is already that fit, and the
+lognormal's is the fit on the log scale. The app shows the interval each
+distribution then has, to check.
 }
 \examples{
 # A hazard ratio of 0.509 (95\% CI 0.365 to 0.710), a lognormal parameter
 pex_se_from_ci(0.365, 0.710, "lognormal")
 # A utility of 0.85 (95\% CI 0.79 to 0.91), a beta parameter
 pex_se_from_ci(0.79, 0.91, "beta")
+# A cost of 2,756 (95\% CI 1,500 to 4,500), a gamma parameter fitted to both
+# limits
+pex_se_from_ci(1500, 4500, "gamma", value = 2756)
 }

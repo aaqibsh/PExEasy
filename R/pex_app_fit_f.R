@@ -652,6 +652,7 @@
 .pex_fit_server <- function(input, output, session, model, set_model, show_model) {
   file_data <- shiny::reactiveVal(NULL)
   data_lines <- NULL
+  file_name <- NULL
   rebuilt <- shiny::reactiveVal(list())
   fits <- shiny::reactiveVal(NULL)
   typed <- shiny::reactiveVal(NULL)
@@ -675,6 +676,7 @@
     })
     file_data(x)
     data_lines <<- NULL
+    file_name <<- if (!is.null(x)) file$name
     if (!is.null(x)) {
       data_lines <<- which(grepl("[^[:space:]]", .pex_file_lines(file$datapath)))[-1L]
       shown <- utils::head(names(x), 8L)
@@ -694,6 +696,7 @@
   # The groups that can be fitted: new ones are ticked, the others keep the
   # user's choice.
   shown_groups <- character(0)
+  restored_groups <- NULL
   shiny::observe({
     groups <- if (identical(input$fit_source, "published")) {
       names(rebuilt())
@@ -705,8 +708,12 @@
       character(0)
     }
     if (identical(groups, shown_groups)) return()
-    ticked <- intersect(shiny::isolate(input$fit_groups), groups)
-    selected <- groups[groups %in% ticked | !groups %in% shown_groups]
+    # The ticks of an opened file apply to its groups, once they are known.
+    restoring <- restored_groups
+    if (length(groups) > 0L) restored_groups <<- NULL
+    ticked <- intersect(if (is.null(restoring)) shiny::isolate(input$fit_groups) else restoring,
+                        groups)
+    selected <- groups[groups %in% ticked | (is.null(restoring) & !groups %in% shown_groups)]
     shown_groups <<- groups
     shiny::updateCheckboxGroupInput(session, "fit_groups", choices = groups, selected = selected,
                                     inline = TRUE)
@@ -785,14 +792,16 @@
                check.names = FALSE)
   }, digits = 0)
 
-  shiny::observeEvent(input$fit_run, {
+  # The fit of the choices `value(id)` gives: the inputs' values, or a saved
+  # file's (D77).
+  fit_now <- function(value) {
     fail <- function(msg) notes$fit <- .pex_fit_note(error = msg)
-    if (!chosen(input$fit_unit)) return(fail("Choose the unit of the times."))
+    if (!chosen(value("fit_unit"))) return(fail("Choose the unit of the times."))
     lines <- NULL
-    if (identical(input$fit_source, "published")) {
+    if (identical(value("fit_source"), "published")) {
       curves <- rebuilt()
       if (length(curves) == 0L) return(fail("Rebuild at least one published curve first."))
-      curves <- curves[names(curves) %in% input$fit_groups]
+      curves <- curves[names(curves) %in% value("fit_groups")]
       if (length(curves) == 0L) return(fail("Choose at least one group to fit."))
       d <- do.call(rbind, lapply(names(curves), function(nm) {
         data.frame(time = curves[[nm]]$time, event = curves[[nm]]$event, arm = nm)
@@ -805,8 +814,8 @@
     } else {
       d <- file_data()
       if (is.null(d)) return(fail("Choose a file with one row per person."))
-      time <- input$fit_time
-      event <- input$fit_event
+      time <- value("fit_time")
+      event <- value("fit_event")
       if (!chosen(time) || !time %in% names(d)) return(fail("Choose the column with the times."))
       if (!chosen(event) || !event %in% names(d)) return(fail("Choose the column with the events."))
       lines <- data_lines
@@ -825,44 +834,45 @@
       }
       group <- NULL
       what <- "the file"
-      if (chosen(input$fit_group) && input$fit_group %in% names(d)) {
-        g <- d[[input$fit_group]]
+      if (chosen(value("fit_group")) && value("fit_group") %in% names(d)) {
+        g <- d[[value("fit_group")]]
         missing <- which(is.na(g))
         if (length(missing) > 0L) {
           return(fail(paste0("Line ", lines[missing[1L]], " of the file has no group in ",
-                             .pex_q(input$fit_group), ": give everyone a group, or choose no ",
+                             .pex_q(value("fit_group")), ": give everyone a group, or choose no ",
                              "group column.")))
         }
-        keep <- as.character(g) %in% input$fit_groups
+        keep <- as.character(g) %in% value("fit_groups")
         groups <- unique(as.character(g[keep]))
         if (length(groups) == 0L) return(fail("Choose at least one group to fit."))
         d <- d[keep, , drop = FALSE]
         lines <- lines[keep]
-        if (length(groups) > 1L) group <- input$fit_group
+        if (length(groups) > 1L) group <- value("fit_group")
         what <- paste0(if (length(groups) > 1L) "the groups " else "the group ",
                        paste(.pex_q(sort(groups)), collapse = ", "), " of the file")
       }
     }
-    name <- if (is.null(input$fit_name)) "" else trimws(input$fit_name)
+    name <- if (is.null(value("fit_name"))) "" else trimws(value("fit_name"))
     if (!nzchar(name)) return(fail("Name the parameters, for example os for overall survival."))
-    cure <- if (chosen(input$fit_cure)) input$fit_cure else "none"
+    cure <- if (chosen(value("fit_cure"))) value("fit_cure") else "none"
     # Each spline scale ticked, with each number of knots ticked; none with a
     # cure model, whose page hides them.
     splines <- character(0)
-    if (cure == "none" && length(input$fit_spline_scales) > 0L) {
-      if (length(input$fit_spline_knots) == 0L) {
+    if (cure == "none" && length(value("fit_spline_scales")) > 0L) {
+      if (length(value("fit_spline_knots")) == 0L) {
         return(fail("Choose the number of internal knots of the spline curves."))
       }
-      splines <- as.vector(outer(input$fit_spline_scales, input$fit_spline_knots, paste,
+      splines <- as.vector(outer(value("fit_spline_scales"), value("fit_spline_knots"), paste,
                                  sep = "_"))
     }
-    distributions <- c(input$fit_dists, splines)
+    distributions <- c(value("fit_dists"), splines)
     if (length(distributions) == 0L) return(fail("Choose at least one distribution."))
-    clock <- if (model()$type == "psm" || !chosen(input$fit_clock)) "time" else input$fit_clock
+    clock <- value("fit_clock")
+    if (model()$type == "psm" || !chosen(clock)) clock <- "time"
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         pex_fit_survival(d, time, event, name, group = group, distributions = distributions,
-                         unit = input$fit_unit, clock = clock, cure = cure)
+                         unit = value("fit_unit"), clock = clock, cure = cure)
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -876,7 +886,7 @@
     notes$fit <- .pex_fit_note(
       paste0("Fitted to ", format(nrow(d), big.mark = ","), " people from ", what, ", with ",
              format(sum(d[[event]] == 1), big.mark = ","), " events; times in ",
-             input$fit_unit, "."),
+             value("fit_unit"), "."),
       paste0("The ", failed$label, " curve ", failed$note, ".", recycle0 = TRUE))
     # A curve made from its parameters stays the first choice, but the best
     # fit is chosen.
@@ -889,7 +899,8 @@
     levels <- attr(f, "data")$levels
     shiny::updateSelectInput(session, "fit_pattern",
                              choices = if (is.null(levels)) c("All the data" = "") else levels)
-  })
+    }
+  shiny::observeEvent(input$fit_run, fit_now(\(id) input[[id]]))
   output$fit_note <- shiny::renderUI(notes$fit)
   output$fit_table <- shiny::renderTable({
     f <- fits()
@@ -1152,6 +1163,96 @@
                              selected = keep("fit_to", m$states$name))
   })
 
+  # The page as a saved file keeps it (D77): the file's data, the rebuilt
+  # curves, the choices and whether curves were fitted; NULL while the page
+  # has no data and no readings, so that a model's file holds data only when
+  # the page was given some.
+  session_part <- function() {
+    d <- file_data()
+    curves <- rebuilt()
+    values <- .pex_input_values(input, .pex_fit_session_inputs)
+    typed_text <- paste0(values$rb_points, values$rb_at_risk)
+    if (is.null(d) && length(curves) == 0L && !grepl("[^[:space:]]", typed_text)) return(NULL)
+    list(file_name = file_name, file = d, lines = data_lines,
+         rebuilt = lapply(curves, function(x) {
+           list(time = x$time, event = x$event, at_risk = attr(x, "at_risk"),
+                points = attr(x, "points"))
+         }),
+         inputs = values, fitted = !is.null(fits()))
+  }
+  # A saved file's page: its data, rebuilt curves and choices, and its curves
+  # fitted again from them, as Fit would. Parts that are not what the page
+  # saves are left out.
+  restore <- function(s) {
+    d <- .pex_session_df(s$file)
+    file_data(d)
+    file_name <<- if (!is.null(d) && is.character(s$file_name) && length(s$file_name) == 1L) {
+      s$file_name
+    } else if (!is.null(d)) "the saved file"
+    lines <- suppressWarnings(as.integer(unlist(s$lines)))
+    data_lines <<- if (!is.null(d) && length(lines) == nrow(d) && !anyNA(lines)) lines else
+      if (!is.null(d)) seq_len(nrow(d)) + 1L
+    curves <- if (is.list(s$rebuilt)) lapply(s$rebuilt, function(x) {
+      if (!is.list(x)) return(NULL)
+      out <- .pex_session_df(x[c("time", "event")])
+      at_risk <- .pex_session_df(x$at_risk)
+      if (is.null(out) || !is.numeric(out$time) || !is.numeric(out$event) ||
+          !all(c("time", "published", "rebuilt") %in% names(at_risk))) {
+        return(NULL)
+      }
+      attr(out, "at_risk") <- at_risk
+      attr(out, "points") <- .pex_session_df(x$points)
+      out
+    })
+    curves <- Filter(Negate(is.null), curves)
+    rebuilt(if (length(curves) > 0L && !is.null(names(curves))) curves else list())
+    values <- if (is.list(s$inputs)) s$inputs else list()
+    column <- function(id) {
+      v <- values[[id]]
+      if (is.character(v) && length(v) == 1L && v %in% names(d)) v else ""
+    }
+    shiny::updateSelectInput(session, "fit_time", choices = c("Choose a column" = "", names(d)),
+                             selected = column("fit_time"))
+    shiny::updateSelectInput(session, "fit_event", choices = c("Choose a column" = "", names(d)),
+                             selected = column("fit_event"))
+    shiny::updateSelectInput(session, "fit_group", choices = c("No groups" = "", names(d)),
+                             selected = column("fit_group"))
+    # Saved ticks wait for their groups; none saved leaves the page's rule (new
+    # groups are ticked).
+    ticks <- as.character(unlist(values$fit_groups))
+    restored_groups <<- if (length(ticks) > 0L) ticks
+    shown_groups <<- character(0)
+    later <- c("fit_time", "fit_event", "fit_group", "fit_groups", "fit_use", "fit_show")
+    .pex_restore_inputs(session, values[setdiff(names(values), later)], .pex_fit_session_inputs)
+    fits(NULL)
+    notes$fit <- NULL
+    notes$add <- NULL
+    notes$rebuild <- NULL
+    notes$file <- if (!is.null(d)) {
+      .pex_fit_note(paste0(format(nrow(d), big.mark = ","), if (nrow(d) == 1L) " row" else " rows",
+                           " of ", file_name, ", kept in the model's file. They are patient ",
+                           "data: share the file only where the data may go."))
+    }
+    if (isTRUE(s$fitted)) {
+      fit_now(\(id) values[[id]])
+      .pex_restore_inputs(session, values[intersect(names(values), c("fit_use", "fit_show"))],
+                          .pex_fit_session_inputs)
+    }
+    invisible(!is.null(d))
+  }
+
   list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed,
-       digitizer = .pex_dg_server(input, output, session))
+       digitizer = .pex_dg_server(input, output, session), session_part = session_part,
+       restore = restore)
 }
+
+# The page's inputs that a saved file keeps (D77, D83), by kind: the choices
+# of the fit, the readings typed or pasted, and the fitted curves shown and
+# used.
+.pex_fit_session_inputs <- c(
+  fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
+  fit_group = "select", fit_groups = "group", fit_name = "text", fit_cure = "select",
+  fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
+  fit_spline_knots = "group", fit_plot_type = "select", fit_use = "select", fit_show = "group",
+  rb_name = "text", rb_points = "textarea", rb_at_risk = "textarea", rb_percent = "checkbox",
+  rb_events = "numeric")

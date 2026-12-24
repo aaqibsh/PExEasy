@@ -2339,6 +2339,21 @@ test_that("the confidence interval note gives the standard error and its interva
   expect_true(is.na(bad$se))
 })
 
+test_that("the confidence interval note fits a gamma or beta to both limits when asked", {
+  par <- list(name = "c_drug", value = 2756, dist = "gamma")
+  fit <- .pex_ci_note(par, 1500, 4500, 0.95, "fit")
+  width <- .pex_ci_note(par, 1500, 4500, 0.95, "width")
+  expect_equal(fit$se, pex_se_from_ci(1500, 4500, "gamma", value = 2756))
+  expect_equal(width$se, pex_se_from_ci(1500, 4500, "gamma"))
+  expect_match(fit$text, "^Standard error fitted to both limits: 776\\..*width alone: 765\\.3\\.")
+  expect_match(width$text, "^Standard error: 765\\.3\\..*fitted to both limits: 776\\.")
+  noted <- "Drug cost; 95% CI 1500 to 4500, standard error fitted to both limits"
+  expect_identical(.pex_ci_description("Drug cost", 1500, 4500, 0.95, "gamma", "fit"), noted)
+  expect_identical(.pex_ci_description(noted, 1500, 4500, 0.95, "gamma", "fit"), noted)
+  expect_identical(.pex_ci_description(NA, 0.365, 0.71, 0.95, "lognormal", "fit"),
+                   "95% CI 0.365 to 0.71")
+})
+
 test_that("server sets a standard error from a confidence interval", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -575,8 +575,10 @@ pexeasy_app <- function(model = NULL) {
 # The standard error a confidence interval gives the distribution of the
 # parameter `par` (a row of the parameters table), NA when the distribution
 # cannot take it, with a sentence that gives the interval the distribution
-# then has, or why there is none.
-.pex_ci_note <- function(par, lower, upper, level) {
+# then has, or why there is none. For a beta or gamma distribution, `method`
+# "fit" takes the standard error fitted to both limits and "width" the normal
+# approximation, and the sentence gives the other too (D60).
+.pex_ci_note <- function(par, lower, upper, level, method = "width") {
   d <- par$dist
   none <- function(...) list(se = NA_real_, text = paste0(...))
   if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
@@ -595,6 +597,10 @@ pexeasy_app <- function(model = NULL) {
   if (is.character(se)) return(none(toupper(substr(se, 1, 1)), substring(se, 2)))
   v <- par$value
   pct <- paste0(.pex_num_label(100 * level, 3), "%")
+  interval <- function(s) {
+    q <- .pex_quantile(list(value = v, dist = d, se = s), c(1 - level, 1 + level) / 2)
+    paste(.pex_num_label(q[1L], 3), "to", .pex_num_label(q[2L], 3))
+  }
   text <- paste0("Standard error", if (d == "lognormal") " on the log scale", ": ",
                  .pex_num_label(se, 4), ".")
   valid <- switch(d, normal = is.finite(v), beta = is.finite(v) && v > 0 && v < 1,
@@ -607,17 +613,102 @@ pexeasy_app <- function(model = NULL) {
                    .pex_num_label(v, 4), " (it must be below ",
                    .pex_num_label(sqrt(v * (1 - v)), 4), ").")
   } else {
-    q <- .pex_quantile(list(value = v, dist = d, se = se), c(1 - level, 1 + level) / 2)
     text <- paste0(text, " With it, the ", d, " distribution with ",
                    if (d == "lognormal") "median " else "mean ", .pex_num_label(v, 4),
-                   " has a ", pct, " interval of ", .pex_num_label(q[1L], 3), " to ",
-                   .pex_num_label(q[2L], 3), ".")
+                   " has a ", pct, " interval of ", interval(se), ".")
+  }
+  used <- if (too_large) NA_real_ else se
+  if (valid && d %in% c("beta", "gamma")) {
+    fit <- pex_se_from_ci(lower, upper, d, level, value = v)
+    fitted <- paste0("Standard error fitted to both limits: ", .pex_num_label(fit, 4),
+                     ". With it, the ", d, " distribution with mean ", .pex_num_label(v, 4),
+                     " has a ", pct, " interval of ", interval(fit), ".")
+    if (identical(method, "fit")) {
+      text <- paste(fitted, sub("^Standard error: ", "From the interval's width alone: ",
+                                text))
+      used <- fit
+    } else {
+      text <- paste(text, fitted)
+    }
   }
   if (is.finite(v) && (v < lower || v > upper)) {
     text <- paste0(text, " The value of ", par$name, ", ", .pex_num_label(v, 4),
                    ", is outside the interval: check that both are for the same quantity.")
   }
-  list(se = if (too_large) NA_real_ else se, text = text)
+  list(se = used, text = text)
+}
+
+# The interval as a parameter's description keeps it (D60): its level and
+# limits, and for a beta or gamma distribution how its standard error was
+# found. A description that already holds it is kept as it is.
+.pex_ci_description <- function(description, lower, upper, level, dist, method) {
+  note <- paste0(.pex_num_label(100 * level, 3), "% CI ", format(lower, digits = 15), " to ",
+                 format(upper, digits = 15),
+                 if (dist %in% c("beta", "gamma")) {
+                   if (identical(method, "fit")) ", standard error fitted to both limits" else
+                     ", standard error from its width"
+                 })
+  description <- if (is.na(description)) "" else trimws(description)
+  if (grepl(note, description, fixed = TRUE)) return(description)
+  if (nzchar(description)) paste0(description, "; ", note) else note
+}
+
+# The choices of the app that a saved file keeps besides the model (D83), by
+# kind: what each table, plot and analysis shows, the calibration's method,
+# the Value of a study card's boxes and the standard errors of the value of
+# information.
+.pex_session_inputs <- c(
+  tr_strategy = "select", sv_strategy = "select", start_strategy = "select",
+  rx_strategy = "select", np_strategy = "select", nv_strategy = "select",
+  tree_strategy = "select", res_trace_strategy = "select", res_cycles_strategy = "select",
+  res_years_strategy = "select", res_paths_strategy = "select",
+  res_horizon_outcome = "select", res_state_outcome = "select",
+  res_state_trace_strategy = "select", res_state_discounted = "checkbox",
+  dsa_intervention = "select", dsa_outcome = "select", psa_intervention = "select",
+  scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
+  sg_outcome = "select", cv_strategy = "select", rep_strategy = "select",
+  rep_outcome = "select", ev_strategy = "select", cal_method = "select",
+  evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
+  evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
+  enbs_per_person = "numeric", enbs_per_person_low = "numeric",
+  enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
+  enbs_setup_high = "numeric")
+
+# The values of the inputs that `kinds` names, by id, for a saved file. A
+# group of boxes with none ticked, which Shiny gives as NULL, is no names;
+# other inputs not shown yet are left out.
+.pex_input_values <- function(input, kinds) {
+  values <- lapply(names(kinds), function(id) {
+    v <- input[[id]]
+    if (is.null(v) && kinds[[id]] == "group") character(0) else v
+  })
+  names(values) <- names(kinds)
+  values[!vapply(values, is.null, logical(1))]
+}
+
+# Puts a saved file's values in the inputs (D83): `values` by id, `kinds`
+# the inputs that may be restored, by kind. Values of other inputs, and of
+# another type than the input's, are left out; a choice that a list does not
+# have is left to the browser, which keeps its own.
+.pex_restore_inputs <- function(session, values, kinds) {
+  one_text <- \(v) is.character(v) && length(v) == 1L && !is.na(v)
+  for (id in intersect(names(values), names(kinds))) {
+    v <- values[[id]]
+    switch(kinds[[id]],
+           select = if (one_text(v)) shiny::updateSelectInput(session, id, selected = v),
+           radio = if (one_text(v)) shiny::updateRadioButtons(session, id, selected = v),
+           group = if (length(v) == 0L || is.character(v)) {
+             shiny::updateCheckboxGroupInput(session, id, selected = as.character(unlist(v)))
+           },
+           checkbox = if (is.logical(v) && length(v) == 1L && !is.na(v)) {
+             shiny::updateCheckboxInput(session, id, value = v)
+           },
+           numeric = if (length(v) == 1L && (is.numeric(v) || is.na(v))) {
+             shiny::updateNumericInput(session, id, value = as.numeric(v))
+           },
+           text = if (one_text(v)) shiny::updateTextInput(session, id, value = v),
+           textarea = if (one_text(v)) shiny::updateTextAreaInput(session, id, value = v))
+  }
 }
 
 # Help content ------------------------------------------------------------------------
@@ -1516,9 +1607,15 @@ pexeasy_app <- function(model = NULL) {
                      shiny::numericInput("ci_upper", "Upper limit", NULL, width = "8rem"),
                      shiny::numericInput("ci_level", "Confidence (%)", 95, min = 1, max = 99.9,
                                          width = "8rem")),
+          shiny::radioButtons("ci_method", "Standard error of a beta or gamma distribution",
+                              c("Fitted to both limits" = "fit",
+                                "From the interval's width alone" = "width"),
+                              inline = TRUE, width = "100%"),
           shiny::uiOutput("ci_note"),
           shiny::checkboxInput("ci_dsa", "Also use the interval as the DSA range", TRUE,
                                width = "100%"),
+          shiny::p(class = "text-muted small",
+                   "The interval is added to the parameter's description."),
           shiny::actionButton("ci_apply", "Use this standard error"))),
       shiny::h5("Calculations"),
       shiny::p(class = "text-muted",
@@ -2593,6 +2690,7 @@ pexeasy_app <- function(model = NULL) {
     opened_model <- shiny::reactiveVal(NULL)
     chg_file_model <- shiny::reactiveVal(NULL)
     pending <- NULL
+    pending_app <- NULL
     # Earlier versions of the model (most recent last) and undone ones (next
     # first). Every change made through set_model() is one step.
     history <- list()
@@ -2879,8 +2977,18 @@ pexeasy_app <- function(model = NULL) {
       set_model(without_analysis(m))
     }
 
-    # Another model starts a new history.
-    load_model <- function(m) {
+    # The display choices of an opened file (D83), put in their inputs once the
+    # observers that give those inputs their choices have run.
+    restore_inputs <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      values <- restore_inputs()
+      if (is.null(values)) return()
+      restore_inputs(NULL)
+      .pex_restore_inputs(session, values, .pex_session_inputs)
+    }, priority = -100)
+    # Another model starts a new history. `app` is the app's part of an opened
+    # file, if any: its choices and page 6a's data (D83, D77).
+    load_model <- function(m, app = NULL) {
       set_full_model(m)
       opened_model(m)
       saved_model(m)
@@ -2899,6 +3007,11 @@ pexeasy_app <- function(model = NULL) {
       rep_res(NULL)
       cal_res(NULL)
       show_model(opening = TRUE)
+      if (is.list(app$inputs)) restore_inputs(app$inputs)
+      if (is.list(app$survival) && fit_page$restore(app$survival)) {
+        shiny::showNotification(paste("This file holds patient data, shown on page 6a",
+                                      "(Fit survival curves)."), duration = 10)
+      }
     }
 
     # Undo and redo show another version of the same model. It counts as a
@@ -2930,12 +3043,13 @@ pexeasy_app <- function(model = NULL) {
     # Opening another model asks first if the current one has changes that
     # are not saved. The question replaces the Start a new model dialog;
     # without it, the dialog closes here.
-    replace_model <- function(m) {
+    replace_model <- function(m, app = NULL) {
       if (!shiny::isolate(unsaved())) {
         shiny::removeModal()
-        return(load_model(m))
+        return(load_model(m, app))
       }
       pending <<- m
+      pending_app <<- app
       shiny::showModal(shiny::modalDialog(
         title = "Replace the current model?",
         "The current model has changes that are not saved, which will be lost. To",
@@ -2946,8 +3060,9 @@ pexeasy_app <- function(model = NULL) {
     }
     shiny::observeEvent(input$confirm_replace, {
       shiny::removeModal()
-      if (!is.null(pending)) load_model(pending)
+      if (!is.null(pending)) load_model(pending, pending_app)
       pending <<- NULL
+      pending_app <<- NULL
     })
 
     shiny::isolate(load_model(initial_model))
@@ -3393,9 +3508,17 @@ pexeasy_app <- function(model = NULL) {
         NULL
       })
     }
+    # The app's part of a saved file (D83), or NULL: the file was read as a
+    # model, so its JSON is valid.
+    read_app_part <- function(path) {
+      tryCatch({
+        lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+        .pex_session_from_json(.pex_drop_bom(paste(lines, collapse = "\n")))
+      }, error = \(e) NULL)
+    }
     shiny::observeEvent(input$open_file, {
       m <- read_model_file(input$open_file$datapath)
-      if (!is.null(m)) replace_model(m)
+      if (!is.null(m)) replace_model(m, read_app_part(input$open_file$datapath))
     })
     shiny::observeEvent(input$fill_dsa, {
       set_model(pex_dsa_fill_ranges(model()))
@@ -3409,7 +3532,8 @@ pexeasy_app <- function(model = NULL) {
           !number(input$ci_level)) {
         return(NULL)
       }
-      c(list(j = j), .pex_ci_note(p[j, ], input$ci_lower, input$ci_upper, input$ci_level / 100))
+      c(list(j = j), .pex_ci_note(p[j, ], input$ci_lower, input$ci_upper, input$ci_level / 100,
+                                  input$ci_method %||% "fit"))
     })
     output$ci_note <- shiny::renderUI({
       x <- ci()
@@ -3427,6 +3551,9 @@ pexeasy_app <- function(model = NULL) {
       }
       m <- model()
       m$parameters$se[x$j] <- x$se
+      m$parameters$description[x$j] <- .pex_ci_description(
+        m$parameters$description[x$j], input$ci_lower, input$ci_upper, input$ci_level / 100,
+        m$parameters$dist[x$j], input$ci_method %||% "fit")
       if (isTRUE(input$ci_dsa)) {
         m$parameters$dsa_low[x$j] <- input$ci_lower
         m$parameters$dsa_high[x$j] <- input$ci_upper
@@ -4882,13 +5009,26 @@ pexeasy_app <- function(model = NULL) {
     # Save model, the Save button of the navigation bar and the web version's
     # dialog for running a simulation (D146) save the same file, which is
     # then the model as last saved.
+    # The file also keeps the display choices and page 6a's data and choices
+    # (D83, D77), and says when it holds patient data; links leave them out.
     for (id in c("dl_json", "dl_json_nav", "dl_json_run")) {
       output[[id]] <- shiny::downloadHandler(
         filename = function() paste0(file_stub(), ".json"),
         content = function(file) {
           m <- full_model()
-          pex_write_json(m, file)
+          app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
+                      survival = fit_page$session_part())
+          app <- app[!vapply(app, is.null, logical(1))]
+          writeLines(enc2utf8(.pex_session_json(m, app)), file, useBytes = TRUE)
           saved_model(m)
+          d <- app$survival$file
+          if (!is.null(d)) {
+            shiny::showNotification(paste0(
+              "This file also holds the patient data of page 6a (",
+              format(nrow(d), big.mark = ","), if (nrow(d) == 1L) " row" else " rows", " of ",
+              app$survival$file_name, "): share it only where those data may go. Links ",
+              "leave them out."), type = "warning", duration = 15, session = session)
+          }
         })
     }
     # The script of a simulation with errors cannot be written: the file

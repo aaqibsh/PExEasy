@@ -1010,6 +1010,9 @@ later), **Open** (needs your input before going further).
   script), like the threshold, rather than being an input of the analysis
   like the number of PSA samples? Should the app take a yearly uptake?
 - **Answered (D143):** the population is saved with the model (later).
+- **Built (8.2, D83):** the population (people a year, years, discount
+  rate) is an analysis setting, saved in files and links, listed by
+  `pex_changes()` and written by the R script.
 
 ### D57. Convergence of the PSA: the running mean INMB — Adopted
 - **What:** `pex_convergence()` gives, for each strategy other than the
@@ -1123,6 +1126,18 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** the calculator also fits the distribution to both
   limits, and writes the interval into the parameter's description
   (later).
+- **Built (11.41):** `pex_se_from_ci(value = )` fits the standard error of
+  a beta or gamma distribution to both limits: the one whose distribution
+  with that mean has the interval closest to them, by least squares of the
+  two limits (a grid on the log scale, then `optimize()`). The normal's
+  formula is already that fit, and the lognormal's is the fit on the log
+  scale, so they do not change. The calculator offers *Fitted to both
+  limits* (the default) or *From the interval's width alone*, shows the
+  other's standard error and interval too, and adds "95% CI lower to upper"
+  with the way chosen to the parameter's description, once.
+  **[discuss]:** the fit weighs the two limits on their own scale, as the
+  normal's formula does, so the upper limit of a skewed interval counts
+  for more; SHELF fits elicited quantiles on the probability scale instead.
 
 ### D61. Copying a strategy in the app — Adopted
 - **What:** "Add a copy" on the Strategies page adds a strategy with the
@@ -2092,6 +2107,17 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** files also save page 6a's data and fits, and the
   app notes when a file holds patient data; links leave the data out
   (later).
+- **Built (11.41):** files saved by the app keep page 6a's data (the file's
+  rows, its name and line numbers), the rebuilt curves, the choices and the
+  pasted readings, in a part of the file, `app_session`, that R's readers
+  of models leave out and links never carry. Opening such a file puts them
+  back and, if curves were fitted, fits them again with the saved choices
+  (the same data and choices give the same fits). Saving and opening a
+  file with patient data say so, and so does the page's note. Opening a
+  file without this part leaves the page as it is.
+  **[discuss]:** whether the page needs a box to leave the data out of a
+  saved file; the curve made from its parameters keeps only its boxes'
+  defaults (it is made again with *Make the curve*).
 
 ### D78. Hazard plots of fitted curves — Adopted **[discuss]**
 
@@ -2371,6 +2397,13 @@ later), **Open** (needs your input before going further).
   the *Value of a study* card's choices, the study's costs and the
   standard-error boxes) come with the files that keep everything (PLAN.md
   5.3, step 11).
+- **Built (11.41):** files saved by the app also keep the display choices
+  and the choices kept for the session (`.pex_session_inputs`: the
+  strategy or outcome each table, plot and analysis shows, the
+  calibration's method, the *Value of a study* card's boxes, the standard
+  errors of the value of information) in their `app_session` part, put
+  back once the opened model's lists have their choices. The last model
+  offered at the start, with a way to clear it, follows (11.42).
 
 ### D84. Methods file in fixed sentences and equations — Adopted **[discuss]**
 
@@ -5122,6 +5155,11 @@ later), **Open** (needs your input before going further).
   allowed, which a time axis clicked 4 pixels off over 500 exceeds.
 - **Answered (D143):** the figure and the points are saved in files (D77);
   the rest is kept.
+- **Built (11.41):** the digitizer's readings are saved as the points it
+  puts in the rebuild box, which files keep (D77). The figure and its
+  clicks in pixels are not: the image never leaves the browser, and the
+  clicks mean nothing without it. **[discuss]:** whether to keep the
+  figure in the file too, as an image the browser adds when saving.
 
 ### D129. Waning effects, curves built per cycle — Adopted **[discuss]**
 - **What:** (10.43) `waning_hr()` in the formulas of Markov and

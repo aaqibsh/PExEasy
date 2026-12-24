@@ -1204,8 +1204,13 @@ print.pex_summary <- function(x, ...) {
 #' symmetric on that scale. For the normal, beta and gamma distributions it
 #' is \eqn{(upper - lower) / (2 z)}{(upper - lower) / (2 z)}, the normal
 #' approximation; beta and gamma distributions with this standard error have
-#' an interval close to the published one unless it is very skewed. The app
-#' shows the interval each distribution then has, to check.
+#' an interval close to the published one unless it is very skewed. Given
+#' the parameter's `value`, the standard error of a beta or gamma
+#' distribution is instead fitted to both limits: the one whose distribution
+#' with that mean has the interval closest to them (least squares of the two
+#' limits). The normal's formula above is already that fit, and the
+#' lognormal's is the fit on the log scale. The app shows the interval each
+#' distribution then has, to check.
 #'
 #' @param lower,upper Lower and upper limits of the interval (vectors of the
 #'   same length).
@@ -1213,6 +1218,10 @@ print.pex_summary <- function(x, ...) {
 #'   `"beta"` or `"gamma"`. It has no default, because the lognormal's
 #'   standard error is on another scale.
 #' @param level Confidence level of the interval.
+#' @param value The parameter's value (the mean of a beta or gamma
+#'   distribution), one for all intervals or one each, to fit the standard
+#'   error of a beta or gamma distribution to both limits; `NULL`, the
+#'   default, gives the normal approximation.
 #'
 #' @return The standard error, one per interval.
 #' @export
@@ -1222,7 +1231,10 @@ print.pex_summary <- function(x, ...) {
 #' pex_se_from_ci(0.365, 0.710, "lognormal")
 #' # A utility of 0.85 (95% CI 0.79 to 0.91), a beta parameter
 #' pex_se_from_ci(0.79, 0.91, "beta")
-pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
+#' # A cost of 2,756 (95% CI 1,500 to 4,500), a gamma parameter fitted to both
+#' # limits
+#' pex_se_from_ci(1500, 4500, "gamma", value = 2756)
+pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
   dist <- match.arg(dist, c("normal", "lognormal", "beta", "gamma"))
   if (length(lower) != length(upper)) {
     stop("pex_se_from_ci(): 'lower' and 'upper' must have the same length.", call. = FALSE)
@@ -1244,8 +1256,48 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
          switch(dist, lognormal = "greater than 0", beta = "between 0 and 1",
                 gamma = "of 0 or more"), ".", call. = FALSE)
   }
+  if (!is.null(value)) {
+    if (!is.numeric(value) || !length(value) %in% c(1L, length(lower)) ||
+        !all(is.finite(value))) {
+      stop("pex_se_from_ci(): 'value' must be numbers, one for all intervals or one each.",
+           call. = FALSE)
+    }
+    value <- rep_len(value, length(lower))
+    if (dist %in% c("beta", "gamma")) {
+      ok <- if (dist == "beta") value > 0 & value < 1 else value > 0
+      if (!all(ok)) {
+        stop("pex_se_from_ci(): a ", dist, " distribution needs a value ",
+             if (dist == "beta") "between 0 and 1" else "above 0", ".", call. = FALSE)
+      }
+      return(vapply(seq_along(lower), function(k) {
+        .pex_se_fit(lower[k], upper[k], dist, level, value[k])
+      }, numeric(1)))
+    }
+  }
   z <- stats::qnorm((1 + level) / 2)
   if (dist == "lognormal") (log(upper) - log(lower)) / (2 * z) else (upper - lower) / (2 * z)
+}
+
+# The standard error whose beta or gamma distribution with mean `value` has the
+# interval closest to the limits: the least squares fit of the two quantiles
+# (D60). A grid of standard errors, evenly spaced on the log scale from far
+# below the normal approximation to the largest a beta can have (or far above
+# the approximation for a gamma), finds the region of the best fit, and
+# optimize() refines it between the grid's neighbors, so that a flat or
+# uneven loss does not stop the search at a poor value.
+.pex_se_fit <- function(lower, upper, dist, level, value) {
+  p <- c(1 - level, 1 + level) / 2
+  width <- (upper - lower) / (2 * stats::qnorm(p[2L]))
+  top <- if (dist == "beta") sqrt(value * (1 - value)) * (1 - 1e-9) else 100 * width
+  bottom <- min(width / 100, top / 1e4)
+  loss <- function(se) {
+    q <- .pex_quantile(list(value = value, dist = dist, se = se), p)
+    sum((q - c(lower, upper))^2)
+  }
+  grid <- exp(seq(log(bottom), log(top), length.out = 200L))
+  k <- which.min(vapply(grid, loss, numeric(1)))
+  ends <- grid[c(max(k - 1L, 1L), min(k + 1L, length(grid)))]
+  stats::optimize(loss, ends, tol = 1e-10 * width)$minimum
 }
 
 .pex_check_n <- function(x, arg, max = Inf) {

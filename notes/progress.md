@@ -27223,6 +27223,27 @@ the ICER whole, HIV unchanged, the note, the welcome, the titles). Five
 tests written, not run. Possible breaks for the testing pass: tests that
 expect a small model's costs in whole units (the tree's 22 and 5).
 
+## 11.41 Files keep the app's choices and page 6a's data; intervals fitted at both limits (D83, D77, D128, D60)
+
+Plan item 15, second part. `pex_se_from_ci(value = )`: beta and gamma
+standard errors fitted to both limits (`.pex_se_fit()`, least squares of
+the limits, a log grid then `optimize()`); the calculator's `ci_method`
+(fit by default), both standard errors in its note, the interval written
+into the description (`.pex_ci_description()`). Files saved by the app
+add `app_session` (`.pex_session_json()`): the inputs of
+`.pex_session_inputs` and page 6a's part (`session_part()` of
+`.pex_fit_server()`: file rows, name, lines, rebuilt curves, choices,
+readings, whether fitted); `.pex_model_from_json()` drops it; opening a
+file restores it (`.pex_session_from_json()`, `.pex_restore_inputs()`
+after the choices are set, `restore()` fits again via `fit_now()`), with
+notes on patient data at saving and opening. D56 was already built (8.2).
+The last model offered at the start is 11.42. Guide, NEWS, decisions. One
+smoke run (the JSON round trip; a fit saved, reopened in another model:
+the same 686 rows and fits). Four tests written, not run. Possible breaks
+for the testing pass: tests matching the whole text of `.pex_ci_note()`
+for a beta or gamma (it now adds the fitted standard error), and tests
+that compare a parameter's description after *Use this standard error*.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

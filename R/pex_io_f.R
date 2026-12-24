@@ -234,6 +234,7 @@ pex_from_json <- function(json) {
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
   x <- .pex_json_text(x, json)
   x[["format"]] <- NULL # the label of the file, not part of the model
+  x[["app_session"]] <- NULL # the app's choices and page 6a's data (D83), not part of it
   # A blank box of the app is a missing value, which JSON writes as null and
   # reads back as NULL: put the missing value back, of the setting's type,
   # where one is possible. The settings chosen from a list, the budget
@@ -256,6 +257,40 @@ pex_from_json <- function(json) {
                                                                "replicate_patients")))
   .pex_warn_unknown(x, fn)
   .pex_as_model(x)
+}
+
+# The file the app saves (D83, D77): the model's JSON with the app's part,
+# `app`, a list of its display choices and page 6a's data and choices, which
+# the readers of models leave out. Numbers keep 15 significant digits. No
+# `app` writes the model alone.
+.pex_session_json <- function(model, app = NULL) {
+  json <- pex_to_json(model)
+  if (length(app) == 0L) return(json)
+  part <- jsonlite::toJSON(app, digits = NA, na = "null", null = "null",
+                           dataframe = "columns")
+  paste0(sub("\\s*\\}\\s*$", "", json), ",\n  \"app_session\": ", part, "\n}")
+}
+
+# The app's part of a saved model's JSON, or NULL: text that
+# .pex_model_from_json() has read, so valid JSON and not nested too deeply.
+# Arrays are vectors and objects named lists; what they hold is checked
+# where they are used.
+.pex_session_from_json <- function(json) {
+  x <- jsonlite::parse_json(json, simplifyVector = TRUE, simplifyDataFrame = FALSE,
+                            simplifyMatrix = FALSE)
+  app <- x[["app_session"]]
+  if (is.list(app) && !is.null(names(app))) app
+}
+
+# A table that a saved file wrote as an object of columns, or NULL unless it
+# is one: named columns of numbers, text or true and false, of one length. An
+# empty column (JSON's []) is a column of no rows.
+.pex_session_df <- function(x) {
+  if (!is.list(x) || length(x) == 0L || is.null(names(x)) || anyNA(names(x))) return(NULL)
+  x <- lapply(x, \(v) if (is.list(v) && length(v) == 0L) logical(0) else v)
+  ok <- vapply(x, \(v) is.numeric(v) || is.character(v) || is.logical(v), TRUE)
+  if (!all(ok) || length(unique(lengths(x))) != 1L) return(NULL)
+  as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE, fix.empty.names = FALSE)
 }
 
 #' @rdname pex_to_json

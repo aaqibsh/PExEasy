@@ -519,10 +519,20 @@ pex_se_from_ci(0.365, 0.710, "lognormal")
 ```
 
 For the other three distributions the standard error is the width of the
-interval divided by 2 × 1.96. On the app's Parameters page, *Standard error
-from a confidence interval* does the same, shows the interval of the
-distribution with that standard error, and can also use the limits as the
-DSA range.
+interval divided by 2 × 1.96. A beta or gamma distribution with that
+standard error can miss the limits of a skewed interval; given the
+parameter's value, `pex_se_from_ci()` fits the standard error to both
+limits instead:
+
+```{r}
+pex_se_from_ci(1500, 4500, "gamma", value = 2756)
+```
+
+On the app's Parameters page, *Standard error from a confidence interval*
+does the same (fitted to both limits, or from the width alone), shows the
+interval of the distribution with each standard error, writes the interval
+into the parameter's description and can also use the limits as the DSA
+range.
 
 Parameters estimated together, such as the shape and scale of a fitted
 survival curve or the coefficients of a regression, should be drawn
@@ -2289,7 +2299,10 @@ the seed, the highest threshold of the acceptability curves, the parameters,
 strategy and ranges of the threshold and two-way analyses, the population of
 the value of information and the cost categories of the budget impact
 (`pex_analysis_settings()`). Opening the file shows them again. They change
-no result. While the model has changes that are not saved, the *Save* button
+no result. A file saved by the app also keeps what each table, plot and
+analysis shows, and page 6a's data, rebuilt curves and choices, whose curves
+are fitted again when the file is opened; a file with page 6a's patient data
+says so when it is saved, and links leave these out. While the model has changes that are not saved, the *Save* button
 at the top of the app is marked with a dot, opening another model asks
 first, and the browser asks before the page is closed or reloaded.
 

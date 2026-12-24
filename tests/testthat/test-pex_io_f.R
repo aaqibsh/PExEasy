@@ -28,6 +28,24 @@ test_that("JSON files round trip", {
   expect_equal(pex_read_json(path), m)
 })
 
+test_that("a file the app saves keeps its part, which the readers of models leave out", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  data <- data.frame(t = c(1.5, 2), d = c(1L, 0L), arm = c("A", NA))
+  app <- list(inputs = list(res_trace_strategy = "Combination", evsi_se = TRUE),
+              survival = list(file_name = "km.csv", file = data))
+  json <- .pex_session_json(m, app)
+  expect_no_warning(back <- pex_from_json(json))
+  expect_identical(back, m)
+  got <- .pex_session_from_json(json)
+  expect_identical(got$inputs$res_trace_strategy, "Combination")
+  expect_true(got$inputs$evsi_se)
+  expect_equal(.pex_session_df(got$survival$file), data)
+  expect_identical(.pex_session_json(m), pex_to_json(m))
+  expect_null(.pex_session_from_json(pex_to_json(m)))
+  expect_null(.pex_session_df(list(t = 1:2, d = 1)))
+})
+
 test_that("a cost category's unit is saved, and files without units read as per cycle", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_budget()

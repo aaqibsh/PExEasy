@@ -700,6 +700,22 @@ test_that("pex_se_from_ci gives the standard error of each distribution", {
   expect_error(pex_se_from_ci(1, 3, "normal", level = 95), "level")
 })
 
+test_that("pex_se_from_ci fits a beta or gamma standard error to both limits", {
+  miss <- function(se) {
+    q <- .pex_quantile(list(value = 2756, dist = "gamma", se = se), c(0.025, 0.975))
+    sum((q - c(1500, 4500))^2)
+  }
+  fit <- pex_se_from_ci(1500, 4500, "gamma", value = 2756)
+  expect_lt(miss(fit), miss(pex_se_from_ci(1500, 4500, "gamma")))
+  expect_lt(miss(fit), miss(fit * 1.001))
+  expect_lt(miss(fit), miss(fit * 0.999))
+  expect_length(pex_se_from_ci(c(0.79, 0.6), c(0.91, 0.8), "beta", value = c(0.85, 0.7)), 2L)
+  expect_identical(pex_se_from_ci(0.4, 0.7, "lognormal", value = 0.5),
+                   pex_se_from_ci(0.4, 0.7, "lognormal"))
+  expect_error(pex_se_from_ci(0.1, 0.2, "beta", value = 1.2), "between 0 and 1")
+  expect_error(pex_se_from_ci(1, 2, "gamma", value = c(1, 2, 3)), "one for all intervals")
+})
+
 test_that("parameter sampling is reproducible and recovers the moments", {
   m <- pex_test_three_state()
   s1 <- pex_sample_parameters(m, n_sim = 5, seed = 42)
