@@ -352,6 +352,26 @@ test_that("the item that holds the health state is checked", {
   expect_null(.pex_des_by_state(modifyList(prep, list(state_item = NA_character_)), md))
 })
 
+test_that("a simulation's trace counts its patients in each health state over time", {
+  res <- pex_run(state_des())
+  tr <- res$state_trace
+  expect_equal(range(tr$time), c(0, 4.99))
+  expect_identical(colnames(tr$shares$B), c("sick", "dead"))
+  expect_true(all(tr$shares$A[, "sick"] == 1))
+  expect_equal(tr$shares$B[, "dead"], as.numeric(tr$time >= 4))
+  m <- state_des()
+  m$reactions <- m$reactions[m$reactions$expression != "\"dead\"", ]
+  tr <- pex_run(m)$state_trace
+  expect_identical(colnames(tr$shares$B), c("sick", "Dead"))
+  expect_equal(tr$shares$B[, "Dead"], as.numeric(tr$time >= 4))
+  expect_equal(unname(rowSums(tr$shares$A)), rep(1, length(tr$time)))
+  expect_null(pex_run(pex_test_des())$state_trace)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_identical(pex_plot_trace(res, "B"), res$state_trace$shares["B"])
+  expect_match(pex_report(state_des()), "<h3>Patients in each health state</h3>", fixed = TRUE)
+})
+
 test_that("a run works when its caller holds WARDEN's reserved names", {
   f <- function() {
     i <- 1

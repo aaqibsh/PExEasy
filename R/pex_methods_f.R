@@ -976,7 +976,10 @@ li { margin: 0.2em 0; }"
                       "costs by the value of the item ", .pex_doc_code(s$state_item), ", their ",
                       "health state: a time between two events counted for the state the ",
                       "patient was in during it, and a value counted at an event for the state ",
-                      "after the event.")
+                      "after the event. The share of the patients in each health state over ",
+                      "time counted a patient whose simulation had ended in the state of their ",
+                      "last event if no patient spent time in it (such as a state set at ",
+                      "death), and otherwise as dead, as the survival curve counted them.")
          },
          .pex_doc_h(3, "Means over the patients"),
          .pex_doc_p("The result of each strategy was the mean over its patients:"),

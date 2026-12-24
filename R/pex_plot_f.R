@@ -320,7 +320,12 @@
 #'
 #' Base-graphics plots of model results:
 #' * `pex_plot_trace()`: the cohort trace (share of the cohort in each state
-#'   over time), one panel per strategy.
+#'   over time), one panel per strategy. A patient-level simulation has one
+#'   when its setting `state_item` names the item that holds each patient's
+#'   health state: the share of its patients in each value of the item, with
+#'   a patient whose simulation has ended in the state of their last event if
+#'   no patient spends time in it (such as a state set at death), and
+#'   otherwise in Dead.
 #' * `pex_plot_survival()`: the curves of [pex_survival_summary()], one panel
 #'   per curve (in a partitioned survival model, each survival curve as the
 #'   model used it, then overall survival; in a Markov model, overall
@@ -475,16 +480,28 @@ pex_plot_trace <- function(results, strategy = NULL) {
     stop("'results' must be a pex_results object from pex_run().", call. = FALSE)
   }
   model <- results$model
-  .pex_assert_cohort(model, "pex_plot_trace", "a simulation has no cohort trace")
   .pex_assert_not_tree(model, "pex_plot_trace", "a decision tree has no cohort trace")
+  # A simulation's trace counts its patients in each value of the item that
+  # holds their health state (D177).
+  des <- model$type == "des"
+  if (des && is.null(results$state_trace)) {
+    stop("pex_plot_trace() is not available for patient-level simulations unless their ",
+         "setting state_item names the item that holds each patient's health state (see ",
+         "pex_settings()): set it and run the model again with pex_run().", call. = FALSE)
+  }
+  traces <- if (des) results$state_trace$shares else results$trace
   strategies <- if (is.null(strategy)) model$strategies$name else strategy
-  bad <- setdiff(strategies, names(results$trace))
+  bad <- setdiff(strategies, names(traces))
   if (length(bad) > 0L) {
     stop("pex_plot_trace(): unknown strategy ", .pex_q(bad[1L]), ".", call. = FALSE)
   }
-  states <- model$states$name
+  states <- if (des) colnames(traces[[1L]]) else model$states$name
   S <- length(states)
-  time <- (seq_len(model$settings$n_cycles + 1L) - 1L) * model$settings$cycle_length
+  time <- if (des) {
+    results$state_trace$time
+  } else {
+    (seq_len(model$settings$n_cycles + 1L) - 1L) * model$settings$cycle_length
+  }
   n <- length(strategies)
   nc <- if (n <= 3L) n else 2L
   nr <- ceiling(n / nc)
@@ -498,9 +515,9 @@ pex_plot_trace <- function(results, strategy = NULL) {
   # shrinks to 66% with three panels.
   if (nr == 1L) graphics::par(cex = 1)
   for (s in strategies) {
-    tr <- results$trace[[s]]
-    .pex_frame(range(time), c(0, 1), s, "Years", "Share of the cohort",
-               ypct = TRUE)
+    tr <- traces[[s]]
+    .pex_frame(range(time), c(0, 1), s, "Years",
+               if (des) "Share of the patients" else "Share of the cohort", ypct = TRUE)
     for (j in seq_len(S)) {
       graphics::lines(time, tr[, j], col = .pex_series_col(j),
                       lty = .pex_series_lty(j), lwd = 2)
@@ -515,7 +532,7 @@ pex_plot_trace <- function(results, strategy = NULL) {
     .pex_legend(legend = states, col = .pex_series_col(seq_len(S)),
                 lty = .pex_series_lty(seq_len(S)), lwd = 2, ncol = lg$ncol)
   }
-  invisible(results$trace[strategies])
+  invisible(traces[strategies])
 }
 
 #' @rdname pex_plots

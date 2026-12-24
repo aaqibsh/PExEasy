@@ -27158,6 +27158,16 @@ theirs lists settings or results by state). Left for later (D176
 [discuss] 5): the builder's simulations, whose tests list the items
 built.
 
+## 11.36 A simulation's patients in each health state over time (D177)
+
+`.pex_des_state_values()` checks the item once and orders the rows by
+patient; `.pex_des_by_state()` and the new `.pex_des_state_trace()` share
+it. `results$state_trace` (time, shares by strategy); `pex_plot_trace()`
+draws simulations; app card `res_state_trace` (des only); report figure;
+methods sentence. One quick run (thr_sim 300 patients: the share not dead
+equals the survival curve; sick_sicker_microsim: no Dead column). Tests
+written, not run.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

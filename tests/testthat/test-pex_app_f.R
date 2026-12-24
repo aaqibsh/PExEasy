@@ -2513,6 +2513,14 @@ test_that("the patient data panel sets how the simulated patients take its rows"
   })
 })
 
+test_that("the results of a simulation plot its patients in each health state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_ui())
+  expect_match(html, "res_state_trace_strategy", fixed = TRUE)
+  expect_match(html, "Patients in each health state", fixed = TRUE)
+})
+
 test_that("the simulation settings choose the item that holds each patient's health state", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

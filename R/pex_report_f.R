@@ -874,6 +874,12 @@ img, svg { max-width: 100%; height: auto; }
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
                     "llr", caption = "Events per patient", code = 2L),
     if (!is.null(res$by_state)) .pex_report_by_state(res),
+    if (!is.null(res$state_trace)) {
+      c("<h3>Patients in each health state</h3>",
+        .pex_html_plot(function() pex_plot_trace(res),
+                       "Share of the patients in each health state over time",
+                       height = if (nrow(s) <= 3L) 4.5 else 7.5))
+    },
     .pex_report_survival(res),
     if (nrow(s) > 1L) .pex_report_horizon(res),
     .pex_report_budget(res))

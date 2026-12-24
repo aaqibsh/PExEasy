@@ -2347,6 +2347,7 @@
     stop("The simulation engine returned results for ", min(n_found), " of ", prep$patients,
          " patients in a strategy; every patient needs an event.", call. = FALSE)
   }
+  sv <- .pex_des_state_values(prep, md, key)
   ord <- order(match(arm[first], strategies), pid[first])
   first <- first[ord]
   last <- last[order(match(arm[last], strategies), pid[last])]
@@ -2391,7 +2392,8 @@
       integer(K)
     },
     years = .pex_des_by_year(prep, md),
-    by_state = .pex_des_by_state(prep, md),
+    by_state = .pex_des_by_state(prep, md, sv),
+    state_trace = .pex_des_state_trace(prep, md, sv),
     survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last])
   )
 }
@@ -2553,7 +2555,14 @@
 # to the run's totals. Returns the life years, QALYs and costs of each state
 # of each strategy, as a cohort model has them, NULL without an item, or the
 # reason there are none as text.
-.pex_des_by_state <- function(prep, md) {
+# The health state of each row of WARDEN's patient-level data `md`: the
+# value, after the row's event, of the item that holds it (D176). NULL
+# without the item, the reason as text when its values cannot be states,
+# else the states (numbers sorted, texts in their order of appearance), each
+# row's state, and the rows in the order of the events of each patient of
+# each strategy, whose `group` is pasted from both.
+.pex_des_state_values <- function(prep, md,
+                                  group = paste(md[["arm"]], md[["pat_id"]], sep = "\r")) {
   item <- prep$state_item
   if (is.na(item)) return(NULL)
   value <- md[[item]]
@@ -2570,17 +2579,24 @@
     return(paste0(why, "takes ", length(states), " values, and the results can show at most ",
                   .pex_des_max_states, " health states."))
   }
+  list(states = states, st = match(value, states), group = group,
+       o = order(match(group, unique(group)), seq_along(group)))
+}
+
+# Each patient's results by health state (D176), from the states `sv` of
+# .pex_des_state_values(): NULL or its reason when there are none.
+.pex_des_by_state <- function(prep, md, sv = .pex_des_state_values(prep, md)) {
+  if (!is.list(sv)) return(sv)
+  states <- sv$states
   strategies <- prep$strategies
   S <- length(strategies)
   J <- length(states)
   arm <- match(md[["arm"]], strategies)
-  st <- match(value, states)
-  # The rows of a patient in a strategy are in the order of the events.
-  group <- paste(md[["arm"]], md[["pat_id"]], sep = "\r")
-  o <- order(match(group, unique(group)), seq_along(group))
+  st <- sv$st
+  o <- sv$o
   during <- st
   if (prep$backward) {
-    first <- !duplicated(group[o])
+    first <- !duplicated(sv$group[o])
     during[o] <- ifelse(first, st[o], c(NA_integer_, st[o][-length(o)]))
   }
   # Cell (s - 1) * J + j is state j of strategy s.
@@ -2609,6 +2625,61 @@
              ly = totals$ly, qaly = totals$qaly, cost = totals$cost,
              ly_undisc = totals$ly_undisc, qaly_undisc = totals$qaly_undisc,
              cost_undisc = totals$cost_undisc, stringsAsFactors = FALSE)
+}
+
+# The share of the patients of each strategy in each health state over time
+# (D177), from the states `sv` of .pex_des_state_values(): at times 0, dt,
+# 2 dt and so on before the end of the last patient's simulation, dt a round
+# number that gives at most 500 times. A patient is in the state of their
+# last event at or before the time, before their first event in its state.
+# Once their simulation has ended, a patient is in the state of their last
+# event if no patient spends time in it (such as a state set at death), and
+# otherwise dead, as the survival curve counts them (D168): in the state
+# Dead, added unless the states have one. NULL without states.
+.pex_des_state_trace <- function(prep, md, sv) {
+  if (!is.list(sv)) return(NULL)
+  strategies <- prep$strategies
+  o <- sv$o
+  t <- md[["evttime"]][o]
+  st <- sv$st[o]
+  arm <- match(md[["arm"]][o], strategies)
+  first <- !duplicated(sv$group[o])
+  last <- c(first[-1L], TRUE)
+  # Row r is the patient's state from `start` until the next event, and a
+  # patient's last row from the end of their simulation.
+  start <- ifelse(first, pmin(t, 0), t)
+  stop <- ifelse(last, t, c(t[-1L], 0))
+  stays <- stop > start
+  names <- as.character(sv$states)
+  J <- length(names)
+  dead <- match("Dead", names, nomatch = J + 1L)
+  ends <- st[last]
+  ends[tabulate(st[stays], J)[ends] > 0L] <- dead
+  K <- J + 1L
+  cell <- c((arm[stays] - 1L) * K + st[stays], (arm[last] - 1L) * K + ends)
+  from <- split(c(start[stays], t[last]), factor(cell, seq_len(length(strategies) * K)))
+  to <- split(c(stop[stays], rep(Inf, sum(last))),
+              factor(cell, seq_len(length(strategies) * K)))
+  end <- max(t[last], 0)
+  dt <- 1
+  if (end > 0) {
+    p <- 10^floor(log10(end / 500))
+    dt <- p * c(1, 2, 2.5, 5, 10)[match(TRUE, p * c(1, 2, 2.5, 5, 10) >= end / 500 * (1 - 1e-9))]
+  }
+  time <- round(dt * (seq_len(max(1, ceiling(end / dt - 1e-9))) - 1L), 12)
+  # The patients in a cell at a time: those whose stay in it starts at or
+  # before the time, less those whose stay ends at or before it.
+  n <- vapply(seq_along(from), function(k) {
+    findInterval(time, sort(from[[k]])) - findInterval(time, sort(to[[k]]))
+  }, integer(length(time)))
+  n <- matrix(n, nrow = length(time))
+  keep <- c(seq_len(J), if (any(n[, seq_along(from) %% K == 0L] > 0L)) K)
+  shares <- lapply(seq_along(strategies), function(s) {
+    x <- n[, (s - 1L) * K + keep, drop = FALSE] / prep$patients
+    colnames(x) <- c(names, "Dead")[keep]
+    x
+  })
+  list(time = time, shares = stats::setNames(shares, strategies))
 }
 
 # The share of patients whose simulation has not ended (life years are
@@ -2662,7 +2733,7 @@
                  outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
                  events = out$events, patients = out$patients,
                  by_state = if (is.data.frame(out$by_state)) out$by_state,
-                 trace = NULL, cycles = out$years$cycles,
+                 state_trace = out$state_trace, trace = NULL, cycles = out$years$cycles,
                  cycles_by_category = out$years$by_category, survival = out$survival,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")

@@ -7365,3 +7365,34 @@ later), **Open** (needs your input before going further).
   panels; open question 5's proposed change (11.26) moves it to the
   `not_tree` check with `res_survival` and `res_horizon`.
 
+### D177. A simulation's patients in each health state over time — Adopted **[discuss]**
+
+- **What:** a simulation with the setting `state_item` (D176) keeps
+  `state_trace` in its results: the share of the patients of each strategy
+  in each value of the item, at times 0, dt, 2 dt and so on before the end
+  of the last patient's simulation, dt a round number (1, 2, 2.5 or 5 times
+  a power of 10) that gives at most 500 times. A patient is in the state of
+  their last event at or before the time, and before their first event in
+  its state. Once their simulation has ended, a patient is in the state of
+  their last event if no patient spends time in that state (such as a state
+  set at death), and otherwise dead, as the survival curve counts them
+  (D168): in the state named Dead, which is added unless the states have
+  one and dropped when it stays at 0. `pex_plot_trace()` draws it; the app
+  shows it in a card *Patients in each health state* (its own ids, so the
+  cohort trace's card and question 5's test are unchanged); the report
+  adds a figure and the methods a sentence.
+- **Why:** the cohort trace is a model's basic check of its states, and a
+  simulation had none. Counting at fixed times keeps the plot and the app's
+  readout small for any number of patients; the rule for ended patients
+  gives the natural trace both when the item has a value for death
+  (`sick_sicker_microsim`'s 4) and when it keeps the last state at death
+  (`thr_sim`), and the share not dead equals the survival curve.
+- **[discuss]:** (1) the rule that picks the state of ended patients from
+  the data (a value in which no patient spends time); (2) the times on a
+  grid of at most 500 rather than every change; (3) the last time is just
+  before the end of the last simulation, so a common horizon does not
+  show every patient as dead at its end.
+- **Test:** "a simulation's trace counts its patients in each health state
+  over time" (test-pex_des_f.R) and "the results of a simulation plot its
+  patients in each health state" (test-pex_app_f.R), not run yet.
+

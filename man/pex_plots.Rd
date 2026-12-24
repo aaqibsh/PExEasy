@@ -144,7 +144,12 @@ The plotted data, invisibly.
 Base-graphics plots of model results:
 \itemize{
 \item \code{pex_plot_trace()}: the cohort trace (share of the cohort in each state
-over time), one panel per strategy.
+over time), one panel per strategy. A patient-level simulation has one
+when its setting \code{state_item} names the item that holds each patient's
+health state: the share of its patients in each value of the item, with
+a patient whose simulation has ended in the state of their last event if
+no patient spends time in it (such as a state set at death), and
+otherwise in Dead.
 \item \code{pex_plot_survival()}: the curves of \code{\link[=pex_survival_summary]{pex_survival_summary()}}, one panel
 per curve (in a partitioned survival model, each survival curve as the
 model used it, then overall survival; in a Markov model, overall

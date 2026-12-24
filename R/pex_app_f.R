@@ -1797,6 +1797,15 @@ pexeasy_app <- function(model = NULL) {
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380, readout = TRUE))),
+    des_only(bslib::card(
+      bslib::card_header("Patients in each health state"),
+      shiny::p(class = "text-muted",
+               "The share of the patients in each value of the item that holds their health",
+               "state (Build > 2. Settings, Simulation). A patient whose simulation has ended",
+               "stays in the state of their last event if no patient spends time in it (such",
+               "as a state set at death), and is otherwise counted in Dead."),
+      shiny::selectInput("res_state_trace_strategy", "Strategy", character(0)),
+      .pex_plot_output("res_state_trace", 380, readout = TRUE))),
     not_tree_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
@@ -2704,7 +2713,8 @@ pexeasy_app <- function(model = NULL) {
       shown_strategies <<- s
       for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
                    "np_strategy", "nv_strategy", "tree_strategy", "rx_strategy",
-                   "res_trace_strategy", "res_cycles_strategy", "res_paths_strategy",
+                   "res_trace_strategy", "res_state_trace_strategy", "res_cycles_strategy",
+                   "res_paths_strategy",
                    "copy_from")) {
         choose(id, s, s[1L], opening)
       }
@@ -3710,6 +3720,18 @@ pexeasy_app <- function(model = NULL) {
       res <- need_results()
       st <- input$res_trace_strategy
       shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
+      pex_plot_trace(res, st)
+    })
+    .pex_readout_plot(input, output, "res_state_trace", function() {
+      res <- need_results()
+      shiny::validate(shiny::need(
+        !is.null(res$state_trace),
+        paste("Choose the item that holds each patient's health state in Build > 2. Settings",
+              "(Simulation), then run the simulation again. If it is chosen, Build > 8. Check",
+              "says why there is no trace of the health states.")))
+      st <- input$res_state_trace_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$state_trace$shares),
+                                  "Choose a strategy."))
       pex_plot_trace(res, st)
     })
     .pex_readout_plot(input, output, "res_survival", \() pex_plot_survival(need_results()))
