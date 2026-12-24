@@ -29,7 +29,9 @@ subgroups' costs, QALYs and life years per person, averaged with the
 subgroups' weights: when the outcomes are not linear in the
 characteristics that differ between subgroups, such as age, they differ
 from the results of the base case run at average characteristics (Zaric
-2003). A simulation runs each subgroup with the model's seed.
+2003). A subgroup with a time horizon of its own counts its costs, QALYs
+and life years over that horizon. A simulation runs each subgroup with
+the model's seed.
 }
 \examples{
 m <- pex_set_subgroups(pex_example("thr"),

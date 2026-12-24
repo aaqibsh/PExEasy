@@ -19,7 +19,9 @@ pex_set_subgroups(
 after a parameter or a calculation of the model and holds its value in
 each subgroup: a number for a parameter; a number or a formula, as text,
 for a calculation (in which the calculation's own name stands for its
-base-case formula).}
+base-case formula). In a model with cycles, a column \code{time_horizon}
+gives each subgroup its own time horizon in years, such as a lifetime
+horizon that follows its age.}
 
 \item{names}{Names of the subgroups, one per row of \code{data}; by default
 \code{"1"}, \code{"2"}, ...}
@@ -45,7 +47,8 @@ groups of a population. It replaces the subgroups the model had.
 \examples{
 m <- pex_example("thr")
 m <- pex_set_subgroups(m, data.frame(age_init = c(50, 60, 70, 50, 60, 70),
-                                     sex = c(0, 0, 0, 1, 1, 1)),
+                                     sex = c(0, 0, 0, 1, 1, 1),
+                                     time_horizon = 110 - c(50, 60, 70)),
                        names = paste(rep(c("Women", "Men"), each = 3),
                                      c(50, 60, 70)),
                        weights = c(10, 25, 20, 8, 20, 17))

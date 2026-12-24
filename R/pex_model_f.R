@@ -955,8 +955,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param subgroup_values Data frame of what each subgroup changes:
 #'   `subgroup`, `input` and `value`, as text, as in `scenarios`: a number
 #'   for a parameter, a formula for a calculation, in which the
-#'   calculation's own name stands for its base-case formula. The subgroups
-#'   share the settings. The subgroups change no result of the model;
+#'   calculation's own name stands for its base-case formula. In a model
+#'   with cycles, the input `time_horizon` gives the subgroup a time horizon
+#'   of its own, in years, rounded to whole cycles, such as a lifetime
+#'   horizon that follows its age; the subgroups share the other settings.
+#'   The subgroups change no result of the model;
 #'   [pex_validate()] reports rows that cannot be used.
 #' @param resources For a simulation, a data frame of what the patients of
 #'   a strategy share: `name`, `description`, `kind` (`"units"`, the
@@ -3259,25 +3262,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
       return(paste0(lab, input, " is an annual rate of at least 0 and below 1, for ",
                     "example 0.015 for 1.5% (not ", value, ")."))
     }
-    if (input == "time_horizon" && !is.finite(n_cycles[k])) {
-      return(paste0(lab, "the time horizon cannot be set until the cycle length ",
-                    "is a positive number of years."))
-    }
-    if (input == "time_horizon" && (n_cycles[k] < 1 || n_cycles[k] > .pex_max_cycles)) {
-      return(paste0(lab, "the time horizon must be between one cycle and ",
-                    .pex_max_cycles, " cycles (", value, " years is ",
-                    signif(cycles[k], 4), " cycles)."))
-    }
+    if (input == "time_horizon") return(.pex_horizon_problem(lab, value, cycles[k]))
     NA_character_
   }
   problem <- vapply(seq_len(nrow(sc)), problem_of, character(1))
-  note <- rep(NA_character_, nrow(sc))
-  rounded <- which(sc$input == "time_horizon" & is.na(problem) &
-                     abs(cycles - n_cycles) > 1e-6)
-  note[rounded] <- paste0("A time horizon of ", sc$value[rounded], " years is ",
-                          signif(cycles[rounded], 4), " cycles, rounded to ",
-                          n_cycles[rounded], " cycles (",
-                          signif(n_cycles[rounded] * cycle_length, 4), " years).")
+  note <- .pex_horizon_note(sc$value, cycles, cycle_length,
+                            sc$input == "time_horizon" & is.na(problem))
   data.frame(scenario = sc$scenario, input = sc$input, kind = kind, number = number,
              text = sc$value, n_cycles = n_cycles, problem = problem, note = note,
              stringsAsFactors = FALSE)
@@ -3290,6 +3280,34 @@ pex_set_samples <- function(model, samples, set = "Samples",
   for (k in which(!is.na(ch$problem))) {
     log$add("warning", "Scenarios", ch$scenario[k], ch$problem[k])
   }
+}
+
+# Why a time horizon of `value` years, `cycles` cycles, that a scenario or a
+# subgroup gives cannot be used, or NA; `lab` starts the message.
+.pex_horizon_problem <- function(lab, value, cycles) {
+  n <- round(cycles)
+  if (!is.finite(n)) {
+    return(paste0(lab, "the time horizon cannot be set until the cycle length ",
+                  "is a positive number of years."))
+  }
+  if (n < 1 || n > .pex_max_cycles) {
+    return(paste0(lab, "the time horizon must be between one cycle and ",
+                  .pex_max_cycles, " cycles (", value, " years is ",
+                  signif(cycles, 4), " cycles)."))
+  }
+  NA_character_
+}
+
+# The notes that time horizons of `value` years, `cycles` cycles, are
+# rounded to whole cycles, for the rows `used`; NA elsewhere.
+.pex_horizon_note <- function(value, cycles, cycle_length, used) {
+  n <- round(cycles)
+  rounded <- which(used & abs(cycles - n) > 1e-6)
+  note <- rep(NA_character_, length(value))
+  note[rounded] <- paste0("A time horizon of ", value[rounded], " years is ",
+                          signif(cycles[rounded], 4), " cycles, rounded to ", n[rounded],
+                          " cycles (", signif(n[rounded] * cycle_length, 4), " years).")
+  note
 }
 
 # Why the value of a row that changes the parameter or calculation `input`
@@ -3317,7 +3335,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # weights, cannot be used (`item`, `problem`, NA when nothing is wrong);
 # `values` has one row per row of subgroup_values with what it changes
 # (`kind`, its value as a number and as text, as .pex_scenario_changes()
-# gives for .pex_apply_changes()) and its `problem`; `unchanged` names the
+# gives for .pex_apply_changes(), with a time horizon's number of cycles)
+# and its `problem` and `note`; in a model with cycles a subgroup can change
+# the time horizon (D220), and no other setting. `unchanged` names the
 # subgroups that change nothing; `weights` are the subgroups' shares of the
 # population (equal when every weight is blank).
 .pex_subgroup_changes <- function(model) {
@@ -3371,8 +3391,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
     item = c(ifelse(nzchar(sg$name), sg$name, paste("Row", seq_len(nrow(sg)))), "Weights"),
     problem = c(vapply(seq_len(nrow(sg)), subgroup_problem, character(1)), weight_problem),
     stringsAsFactors = FALSE)
-  kind <- ifelse(sv$input %in% par, "parameter", ifelse(sv$input %in% calc, "calculation", ""))
+  horizon <- model$type %in% c("markov", "psm")
+  kind <- ifelse(sv$input %in% par, "parameter",
+                 ifelse(sv$input %in% calc, "calculation",
+                        ifelse(horizon & sv$input == "time_horizon", "setting", "")))
   number <- .pex_number(sv$value)
+  cycle_length <- model$settings$cycle_length
+  if (!(is.finite(cycle_length) && cycle_length > 0)) cycle_length <- NA_real_
+  cycles <- ifelse(kind == "setting", number / cycle_length, NA_real_)
   dup_pair <- duplicated(paste(sv$subgroup, sv$input, sep = "\r"))
   value_problem <- function(k) {
     name <- sv$subgroup[k]
@@ -3386,18 +3412,30 @@ pex_set_samples <- function(model, samples, set = "Samples",
     if (!nzchar(kind[k])) {
       if (input %in% .pex_scenario_settings) {
         return(paste0(lab(name), .pex_q(input), " is a setting, which every subgroup ",
-                      "shares; a subgroup changes parameters and calculations."))
+                      "shares; a subgroup changes parameters and calculations",
+                      if (horizon) ", and the time horizon", "."))
       }
       return(paste0(lab(name), .pex_q(input), " is not a parameter or calculation."))
     }
     if (dup_pair[k]) return(paste0(lab(name), "it changes ", .pex_q(input), " more than once."))
+    if (kind[k] == "setting") {
+      if (!nzchar(sv$value[k])) return(paste0(lab(name), "give the time horizon in years."))
+      if (!is.finite(number[k])) {
+        return(paste0(lab(name), "the time horizon (", .pex_q(sv$value[k]), ") is not a ",
+                      "number of years."))
+      }
+      return(.pex_horizon_problem(lab(name), sv$value[k], cycles[k]))
+    }
     .pex_input_value_problem(lab(name), paste0("Subgroup ", .pex_q(name), ", formula of ",
                                                .pex_q(input)),
                              input, kind[k], sv$value[k], number[k], symbols, tables)
   }
+  problem <- vapply(seq_len(nrow(sv)), value_problem, character(1))
   values <- data.frame(subgroup = sv$subgroup, input = sv$input, kind = kind,
-                       number = number, text = sv$value, n_cycles = rep(NA_real_, nrow(sv)),
-                       problem = vapply(seq_len(nrow(sv)), value_problem, character(1)),
+                       number = number, text = sv$value, n_cycles = round(cycles),
+                       problem = problem,
+                       note = .pex_horizon_note(sv$value, cycles, cycle_length,
+                                                kind == "setting" & is.na(problem)),
                        stringsAsFactors = FALSE)
   named <- unique(sg$name[nzchar(sg$name)])
   weights <- if (all(blank)) rep(1 / length(w), length(w)) else w / sum(w)

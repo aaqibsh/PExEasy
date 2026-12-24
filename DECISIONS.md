@@ -8519,3 +8519,25 @@ later), **Open** (needs your input before going further).
   `pex_km_tail()` joins a group's Kaplan-Meier curve to the curve with
   that group set for everyone, and its formulas repeat the curve, so they
   reach the limit sooner.
+
+### D220. A time horizon per subgroup — Adopted **[discuss]**
+
+- **What:** D87's second point (postponed in D143). In a Markov or
+  partitioned survival model, a subgroup can change `time_horizon`, in
+  years, as a scenario does: rounded to whole cycles with a note in the
+  subgroup's warnings, refused outside one cycle to the most cycles, and
+  applied through the number of cycles. The population pools each
+  subgroup's totals over its own horizon. The PSA of every subgroup pools
+  the yearly costs of the budget impact only when every subgroup kept
+  them (a subgroup whose horizon ends before the budget's last year keeps
+  none). Scenarios and subgroups share the checks and the note. The app's
+  subgroup grid offers `time_horizon`; the methods say that such a
+  subgroup was run over its own horizon.
+- **Why:** a lifetime horizon follows age, so subgroups of different ages
+  need different horizons; the other settings (discounting, corrections)
+  stay shared, as D87 chose.
+- **[discuss]:** (1) only the time horizon among the settings; (2) a
+  number of years, not a formula such as `100 - age_init`; (3) a
+  population over horizons of different lengths has no results by cycle
+  (none are given now either); (4) simulations and trees refuse it, as
+  their horizon is not a number of cycles.

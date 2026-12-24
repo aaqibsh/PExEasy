@@ -63,6 +63,39 @@ test_that("each subgroup is a run of the model changed by hand, and the populati
   expect_equal(nrow(sg$checks), 0)
 })
 
+test_that("a subgroup of a model with cycles can have a time horizon of its own", {
+  m <- pex_set_subgroups(pex_test_three_state(),
+                         data.frame(hr_new = c(0.5, 0.8), time_horizon = c(5, 7.4)),
+                         names = c("Older", "Younger"), weights = c(1, 3))
+  sg <- pex_run_subgroups(m)
+  totals <- function(model) unname(as.list(pex_run(model)$summary[c("cost", "qaly", "ly")]))
+  result <- function(name) {
+    unname(as.list(sg$runs[sg$runs$subgroup == name, c("cost", "qaly", "ly")]))
+  }
+  older <- younger <- pex_test_three_state()
+  older$parameters$value[older$parameters$name == "hr_new"] <- 0.5
+  older$settings$n_cycles <- 5L
+  younger$parameters$value[younger$parameters$name == "hr_new"] <- 0.8
+  younger$settings$n_cycles <- 7L
+  expect_equal(result("Older"), totals(older))
+  expect_equal(result("Younger"), totals(younger))
+  expect_equal(result("Population"), Map(\(a, b) 0.25 * a + 0.75 * b, result("Older"),
+                                         result("Younger")))
+  expect_equal(sg$checks$subgroup, "Younger")
+  expect_match(sg$checks$message, "7.4 years is 7.4 cycles, rounded to 7 cycles")
+  expect_true("time_horizon" %in% .pex_grid_columns("subgroup_values", m)[[2L]]$options)
+
+  x <- unclass(m)
+  x$subgroup_values$value[x$subgroup_values$input == "time_horizon"] <- c("abc", "0.2")
+  ch <- .pex_subgroup_changes(.pex_as_model(x))$values
+  problem <- ch$problem[ch$input == "time_horizon"]
+  expect_match(problem[1], "'abc'.*not a number of years")
+  expect_match(problem[2], "between one cycle and")
+  tree <- pex_example("diet_tree")
+  expect_error(pex_set_subgroups(tree, data.frame(time_horizon = 5)),
+               "'time_horizon' is a setting, which every subgroup shares")
+})
+
 test_that("subgroups without weights count equally", {
   r <- pex_run_subgroups(pex_test_subgroups(weights = NULL))$runs
   expect_equal(r$weight[r$subgroup %in% c("Frail", "Fit")], rep(0.5, 4))

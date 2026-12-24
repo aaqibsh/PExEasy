@@ -12,7 +12,9 @@
 #'   after a parameter or a calculation of the model and holds its value in
 #'   each subgroup: a number for a parameter; a number or a formula, as text,
 #'   for a calculation (in which the calculation's own name stands for its
-#'   base-case formula).
+#'   base-case formula). In a model with cycles, a column `time_horizon`
+#'   gives each subgroup its own time horizon in years, such as a lifetime
+#'   horizon that follows its age.
 #' @param names Names of the subgroups, one per row of `data`; by default
 #'   `"1"`, `"2"`, ...
 #' @param weights Weights of the subgroups, one per row of `data`: their
@@ -28,7 +30,8 @@
 #' @examples
 #' m <- pex_example("thr")
 #' m <- pex_set_subgroups(m, data.frame(age_init = c(50, 60, 70, 50, 60, 70),
-#'                                      sex = c(0, 0, 0, 1, 1, 1)),
+#'                                      sex = c(0, 0, 0, 1, 1, 1),
+#'                                      time_horizon = 110 - c(50, 60, 70)),
 #'                        names = paste(rep(c("Women", "Men"), each = 3),
 #'                                      c(50, 60, 70)),
 #'                        weights = c(10, 25, 20, 8, 20, 17))
@@ -99,7 +102,9 @@ pex_set_subgroups <- function(model, data, names = NULL, weights = NULL,
 #' subgroups' weights: when the outcomes are not linear in the
 #' characteristics that differ between subgroups, such as age, they differ
 #' from the results of the base case run at average characteristics (Zaric
-#' 2003). A simulation runs each subgroup with the model's seed.
+#' 2003). A subgroup with a time horizon of its own counts its costs, QALYs
+#' and life years over that horizon. A simulation runs each subgroup with
+#' the model's seed.
 #'
 #' @param model A `pex_model` with subgroups.
 #'
@@ -166,8 +171,11 @@ pex_run_subgroups <- function(model) {
     w <- res$checks[res$checks$severity == "warning" & res$checks$section != "Parameters" &
                       !res$checks$section %in% .pex_calibration_sections &
                       !.pex_warning_key(res$checks$message) %in% base_warnings, , drop = FALSE]
-    warned[[j]] <- data.frame(subgroup = rep(subgroups[j], nrow(w)), section = w$section,
-                              item = w$item, message = w$message, stringsAsFactors = FALSE)
+    notes <- rows$note[!is.na(rows$note)]
+    warned[[j]] <- data.frame(subgroup = rep(subgroups[j], nrow(w) + length(notes)),
+                              section = c(w$section, rep("Settings", length(notes))),
+                              item = c(w$item, rep("time_horizon", length(notes))),
+                              message = c(w$message, notes), stringsAsFactors = FALSE)
     totals[[j]] <- first_run(res$out)
   }
   checks <- do.call(rbind, c(list(data.frame(subgroup = character(), section = character(),
@@ -265,12 +273,16 @@ pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_siz
   out <- c(psas[1L], psas[ifelse(changed, 1L + cumsum(changed), 1L)])
   names(out) <- c(.pex_base_label, subgroups)
   # The population: in each sample, the subgroups' results weighted by their
-  # shares, with the base case's samples of the parameters.
+  # shares, with the base case's samples of the parameters. Its yearly costs
+  # need every subgroup's: one whose time horizon ends before the budget's
+  # last year keeps none (D220).
   pop <- out[[1L]]
+  yearly <- all(vapply(out, \(psa) !is.null(psa$costs_by_year), logical(1)))
   for (f in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc",
-              if (!is.null(pop$costs_by_year)) "costs_by_year")) {
+              if (yearly) "costs_by_year")) {
     pop[[f]] <- Reduce(`+`, Map(\(psa, w) psa[[f]] * w, out[-1L], ch$weights))
   }
+  if (!yearly) pop["costs_by_year"] <- list(NULL)
   pop$checks <- pop$checks[0L, , drop = FALSE]
   out[[.pex_population_label]] <- pop
   structure(list(model = model, weights = stats::setNames(ch$weights, subgroups), runs = out),

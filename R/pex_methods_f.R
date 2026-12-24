@@ -1948,6 +1948,11 @@ li { margin: 0.2em 0; }"
       list(.pex_doc_p("In a subgroup's formula for a calculation, the calculation's own name ",
                       "stood for its base-case formula."))
     },
+    if (any(sv$input == "time_horizon") && model$type %in% c("markov", "psm")) {
+      list(.pex_doc_p("A subgroup that changes time_horizon was run over a time horizon of ",
+                      "its own, in whole cycles, and its costs, QALYs and life years per ",
+                      "person are those of that horizon."))
+    },
     if (model$type == "des") {
       list(.pex_doc_p("Each subgroup simulated ", format(s$patients, big.mark = ","),
                       " patients with the seed of the base case, so that the subgroups shared ",

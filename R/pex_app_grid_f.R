@@ -124,13 +124,17 @@
                   unique(c(model$parameters$name, model$calculations$name, settings))),
          .pex_col("value", "Value in the scenario", "formula"))
   },
-  # Subgroups (D87) change parameters and calculations only.
+  # Subgroups (D87) change parameters and calculations, and in a model with
+  # cycles the time horizon (D220).
   subgroups = list(.pex_col("name", "Subgroup"),
                    .pex_col("description", "Description"),
                    .pex_col("weight", "Weight (share of the population)", "number")),
   subgroup_values = list(.pex_col("subgroup", "Subgroup", "select", model$subgroups$name),
                          .pex_col("input", "Change", "select",
-                                  unique(c(model$parameters$name, model$calculations$name))),
+                                  unique(c(model$parameters$name, model$calculations$name,
+                                           if (isTRUE(model$type %in% c("markov", "psm"))) {
+                                             "time_horizon"
+                                           }))),
                          .pex_col("value", "Value in the subgroup", "formula")),
   # The parameters of sets of samples have the correlations of their samples
   # (D127), and those of Dirichlet groups the correlations of their group

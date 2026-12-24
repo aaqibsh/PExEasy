@@ -248,8 +248,11 @@ a row per subgroup.}
 \item{subgroup_values}{Data frame of what each subgroup changes:
 \code{subgroup}, \code{input} and \code{value}, as text, as in \code{scenarios}: a number
 for a parameter, a formula for a calculation, in which the
-calculation's own name stands for its base-case formula. The subgroups
-share the settings. The subgroups change no result of the model;
+calculation's own name stands for its base-case formula. In a model
+with cycles, the input \code{time_horizon} gives the subgroup a time horizon
+of its own, in years, rounded to whole cycles, such as a lifetime
+horizon that follows its age; the subgroups share the other settings.
+The subgroups change no result of the model;
 \code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
 
 \item{resources}{For a simulation, a data frame of what the patients of

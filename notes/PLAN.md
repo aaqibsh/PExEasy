@@ -576,8 +576,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D86: simulations: WARDEN on demand in the browser (question B1); no free
   R code; PEx Easy's names for built-ins; Sobol points need a new
   dependency (not added); WARDEN's random streams kept as they are.
-- D87: subgroups keep the base case; no horizon per subgroup; no PSA of the
-  population.
+- D87: subgroups keep the base case; a horizon per subgroup (built in
+  D220); no PSA of the population.
 - D88: the samples table holds discounted results; no separate downloads
   of the one-way, scenario and subgroup tables.
 - D89: no code statements or functions in the expert view.

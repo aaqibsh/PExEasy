@@ -27666,6 +27666,19 @@ run once.
 own test after the cure tests, where `cure_fit()` is defined), run once;
 the curves checked once against flexsurv's `standsurv()`.
 
+## 11.90 Time horizon per subgroup (D220)
+
+A subgroup of a Markov or partitioned survival model may change
+`time_horizon` (years, rounded to whole cycles with a note in its
+warnings); `.pex_horizon_problem()` and `.pex_horizon_note()` now hold the
+checks scenarios and subgroups share. The subgroup PSA pools
+`costs_by_year` only when every run kept it. Grid choice, methods
+sentence, roxygen of `pex_model()`, `pex_set_subgroups()` and
+`pex_run_subgroups()`. New test in test-pex_subgroups_f.R (9 checks,
+passed once; its first run had a mistake of the new test itself, two
+patterns in one `expect_match()`, fixed before the commit). No existing
+expectation changed.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
