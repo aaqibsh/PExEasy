@@ -126,6 +126,26 @@ test_that("the view switch and the welcome dialog are buttons, not inputs", {
                 1L)
 })
 
+test_that("the welcome can be closed without choosing a view", {
+  skip_if_not_installed("shiny")
+  html <- as.character(.pex_welcome())
+  expect_match(html, "class=\"btn-close\" data-bs-dismiss=\"modal\"", fixed = TRUE)
+  expect_no_match(html, "data-bs-backdrop", fixed = TRUE)
+  expect_no_match(html, "data-bs-keyboard", fixed = TRUE)
+})
+
+test_that("Undo and Redo name their keys", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  title <- function(id) {
+    b <- pex_ui_tags(ui, \(t) identical(shiny::tagGetAttribute(t, "id"), id))
+    shiny::tagGetAttribute(b[[1L]], "title")
+  }
+  expect_identical(title("undo"), "Undo the last change (Ctrl+Z)")
+  expect_identical(title("redo"), "Redo the change undone (Ctrl+Y)")
+})
+
 test_that("the web version's welcome says that models stay on the computer", {
   skip_if_not_installed("shiny")
   squish <- \(x) gsub("\\s+", " ", as.character(x))

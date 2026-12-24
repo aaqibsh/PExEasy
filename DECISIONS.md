@@ -482,6 +482,10 @@ later), **Open** (needs your input before going further).
   a cell.
 - **Answered (D143):** when no cell is being edited, Ctrl+Z and Ctrl+Y
   undo and redo model changes (later).
+- **Built (11.40):** `pex-app.js` presses *Undo* or *Redo* for Ctrl+Z, or
+  Ctrl+Y and Ctrl+Shift+Z (Cmd on a Mac), unless the key is pressed in an
+  input, a text area, a select or an open dialog; the buttons' titles name
+  the keys.
 
 ### D39. Plots have fixed heights; pages do not stretch to the window — Adopted
 - bslib's default "fillable" layout let plots shrink to zero height in narrow
@@ -1381,6 +1385,8 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** unused inputs always warn; the warnings gain a line
   saying that they need to be read in the light of the model and may or
   may not be harmless (later).
+- **Built (11.40):** `.pex_warnings_note`, in the app's *Check* step, the
+  report's checks and the printed checks, wherever there is a warning.
 
 ### D68. Observed survival to compare with — Adopted **[discuss]**
 
@@ -2464,6 +2470,10 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** the welcome can be closed without choosing (later);
   the timing shown in both views comes with test change 11 (A1); the 'i'
   buttons stay after version 1.
+- **Built (11.40):** a close button, Escape and a click beside the dialog
+  close it; the page keeps the expert view and saves no choice, so the next
+  visit asks again. **[discuss]** whether closing should save the expert
+  view instead.
 - **Done (5.1 items 11, 20 and 45, A1):** the timing of discounting is
   shown in both views, and the guided view has notes for the *Subgroups*
   tab and for a decision tree's steps 3, 6 and 7.
@@ -4624,6 +4634,12 @@ later), **Open** (needs your input before going further).
   table keeps 4 decimals until its frozen test changes (5.1 item 47).
 - **Answered (D143):** costs get two decimals when a column's largest cost
   is below 100, and the paths table follows (test change 47, A1) (later).
+- **Built (11.40):** `.pex_cost_digits()` and `.pex_fmt_cost()`: a set of
+  costs whose largest is above 0 and below 100 shows cents, in the tables
+  of costs and increments, costs by category and by state (one set for the
+  table), a PSA's means and intervals, subgroups and scenarios, and the
+  summary's cost difference. **[discuss]** ICERs, net benefits, thresholds,
+  budgets and a simulation's outcomes keep whole units.
 
 ### D121. Curves from published parameters — Adopted **[discuss]**
 - **What:** (10.32) `pex_survival_curve()` builds a survival curve from

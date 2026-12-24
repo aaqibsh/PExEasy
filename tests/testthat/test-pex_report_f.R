@@ -41,6 +41,15 @@ test_that("the report lists the checklist after the checks", {
   expect_match(html, "<td>Build &gt; 5. Parameters</td>", fixed = TRUE)
 })
 
+test_that("the report says how to read its warnings", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  extra <- m$parameters[1L, ]
+  extra$name <- "p_unused"
+  m$parameters <- rbind(m$parameters, extra)
+  expect_match(pex_report(m), paste0("<p>", .pex_warnings_note, "</p>"), fixed = TRUE)
+})
+
 test_that("pex_report adds the analyses it is given and refuses others", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

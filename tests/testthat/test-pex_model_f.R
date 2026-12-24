@@ -663,6 +663,13 @@ test_that("pex_validate flags parameter and name errors", {
   expect_true(has_check(m, "distribution"))
 })
 
+test_that("printed checks with warnings say how to read them", {
+  ch <- .pex_checks_df("warning", "Parameters", "p_x", "No formula uses this parameter.")
+  expect_output(print(ch), "Read each warning in the light of the model", fixed = TRUE)
+  ch$severity <- "error"
+  expect_false(any(grepl("Read each warning", capture.output(print(ch)), fixed = TRUE)))
+})
+
 test_that("pex_validate warns of moves out of a state whose competing_prob() names other ways", {
   m <- pex_test_three_state()
   tr <- m$transitions

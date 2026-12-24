@@ -27207,6 +27207,22 @@ written, not run (D179). Possible breaks to look at in the testing pass:
 app tests that type text into a required number cell and expect it kept;
 builder tests of reviews whose numbers come from Statin's Healthy row.
 
+## 11.40 Cents for small costs, the warnings' line, Ctrl+Z, a welcome that closes (D120, D67, D38, D85)
+
+Plan item 15, first part. `.pex_cost_digits()`/`.pex_fmt_cost()` (cents
+when a set's largest cost is in (0, 100)) in the cost columns of the
+summary, comparison, category, by-state (one set per table), PSA,
+subgroup and scenario tables of the app, report and print methods, and
+the summary sentence's cost difference (ICER, threshold and INMB stay
+whole). `.pex_warnings_note` in the Check step, the report and
+`print.pex_checks()`. `pex-app.js`: Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z press
+Undo or Redo outside inputs and dialogs; button titles name the keys.
+`.pex_welcome()`: close button, no static backdrop. Guide and NEWS. One
+smoke run (tree summary 22.06 and 4.71, its sentence "CAD 17.34 more" with
+the ICER whole, HIV unchanged, the note, the welcome, the titles). Five
+tests written, not run. Possible breaks for the testing pass: tests that
+expect a small model's costs in whole units (the tree's 22 and 5).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

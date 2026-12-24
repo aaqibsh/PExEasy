@@ -3828,6 +3828,11 @@ print.pex_model <- function(x, ...) {
   invisible(x)
 }
 
+# The line that comes with the warnings wherever they show (D67, D143): only
+# the model can tell whether a warning is a mistake.
+.pex_warnings_note <- paste("Read each warning in the light of the model: it may point to a",
+                            "mistake or to something intended, and may or may not be harmless.")
+
 #' @export
 print.pex_checks <- function(x, ...) {
   # Checks with some of their columns, such as ch[, c("section", "message")],
@@ -3845,6 +3850,7 @@ print.pex_checks <- function(x, ...) {
     cat(sprintf("  [%s] %s: %s\n", toupper(x$severity[k]), x$section[k],
                 x$message[k]))
   }
+  if (n_warn > 0L) cat(strwrap(.pex_warnings_note), sep = "\n")
   invisible(x)
 }
 

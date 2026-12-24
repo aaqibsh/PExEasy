@@ -102,9 +102,10 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (nrow(checks) == 0L) {
       "<p>The model has no errors or warnings.</p>"
     } else {
-      .pex_html_table(data.frame(Section = checks$section, Item = checks$item,
-                                 Warning = checks$message),
-                      caption = "Warnings (they do not stop the model from running)")
+      c(paste0("<p>", .pex_warnings_note, "</p>"),
+        .pex_html_table(data.frame(Section = checks$section, Item = checks$item,
+                                   Warning = checks$message),
+                        caption = "Warnings (they do not stop the model from running)"))
     },
     "<h2>Checklist</h2>",
     paste("<p>What the model needs before its results are used: tasks to do change the",
@@ -417,7 +418,7 @@ img, svg { max-width: 100%; height: auto; }
   i <- sm$incremental
   se <- sm$mc_se
   pick <- function(measure, col) se[[col]][se$measure == measure]
-  c(list(list(df = data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+  c(list(list(df = data.frame(Strategy = s$strategy, Cost = .pex_fmt_cost(s$cost),
                               QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
                               check.names = FALSE),
               align = "lrrr",
@@ -436,7 +437,7 @@ img, svg { max-width: 100%; height: auto; }
                                  "against ", sm$comparator, ", with the same patients)")))
     },
     if (nrow(p) > 0L) {
-      list(list(df = data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+      list(list(df = data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt_cost(p$inc_cost),
                                 `Inc. QALYs` = .pex_fmt_small(p$inc_effect),
                                 ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
                                 Quadrant = p$quadrant, check.names = FALSE),
@@ -876,7 +877,7 @@ img, svg { max-width: 100%; height: auto; }
   fmt <- \(x) .pex_fmt_rows(x, digits, set)
   c("<h2>Results</h2>",
     paste0("<p>Means per patient over the ", n, " simulated patients of each strategy.</p>"),
-    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost_undisc, 0),
+    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt_cost(s$cost_undisc),
                                QALYs = .pex_fmt_small(s$qaly_undisc),
                                `Life years` = .pex_fmt_small(s$ly_undisc), check.names = FALSE),
                     "lrrr", caption = "Results without discounting"),
@@ -974,7 +975,7 @@ img, svg { max-width: 100%; height: auto; }
   cc <- res$costs_by_category
   c("<h2>Results</h2>",
     .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
-                               Cost = .pex_fmt(cc$cost, 0), check.names = FALSE),
+                               Cost = .pex_fmt_cost(cc$cost), check.names = FALSE),
                     "llr", caption = "Costs by category"),
     "<h3>Paths</h3>",
     paste0("<p>", .pex_paths_note, "</p>"),
@@ -1019,13 +1020,13 @@ img, svg { max-width: 100%; height: auto; }
   s <- res$summary
   cc <- res$costs_by_category
   c("<h2>Results</h2>",
-    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost_undisc, 0),
+    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt_cost(s$cost_undisc),
                                QALYs = .pex_fmt_small(s$qaly_undisc),
                                `Life years` = .pex_fmt_small(s$ly_undisc), check.names = FALSE),
                     "lrrr", caption = "Results without discounting"),
     .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
-                               Cost = .pex_fmt(cc$cost, 0),
-                               `Cost without discounting` = .pex_fmt(cc$cost_undisc, 0),
+                               Cost = .pex_fmt_cost(cc$cost),
+                               `Cost without discounting` = .pex_fmt_cost(cc$cost_undisc),
                                check.names = FALSE),
                     "llrr", caption = "Costs by category"),
     .pex_report_by_state(res),
@@ -1041,7 +1042,9 @@ img, svg { max-width: 100%; height: auto; }
 .pex_report_by_state <- function(res) {
   table_of <- function(outcome, caption) {
     tab <- pex_by_state(res, outcome)
-    tab[-1L] <- lapply(tab[-1L], if (outcome == "cost") \(v) .pex_fmt(v, 0) else .pex_fmt_small)
+    cost_digits <- .pex_cost_digits(unlist(tab[-1L]))
+    tab[-1L] <- lapply(tab[-1L],
+                       if (outcome == "cost") \(v) .pex_fmt(v, cost_digits) else .pex_fmt_small)
     names(tab)[1L] <- "Health state"
     .pex_html_table(tab, paste0("l", strrep("r", ncol(tab) - 1L)), caption = caption)
   }
@@ -1442,7 +1445,7 @@ img, svg { max-width: 100%; height: auto; }
                             paste("Incremental net monetary benefit of", k, "by scenario"),
                             height = min(8, 1.6 + 0.45 * nrow(cmp))),
              .pex_html_table(data.frame(Scenario = cmp$scenario,
-                                        `Inc. cost` = .pex_fmt(cmp$inc_cost, 0),
+                                        `Inc. cost` = .pex_fmt_cost(cmp$inc_cost),
                                         `Inc. QALYs` = .pex_fmt_small(cmp$inc_qaly),
                                         ICER = .pex_fmt(cmp$icer, 0),
                                         INMB = .pex_fmt(cmp$inmb, 0),
@@ -1561,7 +1564,7 @@ img, svg { max-width: 100%; height: auto; }
            .pex_html_table(data.frame(
              Strategy = r$strategy,
              `Cost, mean (95% interval)` = .pex_fmt_interval(r$cost_mean, r$cost_lower,
-                                                             r$cost_upper, 0),
+                                                             r$cost_upper, 0, cost = TRUE),
              `QALYs, mean (95% interval)` = .pex_fmt_interval(r$qaly_mean, r$qaly_lower,
                                                               r$qaly_upper, 3, small = TRUE),
              `Probability most cost-effective` = .pex_fmt(sm$prob_cost_effective$prob, 3),
@@ -1572,7 +1575,7 @@ img, svg { max-width: 100%; height: auto; }
   out <- c(out, .pex_html_table(data.frame(
     Strategy = pw$strategy,
     `Inc. cost, mean (95% interval)` = .pex_fmt_interval(pw$inc_cost_mean, pw$inc_cost_lower,
-                                                         pw$inc_cost_upper, 0),
+                                                         pw$inc_cost_upper, 0, cost = TRUE),
     `Inc. QALYs, mean (95% interval)` = .pex_fmt_interval(pw$inc_qaly_mean, pw$inc_qaly_lower,
                                                           pw$inc_qaly_upper, 3, small = TRUE),
     `ICER of the means` = .pex_fmt(pw$icer, 0), `INMB, mean` = .pex_fmt(pw$inmb_mean, 0),

@@ -1050,7 +1050,7 @@ print.pex_results <- function(x, ...) {
   cat("PExEasy base case:", x$model$name, "\n\n")
   s <- x$summary
   out <- data.frame(Strategy = s$strategy,
-                    Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt_small(s$qaly),
+                    Cost = .pex_fmt_cost(s$cost), QALYs = .pex_fmt_small(s$qaly),
                     `Life years` = .pex_fmt_small(s$ly), check.names = FALSE)
   print(out, row.names = FALSE, right = FALSE)
   if (identical(x$model$type, "des")) {
@@ -1086,6 +1086,17 @@ print.pex_results <- function(x, ...) {
 
 .pex_fmt_small <- function(x, digits = 3) .pex_fmt(x, .pex_small_digits(x, digits))
 
+# The decimals of a set of costs: whole units, or cents when its largest cost
+# is below 100, such as a decision tree's costs per attack, 22.06 and 4.71,
+# which whole units show as 22 and 5 beside an ICER from the exact values
+# (D120). A set of zeros keeps whole units.
+.pex_cost_digits <- function(x) {
+  a <- abs(x[is.finite(x)])
+  if (length(a) && max(a) > 0 && max(a) < 100) 2 else 0
+}
+
+.pex_fmt_cost <- function(x) .pex_fmt(x, .pex_cost_digits(x))
+
 # A column whose rows hold different outcomes: each row with its `digits`, and
 # the rows of each `set` (NA for none, as for costs) with the decimals of
 # .pex_small_digits() for their values together.
@@ -1098,8 +1109,10 @@ print.pex_results <- function(x, ...) {
 }
 
 # Means with their 95% intervals, "mean (lower to upper)"; with `small`, all
-# three take the decimals of .pex_small_digits() for their values together.
-.pex_fmt_interval <- function(m, lo, hi, digits, small = FALSE) {
+# three take the decimals of .pex_small_digits() for their values together, and
+# with `cost` those of .pex_cost_digits().
+.pex_fmt_interval <- function(m, lo, hi, digits, small = FALSE, cost = FALSE) {
   if (small) digits <- .pex_small_digits(c(m, lo, hi), digits)
+  if (cost) digits <- .pex_cost_digits(c(m, lo, hi))
   paste0(.pex_fmt(m, digits), " (", .pex_fmt(lo, digits), " to ", .pex_fmt(hi, digits), ")")
 }

@@ -1165,3 +1165,18 @@ test_that(".pex_small_digits gives the smallest value of a set two significant d
                                  c(NA, "qaly", "qaly", "ly")),
                    c("1,234", "0.00114", "0.00055", "7.500"))
 })
+
+test_that("costs show cents when the largest of their set is below 100", {
+  expect_equal(.pex_cost_digits(c(22.06, 4.71)), 2)
+  expect_equal(.pex_cost_digits(c(22.06, -150)), 0)
+  expect_equal(.pex_cost_digits(c(0, 0)), 0)
+  expect_equal(.pex_cost_digits(c(NA, Inf)), 0)
+  expect_identical(.pex_fmt_cost(c(22.06, 4.714, NA)), c("22.06", "4.71", "-"))
+  expect_identical(.pex_fmt_cost(c(1234.4, 5)), c("1,234", "5"))
+  expect_identical(.pex_fmt_interval(17.3, 16.9, 17.8, 0, cost = TRUE), "17.30 (16.90 to 17.80)")
+  res <- pex_run(pex_example("migraine_tree"))
+  expect_output(print(res), .pex_fmt(res$summary$cost[1], 2), fixed = TRUE)
+  inc <- summary(res)$pairwise$inc_cost
+  expect_match(paste(summary(res)$interpretation, collapse = " "),
+               .pex_fmt(abs(inc[1]), 2), fixed = TRUE)
+})

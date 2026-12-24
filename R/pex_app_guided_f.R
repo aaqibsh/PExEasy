@@ -287,20 +287,24 @@
 }
 
 # The dialog that asks for a view on the first visit; pex-app.js opens it
-# when no view has been chosen yet.
+# when no view has been chosen yet. It can be closed without choosing (D85,
+# D143): the page keeps the expert view, and the dialog asks again on the next
+# visit, until a view is chosen here or at the top of the page.
 .pex_welcome <- function() {
   shiny::div(
     id = "pex-welcome", class = "modal fade", tabindex = "-1", role = "dialog",
     `aria-modal` = "true", `aria-labelledby` = "pex-welcome-title",
     `aria-describedby` = "pex-welcome-text",
-    `data-bs-backdrop` = "static", `data-bs-keyboard` = "false",
     shiny::div(
       class = "modal-dialog modal-dialog-centered",
       shiny::div(
         class = "modal-content",
         shiny::div(class = "modal-header",
                    shiny::h5(id = "pex-welcome-title", class = "modal-title",
-                             "Welcome to PExEasy")),
+                             "Welcome to PExEasy"),
+                   shiny::tags$button(type = "button", class = "btn-close",
+                                      `data-bs-dismiss` = "modal",
+                                      `aria-label` = "Close, keeping the expert view")),
         shiny::div(id = "pex-welcome-text", class = "modal-body",
                    shiny::p("PExEasy has two views of the same app. The guided view",
                             "explains each step and hides a few advanced options; the",

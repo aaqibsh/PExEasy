@@ -1,6 +1,7 @@
-// PExEasy: the view (D85), the mark of unsaved changes (D83) and the number
-// boxes of Build a model step by step (D124). Both the desktop and the web
-// version load this script, in the page's head.
+// PExEasy: the view (D85), the mark of unsaved changes (D83), the keys of
+// Undo and Redo (D38) and the number boxes of Build a model step by step
+// (D124). Both the desktop and the web version load this script, in the
+// page's head.
 (function () {
   "use strict";
 
@@ -132,6 +133,24 @@
     }
   });
   window.Shiny.inputBindings.register(numberBox, "pexeasy.wizardNumber", 10);
+
+  // Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes a change of the model
+  // (Cmd on a Mac) when no text is being edited (D38, D143): in a table's
+  // cell, a box or an open dialog the browser keeps its own undo of the
+  // typing, and the model behind a dialog does not change.
+  document.addEventListener("keydown", function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !event.key) return;
+    var key = event.key.toLowerCase();
+    var redo = key === "y" || (key === "z" && event.shiftKey);
+    if (key !== "z" && !redo) return;
+    var target = event.target;
+    if (target.closest &&
+        target.closest("input, textarea, select, [contenteditable], .modal")) return;
+    var button = document.getElementById(redo ? "redo" : "undo");
+    if (!button || button.disabled) return;
+    event.preventDefault();
+    button.click();
+  });
 
   // Browsers show their own question and ignore any text of the page's.
   window.addEventListener("beforeunload", function (event) {

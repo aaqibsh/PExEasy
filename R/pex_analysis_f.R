@@ -1062,7 +1062,10 @@ pex_compare_observed <- function(results) {
 .pex_interpret <- function(pairwise, incremental, currency, wtp,
                            effect = "QALY") {
   money <- \(x) .pex_money(abs(x), currency)
-  # The decimals of the comparison table's increments (D120).
+  # The decimals of the comparison table's increments (D120): its costs, and
+  # its QALYs or other effects.
+  cost_digits <- .pex_cost_digits(pairwise$inc_cost)
+  inc_cost <- \(x) .pex_money(abs(x), currency, cost_digits)
   digits <- .pex_small_digits(pairwise$inc_effect)
   eff <- \(x) formatC(abs(x), format = "f", digits = digits)
   lines <- character(0)
@@ -1071,7 +1074,7 @@ pex_compare_observed <- function(results) {
     head <- paste0(p$strategy, " compared with ", p$comparator, ": ")
     more_less_cost <- if (p$inc_cost >= 0) "more" else "less"
     more_less_eff <- if (p$inc_effect >= 0) "more" else "fewer"
-    base <- paste0("costs ", money(p$inc_cost), " ", more_less_cost, " and gives ",
+    base <- paste0("costs ", inc_cost(p$inc_cost), " ", more_less_cost, " and gives ",
                    eff(p$inc_effect), " ", more_less_eff, " ", effect, "s")
     detail <- if (grepl("^dominant", p$quadrant)) {
       paste0(base, ", so it is dominant (better and not more costly).")
@@ -1133,14 +1136,14 @@ print.pex_summary <- function(x, ...) {
   cur <- x$currency
   s <- x$results
   cat(if (isFALSE(x$discounted)) "Results\n" else "Results (discounted)\n")
-  print(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+  print(data.frame(Strategy = s$strategy, Cost = .pex_fmt_cost(s$cost),
                    QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
                    check.names = FALSE), row.names = FALSE, right = FALSE)
   if (nrow(x$pairwise) > 0L) {
     cat("\nCompared with ", x$comparator, " (threshold ", .pex_money(x$wtp, cur),
         " per QALY)\n", sep = "")
     p <- x$pairwise
-    print(data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+    print(data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt_cost(p$inc_cost),
                      `Inc. QALYs` = .pex_fmt_small(p$inc_effect),
                      ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
                      Quadrant = p$quadrant, check.names = FALSE),
@@ -1639,7 +1642,8 @@ print.pex_psa_summary <- function(x, ...) {
                                                           .pex_q(x$scenario)),
       ", mean (95% interval) over ", x$n_sim, " samples\n", sep = "")
   print(data.frame(Strategy = r$strategy,
-                   Cost = .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+                   Cost = .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0,
+                                            cost = TRUE),
                    QALYs = .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3,
                                              small = TRUE),
                    check.names = FALSE), row.names = FALSE, right = FALSE)
@@ -1648,7 +1652,7 @@ print.pex_psa_summary <- function(x, ...) {
     cat("\nCompared with ", x$comparator, "\n", sep = "")
     print(data.frame(Strategy = p$strategy,
                      `Inc. cost` = .pex_fmt_interval(p$inc_cost_mean, p$inc_cost_lower,
-                                                     p$inc_cost_upper, 0),
+                                                     p$inc_cost_upper, 0, cost = TRUE),
                      `Inc. QALYs` = .pex_fmt_interval(p$inc_qaly_mean, p$inc_qaly_lower,
                                                       p$inc_qaly_upper, 3, small = TRUE),
                      ICER = .pex_fmt(p$icer, 0),
@@ -4181,7 +4185,7 @@ print.pex_scenarios <- function(x, ...) {
   for (st in unique(cmp$strategy)) {
     d <- cmp[cmp$strategy == st, , drop = FALSE]
     cat("\n", st, "\n", sep = "")
-    print(data.frame(Scenario = d$scenario, `Inc. cost` = .pex_fmt(d$inc_cost, 0),
+    print(data.frame(Scenario = d$scenario, `Inc. cost` = .pex_fmt_cost(d$inc_cost),
                      `Inc. QALYs` = .pex_fmt_small(d$inc_qaly), ICER = .pex_fmt(d$icer, 0),
                      INMB = .pex_fmt(d$inmb, 0), check.names = FALSE),
           row.names = FALSE, right = FALSE)

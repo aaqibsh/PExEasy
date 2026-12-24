@@ -2400,10 +2400,11 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_item(.pex_view_switch()),
     bslib::nav_item(shiny::div(
       class = "pex-history",
+      # pex-app.js presses them for Ctrl+Z and Ctrl+Y outside the tables' cells.
       shiny::actionButton("undo", "Undo", class = "btn-outline-secondary btn-sm",
-                          disabled = TRUE),
+                          disabled = TRUE, title = "Undo the last change (Ctrl+Z)"),
       shiny::actionButton("redo", "Redo", class = "btn-outline-secondary btn-sm",
-                          disabled = TRUE),
+                          disabled = TRUE, title = "Redo the change undone (Ctrl+Y)"),
       # pex-app.js marks it while the model has unsaved changes.
       shiny::downloadButton("dl_json_nav", "Save", icon = NULL,
                             class = "btn-outline-primary btn-sm pex-save"))),
@@ -3615,7 +3616,8 @@ pexeasy_app <- function(model = NULL) {
         shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Strategy"),
                                          shiny::tags$th("Cost"), shiny::tags$th("QALYs"))),
         shiny::tags$tbody(lapply(seq_len(nrow(s)), function(k) {
-          shiny::tags$tr(shiny::tags$td(s$strategy[k]), shiny::tags$td(.pex_fmt(s$cost[k], 0)),
+          shiny::tags$tr(shiny::tags$td(s$strategy[k]),
+                         shiny::tags$td(.pex_fmt(s$cost[k], .pex_cost_digits(s$cost))),
                          shiny::tags$td(qaly[k]))
         })))
       p <- sm$pairwise
@@ -3653,7 +3655,10 @@ pexeasy_app <- function(model = NULL) {
                        chk$message[k])
       }
       ord <- order(chk$severity != "error")
-      shiny::tags$ul(class = "pex-checks", lapply(ord, item))
+      shiny::tagList(
+        shiny::tags$ul(class = "pex-checks", lapply(ord, item)),
+        if (any(chk$severity == "warning")) shiny::p(class = "small text-muted", .pex_warnings_note)
+      )
     })
     output$checklist <- shiny::renderUI({
       cl <- checklist()
@@ -3695,9 +3700,9 @@ pexeasy_app <- function(model = NULL) {
     tree_shown <- shiny::reactive(identical(model()$type, "decision_tree"))
     output$res_summary <- shiny::renderTable({
       s <- need_results()$summary
-      out <- data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+      out <- data.frame(Strategy = s$strategy, Cost = .pex_fmt_cost(s$cost),
                         QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
-                        `Cost (undiscounted)` = .pex_fmt(s$cost_undisc, 0),
+                        `Cost (undiscounted)` = .pex_fmt_cost(s$cost_undisc),
                         `QALYs (undiscounted)` = .pex_fmt_small(s$qaly_undisc),
                         check.names = FALSE)
       if (tree_shown()) out[1:4] else out
@@ -3712,7 +3717,8 @@ pexeasy_app <- function(model = NULL) {
       i <- summary_run()$incremental
       data.frame(Strategy = i$strategy, Status = i$status,
                  `Compared with` = ifelse(is.na(i$compared_to), "", i$compared_to),
-                 `Inc. cost` = .pex_fmt(i$inc_cost, 0), `Inc. QALYs` = .pex_fmt_small(i$inc_effect),
+                 `Inc. cost` = .pex_fmt_cost(i$inc_cost),
+                 `Inc. QALYs` = .pex_fmt_small(i$inc_effect),
                  ICER = .pex_fmt(i$icer, 0), check.names = FALSE)
     }, align = "lllrrr", caption = "Efficiency frontier (all strategies)",
     caption.placement = "top")
@@ -3721,7 +3727,7 @@ pexeasy_app <- function(model = NULL) {
       sm <- summary_run()
       p <- sm$pairwise
       shiny::validate(shiny::need(nrow(p) > 0L, "Add a second strategy to compare."))
-      data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+      data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt_cost(p$inc_cost),
                  `Inc. QALYs` = .pex_fmt_small(p$inc_effect), ICER = .pex_fmt(p$icer, 0),
                  `Net monetary benefit` = .pex_fmt(p$inmb, 0), check.names = FALSE)
     }, align = "lrrrr", caption = "Compared with the comparator", caption.placement = "top")
@@ -3945,8 +3951,8 @@ pexeasy_app <- function(model = NULL) {
     }, align = "llllrr", caption = "Outcomes per patient", caption.placement = "top")
     output$res_bycat <- shiny::renderTable({
       b <- need_results()$costs_by_category
-      data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),
-                 `Cost (undiscounted)` = .pex_fmt(b$cost_undisc, 0), check.names = FALSE)
+      data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt_cost(b$cost),
+                 `Cost (undiscounted)` = .pex_fmt_cost(b$cost_undisc), check.names = FALSE)
     }, align = "llrr")
     output$res_by_state <- shiny::renderTable({
       outcome <- input$res_state_outcome %||% "qaly"
@@ -3957,7 +3963,9 @@ pexeasy_app <- function(model = NULL) {
               "(Simulation), then run the simulation again. If it is chosen, Build > 8. Check",
               "says why there are no results by health state.")))
       tab <- pex_by_state(res, outcome, discounted = !isFALSE(input$res_state_discounted))
-      tab[-1L] <- lapply(tab[-1L], if (outcome == "cost") \(v) .pex_fmt(v, 0) else .pex_fmt_small)
+      cost_digits <- .pex_cost_digits(unlist(tab[-1L]))
+      tab[-1L] <- lapply(tab[-1L],
+                         if (outcome == "cost") \(v) .pex_fmt(v, cost_digits) else .pex_fmt_small)
       names(tab)[1L] <- "Health state"
       tab
     }, align = function() paste0("l", strrep("r", 2L * nrow(model()$strategies) - 1L)))
@@ -4233,7 +4241,7 @@ pexeasy_app <- function(model = NULL) {
     })
     output$scen_table <- shiny::renderTable({
       t <- scen_compare()
-      data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt(t$inc_cost, 0),
+      data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt_cost(t$inc_cost),
                  `Inc. QALYs` = .pex_fmt_small(t$inc_qaly), ICER = .pex_fmt(t$icer, 0),
                  INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
                  Quadrant = t$quadrant, check.names = FALSE)
@@ -4520,7 +4528,7 @@ pexeasy_app <- function(model = NULL) {
       pr <- sm$prob_cost_effective
       data.frame(Strategy = r$strategy,
                  `Cost, mean (95% interval)` = .pex_fmt_interval(r$cost_mean, r$cost_lower,
-                                                                 r$cost_upper, 0),
+                                                                 r$cost_upper, 0, cost = TRUE),
                  `QALYs, mean (95% interval)` = .pex_fmt_interval(r$qaly_mean, r$qaly_lower,
                                                                   r$qaly_upper, 3, small = TRUE),
                  `Probability most cost-effective` = .pex_fmt(pr$prob, 3),

@@ -88,7 +88,8 @@ The tables behave like a spreadsheet: type in a cell, press Enter to move
 down, paste a block copied from Excel, add and delete rows. Renaming a state,
 strategy or cost category updates every table that uses it, and renaming a
 parameter, calculation or lookup table updates every formula that uses it.
-*Undo* and *Redo* (top right) take back or repeat the last 100 changes. The
+*Undo* and *Redo* (top right) take back or repeat the last 100 changes, as
+do Ctrl+Z and Ctrl+Y (Cmd on a Mac) when no cell or box is being edited. The
 base case is recalculated after every edit and summarized in the Status
 panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
 results, the one-way (DSA), scenario and probabilistic (PSA) analyses, and
@@ -282,7 +283,9 @@ gives the files to run the simulation in R.
 ## Two views: guided and expert
 
 The first visit asks for a view, which the browser remembers; *Guided* and
-*Expert* at the top of the page switch between them at any time. The two
+*Expert* at the top of the page switch between them at any time. Closing the
+question without choosing keeps the expert view, and the next visit asks
+again. The two
 views are the same app, with the same pages:
 
 - The **expert view** shows every option.
