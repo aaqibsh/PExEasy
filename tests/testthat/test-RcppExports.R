@@ -71,7 +71,6 @@ test_that("luck_adj() gives the luck of the time left after a curve changes", {
 })
 
 test_that("luck_adj() refuses survivals of a length other than 1 or the luck's", {
-  skip("D115 [discuss]: WARDEN's luck_adj() reads past the end of shorter survivals")
   expect_error(luck_adj(c(0.8, 0.7), 0.6, rep(0.5, 3)))
   expect_error(luck_adj(c(1, 0.8, 0.7), c(0.7, 0.6, 0.5), 0.5))
 })
@@ -122,7 +121,6 @@ test_that("qtimecov() gives max_time for a later event, and chains two calls at 
 })
 
 test_that("qtimecov() with parameters that never change gives the curve's quantile", {
-  skip("D115 [discuss]: WARDEN's qtimecov() takes the time left from the previous step")
   u <- c(0.2, 0.6, 0.9)
   draw <- function(dist, a, b) {
     vapply(u, \(l) qtimecov(l, \(.time) a, \(.time) b, dist, dt = 0.5)$tte, 1)
@@ -138,7 +136,6 @@ test_that("qtimecov() with parameters that never change gives the curve's quanti
 })
 
 test_that("qtimecov() with parameters that change at the steps of dt gives the stepped curve's time", {
-  skip("D115 [discuss]: WARDEN's qtimecov() takes the time left from the previous step")
   scale <- \(.time) 8 + 0.5 * floor(.time)
   stepped <- function(u, dt) {
     target <- -log1p(-u)
@@ -159,7 +156,6 @@ test_that("qtimecov() with parameters that change at the steps of dt gives the s
 })
 
 test_that("qtimecov() chained at max_time gives the time of one call, whatever dt", {
-  skip("D115 [discuss]: WARDEN's qtimecov() can return the luck of a time after max_time")
   rate <- \(.time) 0.1
   for (dt in c(0.1, 0.3)) {
     first <- qtimecov(0.3, rate, dist = "exp", dt = dt, max_time = 1)
@@ -169,7 +165,86 @@ test_that("qtimecov() chained at max_time gives the time of one call, whatever d
 })
 
 test_that("qtimecov() refuses a dt of 0 or below", {
-  skip("D115 [discuss]: WARDEN's qtimecov() loops for ever with a dt of 0 or below")
   expect_error(qtimecov(0.5, \(.time) 0.1, dist = "exp", dt = 0))
   expect_error(qtimecov(0.5, \(.time) 0.1, dist = "exp", dt = -1))
+})
+
+test_that("qtimecov() gives max_time within the first step, with the luck of max_time", {
+  first <- qtimecov(0.9, \(.time) 0.01, dt = 1, max_time = 0.5)
+  expect_identical(first$tte, 0.5)
+  expect_equal(first$luck, 1 - 0.1 * exp(0.005))
+  same <- qtimecov(0.3, \(.time) 0.1, max_time = 2, start_time = 2)
+  expect_identical(same$tte, 2)
+  expect_equal(same$luck, 0.3)
+})
+
+test_that("qtimecov() refuses a luck, dt, start_time or max_time it cannot take", {
+  rate <- \(.time) 0.1
+  for (luck in c(-0.1, 1, NaN)) {
+    expect_error(qtimecov(luck, rate), "luck must be a number of 0 or more and below 1")
+  }
+  expect_error(qtimecov(0.5, rate, dt = NaN), "dt must be a number above 0")
+  for (start in c(-1, Inf, NaN)) {
+    expect_error(qtimecov(0.5, rate, start_time = start),
+                 "start_time must be a finite number of 0 or more")
+  }
+  for (end in c(Inf, NaN, 1)) {
+    expect_error(qtimecov(0.5, rate, max_time = end, start_time = 2),
+                 "max_time must be a finite number, not before start_time")
+  }
+  expect_error(qtimecov(0.5, \(.time) 1.5, dist = "weibull"), "\"weibull\" needs b_fun")
+})
+
+test_that("qtimecov() refuses values of a and b that are not one finite number of their range", {
+  for (f in list(\(.time) "0.1", \(.time) list(0.1), \(.time) c(0.1, 0.2), \(.time) factor(1))) {
+    expect_error(qtimecov(0.5, f), "a_fun must return one number")
+  }
+  for (v in c("NA", "Inf", "-0.1")) {
+    expect_error(qtimecov(0.5, eval(str2lang(paste("\\(.time)", v)))), paste0(
+      "a_fun gave ", v, " at time 0; for \"exp\" it must be a finite number of 0 or more\\."))
+  }
+  expect_error(qtimecov(0.5, \(.time) 0, \(.time) 0.2, "gamma"),
+               "a_fun gave 0 at time 0; for \"gamma\" it must be a finite number above 0")
+  expect_error(qtimecov(0.5, \(.time) 10, \(.time) 0, "norm"),
+               "b_fun gave 0 at time 0; for \"norm\" it must be a finite number above 0")
+  expect_error(qtimecov(0.5, \(.time) 1.5, \(.time) -0.05, "weibullPH"),
+               "b_fun gave -0.05 at time 0; for \"weibullPH\" it must be a finite number of 0")
+  expect_error(qtimecov(0.5, \(.time) 0, \(.time) 0.05, "gompertz"),
+               "a_fun gave 0 at time 0; for \"gompertz\" it must be a finite number above 0")
+  expect_error(qtimecov(0.4, \(.time) 0.1 - 0.05 * .time, dt = 1), "a_fun gave -0.05 at time 3;")
+  expect_equal(qtimecov(0.4, \(.time) .time >= 0)$tte, qexp(0.4, 1))
+  expect_equal(qtimecov(0.4, \(.time) 1L)$tte, qexp(0.4, 1))
+  expect_equal(qtimecov(0.4, \(.time) 0.2, \(.time) stop("b_fun called"))$tte, qexp(0.4, 0.2))
+  expect_identical(qtimecov(0, \(.time) 0)$tte, 0)
+  expect_identical(qtimecov(0, \(.time) 0.2, start_time = 3)$tte, 3)
+  expect_identical(qtimecov(0.5, \(.time) 10, \(.time) 0, "gompertz", dt = 10)$tte, 100)
+  expect_error(qtimecov(0.5, \(.time) 1e300, \(.time) 1e-10, "gompertz", dt = 1),
+               "the time left to the event is not a number at time 1")
+})
+
+test_that("qtimecov()'s steps end at start_time plus whole multiples of dt, the last at max_time", {
+  at <- numeric()
+  slow <- function(.time) {
+    at <<- c(at, .time)
+    0.01
+  }
+  expect_identical(qtimecov(0.5, slow, dt = 0.1, max_time = 1)$tte, 1)
+  expect_identical(at, (0:9) * 0.1)
+  at <- numeric()
+  qtimecov(0.5, slow, dt = 0.1, max_time = 0.5, start_time = 0.05)
+  expect_equal(at, 0.05 + (0:4) * 0.1)
+  expect_equal(qtimecov(0.4, \(.time) 0.2 * (floor(.time) >= 5), dt = 0.1)$tte, 5 + qexp(0.4, 0.2))
+})
+
+test_that("qtimecov() gives the time of a patient far in the tail of a normal, lognormal or gamma curve", {
+  far <- function(dist, a_old, a_new, b_old, b_new = b_old) {
+    qtimecov(0.5, \(.time) if (.time < 40) a_old else a_new,
+             \(.time) if (.time < 40) b_old else b_new, dist, dt = 1)$tte
+  }
+  after_40 <- function(p, q, ...) q(p(40, ..., lower.tail = FALSE, log.p = TRUE) + log(0.5), ...,
+                                    lower.tail = FALSE, log.p = TRUE)
+  expect_equal(far("norm", 50, 35.5, 0.5), after_40(pnorm, qnorm, 35.5, 0.5))
+  expect_equal(far("norm", 50, 1, 0.5), after_40(pnorm, qnorm, 1, 0.5))
+  expect_equal(far("lnorm", log(100), log(10), 0.1), after_40(plnorm, qlnorm, log(10), 0.1))
+  expect_equal(far("gamma", 400, 400, 4, 40), after_40(pgamma, qgamma, 400, 40))
 })

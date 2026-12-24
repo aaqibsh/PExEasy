@@ -4242,6 +4242,10 @@ later), **Open** (needs your input before going further).
   passes to the formulas of `a` and `b` (to 1e-9 years).
 - **Answered (D143):** corrected in PEx Easy's copy, each change listed in
   `inst/COPYRIGHTS`, and reported to WARDEN's author (A2).
+- **Done (11.29, D171):** problems 1 to 5, 7 and 8 corrected in PExEasy's
+  copy; the Gompertz shape of 0 or below is refused rather than taken, and
+  `pex_validate()`'s warning of problem 1 stays until the user agrees to
+  remove it and its test (D171 points 1 and 2).
 
 ### D116. Problems in WARDEN's results summaries — Open **[discuss]**
 - **What:** WARDEN's summaries of the results of `run_sim()`
@@ -6902,3 +6906,87 @@ later), **Open** (needs your input before going further).
   is documented, not corrected; (7) a mean of 0 or 1 with a standard error
   of 0 was found while implementing; its test was written and run before
   its code (progress.md 11.28, item 5).
+
+### D171. WARDEN's `qtimecov()` and `luck_adj()` corrected in PExEasy's copy — Adopted **[discuss]**
+- **What:** (11.29) D115's problems, corrected in PExEasy's copy of
+  WARDEN's compiled code (`src/condq.cpp`, `src/adj_luck.cpp`):
+  - (1) at each step of `dt`, `qtimecov()` takes the time left from the
+    step's own time, with the survival there under the step's values of
+    `a` and `b`, so its times are those of the curve whose `a` and `b`
+    change at the steps, for every distribution (WARDEN took the time left
+    from the previous step: right only for "exp");
+  - (2, 3) the last step ends at `max_time`: a later time comes back as
+    `max_time` also within the first step, and the luck it returns is that
+    of `max_time`, so two calls chained at `max_time` give the time of one;
+    a `max_time` equal to `start_time` gives `start_time` and the luck as
+    given;
+  - (4, 7) it refuses a `dt` that is not a number above 0, a `start_time`
+    that is not a finite number of 0 or more, a `max_time` that is not
+    finite or is before `start_time`, a luck outside 0 to below 1, and an
+    `a` or `b` that is not one finite number of its distribution's range
+    (D115's rules: the means of "lnorm" and "norm" any; the rates of "exp"
+    and "gompertz" and the scale of "weibullPH" 0 or more; the others
+    above 0, a Gompertz shape too), naming the value and the time; a time
+    to the event that is not a number stops it with an error;
+  - (5) `luck_adj()` refuses survivals of a length other than 1 or the
+    luck's, where it read past their end;
+  - (8) the steps end at `start_time` plus whole multiples of `dt`, where
+    WARDEN added `dt` step by step: from a start of 0, the steps of 0.1
+    land on whole years;
+  - (10, found while implementing) the loop computes with the log of the
+    survival, and the quantiles of the normal, lognormal and gamma curves
+    take the upper tail as its log: WARDEN's `1 - S(t) * (1 - luck)`
+    rounded to 1, so no event, for a patient about 8 standard deviations
+    into the tail of a step's curve, as after a mean that drops below the
+    time (a normal mean from 50 to 35.5 at year 40, SD 0.5: `max_time` for
+    40.04).
+- **How:** one loop over the steps: a step from `time` to `min(start_time
+  + k * dt, max_time)` returns the event if it comes within the step;
+  otherwise the luck moves to the step's end under the step's values, and
+  the next step evaluates `a` and `b` and the survival at its start (two
+  survival values a step, as before, as logs). A luck of 0 gives
+  `start_time`. The checks are compiled: they add a few nanoseconds to a
+  step. PExEasy's own
+  checks in R stay, with their words and before the run where they can.
+- **Why:** D143 (A2): "corrected in PEx Easy's copy, each change listed in
+  `inst/COPYRIGHTS`, and reported to WARDEN's author"; the user, 24
+  December 2026: "Please continue building the due features of patient
+  simulation ... and do not stop but continue working documenting
+  decisions" (progress.md 11.29).
+- **[discuss]:** (1) `pex_validate()` still warns that a `qtimecov()` with
+  a distribution other than "exp" and a `dt` above 0.1 gives times that
+  are slightly off, which is no longer true; its test (test-pex_des_f.R,
+  "qtimecov() warns of a distribution other than \"exp\" with dt above
+  0.1, refuses dt or max_time of 0") expects the warning, so the warning,
+  its part of the test and its sentence in NEWS wait for the user's leave
+  (asked); (2) a Gompertz shape of 0 or below is refused by the corrected
+  `qtimecov()`, as PExEasy's formulas refuse it: taking it, as the
+  corrected `qcond_gompertz()` does (D170), would make the reason in
+  PExEasy's message ("WARDEN's qtimecov() gives no time for a Gompertz
+  shape of 0 or below") untrue, and that message's test would need to
+  change (asked); (3) the steps start at `start_time`, as in WARDEN, not
+  at multiples of `dt` from 0: a formula that changes at whole years is
+  followed exactly with `dt = 1` from a start at a whole year; steps at
+  multiples of `dt` would follow it from any start, but not a formula that
+  changes at a time after the start, such as a year after an event; (4) a
+  logical value of `a` or `b` is taken as 0 or 1, as R's functions take it
+  and as PExEasy's checks did; a factor, text, a list or several values
+  are refused; (5) a luck of 0 gives `start_time` for every curve, the
+  quantile at 0, where WARDEN gave NaN, or `max_time` with a hazard of 0;
+  (6) `b_fun` is not called for "exp", which has no `b`, and a distribution
+  that has one stops without `b_fun`; (7) PExEasy's formulas still refuse
+  a `start_time` not before `max_time` (the time would be `max_time`) and
+  more than a million steps, which the corrected `qtimecov()` takes; (8)
+  PExEasy's checks of `a` and `b` at each step, in R, add 7% to 39% to a
+  run and could go now that `qtimecov()` checks the values itself, with
+  its words in place of PExEasy's, which name `at`: kept; (9) models whose
+  `qtimecov()` takes "exp" with steps that add up exactly (the examples,
+  WARDEN's articles and the cross-check: `dt = 1`) keep their numbers;
+  formulas of the time with `dt = 0.1` from a start of 0 now change at
+  whole years, where WARDEN changed a step late or early; the times of
+  other distributions change, now right; (10) WARDEN's exported
+  `qcond_norm()`, `qcond_lnorm()` and `qcond_gamma()` keep the lower tail:
+  they take the survival `s_obs` from the caller, which loses the tail
+  itself when written as `1 - pnorm(...)`; taking the log of `s_obs` in
+  them would help only callers who give it exactly (not done; D114's
+  helpers).

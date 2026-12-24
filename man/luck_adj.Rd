@@ -7,9 +7,9 @@
 luck_adj(prevsurv, cursurv, luck, condq = TRUE)
 }
 \arguments{
-\item{prevsurv}{Value of the previous survival}
+\item{prevsurv}{Value of the previous survival: one value, or one per luck}
 
-\item{cursurv}{Value of the current survival}
+\item{cursurv}{Value of the current survival: one value, or one per luck}
 
 \item{luck}{Luck used to be adjusted (number between 0 and 1)}
 
@@ -33,6 +33,9 @@ is the survival up to current time using the current parametrization.
 Note that the advantage of the conditional quantile function is that it does not need the new parametrization to update the luck,
 which makes this approach computationally more efficient.
 This function can also work with vectors, which could allow to update multiple lucks in a single approach, and it can preserve names
+
+Changed for PExEasy (see inst/COPYRIGHTS): \code{prevsurv} and \code{cursurv} of a length other than 1 or
+that of \code{luck} are refused (WARDEN read past their ends).
 }
 \examples{
 luck_adj(prevsurv = 0.8,

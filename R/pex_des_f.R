@@ -121,8 +121,9 @@
 # what each is and the values it takes, "any" number, "positive" (above 0) or
 # "nonnegative" (0 or more), all finite. A rate or scale that multiplies the
 # hazard can be 0, a hazard of 0 until a formula of `at` changes it. For other
-# values WARDEN gives a time the curve does not give, or none, and it gives
-# none for a Gompertz shape of 0 or below, which R takes (D115).
+# values WARDEN gave a time the curve does not give, or none, as for a Gompertz
+# shape of 0 or below, which R takes; PExEasy's copy of qtimecov() refuses them
+# too, with a message that does not name the formula (D115, D171).
 .pex_qtimecov_pars <- list(
   exp = list(a = c("the rate", "nonnegative")),
   gamma = list(a = c("the shape", "positive"), b = c("the rate", "positive")),
@@ -138,9 +139,11 @@
 
 # qtimecov() takes steps of dt from start_time until the event comes within
 # a step or the time reaches max_time, both times of the simulation like
-# curtime. The steps never end with a dt of 0 or below, and may not with a
-# max_time of Inf; a million steps take about half a second, for each call;
-# and a start_time not before max_time can give a time in the past (D115).
+# curtime. PExEasy's copy refuses a dt of 0 or below, a max_time of Inf and a
+# max_time before start_time, with which WARDEN's never ended or gave a time
+# in the past (D115); these checks name the formula, and also refuse a
+# max_time of 0, a start_time of max_time and more than a million steps, which
+# take about half a second, for each call.
 # The checks of the values .dt, .max_time and .start_time, and of the luck,
 # .luck, a probability below 1 (1 is a time after any max_time): of the
 # numbers written in a formula before the run, of other formulas as they run,
@@ -1302,7 +1305,8 @@
 # (formula or condition); calculations and resources cannot call them.
 # draw_tte() with a normal distribution draws around coef1 minus beta_tx,
 # which is 1 unless it is given (D114). qtimecov() with a distribution other
-# than "exp" gives times that are off, more so with a larger dt (D115).
+# than "exp" gave times that were off, more so with a larger dt (D115): PExEasy's
+# copy is exact since 11.29, and this warning waits for the user (D171).
 # "poisgamma" draws the times of the events up to obs_time, 1 unless it is
 # given (D130). Only a distribution, a dt and an obs_time written in the
 # formula are known before the run.
@@ -1591,9 +1595,9 @@
 
 # The translated code `e` with the checks of the arguments of WARDEN's
 # compiled helpers as they run (D125): numbers, and luck_adj()'s condq TRUE or
-# FALSE. The conditional quantiles check the lengths of their numbers, but
-# luck_adj() reads prevsurv and cursurv as long as luck, past the end of a
-# shorter vector, so each must have one value or as many as luck. Arguments
+# FALSE. The conditional quantiles and, in PExEasy's copy, luck_adj() check
+# the lengths of their numbers (WARDEN's luck_adj() read prevsurv and cursurv
+# past their ends, D115); this check names the formula. Arguments
 # given by names are checked before the call, in a block; those given by
 # other formulas are evaluated once, by evalq() (no assignment, as for times),
 # in the order of the helper's arguments, which is the order in which its

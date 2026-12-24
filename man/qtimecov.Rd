@@ -15,22 +15,27 @@ qtimecov(
 )
 }
 \arguments{
-\item{luck}{Numeric between 0 and 1. Initial random quantile (luck).}
+\item{luck}{Numeric, 0 or more and below 1. Initial random quantile (luck).}
 
 \item{a_fun}{Function of time .time returning the first distribution parameter (e.g., rate, shape, meanlog).}
 
-\item{b_fun}{Function of time .time returning the second distribution parameter (e.g., scale, sdlog). Defaults to a function returning NA.}
+\item{b_fun}{Function of time .time returning the second distribution parameter
+(e.g., scale, sdlog). Needed by every distribution but "exp", which does not call it.}
 
 \item{dist}{Character string specifying the distribution. Supported: "exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz".}
 
-\item{dt}{Numeric. Time step increment to update parameters and survival. Default 0.1.}
+\item{dt}{Numeric above 0. Time step increment to update parameters and survival. Default 0.1.}
 
-\item{max_time}{Numeric. Max allowed event time to prevent infinite loops. Default 100.}
+\item{max_time}{Numeric, finite and not before \code{start_time}. Max allowed event time to
+prevent infinite loops: a later event comes back as \code{max_time}, with the luck of
+\code{max_time}. Default 100.}
 
-\item{start_time}{Numeric. Time to use as a starting point of reference (e.g., curtime).}
+\item{start_time}{Numeric, finite and 0 or more. Time to use as a starting point of
+reference (e.g., curtime).}
 }
 \value{
-List with simulated time-to-event and final luck value.
+List with simulated time-to-event and final luck value: the luck of the step in which
+the event comes, or that of \code{max_time}.
 }
 \description{
 Simulate a time-to-event (TTE) from a parametric distribution with parameters varying over time.
@@ -51,6 +56,25 @@ and then call it again with no max_time, and
 It's recommended to play with \code{dt} argument to balance running time and precision of the estimates.
 For example, if we know we only update the equation annually (not continuously),
 then we could just set \code{dt = 1}, which would make computations faster.
+
+The steps end at \code{start_time} plus whole multiples of \code{dt}, the last one at
+\code{max_time}. In each step, \code{a} and \code{b} keep their values at the step's start,
+so the time is that of the curve whose parameters change at the steps: exact
+where they change only there.
+
+Changed for PExEasy (see inst/COPYRIGHTS): the time left is taken from each
+step's own time (WARDEN took it from the previous step's, which was right
+only for "exp"); a later event comes back as \code{max_time} also within the
+first step, with the luck of \code{max_time}, so that two calls chained at
+\code{max_time} give the time of one; the steps are \code{start_time} plus \code{k * dt}
+(WARDEN added \code{dt} step by step, and the sums drifted off whole multiples of
+it); the arguments are checked, and each value of \code{a} and \code{b} must be one
+finite number of its distribution's range: the means of "lnorm" and "norm"
+any, the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or
+more, the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
+\code{start_time}; and the survival is computed as its log, so that "norm",
+"lnorm" and "gamma" give times far into their tails (WARDEN's formula gave
+no event past about 8 standard deviations).
 }
 \examples{
 

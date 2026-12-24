@@ -145,8 +145,10 @@ PExEasy builds on the work of others:
   give other numbers than WARDEN's; a simulation stops with an error
   when a patient has more than 100,000 events in a strategy; some of
   WARDEN's distribution helpers are corrected where they gave NaN,
-  ignored a standard error of 0 or a seed; and WARDEN's article on a
-  Markov model counts each cycle once. PExEasy's
+  ignored a standard error of 0 or a seed; `qtimecov()` gives exact
+  times for every curve and `luck_adj()` checks the lengths of its
+  numbers; and WARDEN's article on a Markov model counts each cycle
+  once. PExEasy's
   simulation models also check their values before they reach WARDEN's
   compiled code. WARDEN's functions (`run_sim()` and the others) and
   articles otherwise work as in WARDEN. WARDEN's authors have not made

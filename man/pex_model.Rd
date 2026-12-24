@@ -467,14 +467,13 @@ number; the rates of \code{"exp"} and \code{"gompertz"} and the scale of \code{"
 can be 0 (no hazard until the formula changes it); the others must be above
 0, a Gompertz shape too (WARDEN gives no time for a shape of 0 or below), and
 \code{luck} must be 0 or more and below 1. They are checked before the run, or as
-it runs. \code{qtimecov()} evaluates \code{a} and \code{b} every \code{dt} years from
-\code{start_time} (\code{max_time} and \code{start_time} are times of the simulation, like
-\code{time}: a time after \code{max_time} comes back as \code{max_time} if \code{max_time} is at
-least \code{dt} after \code{start_time}). Only \code{"exp"} gives exact times, where \code{a} and
-\code{b} change at the steps: with \code{dt = 0.1} the sums of the steps drift off
-whole years, so a change at a whole year can come a step late (\code{floor(at)}
-changes at 5.1, not 5) or early (a \code{dt} of 1, 0.5 or 0.25 adds up exactly);
-the others are slightly off, less with a smaller \code{dt}.
+it runs. \code{qtimecov()} evaluates \code{a} and \code{b} at \code{start_time} and every \code{dt}
+years after it and keeps them until the next step, so its time is that of
+the curve whose \code{a} and \code{b} change at the steps: exact where they change only
+there (such as \code{dt = 1} from a \code{start_time} of whole years, for changes at
+whole years) and closer with a smaller \code{dt} otherwise. \code{max_time} and
+\code{start_time} are times of the simulation, like \code{time}: a time after
+\code{max_time} comes back as \code{max_time}.
 \code{adj_val(from, to, by, value, discount, vectorized)} gives the average of the
 formula \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to
 \code{to} and weighted by the discounting at the rate \code{discount}, such as the

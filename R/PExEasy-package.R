@@ -20,7 +20,9 @@
 #' WARDEN's, that a simulation stops with an error when a patient has
 #' more than 100,000 events in a strategy, and that some of its distribution
 #' helpers are corrected where they gave NaN, ignored a standard error of 0
-#' or a seed (such as [rcond_gompertz()], [rbeta_mse()] and [rpoisgamma()]).
+#' or a seed (such as [rcond_gompertz()], [rbeta_mse()] and [rpoisgamma()]),
+#' and that [qtimecov()] gives exact times for every curve and [luck_adj()]
+#' checks the lengths of its numbers.
 #' The Markov models, partitioned
 #' survival models, decision trees and their analyses are PExEasy's own code,
 #' built with shiny, bslib, jsonlite and Rcpp; it reimplements published

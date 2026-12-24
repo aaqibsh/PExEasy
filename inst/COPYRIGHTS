@@ -90,6 +90,23 @@ Changes made to these files for PExEasy (December 2026):
   corrected. Other draws are WARDEN's: those of a positive Gompertz shape,
   of standard errors above 0, and of rpoisgamma() without theta or without
   a seed.
+- qtimecov() and luck_adj() (condq.cpp and adj_luck.cpp, each with a
+  notice at its top): qtimecov() takes the time left to the event from the
+  start of each step, where WARDEN took it from the previous step's, which
+  was exact only for the exponential distribution; its steps end at
+  start_time plus whole multiples of dt, where WARDEN added dt step by
+  step, and the last at max_time, also within the first step, where WARDEN
+  could step past it; it checks its luck, dt, start_time and max_time, that
+  a distribution other than "exp" has b_fun, and that each value of a and
+  b is one finite number of its distribution's range, where WARDEN never
+  ended with a dt of 0 or below and gave a time the curve does not give, or
+  none, for other values; it computes with the log of the survival, and
+  its normal, lognormal and gamma quantiles take the upper tail as its
+  log, where WARDEN's lower tail, 1 - S(t) * (1 - luck), rounded to 1 (no
+  event) about 8 standard deviations into a curve's tail; and its Gompertz
+  curve takes a rate of 0.
+  luck_adj() refuses survivals of a length other than 1 or the luck's,
+  which WARDEN read past their ends. The help of both says what changed.
 - The tests and articles load PExEasy instead of WARDEN, and each article
   says that it comes from WARDEN and that its simulations' results differ
   from those of WARDEN's article; the article on constrained models has a

@@ -3,8 +3,8 @@
 
 #' Perform luck adjustment
 #'
-#' @param prevsurv Value of the previous survival
-#' @param cursurv Value of the current survival
+#' @param prevsurv Value of the previous survival: one value, or one per luck
+#' @param cursurv Value of the current survival: one value, or one per luck
 #' @param luck Luck used to be adjusted (number between 0 and 1)
 #' @param condq Conditional quantile approach or standard approach
 #'
@@ -24,6 +24,9 @@
 #' Note that the advantage of the conditional quantile function is that it does not need the new parametrization to update the luck, 
 #' which makes this approach computationally more efficient.
 #' This function can also work with vectors, which could allow to update multiple lucks in a single approach, and it can preserve names
+#' 
+#' Changed for PExEasy (see inst/COPYRIGHTS): `prevsurv` and `cursurv` of a length other than 1 or
+#' that of `luck` are refused (WARDEN read past their ends).
 #'
 #' @examples
 #' luck_adj(prevsurv = 0.8,
@@ -234,15 +237,20 @@ qcond_gamma <- function(rnd, shape, rate, lower_bound, s_obs) {
 #' the vignette on avoiding cycles for an example in a model.
 #' 
 #'
-#' @param luck Numeric between 0 and 1. Initial random quantile (luck).
+#' @param luck Numeric, 0 or more and below 1. Initial random quantile (luck).
 #' @param a_fun Function of time .time returning the first distribution parameter (e.g., rate, shape, meanlog).
-#' @param b_fun Function of time .time returning the second distribution parameter (e.g., scale, sdlog). Defaults to a function returning NA.
+#' @param b_fun Function of time .time returning the second distribution parameter
+#'   (e.g., scale, sdlog). Needed by every distribution but "exp", which does not call it.
 #' @param dist Character string specifying the distribution. Supported: "exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz".
-#' @param dt Numeric. Time step increment to update parameters and survival. Default 0.1.
-#' @param max_time Numeric. Max allowed event time to prevent infinite loops. Default 100.
-#' @param start_time Numeric. Time to use as a starting point of reference (e.g., curtime).
+#' @param dt Numeric above 0. Time step increment to update parameters and survival. Default 0.1.
+#' @param max_time Numeric, finite and not before `start_time`. Max allowed event time to
+#'   prevent infinite loops: a later event comes back as `max_time`, with the luck of
+#'   `max_time`. Default 100.
+#' @param start_time Numeric, finite and 0 or more. Time to use as a starting point of
+#'   reference (e.g., curtime).
 #'
-#' @return List with simulated time-to-event and final luck value.
+#' @return List with simulated time-to-event and final luck value: the luck of the step in which
+#'   the event comes, or that of `max_time`.
 #' 
 #' 
 #' @importFrom flexsurv pllogis pgompertz pweibullPH
@@ -262,6 +270,25 @@ qcond_gamma <- function(rnd, shape, rate, lower_bound, s_obs) {
 #' It's recommended to play with `dt` argument to balance running time and precision of the estimates.
 #' For example, if we know we only update the equation annually (not continuously),
 #' then we could just set `dt = 1`, which would make computations faster.
+#'
+#' The steps end at `start_time` plus whole multiples of `dt`, the last one at
+#' `max_time`. In each step, `a` and `b` keep their values at the step's start,
+#' so the time is that of the curve whose parameters change at the steps: exact
+#' where they change only there.
+#'
+#' Changed for PExEasy (see inst/COPYRIGHTS): the time left is taken from each
+#' step's own time (WARDEN took it from the previous step's, which was right
+#' only for "exp"); a later event comes back as `max_time` also within the
+#' first step, with the luck of `max_time`, so that two calls chained at
+#' `max_time` give the time of one; the steps are `start_time` plus `k * dt`
+#' (WARDEN added `dt` step by step, and the sums drifted off whole multiples of
+#' it); the arguments are checked, and each value of `a` and `b` must be one
+#' finite number of its distribution's range: the means of "lnorm" and "norm"
+#' any, the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or
+#' more, the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
+#' `start_time`; and the survival is computed as its log, so that "norm",
+#' "lnorm" and "gamma" give times far into their tails (WARDEN's formula gave
+#' no event past about 8 standard deviations).
 #'
 #' @examples
 #'

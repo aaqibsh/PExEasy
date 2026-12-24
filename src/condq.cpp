@@ -1,6 +1,12 @@
 // Changed for PExEasy (December 2026, see inst/COPYRIGHTS): qcond_gompertz()
 // takes a shape of 0 (the exponential distribution) and gives Inf, not NaN,
-// to the share that never has the event when the shape is below 0 (D114).
+// to the share that never has the event when the shape is below 0 (D114);
+// qtimecov() takes the time left from each step's own time, ends its last
+// step at max_time, takes steps of start_time plus whole multiples of dt and
+// checks its arguments and the values of a and b, and its Gompertz curve
+// takes a rate of 0 (D115); it computes with the log of the survival, so that
+// its normal, lognormal and gamma curves give times far into their tails
+// (D171).
 // [[Rcpp::depends(Rcpp)]]
 #include <Rcpp.h>
 #include <algorithm>
@@ -280,56 +286,44 @@ NumericVector qcond_gamma(NumericVector rnd, NumericVector shape, NumericVector 
 }
 
 
-// --- Survival functions wrappers --- //
-// We'll call R's survival functions via Rcpp::Function
+// --- Log survival functions of qtimecov() --- //
+// Changed for PExEasy (D171): the log of the survival, log S(t), which stays
+// exact far into a curve's tail, where the survival itself rounds to 0 and
+// its complement to 1 (WARDEN's functions gave the survival).
 
-
-// Exponential survival function: S(t) = 1 - F(t)
-// R::pexp parameters: p, rate, lower.tail, log.p
-double sf_exp(double time, double rate) {
-  return R::pexp(time, 1/rate, /*lower.tail=*/false, /*log.p=*/false);
+// Exponential: R::pexp takes the scale, 1 / rate
+static double lsf_exp(double time, double rate) {
+  return R::pexp(time, 1 / rate, /*lower.tail=*/false, /*log.p=*/true);
 }
 
-// Gamma survival function: S(t) = 1 - F(t)
-// R::pgamma parameters: p, shape, scale, lower.tail, log.p
-// Note: R uses scale = 1/rate, so convert rate -> scale
-double sf_gamma(double time, double shape, double rate) {
-  double scale = 1.0 / rate;
-  return R::pgamma(time, shape, scale, /*lower.tail=*/false, /*log.p=*/false);
+// Gamma: R::pgamma takes the scale, 1 / rate
+static double lsf_gamma(double time, double shape, double rate) {
+  return R::pgamma(time, shape, 1.0 / rate, /*lower.tail=*/false, /*log.p=*/true);
 }
 
-// Lognormal survival function: S(t) = 1 - F(t)
-// R::plnorm parameters: q, meanlog, sdlog, lower.tail, log.p
-double sf_lnorm(double time, double meanlog, double sdlog) {
-  return R::plnorm(time, meanlog, sdlog, /*lower.tail=*/false, /*log.p=*/false);
+static double lsf_lnorm(double time, double meanlog, double sdlog) {
+  return R::plnorm(time, meanlog, sdlog, /*lower.tail=*/false, /*log.p=*/true);
 }
 
-// Normal survival function: S(t) = 1 - F(t)
-// R::pnorm parameters: q, mean, sd, lower.tail, log.p
-double sf_norm(double time, double mean, double sd) {
-  return R::pnorm(time, mean, sd, /*lower.tail=*/false, /*log.p=*/false);
+static double lsf_norm(double time, double mean, double sd) {
+  return R::pnorm(time, mean, sd, /*lower.tail=*/false, /*log.p=*/true);
 }
 
-// Weibull survival function: S(t) = 1 - F(t)
-// R::pweibull parameters: q, shape, scale, lower.tail, log.p
-double sf_weibull(double time, double shape, double scale) {
-  return R::pweibull(time, shape, scale, /*lower.tail=*/false, /*log.p=*/false);
+static double lsf_weibull(double time, double shape, double scale) {
+  return R::pweibull(time, shape, scale, /*lower.tail=*/false, /*log.p=*/true);
 }
 
-// For WeibullPH, Loglogistic and Gompertz: call flexsurv via R (no direct C API available)
-
-// Weibull Proportional Hazards survival (flexsurv)
-// S(t) = 1 - F(t), so subtract from 1
-double sf_weibullPH(double time, double shape, double scale) {
-  if (time < 0) return 1.0;
-  return (std::expm1(- scale * std::pow(time, shape)) +1);
+// Weibull proportional hazards (flexsurv): log S(t) = -scale * t^shape; a
+// scale of 0 has no hazard (0 times an overflowed power would be NaN)
+static double lsf_weibullPH(double time, double shape, double scale) {
+  if (time < 0 || scale == 0) return 0.0;
+  return -scale * std::pow(time, shape);
 }
 
-// Loglogistic survival (flexsurv), already returns survival with lower.tail=FALSE
-double sf_llogis(double time, double shape, double scale) {
-  if (time < 0) return 1.0;
-  double ratio = time / scale;
-  return 1.0 / (1.0 + std::pow(ratio, shape));
+// Loglogistic (flexsurv): log S(t) = -log(1 + (t / scale)^shape)
+static double lsf_llogis(double time, double shape, double scale) {
+  if (time < 0) return 0.0;
+  return -std::log1p(std::pow(time / scale, shape));
 }
 
 // Helper functions from flexsurv
@@ -353,26 +347,14 @@ inline double safe_coeff(const double q, const double shape, const double rate) 
     }
   }
 }
-// Gompertz survival (flexsurv), also survival with lower.tail=FALSE
-double sf_gompertz(double time, double shape, double rate) {
-  // Check for invalid parameters
-  if (rate < 0) {
-    Rcpp::warning("Negative rate parameter");
-    return NA_REAL;
-  }
-  
-  // If time < 0, survival = 1
-  if (time < 0) {
-    return 1.0;
-  }
-  
-  if (shape != 0) {
-    const double coeff = safe_coeff(time, shape, rate);
-    return std::exp(coeff);  // This is the (!give_log) & (!lower_tail) case
-  } else {
-    // When shape = 0, becomes exponential: survival = exp(-rate * time)
-    return std::exp(-rate * time);
-  }
+
+// Gompertz (flexsurv): log S(t) = -(rate / shape) * (exp(shape * t) - 1),
+// -rate * t for a shape of 0; a rate of 0 has no hazard (0 times an
+// overflowed coefficient would be NaN). qtimecov() checks that the rate is
+// 0 or more.
+static double lsf_gompertz(double time, double shape, double rate) {
+  if (time < 0 || rate == 0) return 0.0;
+  return shape != 0 ? safe_coeff(time, shape, rate) : -rate * time;
 }
 
 NumericVector luck_adj(NumericVector prevsurv,
@@ -387,7 +369,11 @@ static inline double luck_adj_scalar(double prevsurv, double cursurv, double luc
   return std::min(std::max(adj, 1e-9), 0.999999999);
 }
 
-// Scalar qcond functions with uniform signature (luck, a, b, t, surv_prev)
+// Scalar qcond functions with uniform signature (luck, a, b, t, lsp), lsp the
+// log of the survival at t. Those of the normal, lognormal and gamma curves
+// take the upper tail as its log (changed for PExEasy, D171: WARDEN's lower
+// tail, 1 - sp * (1 - luck), rounded to 1, no event, past about 8 standard
+// deviations).
 static inline double qcond_exp_s(double luck, double a, double /*b*/, double /*t*/, double /*sp*/) {
   return -std::log1p(-luck) / a;
 }
@@ -402,16 +388,54 @@ static inline double qcond_llogis_s(double luck, double a, double b, double t, d
   return b * std::pow((1.0 / (1.0 - luck)) * (luck + std::pow(t / b, a)), 1.0 / a) - t;
 }
 static inline double qcond_gompertz_s(double luck, double a, double b, double t, double /*sp*/) {
+  // A rate of 0: no event (changed for PExEasy: a / b overflowed to NaN)
+  if (b == 0.0) return R_PosInf;
   return (1.0 / a) * std::log1p(-((a / b) * std::log1p(-luck) / (std::expm1(a * t) + 1)));
 }
-static inline double qcond_lnorm_s(double luck, double a, double b, double t, double sp) {
-  return std::expm1(a + b * R::qnorm(1.0 - sp * (1.0 - luck), 0.0, 1.0, 1, 0)) + 1.0 - t;
+static inline double qcond_lnorm_s(double luck, double a, double b, double t, double lsp) {
+  return R::qlnorm(lsp + std::log1p(-luck), a, b, /*lower.tail=*/0, /*log.p=*/1) - t;
 }
-static inline double qcond_norm_s(double luck, double a, double b, double t, double sp) {
-  return R::qnorm(1.0 - sp * (1.0 - luck), a, b, 1, 0) - t;
+static inline double qcond_norm_s(double luck, double a, double b, double t, double lsp) {
+  return R::qnorm(lsp + std::log1p(-luck), a, b, /*lower.tail=*/0, /*log.p=*/1) - t;
 }
-static inline double qcond_gamma_s(double luck, double a, double b, double t, double sp) {
-  return R::qgamma(1.0 - sp * (1.0 - luck), a, 1.0 / b, 1, 0) - t;
+static inline double qcond_gamma_s(double luck, double a, double b, double t, double lsp) {
+  return R::qgamma(lsp + std::log1p(-luck), a, 1.0 / b, /*lower.tail=*/0, /*log.p=*/1) - t;
+}
+
+// The text of a number in qtimecov()'s messages, as R writes it (added for
+// PExEasy, D115)
+static std::string qtimecov_text(double v) {
+  if (R_IsNA(v)) return "NA";
+  if (std::isnan(v)) return "NaN";
+  if (std::isinf(v)) return v > 0 ? "Inf" : "-Inf";
+  return tfm::format("%g", v);
+}
+
+// The value of a_fun or b_fun at a step (added for PExEasy, D115): one number
+// (a logical is 0 or 1, as in R), finite and of the range `range`: 0 any, 1
+// one of 0 or more, 2 one above 0.
+static double qtimecov_value(SEXP x, const char* fun, int range, const std::string& dist,
+                             double time) {
+  const int type = TYPEOF(x);
+  if (Rf_length(x) != 1 || Rf_isFactor(x) ||
+      (type != REALSXP && type != INTSXP && type != LGLSXP)) {
+    stop("qtimecov(): %s must return one number, not text, a list or several values (at "
+         "time %s).", fun, qtimecov_text(time));
+  }
+  const double v = Rf_asReal(x);
+  if (!std::isfinite(v) || (range == 1 && v < 0) || (range == 2 && v <= 0)) {
+    stop("qtimecov(): %s gave %s at time %s; for \"%s\" it must be a finite number%s.", fun,
+         qtimecov_text(v), qtimecov_text(time), dist,
+         range == 0 ? "" : (range == 1 ? " of 0 or more" : " above 0"));
+  }
+  return v;
+}
+
+// The error of a time left to the event, or a luck, that is not a number, in
+// the step from `time` with the values a and b (added for PExEasy, D115)
+[[noreturn]] static void qtimecov_nan(double time, double a, double b) {
+  stop("qtimecov(): the time left to the event is not a number at time %s (a = %s, b = %s).",
+       qtimecov_text(time), qtimecov_text(a), qtimecov_text(b));
 }
 
 //' Draw time-to-event with time-dependent covariates and luck adjustment
@@ -422,15 +446,20 @@ static inline double qcond_gamma_s(double luck, double a, double b, double t, do
 //' the vignette on avoiding cycles for an example in a model.
 //' 
 //'
-//' @param luck Numeric between 0 and 1. Initial random quantile (luck).
+//' @param luck Numeric, 0 or more and below 1. Initial random quantile (luck).
 //' @param a_fun Function of time .time returning the first distribution parameter (e.g., rate, shape, meanlog).
-//' @param b_fun Function of time .time returning the second distribution parameter (e.g., scale, sdlog). Defaults to a function returning NA.
+//' @param b_fun Function of time .time returning the second distribution parameter
+//'   (e.g., scale, sdlog). Needed by every distribution but "exp", which does not call it.
 //' @param dist Character string specifying the distribution. Supported: "exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz".
-//' @param dt Numeric. Time step increment to update parameters and survival. Default 0.1.
-//' @param max_time Numeric. Max allowed event time to prevent infinite loops. Default 100.
-//' @param start_time Numeric. Time to use as a starting point of reference (e.g., curtime).
+//' @param dt Numeric above 0. Time step increment to update parameters and survival. Default 0.1.
+//' @param max_time Numeric, finite and not before `start_time`. Max allowed event time to
+//'   prevent infinite loops: a later event comes back as `max_time`, with the luck of
+//'   `max_time`. Default 100.
+//' @param start_time Numeric, finite and 0 or more. Time to use as a starting point of
+//'   reference (e.g., curtime).
 //'
-//' @return List with simulated time-to-event and final luck value.
+//' @return List with simulated time-to-event and final luck value: the luck of the step in which
+//'   the event comes, or that of `max_time`.
 //' 
 //' 
 //' @importFrom flexsurv pllogis pgompertz pweibullPH
@@ -450,6 +479,25 @@ static inline double qcond_gamma_s(double luck, double a, double b, double t, do
 //' It's recommended to play with `dt` argument to balance running time and precision of the estimates.
 //' For example, if we know we only update the equation annually (not continuously),
 //' then we could just set `dt = 1`, which would make computations faster.
+//'
+//' The steps end at `start_time` plus whole multiples of `dt`, the last one at
+//' `max_time`. In each step, `a` and `b` keep their values at the step's start,
+//' so the time is that of the curve whose parameters change at the steps: exact
+//' where they change only there.
+//'
+//' Changed for PExEasy (see inst/COPYRIGHTS): the time left is taken from each
+//' step's own time (WARDEN took it from the previous step's, which was right
+//' only for "exp"); a later event comes back as `max_time` also within the
+//' first step, with the luck of `max_time`, so that two calls chained at
+//' `max_time` give the time of one; the steps are `start_time` plus `k * dt`
+//' (WARDEN added `dt` step by step, and the sums drifted off whole multiples of
+//' it); the arguments are checked, and each value of `a` and `b` must be one
+//' finite number of its distribution's range: the means of "lnorm" and "norm"
+//' any, the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or
+//' more, the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
+//' `start_time`; and the survival is computed as its log, so that "norm",
+//' "lnorm" and "gamma" give times far into their tails (WARDEN's formula gave
+//' no event past about 8 standard deviations).
 //'
 //' @examples
 //'
@@ -575,86 +623,103 @@ List qtimecov(double luck,
                   double max_time = 100,
                   double start_time = 0) {
 
+  // The arguments, checked (changed for PExEasy, D115)
+  if (!(luck >= 0.0 && luck < 1.0)) {
+    stop("qtimecov(): luck must be a number of 0 or more and below 1, not %s.",
+         qtimecov_text(luck));
+  }
+  if (!(dt > 0.0)) stop("qtimecov(): dt must be a number above 0, not %s.", qtimecov_text(dt));
+  if (!(start_time >= 0.0 && std::isfinite(start_time))) {
+    stop("qtimecov(): start_time must be a finite number of 0 or more, not %s.",
+         qtimecov_text(start_time));
+  }
+  if (!(std::isfinite(max_time) && max_time >= start_time)) {
+    stop("qtimecov(): max_time must be a finite number, not before start_time (%s); it is %s.",
+         qtimecov_text(start_time), qtimecov_text(max_time));
+  }
+
   if (a_fun.isNULL()) stop("a_fun must be a valid function");
 
-  // Select scalar qcond function and survival function based on distribution
-  typedef double (*SfFun)(double, double, double);
+  // Select scalar qcond function and log survival function based on distribution
+  typedef double (*LogSfFun)(double, double, double);
   typedef double (*QCondScalarFun)(double, double, double, double, double);
 
-  SfFun sf_fun = nullptr;
+  LogSfFun lsf_fun = nullptr;
   QCondScalarFun qcond_s = nullptr;
+  // The values that a and b take (D115): 0 any, 1 one of 0 or more, 2 one above 0
+  int range_a = 2;
+  int range_b = 2;
 
   if (dist == "exp") {
-    sf_fun = [](double t, double rate, double) { return sf_exp(t, rate); };
+    lsf_fun = [](double t, double rate, double) { return lsf_exp(t, rate); };
     qcond_s = qcond_exp_s;
+    range_a = 1;
   } else if (dist == "gamma") {
-    sf_fun = sf_gamma;
+    lsf_fun = lsf_gamma;
     qcond_s = qcond_gamma_s;
   } else if (dist == "lnorm") {
-    sf_fun = sf_lnorm;
+    lsf_fun = lsf_lnorm;
     qcond_s = qcond_lnorm_s;
+    range_a = 0;
   } else if (dist == "norm") {
-    sf_fun = sf_norm;
+    lsf_fun = lsf_norm;
     qcond_s = qcond_norm_s;
+    range_a = 0;
   } else if (dist == "weibull") {
-    sf_fun = sf_weibull;
+    lsf_fun = lsf_weibull;
     qcond_s = qcond_weibull_s;
   } else if (dist == "weibullPH") {
-    sf_fun = sf_weibullPH;
+    lsf_fun = lsf_weibullPH;
     qcond_s = qcond_weibullPH_s;
+    range_b = 1;
   } else if (dist == "llogis") {
-    sf_fun = sf_llogis;
+    lsf_fun = lsf_llogis;
     qcond_s = qcond_llogis_s;
   } else if (dist == "gompertz") {
-    sf_fun = sf_gompertz;
+    lsf_fun = lsf_gompertz;
     qcond_s = qcond_gompertz_s;
+    range_b = 1;
   } else {
     stop("Unsupported distribution");
   }
 
-  double time = start_time;
-
-  bool type_b_fun_f = (TYPEOF(b_fun) == CLOSXP);
+  const bool has_b = !b_fun.isNULL();
+  if (has_b && TYPEOF(b_fun) != CLOSXP) stop("b_fun is not a function or NULL");
+  const bool needs_b = dist != "exp";
+  if (needs_b && !has_b) {
+    stop("qtimecov(): \"%s\" needs b_fun, the function of .time that gives its second "
+         "parameter.", dist);
+  }
   // Construct b_fun_func once outside the loop (C4 optimization)
-  Function b_fun_func = type_b_fun_f ? Function(b_fun) : Function("identity");
+  Function b_fun_func = has_b ? Function(b_fun) : Function("identity");
 
-  double a_curr = as<double>(a_fun(time));
-  double b_curr;
-  if (b_fun.isNULL()) {
-    b_curr = NA_REAL;
-  } else if (type_b_fun_f) {
-    b_curr = as<double>(b_fun_func(time));
-  } else {
-    stop("b_fun is not a function or NULL");
-  }
+  // Each step starts at `time`, with the values of a and b there and the log
+  // of the survival there under them, and ends at start_time plus a whole
+  // multiple of dt, or at max_time. The time left is taken from the step's
+  // own time (changed for PExEasy, D115: WARDEN took it from the previous
+  // step's time, added dt step by step and could step past max_time).
+  double time = start_time;
+  double a = qtimecov_value(a_fun(time), "a_fun", range_a, dist, time);
+  double b = needs_b ? qtimecov_value(b_fun_func(time), "b_fun", range_b, dist, time) : NA_REAL;
+  double lsurv = lsf_fun(time, a, b);
+  double left = luck > 0.0 ? qcond_s(luck, a, b, time, lsurv) : 0.0;
 
-  double surv_prev = sf_fun(time, a_curr, b_curr);
-  double residual_tte = qcond_s(luck, a_curr, b_curr, time, surv_prev);
-
-  if (residual_tte <= dt) {
-    return List::create(Named("tte") = residual_tte + time, Named("luck") = luck);
-  }
-
-  while (true) {
-    time += dt;
-
-    double surv_curr    = sf_fun(time, a_curr, b_curr);
-    double surv_prev_dt = sf_fun(time - dt, a_curr, b_curr);
-
-    a_curr = as<double>(a_fun(time));
-    if (type_b_fun_f) {
-      b_curr = as<double>(b_fun_func(time));
+  for (double k = 1.0;; k++) {
+    if (std::isnan(left)) qtimecov_nan(time, a, b);
+    const double end = std::min(start_time + k * dt, max_time);
+    if (time + left <= end) {
+      return List::create(Named("tte") = std::max(time + left, time), Named("luck") = luck);
     }
-
-    luck = luck_adj_scalar(surv_prev_dt, surv_curr, luck);
-    residual_tte = qcond_s(luck, a_curr, b_curr, time - dt, surv_prev_dt);
-
-    double total_tte = time + residual_tte;
-
-    if (residual_tte <= dt || total_tte <= time || time >= max_time) {
-      return List::create(Named("tte") = std::min(total_tte, max_time), Named("luck") = luck);
-    }
+    // No event within the step: the luck moves to its end under the step's
+    // values, 1 - luck becoming (1 - luck) * S(time) / S(end), the ratio
+    // given to luck_adj_scalar() from the logs
+    luck = luck_adj_scalar(std::exp(lsurv - lsf_fun(end, a, b)), 1.0, luck);
+    if (std::isnan(luck)) qtimecov_nan(time, a, b);
+    if (end >= max_time) return List::create(Named("tte") = max_time, Named("luck") = luck);
+    time = end;
+    a = qtimecov_value(a_fun(time), "a_fun", range_a, dist, time);
+    if (needs_b) b = qtimecov_value(b_fun_func(time), "b_fun", range_b, dist, time);
+    lsurv = lsf_fun(time, a, b);
+    left = qcond_s(luck, a, b, time, lsurv);
   }
-
-  return NA_REAL;
 }

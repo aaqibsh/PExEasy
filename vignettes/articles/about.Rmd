@@ -59,11 +59,10 @@ Known limitations:
   computer.
 - WARDEN's own functions, used directly in R, keep some problems of WARDEN
   2.0.6: the normal draws of `draw_tte()` and the direction of its
-  `beta_tx`, the times that `qtimecov()` gives for curves other than the
-  exponential, and `ceac_des()` and the probabilistic ICERs among its
+  `beta_tx`, and `ceac_des()` and the probabilistic ICERs among its
   summaries. PExEasy's own models refuse them, warn about them or do not
-  use them. `DECISIONS.md` in the repository describes them (D114 to D116),
-  and an update will correct them.
+  use them. `DECISIONS.md` in the repository describes them (D114 and
+  D116), and an update will correct them.
 
 Each version's changes are listed in the [news](../news/index.html).
 
@@ -139,8 +138,9 @@ share and change it under its terms. PExEasy builds on the work of others:
   its own, which gives other numbers than WARDEN's; a simulation stops with
   an error when a patient has more than 100,000 events in a strategy; some
   of WARDEN's distribution helpers are corrected where they gave NaN,
-  ignored a standard error of 0 or a seed; and WARDEN's article on a Markov
-  model counts each cycle once. PExEasy's
+  ignored a standard error of 0 or a seed; `qtimecov()` gives exact times
+  for every curve and `luck_adj()` checks the lengths of its numbers; and
+  WARDEN's article on a Markov model counts each cycle once. PExEasy's
   simulation models also check their values before they reach WARDEN's
   compiled code. The Markov models, partitioned survival models, decision
   trees and their analyses are PExEasy's own code.

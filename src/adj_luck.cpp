@@ -1,10 +1,14 @@
 #include <Rcpp.h>
 using namespace Rcpp;
 
+// Changed for PExEasy (December 2026, see inst/COPYRIGHTS): luck_adj() refuses
+// survivals of a length other than 1 or the luck's, which it read past their
+// ends (D115).
+
 //' Perform luck adjustment
 //'
-//' @param prevsurv Value of the previous survival
-//' @param cursurv Value of the current survival
+//' @param prevsurv Value of the previous survival: one value, or one per luck
+//' @param cursurv Value of the current survival: one value, or one per luck
 //' @param luck Luck used to be adjusted (number between 0 and 1)
 //' @param condq Conditional quantile approach or standard approach
 //'
@@ -24,6 +28,9 @@ using namespace Rcpp;
 //' Note that the advantage of the conditional quantile function is that it does not need the new parametrization to update the luck, 
 //' which makes this approach computationally more efficient.
 //' This function can also work with vectors, which could allow to update multiple lucks in a single approach, and it can preserve names
+//' 
+//' Changed for PExEasy (see inst/COPYRIGHTS): `prevsurv` and `cursurv` of a length other than 1 or
+//' that of `luck` are refused (WARDEN read past their ends).
 //'
 //' @examples
 //' luck_adj(prevsurv = 0.8,
@@ -78,6 +85,10 @@ NumericVector luck_adj(NumericVector prevsurv,
                             bool condq = true) {
   
   int n = luck.size();
+  if ((prevsurv.size() != 1 && prevsurv.size() != n) ||
+      (cursurv.size() != 1 && cursurv.size() != n)) {
+    stop("Input vectors must have length 1 or equal to 'luck'");
+  }
   NumericVector result(n);
   
   for (int i = 0; i < n; i++) {

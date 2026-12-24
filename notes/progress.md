@@ -26402,3 +26402,155 @@ D115), and `test-pex_des_f.R` (the example `exacerbations`),
 `test-pex_model_f.R`, `test-pex_analysis_f.R`, `test-input_f.R` and the
 five regression files of WARDEN's articles (no failures); in C, the
 helpers', simulations' and formulas' files. The help pages' examples run.
+
+## 11.29 WARDEN's qtimecov() and luck_adj() corrected in PExEasy's copy (D115, D171)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop"); approved by
+D143 (A2), as for 11.28. D115's "How" says that a fix is checked by
+removing the skips of its tests (problems 1, 3, 4 and 5).
+
+Design.
+
+- Problem 1: each step takes the time left from its own time, with the
+  survival there under its own values of `a` and `b`. The two survival
+  values of a step are the start's under its values (already computed for
+  its time left) and the end's under the same values (to move the luck),
+  so a step costs what it did. `pex_validate()`'s warning becomes untrue,
+  but its test expects it: the warning stays until the user agrees (D171
+  point 1), and the help says the times are those of the curve whose `a`
+  and `b` change at the steps.
+- Problems 2 and 3: the last step ends at `max_time`; an event after it
+  gives `max_time` with the luck moved to `max_time`. A `max_time` equal
+  to `start_time` gives `start_time`; before it, an error.
+- Problem 4: a `dt` that is not a number above 0 and a `max_time` that is
+  not finite are refused (the loop then always ends); a `start_time` below
+  0 or not finite too (the curves start at 0, and WARDEN's Weibull and
+  log-logistic give NaN before it). A `dt` of Inf is one step to
+  `max_time`.
+- Problem 5: `luck_adj()` refuses survivals of a length other than 1 or
+  the luck's, with the conditional quantiles' message.
+- Problem 7: a luck outside 0 to below 1 is refused; each value of `a`
+  and `b` must be one number (a logical is 0 or 1, as in R; a factor,
+  text, a list or several values are refused) that is finite and in its
+  distribution's range, D115's rules, the Gompertz shape above 0 (D171
+  point 2). A distribution with a `b` needs `b_fun`; "exp" does not call
+  it. A luck of 0 gives `start_time`. A time left that is not a number
+  stops with an error. WARDEN's Gompertz with a rate of 0 overflowed to
+  NaN where the shape times the time passes about 709: a rate of 0 gives a
+  survival of 1 and no event.
+- Problem 8: the steps end at `start_time + k * dt`.
+- PExEasy's own checks (R) stay, with their words: they run first.
+- Docs: the help of `qtimecov()` and `luck_adj()`, the app's help row and
+  `?pex_model` (a time after `max_time` comes back as `max_time`; the
+  steps; the times exact where `a` and `b` change at the steps), the
+  comments of PExEasy's checks, NEWS, COPYRIGHTS, credits, D115, D171,
+  CLAUDE.md, the function index.
+
+Specification.
+
+1. `qtimecov(luck, a_fun, b_fun, dist, dt, max_time, start_time)` refuses,
+   in this order: a luck that is not 0 or more and below 1; a `dt` that is
+   not above 0; a `start_time` that is not a finite number of 0 or more; a
+   `max_time` that is not finite or is below `start_time`; an unknown
+   `dist` ("Unsupported distribution", as WARDEN); a `b_fun` that is not a
+   function or NULL (WARDEN's message); a missing `b_fun` for a
+   distribution other than "exp".
+2. The values of `a_fun` and `b_fun` at each step: one value, a double,
+   an integer that is not a factor, or a logical; finite; above 0, 0 or
+   more, or any, by distribution and parameter: exp a 0+; gamma a, b >0;
+   lnorm a any, b >0; norm a any, b >0; weibull a, b >0; weibullPH a >0,
+   b 0+; llogis a, b >0; gompertz a >0, b 0+. The message names the
+   function, the value, the time and the range.
+3. The loop: step k (from 1) runs from `time` to `end = min(start_time + k
+   * dt, max_time)`; the time left at `time` is `qcond(luck, a, b, time,
+   S(time))` (0 for a luck of 0); an event at `time + left <= end` is
+   returned (`max(time + left, time)`, with the luck); otherwise the luck
+   becomes `luck_adj(S(time), S(end), luck)` under the step's values, and
+   at `end == max_time` the result is `max_time` with that luck; else the
+   next step evaluates `a`, `b` and `S` at `end`. A time left that is NaN
+   stops with an error naming the time.
+4. The Gompertz helpers of the loop: a rate of 0 gives a survival of 1
+   and an infinite time left.
+5. `luck_adj(prevsurv, cursurv, luck, condq)` stops with "Input vectors
+   must have length 1 or equal to 'luck'" otherwise.
+6. Help (roxygen in the C++ files, then `Rcpp::compileAttributes()` and
+   `devtools::document()`): `qtimecov()`'s arguments and details (the
+   steps, `max_time`, the checks, the exactness, the change for PExEasy),
+   `luck_adj()`'s lengths; notices at the top of both files.
+7. PExEasy: the comments of `.pex_qtimecov_pars`, `.pex_qtimecov_checks`,
+   the run-time checks of `luck_adj()` and `.pex_check_des_calls()`; the
+   app's help row of `qtimecov()` and `?pex_model` (a time after
+   `max_time` comes back as `max_time`; the steps end at `start_time` plus
+   whole multiples of `dt`; the times are those of the curve whose `a` and
+   `b` change at the steps); NEWS (a bullet, and the sentences of older
+   bullets that the fixes make untrue, except the warning's: D171 point
+   1); COPYRIGHTS; the credits (README, the About article, `?PExEasy`);
+   D115, D171, CLAUDE.md, the function index.
+
+Plan (tests first, then the code):
+1. `test-RcppExports.R`: remove the skips of D115's five tests (problems
+   1, 3, 4 and 5); new tests next to them: a later time within the first
+   step comes back as `max_time` with the luck of `max_time`, and a
+   `max_time` equal to `start_time` gives it with the luck as given; the
+   refusals of item 1; the values of item 2 (text, a list, two values, a
+   factor, NA, Inf, out of range, at a later step with its time; a logical
+   taken as 0 or 1; a missing `b_fun`); a luck of 0; the steps at
+   `start_time + k * dt` (the times at which `a_fun` is called, and a
+   change at year 5 with `dt = 0.1`); a Gompertz rate of 0 at a large
+   shape times time.
+2. Run them (failing where WARDEN is wrong), then the code, then
+   `test-RcppExports.R`, `test-input_f.R` (WARDEN's tests of
+   `qtimecov()`), `test-pex_des_f.R` (PExEasy's checks and the example
+   without cycles), `test-pex_model_f.R` and the regression tests, in
+   both locales (D157).
+
+Plan review. Every problem has a test: problems 1, 3, 4 and 5 by D115's
+tests, whose skips go; 2, 7 and 8 by new ones. No existing test changes
+except the removal of those skips. WARDEN's own tests of `qtimecov()`
+compare with a tolerance of 1% (and one with its own loop for "exp"): the
+corrected times move by less (the reference loop's chained call differs
+by at most one step of 0.005 years). PExEasy's tests of its checks pass
+values that PExEasy refuses before `qtimecov()` sees them, so their
+messages stay PExEasy's. The examples and the cross-check use "exp" with
+`dt = 1`, whose times do not change (risk: none found). Two things wait
+for the user: the warning of problem 1 and the Gompertz shape (D171
+points 1 and 2).
+
+Specification addition (found while implementing, D171 point 10). A probe
+of the corrected loop: a normal curve whose mean drops from 50 to 35.5 at
+year 40 (SD 0.5), for a patient alive at 40, gave no event (`max_time`),
+where it comes at 40.04. WARDEN's quantiles of the normal, lognormal and
+gamma curves take the lower tail, `1 - S(t) * (1 - luck)`, which rounds to
+1 where `S(t) * (1 - luck)` is below about 1e-16, about 8 standard
+deviations into the tail (at 8, 40.03829 for 40.04246). The loop now
+computes with the log of the survival (`lsf_*()`, from R's functions with
+`log.p = TRUE` or the closed forms) and those three quantiles take the
+upper tail as its log (`R::qnorm(log S(t) + log(1 - luck), ..., lower =
+0, log = 1)`); the luck moves by `exp(log S(time) - log S(end))`. The same
+math, so the other tests are unchanged, and a step costs what it did. New
+test, written and run (failing, 100 for each) before the code: "qtimecov()
+gives the time of a patient far in the tail of a normal, lognormal or gamma
+curve" (normal means 35.5 and 1, lognormal and gamma curves whose patients
+are 14 and 60 SDs into the tail at 40), each against R's quantile of the
+upper tail in logs. WARDEN's exported `qcond_norm()`, `qcond_lnorm()` and
+`qcond_gamma()`, which take the survival `s_obs` from the caller, keep
+their formula (D171 point 10).
+
+Status (24 December 2026): done. The tests before the code: D115's five
+and the four new ones failed on WARDEN's code (13 failures, then the
+endless loop of a `dt` of 0, stopped by hand); the tail test failed (100
+for each of its four times) on the first corrected loop. After the code,
+`test-RcppExports.R` (97 expectations, no skips), `test-input_f.R`,
+`test-pex_des_f.R`, `test-pex_model_f.R`, `test-calculator_f.R` and the
+five regression files pass in C.UTF-8, before and after the log survival;
+in C, `test-RcppExports.R`, `test-input_f.R`, `test-pex_des_f.R`,
+`test-pex_model_f.R` and `test-pex_app_f.R` pass but for 11.26's two
+known failures at `test-pex_app_f.R:2665` (the test that waits for the
+user). Skips: D114's `draw_tte()` test and the several-cores test. The
+examples and the cross-check are unchanged (`"exp"`, whole-year steps).
+The code review found the comment of the luck's move inverted (fixed),
+the help's "dt = 1" exact only from a start of whole years (said), and
+two copies of the error of a time left that is not a number (one helper,
+`qtimecov_nan()`). Waiting for the user: D171 points 1 (the warning, its
+test and its NEWS sentence) and 2 (Gompertz shapes of 0 or below).

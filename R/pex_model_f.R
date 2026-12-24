@@ -536,14 +536,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' can be 0 (no hazard until the formula changes it); the others must be above
 #' 0, a Gompertz shape too (WARDEN gives no time for a shape of 0 or below), and
 #' `luck` must be 0 or more and below 1. They are checked before the run, or as
-#' it runs. `qtimecov()` evaluates `a` and `b` every `dt` years from
-#' `start_time` (`max_time` and `start_time` are times of the simulation, like
-#' `time`: a time after `max_time` comes back as `max_time` if `max_time` is at
-#' least `dt` after `start_time`). Only `"exp"` gives exact times, where `a` and
-#' `b` change at the steps: with `dt = 0.1` the sums of the steps drift off
-#' whole years, so a change at a whole year can come a step late (`floor(at)`
-#' changes at 5.1, not 5) or early (a `dt` of 1, 0.5 or 0.25 adds up exactly);
-#' the others are slightly off, less with a smaller `dt`.
+#' it runs. `qtimecov()` evaluates `a` and `b` at `start_time` and every `dt`
+#' years after it and keeps them until the next step, so its time is that of
+#' the curve whose `a` and `b` change at the steps: exact where they change only
+#' there (such as `dt = 1` from a `start_time` of whole years, for changes at
+#' whole years) and closer with a smaller `dt` otherwise. `max_time` and
+#' `start_time` are times of the simulation, like `time`: a time after
+#' `max_time` comes back as `max_time`.
 #' `adj_val(from, to, by, value, discount, vectorized)` gives the average of the
 #' formula `value` of the time `at`, evaluated every `by` years from `from` to
 #' `to` and weighted by the discounting at the rate `discount`, such as the
