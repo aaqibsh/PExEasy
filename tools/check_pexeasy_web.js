@@ -408,11 +408,11 @@ async function openFile(frame, file) {
 }
 
 // The strategy and the ICER of each row of the incremental table (Results).
-async function checkIcers(frame, model) {
+async function checkIcers(frame, model, timeout = STEP_TIMEOUT) {
   await openTab(frame, "Results");
   await waitUntil("the ICERs " + show(model.icer), async () =>
     (await tableRows(frame, "res_incremental")).map((row) => [row[0], row[row.length - 1]]),
-    (found) => same(found, model.icer));
+    (found) => same(found, model.icer), timeout);
   return show(model.name) + ", ICERs " + model.icer.map((row) => row.join(" ")).join(", ");
 }
 
@@ -855,13 +855,19 @@ async function main() {
         (await checkUnchanged(frame));
     });
     await run("simulation opened", async () => {
-      // The web version builds simulations and gives the files that run them
-      // in R on the user's computer (D146).
+      // With the site's simulation engine, Run simulation installs it and
+      // runs the simulation in the browser, as R does (D181); without it, the
+      // web version gives the files that run it in R on the user's computer
+      // (D146).
       const simulation = expected.simulation;
       await openFile(frame, simulation.file);
       await opened(frame, simulation.name);
       const unchanged = await checkUnchanged(frame);
       await frame.click("#run_sim");
+      if (fs.existsSync(path.join(appdir, "wasm", "engine.dcf"))) {
+        return "installed the site's simulation engine and ran " +
+          (await checkIcers(frame, simulation, START_TIMEOUT)) + "; " + unchanged;
+      }
       await waitUntil("the dialog " + show(simulation.title), () => frame.evaluate(() => {
         const title = document.querySelector("#shiny-modal .modal-title");
         return title === null ? "" : title.innerText.trim();

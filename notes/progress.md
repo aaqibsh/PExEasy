@@ -27337,6 +27337,14 @@ gives the files for R (the analyses' long-run dialog offers it too). One
 smoke run: the new test passes. No test changed. Next: the full web
 check's simulation step (item 18's last step), then item 19.
 
+## 11.51 The full web check runs the simulation with the engine (D181)
+
+`tools/check_pexeasy_web.js`: where the app has `wasm/engine.dcf` (the
+site's `check: full` on docs/app), *Run simulation* installs the engine and
+the ICERs match R's (`check_pexeasy_web.R`, 200 patients, under the timed
+run's size); without it, the dialog's files as before. Not run (a release
+check). Item 18 done; next, item 19.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

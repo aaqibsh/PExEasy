@@ -7605,8 +7605,8 @@ later), **Open** (needs your input before going further).
   before, so the builder's tests did not change).
 - **[discuss]:** (1) 1,000 people in the builder's review on the website,
   where the engine runs slower; (2) no cache yet, so each preview builds the engine
-  (some minutes); (3) the full web check's "simulation opened" step
-  expects D146's dialog and must change before a `check: full`; (4) the
+  (some minutes); (3) the full web check runs the simulation with the
+  engine where the app has it (11.51), not yet tried; (4) the
   packages the app already loaded are copied too but not downloaded.
 - **Test:** test-pex_app_engine_f.R (smoke run passed); the workflow's
   first run builds the engine.
