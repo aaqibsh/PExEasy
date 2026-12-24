@@ -8270,3 +8270,25 @@ later), **Open** (needs your input before going further).
   prior's percentiles.
 - **Test:** each target's interval and the tables' columns; the plot's
   numbers; a model's run refused with `show = "parameters"`.
+
+### D208. Rank correlations and pasted triangles — Adopted **[discuss]**
+
+- **What:** each correlation has a `kind`, `"normal"` (the default: between
+  normal scores, as D53) or `"rank"` (Spearman); the PSA turns a rank
+  correlation into the copula's correlation 2 sin(pi rho / 6), which gives
+  exactly that rank correlation for any continuous distributions. The
+  matrix paste dialog (D65) takes one triangle and completes it by symmetry.
+- **Why:** D53's and D65's open points: models built in spreadsheet tools
+  for simulation give rank correlations, and papers print triangles.
+- **How:** a column with a default, so old files and scripts read as
+  before; per pair, since one model can mix a regression's correlations
+  with rank ones; the positive-definiteness check is of the converted
+  matrix; with spaces between cells, a short row is the lower triangle.
+- **[discuss]:** (1) per pair rather than one setting for the model; (2)
+  the check is of the converted matrix, so a set of rank correlations can
+  pass or fail where the given numbers would not; (3) no other kinds
+  (Kendall's tau); (4) the name mapping of pasted matrices (D65's second
+  point) still waits.
+- **Test:** the rank correlation of 20,000 samples within 2% of the given
+  one; a wrong kind refused; triangles read from tabs and spaces; a cell
+  empty on both sides refused.

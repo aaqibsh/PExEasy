@@ -392,7 +392,9 @@ pexeasy_app <- function(model = NULL) {
 # else by semicolons, commas or spaces (as R prints a matrix); a label or an
 # empty cell in the top-left corner is ignored, as are quotes around cells and
 # empty cells at the end of a row. The rows are put in the order of the
-# columns.
+# columns. A cell left empty, or missing at the end of a row, is taken from
+# the other side of the diagonal, so one triangle of the matrix is enough
+# (D208); with cells separated by spaces, that is the lower triangle.
 .pex_parse_matrix <- function(text) {
   lines <- strsplit(gsub("\r", "", paste(text, collapse = "\n"), fixed = TRUE), "\n",
                     fixed = TRUE)[[1L]]
@@ -427,21 +429,18 @@ pexeasy_app <- function(model = NULL) {
   row_names <- vapply(rows, function(x) x[1L], "")
   values <- vapply(seq_len(n), function(i) {
     v <- rows[[i]][-1L]
-    if (length(v) != n) {
-      stop("The row of ", .pex_q(row_names[i]), " has ", length(v), " number",
-           if (length(v) != 1L) "s", ", but there ", if (n == 1L) "is 1 row" else
-             paste("are", n, "rows"), ": a square matrix has as many numbers in each row as ",
-           "there are rows.", call. = FALSE)
+    if (length(v) > n) {
+      stop("The row of ", .pex_q(row_names[i]), " has ", length(v), " numbers, but there ",
+           if (n == 1L) "is 1 row" else paste("are", n, "rows"), ": a square matrix has as ",
+           "many numbers in each row as there are rows.", call. = FALSE)
     }
+    v <- c(v, rep("", n - length(v)))
     x <- .pex_as_number(v)
-    bad <- match(TRUE, !is.finite(x))
+    bad <- match(TRUE, nzchar(v) & !is.finite(x))
     if (!is.na(bad)) {
-      stop(if (nzchar(v[bad])) {
-        paste0(.pex_q(v[bad]), " in the row of ", .pex_q(row_names[i]), " is not a number")
-      } else {
-        paste0("The row of ", .pex_q(row_names[i]), " has an empty cell")
-      }, ". Give every cell of the matrix as a number, with a decimal point and no ",
-      "thousands separators.", call. = FALSE)
+      stop(.pex_q(v[bad]), " in the row of ", .pex_q(row_names[i]), " is not a number. ",
+           "Give every cell of the matrix as a number, with a decimal point and no ",
+           "thousands separators.", call. = FALSE)
     }
     x
   }, numeric(n))
@@ -450,8 +449,18 @@ pexeasy_app <- function(model = NULL) {
          call. = FALSE)
   }
   # vapply() gives each row's numbers as a column (or one number if n is 1).
-  x <- t(values)[match(header, row_names), , drop = FALSE]
-  dimnames(x) <- list(header, header)
+  x <- matrix(t(values)[match(header, row_names), , drop = FALSE], n, n,
+              dimnames = list(header, header))
+  empty <- is.na(x)
+  x[empty] <- t(x)[empty]
+  if (anyNA(x)) {
+    k <- which(is.na(x), arr.ind = TRUE)[1L, ]
+    stop("The cell in the row of ", .pex_q(header[k[1L]]), " and the column of ",
+         .pex_q(header[k[2L]]), " is empty",
+         if (k[1L] != k[2L]) ", and so is the one across the diagonal",
+         ". Give every cell of the matrix, or of one of its triangles, as a number.",
+         call. = FALSE)
+  }
   x
 }
 
@@ -3759,6 +3768,7 @@ pexeasy_app <- function(model = NULL) {
                              "Correlation matrix: sets the correlations only"),
           choiceValues = list("covariance", "correlation")),
         shiny::p(class = "text-muted",
+                 "One triangle of the matrix is enough, as papers often print it.",
                  "The pairs of these parameters replace the ones in the table, except",
                  "correlations of exactly 0, which are left out."),
         shiny::uiOutput("mx_error"),

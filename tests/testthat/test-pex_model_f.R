@@ -1313,11 +1313,25 @@ test_that("pex_model keeps correlations and drops blank rows", {
     correlation = c(0.5, NA, -0.3)))
   expect_equal(m$correlations, data.frame(parameter_1 = c("u_H", "base_rate"),
                                           parameter_2 = c("u_S", "hr_new"),
-                                          correlation = c(0.5, -0.3)))
+                                          correlation = c(0.5, -0.3),
+                                          kind = c("normal", "normal")))
   expect_false(any(pex_validate(m)$severity == "error"))
   expect_output(print(m), "Correlations: 2 pairs of parameters")
   expect_equal(nrow(pex_test_three_state()$correlations), 0)
   expect_equal(pex_model(correlations = m$correlations)$correlations, m$correlations)
+})
+
+test_that("a rank correlation gives the parameters exactly that rank correlation", {
+  m <- pex_add_correlations(pex_test_three_state(), data.frame(
+    parameter_1 = c("u_H", "p_SD"), parameter_2 = c("base_rate", "hr_new"),
+    correlation = c(0.6, -0.4), kind = c("Rank", "")))
+  expect_equal(m$correlations$kind, c("rank", "normal"))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_equal(.pex_correlation_matrix(m)["u_H", "base_rate"], 2 * sin(pi * 0.6 / 6))
+  s <- pex_sample_parameters(m, 20000, seed = 3)
+  expect_equal(stats::cor(s[, "u_H"], s[, "base_rate"], method = "spearman"), 0.6, tolerance = 0.02)
+  m$correlations$kind[1] <- "pearson"
+  expect_match(paste(pex_validate(m)$message, collapse = " "), "the kind must be")
 })
 
 test_that("pex_model keeps observed survival and drops blank rows", {
@@ -1448,7 +1462,8 @@ test_that("pex_set_covariance sets standard errors and correlations from a matri
   expect_equal(unname(se[c("hr_new", "base_rate", "u_H")]), c(0.2, 0.1, 0.03))
   expect_equal(m2$correlations, data.frame(parameter_1 = c("u_H", "hr_new"),
                                            parameter_2 = c("u_S", "base_rate"),
-                                           correlation = c(0.5, -0.3)))
+                                           correlation = c(0.5, -0.3),
+                                           kind = c("normal", "normal")))
   m3 <- pex_set_covariance(m, matrix(c(1, 0.2, 0.2, 1), 2, 2), parameters = c("u_H", "u_S"),
                            type = "correlation")
   expect_equal(m3$parameters, m$parameters)

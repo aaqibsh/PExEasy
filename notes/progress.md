@@ -27577,6 +27577,16 @@ resampled prior samples' shares) and keeps `prior`; tables add "2.5%" and
 methods sentence. One new test, run once, passed (7 expectations); plots
 and report run once. Untried: the app plot in a browser.
 
+## 11.78 Rank correlations and pasted triangles (D208)
+
+`.pex_cols$correlations` gains `kind` ("normal" default, "rank"); normalized
+in `.pex_norm_correlations()`, checked in `.pex_check_correlations()`,
+converted in `.pex_correlation_matrix()`; `pex_set_covariance()` and
+`pex_add_survival_fit()` add "normal" rows; grid column *Kind*; report and
+methods tables and sentence; `.pex_parse_matrix()` completes a triangle.
+Tests run once: the new one (5 expectations), the paste test (12) and the
+changed one (5) passed; report and methods run once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27636,3 +27646,6 @@ and `wizard_competing()` at the top of the file):
 19. 11.68 (new test, corrected before its first commit): test-pex_app_f.R "server runs every
     strategy over each range and shows one parameter" chose c_lami, which has no DSA range in
     the HIV example; it now chooses the analysis's first parameter.
+20. 11.78 (D208 adds the correlations' `kind`): test-pex_model_f.R "pex_model keeps
+    correlations and drops blank rows" expects `kind = c("normal", "normal")` in the two
+    tables it compares (after pex_model() and after pex_set_covariance()).

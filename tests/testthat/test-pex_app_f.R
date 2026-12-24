@@ -271,6 +271,12 @@ test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CS
   expect_error(.pex_parse_matrix("a b\na 1 2\nb 3"), "row of 'b'")
   expect_error(.pex_parse_matrix("a b\na 1 x\nb 3 4"), "not a number")
   expect_error(.pex_parse_matrix("a b\na 1 2\nc 3 4"), "same parameters")
+  expect_equal(.pex_parse_matrix("\thr_new\tbase_rate\nhr_new\t0.04\nbase_rate\t-0.006\t0.01"),
+               expected)
+  expect_equal(.pex_parse_matrix("hr_new base_rate\nhr_new 0.04\nbase_rate -0.006 0.01"), expected)
+  expect_equal(.pex_parse_matrix("\thr_new\tbase_rate\nhr_new\t0.04\t-0.006\nbase_rate\t\t0.01"),
+               expected)
+  expect_error(.pex_parse_matrix("a\tb\tc\na\t1\nb\t0.2\t1\nc\t\t0.3\t1"), "across the diagonal")
 })
 
 test_that(".pex_parse_matrix refuses text that R alone reads as a number", {

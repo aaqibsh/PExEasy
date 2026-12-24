@@ -110,10 +110,13 @@ base-case formula, e.g. \code{p_sick * 1.2}) or one of the settings
 \code{discount_timing} and \code{discount_steps}. Values are stored as text.}
 
 \item{correlations}{Data frame of correlations between parameters for the
-probabilistic analysis, one row per pair: \code{parameter_1}, \code{parameter_2}
-and \code{correlation} (strictly between -1 and 1). Both parameters need a
-PSA distribution; parameters in no pair are sampled independently. See
-\code{\link[=pex_sample_parameters]{pex_sample_parameters()}} for what the correlation means for each
+probabilistic analysis, one row per pair: \code{parameter_1}, \code{parameter_2},
+\code{correlation} (strictly between -1 and 1) and, optionally, \code{kind}:
+\code{"normal"} (the default, a correlation between the parameters' normal
+scores) or \code{"rank"} (a rank correlation, Spearman's, such as spreadsheet
+tools for simulation take). Both parameters need a PSA distribution;
+parameters in no pair are sampled independently. See
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}} for what each kind means for each
 distribution.}
 
 \item{type}{Model type: \code{"markov"} (Markov cohort model, from

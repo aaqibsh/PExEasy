@@ -1494,7 +1494,7 @@ pex_add_survival_fit <- function(model, x) {
   out$parameters <- rbind(out$parameters, p[is.na(k), , drop = FALSE])
   cr <- out$correlations
   among <- cr$parameter_1 %in% p$name & cr$parameter_2 %in% p$name
-  out$correlations <- rbind(cr[!among, , drop = FALSE], x$correlations)
+  out$correlations <- rbind(cr[!among, , drop = FALSE], .pex_df(x$correlations, "correlations"))
   # The Kaplan-Meier tables of a curve from pex_km_tail() (D184).
   tb <- x$tables
   if (!is.null(tb)) {

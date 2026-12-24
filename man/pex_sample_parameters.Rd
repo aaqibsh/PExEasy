@@ -44,7 +44,10 @@ with their standard errors a multivariate normal distribution), lognormal
 parameters have them between their logarithms, and the other
 distributions between their normal scores, whose rank (Spearman)
 correlation is \eqn{6 \arcsin(\rho / 2) / \pi}, within 0.02 of
-\eqn{\rho}. Each parameter keeps its own distribution, and parameters
+\eqn{\rho}. A correlation of the kind \code{"rank"} is first turned into the
+correlation of normal scores that gives it, \eqn{2 \sin(\pi \rho / 6)},
+so the two parameters have exactly that rank correlation whatever their
+distributions. Each parameter keeps its own distribution, and parameters
 without correlations get the same samples as in a model without any.
 
 Parameters with the distribution \code{"samples"} take no uniform number: they

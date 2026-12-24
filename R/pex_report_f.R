@@ -687,11 +687,11 @@ img, svg { max-width: 100%; height: auto; }
                     "llrllrr", caption = "Parameters"),
     if (nrow(model$correlations) > 0L) {
       cr <- model$correlations
-      .pex_html_table(data.frame(Parameter = cr$parameter_1,
-                                 `Correlated with` = cr$parameter_2,
-                                 Correlation = .pex_report_num(cr$correlation),
-                                 check.names = FALSE),
-                      "llr", caption = "Correlations between parameters (probabilistic analysis)")
+      tb <- data.frame(Parameter = cr$parameter_1, `Correlated with` = cr$parameter_2,
+                       Correlation = .pex_report_num(cr$correlation), check.names = FALSE)
+      if (any(cr$kind == "rank")) tb$Kind <- cr$kind
+      .pex_html_table(tb, substr("llrl", 1L, ncol(tb)),
+                      caption = "Correlations between parameters (probabilistic analysis)")
     },
     if (nrow(model$samples) > 0L) {
       st <- .pex_samples_summary(model)

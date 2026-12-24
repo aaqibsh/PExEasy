@@ -1421,11 +1421,11 @@ li { margin: 0.2em 0; }"
                                    `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE),
                         "llrllrr", caption = "Parameters", code = 1L)),
     if (nrow(cr) > 0L) {
-      list(.pex_doc_table(data.frame(Parameter = cr$parameter_1,
-                                     `Correlated with` = cr$parameter_2,
-                                     Correlation = .pex_report_num(cr$correlation),
-                                     check.names = FALSE),
-                          "llr", caption = "Correlations between parameters (probabilistic analysis)",
+      tb <- data.frame(Parameter = cr$parameter_1, `Correlated with` = cr$parameter_2,
+                       Correlation = .pex_report_num(cr$correlation), check.names = FALSE)
+      if (any(cr$kind == "rank")) tb$Kind <- cr$kind
+      list(.pex_doc_table(tb, substr("llrl", 1L, ncol(tb)),
+                          caption = "Correlations between parameters (probabilistic analysis)",
                           code = 1:2))
     },
     if (nrow(model$samples) > 0L) {
@@ -2141,9 +2141,21 @@ li { margin: 0.2em 0; }"
                         math("\\Phi", "&Phi;"), " the standard normal distribution function"),
                    list(math("R", "<i>R</i>"), " = their correlation matrix, and ",
                         math("U", "<i>U</i>"), " its upper triangular Cholesky factor")),
-             list(.pex_doc_p("Normal parameters then had exactly the given correlations, ",
-                             "lognormal ones between their logarithms, and the others between ",
-                             "their normal scores.")))
+             list(if (any(cr$kind == "rank")) {
+               .pex_doc_p("The correlations between normal scores held exactly for normal ",
+                          "parameters, between the logarithms of lognormal ones and between ",
+                          "the normal scores of the others. Each rank correlation ",
+                          math("\\rho", "<i>&rho;</i>"), " was first turned into the ",
+                          "correlation of normal scores that gives it, ",
+                          math("2 \\sin(\\pi \\rho / 6)",
+                               "2 sin(&pi;<i>&rho;</i>/6)"),
+                          ", so those pairs had exactly the given rank (Spearman) ",
+                          "correlations, whatever their distributions.")
+             } else {
+               .pex_doc_p("Normal parameters then had exactly the given correlations, ",
+                          "lognormal ones between their logarithms, and the others between ",
+                          "their normal scores.")
+             }))
   }
   if (!several) {
     return(c(out, list(.pex_doc_p("Intervals were the 2.5th and 97.5th percentiles of the ",

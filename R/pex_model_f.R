@@ -52,7 +52,8 @@
   scenarios = list(scenario = "", input = "", value = ""),
   subgroups = list(name = "", description = "", weight = NA_real_),
   subgroup_values = list(subgroup = "", input = "", value = ""),
-  correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
+  correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_,
+                      kind = "normal"),
   samples = list(set = "", sample = NA_real_, parameter = "", value = NA_real_),
   dirichlet = list(group = "", parameter = "", count = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
@@ -770,10 +771,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `time_horizon` (years, rounded to whole cycles), `correction`,
 #'   `discount_timing` and `discount_steps`. Values are stored as text.
 #' @param correlations Data frame of correlations between parameters for the
-#'   probabilistic analysis, one row per pair: `parameter_1`, `parameter_2`
-#'   and `correlation` (strictly between -1 and 1). Both parameters need a
-#'   PSA distribution; parameters in no pair are sampled independently. See
-#'   [pex_sample_parameters()] for what the correlation means for each
+#'   probabilistic analysis, one row per pair: `parameter_1`, `parameter_2`,
+#'   `correlation` (strictly between -1 and 1) and, optionally, `kind`:
+#'   `"normal"` (the default, a correlation between the parameters' normal
+#'   scores) or `"rank"` (a rank correlation, Spearman's, such as spreadsheet
+#'   tools for simulation take). Both parameters need a PSA distribution;
+#'   parameters in no pair are sampled independently. See
+#'   [pex_sample_parameters()] for what each kind means for each
 #'   distribution.
 #' @param samples For the probabilistic analysis, sets of samples of
 #'   parameters, such as the posterior samples of a network meta-analysis,
@@ -1260,7 +1264,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   x$correlations <- rbind(x$correlations[!among, , drop = FALSE],
                           data.frame(parameter_1 = parameters[pairs[kept, 1L]],
                                      parameter_2 = parameters[pairs[kept, 2L]],
-                                     correlation = rho[kept]))
+                                     correlation = rho[kept], kind = rep("normal", sum(kept))))
   .pex_as_model(x)
 }
 
@@ -1726,7 +1730,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
 
 .pex_norm_correlations <- function(x) {
   out <- .pex_df(x, "correlations")
-  .pex_rows(out, nzchar(out$parameter_1) | nzchar(out$parameter_2) | !is.na(out$correlation))
+  out <- .pex_rows(out, nzchar(out$parameter_1) | nzchar(out$parameter_2) |
+                     !is.na(out$correlation))
+  # A blank kind is a correlation between normal scores (D208).
+  out$kind <- tolower(out$kind)
+  out$kind[!nzchar(out$kind)] <- "normal"
+  out
 }
 
 # Blank rows are dropped; a blank curve is overall survival.
@@ -2525,6 +2534,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
     } else if (!is.finite(cr$correlation[k]) || abs(cr$correlation[k]) >= 1) {
       paste0(lab, "the correlation must be a number between -1 and 1, not -1 or 1 ",
              "themselves.")
+    } else if (!cr$kind[k] %in% c("normal", "rank")) {
+      paste0(lab, "the kind must be \"normal\" (a correlation between normal scores) or ",
+             "\"rank\" (a rank correlation), not ", .pex_q(cr$kind[k]), ".")
     } else if (repeated[k]) {
       paste0(lab, "this pair is given more than once.")
     }
@@ -2569,8 +2581,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
   r <- diag(length(used))
   dimnames(r) <- list(used, used)
   ij <- cbind(match(cr$parameter_1, used), match(cr$parameter_2, used))
-  r[ij] <- cr$correlation
-  r[ij[, 2:1, drop = FALSE]] <- cr$correlation
+  # A rank correlation becomes the correlation of normal scores that gives it
+  # under the Gaussian copula, whatever the distributions (D208).
+  rho <- cr$correlation
+  rank <- cr$kind == "rank"
+  rho[rank] <- 2 * sin(pi * rho[rank] / 6)
+  r[ij] <- rho
+  r[ij[, 2:1, drop = FALSE]] <- rho
   r
 }
 
