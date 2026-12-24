@@ -4,22 +4,35 @@
 \alias{pex_plot_calibration}
 \title{Plot the calibration targets over the model's shares}
 \usage{
-pex_plot_calibration(x)
+pex_plot_calibration(x, show = "targets")
 }
 \arguments{
 \item{x}{The result of \code{\link[=pex_run]{pex_run()}} for a model with calibration targets,
 or of \code{\link[=pex_calibrate]{pex_calibrate()}}.}
+
+\item{show}{\code{"targets"} (the default) or, for a Bayesian calibration,
+\code{"parameters"}.}
 }
 \value{
 The targets drawn, invisibly, with the model's shares (\code{model}, or
-\code{start} and \code{calibrated} for a calibration).
+\code{start} and \code{calibrated} for a calibration); for \code{show = "parameters"},
+each parameter's prior and posterior mean and percentiles.
 }
 \description{
 Draws a panel for each state with targets: the share of each strategy's
 cohort in the state over time, and its targets as points. For the results
 of \code{\link[=pex_run]{pex_run()}}, the base case and the model's calibration targets that can
 be used; for a calibration, the shares at the calibrated values (solid
-lines) and at the start of the best search (dashed), and its targets.
+lines) and at the start of the best search (dashed), and its targets. A
+Bayesian calibration (\code{method = "SIR"}) also draws the 95\% posterior
+predictive interval of the model's share at each target: the 2.5\% and
+97.5\% percentiles of the share over the posterior samples.
+}
+\details{
+With \code{show = "parameters"}, a Bayesian calibration draws a panel for each
+calibrated parameter instead: the densities of its prior samples (gray)
+and of its posterior samples (colored), with the posterior mean, the
+calibrated value, as a vertical line.
 }
 \examples{
 pex_plot_calibration(pex_run(pex_example("thr")))

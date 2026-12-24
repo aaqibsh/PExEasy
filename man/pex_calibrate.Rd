@@ -71,13 +71,16 @@ strategy with targets, the share of its cohort in each state (columns)
 at each cycle boundary (rows) at the start and at the calibrated values
 of the best search, as \code{pex_run()} gives them;
 \item for SIR, also \code{posterior}, the posterior samples (a matrix with a row
-per sample and a column per parameter), and \code{sir}: the effective
+per sample and a column per parameter), \code{prior}, the prior samples in
+the same form, and \code{sir}: the effective
 sample size of the weights \code{ess}, the distinct samples in the
 posterior \code{unique} and the prior samples that weighed 0 \code{infeasible}.
 Its \code{parameters} also have the posterior's 2.5\% and 97.5\% percentiles,
 \code{low} and \code{high}, with the base-case values as \code{start} and the
-posterior means as \code{calibrated}; \code{searches} has one row, whose
-\code{evaluations} are the prior samples.
+posterior means as \code{calibrated}; its \code{targets} have the 2.5\% and 97.5\%
+percentiles of the model's share over the posterior samples, \code{low} and
+\code{high} (the 95\% posterior predictive interval); \code{searches} has one row,
+whose \code{evaluations} are the prior samples.
 }
 }
 \description{

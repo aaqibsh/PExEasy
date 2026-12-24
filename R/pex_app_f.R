@@ -2048,7 +2048,9 @@ pexeasy_app <- function(model = NULL) {
                             class = "btn-outline-primary mb-3")),
       .pex_table_div("res_cal_parameters"),
       .pex_table_div("res_cal_targets"),
-      .pex_table_div("res_cal_searches"))),
+      .pex_table_div("res_cal_searches"),
+      shiny::conditionalPanel("output.cal_is_bayesian",
+                              .pex_plot_output("res_cal_posteriors", 300, readout = TRUE)))),
     not_tree_only(bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
@@ -4305,6 +4307,15 @@ pexeasy_app <- function(model = NULL) {
       isTRUE(cal_current()) && !.pex_uses_calibration(cal_res()$res, model())
     }
     shiny::outputOptions(output, "cal_can_use", suspendWhenHidden = FALSE)
+    # A Bayesian calibration's priors and posteriors (D207).
+    output$cal_is_bayesian <- function(...) {
+      isTRUE(cal_current()) && identical(cal_res()$res$method, "SIR")
+    }
+    shiny::outputOptions(output, "cal_is_bayesian", suspendWhenHidden = FALSE)
+    .pex_readout_plot(input, output, "res_cal_posteriors", function() {
+      shiny::req(isTRUE(cal_current()))
+      pex_plot_calibration(cal_res()$res, show = "parameters")
+    })
     .pex_readout_plot(input, output, "res_cal_plot", function() {
       r <- cal_res()
       if (isTRUE(cal_current())) return(pex_plot_calibration(r$res))

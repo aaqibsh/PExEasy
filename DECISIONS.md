@@ -8250,3 +8250,23 @@ later), **Open** (needs your input before going further).
   the starters so far; no outcomes for a PSA; `pex_set_budget()` gives the
   rows and refuses percentages, shares that do not add up, unknown
   strategies and lists of other lengths.
+
+### D207. A Bayesian calibration's predictive intervals and posteriors drawn — Adopted **[discuss]**
+
+- **What:** after `method = "SIR"`, each target gets the 2.5% and 97.5%
+  percentiles of the model's share over the posterior samples (its 95%
+  posterior predictive interval), drawn as a bar through the target, and
+  `pex_plot_calibration(cal, show = "parameters")` draws each parameter's
+  prior and posterior samples as densities on the same bins, with the
+  posterior mean; the app's Calibration card and the report show it.
+- **Why:** D205's postponed extras: a target outside its interval shows a
+  fit the model cannot give, and the plot shows how much the targets taught
+  about each parameter (Menzies et al. 2017 recommend both).
+- **How:** the shares of the resampled prior samples, already computed for
+  the likelihood, so no extra runs; the prior samples kept in the result.
+- **[discuss]:** (1) the interval holds the parameters' uncertainty only,
+  not the targets' own sampling error; (2) histograms, not smoothed
+  densities; (3) a prior sample the model could not run is left out of the
+  prior's percentiles.
+- **Test:** each target's interval and the tables' columns; the plot's
+  numbers; a model's run refused with `show = "parameters"`.

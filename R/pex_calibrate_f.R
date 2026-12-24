@@ -108,13 +108,16 @@
 #'     at each cycle boundary (rows) at the start and at the calibrated values
 #'     of the best search, as `pex_run()` gives them;
 #'   * for SIR, also `posterior`, the posterior samples (a matrix with a row
-#'     per sample and a column per parameter), and `sir`: the effective
+#'     per sample and a column per parameter), `prior`, the prior samples in
+#'     the same form, and `sir`: the effective
 #'     sample size of the weights `ess`, the distinct samples in the
 #'     posterior `unique` and the prior samples that weighed 0 `infeasible`.
 #'     Its `parameters` also have the posterior's 2.5% and 97.5% percentiles,
 #'     `low` and `high`, with the base-case values as `start` and the
-#'     posterior means as `calibrated`; `searches` has one row, whose
-#'     `evaluations` are the prior samples.
+#'     posterior means as `calibrated`; its `targets` have the 2.5% and 97.5%
+#'     percentiles of the model's share over the posterior samples, `low` and
+#'     `high` (the 95% posterior predictive interval); `searches` has one row,
+#'     whose `evaluations` are the prior samples.
 #' @references Vanni T, Karnon J, Madan J, et al. Calibrating models in
 #'   economic evaluation: a seven-step approach. Pharmacoeconomics.
 #'   2011;29(1):35-49.
@@ -557,6 +560,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   picked <- sample.int(n_sim, n_post, replace = TRUE, prob = w)
   posterior <- draws[picked, , drop = FALSE]
   rownames(posterior) <- NULL
+  # The model's share at each target over the posterior samples: its 95%
+  # posterior predictive interval (D207).
+  predictive <- apply(shares[picked, , drop = FALSE], 2L, stats::quantile,
+                      probs = c(0.025, 0.975), names = FALSE)
   means <- colMeans(posterior)
   pct <- apply(posterior, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
   if (ess < 100) {
@@ -586,6 +593,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                             low = unname(pct[1L, ]), high = unname(pct[2L, ]),
                             stringsAsFactors = FALSE),
     targets = data.frame(tg, start = start_shares, calibrated = calibrated_shares,
+                         low = predictive[1L, ], high = predictive[2L, ],
                          stringsAsFactors = FALSE),
     start_values = matrix(base[parameters], 1L, dimnames = list(NULL, parameters)),
     values = matrix(means, 1L, dimnames = list(NULL, parameters)),
@@ -595,6 +603,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                           stringsAsFactors = FALSE),
     best = 1L,
     posterior = posterior,
+    prior = unname(draws),
     sir = list(ess = ess, unique = length(unique(picked)), infeasible = infeasible),
     warnings = warnings_given,
     traces = lapply(traces, trace_matrices)
@@ -986,6 +995,11 @@ print.pex_calibration <- function(x, ...) {
   targets <- data.frame(Target = paste0(tg$strategy, ", ", tg$state, " at ", num(tg$time), years),
                         Share = num(tg$share), Start = num(tg$start),
                         Calibrated = num(tg$calibrated))
+  # A Bayesian calibration's posterior predictive interval (D207).
+  if (!is.null(tg$low)) {
+    targets[["2.5%"]] <- num(tg$low)
+    targets[["97.5%"]] <- num(tg$high)
+  }
   if (any(tg$weight != 1)) targets$Weight <- num(tg$weight)
   searches <- NULL
   if (nrow(x$searches) > 1L) {
@@ -1170,20 +1184,41 @@ pex_compare_targets <- function(results) {
 #' cohort in the state over time, and its targets as points. For the results
 #' of [pex_run()], the base case and the model's calibration targets that can
 #' be used; for a calibration, the shares at the calibrated values (solid
-#' lines) and at the start of the best search (dashed), and its targets.
+#' lines) and at the start of the best search (dashed), and its targets. A
+#' Bayesian calibration (`method = "SIR"`) also draws the 95% posterior
+#' predictive interval of the model's share at each target: the 2.5% and
+#' 97.5% percentiles of the share over the posterior samples.
+#'
+#' With `show = "parameters"`, a Bayesian calibration draws a panel for each
+#' calibrated parameter instead: the densities of its prior samples (gray)
+#' and of its posterior samples (colored), with the posterior mean, the
+#' calibrated value, as a vertical line.
 #'
 #' @param x The result of [pex_run()] for a model with calibration targets,
 #'   or of [pex_calibrate()].
+#' @param show `"targets"` (the default) or, for a Bayesian calibration,
+#'   `"parameters"`.
 #'
 #' @return The targets drawn, invisibly, with the model's shares (`model`, or
-#'   `start` and `calibrated` for a calibration).
+#'   `start` and `calibrated` for a calibration); for `show = "parameters"`,
+#'   each parameter's prior and posterior mean and percentiles.
 #' @seealso [pex_compare_targets()], [pex_calibrate()]
 #' @export
 #'
 #' @examples
 #' pex_plot_calibration(pex_run(pex_example("thr")))
-pex_plot_calibration <- function(x) {
+pex_plot_calibration <- function(x, show = "targets") {
   fn <- "pex_plot_calibration(): "
+  if (!is.character(show) || length(show) != 1L || !show %in% c("targets", "parameters")) {
+    stop(fn, "'show' must be \"targets\" or \"parameters\".", call. = FALSE)
+  }
+  if (show == "parameters") {
+    if (!inherits(x, "pex_calibration") || !identical(x$method, "SIR")) {
+      stop(fn, "show = \"parameters\" draws the priors and posteriors of a Bayesian ",
+           "calibration, from pex_calibrate(method = \"SIR\").", call. = FALSE)
+    }
+    return(.pex_plot_posteriors(x))
+  }
   if (inherits(x, "pex_calibration")) {
     targets <- x$targets
     traces <- x$traces$calibrated
@@ -1207,7 +1242,9 @@ pex_plot_calibration <- function(x) {
   states <- intersect(model$states$name, targets$state)
   n_panels <- length(states)
   nc <- if (n_panels <= 3L) n_panels else 2L
-  keys <- c(shown, if (!is.null(start)) "At the start", "Target")
+  interval <- !is.null(targets$high)
+  keys <- c(shown, if (!is.null(start)) "At the start", "Target",
+            if (interval) "95% posterior interval")
   lg <- .pex_legend_grid(keys)
   op <- .pex_par()
   on.exit(graphics::par(op))
@@ -1221,13 +1258,22 @@ pex_plot_calibration <- function(x) {
     lines_here <- shown[shown %in% targets$strategy[here]]
     curves <- c(lapply(lines_here, \(g) traces[[g]][, st]),
                 if (!is.null(start)) lapply(lines_here, \(g) start[[g]][, st]))
-    top <- max(c(targets$share[here], unlist(curves)))
+    top <- max(c(targets$share[here], targets$high[here], unlist(curves)))
     .pex_frame(range(time), c(0, if (top > 0) top * 1.08 else 1), st, "Years",
                "Share of the cohort", ypct = top >= 0.05)
     for (g in lines_here) {
       col <- .pex_series_col(match(g, all_strategies))
       if (!is.null(start)) graphics::lines(time, start[[g]][, st], col = col, lty = 2, lwd = 1.5)
       graphics::lines(time, traces[[g]][, st], col = col, lwd = 2)
+    }
+    # A Bayesian calibration's 95% posterior predictive intervals (D207).
+    if (!is.null(targets$high)) {
+      for (g in lines_here) {
+        at <- here & targets$strategy == g
+        graphics::segments(targets$time[at], targets$low[at], targets$time[at],
+                           targets$high[at], col = .pex_series_col(match(g, all_strategies)),
+                           lwd = 3)
+      }
     }
     # Points on top of every line, with a ring of the background.
     for (g in lines_here) {
@@ -1244,7 +1290,13 @@ pex_plot_calibration <- function(x) {
           list(list(name = paste(g, "at the start"), x = time, y = start[[g]][, st]))
         },
         list(list(name = paste("Target for", g), x = targets$time[at], y = targets$share[at],
-                  exact = TRUE)))
+                  exact = TRUE)),
+        if (!is.null(targets$high)) {
+          list(list(name = paste("2.5% for", g), x = targets$time[at], y = targets$low[at],
+                    exact = TRUE),
+               list(name = paste("97.5% for", g), x = targets$time[at], y = targets$high[at],
+                    exact = TRUE))
+        })
     })), \(x) paste("At", .pex_readout_n(x, "year", "years")), "percent", name = st)
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
@@ -1252,11 +1304,62 @@ pex_plot_calibration <- function(x) {
   ink <- .pex_ink[["secondary"]]
   n <- length(shown)
   .pex_legend(legend = keys,
-              col = c(.pex_series_col(k), if (!is.null(start)) ink, "white"),
-              lty = c(rep(1, n), if (!is.null(start)) 2, NA),
-              lwd = c(rep(2, n), if (!is.null(start)) 1.5, 1.5),
-              pch = c(rep(NA, n), if (!is.null(start)) NA, 21),
-              pt.bg = c(rep(NA, n), if (!is.null(start)) NA, ink), pt.cex = 1.4,
-              merge = FALSE, ncol = lg$ncol)
+              col = c(.pex_series_col(k), if (!is.null(start)) ink, "white",
+                      if (interval) ink),
+              lty = c(rep(1, n), if (!is.null(start)) 2, NA, if (interval) NA),
+              lwd = c(rep(2, n), if (!is.null(start)) 1.5, 1.5, if (interval) 3),
+              pch = c(rep(NA, n), if (!is.null(start)) NA, 21, if (interval) 124),
+              pt.bg = c(rep(NA, n), if (!is.null(start)) NA, ink, if (interval) NA),
+              pt.cex = 1.4, merge = FALSE, ncol = lg$ncol)
   invisible(targets)
+}
+
+# The priors and posteriors of a Bayesian calibration's parameters (D207): a
+# panel for each, with the densities of its prior samples (gray) and of its
+# posterior samples (colored) on the same bins, and its posterior mean.
+.pex_plot_posteriors <- function(cal) {
+  p <- cal$parameters
+  n_par <- nrow(p)
+  nc <- min(n_par, 3L)
+  ink <- .pex_ink[["secondary"]]
+  col <- .pex_series_col(1L)
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  op2 <- graphics::par(mfrow = c(ceiling(n_par / nc), nc), oma = c(3, 0, 0, 0))
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  if (n_par <= nc) graphics::par(cex = 1)
+  for (j in seq_len(n_par)) {
+    prior <- cal$prior[, j]
+    prior <- prior[is.finite(prior)]
+    post <- cal$posterior[, j]
+    breaks <- pretty(range(c(prior, post)), n = 30L)
+    hp <- graphics::hist(prior, breaks = breaks, plot = FALSE)
+    hq <- graphics::hist(post, breaks = breaks, plot = FALSE)
+    top <- max(c(hp$density, hq$density))
+    .pex_frame(range(breaks), c(0, top * 1.08), p$name[j], p$name[j], "Density")
+    lo <- utils::head(breaks, -1L)
+    hi <- breaks[-1L]
+    graphics::rect(lo, 0, hi, hp$density, col = grDevices::adjustcolor(ink, 0.35), border = NA)
+    graphics::rect(lo, 0, hi, hq$density, col = grDevices::adjustcolor(col, 0.55),
+                   border = NA)
+    graphics::abline(v = p$calibrated[j], col = col, lwd = 2)
+    .pex_readout_panel(list(list(name = "Prior", x = hp$mids, y = hp$density, exact = TRUE),
+                            list(name = "Posterior", x = hq$mids, y = hq$density,
+                                 exact = TRUE)),
+                       \(x) paste(p$name[j], "=", .pex_num_label(x, 4)), "number",
+                       name = p$name[j])
+  }
+  graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+  graphics::plot.new()
+  .pex_legend(legend = c("Prior", "Posterior", "Posterior mean"),
+              col = c(grDevices::adjustcolor(ink, 0.35), grDevices::adjustcolor(col, 0.55), col),
+              pch = c(15, 15, NA), pt.cex = 2, lty = c(NA, NA, 1), lwd = c(NA, NA, 2),
+              merge = FALSE, ncol = 3L)
+  pct <- function(v) stats::quantile(v, c(0.025, 0.975), names = FALSE)
+  invisible(data.frame(
+    parameter = p$name, prior_mean = colMeans(cal$prior, na.rm = TRUE),
+    prior_low = apply(cal$prior, 2L, \(v) pct(v[is.finite(v)])[1L]),
+    prior_high = apply(cal$prior, 2L, \(v) pct(v[is.finite(v)])[2L]),
+    posterior_mean = p$calibrated, posterior_low = p$low, posterior_high = p$high,
+    stringsAsFactors = FALSE))
 }

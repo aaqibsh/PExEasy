@@ -1257,8 +1257,16 @@ img, svg { max-width: 100%; height: auto; }
     table("searches", "Each search"),
     .pex_html_plot(function() pex_plot_calibration(cal),
                    paste("Calibration targets and the share of each strategy's cohort in their",
-                         "states at the calibrated values (solid) and at the start (dashed)"),
-                   height = .pex_calibration_plot_height(cal$targets)))
+                         "states at the calibrated values (solid) and at the start (dashed)",
+                         if (identical(cal$method, "SIR")) {
+                           "with the 95% posterior predictive interval at each target"
+                         }),
+                   height = .pex_calibration_plot_height(cal$targets)),
+    if (identical(cal$method, "SIR")) {
+      .pex_html_plot(function() pex_plot_calibration(cal, show = "parameters"),
+                     "The prior and posterior of each calibrated parameter",
+                     height = 1 + 3 * ceiling(nrow(cal$parameters) / 3))
+    })
 }
 
 # The budget impact by year, by strategy and by cost category, as shown in

@@ -292,6 +292,22 @@ test_that("pex_calibrate's SIR draws a posterior that the model takes as a set o
   expect_warning(sir(pex_example("thr")), "every target has the weight 1")
 })
 
+test_that("pex_calibrate's SIR gives each target's posterior interval and plots the posteriors", {
+  m <- pex_example("thr")
+  m$calibration_targets$weight <- 1 / 0.0005^2
+  cal <- pex_calibrate(m, method = "SIR", control = list(n_sim = 500, n_post = 200))
+  expect_equal(dim(cal$prior), c(500L, 2L))
+  expect_true(all(cal$targets$low <= cal$targets$high))
+  expect_true(all(c("2.5%", "97.5%") %in% names(.pex_calibration_tables(cal)$targets)))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  drawn <- pex_plot_calibration(cal, show = "parameters")
+  expect_equal(drawn$posterior_mean, cal$parameters$calibrated)
+  expect_true(all(drawn$prior_low < drawn$prior_high))
+  expect_no_error(pex_plot_calibration(cal))
+  expect_error(pex_plot_calibration(pex_run(m), show = "parameters"), "Bayesian calibration")
+})
+
 test_that("pex_compare_targets compares the base case with the model's targets", {
   m <- pex_add_calibration(pex_test_calibration(), targets = data.frame(
     strategy = c("A", "B", "X"), state = "Dead", time = c(5, 4.5, 1), share = c(0.5, 0.6, 0.1),

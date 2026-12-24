@@ -27567,6 +27567,16 @@ has two new tables and the *Fill from market shares* dialog
 run once, passed (6 and 7 expectations); report and methods run once.
 Untried: the dialog in a browser.
 
+## 11.77 A Bayesian calibration's predictive intervals and posteriors (D207)
+
+`.pex_calibrate_sir()` adds `low`/`high` to `targets` (2.5% and 97.5% of the
+resampled prior samples' shares) and keeps `prior`; tables add "2.5%" and
+"97.5%"; `pex_plot_calibration(x, show)` draws the intervals and, with
+`show = "parameters"`, `.pex_plot_posteriors()`; app plot
+`res_cal_posteriors` (shown by `output.cal_is_bayesian`); report plot;
+methods sentence. One new test, run once, passed (7 expectations); plots
+and report run once. Untried: the app plot in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
