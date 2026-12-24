@@ -275,6 +275,7 @@
   a$trait_other <- named(a$trait_other)
   a$trait_event_effects <- table(a$trait_event_effects, c("trait", "event", "rr"))
   a$effect_years <- named(a$effect_years)
+  a$effect_fade <- named(a$effect_fade)
   a$cost_years <- named(a$cost_years)
   if (.pex_wizard_none(a$type)) a$type <- "markov"
   a
@@ -284,6 +285,21 @@
 .pex_wizard_n_cycles <- function(a) {
   years <- if (identical(a$horizon, "lifetime")) .pex_wizard_max_age - a$age else a$horizon
   round(years / .pex_wizard_cycles[[a$cycle]]$length)
+}
+
+# The share of a strategy's effect in each of n cycles of h years, on average
+# (D167, 11.31): 1 for the `years` in full, then falling evenly to 0 over the
+# years `fade` (NULL, or 0 or below: none, the effect stops at once), and 0
+# after. The Markov model's calculation of the share is the same formula.
+.pex_wizard_effect_shares <- function(years, fade, h, n) {
+  start <- (seq_len(n) - 1) * h
+  share <- pmin(pmax((years - start) / h, 0), 1)
+  if (length(fade) && fade > 0) {
+    left <- \(t) pmin(pmax(years + fade - t, 0), fade)
+    share <- share + ifelse(start + h > years,
+                            (left(start)^2 - left(start + h)^2) / (2 * fade * h), 0)
+  }
+  share
 }
 
 # Checks -----------------------------------------------------------------------
@@ -539,8 +555,28 @@
       return(paste0("The hazard ratio of ", twice[1L], " for moving from ", twice[2L], " to ",
                     twice[3L], " is given more than once."))
     }
-    # The years from the start that each strategy's effect lasts (D167).
+    # The years from the start that each strategy's effect lasts in full
+    # (D167), and those over which it then fades away (11.31), after which
+    # the years in full may be 0.
     ye <- a$effect_years
+    yf <- a$effect_fade
+    for (k in seq_along(yf)) {
+      s <- names(yf)[k]
+      if (identical(s, first)) {
+        return(paste0("A strategy's effect is its hazard ratios and rate ratios against ", first,
+                      ", so ", first, " has no effect to fade away."))
+      }
+      if (!(s %in% a$strategies)) return(paste0("There is no strategy '", s, "'."))
+      if (!(is.finite(yf[[k]]) && yf[[k]] > 0)) {
+        return(paste0("The years over which the effect of ", s, " fades away must be a number ",
+                      "above 0: leave the box blank for an effect that stops at once."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(yf))
+    if (!is.null(twice)) {
+      return(paste0("The years over which the effect of ", twice, " fades away are given more ",
+                    "than once."))
+    }
     for (k in seq_along(ye)) {
       s <- names(ye)[k]
       if (identical(s, first)) {
@@ -548,7 +584,12 @@
                       ", so ", first, " has no years of effect."))
       }
       if (!(s %in% a$strategies)) return(paste0("There is no strategy '", s, "'."))
-      if (!(is.finite(ye[[k]]) && ye[[k]] > 0)) {
+      if (s %in% names(yf)) {
+        if (!(is.finite(ye[[k]]) && ye[[k]] >= 0)) {
+          return(paste0("The years that the effect of ", s, " lasts in full must be a number of ",
+                        "0 or more (0 for an effect that fades from the start)."))
+        }
+      } else if (!(is.finite(ye[[k]]) && ye[[k]] > 0)) {
         return(paste0("The years that the effect of ", s, " lasts must be a number above 0: ",
                       "leave the box blank for the whole time."))
       }
@@ -557,22 +598,30 @@
     if (!is.null(twice)) {
       return(paste0("The years that the effect of ", twice, " lasts are given more than once."))
     }
+    alone <- setdiff(names(yf), names(ye))
+    if (length(alone)) {
+      return(paste0("The effect of ", alone[1L], " fades away after the years that it lasts in ",
+                    "full: give those years too (0 for an effect that fades from the start), ",
+                    "or leave both boxes blank for an effect that lasts the whole time."))
+    }
     # A simulation multiplies rates, which no hazard ratio makes too large. A
     # Markov model checks the moves after the first year in a state, and then
     # those of the first year (D165), which only the followed states change:
-    # with the hazard ratios in full, and then as they are in the cycle in
-    # which an effect ends (D167), weighted by the share of the cycle before
-    # the end, as the moves are converted one by one and their sum can peak
-    # there.
+    # with the hazard ratios in full, and then as they are in each cycle in
+    # which an effect ends or fades away (D167, 11.31), weighted by the share
+    # of the effect in the cycle, as the moves are converted one by one and
+    # their sum can peak there.
     in_first_year <- ifelse(is.na(mv$first), mv$number, mv$first)
     for (s in if (nrow(ef) && a$type != "des") a$strategies[-1L]) {
       mine <- ef$strategy == s
       hr <- rep(1, nrow(mv))
       hr[match(paste(ef$from[mine], ef$to[mine], sep = "\r"), pair)] <- ef$hr[mine]
       shares <- 1
+      fades <- s %in% names(yf)
       if (s %in% names(ye)) {
-        h <- .pex_wizard_cycles[[a$cycle]]$length
-        share <- pmin(pmax((ye[[s]] - (seq_len(.pex_wizard_n_cycles(a)) - 1) * h) / h, 0), 1)
+        share <- .pex_wizard_effect_shares(ye[[s]], if (fades) yf[[s]],
+                                           .pex_wizard_cycles[[a$cycle]]$length,
+                                           .pex_wizard_n_cycles(a))
         shares <- c(1, unique(share[share > 0 & share < 1]))
       }
       for (f in shares) {
@@ -585,7 +634,10 @@
             return(paste0("With ", s, ", the moves out of ", living[over[1L]],
                           if (first_year) " in the first year there", " add up to ",
                           .pex_wizard_num(signif(100 * total[[over[1L]]], 4)), " of 100",
-                          if (f < 1) " in the cycle in which its effect ends", ", more than ",
+                          if (f < 1) {
+                            if (fades) " in a cycle in which its effect fades away" else
+                              " in the cycle in which its effect ends"
+                          }, ", more than ",
                           "100: lower its hazard ratios or the numbers of step 4."))
           }
         }
@@ -941,7 +993,8 @@
 # rate ratios of the events (`tee`); the strategies' hazard ratios other than
 # 1 (`ef`) and keys (`skey`); and the names of the parameters of the years
 # that strategies' effects and yearly costs last (D167), named by strategy
-# (`effect_years`, `cost_years`), with a phrase that says so (`lasting`,
+# (`effect_years`, `cost_years`), and of the years over which effects then
+# fade away (`effect_fade`, 11.31), with a phrase that says so (`lasting`,
 # NULL without them).
 .pex_wizard_parts <- function(a) {
   states <- a$states
@@ -1010,6 +1063,12 @@
   ye <- ye[order(match(names(ye), strategies))]
   yc <- a$cost_years[names(a$cost_years) %in% gc$strategy]
   yc <- yc[order(match(names(yc), strategies))]
+  # The years over which some of those effects then fade away (11.31): a
+  # parameter after the strategy's years of effect.
+  yf <- a$effect_fade[intersect(names(ye), names(a$effect_fade))]
+  y_s <- rep(names(ye), 1L + (names(ye) %in% names(yf)))
+  y_fade <- duplicated(y_s)
+  y_value <- unname(ifelse(y_fade, yf[y_s], ye[y_s]))
 
   where <- function(to) {
     ifelse(to == dead, paste0("have died", if (other) " of the disease", " (", to, ")"),
@@ -1020,7 +1079,8 @@
            if (horizon) "horizon", id("p", later$from, later$to),
            id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
            id("hr", ef$strategy, ef$from, ef$to), id("rr", ee$strategy, ee$event),
-           id("ye", names(ye)), id("ts", traits), id("th", te$trait, te$from, te$to),
+           ifelse(y_fade, id("yf", y_s), id("ye", y_s)), id("ts", traits),
+           id("th", te$trait, te$from, te$to),
            id("to", names(tother)), id("tr", tee$trait, tee$event), id("c", living),
            id("sc", gc$strategy, gc$state), id("yc", names(yc)), id("c0", names(c0)),
            id("ca", names(ca)), id("ce", names(ce)), id("u", living),
@@ -1035,7 +1095,8 @@
              paste("rate", ekey[ev$event], key[ev$state], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
              paste("rr", skey[ee$strategy], ekey[ee$event], sep = "_", recycle0 = TRUE),
-             paste("years_effect", skey[names(ye)], sep = "_", recycle0 = TRUE),
+             ifelse(y_fade, paste("years_fade", skey[y_s], sep = "_", recycle0 = TRUE),
+                    paste("years_effect", skey[y_s], sep = "_", recycle0 = TRUE)),
              paste("share", tkey, sep = "_", recycle0 = TRUE),
              paste("hr", tkey[te$trait], key[te$from], key[te$to], sep = "_", recycle0 = TRUE),
              paste("hr", tkey[names(tother)], "other_death", sep = "_", recycle0 = TRUE),
@@ -1083,9 +1144,16 @@
              " to ", ef$to, " (step 5): ", vapply(ef$hr, num, ""), ".", recycle0 = TRUE),
       paste0("Rate ratio of ", ee$strategy, " versus ", first, " for ", ee$event, ", the same ",
              "in every state (step 5): ", vapply(ee$rr, num, ""), ".", recycle0 = TRUE),
-      paste0("Years from the start that the effect of ", names(ye), " lasts: its hazard ratios ",
-             "and rate ratios against ", first, " hold until then, and are 1 after (step 5): ",
-             vapply(ye, num, ""), ".", recycle0 = TRUE),
+      ifelse(y_fade,
+             paste0("Years over which the effect of ", y_s, " fades away after it lasts in ",
+                    "full: its hazard ratios and rate ratios against ", first, " move evenly to ",
+                    "1, which they reach at the end (step 5): ", vapply(y_value, num, ""), ".",
+                    recycle0 = TRUE),
+             paste0("Years from the start that the effect of ", y_s, " lasts",
+                    ifelse(y_s %in% names(yf), " in full", ""), ": its hazard ratios and rate ",
+                    "ratios against ", first, " hold until then, and ",
+                    ifelse(y_s %in% names(yf), "then fade away", "are 1 after"), " (step 5): ",
+                    vapply(y_value, num, ""), ".", recycle0 = TRUE)),
       paste0("Of 100 people at the start, how many have the characteristic ", traits,
              "? (step 5): ", vapply(a$trait_shares[traits], num, ""), " of 100.",
              recycle0 = TRUE),
@@ -1130,7 +1198,7 @@
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
-              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, unname(ye),
+              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, y_value,
               unname(a$trait_shares[traits]) / 100, te$hr, unname(tother), tee$rr, care,
               gc$cost, unname(yc), unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
@@ -1153,7 +1221,10 @@
     if (is.null(share)) paste(name[[r]], "*", name[[rr]]) else
       paste0(name[[r]], " * (1 + (", name[[rr]], " - 1) * ", share, ")")
   }
-  lasting <- c(if (length(ye)) "effects (their hazard ratios and rate ratios)",
+  lasting <- c(if (length(ye)) {
+                 paste0("effects (their hazard ratios and rate ratios",
+                        if (length(yf)) ", some fading away gradually", ")")
+               },
                if (length(yc)) "yearly costs")
   steps <- c(if (length(ye)) "5", if (length(yc)) "6")
   list(title = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
@@ -1174,6 +1245,7 @@
        event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event),
        traits = traits, tkey = tkey, te = te, tother = tother, tee = tee, ef = ef, skey = skey,
        effect_years = stats::setNames(unname(name[id("ye", names(ye))]), names(ye)),
+       effect_fade = stats::setNames(unname(name[id("yf", names(yf))]), names(yf)),
        cost_years = stats::setNames(unname(name[id("yc", names(yc))]), names(yc)),
        lasting = if (length(lasting)) {
          paste0("some strategies' ", .pex_wizard_and(lasting), " last only some years from the ",
@@ -1199,12 +1271,23 @@
   # end (D167): calculations named by strategy, 1 until the end, the part
   # before it in the cycle in which it comes, and 0 after.
   ye <- p$effect_years
+  yf <- p$effect_fade
   yc <- p$cost_years
   shares <- .pex_wizard_unique(c(paste0("effect_share_", p$skey[names(ye)], recycle0 = TRUE),
                                  paste0("cost_share_", p$skey[names(yc)], recycle0 = TRUE)),
                                .pex_max_name_chars, c(p$pars$name, if (other) c("age", "q_other")))
   effect_share <- stats::setNames(shares[seq_along(ye)], names(ye))
   cost_share <- stats::setNames(shares[length(ye) + seq_along(yc)], names(yc))
+  # An effect that fades away (11.31) adds the average of what is left of it
+  # in the rest of the cycle, falling evenly from 1 to 0 over its years of
+  # fading B, as .pex_wizard_effect_shares().
+  until <- \(A) paste0("pmin(pmax((", A, " - time) / cycle_length, 0), 1)", recycle0 = TRUE)
+  fading <- function(A, B) {
+    left <- \(t) paste0("pmin(pmax(", A, " + ", B, " - time", t, ", 0), ", B, ")^2")
+    paste0(until(A), " + ifelse(time + cycle_length > ", A, " & ", B, " > 0, (", left(""),
+           " - ", left(" - cycle_length"), ") / (2 * ", B, " * cycle_length), 0)")
+  }
+  fades <- names(ye) %in% names(yf)
 
   # A move in a cycle, from its yearly probability and the strategy's hazard
   # ratio, 0 where its number is 0; a move with a first-year number takes it
@@ -1270,9 +1353,14 @@
                   "starting age, doubling every other_death_doubling years of age, for a cycle",
                   "of cycle_length years."))
         },
-        paste0("The share of the cycle before the effect of ", names(ye), " ends, ", ye,
-               " years from the start: 1 until then, a part in the cycle in which it ends, and ",
-               "0 after (step 5).", recycle0 = TRUE),
+        ifelse(fades,
+               paste0("The share of the effect of ", names(ye), " in the cycle, on average: 1 ",
+                      "for the first ", ye, " years from the start, then falling evenly to 0 ",
+                      "over the next ", yf[names(ye)], " years, and 0 after (step 5).",
+                      recycle0 = TRUE),
+               paste0("The share of the cycle before the effect of ", names(ye), " ends, ", ye,
+                      " years from the start: 1 until then, a part in the cycle in which it ",
+                      "ends, and 0 after (step 5).", recycle0 = TRUE)),
         paste0("The share of the cycle before the yearly costs of ", names(yc), " end, ", yc,
                " years from the start: 1 until then, a part in the cycle in which they end, ",
                "and 0 after (step 6).", recycle0 = TRUE)),
@@ -1280,7 +1368,8 @@
         c(paste(name[["age"]], "+ time"),
           paste0("rescale_prob(apply_hr(", name[["other"]], ", 2^((age - ", name[["age"]],
                  ") / ", name[["doubling"]], ")), 1, cycle_length)"))
-      }, paste0("pmin(pmax((", c(ye, yc), " - time) / cycle_length, 0), 1)", recycle0 = TRUE)))
+      }, vapply(names(ye), \(s) if (s %in% names(yf)) fading(ye[[s]], yf[[s]]) else until(ye[[s]]),
+                character(1), USE.NAMES = FALSE), until(yc)))
   }
   # Utilities are yearly in the engine; costs are per cycle, so the yearly
   # costs are multiplied by the cycle length. The events that happen again and
@@ -1364,7 +1453,9 @@
       },
       if (!is.null(p$lasting)) {
         paste0("; ", p$lasting, ", as the calculations (5) give the share of each cycle before ",
-               "they end")
+               "they end", if (length(p$effect_fade)) {
+                 ", or the share of the effect left, on average, as it fades"
+               })
       },
       ". Next: give each parameter's uncertainty (5) for the probabilistic analysis."),
     settings = pex_settings(cycle_length = cycle$length, n_cycles = .pex_wizard_n_cycles(a),
@@ -1503,9 +1594,18 @@
   # cumulative hazard at which it happens; those whose yearly costs end
   # schedule the event at which they stop.
   ye <- p$effect_years
+  yf <- p$effect_fade
   yc <- p$cost_years
   piecewise <- intersect(names(ye), p$ef$strategy)
   hazard <- if (length(piecewise)) fresh("hazard_draw")
+  # The strategies whose effect fades away (11.31) set the share of it left
+  # at an event before drawing their moves with a hazard ratio (`fade_moves`,
+  # which also keep the part of the draw used while it fades) or keeping
+  # their draws of events with a rate ratio.
+  fade_moves <- intersect(piecewise, names(yf))
+  fade_events <- intersect(names(yf), p$ee$strategy)
+  share_item <- if (length(fade_moves) || length(fade_events)) fresh("effect_share")
+  fade_item <- if (length(fade_moves)) fresh("fade_draw")
   stop_costs <- if (length(yc)) fresh("treatment_end")
   # The yearly rate at which event e is drawn in state x, NA where it does
   # not happen there.
@@ -1684,6 +1784,22 @@
       level = "patient_strategy", expression = "0", output = FALSE))
     rownames(items) <- NULL
   }
+  if (!is.null(share_item)) {
+    items <- rbind(items, data.frame(
+      name = c(share_item, fade_item),
+      description = c(
+        paste("The share left of the effect of a strategy whose effect fades away (step 5),",
+              "at the time of the event: 1 while it lasts in full, falling evenly to 0 as it",
+              "fades, and 0 after; the reactions (7) set it before the strategy's moves and",
+              "events are drawn."),
+        if (!is.null(fade_item)) {
+          paste0("The part of ", hazard, " that a move of a strategy whose effect fades away ",
+                 "(step 5) uses while it fades: the move's rate, times the strategy's hazard ",
+                 "ratio moving evenly to 1, adds up to this part over the years of fading.")
+        }),
+      level = "patient_strategy", expression = "0", output = FALSE))
+    rownames(items) <- NULL
+  }
 
   events <- data.frame(
     name = c("start", unname(enter[reached]), unname(year_in), if (other) "other_death",
@@ -1717,12 +1833,34 @@
       for (i in seq_along(strategies)) row(event, strategies[i], action, target, values[i])
     }
   }
+  # The share of the effect of strategy s left at an event (11.31), set once
+  # for each event and strategy before its draws: (A + B - time) / B between
+  # 0 and 1, A and B its years in full and of fading, or whether the effect
+  # still lasts where B is 0 or below (an edit after Create). At the start,
+  # time is 0.
+  shared <- character(0)
+  set_share <- function(event, s) {
+    if (paste(event, s) %in% shared) return(invisible(NULL))
+    shared <<- c(shared, paste(event, s))
+    A <- ye[[s]]
+    B <- yf[[s]]
+    start <- !nzchar(event)
+    row(event, s, "set", share_item, paste0(
+      "ifelse(", B, " > 0, min(max((", A, " + ", B, if (!start) " - time", ") / ", B,
+      ", 0), 1), as.numeric(", if (start) paste(A, "> 0") else paste("time <", A), "))"))
+  }
   # Move k drawn at rate r (each strategy's, with its hazard ratio, and the
   # person's, D166). A strategy whose effect ends (D167) moves when the
   # cumulative hazard reaches a number drawn from an exponential distribution
   # of rate 1, at the rate times the hazard ratio for the D years of effect
   # left and at the rate alone after: at min(E / (r * hr), D) + max(0, E - r *
-  # hr * D) / r. Each strategy draws one number for each move.
+  # hr * D) / r. Each strategy draws one number for each move. Where the
+  # effect then fades away over B years (11.31), its share w falling evenly
+  # from w0 (the share left now) to 0, the cumulative hazard of the fading
+  # is at most F = r * w0 * B * (1 + (hr - 1) * w0 / 2); the part f of E
+  # used in it, between 0 and F, takes the root of r * (1 + (hr - 1) * w0) *
+  # x - r * (hr - 1) * x^2 / (2 * B) = f, in its stable form, and the rest
+  # goes at the rate alone.
   draw_move <- function(event, k, r, after) {
     m <- id(mv$from[k], mv$to[k])
     if (m %in% names(hr_person)) r <- paste(r, "*", hr_person[[m]])
@@ -1739,6 +1877,23 @@
       s <- strategies[i]
       if (!piece[i]) {
         row(event, s, "schedule", to, paste0(after, "qexp(runif(1), ", rate_of[i], ")"))
+        next
+      }
+      if (s %in% fade_moves) {
+        set_share(event, s)
+        left <- paste0("max(0, ", ye[[s]], if (nzchar(after)) " - time", ")")
+        B <- yf[[s]]
+        used <- paste0(hazard, " - ", rate_of[i], " * ", left)
+        rate_now <- paste0(r, " * (1 + (", hr[i], " - 1) * ", share_item, ")")
+        row(event, s, "set", hazard, "qexp(runif(1))")
+        row(event, s, "set", fade_item, paste0(
+          "min(max(", used, ", 0), ", r, " * ", share_item, " * max(0, ", B, ") * (1 + (", hr[i],
+          " - 1) * ", share_item, " / 2))"))
+        row(event, s, "schedule", to, paste0(
+          after, "min(", hazard, " / (", rate_of[i], "), ", left, ") + ifelse(", fade_item,
+          " > 0, 2 * ", fade_item, " / (", rate_now, " + sqrt((", rate_now, ")^2 + 2 * ", r,
+          " * (1 - ", hr[i], ") * ", fade_item, " / ", B, ")), 0) + max(0, ", used, " - ",
+          fade_item, ") / ", r_alone))
         next
       }
       left <- if (nzchar(after)) paste0("max(0, ", ye[[s]], " - time)") else ye[[s]]
@@ -1843,9 +1998,12 @@
     event <- ev_name[[e]]
     n <- ev_n[[e]]
     if (e %in% ratios) {
+      for (s in intersect(fade_events, p$ee$strategy[p$ee$event == e])) set_share(event, s)
       each(event, "set", n, vapply(strategies, function(s) {
         rr <- id("rr", s, e)
-        ratio <- if (!(rr %in% names(name))) "1" else if (s %in% names(ye)) {
+        ratio <- if (!(rr %in% names(name))) "1" else if (s %in% names(yf)) {
+          paste0("(1 + (", name[[rr]], " - 1) * ", share_item, ")")
+        } else if (s %in% names(ye)) {
           paste0("ifelse(time < ", ye[[s]], ", ", name[[rr]], ", 1)")
         } else {
           name[[rr]]
@@ -2091,9 +2249,16 @@
   ye <- a$effect_years[!(names(a$effect_years) %in% effective)]
   yc <- a$cost_years[!(names(a$cost_years) %in% a$strategy_costs$strategy[
     a$strategy_costs$cost > 0])]
+  fades <- names(ye) %in% names(a$effect_fade)
+  lasts <- vapply(names(ye), function(s) {
+    if (!(s %in% names(a$effect_fade))) return(" years")
+    paste0(" years in full and then fades away over ", .pex_wizard_num(a$effect_fade[[s]]),
+           " years")
+  }, character(1), USE.NAMES = FALSE)
   c(paste0("Step 5. The effect of ", names(ye), " lasts ", vapply(ye, .pex_wizard_num, ""),
-           " years, but ", names(ye), " has no hazard ratio or rate ratio other than 1, so the ",
-           "years change nothing: check its numbers, or leave the box blank.", recycle0 = TRUE),
+           lasts, ", but ", names(ye), " has no hazard ratio or rate ratio other than 1, so the ",
+           "years change nothing: check its numbers, or leave the ",
+           ifelse(fades, "boxes", "box"), " blank.", recycle0 = TRUE),
     paste0("Step 6. The yearly costs of ", names(yc), " last ", vapply(yc, .pex_wizard_num, ""),
            " years, but ", names(yc), " has no yearly cost, so the years change nothing: check ",
            "the table of yearly costs, or leave the box blank.", recycle0 = TRUE))
@@ -2141,6 +2306,7 @@
   # before the end: the share of each cycle before it times the cycle's
   # years in each state, with the model's correction.
   ye <- if (!is.null(tidy)) tidy$effect_years
+  yf <- if (!is.null(tidy)) tidy$effect_fade
   ee <- if (!is.null(tidy)) tidy$event_effects
   count <- function(s, e) {
     r <- rates[rates$strategy == s & rates$event == e, ]
@@ -2154,7 +2320,7 @@
     before <- trace[-(n + 1L), r$state, drop = FALSE]
     after <- trace[-1L, r$state, drop = FALSE]
     held <- switch(set$correction, start = before, end = after, (before + after) / 2)
-    share <- pmin(pmax((ye[[s]] - (seq_len(n) - 1) * h) / h, 0), 1)
+    share <- .pex_wizard_effect_shares(ye[[s]], if (s %in% names(yf)) yf[[s]], h, n)
     early <- colSums(held * share) * h
     ref <- rates[rates$strategy == first & rates$event == e, ]
     base <- ref$rate[match(r$state, ref$state)]
@@ -2347,8 +2513,12 @@
         paste0(one(-100 * expm1(-r1[once])), "% of the people in ", once, " leave it in their ",
                "first year there, and the others stay", recycle0 = TRUE)), collapse = "; "),
         if (s %in% names(a$effect_years) && any(ef$strategy == s & ef$hr != 1)) {
-          paste0(", at its rates while its effect lasts (the first ",
-                 .pex_wizard_num(a$effect_years[[s]]), " years)")
+          fade <- if (s %in% names(a$effect_fade)) a$effect_fade[[s]]
+          paste0(", at its rates while its effect lasts", if (length(fade)) " in full",
+                 " (the first ", .pex_wizard_num(a$effect_years[[s]]), " years",
+                 if (length(fade)) {
+                   paste0(", after which it fades away over ", .pex_wizard_num(fade), " years")
+                 }, ")")
         },
         if (length(a$traits)) ", for people with none of the characteristics",
         if (other) ", not counting death from other causes", ".")
@@ -2614,6 +2784,7 @@
                                             event = rep(happening, each = length(traits))),
                                  "wz_tr", "rr"),
     effect_years = named("wz_ye", others),
+    effect_fade = named("wz_yf", others),
     state_costs = named("wz_c", living),
     strategy_costs = strategy_costs,
     cost_years = named("wz_yc", strategies),
@@ -2772,13 +2943,20 @@
       },
       .pex_wizard_table(
         paste0("For how many years from the start each strategy's hazard ratios and rate ",
-               "ratios hold: after that, its people have the risks of the people of ", first,
-               ", as when a treatment stops or its effect wanes. A blank box is the whole time."),
-        others, "Years its effect lasts",
+               "ratios hold in full, and over how many years after that they fade away, moving ",
+               "evenly to 1: after that, its people have the risks of the people of ", first,
+               ", as when a treatment stops or its effect wanes. A blank box of years in full ",
+               "is the whole time; a blank box of years of fading is none: the effect stops at ",
+               "once."),
+        others, c("Years its effect lasts in full", "Years it then takes to fade away"),
         function(i, j) {
-          id <- .pex_wizard_id("wz_ye", others[i])
-          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
-            "Years from the start that the effect of ", others[i], " lasts"))
+          id <- .pex_wizard_id(c("wz_ye", "wz_yf")[j], others[i])
+          .pex_wizard_number(id, .pex_wizard_value(get(id)), if (j == 1L) {
+            paste0("Years from the start that the effect of ", others[i], " lasts")
+          } else {
+            paste0("Years over which the effect of ", others[i], " fades away after it lasts ",
+                   "in full")
+          })
         }))
   }
   if (!length(traits)) return(strategies)

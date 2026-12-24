@@ -26861,6 +26861,14 @@ each, with years in full of 0 and below, fading years of 0, below 0 and
 differences 1.3e-14 for the Markov share and 1.4e-11 (relative) for the
 simulation's times; a rate of 0 gives a time of Inf, as without fading.
 
+Status (24 December 2026): built, with tests 1 to 7 written in
+`test-pex_app_wizard_f.R` (not run, per the user's request for very
+minimal tests while building). One quick check ran: the Markov trace with
+years 1.5 and 2 equals the hand-computed cohort, and a simulation of 300
+people with a hazard ratio of 2 fading (years 2 and 3) passes
+`pex_validate()` and keeps each person's time on the exact inversion
+(largest difference 3.6e-15). The tests run at the next testing pass.
+
 ## 11.32 PExEasy presented as a tool of its own (D174)
 
 Asked by the user on 24 December 2026 ("this website just feels like a

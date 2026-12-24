@@ -1432,6 +1432,49 @@ test_that("the checks of the years that effects and yearly costs last say what t
                                            effect_years = c(Statin = 2.5)), 5))
 })
 
+test_that("the checks of effects that fade away say what to change", {
+  check <- function(step, ...) .pex_wizard_check(wizard_answers(...), step)
+  expect_null(check(5, effect_years = c(Statin = 0), effect_fade = c(Statin = 3)))
+  expect_match(check(5, effect_fade = c("No statin" = 2)),
+               paste("^Step 5\\. A strategy's effect is its hazard ratios and rate ratios",
+                     "against No statin, so No statin has no effect to fade away\\.$"))
+  expect_match(check(5, effect_fade = c(Other = 2)), "^Step 5\\. There is no strategy 'Other'\\.$")
+  for (n in list(0, -1, NaN, Inf)) {
+    expect_match(check(5, effect_years = c(Statin = 1), effect_fade = c(Statin = n)),
+                 paste("^Step 5\\. The years over which the effect of Statin fades away must be",
+                       "a number above 0: leave the box blank for an effect that stops at",
+                       "once\\.$"), label = format(n))
+  }
+  for (n in list(-1, NaN, Inf)) {
+    expect_match(check(5, effect_years = c(Statin = n), effect_fade = c(Statin = 2)),
+                 paste("^Step 5\\. The years that the effect of Statin lasts in full must be a",
+                       "number of 0 or more \\(0 for an effect that fades from the start\\)\\.$"),
+                 label = format(n))
+  }
+  expect_match(check(5, effect_years = c(Statin = 1), effect_fade = c(Statin = 2, Statin = 3)),
+               paste("^Step 5\\. The years over which the effect of Statin fades away are given",
+                     "more than once\\.$"))
+  expect_match(check(5, effect_fade = c(Statin = 2)),
+               paste("^Step 5\\. The effect of Statin fades away after the years that it lasts in",
+                     "full: give those years too \\(0 for an effect that fades from the start\\),",
+                     "or leave both boxes blank for an effect that lasts the whole time\\.$"))
+  moves <- data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                      number = c(50, 50, 20))
+  mixed <- data.frame(strategy = "Statin", from = "Healthy", to = c("Sick", "Dead"),
+                      hr = c(0.5, 1.7))
+  fades <- \(years, fade) check(5, moves = moves, effects = mixed, effect_years = years,
+                                effect_fade = fade)
+  expect_null(fades(NULL, NULL))
+  expect_null(fades(c(Statin = 1), NULL))
+  expect_match(fades(c(Statin = 1), c(Statin = 2)),
+               paste("^Step 5\\. With Statin, the moves out of Healthy add up to 100\\.4 of 100",
+                     "in a cycle in which its effect fades away, more than 100: lower its hazard",
+                     "ratios or the numbers of step 4\\.$"))
+  expect_null(.pex_wizard_check(wizard_sim(moves = moves, effects = mixed,
+                                           effect_years = c(Statin = 1),
+                                           effect_fade = c(Statin = 2)), 5))
+})
+
 test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
   prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
   has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
@@ -1642,6 +1685,241 @@ test_that("the reviews ask about years that change nothing and count events whil
                fixed = TRUE)
   expect_false(grepl("while its effect lasts", facts[1], fixed = TRUE))
 })
+
+test_that("the reviews take effects that fade away", {
+  prompt <- paste("Step 5. The effect of Statin lasts 5 years in full and then fades away over 2",
+                  "years, but Statin has no hazard ratio or rate ratio other than 1, so the years",
+                  "change nothing: check its numbers, or leave the boxes blank.")
+  quiet <- with_events(horizon = 60, effects = NULL, event_effects = NULL,
+                       effect_years = c(Statin = 5), effect_fade = c(Statin = 2))
+  a <- do.call(wizard_answers, quiet)
+  m <- .pex_wizard_model(a)
+  expect_true(prompt %in% .pex_wizard_review(m, pex_run(m), NA, a)$prompts)
+  expect_true(prompt %in% .pex_wizard_review_sim(do.call(wizard_sim, quiet))$prompts)
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  rr <- data.frame(strategy = "Statin", event = "Fall", rr = 1.5)
+  run <- function(...) {
+    a <- do.call(wizard_answers, with_events(horizon = 60, effects = NULL, event_effects = rr,
+                                             ...))
+    m <- .pex_wizard_model(a)
+    r <- pex_run(m)
+    list(results = r, facts = .pex_wizard_review(m, r, NA, a)$facts)
+  }
+  fading <- run(effect_years = c(Statin = 4.5), effect_fade = c(Statin = 3))
+  tr <- fading$results$trace[["Statin"]]
+  share <- c(1, 1, 1, 1, 23 / 24, 2 / 3, 1 / 3, 1 / 24, rep(0, 52))
+  early <- colSums((tr[1:60, ] + tr[2:61, ]) / 2 * share)[c("Healthy", "Sick")]
+  by <- fading$results$by_state[fading$results$by_state$strategy == "Statin", ]
+  ly <- by$ly_undisc[match(c("Healthy", "Sick"), by$state)]
+  falls <- sum(c(0.5, 1) * (1.5 * early + ly - early))
+  expect_match(fading$facts[2], paste0("; events per person: Fall ", one(falls),
+                                       ", Stay in hospital"), fixed = TRUE)
+  expect_equal(run(effect_years = c(Statin = 60), effect_fade = c(Statin = 3))$facts,
+               run()$facts)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  facts <- .pex_wizard_try(wizard_sim(effect_years = c(Statin = 2),
+                                      effect_fade = c(Statin = 3)))$facts
+  expect_match(facts[2], paste("years in Sick, at its rates while its effect lasts in full (the",
+                               "first 2 years, after which it fades away over 3 years)."),
+               fixed = TRUE)
+})
+
+test_that(".pex_wizard_model adds effects that fade away to a Markov model", {
+  m <- .pex_wizard_model(do.call(wizard_answers, with_events(
+    strategies = c("No statin", "Statin", "Diet"),
+    effects = data.frame(strategy = c("Statin", "Diet"), from = "Healthy", to = "Sick",
+                         hr = c(0.5, 0.8)),
+    effect_years = c(Statin = 2, Diet = 3), effect_fade = c(Diet = 4, Statin = 1))))
+  p <- m$parameters
+  mine <- match("years_effect_statin", p$name) + 0:3
+  expect_equal(p$name[mine], c("years_effect_statin", "years_fade_statin", "years_effect_diet",
+                               "years_fade_diet"))
+  expect_equal(p$value[mine], c(2, 1, 3, 4))
+  expect_equal(p$description[mine[1:2]], c(
+    paste("Years from the start that the effect of Statin lasts in full: its hazard ratios and",
+          "rate ratios against No statin hold until then, and then fade away (step 5): 2."),
+    paste("Years over which the effect of Statin fades away after it lasts in full: its hazard",
+          "ratios and rate ratios against No statin move evenly to 1, which they reach at the",
+          "end (step 5): 1.")))
+  cl <- m$calculations
+  expect_equal(cl$name, c("effect_share_statin", "effect_share_diet"))
+  expect_equal(cl$expression[1], paste0(
+    "pmin(pmax((years_effect_statin - time) / cycle_length, 0), 1) + ifelse(time + ",
+    "cycle_length > years_effect_statin & years_fade_statin > 0, (pmin(pmax(years_effect_statin",
+    " + years_fade_statin - time, 0), years_fade_statin)^2 - pmin(pmax(years_effect_statin + ",
+    "years_fade_statin - time - cycle_length, 0), years_fade_statin)^2) / (2 * ",
+    "years_fade_statin * cycle_length), 0)"))
+  expect_equal(cl$description[1], paste(
+    "The share of the effect of Statin in the cycle, on average: 1 for the first",
+    "years_effect_statin years from the start, then falling evenly to 0 over the next",
+    "years_fade_statin years, and 0 after (step 5)."))
+  expect_match(m$description, paste(
+    "; some strategies' effects (their hazard ratios and rate ratios, some fading away",
+    "gradually) last only some years from the start (step 5), as the calculations (5) give the",
+    "share of each cycle before they end, or the share of the effect left, on average, as it",
+    "fades."), fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity == "error"))
+  nothing <- .pex_wizard_model(wizard_answers(effects = NULL, effect_years = c(Statin = 2),
+                                              effect_fade = c(Statin = 3)))
+  expect_equal(nothing, .pex_wizard_model(wizard_answers(effects = NULL)))
+})
+
+test_that("a Markov model's effects fade away evenly, exactly within each cycle", {
+  a <- wizard_answers(strategies = c("A", "B"), states = c("Alive", "Dead"), start = "Alive",
+                      moves = data.frame(from = "Alive", to = "Dead", number = 10),
+                      effects = data.frame(strategy = "B", from = "Alive", to = "Dead", hr = 0.5),
+                      state_costs = c(Alive = 0), strategy_costs = NULL,
+                      utilities = c(Alive = 1), horizon = 6, effect_years = c(B = 1.5),
+                      effect_fade = c(B = 2))
+  alive <- function(...) {
+    b <- a
+    b[names(list(...))] <- list(...)
+    unname(pex_run(.pex_wizard_model(b))$trace[["B"]][, "Alive"])
+  }
+  expect_equal(alive(), cumprod(c(1, 0.9^(1 - 0.5 * c(1, 15 / 16, 1 / 2, 1 / 16, 0, 0)))))
+  expect_equal(alive(effect_years = c(B = 0)),
+               cumprod(c(1, 0.9^(1 - 0.5 * c(3 / 4, 1 / 4, 0, 0, 0, 0)))))
+  t <- (0:72) / 12
+  held <- pmin(t, 3.5) - pmin(pmax(t - 1.5, 0), 2)^2 / 4
+  expect_equal(alive(cycle = "month"), 0.9^(t - 0.5 * held))
+  expect_equal(alive(effect_years = c(B = 6), effect_fade = c(B = 3)),
+               alive(effect_years = NULL, effect_fade = NULL))
+})
+
+
+test_that(".pex_wizard_model adds effects that fade away to a simulation", {
+  m <- .pex_wizard_model(do.call(wizard_sim, with_events(
+    effects = data.frame(strategy = "Statin", from = "Healthy", to = c("Sick", "Dead"),
+                         hr = c(0.5, 0.9)),
+    effect_years = c(Statin = 2), effect_fade = c(Statin = 3),
+    first_year = data.frame(from = "Healthy", to = "Sick", number = 20))))
+  p <- m$parameters
+  expect_equal(match("years_fade_statin", p$name), match("years_effect_statin", p$name) + 1L)
+  it <- m$items
+  last <- nrow(it) - 1:0
+  expect_equal(it$name[c(nrow(it) - 2L, last)], c("hazard_draw", "effect_share", "fade_draw"))
+  expect_equal(c(it$level[last], it$expression[last]), c(rep("patient_strategy", 2), "0", "0"))
+  expect_false(any(it$output[last]))
+  rx <- m$reactions
+  got <- paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | ")
+  r <- "r_first_healthy_sick"
+  hr <- "hr_statin_healthy_sick"
+  share <- "(1 + (hr_statin_healthy_sick - 1) * effect_share)"
+  sick <- rx$target %in% c("effect_share", "hazard_draw", "fade_draw", "to_sick")
+  expect_equal(got[rx$event == "" & sick][1:5], c(
+    " | No statin | schedule | to_sick | qexp(runif(1), r_first_healthy_sick)",
+    paste(" | Statin | set | effect_share | ifelse(years_fade_statin > 0, min(max((",
+          "years_effect_statin + years_fade_statin) / years_fade_statin, 0), 1), as.numeric(",
+          "years_effect_statin > 0))", sep = ""),
+    " | Statin | set | hazard_draw | qexp(runif(1))",
+    paste0(" | Statin | set | fade_draw | min(max(hazard_draw - ", r, " * ", hr, " * max(0, ",
+           "years_effect_statin), 0), ", r, " * effect_share * max(0, years_fade_statin) * (1 + ",
+           "(", hr, " - 1) * effect_share / 2))"),
+    paste0(" | Statin | schedule | to_sick | min(hazard_draw / (", r, " * ", hr, "), max(0, ",
+           "years_effect_statin)) + ifelse(fade_draw > 0, 2 * fade_draw / (", r, " * ", share,
+           " + sqrt((", r, " * ", share, ")^2 + 2 * ", r, " * (1 - ", hr, ") * fade_draw / ",
+           "years_fade_statin)), 0) + max(0, hazard_draw - ", r, " * ", hr, " * max(0, ",
+           "years_effect_statin) - fade_draw) / ", r)))
+  in_rows <- \(event, target) sum(rx$event == event & rx$target == target)
+  expect_equal(c(in_rows("", "effect_share"), in_rows("", "hazard_draw")), c(1L, 2L))
+  later <- paste("ifelse(years_fade_statin > 0, min(max((years_effect_statin + years_fade_statin",
+                 "- time) / years_fade_statin, 0), 1), as.numeric(time < years_effect_statin))")
+  r <- "r_healthy_sick"
+  left <- "max(0, years_effect_statin - time)"
+  expect_equal(got[rx$event == "year_in_healthy" & sick][2:5], c(
+    paste("year_in_healthy | Statin | set | effect_share |", later),
+    "year_in_healthy | Statin | set | hazard_draw | qexp(runif(1))",
+    paste0("year_in_healthy | Statin | set | fade_draw | min(max(hazard_draw - ", r, " * ", hr,
+           " * ", left, ", 0), ", r, " * effect_share * max(0, years_fade_statin) * (1 + (", hr,
+           " - 1) * effect_share / 2))"),
+    paste0("year_in_healthy | Statin | schedule | to_sick | time + min(hazard_draw / (", r, " * ",
+           hr, "), ", left, ") + ifelse(fade_draw > 0, 2 * fade_draw / (", r, " * ", share,
+           " + sqrt((", r, " * ", share, ")^2 + 2 * ", r, " * (1 - ", hr, ") * fade_draw / ",
+           "years_fade_statin)), 0) + max(0, hazard_draw - ", r, " * ", hr, " * ", left,
+           " - fade_draw) / ", r)))
+  falls <- match(c(paste("fall | Statin | set | effect_share |", later),
+                   paste("fall | Statin | set | n_fall | as.numeric(runif(1) < (1 +",
+                         "(rr_statin_fall - 1) * effect_share) / rr_max_fall)")), got)
+  expect_false(anyNA(falls))
+  expect_lt(falls[1], falls[2])
+  expect_match(m$description, paste(". Some strategies' effects (their hazard ratios and rate",
+                                    "ratios, some fading away gradually) last only some years",
+                                    "from the start (step 5)"), fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  m$settings$patients <- 50
+  expect_equal(nrow(pex_run(m)$summary), 2L)
+  events_only <- .pex_wizard_model(do.call(wizard_sim, with_events(
+    effects = NULL, effect_years = c(Statin = 2), effect_fade = c(Statin = 3))))$items$name
+  expect_equal(utils::tail(events_only, 1L), "effect_share")
+  expect_false(any(c("hazard_draw", "fade_draw") %in% events_only))
+  nothing <- .pex_wizard_model(wizard_sim(effects = NULL, effect_years = c(Statin = 2),
+                                          effect_fade = c(Statin = 3)))
+  expect_equal(nothing, .pex_wizard_model(wizard_sim(effects = NULL)))
+})
+
+test_that("a simulation's effects fade away evenly, in common random numbers", {
+  a <- wizard_sim(strategies = c("A", "B", "C"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10),
+                  effects = data.frame(strategy = c("B", "C"), from = "Alive", to = "Dead",
+                                       hr = c(2, 0)),
+                  effect_years = c(B = 2, C = 1), effect_fade = c(B = 3, C = 2),
+                  state_costs = c(Alive = 0), strategy_costs = NULL, utilities = c(Alive = 1),
+                  horizon = 20, discount = 0, patients = 500)
+  pt <- pex_run(.pex_wizard_model(a))$patients
+  ly <- \(s) pt$ly_undisc[pt$strategy == s]
+  held <- \(t, A, B) pmin(t, A + B) - pmin(pmax(t - A, 0), B)^2 / (2 * B)
+  b <- ly("A") < 20
+  expect_gt(sum(ly("B")[b] < 2), 30L)
+  expect_gt(sum(ly("B")[b] > 2 & ly("B")[b] < 5), 30L)
+  expect_gt(sum(ly("B")[b] > 5), 30L)
+  expect_equal(ly("B")[b] + held(ly("B")[b], 2, 3), ly("A")[b])
+  c_dies <- ly("C") < 20
+  expect_true(all(ly("C") > 1))
+  expect_gt(sum(ly("C")[c_dies] < 3), 20L)
+  expect_gt(sum(ly("C")[c_dies] > 3), 30L)
+  expect_equal(ly("C")[c_dies] - held(ly("C")[c_dies], 1, 2), ly("A")[c_dies])
+})
+
+test_that("a simulation's moves drawn while an effect fades take the rest of the fading", {
+  a <- wizard_sim(strategies = c("A", "B"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10),
+                  first_year = data.frame(from = "Alive", to = "Dead", number = 30),
+                  effects = data.frame(strategy = "B", from = "Alive", to = "Dead", hr = 3),
+                  effect_years = c(B = 0.5), effect_fade = c(B = 2),
+                  state_costs = c(Alive = 0), strategy_costs = NULL, utilities = c(Alive = 1),
+                  horizon = 20, discount = 0, patients = 500)
+  pt <- pex_run(.pex_wizard_model(a))$patients
+  ly <- \(s) pt$ly_undisc[pt$strategy == s]
+  held <- \(t) pmin(t, 2.5) - pmin(pmax(t - 0.5, 0), 2)^2 / 4
+  later <- ly("A") > 1 & ly("B") > 1 & ly("A") < 20
+  expect_gt(sum(later & ly("B") < 2.5), 30L)
+  expect_gt(sum(later & ly("B") > 2.5), 30L)
+  expect_equal((ly("B") - 1 + 2 * (held(ly("B")) - held(1)))[later], (ly("A") - 1)[later])
+})
+
+test_that("a simulation's rate ratios fade away evenly", {
+  a <- wizard_sim(strategies = c("A", "B"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10), effects = NULL,
+                  state_costs = c(Alive = 0), strategy_costs = NULL, utilities = c(Alive = 1),
+                  horizon = 10, discount = 0, events = "Fall",
+                  event_rates = data.frame(event = "Fall", state = "Alive", rate = 2),
+                  event_effects = data.frame(strategy = "B", event = "Fall", rr = 0.5),
+                  event_costs = c(Fall = 100), effect_years = c(B = 3), effect_fade = c(B = 4),
+                  patients = 500)
+  r <- pex_run(.pex_wizard_model(a))
+  rate <- -log(0.9)
+  rr <- \(t) 1 - 0.5 * pmin(pmax((7 - t) / 4, 0), 1)
+  part <- \(from, to) stats::integrate(\(t) rr(t) * exp(-rate * t), from, to)$value
+  expected <- 2 * (part(0, 3) + part(3, 7) + part(7, 10))
+  n <- r$outcomes$value_undisc[r$outcomes$strategy == "B" & r$outcomes$variable == "n_fall"]
+  mc <- r$mc_se[r$mc_se$measure == "cost", ]
+  expect_lt(abs(n - expected), 4 * mc$se[mc$strategy == "B"] / 100)
+  expect_equal(r$summary$ly_undisc[1], r$summary$ly_undisc[2])
+  ev <- r$events[r$events$event == "fall", ]
+  expect_equal(ev$count[1], ev$count[2])
+})
+
 
 test_that("step 8 simulates fewer people when events are frequent", {
   people <- function(...) .pex_wizard_review_patients(.pex_wizard_tidy(wizard_sim(...)))
@@ -1938,6 +2216,17 @@ test_that(".pex_wizard_answers reads the years that effects and yearly costs las
   expect_equal(c(length(t$effect_years), length(t$cost_years)), c(0L, 0L))
 })
 
+test_that(".pex_wizard_answers reads the years over which effects fade away", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB\nC", wz_states = "Well\nDead", wz_start = "Well",
+                 wz_other = FALSE, wz_horizon_kind = "lifetime", wz_discount = 3, wz_wtp = 1)
+  inputs[[id("wz_mv", "Well", "Dead")]] <- 2
+  inputs[[id("wz_yf", "A")]] <- 4
+  inputs[[id("wz_yf", "B")]] <- 3
+  inputs[[id("wz_yf", "C")]] <- NA
+  expect_equal(.pex_wizard_answers(\(x) inputs[[x]])$effect_fade, c(B = 3))
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -2072,6 +2361,10 @@ test_that("steps 5 and 6 ask for how many years effects and yearly costs last", 
                fixed = TRUE)
   expect_match(effects, 'aria-label="Years from the start that the effect of Diet lasts"',
                fixed = TRUE)
+  has(effects, id("wz_yf", "Diet"))
+  expect_match(effects, "Years it then takes to fade away", fixed = TRUE)
+  expect_match(effects, paste0('aria-label="Years over which the effect of Diet fades away after ',
+                               'it lasts in full"'), fixed = TRUE)
   costs <- as.character(.pex_wizard_costs_ui(a, \(x) NULL))
   for (s in c("No statin", "Statin", "Diet")) has(costs, id("wz_yc", s))
   expect_match(costs, "Years its yearly costs last", fixed = TRUE)

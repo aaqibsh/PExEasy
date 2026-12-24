@@ -7083,7 +7083,8 @@ later), **Open** (needs your input before going further).
   or base R in their place, would change WARDEN's code further.
 
 ### D173. An effect that fades away gradually, built step by step — Adopted **[discuss]**
-- **Status:** designed; its tests and code are under way (progress.md 11.31).
+- **Status:** built (progress.md 11.31); its tests are written and wait for
+  the testing pass (user, 24 December 2026: very minimal tests while building).
 - **What:** *Build a model step by step* (D124, D162 to D167) asks, in
   step 5, next to the years that each strategy's effect lasts (now "in
   full"), over how many years after that it fades away: its hazard
