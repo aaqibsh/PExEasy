@@ -5912,7 +5912,7 @@ later), **Open** (needs your input before going further).
   standardized curves in `pex_survival_fit()`: the mean of the curves of
   the people of a data set, as `standsurv()` gives, for a varied
   population, where PEx Easy now gives the curve at given values of the
-  covariates.
+  covariates. (1) was built by D186 and (2) by D219.
 - **Answered (D143):** flexsurv's guide is reported (A3); two moves in a
   cycle and standardized curves are postponed (B3).
 
@@ -8488,3 +8488,34 @@ later), **Open** (needs your input before going further).
 - **[discuss]:** (1) the vertical axis runs to 4 times the data's largest
   cumulative hazard, so extrapolations leave the top of the plot; (2) the
   curves start at the first event, below which the log scale has no data.
+
+### D219. Standardized survival curves — Adopted **[discuss]**
+
+- **What:** D141's second point. `pex_survival_fit(standardize = people)`
+  makes each curve the mean of the people's curves, a standardized
+  (marginal) curve: each row of `newdata` sets the covariates it names,
+  such as the arm, for everyone, who keep their other covariates. The
+  survival formula adds up one ordinary curve per different combination
+  of covariates, weighted by its number of people, over their total; the
+  probability is 1 - S(t + h) / S(t) of that mean, its denominator kept
+  above 1e-300; a cure model's cure fraction is the weighted mean, its
+  estimate without an interval. A curve whose people share one
+  combination keeps that combination's formulas. `curve$standardized`
+  holds the number of people, and `print()` says so. The curves agree
+  with flexsurv's `standsurv()`.
+- **Why:** survival is not linear in the covariates, so the curve at
+  mean covariate values is not the mean curve of a varied population; a
+  sum of ordinary curves is a formula the engine already runs, and the
+  PSA draws the fit's parameters as before.
+- **[discuss]:** (1) formulas keep their limit of 5000 characters, room
+  for some 25 combinations in a cycle's probability (more in survival
+  alone), so continuous covariates must be rounded or grouped first; a
+  higher limit, or a formula function that gives a cycle's probability
+  from a survival formula, would allow more (the formula check walks each
+  `+` of a long sum one level deeper, so a much higher limit needs a
+  flatter sum); (2) each person counts once, without weights; (3) no
+  interval for a standardized cure fraction; (4) R only: page 6a fits a
+  group column, without covariates to standardize over; (5)
+  `pex_km_tail()` joins a group's Kaplan-Meier curve to the curve with
+  that group set for everyone, and its formulas repeat the curve, so they
+  reach the limit sooner.

@@ -121,6 +121,54 @@ test_that("pex_survival_fit takes covariate values from newdata and keeps its ot
   for (i in 1:2) expect_lt(rel_diff(fit_curve(x, i, fs_times), s[, i]), 1e-12)
 })
 
+test_that("pex_survival_fit gives standardized curves, the mean of the people's curves", {
+  d <- flexsurv::bc
+  d$age <- 45 + 5 * ((seq_len(nrow(d)) * 37) %% 6)
+  fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group + age, data = d,
+                               dist = "weibull")
+  nd <- data.frame(strategy = c("A", "B"), group = c("Good", "Poor"))
+  x <- pex_survival_fit(fit, "rfs", newdata = nd, standardize = d)
+  expect_equal(x$formulas$strategy, c("A", "B"))
+  expect_equal(x$curve$standardized, nrow(d))
+  for (i in 1:2) {
+    people <- d
+    people$group <- nd$group[i]
+    each <- fs_survival(fit, fs_times, people[c("group", "age")])
+    expect_lt(rel_diff(fit_curve(x, i, fs_times), rowMeans(each)), 1e-12)
+  }
+  t <- c(1, 4)
+  expect_equal(fit_curve(x, 2, t, "probability", 0.5),
+               1 - fit_curve(x, 2, t + 0.5) / fit_curve(x, 2, t))
+  expect_output(print(x), "mean of the curves of 686 people")
+
+  by_group <- fs_bc_fit("weibull")
+  all <- pex_survival_fit(by_group, "rfs", standardize = flexsurv::bc)
+  expect_equal(nrow(all$formulas), 1L)
+  n <- as.vector(table(flexsurv::bc$group))
+  groups <- pex_survival_fit(by_group, "rfs")
+  mix <- sapply(1:3, \(i) fit_curve(groups, i, fs_times)) %*% n / sum(n)
+  expect_equal(fit_curve(all, 1, fs_times), drop(mix))
+  same <- pex_survival_fit(by_group, "rfs", newdata = nd, standardize = flexsurv::bc)
+  expect_equal(same$formulas, pex_survival_fit(by_group, "rfs", newdata = nd)$formulas)
+
+  no_covariates <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ 1, data = d,
+                                         dist = "weibull")
+  expect_error(pex_survival_fit(no_covariates, "rfs", standardize = d), "no covariates")
+  expect_error(pex_survival_fit(fit, "rfs", newdata = nd, standardize = d["group"]),
+               "no column for the covariate 'age'")
+  bad <- d
+  bad$age[3] <- NA
+  expect_error(pex_survival_fit(fit, "rfs", newdata = nd, standardize = bad),
+               "row 3 of 'standardize'")
+  wide <- d
+  wide$age <- seq_len(nrow(d))
+  expect_error(pex_survival_fit(fit, "rfs", newdata = nd, standardize = wide),
+               "686 different combinations")
+  wide$age <- 20 + seq_len(nrow(d)) %% 60
+  expect_error(pex_survival_fit(fit, "rfs", newdata = nd, standardize = wide),
+               "60 different combinations of the covariates for row 1")
+})
+
 test_that("pex_survival_fit gives the parameters on flexsurv's scale with the fit's covariance", {
   fit <- fs_bc_fit("gompertz")
   x <- pex_survival_fit(fit, "rfs")
@@ -510,6 +558,17 @@ test_that("pex_survival_fit gives a cure model's cure fractions with their 95% i
   expect_true(all(cf$lower < cf$estimate & cf$estimate < cf$upper))
   expect_output(print(x), paste0(" (95% interval ", signif(cf$lower[1], 4), " to ",
                                  signif(cf$upper[1], 4), ")"), fixed = TRUE)
+})
+
+test_that("pex_survival_fit standardizes a cure model's curve and cure fraction", {
+  fit <- cure_fit(survival::Surv(recyrs, censrec) ~ group)
+  n <- as.vector(table(flexsurv::bc$group))
+  cure <- pex_survival_fit(fit, "rfs", standardize = flexsurv::bc)
+  plain <- pex_survival_fit(fit, "rfs")
+  expect_equal(cure$cure_fraction$estimate, sum(n * plain$cure_fraction$estimate) / sum(n))
+  expect_true(is.na(cure$cure_fraction$lower))
+  expect_equal(fit_curve(cure, 1, 1e3), cure$cure_fraction$estimate, tolerance = 1e-6)
+  expect_output(print(cure), "cure fraction")
 })
 
 test_that("pex_survival_fit warns of a cure model whose cure fraction is below 0.0001", {

@@ -27660,6 +27660,12 @@ once.
 One new test and an expectation added at the end of the app's plot test,
 run once.
 
+## 11.89 Standardized survival curves (D219)
+
+`pex_survival_fit()`'s `standardize`. Two new tests (a cure model's in its
+own test after the cure tests, where `cure_fit()` is defined), run once;
+the curves checked once against flexsurv's `standsurv()`.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

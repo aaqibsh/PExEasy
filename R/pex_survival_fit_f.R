@@ -197,6 +197,19 @@
 #'   be named `survival`, `probability` or `cure_fraction`, the columns of
 #'   `formulas` that hold formulas, nor, in a cure model, `estimate`, `lower`
 #'   or `upper`, the columns of the element `cure_fraction`.
+#' @param standardize A data frame of people, with a column for each covariate
+#'   of the fit, such as the trial's patients: each curve is then the mean of
+#'   their curves (a standardized or marginal curve, as flexsurv's
+#'   `standsurv()` gives), for a varied population rather than one set of
+#'   covariate values. Each row of `newdata` sets the covariates it names for
+#'   everyone, such as the treatment arm, who keep their other covariates;
+#'   without `newdata`, the one curve is that of the people as they are. The
+#'   formulas add up one curve for each different combination of covariates,
+#'   weighted by its number of people, and a formula holds at most 5000
+#'   characters: round or group continuous covariates, such as age in bands
+#'   of 10 years. The probability of a cycle is 1 - S(t + h) / S(t) of the
+#'   mean curve, and a cure model's cure fraction is the people's mean,
+#'   without an interval.
 #'
 #' @return A `pex_survival_fit` object, a list with
 #'   * `parameters` and `correlations`: rows in the format of [pex_model()];
@@ -206,8 +219,9 @@
 #'     cure model, `cure_fraction`;
 #'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`; for
 #'     a cure model also `cure` (`"mixture"` or `"non_mixture"`) and `link`;
-#'     for a spline, `knots`, its knots on log time; and `relative = TRUE`
-#'     for a fit with background hazards;
+#'     for a spline, `knots`, its knots on log time; `relative = TRUE`
+#'     for a fit with background hazards; and, for standardized curves,
+#'     `standardized`, the number of people;
 #'   * `statistics`: the number of people `n`, the `events`, the
 #'     `log_likelihood`, `aic`, `bic` (with the number of people, as
 #'     flexsurv's `BIC()`) and `bic_events` (with the number of events, as
@@ -246,7 +260,12 @@
 #'                                            group = c("Poor", "Medium")))
 #' x$formulas
 #' x$parameters[, c("name", "value", "dist", "se")]
-pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata = NULL) {
+#'
+#' # The curve of all 686 women: the mean of their curves, each with her
+#' # prognostic group
+#' pex_survival_fit(fit, "rfs", standardize = flexsurv::bc)$formulas
+pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata = NULL,
+                             standardize = NULL) {
   fn <- "pex_survival_fit"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!inherits(fit, "flexsurvreg")) {
@@ -373,12 +392,17 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
                        aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N),
                        bic_events = -2 * fit$loglik + fit$npars * log(fit$events))
   }
-  patterns <- .pex_fit_patterns(fit, newdata, coefs, !is.null(cure), fn)
+  # A standardized curve (D219) has a curve for each combination of the
+  # covariates of its people, which are then averaged.
+  std <- if (!is.null(standardize)) .pex_standard_patterns(fit, newdata, standardize, fn)
+  patterns <- .pex_fit_patterns(fit, if (is.null(std)) newdata else std$people, coefs,
+                                !is.null(cure), fn)
   out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
                              estimates = est, opt = opt, cov = v, coefs = coefs,
                              patterns = patterns, knots = knots,
                              statistics = statistics, cure = cure),
                         name, unit, clock, fn)
+  if (!is.null(std)) out <- .pex_standard_curve(out, std, clock, fn)
   # A spline that falls between two knots gives a survival that rises there
   # (D112): each covariate pattern's gammas, with its covariates' effects.
   if (!is.null(knots)) {
@@ -392,7 +416,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
       if (is.null(rise)) next
       times <- vapply(exp(rise), \(x) format(signif(x, 3)), "")
       warning(fn, "(): the curve's survival rises between ", times[1L], " and ", times[2L], " ",
-              unit, if (nrow(gammas) > 1L) paste0(" in row ", i, " of the formulas"),
+              unit, if (!is.null(std)) " for some of the people of 'standardize'" else
+                if (nrow(gammas) > 1L) paste0(" in row ", i, " of the formulas"),
               ", where its spline falls, so it is not a survival curve.", call. = FALSE)
       break
     }
@@ -866,6 +891,125 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
 # fit's statistics (or NULL) and, for a cure model whose first parameter is
 # the cure fraction theta, `cure`: whether it is a mixture model and its link
 # (D110).
+# No curve in a standardized curve's sum is written in fewer than 25
+# characters, so more combinations of covariates than this cannot fit in a
+# formula.
+.pex_max_standard_patterns <- .pex_max_formula_chars %/% 25L
+
+# Refuses a standardized curve whose `k` combinations of covariates (for row
+# `row` of `rows` of newdata) make formulas too long for a model.
+.pex_standard_refuse <- function(fn, k, row, rows) {
+  stop(fn, "(): 'standardize' gives ", k, " different combinations of the covariates",
+       if (rows > 1L) paste0(" for row ", row, " of 'newdata'"), ": a standardized curve ",
+       "adds up a curve for each, and its formulas would be longer than the ",
+       .pex_max_formula_chars, " characters a formula may have. Round or group continuous ",
+       "covariates, such as age in bands of 10 years.", call. = FALSE)
+}
+
+# The people of `standardize` for each curve of a standardized fit (D219):
+# each row of `newdata` (one curve without it) sets the covariates it names
+# for everyone, who keep their other covariates. Returns `people`, the
+# different combinations of the covariates of each curve stacked, their
+# `count` of people, the `group` (curve) of each, the curves' `labels` and
+# the number of people `n`.
+.pex_standard_patterns <- function(fit, newdata, standardize, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.data.frame(standardize) || nrow(standardize) == 0L) {
+    refuse("'standardize' must be a data frame with a row per person.")
+  }
+  covariates <- unique(fit$covdata$covnames)
+  if (length(covariates) == 0L) {
+    refuse("the fit has no covariates, so its curve is the same for everyone: leave out ",
+           "'standardize'.")
+  }
+  labels <- if (is.null(newdata)) data.frame(row.names = 1L) else
+    as.data.frame(newdata, stringsAsFactors = FALSE)
+  if (nrow(labels) == 0L) refuse("'newdata' has no rows.")
+  set <- intersect(names(labels), covariates)
+  own <- setdiff(covariates, set)
+  missing <- setdiff(own, names(standardize))
+  if (length(missing) > 0L) {
+    refuse("'standardize' has no column for the covariate ", .pex_q(missing[1L]), " of the fit.")
+  }
+  na_rows <- which(rowSums(is.na(standardize[own])) > 0L)
+  if (length(na_rows) > 0L) {
+    refuse("row ", na_rows[1L], " of 'standardize' has a missing covariate value.")
+  }
+  pieces <- lapply(seq_len(nrow(labels)), function(r) {
+    people <- standardize[own]
+    for (v in set) people[[v]] <- rep(labels[[v]][r], nrow(people))
+    people <- people[covariates]
+    key <- do.call(paste, c(lapply(people, as.character), sep = "\r"))
+    first <- !duplicated(key)
+    list(people = people[first, , drop = FALSE],
+         count = tabulate(match(key, key[first]), sum(first)))
+  })
+  sizes <- vapply(pieces, \(p) nrow(p$people), 1L)
+  big <- which(sizes > .pex_max_standard_patterns)
+  if (length(big) > 0L) .pex_standard_refuse(fn, sizes[big[1L]], big[1L], nrow(labels))
+  people <- do.call(rbind, lapply(pieces, `[[`, "people"))
+  row.names(people) <- NULL
+  list(people = people, count = unlist(lapply(pieces, `[[`, "count")),
+       group = rep(seq_along(pieces), sizes), labels = labels, n = nrow(standardize))
+}
+
+# The standardized curves (D219) from `out`, which has a curve for each
+# combination of covariates of `std`: each curve's survival is the mean of
+# its combinations' survivals weighted by their numbers of people, its
+# probability 1 - S(t + h) / S(t) of that mean, and a cure model's cure
+# fraction the mean of theirs, without an interval. A curve whose people all
+# have the same covariates keeps the formulas of that combination.
+.pex_standard_curve <- function(out, std, clock, fn) {
+  f <- out$formulas
+  # A term of a sum: a call such as surv_weibull(...) as it is, else in
+  # parentheses.
+  term <- function(x) {
+    vapply(x, function(text) {
+      e <- str2lang(text)
+      head <- if (is.call(e) && is.name(e[[1L]])) as.character(e[[1L]]) else ""
+      if (head == "(" || (nzchar(head) && make.names(head) == head)) text else
+        paste0("(", text, ")")
+    }, "", USE.NAMES = FALSE)
+  }
+  weigh <- \(x, n) paste(ifelse(n == 1L, x, paste0(n, " * ", x)), collapse = " + ")
+  end <- stats::setNames(paste0("(", clock, " + cycle_length)"), clock)
+  groups <- split(seq_along(std$group), std$group)
+  mean_of <- function(x, i) {
+    if (length(i) == 1L) return(x[i])
+    paste0("(", weigh(term(x[i]), std$count[i]), ") / ", sum(std$count[i]))
+  }
+  formulas <- std$labels
+  formulas$survival <- vapply(groups, \(i) mean_of(f$survival, i), "", USE.NAMES = FALSE)
+  formulas$probability <- vapply(groups, function(i) {
+    if (length(i) == 1L) return(f$probability[i])
+    n <- std$count[i]
+    # The survival of the mean falls to 0 only far out, where everyone has
+    # died: the probability is then 1.
+    paste0("1 - (", weigh(term(.pex_rename_symbols(f$survival[i], end)), n), ") / pmax(",
+           weigh(term(f$survival[i]), n), ", 1e-300)")
+  }, "", USE.NAMES = FALSE)
+  if (!is.null(f$cure_fraction)) {
+    formulas$cure_fraction <- vapply(groups, \(i) mean_of(f$cure_fraction, i), "",
+                                     USE.NAMES = FALSE)
+    cf <- out$cure_fraction
+    one <- \(x) vapply(groups, \(i) if (length(i) == 1L) x[i] else NA_real_, 1)
+    out$cure_fraction <- cbind(std$labels, estimate = vapply(groups, function(i) {
+      sum(std$count[i] * cf$estimate[i]) / sum(std$count[i])
+    }, 1), lower = one(cf$lower), upper = one(cf$upper))
+    row.names(out$cure_fraction) <- NULL
+  }
+  row.names(formulas) <- NULL
+  texts <- c("survival", "probability", "cure_fraction")
+  long <- which(apply(nchar(as.matrix(formulas[intersect(texts, names(formulas))])), 1L, max) >
+                  .pex_max_formula_chars)
+  if (length(long) > 0L) {
+    .pex_standard_refuse(fn, length(groups[[long[1L]]]), long[1L], length(groups))
+  }
+  out$formulas <- formulas
+  out$curve$standardized <- std$n
+  out
+}
+
 .pex_fit_curve <- function(est, name, unit, clock, fn) {
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   helper <- est$helper
@@ -1212,6 +1356,10 @@ print.pex_survival_fit <- function(x, ...) {
   if (isTRUE(cv$relative)) {
     cat("Relative survival: combine the curve with the population's survival.\n")
   }
+  if (!is.null(cv$standardized)) {
+    cat("Standardized: each curve is the mean of the curves of ",
+        prettyNum(cv$standardized, big.mark = ","), " people\n", sep = "")
+  }
   st <- x$statistics
   if (!is.null(st)) {
     cat(.pex_fit_data_text(st$n, st$events), "; log-likelihood ",
@@ -1248,7 +1396,7 @@ print.pex_survival_fit <- function(x, ...) {
     if (!is.null(cure)) {
       # A curve with fixed parameters has no interval (D121).
       cf <- x$cure_fraction
-      interval <- if (!is.null(cf) && cf$lower[i] < cf$upper[i]) {
+      interval <- if (!is.null(cf) && isTRUE(cf$lower[i] < cf$upper[i])) {
         paste0(" (95% interval ", signif(cf$lower[i], 4), " to ", signif(cf$upper[i], 4), ")")
       }
       cat("  ", tags[3], f$cure_fraction[i], " = ", signif(cure[[i]], 4), interval, "\n", sep = "")

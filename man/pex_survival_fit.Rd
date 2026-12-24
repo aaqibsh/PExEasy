@@ -4,7 +4,14 @@
 \alias{pex_survival_fit}
 \title{Survival curves from fitted models}
 \usage{
-pex_survival_fit(fit, name, unit = "years", clock = "time", newdata = NULL)
+pex_survival_fit(
+  fit,
+  name,
+  unit = "years",
+  clock = "time",
+  newdata = NULL,
+  standardize = NULL
+)
 }
 \arguments{
 \item{fit}{A model fitted with flexsurv's \code{flexsurvreg()}, with distribution
@@ -35,6 +42,20 @@ each curve is for, are kept in \code{formulas}. A covariate or a column cannot
 be named \code{survival}, \code{probability} or \code{cure_fraction}, the columns of
 \code{formulas} that hold formulas, nor, in a cure model, \code{estimate}, \code{lower}
 or \code{upper}, the columns of the element \code{cure_fraction}.}
+
+\item{standardize}{A data frame of people, with a column for each covariate
+of the fit, such as the trial's patients: each curve is then the mean of
+their curves (a standardized or marginal curve, as flexsurv's
+\code{standsurv()} gives), for a varied population rather than one set of
+covariate values. Each row of \code{newdata} sets the covariates it names for
+everyone, such as the treatment arm, who keep their other covariates;
+without \code{newdata}, the one curve is that of the people as they are. The
+formulas add up one curve for each different combination of covariates,
+weighted by its number of people, and a formula holds at most 5000
+characters: round or group continuous covariates, such as age in bands
+of 10 years. The probability of a cycle is 1 - S(t + h) / S(t) of the
+mean curve, and a cure model's cure fraction is the people's mean,
+without an interval.}
 }
 \value{
 A \code{pex_survival_fit} object, a list with
@@ -46,8 +67,9 @@ A \code{pex_survival_fit} object, a list with
 cure model, \code{cure_fraction};
 \item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock}; for
 a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \code{link};
-for a spline, \code{knots}, its knots on log time; and \code{relative = TRUE}
-for a fit with background hazards;
+for a spline, \code{knots}, its knots on log time; \code{relative = TRUE}
+for a fit with background hazards; and, for standardized curves,
+\code{standardized}, the number of people;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
 \code{log_likelihood}, \code{aic}, \code{bic} (with the number of people, as
 flexsurv's \code{BIC()}) and \code{bic_events} (with the number of events, as
@@ -143,6 +165,10 @@ x <- pex_survival_fit(fit, "rfs", clock = "time_in_state",
                                            group = c("Poor", "Medium")))
 x$formulas
 x$parameters[, c("name", "value", "dist", "se")]
+
+# The curve of all 686 women: the mean of their curves, each with her
+# prognostic group
+pex_survival_fit(fit, "rfs", standardize = flexsurv::bc)$formulas
 \dontshow{\}) # examplesIf}
 }
 \references{

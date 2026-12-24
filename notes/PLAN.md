@@ -640,7 +640,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D139: 1% allowed against voi's regression.
 - D140: the population discounted yearly, not continuously; the ENBS
   needs PEx Easy's own EVSI; no smoothing over sizes.
-- D141: one move per cycle (question B3); no standardized curves.
+- D141: one move per cycle (question B3, built in D186); standardized
+  curves (built in D219).
 - D142: ways certain on their own share equally; the builder keeps
   `rescale_prob()` (its tests would change); no warning for rows whose
   ways differ.
