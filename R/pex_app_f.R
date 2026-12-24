@@ -3535,7 +3535,8 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
     # Build a model step by step: a Markov model or a patient-level simulation
     # from questions in plain words (D124, D162).
-    wizard <- .pex_wizard_server(input, output, session, replace_model)
+    wizard_engine <- if (web) list(info = \() engine_info(), ready = \() engine_ready())
+    wizard <- .pex_wizard_server(input, output, session, replace_model, wizard_engine)
     # Sets of samples for the PSA (D127).
     .pex_samples_server(input, output, session, model, set_model, push_grid)
     # Standard errors and correlations from a pasted matrix (D65).

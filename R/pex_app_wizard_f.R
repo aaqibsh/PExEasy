@@ -42,8 +42,10 @@
 # Rounding errors allowed in the sums of the moves out of a state.
 .pex_wizard_tol <- 1e-9
 
-# The most people step 8 simulates to review a simulation, a few seconds.
+# The most people step 8 simulates to review a simulation, a few seconds, and
+# on the website, where the simulation engine runs slower (D181).
 .pex_wizard_review_people <- 10000L
+.pex_wizard_web_review_people <- 1000L
 
 # The most weeks that a drop in quality of life lasts: it counts in full when
 # it starts, and a longer change is better as a state of its own (D163).
@@ -2476,11 +2478,13 @@
 }
 
 # What a simulation built by .pex_wizard_model() implies, from its answers and
-# the results of a run of its first people (NULL on the website, which runs
-# none, D146): `facts`, a sentence for each strategy, `note`, where the facts
-# come from, and `prompts`, as .pex_wizard_review()'s, with a check of chance
-# in place of the cycles' (D162).
-.pex_wizard_review_sim <- function(answers, results = NULL) {
+# the results of a run of its first people (NULL on the website until its
+# simulation engine is installed, D146, D181): `facts`, a sentence for each
+# strategy, `note`, where the facts come from, and `prompts`, as
+# .pex_wizard_review()'s, with a check of chance in place of the cycles'
+# (D162). `engine`, the website's simulation engine (.pex_web_engine_info()),
+# if it has one, is kept with no results for the button that installs it.
+.pex_wizard_review_sim <- function(answers, results = NULL, engine = NULL) {
   a <- .pex_wizard_tidy(answers)
   states <- a$states
   living <- .pex_wizard_living(a)
@@ -2549,9 +2553,15 @@
         if (length(a$traits)) ", for people with none of the characteristics",
         if (other) ", not counting death from other causes", ".")
     }, character(1), USE.NAMES = FALSE)
-    note <- paste("The website does not run simulations: after Create, Run simulation (in the",
-                  "Status panel) gives the files and the steps to run this one in R on your",
-                  "computer.")
+    note <- if (is.null(engine)) {
+      paste("The website does not run simulations: after Create, Run simulation (in the",
+            "Status panel) gives the files and the steps to run this one in R on your",
+            "computer.")
+    } else {
+      paste0("These come from your answers alone. Run it in your browser to check the ",
+             "results: the first run of a visit downloads the simulation engine, about ",
+             engine$size, ".")
+    }
   } else {
     run <- results$model$settings$patients
     dies <- paste0("to_", .pex_wizard_key(states, "state")[length(states)])
@@ -2655,7 +2665,8 @@
   prompts <- c(prompts, .pex_wizard_choices(strategies, mv[c("from", "to")], move, own, care, u),
                .pex_wizard_event_prompts(a), .pex_wizard_trait_prompts(a),
                .pex_wizard_duration_prompts(a))
-  list(facts = facts, note = note, prompts = .pex_wizard_by_step(prompts))
+  c(list(facts = facts, note = note, prompts = .pex_wizard_by_step(prompts)),
+    if (is.null(results) && !is.null(engine)) list(engine = engine))
 }
 
 # The number of people step 8 simulates: those of step 3 up to
@@ -2665,7 +2676,8 @@
 # most, with the average person's characteristics (D166), but at least
 # .pex_wizard_review_min people (D164).
 .pex_wizard_review_patients <- function(a) {
-  n <- min(a$patients, .pex_wizard_review_people)
+  web <- isTRUE(getOption("pexeasy.web"))
+  n <- min(a$patients, if (web) .pex_wizard_web_review_people else .pex_wizard_review_people)
   r <- .pex_wizard_event_rates(a, "average")
   if (nrow(r)) {
     years <- if (identical(a$horizon, "lifetime")) .pex_wizard_max_age - a$age else a$horizon
@@ -2678,20 +2690,21 @@
 }
 
 # The model of the answers, run and reviewed, or the message that stops it. A
-# simulation runs with the people of .pex_wizard_review_patients(), and not
-# on the website (D146).
-.pex_wizard_try <- function(answers) {
+# simulation runs with the people of .pex_wizard_review_patients(), and on
+# the website only once its simulation engine is installed (D146, D181);
+# `engine` is the website's engine, if it has one.
+.pex_wizard_try <- function(answers, engine = NULL) {
   tryCatch({
     model <- .pex_wizard_model(answers)
     a <- .pex_wizard_tidy(answers)
     review <- if (model$type == "des") {
       results <- NULL
-      if (!isTRUE(getOption("pexeasy.web"))) {
+      if (!isTRUE(getOption("pexeasy.web")) || isTRUE(getOption("pexeasy.web_engine"))) {
         run <- model
         run$settings$patients <- .pex_wizard_review_patients(a)
         results <- pex_run(run)
       }
-      .pex_wizard_review_sim(a, results)
+      .pex_wizard_review_sim(a, results, engine)
     } else {
       .pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(a$age)) NA else a$age, a)
     }
@@ -3166,6 +3179,11 @@
     shiny::h6("What the model implies"),
     shiny::tags$ul(lapply(r$facts, shiny::tags$li)),
     if (!is.null(r$note)) shiny::p(class = "text-muted", r$note),
+    if (!is.null(r$engine)) {
+      shiny::actionButton("wz_engine_run", paste0("Run it in your browser (about ",
+                                                  r$engine$size, ")"),
+                          class = "btn-outline-primary btn-sm mb-3")
+    },
     shiny::h6("Answers to check"),
     if (length(r$prompts)) {
       shiny::tags$ul(lapply(r$prompts, shiny::tags$li))
@@ -3179,7 +3197,9 @@
 }
 
 # The dialog, its boxes holding the answers that `get(id)` gives, if any.
-.pex_wizard_ui <- function(get = function(id) NULL) {
+# `engine` is the website's simulation engine (.pex_web_engine_info()), if it
+# has one (D181).
+.pex_wizard_ui <- function(get = function(id) NULL, engine = NULL) {
   text <- function(id, default) {
     x <- get(id)
     if (is.character(x) && length(x) == 1L) x else default
@@ -3196,6 +3216,12 @@
   start <- text("wz_start", "")
   other <- get("wz_other")
   web <- isTRUE(getOption("pexeasy.web"))
+  # On the website, simulations run once the simulation engine is installed:
+  # "loaded", "offered" (downloaded at the first run) or "none" (D181).
+  engine_state <- if (!web || isTRUE(getOption("pexeasy.web_engine"))) {
+    "loaded"
+  } else if (is.null(engine)) "none" else "offered"
+  review_people <- if (web) .pex_wizard_web_review_people else .pex_wizard_review_people
   # Parts shown for one kind of model: a Markov model or a simulation.
   markov_only <- function(...) shiny::conditionalPanel("input.wz_type !== 'des'", ...)
   sim_only <- function(...) shiny::conditionalPanel("input.wz_type === 'des'", ...)
@@ -3248,11 +3274,15 @@
                        "has an age of their own and moves at times drawn by chance")),
                choiceValues = c("markov", "des"),
                selected = if (identical(get("wz_type"), "des")) "des" else "markov"),
-             if (web) {
-               sim_only(intro("The website builds simulations but does not run them: after",
-                              "Create, Run simulation (in the Status panel) gives the files and",
-                              "the steps to run one in R on your computer."))
-             },
+             switch(engine_state,
+                    none = sim_only(intro(
+                      "The website builds simulations but does not run them: after Create,",
+                      "Run simulation (in the Status panel) gives the files and the steps",
+                      "to run one in R on your computer.")),
+                    offered = sim_only(intro(
+                      "The website runs simulations in your browser: the first run of a",
+                      "visit downloads the simulation engine, about", paste0(engine$size, "."))),
+                    NULL),
              .pex_wizard_field("wz_age", number("wz_age", NULL),
                                "Age at the start, in years"),
              sim_only(.pex_wizard_field("wz_age_sd", number("wz_age_sd", NULL),
@@ -3337,13 +3367,14 @@
         step(8, "Is this sensible?",
              markov_only(intro("The model is built from your answers and run. Check what it",
                                "implies, and go back to change an answer.")),
-             sim_only(intro(if (web) {
+             sim_only(intro(if (engine_state == "none") {
                paste("The simulation is built from your answers; the website does not run it.",
                      "Check what the answers imply, and go back to change one.")
              } else {
-               paste0("The simulation is built from your answers and run with up to ",
-                      format(.pex_wizard_review_people, big.mark = ","), " people. Check what ",
-                      "it implies, and go back to change an answer.")
+               paste0("The simulation is built from your answers and run",
+                      if (engine_state == "offered") ", once the engine is installed,",
+                      " with up to ", format(review_people, big.mark = ","), " people. ",
+                      "Check what it implies, and go back to change an answer.")
              })),
              shiny::uiOutput("wz_review"))),
       shiny::uiOutput("wz_error")),
@@ -3358,13 +3389,16 @@
 }
 
 # The dialog's server part. It returns its step, its message and its review
-# for the tests.
-.pex_wizard_server <- function(input, output, session, replace_model) {
+# for the tests. `engine`, on the website, gives its simulation engine
+# (`info()`, .pex_web_engine_info()'s) and installs it (`ready()`, TRUE once
+# installed; D181).
+.pex_wizard_server <- function(input, output, session, replace_model, engine = NULL) {
   step <- shiny::reactiveVal(1L)
   error <- shiny::reactiveVal(NULL)
   review <- shiny::reactiveVal(NULL)
   get <- function(id) input[[id]]
   answers <- function() shiny::isolate(.pex_wizard_answers(get))
+  engine_info <- function() if (!is.null(engine)) shiny::isolate(engine$info())
   go_to <- function(k) {
     step(k)
     shiny::updateTabsetPanel(session, "wz_step", selected = as.character(k))
@@ -3373,7 +3407,7 @@
     error(NULL)
     review(NULL)
     step(1L)
-    shiny::showModal(.pex_wizard_ui(function(id) shiny::isolate(input[[id]])))
+    shiny::showModal(.pex_wizard_ui(function(id) shiny::isolate(input[[id]]), engine_info()))
   })
   # The states follow the shape until they are edited, and the start follows
   # the states.
@@ -3413,9 +3447,15 @@
     if (!is.null(problem)) return()
     if (k == 7L) {
       shiny::removeUI("#wz_error .alert", immediate = TRUE)
-      review(shiny::withProgress(.pex_wizard_try(a), message = "Running the model"))
+      review(shiny::withProgress(.pex_wizard_try(a, engine_info()), message = "Running the model"))
     }
     go_to(k + 1L)
+  })
+  # Step 8's button installs the website's simulation engine, then runs the
+  # simulation as on the desktop (D181).
+  shiny::observeEvent(input$wz_engine_run, {
+    if (step() != 8L || is.null(engine) || !engine$ready()) return()
+    review(shiny::withProgress(.pex_wizard_try(answers()), message = "Running the model"))
   })
   shiny::observeEvent(input$wz_create, {
     model <- review()$model

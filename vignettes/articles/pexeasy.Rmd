@@ -276,9 +276,12 @@ its time. The
 review gives, for each strategy, the years lived, the shares who die of the
 disease or of other causes and who are alive at the end, and the average
 cost, and asks for more people when the difference in QALYs could be
-chance. The website builds simulations but does not run them: its review
-says how long a stay in each state lasts on average, and *Run simulation*
-gives the files to run the simulation in R.
+chance. On the website, the review runs the simulation with up to 1,000
+people once the simulation engine is installed: until then it says how long
+a stay in each state lasts on average, and *Run it in your browser*
+downloads the engine, once per visit, and runs it. A copy of the website
+without the engine gives, after *Create*, the files to run the simulation
+in R.
 
 ## Two views: guided and expert
 
@@ -1458,8 +1461,8 @@ with values of their own drawn at random, such as a time to death. Events
 happen to each patient in continuous time, at the times the model draws, and
 the results are means over the patients. PExEasy builds these models, checks
 them and runs them on its simulation engine, adapted from WARDEN. The app
-builds them too; the web version does not run them, but gives the files that
-run them in R on your computer.
+builds and runs them too, and so does the web version, which downloads the
+simulation engine into the browser at the first run of a visit.
 
 ## The model
 
@@ -1659,13 +1662,16 @@ between runs; the report and the methods file include the runs while the
 model is unchanged. An analysis estimated to take more than two minutes asks
 before it starts.
 
-The web version builds, checks and saves simulations in the same way, but
-does not run them: it would first have to download the simulation engine
-into the browser.
-There, *Run simulation* and the buttons that run the one-way analysis, the
-scenarios, the PSA, the subgroups and the repeated runs open *Run this
-simulation on your computer*, which downloads two files and shows the lines
-of R that run them. The model file opens in PExEasy installed in R, with
+The web version builds, checks, saves and runs simulations in the same way.
+The first *Run simulation* of a visit, or the first analysis, downloads the
+simulation engine into the browser; the app shows its size first, and the
+website serves it itself. The browser runs
+simulations slower than R on a computer, so large ones are better run there.
+A copy of the web version without the engine, or one that cannot install it,
+opens *Run this simulation on your computer* at *Run simulation* and at the
+buttons that run the one-way analysis, the scenarios, the PSA, the subgroups
+and the repeated runs, which downloads two files and shows the lines of R
+that run them. The model file opens in PExEasy installed in R, with
 every result and analysis (`run_pexeasy(pex_read_json("file.json"))`); the R
 script runs the base case with PExEasy and prints each strategy's mean
 discounted costs, QALYs and life years per patient. The script also runs with

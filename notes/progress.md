@@ -27318,6 +27318,17 @@ the web (two of its tests change, D181), a timed trial run giving the
 expected time, the local version offered for large runs, the full web
 check's simulation step.
 
+## 11.49 The builder runs simulations on the website (D181)
+
+Step 8 of *Build a model step by step* runs a simulation on the website
+with up to 1,000 people once the engine is installed, and offers a button
+that installs it and runs; the step 3 and step 8 texts follow the engine
+(installed, offered, none). The article's three paragraphs on the web
+version say what it now does. One smoke run: the new builder test passes.
+No test changed. Next: the timed trial run giving the expected time, the
+local version offered for large runs, the full web check's simulation
+step.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -2030,6 +2030,26 @@ test_that("the website builds a simulation and reviews its answers without runni
   expect_identical(rev$prompts, character(0))
 })
 
+test_that("the website runs step 8's simulation once its engine is installed", {
+  old <- options(pexeasy.web = TRUE, pexeasy.web_engine = NULL)
+  on.exit(options(old))
+  a <- wizard_sim(age = 60, other_death = 1, horizon = "lifetime")
+  engine <- list(repo = "wasm", size = "10 MB")
+  rev <- .pex_wizard_try(a, engine)
+  expect_match(rev$note, "downloads the simulation engine, about 10 MB.", fixed = TRUE)
+  expect_identical(rev$engine, engine)
+  expect_match(as.character(.pex_wizard_review_ui(rev)), "Run it in your browser (about 10 MB)",
+               fixed = TRUE)
+  ui <- as.character(.pex_wizard_ui(engine = engine))
+  expect_false(grepl("does not run", ui, fixed = TRUE))
+  expect_match(ui, "once the engine is installed, with up to 1,000 people", fixed = TRUE)
+  options(pexeasy.web_engine = TRUE)
+  ran <- .pex_wizard_try(a, engine)
+  expect_null(ran$engine)
+  expect_equal(ran$model, rev$model)
+  expect_equal(.pex_wizard_review_patients(.pex_wizard_tidy(a)), 1000L)
+})
+
 test_that(".pex_wizard_id names a number box by the names it belongs to", {
   expect_equal(.pex_wizard_id("wz_mv", "Healthy", "Sick"), "wz_mv_4865616c746879_5369636b")
   expect_equal(.pex_wizard_id("wz_u", "\u00c9t\u00e9"), "wz_u_c38974c3a9")

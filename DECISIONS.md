@@ -7598,9 +7598,13 @@ later), **Open** (needs your input before going further).
   not run. The same checkout builds app and engine, so they match; the
   install is explicit (the visitor sees the size first) and nothing
   loads from outside the site.
-- **[discuss]:** (1) the builder (step 8 and its texts) still says the
-  website does not run simulations: changing it changes two of its
-  tests (next batch); (2) no cache yet, so each preview builds the engine
+- **Builder (11.49):** on the website, step 8 runs the simulation with up
+  to 1,000 people (10,000 on the desktop) once the engine is installed;
+  until then its review has a button that installs it and runs. Its texts
+  follow the engine: installed, offered (with its size) or none (as
+  before, so the builder's tests did not change).
+- **[discuss]:** (1) 1,000 people in the builder's review on the website,
+  where the engine runs slower; (2) no cache yet, so each preview builds the engine
   (some minutes); (3) the full web check's "simulation opened" step
   expects D146's dialog and must change before a `check: full`; (4) the
   packages the app already loaded are copied too but not downloaded.
