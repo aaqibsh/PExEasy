@@ -104,6 +104,16 @@
     window.parent.history.replaceState(null, "", page.pathname + page.search);
   });
 
+  // Tell R where the simulation engine is (D181): the folder wasm next to
+  // the page that holds the app's frame (app/wasm), or, if the browser does
+  // not reveal that page, in the folder above the frame. R looks there only
+  // once a simulation is open.
+  jQuery(document).on("shiny:connected", function () {
+    var page = hostLocation();
+    var base = page ? page.href : new URL("..", window.location.href).href;
+    window.Shiny.setInputValue("pex_engine_repo", new URL("wasm", base).href);
+  });
+
   // R sends the part of a new link after "#model=", or "" when the model
   // has changed since the link was made.
   window.Shiny.addCustomMessageHandler("pex-share-link", function (payload) {

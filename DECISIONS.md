@@ -7576,3 +7576,33 @@ later), **Open** (needs your input before going further).
   change results only where flexsurv gave NaN or the wrong mu.
 - **Test:** test-distributions_f.R (not run); 11.47's smoke run: values
   and draws identical to flexsurv's on edge values, two simulations run.
+
+### D181. Simulations run in the browser — Adopted **[discuss]**
+
+- **What:** plan item 18's second step (B1). The site's workflows
+  (`preview.yaml`, `pkgdown.yaml`) build PExEasy for the webR version of
+  the app's Shinylive files with r-wasm's build action
+  (`.github/actions/web-engine`), and `tools/build_pexeasy_engine.R`
+  puts it with the packages it imports, from repo.r-wasm.org, in
+  `<app>/wasm` (a webR repository) with `engine.dcf` (version, download
+  size: the packages the app has not already loaded). The browser tells R
+  the folder's address (`pex_engine_repo`); a simulation's note, status
+  and Run show the size; the first Run of a visit installs the engine
+  (`webr::install()`, by name) from the site itself, sets option
+  `pexeasy.web_engine`, and `.pex_warden()` then gives PExEasy's
+  namespace. A site without the engine (another version, none built),
+  or a failed install, keeps D146's dialog, which now says why. A failed
+  engine build leaves the engine out with a warning in the run, so no
+  site is held back by it.
+- **Why:** simulations were the only model type the web version could
+  not run. The same checkout builds app and engine, so they match; the
+  install is explicit (the visitor sees the size first) and nothing
+  loads from outside the site.
+- **[discuss]:** (1) the builder (step 8 and its texts) still says the
+  website does not run simulations: changing it changes two of its
+  tests (next batch); (2) no cache yet, so each preview builds the engine
+  (some minutes); (3) the full web check's "simulation opened" step
+  expects D146's dialog and must change before a `check: full`; (4) the
+  packages the app already loaded are copied too but not downloaded.
+- **Test:** test-pex_app_engine_f.R (smoke run passed); the workflow's
+  first run builds the engine.

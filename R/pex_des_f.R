@@ -2122,17 +2122,20 @@
          accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
 }
 
-# Why the web version opens and runs no simulation: it has no simulation
-# engine yet, which the user deferred (D86).
+# Why the web version runs no simulation before its simulation engine is
+# installed, which Run simulation does (D181).
 .pex_des_web_refusal <- paste(
-  "Patient-level simulations run in the desktop version of PExEasy for now:",
-  "install the PExEasy package in R and open the model with run_pexeasy().")
+  "In the web version, a simulation runs once the simulation engine is installed:",
+  "press Run simulation in the app, or run the model in R with the PExEasy package.")
 
-# Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN.
-# The web version names no package here, since the web build bundles each
-# package that the code names.
+# Where the simulation engine's functions are: PExEasy's namespace. The web
+# version has it once it has installed its engine (D181, R/pex_app_engine_f.R),
+# and names no package here, since the web build bundles each package that the
+# code names.
 .pex_warden <- function() {
-  if (isTRUE(getOption("pexeasy.web"))) stop(.pex_des_web_refusal, call. = FALSE)
+  if (isTRUE(getOption("pexeasy.web")) && !isTRUE(getOption("pexeasy.web_engine"))) {
+    stop(.pex_des_web_refusal, call. = FALSE)
+  }
   asNamespace("PExEasy")
 }
 

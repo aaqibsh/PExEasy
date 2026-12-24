@@ -1,0 +1,51 @@
+# The simulation engine of the web app (D181): PExEasy built for the webR of
+# the app's Shinylive files, by r-wasm's build action in the webR container of
+# that version, then put with the packages it needs into <app>/wasm by
+# tools/build_pexeasy_engine.R. The app installs it from there at the first
+# simulation of a visit. Runs after tools/build_pexeasy_web.R, with R set up.
+name: 'Simulation engine of the web app'
+description: 'Builds PExEasy for webR into the folder wasm of the built web app'
+inputs:
+  app:
+    description: 'The folder of the built web app, such as docs/app'
+    required: true
+runs:
+  using: composite
+  steps:
+    # The webR version is in the address from which webR's own files would
+    # load. The source package is the one R CMD build makes (.Rbuildignore
+    # applies), so that the build does not copy the site or the checkout.
+    - name: Find the app's webR and build the source package
+      id: prepare
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        webr="$(grep -o 'webr\.r-wasm\.org/v[0-9][0-9.]*/' "$APP/shinylive/webr/webr.mjs" |
+          head -n 1 | sed -e 's|.*/v||' -e 's|/$||')"
+        if [ -z "$webr" ]; then
+          echo "::error::No webR version found in $APP/shinylive/webr/webr.mjs"
+          exit 1
+        fi
+        rm -rf _engine
+        mkdir _engine
+        (cd _engine && R CMD build --no-build-vignettes --no-manual --no-resave-data ..)
+        tarball="$(ls _engine/PExEasy_*.tar.gz)"
+        echo "webr=$webr" >> "$GITHUB_OUTPUT"
+        echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+        echo "The app's webR: $webr; the source package: $tarball"
+
+    - name: Build PExEasy for webR
+      uses: r-wasm/actions/build-rwasm@v2
+      with:
+        packages: local::${{ steps.prepare.outputs.tarball }}
+        repo-path: _engine/repo
+        image-path: _engine/library
+        webr-image: ghcr.io/r-wasm/webr:v${{ steps.prepare.outputs.webr }}
+        compress: true
+
+    - name: Put the engine and the packages it needs into the app
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: Rscript tools/build_pexeasy_engine.R "$APP" _engine/repo

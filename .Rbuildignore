@@ -24,3 +24,5 @@
 ^notes$
 ^tests/testthat/_problems$
 ^tests/testthat/testthat-problems\.rds$
+^_engine$
+^preview-site$

@@ -65,9 +65,9 @@ pexeasy_app <- function(model = NULL) {
 .pex_universe_url <- paste0("https://", tolower(sub("/.*", "", .pex_github_repo)),
                             ".r-universe.dev")
 
-# What the web version shows where a simulation's results would be: it
-# builds, checks and saves simulations, which run in R on the user's
-# computer (D146).
+# What the web version shows where a simulation's results would be when the
+# site has no simulation engine (D181): it builds, checks and saves
+# simulations, which run in R on the user's computer (D146).
 .pex_web_run_note <- paste(
   "In the web version, a simulation runs in R on your computer: press Run simulation",
   "(in the Status panel) for the files and the steps.")
@@ -134,15 +134,17 @@ pexeasy_app <- function(model = NULL) {
 }
 
 # The web version's dialog for running a simulation in R on the user's
-# computer (D146): the model file opened in PExEasy, for every result and
+# computer (D146), where the site has no simulation engine or it could not be
+# installed (D181): the model file opened in PExEasy, for every result and
 # analysis, or the R script of its base case, both run by PExEasy (D174).
 # `stub` is the name of both files without its extension.
 .pex_run_elsewhere_dialog <- function(stub) {
   code <- \(...) shiny::tags$pre(paste(c(...), collapse = "\n"))
   shiny::modalDialog(
     title = "Run this simulation on your computer", size = "l", easyClose = TRUE,
-    shiny::p("The web version builds, checks and saves simulations, but does not run them",
-             "yet. Run this one in R on your computer, in one of two ways."),
+    shiny::p("This copy of the web version cannot run simulations in your browser: it has",
+             "no simulation engine, or could not install it. Run this one in R on your",
+             "computer, in one of two ways."),
     shiny::h5("In PExEasy, with every result and analysis"),
     shiny::p("Download the model file, then run these lines in R. The first two install",
              "PExEasy once, a ready-made copy from R-universe, with the packages its app",
@@ -1334,8 +1336,9 @@ pexeasy_app <- function(model = NULL) {
 }
 
 .pex_ui <- function() {
-  # The web version builds simulations but runs them in R on the user's
-  # computer (D146), so it says where they run and has no cores to choose.
+  # The web version runs simulations in the browser once it has installed its
+  # engine (D181), or in R on the user's computer (D146), so it says where
+  # they run and has no cores to choose.
   web <- isTRUE(getOption("pexeasy.web"))
   # The examples by type, in the order of D174.
   ex_choices <- list(
@@ -1410,7 +1413,8 @@ pexeasy_app <- function(model = NULL) {
                  "them at the times the model draws; at each event, reactions change",
                  "their values and the times of their next events.",
                  if (web) {
-                   paste("The web version builds, checks and saves simulations; they run in",
+                   paste("The web version builds, checks and saves simulations, and Run",
+                         "simulation runs them in your browser. Where it cannot, they run in",
                          "R on your computer, and Run simulation gives the files and the",
                          "steps.")
                  }),
@@ -2588,8 +2592,9 @@ pexeasy_app <- function(model = NULL) {
 .pex_server <- function(initial_model = NULL) {
   if (is.null(initial_model)) initial_model <- .pex_new_model()
   .pex_assert_model(initial_model)
-  # The web version runs no simulation: it gives the files that run one in
-  # R on the user's computer (D146).
+  # The web version runs a simulation in the browser once it has installed
+  # its engine (D181), or gives the files that run it in R on the user's
+  # computer (D146).
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
@@ -3683,9 +3688,9 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Base case. A cohort model runs after every change. A simulation, which
-    # takes seconds, runs only when asked, and never in the web version
-    # (D146): by Run simulation, or by an analysis or a download that needs
-    # it. Its run is kept in sim_res() with the inputs it depends on
+    # takes seconds, runs only when asked: by Run simulation, or by an
+    # analysis or a download that needs it; in the web version, only once its
+    # engine is installed (D181). Its run is kept in sim_res() with the inputs it depends on
     # (.pex_des_run_inputs()) and the seconds it took; while they stay the
     # same, the results are made from the same patients again when the
     # threshold, the currency or the comparator changes, and undo back to
@@ -3727,18 +3732,54 @@ pexeasy_app <- function(model = NULL) {
       shiny::showNotification("The simulation cannot run: fix the errors in Build > 8. Check.",
                               type = "error", duration = 8)
     }
-    # The web version gives the files that run a simulation in R on the
-    # user's computer, once its errors are fixed (D146).
-    run_elsewhere <- function() {
-      if (has_errors()) return(cannot_simulate())
-      shiny::showModal(.pex_run_elsewhere_dialog(file_stub()))
+    # The web version's simulation engine (D181): the site's, read once
+    # pex-web.js has said where the site is (NULL: the site has none, and on
+    # the desktop), and whether it is installed, which the first simulation
+    # of a visit does.
+    engine_info <- shiny::reactive(if (web) .pex_web_engine_info(input$pex_engine_repo))
+    engine_loaded <- shiny::reactiveVal(!web || isTRUE(getOption("pexeasy.web_engine")))
+    # TRUE when a simulation can run in this R: on the desktop, or in the web
+    # version once the engine is installed, which this does if the site has
+    # one, saying how much it downloads.
+    engine_ready <- function() {
+      if (shiny::isolate(engine_loaded())) return(TRUE)
+      info <- shiny::isolate(engine_info())
+      if (is.null(info)) return(FALSE)
+      failed <- shiny::withProgress(
+        .pex_web_engine_install(info),
+        message = paste0("Downloading the simulation engine (about ", info$size,
+                         "), once per visit"))
+      if (!is.null(failed)) {
+        shiny::showNotification(failed, type = "error", duration = 10)
+        return(FALSE)
+      }
+      engine_loaded(TRUE)
+      TRUE
     }
-    # What the web version writes in place of a simulation's results; NULL
-    # elsewhere, and for a model with errors, which says so itself.
-    web_note <- function() if (web && is_des() && !has_errors()) .pex_web_run_note
+    # Whether a simulation can run now. If not, it says why: the model's
+    # errors, or, in the web version without its engine, how to run the
+    # simulation in R on the user's computer (D146).
+    can_simulate <- function() {
+      if (has_errors()) {
+        cannot_simulate()
+        return(FALSE)
+      }
+      if (!engine_ready()) {
+        shiny::showModal(.pex_run_elsewhere_dialog(file_stub()))
+        return(FALSE)
+      }
+      TRUE
+    }
+    # What the web version writes in place of a simulation's results until
+    # its engine is installed; NULL elsewhere, and for a model with errors,
+    # which says so itself.
+    web_note <- function() {
+      if (is_des() && !has_errors() && !shiny::isolate(engine_loaded())) {
+        .pex_web_sim_note(shiny::isolate(engine_info()))
+      }
+    }
     shiny::observeEvent(input$run_sim, {
-      if (!is_des()) return()
-      if (web) return(run_elsewhere())
+      if (!is_des() || !can_simulate()) return()
       already <- isTRUE(base_run()$ran)
       if (!simulate()) {
         cannot_simulate()
@@ -3751,18 +3792,22 @@ pexeasy_app <- function(model = NULL) {
       res <- base_run()$results
       if (is.null(res)) NULL else summary(res)
     })
+    # The results of the base case, or the message that says why there are
+    # none (worked out only then: the web version's reads the site's engine).
     need_results <- function() {
       b <- base_run()
-      shiny::validate(shiny::need(!is.null(b$results), if (any(b$checks$severity == "error")) {
-        "The model has errors. Open Build > 8. Check to fix them."
-      } else if (web) {
-        .pex_web_run_note
-      } else if (isTRUE(b$stale)) {
-        paste("The model has changed since the simulation ran. Press Run simulation (in the",
-              "Status panel) to update the results.")
-      } else {
-        "Press Run simulation (in the Status panel) to see the results."
-      }))
+      if (is.null(b$results)) {
+        shiny::validate(if (any(b$checks$severity == "error")) {
+          "The model has errors. Open Build > 8. Check to fix them."
+        } else if (!engine_loaded()) {
+          .pex_web_sim_note(engine_info())
+        } else if (isTRUE(b$stale)) {
+          paste("The model has changed since the simulation ran. Press Run simulation (in the",
+                "Status panel) to update the results.")
+        } else {
+          "Press Run simulation (in the Status panel) to see the results."
+        })
+      }
       b$results
     }
     checklist <- shiny::reactive(pex_checklist(model(), base_run()$checks))
@@ -3778,11 +3823,18 @@ pexeasy_app <- function(model = NULL) {
                    paste0(n_err, " error", if (n_err > 1L) "s", " to fix (see Build > 8. Check)"))
       } else if (is.null(b$results)) {
         # A simulation that has not run since the model changed, or one in
-        # the web version, which runs none.
+        # the web version before its engine is installed (D181).
         shiny::div(class = "alert alert-info py-2",
-                   if (web) {
-                     paste("In the web version, simulations run in R on your computer: press",
-                           "Run simulation for the files and the steps.")
+                   if (!engine_loaded()) {
+                     info <- engine_info()
+                     if (is.null(info)) {
+                       paste("In the web version, simulations run in R on your computer:",
+                             "press Run simulation for the files and the steps.")
+                     } else {
+                       paste0("Press Run simulation to run the simulation in your browser (the ",
+                              "first run of a visit downloads the simulation engine, about ",
+                              info$size, ").")
+                     }
                    } else if (isTRUE(b$stale)) {
                      paste("The model has changed since the simulation ran: press Run",
                            "simulation to update the results.")
@@ -4230,11 +4282,11 @@ pexeasy_app <- function(model = NULL) {
     # other than the base case, which is kept) would take longer than
     # .pex_long_run_seconds; `size` is their mean number of patients over the
     # base case's; `about`: `runs` is an estimate. `run` runs the analysis.
-    # The web version gives the files that run the simulation on the user's
-    # computer instead (D146).
+    # The web version without its engine gives the files that run the
+    # simulation on the user's computer instead (D146, D181).
     start_analysis <- function(runs, run, size = 1, cores = 1L, about = FALSE) {
       if (!is_des()) return(run())
-      if (web) return(run_elsewhere())
+      if (!can_simulate()) return()
       if (!simulate()) return(cannot_simulate())
       seconds <- runs * size * shiny::isolate(sim_res())$seconds / cores
       if (seconds <= .pex_long_run_seconds) return(run())

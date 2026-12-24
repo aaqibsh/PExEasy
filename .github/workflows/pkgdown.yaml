@@ -52,6 +52,22 @@ jobs:
       - name: Build the PExEasy web app
         run: Rscript tools/build_pexeasy_web.R docs/app
 
+      # The simulation engine, which the app installs at the first simulation
+      # of a visit (D181). Without it the app offers simulations to run in R,
+      # so a failed build holds nothing back.
+      - name: Build the simulation engine into the web app
+        id: engine
+        continue-on-error: true
+        uses: ./.github/actions/web-engine
+        with:
+          app: docs/app
+
+      - name: Leave the engine out if it could not be built
+        if: steps.engine.outcome == 'failure'
+        run: |
+          rm -rf docs/app/wasm
+          echo "::warning::The simulation engine could not be built: this app runs simulations in R on the user's computer."
+
       - name: Set up Node for the web check
         uses: actions/setup-node@v4
         with:

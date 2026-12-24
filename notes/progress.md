@@ -27303,6 +27303,21 @@ under `@examplesIf`. One smoke run: values and draws identical to flexsurv
 (test-distributions_f.R), not run; none changed. Next: item 18's workflow
 that builds the engine for the browser.
 
+## 11.48 Simulations run in the browser (D181)
+
+Plan item 18, second step. The workflows build PExEasy for the app's webR
+with r-wasm's action (`.github/actions/web-engine`), and
+`tools/build_pexeasy_engine.R` puts it with its imports in `<app>/wasm`
+with `engine.dcf`; `R/pex_app_engine_f.R` reads it, installs it at the
+first Run of a visit (size shown first) and keeps D146's dialog where the
+site has no engine or the install fails. Existing texts were worded so
+that no test changes. One smoke run: the new test file passes. Not yet
+seen: the engine built in CI and installed in a browser (the preview's
+first run). Next batches of item 18: the builder's step 8 and texts on
+the web (two of its tests change, D181), a timed trial run giving the
+expected time, the local version offered for large runs, the full web
+check's simulation step.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
