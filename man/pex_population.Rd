@@ -4,7 +4,7 @@
 \alias{pex_population}
 \title{Number of people a decision affects}
 \usage{
-pex_population(per_year, years, discount = 0.035)
+pex_population(per_year, years, discount = 0.035, continuous = FALSE)
 }
 \arguments{
 \item{per_year}{Number of people who would be treated each year: one
@@ -14,6 +14,9 @@ number, or one per year (to allow for a growing uptake, for example).}
 whole number from 1 to 1,000.}
 
 \item{discount}{Discount rate per year, e.g. \code{0.035} for 3.5\%.}
+
+\item{continuous}{\code{TRUE} to discount continuously, as the voi package
+does, rather than once a year (\code{FALSE}, the default).}
 }
 \value{
 One number.
@@ -27,14 +30,25 @@ sum over k = 1, ..., years of n[k] / (1 + discount)^(k - 1)}
 where \eqn{n_k}{n[k]} is the number of people treated in year k
 (\code{per_year}). People treated in the first year are not discounted, as
 costs and effects in the first cycle of a model that discounts from the
-start of each cycle. The voi package's \code{pop_voi()} and \code{enbs()} discount
-continuously instead, \code{per_year * (1 - exp(-discount * years)) / discount} for the same number each year: about 2\% fewer people over 10
-years at 3.5\% (388,124 rather than 395,954 for 46,000 a year). Give that
-number as the population to reproduce their results.
+start of each cycle.
+}
+\details{
+With \code{continuous = TRUE}, the people of each year are spread evenly over
+it and discounted continuously at the rate \code{discount}, as the voi
+package's \code{pop_voi()} and \code{enbs()} do:
+\deqn{\sum_{k=1}^{years} n_k \int_{k-1}^{k} e^{-discount \, t} dt}{
+sum over k = 1, ..., years of n[k] times the integral from k - 1 to k of
+exp(-discount t)}
+which is \code{per_year * (1 - exp(-discount * years)) / discount} for the same
+number each year (and \code{per_year * years} at a rate of 0): about 2\% fewer
+people over 10 years at 3.5\% (388,124 rather than 395,954 for 46,000 a
+year).
 }
 \examples{
 pex_population(1000, years = 10, discount = 0.035)
 pex_population(c(500, 800, 1000, 1000, 1000), years = 5)
+# As voi's pop_voi(): 388,124 people
+pex_population(46000, years = 10, continuous = TRUE)
 }
 \references{
 Rothery C, Strong M, Koffijberg HE, et al. Value of

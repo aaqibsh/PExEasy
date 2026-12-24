@@ -10,7 +10,8 @@ pex_enbs(
   cost_per_person,
   population = NULL,
   setup_cost_range = NULL,
-  cost_per_person_range = NULL
+  cost_per_person_range = NULL,
+  smooth = FALSE
 )
 }
 \arguments{
@@ -31,6 +32,10 @@ with an EVSI for another population rescales it.}
 the costs, when they are uncertain: each the lower and upper ends, two
 numbers of 0 or more that hold the cost, which stays the estimate.
 \code{NULL} (the default) for a known cost.}
+
+\item{smooth}{\code{TRUE} to smooth the ENBS over the sizes and read the best
+size off the smoothed curve (four sizes or more); \code{FALSE}, the default,
+takes the best of the sizes estimated.}
 }
 \value{
 A data frame of class \code{pex_enbs} with one row per size, in the
@@ -41,10 +46,15 @@ the population EVSI (and of the ENBS, when the costs are known). With an
 interval of a cost, also \code{cost_sd}, the standard deviation of the
 study's cost; \code{enbs_sd}, that of the ENBS; and \code{p_worth}, the
 probability that a study of that size is worth its cost (both \code{NA}
-where the EVSI's standard error is). Its attributes are \code{best_n} (the
-size with the highest ENBS, the smallest of tied sizes), \code{best_enbs},
-\code{near} (the smallest and largest sizes whose ENBS is within 5\% of the
-highest), \code{population}, \code{setup_cost}, \code{cost_per_person}, the intervals
+where the EVSI's standard error is). With \code{smooth = TRUE}, also
+\code{enbs_smooth}, the smoothed ENBS of each size. Its attributes are
+\code{best_n} (the size with the highest ENBS, the smallest of tied sizes, or
+the whole number with the highest smoothed ENBS), \code{best_enbs} (its ENBS,
+smoothed if smoothed), \code{near} (the smallest and largest sizes whose ENBS
+is within 5\% of the highest), \code{smooth} (with \code{smooth = TRUE}: the
+smoothed curve as its knots, logarithms of sizes, and its values there,
+which \code{stats::splinefun(knots, values, method = "natural")} joins),
+\code{population}, \code{setup_cost}, \code{cost_per_person}, the intervals
 given (\code{setup_cost_range}, \code{cost_per_person_range}), and the EVSI's
 \code{wtp}, \code{evpi} and \code{evppi} (both for the population), \code{design},
 \code{parameters}, \code{sd} and \code{seed}.
@@ -70,7 +80,18 @@ whose ENBS is within 5\% of the highest (voi's \code{pcut}) are given too: they
 are nearly as good, and another PSA could make one of them the best.
 To reproduce voi's ENBS of a trial, give half its cost per participant,
 which it multiplies by \code{n}, the size of each group, and its population,
-which it discounts continuously (see \code{\link[=pex_population]{pex_population()}}).
+which it discounts continuously (\code{pex_population(continuous = TRUE)}).
+
+With \code{smooth = TRUE}, the ENBS is smoothed over the sizes, which needs
+four sizes or more, as voi's \code{enbs(smooth = TRUE)} does: a penalized
+cubic regression spline of the ENBS on the logarithm of the size, with at
+most six knots (one fewer than the sizes) at evenly spaced sizes and its
+penalty chosen by generalized cross-validation. The best size is then the
+whole number of people, from the smallest size to the largest, with the
+highest smoothed ENBS, and the sizes near it are read off the same curve:
+smoothing finds a best size between those estimated and through the noise
+of their estimates. (voi fits a thin plate spline of the ENBS on the size
+itself, with mgcv, so its smoothed best size differs a little.)
 
 A cost is known unless given a 95\% interval (\code{setup_cost_range},
 \code{cost_per_person_range}). With known costs, an EVSI with standard errors
@@ -103,6 +124,9 @@ unsure <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
                    cost_per_person_range = c(300, 700))
 unsure
 pex_plot_enbs(unsure, currency = "GBP")
+# Smoothed over the sizes: the best size between those estimated
+pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+         population = pex_population(40000, years = 10), smooth = TRUE)
 }
 \references{
 Ades AE, Lu G, Claxton K. Expected value of sample information

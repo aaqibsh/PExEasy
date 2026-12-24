@@ -2462,6 +2462,14 @@ li { margin: 0.2em 0; }"
     `Cost to set up` = vapply(enbs, cost, "", "setup_cost"),
     `Cost per person` = vapply(enbs, cost, "", "cost_per_person"),
     check.names = FALSE)
+  # Studies whose ENBS was smoothed over the sizes (D213), and how.
+  smoothed <- vapply(enbs, \(e) !is.null(attr(e, "smooth")), logical(1))
+  smooth_text <- list(paste0("by a penalized cubic regression spline of the ENBS on the ",
+                             "logarithm of the size, with at most six knots at evenly spaced ",
+                             "sizes and its penalty chosen by generalized cross-validation, ",
+                             "as "),
+                      .pex_doc_code("voi::enbs(smooth = TRUE)"),
+                      " smooths it (with a thin plate spline of the size there)")
   # The costs' 95% intervals (D109), "-" for a known cost.
   uncertain <- any(vapply(enbs, \(e) !is.null(e[["enbs_sd"]]), logical(1)))
   known_se <- any(vapply(enbs, \(e) !is.null(e[["se"]]) && is.null(e[["enbs_sd"]]), logical(1)))
@@ -2492,9 +2500,28 @@ li { margin: 0.2em 0; }"
       if (trial) {
         list(math("k", "<i>k</i>"), " = the number of groups: 2 for a trial and 1 otherwise")
       }),
-    list(.pex_doc_p("The best size was the size estimated with the highest ENBS (the smallest ",
-                    "of tied sizes), and the sizes whose ENBS was within 5% of the highest ",
-                    "were reported as nearly as good, as the estimates vary with the samples. ",
+    list(.pex_doc_p(if (all(smoothed)) {
+                      list(paste0("The ENBS", if (length(enbs) > 1L) " of each study",
+                                  " was smoothed over the sizes, "),
+                           smooth_text,
+                           paste0(". The best size was the whole number of people, from the ",
+                                  "smallest size estimated to the largest, with the highest ",
+                                  "smoothed ENBS, and the sizes whose smoothed ENBS was within ",
+                                  "5% of the highest were reported as nearly as good, as the ",
+                                  "estimates vary with the samples. "))
+                    } else {
+                      list(paste0("The best size was the size estimated with the highest ENBS ",
+                                  "(the smallest of tied sizes), and the sizes whose ENBS was ",
+                                  "within 5% of the highest were reported as nearly as good, ",
+                                  "as the estimates vary with the samples. "),
+                           if (any(smoothed)) {
+                             list("For the studies whose ENBS was smoothed over the sizes, ",
+                                  smooth_text,
+                                  paste0(", the best size was the whole number of people with ",
+                                         "the highest smoothed ENBS, and the sizes near it ",
+                                         "were read off the same curve. "))
+                           })
+                    },
                     "A study was worth its cost only when its ENBS was above 0.",
                     if (!uncertain) " The costs were taken as known.",
                     if (known_se && !uncertain) {

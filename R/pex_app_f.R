@@ -698,7 +698,7 @@ pexeasy_app <- function(model = NULL) {
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
   enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
-  enbs_setup_high = "numeric")
+  enbs_setup_high = "numeric", enbs_smooth = "checkbox")
 
 # The values of the inputs that `kinds` names, by id, for a saved file. A
 # group of boxes with none ticked, which Shiny gives as NULL, is no names;
@@ -2498,6 +2498,9 @@ pexeasy_app <- function(model = NULL) {
                                                    "Cost per person, 95% interval: to", NULL,
                                                    min = 0, step = 10, width = "100%",
                                                    updateOn = "blur")),
+                    shiny::checkboxInput("enbs_smooth",
+                                         paste("Smooth the ENBS over the sizes, to find the",
+                                               "best size between them (four sizes or more)")),
                     shiny::uiOutput("enbs_note"),
                     .pex_plot_output("psa_enbs", 400, readout = TRUE),
                     .pex_table_div("enbs_table")), "value_of_information"),
@@ -5738,10 +5741,14 @@ pexeasy_app <- function(model = NULL) {
                  !.pex_cost_range_ok(per_person_range, per_person)) {
         paste("The 95% interval of the cost per person must run from a cost of 0 or more to",
               "one at least as high, and hold the cost per person.")
+      } else if (isTRUE(input$enbs_smooth) && length(unique(e$n)) < 4L) {
+        paste("Smoothing the ENBS needs four sizes or more: give more numbers of people under",
+              "Value of a study, or untick Smooth.")
       }
       if (!is.null(problem)) return(list(problem = problem))
       list(res = pex_enbs(e, setup, per_person, population, setup_cost_range = setup_range,
-                          cost_per_person_range = per_person_range))
+                          cost_per_person_range = per_person_range,
+                          smooth = isTRUE(input$enbs_smooth)))
     })
     enbs_shown <- shiny::reactive({
       psa()
@@ -5762,6 +5769,10 @@ pexeasy_app <- function(model = NULL) {
                 } else if (!is.null(en[["se"]])) {
                   paste("The band around the ENBS spans 1.96 standard errors of the population",
                         "EVSI either side (the costs are known).")
+                },
+                if (!is.null(attr(en, "smooth"))) {
+                  paste("The line is the ENBS smoothed over the sizes, and the dots the ENBS of",
+                        "each size estimated; the best size is read off the line.")
                 })
       shiny::tagList(
         shiny::p(paste0("ENBS at ", .pex_money(attr(en, "wtp"), cur), " per QALY of a study of ",

@@ -1462,6 +1462,19 @@ test_that("pex_population discounts the people treated in each year", {
   expect_error(pex_population(100, 3, NA), "discount")
 })
 
+test_that("pex_population discounts continuously as voi's pop_voi()", {
+  expect_equal(pex_population(46000, 10, continuous = TRUE),
+               46000 * (1 - exp(-0.035 * 10)) / 0.035)
+  expect_equal(round(pex_population(46000, 10, continuous = TRUE)), 388124)
+  each_year <- \(k) integrate(\(t) exp(-0.05 * t), k - 1, k)$value
+  expect_equal(pex_population(c(100, 200, 300), 3, 0.05, continuous = TRUE),
+               sum(c(100, 200, 300) * vapply(1:3, each_year, 0)))
+  expect_equal(pex_population(c(100, 200), 2, 0, continuous = TRUE), 300)
+  expect_equal(pex_population(1000, 5, 1e-12, continuous = TRUE), 5000, tolerance = 1e-9)
+  expect_error(pex_population(100, 3, continuous = NA),
+               "pex_population(): 'continuous' must be TRUE or FALSE.", fixed = TRUE)
+})
+
 test_that("population values of information multiply the per-person values", {
   psa <- pex_run_psa(pex_test_three_state(), n_sim = 200, seed = 11)
   wtp <- c(0, 20000, 50000)
@@ -2161,6 +2174,39 @@ test_that("pex_enbs takes the EVSI's population or rescales it to the one given"
   expect_equal(en$evsi, real$evsi * pop)
   expect_equal(en$enbs, real$evsi * pop - (1000 + 10 * c(10, 100)))
   expect_equal(attr(en, "wtp"), 25000)
+})
+
+test_that("pex_enbs smooths the ENBS over the sizes and finds the best size between them", {
+  n <- c(10, 25, 50, 100, 250, 500, 1000, 2500, 5000)
+  # A noiseless EVSI of 1e7 x n / (n + 100) for the population, at a cost of
+  # 1,000 per person: the best size is sqrt(1e7 x 100 / 1000) - 100 = 900.
+  ev <- structure(data.frame(n = n, evsi = 1e7 * n / (n + 100)), wtp = 20000, evpi = 2e7,
+                  evppi = 1e7, population = 100, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, 0, 1000, smooth = TRUE)
+  expect_named(en, c("n", "people", "evsi", "cost", "enbs", "enbs_smooth"))
+  expect_lt(max(abs(en$enbs_smooth - en$enbs)), 0.05 * max(en$enbs))
+  expect_equal(attr(en, "best_n"), 900, tolerance = 0.05)
+  expect_equal(attr(en, "best_n") %% 1, 0)
+  expect_true(attr(en, "near")[1] <= attr(en, "best_n") &&
+                attr(en, "best_n") <= attr(en, "near")[2])
+  curve <- attr(en, "smooth")
+  expect_equal(range(curve$knots), log(range(n)))
+  expect_length(curve$knots, 6)
+  expect_equal(stats::splinefun(curve$knots, curve$values, method = "natural")(log(n)),
+               en$enbs_smooth)
+  expect_output(print(en), "Smoothed over the sizes, the best size is", fixed = TRUE)
+  expect_true("Smoothed ENBS" %in% names(.pex_enbs_table(en)))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_silent(pex_plot_enbs(en))
+  plain <- pex_enbs(ev, 0, 1000)
+  expect_equal(attr(plain, "best_n"), 1000)
+  expect_null(attr(plain, "smooth"))
+  expect_error(pex_enbs(ev[1:3, ], 0, 1000, smooth = TRUE),
+               "pex_enbs(): smoothing needs the EVSI of four sizes of study or more.",
+               fixed = TRUE)
+  expect_error(pex_enbs(ev, 0, 1000, smooth = "yes"),
+               "pex_enbs(): 'smooth' must be TRUE or FALSE.", fixed = TRUE)
 })
 
 test_that("pex_enbs explains what it needs", {

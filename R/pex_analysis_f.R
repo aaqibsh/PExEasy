@@ -2624,17 +2624,26 @@ pex_expected_loss <- function(psa, wtp, population = 1) {
 #' where \eqn{n_k}{n[k]} is the number of people treated in year k
 #' (`per_year`). People treated in the first year are not discounted, as
 #' costs and effects in the first cycle of a model that discounts from the
-#' start of each cycle. The voi package's `pop_voi()` and `enbs()` discount
-#' continuously instead, `per_year * (1 - exp(-discount * years)) /
-#' discount` for the same number each year: about 2% fewer people over 10
-#' years at 3.5% (388,124 rather than 395,954 for 46,000 a year). Give that
-#' number as the population to reproduce their results.
+#' start of each cycle.
+#'
+#' With `continuous = TRUE`, the people of each year are spread evenly over
+#' it and discounted continuously at the rate `discount`, as the voi
+#' package's `pop_voi()` and `enbs()` do:
+#' \deqn{\sum_{k=1}^{years} n_k \int_{k-1}^{k} e^{-discount \, t} dt}{
+#' sum over k = 1, ..., years of n[k] times the integral from k - 1 to k of
+#' exp(-discount t)}
+#' which is `per_year * (1 - exp(-discount * years)) / discount` for the same
+#' number each year (and `per_year * years` at a rate of 0): about 2% fewer
+#' people over 10 years at 3.5% (388,124 rather than 395,954 for 46,000 a
+#' year).
 #'
 #' @param per_year Number of people who would be treated each year: one
 #'   number, or one per year (to allow for a growing uptake, for example).
 #' @param years Number of years the decision applies (often 10 to 20), a
 #'   whole number from 1 to 1,000.
 #' @param discount Discount rate per year, e.g. `0.035` for 3.5%.
+#' @param continuous `TRUE` to discount continuously, as the voi package
+#'   does, rather than once a year (`FALSE`, the default).
 #'
 #' @return One number.
 #' @references Rothery C, Strong M, Koffijberg HE, et al. Value of
@@ -2647,7 +2656,9 @@ pex_expected_loss <- function(psa, wtp, population = 1) {
 #' @examples
 #' pex_population(1000, years = 10, discount = 0.035)
 #' pex_population(c(500, 800, 1000, 1000, 1000), years = 5)
-pex_population <- function(per_year, years, discount = 0.035) {
+#' # As voi's pop_voi(): 388,124 people
+#' pex_population(46000, years = 10, continuous = TRUE)
+pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE) {
   if (!is.numeric(years) || length(years) != 1L || !is.finite(years) ||
       years < 1 || years > 1000 || years != round(years)) {
     stop("pex_population(): 'years' must be a whole number from 1 to 1,000.",
@@ -2662,7 +2673,16 @@ pex_population <- function(per_year, years, discount = 0.035) {
       discount < 0) {
     stop("pex_population(): 'discount' must be a number of 0 or more.", call. = FALSE)
   }
-  sum(rep_len(per_year, years) / (1 + discount)^(seq_len(years) - 1L))
+  if (!isTRUE(continuous) && !isFALSE(continuous)) {
+    stop("pex_population(): 'continuous' must be TRUE or FALSE.", call. = FALSE)
+  }
+  n <- rep_len(per_year, years)
+  start <- seq_len(years) - 1L
+  if (!continuous) return(sum(n / (1 + discount)^start))
+  if (discount == 0) return(sum(n))
+  # The integral over year k is exp(-r (k - 1)) (1 - exp(-r)) / r; expm1()
+  # keeps its digits at small rates.
+  sum(n * exp(-discount * start)) * -expm1(-discount) / discount
 }
 
 .pex_check_population <- function(population, fn) {
@@ -3254,7 +3274,18 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' are nearly as good, and another PSA could make one of them the best.
 #' To reproduce voi's ENBS of a trial, give half its cost per participant,
 #' which it multiplies by `n`, the size of each group, and its population,
-#' which it discounts continuously (see [pex_population()]).
+#' which it discounts continuously (`pex_population(continuous = TRUE)`).
+#'
+#' With `smooth = TRUE`, the ENBS is smoothed over the sizes, which needs
+#' four sizes or more, as voi's `enbs(smooth = TRUE)` does: a penalized
+#' cubic regression spline of the ENBS on the logarithm of the size, with at
+#' most six knots (one fewer than the sizes) at evenly spaced sizes and its
+#' penalty chosen by generalized cross-validation. The best size is then the
+#' whole number of people, from the smallest size to the largest, with the
+#' highest smoothed ENBS, and the sizes near it are read off the same curve:
+#' smoothing finds a best size between those estimated and through the noise
+#' of their estimates. (voi fits a thin plate spline of the ENBS on the size
+#' itself, with mgcv, so its smoothed best size differs a little.)
 #'
 #' A cost is known unless given a 95% interval (`setup_cost_range`,
 #' `cost_per_person_range`). With known costs, an EVSI with standard errors
@@ -3284,6 +3315,9 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   the costs, when they are uncertain: each the lower and upper ends, two
 #'   numbers of 0 or more that hold the cost, which stays the estimate.
 #'   `NULL` (the default) for a known cost.
+#' @param smooth `TRUE` to smooth the ENBS over the sizes and read the best
+#'   size off the smoothed curve (four sizes or more); `FALSE`, the default,
+#'   takes the best of the sizes estimated.
 #'
 #' @return A data frame of class `pex_enbs` with one row per size, in the
 #'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
@@ -3293,10 +3327,15 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   interval of a cost, also `cost_sd`, the standard deviation of the
 #'   study's cost; `enbs_sd`, that of the ENBS; and `p_worth`, the
 #'   probability that a study of that size is worth its cost (both `NA`
-#'   where the EVSI's standard error is). Its attributes are `best_n` (the
-#'   size with the highest ENBS, the smallest of tied sizes), `best_enbs`,
-#'   `near` (the smallest and largest sizes whose ENBS is within 5% of the
-#'   highest), `population`, `setup_cost`, `cost_per_person`, the intervals
+#'   where the EVSI's standard error is). With `smooth = TRUE`, also
+#'   `enbs_smooth`, the smoothed ENBS of each size. Its attributes are
+#'   `best_n` (the size with the highest ENBS, the smallest of tied sizes, or
+#'   the whole number with the highest smoothed ENBS), `best_enbs` (its ENBS,
+#'   smoothed if smoothed), `near` (the smallest and largest sizes whose ENBS
+#'   is within 5% of the highest), `smooth` (with `smooth = TRUE`: the
+#'   smoothed curve as its knots, logarithms of sizes, and its values there,
+#'   which `stats::splinefun(knots, values, method = "natural")` joins),
+#'   `population`, `setup_cost`, `cost_per_person`, the intervals
 #'   given (`setup_cost_range`, `cost_per_person_range`), and the EVSI's
 #'   `wtp`, `evpi` and `evppi` (both for the population), `design`,
 #'   `parameters`, `sd` and `seed`.
@@ -3322,8 +3361,12 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'                    cost_per_person_range = c(300, 700))
 #' unsure
 #' pex_plot_enbs(unsure, currency = "GBP")
+#' # Smoothed over the sizes: the best size between those estimated
+#' pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+#'          population = pex_population(40000, years = 10), smooth = TRUE)
 pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
-                     setup_cost_range = NULL, cost_per_person_range = NULL) {
+                     setup_cost_range = NULL, cost_per_person_range = NULL,
+                     smooth = FALSE) {
   if (!.pex_is_evsi(evsi)) {
     stop("pex_enbs(): 'evsi' must be the result of pex_evsi().", call. = FALSE)
   }
@@ -3346,6 +3389,12 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   if (!is.null(population) && !(is.numeric(population) && length(population) == 1L &&
                                 is.finite(population) && population > 0)) {
     stop("pex_enbs(): 'population' must be a number above 0.", call. = FALSE)
+  }
+  if (!isTRUE(smooth) && !isFALSE(smooth)) {
+    stop("pex_enbs(): 'smooth' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (smooth && length(unique(evsi$n)) < 4L) {
+    stop("pex_enbs(): smoothing needs the EVSI of four sizes of study or more.", call. = FALSE)
   }
   own <- attr(evsi, "population")
   if (own == 0) {
@@ -3379,9 +3428,16 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
     out$enbs_sd <- sqrt(se^2 + out$cost_sd^2)
     out$p_worth <- stats::pnorm(0, out$enbs, out$enbs_sd, lower.tail = FALSE)
   }
-  best <- .pex_enbs_best(out$n, out$enbs)
+  curve <- NULL
+  if (smooth) {
+    curve <- .pex_enbs_smooth(out$n, out$enbs)
+    out$enbs_smooth <- .pex_enbs_smooth_at(curve, out$n)
+    best <- .pex_enbs_smooth_best(curve, out$n)
+  } else {
+    best <- .pex_enbs_best(out$n, out$enbs)
+  }
   structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
-            best_enbs = best$enbs, near = best$near, population = population,
+            best_enbs = best$enbs, near = best$near, smooth = curve, population = population,
             setup_cost = setup_cost, cost_per_person = cost_per_person,
             setup_cost_range = if (!is.null(setup_cost_range)) as.numeric(setup_cost_range),
             cost_per_person_range = if (!is.null(cost_per_person_range)) {
@@ -3400,6 +3456,61 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   best <- max(enbs)
   list(n = min(n[enbs == best]), enbs = best,
        near = range(n[enbs >= best - abs(0.05 * best)]))
+}
+
+# The ENBS `y` smoothed over the sizes `n` (D213), as voi's enbs(smooth =
+# TRUE): a penalized cubic regression spline of y on log(n), mgcv's "cr"
+# smooth (.pex_cr_basis()), with min(6, sizes - 1) knots at evenly spaced
+# distinct sizes and its penalty chosen by generalized cross-validation. The
+# spline is set by its values at the knots, so it is returned as those, on
+# the log scale: list(knots, values), joined by a natural cubic spline.
+.pex_enbs_smooth <- function(n, y) {
+  x <- log(n)
+  ux <- sort(unique(x))
+  K <- min(6L, length(ux) - 1L)
+  knots <- ux[unique(round(seq(1, length(ux), length.out = K)))]
+  # Knots far closer together than others would make .pex_cr_basis() build
+  # the spline on the ranks of the sizes, which the knots cannot redraw.
+  if (max(diff(knots)) > 1e6 * min(diff(knots))) {
+    stop("pex_enbs(): the sizes are too unevenly spread to smooth the ENBS over them.",
+         call. = FALSE)
+  }
+  basis <- .pex_cr_basis(x, K)
+  X <- basis$X
+  # As in .pex_smooth_fit(): with X'X = R'R and R'^-1 S R^-1 = U diag(ev) U',
+  # the coefficients for penalty lambda are R^-1 U diag(1 / (1 + lambda ev)) z,
+  # z = U'R'^-1 X'y, and the GCV score picks lambda (mgcv's, without its
+  # factor on the degrees of freedom).
+  Ri <- backsolve(chol(crossprod(X)), diag(K))
+  eg <- eigen(crossprod(Ri, basis$S %*% Ri), symmetric = TRUE)
+  ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
+  RiU <- Ri %*% eg$vectors
+  z <- drop(crossprod(RiU, crossprod(X, y)))
+  rss_unpenalized <- sum((y - X %*% (RiU %*% z))^2)
+  lambda <- c(0, 10^seq(log10(1e-3 / max(ev)), log10(1e3 / min(ev[ev > 0])), by = 0.001))
+  shrink <- 1 / (1 + outer(lambda, ev))
+  edf <- rowSums(shrink)
+  m <- length(y)
+  gcv <- m * (drop((1 - shrink)^2 %*% z^2) + rss_unpenalized) / (m - edf)^2
+  gcv[m - edf <= 0] <- Inf
+  best <- which.min(gcv)
+  list(knots = knots, values = drop(RiU %*% (shrink[best, ] * z)))
+}
+
+# The smoothed ENBS of a curve from .pex_enbs_smooth() at the sizes `n`.
+.pex_enbs_smooth_at <- function(curve, n) {
+  stats::splinefun(curve$knots, curve$values, method = "natural")(log(n))
+}
+
+# The best size of a smoothed ENBS, as voi reads it: the whole number of
+# people from the smallest size `n` to the largest (in steps of more than 1
+# only past a million of them) with the highest smoothed ENBS, as
+# .pex_enbs_best() reads the sizes estimated.
+.pex_enbs_smooth_best <- function(curve, n) {
+  lo <- min(n)
+  hi <- max(n)
+  grid <- unique(c(seq(lo, hi, by = max(1, ceiling((hi - lo) / 1e6))), hi))
+  .pex_enbs_best(grid, .pex_enbs_smooth_at(curve, grid))
 }
 
 # Whether `range` is the 95% interval of a cost (D109): two finite numbers of
@@ -3438,6 +3549,20 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   given <- vapply(costs, \(a) !is.null(attr(x, paste0(a, "_range"))), logical(1))
   for (a in costs[given]) {
     if (!.pex_cost_range_ok(attr(x, paste0(a, "_range")), attr(x, a))) return(FALSE)
+  }
+  # A smoothed ENBS (D213): its column with its curve, knots in order and a
+  # finite value at each, spanning the sizes.
+  curve <- attr(x, "smooth")
+  if (is.null(curve) != is.null(x[["enbs_smooth"]])) return(FALSE)
+  if (!is.null(curve)) {
+    knots <- curve$knots
+    if (!(is.list(curve) && is.numeric(knots) && length(knots) >= 3L &&
+          all(is.finite(knots)) && all(diff(knots) > 0) && is.numeric(curve$values) &&
+          length(curve$values) == length(knots) && all(is.finite(curve$values)) &&
+          is.numeric(x$enbs_smooth) && all(is.finite(x$enbs_smooth)) &&
+          isTRUE(all.equal(range(knots), log(range(x$n)))))) {
+      return(FALSE)
+    }
   }
   spread <- c("cost_sd", "enbs_sd", "p_worth") %in% names(x)
   if (!any(spread)) return(!any(given))

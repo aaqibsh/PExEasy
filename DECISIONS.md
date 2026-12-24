@@ -8358,3 +8358,24 @@ later), **Open** (needs your input before going further).
   inch, Calibri 11 points, tables in 9 points across the page; (3) a
   column is at least as wide as its longest word, and the rest of the width
   goes by its text's length; (4) diagrams and plots are images, not shapes.
+
+### D213. Value of information extras: continuous discounting and a smoothed ENBS — Adopted **[discuss]**
+
+- **What:** D140's first and third points. `pex_population(continuous =
+  TRUE)` spreads each year's people over the year and discounts them
+  continuously, as voi's `pop_voi()` (which gives one year's people at a
+  rate of 0, where PExEasy gives all years'). `pex_enbs(smooth = TRUE)`
+  fits a penalized cubic regression spline (the EVPPI's "cr" basis, GCV
+  without the EVPPI's factor of 1.4) of the ENBS on the log of the size,
+  with min(6, sizes - 1) knots, and reads the best whole number of people
+  off it; the curve is kept as its knots and values, which
+  `splinefun(..., method = "natural")` redraws. Print, plot, report,
+  methods and the app's ENBS card (a box) show it.
+- **Why:** voi's results needed the population worked out by hand, and the
+  best size was only ever one of the sizes estimated.
+- **[discuss]:** (1) the log of the size and a cubic regression spline,
+  where voi uses the size and a thin plate spline, so the smoothed best size
+  differs a little from voi's; (2) the probability that the best size is
+  worth its cost is given only when it is a size estimated; (3) the app
+  keeps yearly discounting of the population (no box for continuous);
+  (4) D140's second point, an EVSI made elsewhere, still waits.

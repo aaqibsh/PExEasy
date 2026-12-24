@@ -1127,8 +1127,11 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   if (!.pex_is_enbs(enbs)) {
     stop("'enbs' must be a data frame from pex_enbs().", call. = FALSE)
   }
-  keys <- c("Population EVSI", "Study cost", "ENBS")
-  cols <- c(.pex_pal[2L], .pex_ink[["secondary"]], .pex_pal[1L])
+  # A smoothed ENBS (D213) is drawn as a line through the sizes, with the
+  # ENBS of each size as points, and its best size is read off the line.
+  curve <- attr(enbs, "smooth")
+  keys <- c("Population EVSI", "Study cost", "ENBS", if (!is.null(curve)) "ENBS smoothed")
+  cols <- c(.pex_pal[2L], .pex_ink[["secondary"]], .pex_pal[1L], .pex_pal[1L])[seq_along(keys)]
   lg <- .pex_legend_grid(keys)
   op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
   on.exit(graphics::par(op))
@@ -1146,8 +1149,13 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   cost_sd <- d[["cost_sd"]]
   cost_lower <- if (!is.null(cost_sd)) pmax(0, d$cost - 1.96 * cost_sd)
   cost_upper <- if (!is.null(cost_sd)) d$cost + 1.96 * cost_sd
+  if (!is.null(curve)) {
+    along <- exp(seq(log(min(d$n)), log(max(d$n)), length.out = 200L))
+    smoothed <- .pex_enbs_smooth_at(curve, along)
+  }
   .pex_frame(range(d$n),
-             range(d$evsi, d$cost, d$enbs, 0, lower, upper, cost_upper, finite = TRUE),
+             range(d$evsi, d$cost, d$enbs, 0, lower, upper, cost_upper,
+                   if (!is.null(curve)) smoothed, finite = TRUE),
              paste("ENBS at", money, "per QALY"),
              if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                "People in the study",
@@ -1157,11 +1165,15 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
   graphics::lines(d$n, d$evsi, col = cols[1L], lwd = 2)
   graphics::lines(d$n, d$cost, col = cols[2L], lty = 2, lwd = 1.5)
-  graphics::lines(d$n, d$enbs, col = cols[3L], lwd = 2)
+  if (is.null(curve)) {
+    graphics::lines(d$n, d$enbs, col = cols[3L], lwd = 2)
+  } else {
+    graphics::lines(along, smoothed, col = cols[4L], lwd = 2)
+  }
   graphics::points(d$n, d$enbs, pch = 19, cex = 0.9, col = cols[3L])
   # The best size, when it is worth its cost: circled, with its label in the
   # top margin, clear of the lines, above a dotted guide.
-  best <- .pex_enbs_best(d$n, d$enbs)
+  best <- if (is.null(curve)) .pex_enbs_best(d$n, d$enbs) else .pex_enbs_smooth_best(curve, d$n)
   if (best$enbs > 0) {
     graphics::points(best$n, best$enbs, pch = 1, cex = 2.2, lwd = 1.5,
                      col = .pex_ink[["primary"]])
@@ -1170,11 +1182,17 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
     graphics::mtext(paste("Best:", .pex_report_num(best$n)), side = 3, at = best$n,
                     line = 0.1, cex = 0.75, col = .pex_ink[["primary"]])
   }
-  .pex_legend(legend = keys, col = cols, lty = c(1, 2, 1), lwd = c(2, 1.5, 2), ncol = lg$ncol)
+  if (is.null(curve)) {
+    .pex_legend(legend = keys, col = cols, lty = c(1, 2, 1), lwd = c(2, 1.5, 2), ncol = lg$ncol)
+  } else {
+    .pex_legend(legend = keys, col = cols, lty = c(1, 2, 0, 1), lwd = c(2, 1.5, 2, 2),
+                pch = c(NA, NA, 19, NA), ncol = lg$ncol)
+  }
   people <- if (identical(attr(enbs, "design"), "trial_binary")) "per group" else "in the study"
-  .pex_readout_panel(list(list(name = keys[1L], x = d$n, y = d$evsi),
-                          list(name = keys[2L], x = d$n, y = d$cost),
-                          list(name = keys[3L], x = d$n, y = d$enbs)),
+  .pex_readout_panel(c(list(list(name = keys[1L], x = d$n, y = d$evsi),
+                            list(name = keys[2L], x = d$n, y = d$cost),
+                            list(name = keys[3L], x = d$n, y = d$enbs)),
+                       if (!is.null(curve)) list(list(name = keys[4L], x = along, y = smoothed))),
                      \(x) paste("With", .pex_readout_n(x, "person", "people", 15), people),
                      "money")
   invisible(enbs)

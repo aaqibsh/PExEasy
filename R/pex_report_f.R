@@ -1896,6 +1896,7 @@ img, svg { max-width: 100%; height: auto; }
   uncertain <- any(vapply(enbs, \(e) !is.null(e[["enbs_sd"]]), logical(1)))
   known_se <- any(vapply(enbs, \(e) !is.null(e[["se"]]) && is.null(e[["enbs_sd"]]),
                          logical(1)))
+  smoothed <- any(vapply(enbs, \(e) !is.null(attr(e, "smooth")), logical(1)))
   out <- c(paste0("<h3>Net benefit of ", if (several) "studies" else "a study", "</h3>"),
            paste0("<p>The expected net benefit of sampling (ENBS) for a population of ",
                   .pex_fmt(population, 0), " people: the EVSI of each number of people in a ",
@@ -1904,6 +1905,16 @@ img, svg { max-width: 100%; height: auto; }
                   "best of the sizes estimated has the highest ENBS. Sizes with an ENBS within ",
                   "5% of the highest are nearly as good: the EVSI estimates vary with the ",
                   "samples, and another PSA could make one of them the best.",
+                  if (smoothed) {
+                    paste(if (several) " Where the ENBS is smoothed" else
+                            " The ENBS is smoothed",
+                          "over the sizes, by a penalized cubic regression spline of the",
+                          "ENBS on the logarithm of the size (at most six knots, its penalty",
+                          "chosen by generalized cross-validation), as voi's",
+                          "enbs(smooth = TRUE) does: the best size is the whole number of",
+                          "people, from the smallest size to the largest, with the highest",
+                          "smoothed ENBS, and the sizes near it are read off the same curve.")
+                  },
                   if (known_se && !uncertain) {
                     paste(" The standard errors are those of the population EVSI, as the",
                           "costs are known; the band around the ENBS spans 1.96 of them",
@@ -2150,31 +2161,40 @@ img, svg { max-width: 100%; height: auto; }
          if (identical(attr(enbs, "design"), "trial_binary")) ", in both groups", ".")
 }
 
-# The best size of a result of pex_enbs(), worked out from its rows, and the
-# sizes near it, or that no size is worth its cost: sentences with `money()`
-# for the ENBS. With uncertain costs (D109), the probability that a study of
-# the best size is worth its cost, unless it is missing.
+# The best size of a result of pex_enbs(), worked out from its rows or from
+# its smoothed curve (D213), and the sizes near it, or that no size is worth
+# its cost: sentences with `money()` for the ENBS. With uncertain costs
+# (D109), the probability that a study of the best size is worth its cost,
+# unless it is missing or the best size is not one estimated.
 .pex_enbs_best_text <- function(enbs, money) {
   people <- if (identical(attr(enbs, "design"), "trial_binary")) "people per group" else "people"
-  best <- .pex_enbs_best(enbs$n, enbs$enbs)
+  curve <- attr(enbs, "smooth")
+  smoothed <- !is.null(curve)
+  best <- if (smoothed) .pex_enbs_smooth_best(curve, enbs$n) else .pex_enbs_best(enbs$n, enbs$enbs)
   size <- paste(.pex_report_num(best$n), people)
-  i <- which(enbs$n == best$n & enbs$enbs == best$enbs)[1L]
+  i <- which(enbs$n == best$n & (smoothed | enbs$enbs == best$enbs))[1L]
   p <- enbs[["p_worth"]][i]
   chance <- if (!is.null(p) && !is.na(p)) {
     paste0("The probability that a study of ", size, " is worth its cost is ",
            .pex_pct(p, enbs$enbs_sd[i] == 0), ".")
   }
+  value <- if (smoothed) "smoothed ENBS" else "ENBS"
   if (best$enbs <= 0) {
-    return(c(paste0("No size is worth its cost: the highest ENBS, at ", size, ", is ",
+    return(c(paste0("No size is worth its cost: the highest ", value, ", at ", size, ", is ",
                     money(best$enbs), "."), chance))
   }
-  c(paste0("The best of these sizes is ", size, " (ENBS ", money(best$enbs), ")."),
-    if (best$near[1L] == best$near[2L]) {
-      "No other size has an ENBS within 5% of it."
+  c(if (smoothed) {
+      paste0("Smoothed over the sizes, the best size is ", size, " (smoothed ENBS ",
+             money(best$enbs), ").")
     } else {
-      paste0("The smallest and largest sizes with an ENBS within 5% of it are ",
-             .pex_report_num(best$near[1L]), " and ", .pex_report_num(best$near[2L]), " ",
-             people, ".")
+      paste0("The best of these sizes is ", size, " (ENBS ", money(best$enbs), ").")
+    },
+    if (best$near[1L] == best$near[2L]) {
+      paste0("No other size has ", if (smoothed) "a smoothed" else "an", " ENBS within 5% of it.")
+    } else {
+      paste0("The smallest and largest sizes with ", if (smoothed) "a smoothed" else "an",
+             " ENBS within 5% of it are ", .pex_report_num(best$near[1L]), " and ",
+             .pex_report_num(best$near[2L]), " ", people, ".")
     },
     chance)
 }
@@ -2185,6 +2205,7 @@ img, svg { max-width: 100%; height: auto; }
                     .pex_fmt(enbs$enbs, 0))
   names(out) <- c(if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                     "People", "Population EVSI", "Study cost", "ENBS")
+  if (!is.null(enbs[["enbs_smooth"]])) out[["Smoothed ENBS"]] <- .pex_fmt(enbs$enbs_smooth, 0)
   if (!is.null(enbs[["se"]])) out[["Standard error"]] <- .pex_fmt(enbs[["se"]], 0)
   if (!is.null(enbs[["enbs_sd"]])) {
     out[["Standard deviation of the ENBS"]] <- .pex_fmt(enbs$enbs_sd, 0)

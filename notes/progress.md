@@ -27620,6 +27620,14 @@ Word file. New test file `test-pex_docx_f.R` (4 tests, 20 expectations), run
 once; LibreOffice opened the report, the methods file and a tree's summary,
 viewed once (column widths and the square decision node fixed after it).
 
+## 11.83 Value of information extras (D213)
+
+`pex_population(continuous = TRUE)`; `pex_enbs(smooth = TRUE)` with
+`.pex_enbs_smooth()`, `.pex_enbs_smooth_at()`, `.pex_enbs_smooth_best()`;
+print, plot, report, methods and an app box. Two new tests, run once (the new
+smoothing test's fixture and its fit bound corrected before its first
+commit); the plot viewed once. D140's EVSI made elsewhere still waits.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
