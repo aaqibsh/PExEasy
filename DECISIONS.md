@@ -7254,3 +7254,61 @@ later), **Open** (needs your input before going further).
       bullet no longer says threshold, two-way, horizon, survival and
       budget impact are unavailable for simulations (D168, D169), only
       results by health state.
+
+### D175. hesim's three-state cancer simulation as an example — Adopted **[discuss]**
+- **Status:** built (progress.md 11.33).
+- **What:** `pex_example("cancer_sim")`, "Cancer: stable disease,
+  progression and death (Incerti and Jansen 2021)", the worked example of
+  the paper on hesim (Incerti and Jansen 2021, arXiv:2102.09437, section
+  4.1): an individual-level continuous-time model of two new first-line
+  treatments (New 1, New 2) against standard of care (SOC), for 1,000
+  patients whose age (normal, mean 45, standard deviation 7) and sex (51%
+  women) are drawn at the start. From stable disease, progression and
+  death follow Weibull curves fitted to hesim's simulated data `onc3`,
+  one per transition, with the strategy, sex and age acting on the log
+  of the scale (flexsurv's parametrization); after progression, death
+  follows a Weibull curve of the time since progression (the clock
+  restarts), with sex and age but no treatment effect; everybody dies at
+  100 at the latest. Utilities 0.8 and 0.6, medical costs 2,000 and 9,500
+  a year by state; first-line drugs 2,000, 12,000 and 15,000 a year; after
+  progression every patient takes the same second line, 1,500 a year for
+  3 months and 1,200 after; costs and QALYs discounted continuously at 3%.
+- **How:** patient items draw the age and sex and give each patient the
+  three scales (`scale_sp_pt`, `scale_sd_pt`, `scale_pd_pt`); reactions of
+  each strategy schedule its times from stable disease with its effect,
+  `exp(b_new1_sp)` and so on, so that no formula names a strategy; the
+  first-line drug cost is set by each strategy's reaction to `start`;
+  `progression` sets the utility and costs of progression, schedules
+  `later_2l` (the cheaper second line) 3 months later and moves `death`
+  to a Weibull time from progression; `old_age` ends the patient at
+  `max(0, max_age - age)`. The 16 curve parameters are the paper's fits,
+  refitted with its code (flexsurv 2.4.0, hesim 0.5.8's `onc3`) and kept
+  to 7 significant digits; the release script accepts them within a tenth
+  of each coefficient's standard error of its own fits, as the likelihood
+  of the curve from progression is flat in its scale and age (age is not
+  centred), so that runs of the same fit differ by a few hundredths of a
+  standard error.
+- **Why:** the user's request of 24 December 2026 ("resume the engine
+  correction so that we can bring the cancer thing"), D174's deferred
+  item. The engine corrections it waited for were done in 11.28 to 11.30;
+  the four still open (normal draws, two Gompertz edge cases, a warning)
+  touch neither Weibull draws nor this model.
+- **Checked (minimal, as the user asked: "keep test minimal at low
+  counts"):** hesim's own simulation of the same model with fixed values
+  (1,000,000 patients, run once for the test's reference means) gives
+  6.600, 7.123 and 7.544 QALYs and 62,502, 125,413 and 153,067 in costs,
+  next to the paper's PSA means (6.58, 7.10, 7.52; 62,136, 124,687,
+  152,146); PExEasy with 1,000 patients agrees within 0.7 standard errors
+  on 12 numbers (QALYs, undiscounted QALYs and life years, costs). The
+  cross-check block (hesim with large runs) runs at the release.
+- **[discuss]:** (1) the population is drawn in the model (items), as
+  the paper draws it, not given as a table of patients; (2) the
+  utilities and medical costs carry the paper's distributions (beta with
+  SEs 0.02 and 0.05; gamma with the SE equal to the mean), but the
+  curves' coefficients have none, as their correlations would need the
+  covariance matrices (97 numbers): a PSA of the example varies the
+  utilities and medical costs only, which its description says (hesim's
+  PSA also draws the coefficients); (3) the willingness to pay is
+  100,000, the paper's ICER table's, and the currency US dollars;
+  (4) hesim's continuous 3% is entered as exp(0.03) − 1, as in the hip
+  replacement simulation (D149).

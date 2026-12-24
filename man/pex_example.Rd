@@ -7,8 +7,8 @@
 pex_example(
   name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker", "sick_sicker_time",
     "cancer_psm", "diet_tree", "migraine_tree", "tegaderm_tree", "ssd_sim",
-    "sick_sicker_microsim", "markov_sim", "thr_sim", "exacerbations", "ebc_sim",
-    "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
+    "sick_sicker_microsim", "markov_sim", "thr_sim", "cancer_sim", "exacerbations",
+    "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
     "no_cycles_sim", "ranges_sim", "ssd_streams_sim", "ebc_psa_sim", "beds_sim")
 )
 }
@@ -152,6 +152,17 @@ change at 65, 75 and 85, drawn again at each event and change of age
 band. We took it from the hesim package's vignette "Time inhomogeneous
 Markov individual-level models"; the tests and the validation article
 compare its results with hesim's.
+\item \code{"cancer_sim"}: the worked example of Incerti and Jansen (2021), a
+cancer model with stable disease, progression and death, comparing two
+new first-line treatments with standard of care in 1,000 patients whose
+age and sex are drawn at the start. From stable disease, progression
+and death follow Weibull curves fitted to hesim's simulated data, with
+the treatment, sex and age acting on their scales; after progression,
+death follows a Weibull curve of the time since progression, and
+nobody lives beyond 100. The second line costs more in its first 3
+months. A PSA varies the utilities and medical costs only. We took it
+from the paper on the hesim package; the tests compare its results with
+hesim's.
 \item \code{"exacerbations"}: an illustrative simulation, with made-up inputs, of a
 chronic disease with exacerbations, such as chronic obstructive
 pulmonary disease, over 10 years. Each patient's exacerbations come at
@@ -329,9 +340,9 @@ trees", "Decision tree with PSA (Jenks 2016)" and the vignette of the
 sumatriptan model.
 
 Incerti D, Jansen JP. hesim: health economic simulation modeling and
-decision analysis. arXiv:2102.09437; 2021. Vignettes "Time inhomogeneous
-Markov cohort models" and "Time inhomogeneous Markov individual-level
-models".
+decision analysis. arXiv:2102.09437; 2021. Its oncology example (section
+4.1) and the vignettes "Time inhomogeneous Markov cohort models" and "Time
+inhomogeneous Markov individual-level models".
 
 Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
 Technology Assessments in R using Discrete EveNts. R package version 2.0.6;

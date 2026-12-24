@@ -4751,6 +4751,126 @@ pex_event_effects <- function(model) {
                           accrual = c("ongoing", "ongoing", "instant")))
 }
 
+# The oncology example of Incerti and Jansen (2021, section 4.1), the paper on
+# hesim: Weibull curves per transition fitted to hesim's data onc3 with the
+# paper's code (flexsurv), the clock reset at progression, death at 100.
+# Each strategy's effect on the scales is in its own reactions, so that no
+# formula names a strategy.
+.pex_example_cancer_sim <- function() {
+  row <- function(event, strategy, action, target, expression = "") {
+    data.frame(event = event, strategy = strategy, action = action, target = target,
+               expression = expression, condition = "")
+  }
+  # The times from stable disease of each strategy: its effect multiplies the
+  # patient's scale of SOC.
+  from_stable <- function(target, curve) {
+    effect <- c(SOC = "", "New 1" = paste0(" * exp(b_new1_", curve, ")"),
+                "New 2" = paste0(" * exp(b_new2_", curve, ")"))
+    row("", names(effect), "schedule", target,
+        paste0("rweibull(1, shape_", curve, ", scale_", curve, "_pt", effect, ")"))
+  }
+  curve_pars <- function(curve, to, strategies = TRUE) {
+    data.frame(
+      name = paste0(c("shape_", "scale_", if (strategies) c("b_new1_", "b_new2_"),
+                      "b_female_", "b_age_"), curve),
+      description = c(paste("Shape of the Weibull time", to),
+                      "Scale of that curve before the covariates (flexsurv's)",
+                      if (strategies) {
+                        paste("Effect of", c("New 1", "New 2"), "on the log of that scale")
+                      },
+                      "Effect of being a woman on the log of that scale",
+                      "Effect of a year of age on the log of that scale"))
+  }
+  pars <- rbind(
+    data.frame(name = c("mean_age", "sd_age", "p_female", "max_age"),
+               description = c("Mean age at the start (years)",
+                               "Standard deviation of the age at the start (years)",
+                               "Share of women", "Age by which every patient has died")),
+    curve_pars("sp", "from stable disease to progression"),
+    curve_pars("sd", "from stable disease to death"),
+    curve_pars("pd", "from progression to death (time since progression)", FALSE),
+    data.frame(name = c("u_stable", "u_prog", "c_med_stable", "c_med_prog", "c_soc", "c_new1",
+                        "c_new2", "c_2l_first", "c_2l", "t_2l_first"),
+               description = c("Utility with stable disease", "Utility after progression",
+                               "Medical costs per year with stable disease",
+                               "Medical costs per year after progression",
+                               "Drug costs per year of SOC", "Drug costs per year of New 1",
+                               "Drug costs per year of New 2",
+                               "Drug costs per year of the second line at first",
+                               "Drug costs per year of the second line after that",
+                               "Years of the second line at its first cost")))
+  pars$value <- c(45, 7, 0.51, 100,
+                  2.018908, 18.42849, 0.1755205, 0.2711593, -0.1690089, -0.01593345,
+                  2.462449, 13.30507, 0.1357376, 0.2409748, -0.07900384, -0.004112094,
+                  3.426486, 10.32482, -0.08927089, -0.002473319,
+                  0.8, 0.6, 2000, 9500, 2000, 12000, 15000, 1500, 1200, 0.25)
+  pars$dist <- ifelse(pars$name %in% c("u_stable", "u_prog"), "beta",
+                      ifelse(pars$name %in% c("c_med_stable", "c_med_prog"), "gamma", "fixed"))
+  pars$se <- unname(c(u_stable = 0.02, u_prog = 0.05, c_med_stable = 2000,
+                      c_med_prog = 9500)[pars$name])
+  pex_model(
+    type = "des",
+    name = "Cancer: stable disease, progression and death, patient by patient",
+    description = paste(
+      "A model of cancer with three states (stable disease, progression and death) that",
+      "compares two new first-line treatments, New 1 and New 2, with standard of care (SOC),",
+      "patient by patient in continuous time: the worked example of Incerti and Jansen",
+      "(2021). Each patient's age (mean 45, standard deviation 7) and sex (51% women) are",
+      "drawn at the start. From stable disease, the times to progression and to death follow",
+      "Weibull curves fitted to hesim's simulated trial data, with the treatment, sex and",
+      "age acting on their scales; after progression, death follows a Weibull curve of the",
+      "time since progression, without a treatment effect, and nobody lives beyond 100.",
+      "Utilities are 0.8 with stable disease and 0.6 after progression, and medical costs",
+      "2,000 and 9,500 a year. First-line drugs cost 2,000 (SOC), 12,000 (New 1) and 15,000",
+      "(New 2) a year; after progression, every patient takes the same second line, at",
+      "1,500 a year for 3 months and 1,200 after. Costs and QALYs are discounted",
+      "continuously at 3%. A PSA varies the utilities and medical costs only; the paper's",
+      "also draws the curves' coefficients. We took this example from the paper on the",
+      "hesim package, with its data and with thanks to its authors; the tests compare",
+      "PExEasy's results with hesim's."),
+    settings = pex_settings(discount_costs = exp(0.03) - 1, discount_effects = exp(0.03) - 1,
+                            wtp = 100000, currency = "USD", comparator = "SOC",
+                            patients = 1000L),
+    strategies = data.frame(name = c("SOC", "New 1", "New 2"),
+                            description = c("Standard of care", "New treatment 1",
+                                            "New treatment 2")),
+    parameters = pars,
+    items = data.frame(
+      name = c("age", "female", "scale_sp_pt", "scale_sd_pt", "scale_pd_pt", "u", "c_med",
+               "c_drug"),
+      description = c("Age at the start", "1 for a woman, 0 for a man",
+                      "The patient's scale of the time to progression with SOC",
+                      "The patient's scale of the time to death from stable disease with SOC",
+                      "The patient's scale of the time from progression to death",
+                      "Utility", "Medical costs per year", "Drug costs per year"),
+      level = rep(c("patient", "patient_strategy"), c(5L, 3L)),
+      expression = c("rnorm(1, mean_age, sd_age)", "rbinom(1, 1, p_female)",
+                     "scale_sp * exp(b_female_sp * female + b_age_sp * age)",
+                     "scale_sd * exp(b_female_sd * female + b_age_sd * age)",
+                     "scale_pd * exp(b_female_pd * female + b_age_pd * age)",
+                     "u_stable", "c_med_stable", "0")),
+    events = data.frame(
+      name = c("start", "progression", "later_2l", "death", "old_age"),
+      description = c("Start of the first-line treatment",
+                      "Progression: the second-line treatment",
+                      "The second line's later cost", "Death", "Death at the maximum age")),
+    reactions = rbind(
+      row("", "", "schedule", "start", "0"),
+      from_stable("progression", "sp"),
+      from_stable("death", "sd"),
+      row("", "", "schedule", "old_age", "max(0, max_age - age)"),
+      row("start", c("SOC", "New 1", "New 2"), "set", "c_drug", c("c_soc", "c_new1", "c_new2")),
+      row("progression", "", "set", c("u", "c_med", "c_drug"),
+          c("u_prog", "c_med_prog", "c_2l_first")),
+      row("progression", "", "schedule", "later_2l", "time + t_2l_first"),
+      row("progression", "", "change_time", "death", "time + rweibull(1, shape_pd, scale_pd_pt)"),
+      row("later_2l", "", "set", "c_drug", "c_2l"),
+      row("death", "", "end", ""),
+      row("old_age", "", "end", "")),
+    outcomes = data.frame(variable = c("u", "c_drug", "c_med"), kind = c("qaly", "cost", "cost"),
+                          accrual = "ongoing"))
+}
+
 # Krijkamp et al.'s (2018) simple Sick-Sicker microsimulation: each year's
 # state drawn from the row of the transition matrix of the person's state,
 # its costs and QALYs counted at the year's start (instant outcomes,

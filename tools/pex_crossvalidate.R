@@ -2109,6 +2109,101 @@ if (has("hesim", "data.table")) {
   rm(list = ls(pattern = "^ithr_"))
 }
 
+if (has("hesim", "data.table", "flexsurv", "survival")) {
+  # The oncology example of Incerti and Jansen (2021, section 4.1), the paper
+  # on hesim, as pex_example("cancer_sim"): the paper's Weibull curves per
+  # transition, fitted to hesim's data onc3 with its code (without the
+  # strategy from progression to death), the clock reset at progression,
+  # death at 100, and the values at their means. The script stops if the
+  # example's curves are not these fits within a tenth of each coefficient's
+  # standard error: the likelihood of the curve from progression is flat in
+  # its scale and age (age is not centred), so runs of the same fit differ by
+  # a few hundredths of a standard error. hesim
+  # simulates 1,000,000 patients of the paper's population and PExEasy
+  # 200,000; the means agree within n_se standard errors of their difference.
+  suppressMessages(library(hesim))
+  onc_n <- 200000L
+  onc_n_hesim <- 1000000L
+  onc_f <- survival::Surv(time, status) ~ factor(strategy_name) + female + age
+  onc_fits <- vector("list", 3L)
+  for (onc_i in 1:3) {
+    onc_fi <- if (onc_i == 3) stats::update(onc_f, . ~ . - factor(strategy_name)) else onc_f
+    onc_fits[[onc_i]] <- flexsurv::flexsurvreg(onc_fi, data = hesim::onc3,
+                                               subset = (transition_id == onc_i),
+                                               dist = "weibull")
+  }
+  onc_model <- pex_example("cancer_sim")
+  onc_par <- stats::setNames(onc_model$parameters$value, onc_model$parameters$name)
+  onc_names <- c(paste0(c("shape_", "scale_", "b_new1_", "b_new2_", "b_female_", "b_age_"),
+                        rep(c("sp", "sd"), each = 6)),
+                 paste0(c("shape_", "scale_", "b_female_", "b_age_"), "pd"))
+  onc_est <- unlist(lapply(onc_fits, \(f) unname(f$res[, "est"])))
+  onc_est_se <- unlist(lapply(onc_fits, \(f) unname(f$res[, "se"])))
+  stopifnot(all(abs(onc_par[onc_names] - onc_est) <= 0.1 * onc_est_se))
+  onc_model$settings$patients <- onc_n
+  onc_se <- pex_run(onc_model)$mc_se
+  onc_strategies <- c("SOC", "New 1", "New 2")
+  set.seed(2026)
+  onc_patients <- data.table::data.table(patient_id = seq_len(onc_n_hesim),
+                                         age = stats::rnorm(onc_n_hesim, 45, 7),
+                                         female = stats::rbinom(onc_n_hesim, 1, 0.51))
+  onc_dat <- hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:3, strategy_name = onc_strategies),
+    patients = onc_patients,
+    states = data.table::data.table(state_id = 1:2, state_name = c("Stable", "Progression")))
+  onc_tmat <- rbind(c(NA, 1, 2), c(NA, NA, 3), c(NA, NA, NA))
+  colnames(onc_tmat) <- rownames(onc_tmat) <- c("Stable", "Progression", "Dead")
+  onc_fixed <- function(x, ...) {
+    create_StateVals(stateval_tbl(x, dist = "fixed"), n = 1, hesim_data = onc_dat, ...)
+  }
+  onc_hesim <- IndivCtstm$new(
+    trans_model = create_IndivCtstmTrans(flexsurvreg_list(onc_fits),
+                                         expand(onc_dat, by = c("strategies", "patients")),
+                                         trans_mat = onc_tmat, clock = "reset",
+                                         start_age = onc_patients$age, uncertainty = "none"),
+    utility_model = onc_fixed(data.table::data.table(state_id = 1:2, est = c(0.8, 0.6))),
+    cost_models = list(
+      Drug = onc_fixed(data.table::data.table(
+        strategy_id = rep(1:3, each = 4), state_id = rep(rep(1:2, each = 2), 3),
+        time_start = rep(c(0, 0.25), 6),
+        est = c(2000, 2000, 1500, 1200, 12000, 12000, 1500, 1200, 15000, 15000, 1500, 1200)),
+        time_reset = TRUE),
+      Medical = onc_fixed(data.table::data.table(state_id = 1:2, est = c(2000, 9500)))))
+  onc_hesim$sim_disease(max_age = 100)
+  onc_hesim$sim_qalys(dr = 0.03, by_patient = TRUE, lys = TRUE)
+  onc_hesim$sim_costs(dr = 0.03, by_patient = TRUE)
+  onc_q <- as.data.frame(onc_hesim$qalys_)
+  onc_c <- as.data.frame(onc_hesim$costs_)
+  # Each patient's total of a measure over states (and cost categories).
+  onc_by_patient <- function(d, value, strategy) {
+    rowsum(d[[value]][d$strategy_id == strategy],
+           d$patient_id[d$strategy_id == strategy], reorder = TRUE)[, 1L]
+  }
+  onc_ref <- lapply(1:3, \(s) list(cost = onc_by_patient(onc_c, "costs", s),
+                                    qaly = onc_by_patient(onc_q, "qalys", s),
+                                    ly = onc_by_patient(onc_q, "lys", s)))
+  onc_pex <- unlist(lapply(onc_strategies, function(s) {
+    se <- onc_se[onc_se$strategy == s, ]
+    se$mean[match(c("cost", "qaly", "ly"), se$measure)]
+  }))
+  onc_se_pex <- unlist(lapply(onc_strategies, function(s) {
+    se <- onc_se[onc_se$strategy == s, ]
+    se$se[match(c("cost", "qaly", "ly"), se$measure)]
+  }))
+  onc_theirs <- unlist(lapply(onc_ref, \(r) vapply(r, mean, numeric(1))))
+  onc_se_theirs <- unlist(lapply(onc_ref, \(r) vapply(r, stats::sd, numeric(1)))) /
+    sqrt(onc_n_hesim)
+  checks$des_hesim_onc <- compare(
+    "Simulation, other packages",
+    paste0(version_of("hesim"), " IndivCtstm, ", format(onc_n_hesim, big.mark = ","),
+           " patients; PExEasy ", format(onc_n, big.mark = ","), " patients"),
+    "Cancer, three states: the oncology example of the paper on hesim",
+    rep(c("cost, discounted", "QALYs, discounted", "life years, discounted"), 3),
+    rep(onc_strategies, each = 3), onc_pex, onc_theirs,
+    n_se * sqrt(onc_se_pex^2 + onc_se_theirs^2))
+  rm(list = ls(pattern = "^onc_"))
+}
+
 # WARDEN: what each event changes ---------------------------------------------------
 
 # WARDEN's extract_from_reactions() reads the code PExEasy writes for the

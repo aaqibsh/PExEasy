@@ -2937,6 +2937,29 @@ test_that("the hip replacement simulation agrees with hesim's means", {
   }
 })
 
+test_that("the cancer simulation agrees with hesim's means", {
+  m <- pex_example("cancer_sim")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(nrow(des_checks(m, "warning")), 0L)
+  m$settings$patients <- 500L
+  p <- pex_run(m)$patients
+  # hesim's model of the paper's example with fixed values and 1,000,000
+  # patients, as the cross-check runs it.
+  hesim <- list(SOC = c(cost = 62501.9880413002, qaly = 6.60028687634597,
+                        ly_undisc = 11.1451706830786),
+                `New 1` = c(cost = 125413.077452411, qaly = 7.12312643956473,
+                            ly_undisc = 12.0231510409970),
+                `New 2` = c(cost = 153066.575487111, qaly = 7.54405368022392,
+                            ly_undisc = 12.7931148929646))
+  for (s in names(hesim)) {
+    x <- p[p$strategy == s, ]
+    for (k in names(hesim[[s]])) {
+      expect_lt(abs(mean(x[[k]]) - hesim[[s]][[k]]), 4 * stats::sd(x[[k]]) / sqrt(nrow(x)),
+                label = paste(s, k))
+    }
+  }
+})
+
 test_that("the Sick-Sicker microsimulation agrees with the expected values of its cohort", {
   m <- pex_example("sick_sicker_microsim")
   expect_identical(nrow(des_checks(m)), 0L)

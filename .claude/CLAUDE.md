@@ -106,7 +106,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, HTML report (no scripts, CSP; D48), methods (D84), changes (D80); UTF-8 in any locale (D135)
 - Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (7,354 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
 
-The simulation engine (WARDEN's code, included and adapted): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`. Examples: 26 (`pex_example()`), new in D174 `heart_valve`, `tkr`, `diet_tree`, `tegaderm_tree`, `thr_sim`, `sick_sicker_microsim`.
+The simulation engine (WARDEN's code, included and adapted): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`. Examples: 27 (`pex_example()`), new in D174 `heart_valve`, `tkr`, `diet_tree`, `tegaderm_tree`, `thr_sim`, `sick_sicker_microsim`; in D175 `cancer_sim` (hesim paper's oncology example).
 
 ### Tech stack
 
@@ -116,6 +116,7 @@ The simulation engine (WARDEN's code, included and adapted): DES engine, constra
 - **Docs**: roxygen2 7.3.2 (matches `RoxygenNote`; newer roxygen rewrites every Rd)
 - **Cloud container**: `Rscript` (R 4.3.3) with scratchpad scripts instead of the Windows paths above; cross-check packages in scratch libraries; the locale is C, so also run tests with `LANG=C.UTF-8`; several cores need a scratch install (`R_LIBS`), `test_file(load_package = "installed")`
 - **Tests**: testthat (edition 3)
+- **Test frequency** (user, 24 December 2026; D157): "Please keep on developing with very minimal test ... just do the testing later"; "keep validations minimal, paperwork just as much as required, and you take decisions". So: write tests with the code but do not run them while building (at most one quick call that the new code runs); test and validation runs wait for a testing pass or the release (full suite, R CMD check, cross-check with large runs, web checks, macOS); before a merge into main, one browser check. Short notes; decision entries only for real choices; test changes allowed when a recorded decision changes the expected result or for renames/wording, never to make broken code pass, each listed in the commit and in progress.md's "Changed tests" for the user's later review
 
 ### Function Index
 

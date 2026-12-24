@@ -1252,6 +1252,7 @@ pexeasy_app <- function(model = NULL) {
       "Sick-Sicker microsimulation (Krijkamp et al. 2018)" = "sick_sicker_microsim",
       "A Markov model run as a simulation" = "markov_sim",
       "Hip replacement: NP1 versus standard, patient by patient" = "thr_sim",
+      "Cancer: stable disease, progression and death (Incerti and Jansen 2021)" = "cancer_sim",
       "Exacerbations: recurring events (illustrative)" = "exacerbations",
       "Early breast cancer" = "ebc_sim",
       "Patients drawn from trial data" = "ipd_sim",

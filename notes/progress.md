@@ -27039,3 +27039,70 @@ C.UTF-8 and C (results in the report to the user). Still to do (TODO):
 the marketing GitHub description before the release; hesim's
 three-state cancer simulation after the engine corrections. Next:
 11.31 resumes at its tests.
+
+## 11.33 hesim's three-state cancer simulation as an example (D175)
+
+Asked by the user on 24 December 2026: "Can we please resume the engine
+correction so that we can bring the cancer thing? ... Take practical
+decisions, practical, robust decisions, and we can revisit later", then
+"keep validations minimal during development ... Just keep test minimal
+at low counts".
+
+### Design
+The model of D175, from the paper on hesim (Incerti and Jansen 2021,
+section 4.1), whose code a reader (web-fetch) quoted: separate Weibull
+fits per transition, `Surv(time, status) ~ factor(strategy_name) +
+female + age` without the strategy for Progression to Death; clock
+reset; `start_age = patients$age`; `sim_disease(max_age = 100)`; drug
+costs with `time_reset = TRUE` and a break at 0.25 years. The engine
+corrections still open (questions 7 to 10) do not touch it.
+
+### Specification
+1. `.pex_example_cancer_sim()` in `R/pex_des_f.R`, after the hip
+   replacement simulation: 3 strategies, 30 parameters, 8 items (5 per
+   patient, 3 per patient in a strategy), 5 events, 17 reactions, 3
+   ongoing outcomes; settings: discount rates exp(0.03) − 1, willingness
+   to pay 100,000, currency USD, comparator SOC, 1,000 patients.
+2. `pex_example()`: the id `cancer_sim` after `thr_sim`, in its
+   arguments and switch; its roxygen names the paper's example.
+3. The app's list (Patient-level simulations), after the hip
+   replacement simulation.
+4. The cross-check script: a block that fits the paper's curves to
+   `onc3`, runs hesim (1,000,000 patients) and PExEasy (200,000), and
+   compares QALYs, life years and costs within 4 SE; the validation
+   article's section shows its rows. Written now, run at the release
+   (the CSV gets its rows then; the article says so until then).
+5. NEWS (the `pex_example()` bullet: 27 models), CLAUDE.md, the function
+   index.
+
+### Plan
+1. Test, in `test-pex_des_f.R` after the hip replacement's: the example
+   has no problems or warnings; with 500 patients, each strategy's mean
+   cost and QALYs lie within 4 SE of hesim's means (1,000,000 patients,
+   computed once).
+2. The builder, the id, the app's list; run the test.
+3. The cross-check block (run once at a small size to see it runs) and
+   the article's section.
+4. Docs; the changed tests (des; io's JSON round trip of every example);
+   review; commit and push.
+
+### Plan review
+Against the specification: every point has its step; the tests use 500
+patients and no new runs of hesim (the user's "minimal ... at low
+counts"); no new dependency (hesim, flexsurv and data.table stay in the
+cross-check script, which checks `has()`).
+
+### Status (24 December 2026)
+Built: the example, its test (passed once, 500 patients), the app's
+entry, the cross-check block (smoke-run at 200 and 2,000 patients), help,
+NEWS, index, CLAUDE.md. Per the user ("very minimal test ... just do the
+testing later"), nothing else ran. For the release pass (TODO): run the
+block at full size; in the validation article, a section for the
+example and `onc_rows <- grepl("oncology example of the paper on hesim",
+results$model)`, excluded from the multi-state table (`!onc_rows` next to
+`!ithr_rows`).
+
+## Changed tests (for the user's later review)
+Tests changed under the standing permission of 24 December 2026 (a
+recorded decision changes the expected result, or a rename or wording;
+never to make broken code pass). None yet.
