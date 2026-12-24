@@ -20,14 +20,13 @@ runs the base case. The script documents the model in a form that can be
 reviewed, version-controlled and extended in R.
 }
 \details{
-The script of a patient-level simulation is a script for WARDEN
-(Sanchez Alvarez), which runs it: its parameters and calculations at their
-base-case values, its items, events, reactions and outcomes as WARDEN's
-inputs, and \code{run_sim()}, which gives the base case of the model. It needs
-only the WARDEN package. PExEasy's copy of WARDEN gives each simulated
-patient random numbers of its own, so the script gives the results of
-\code{\link[=pex_run]{pex_run()}}, with the same patients, when \code{library(PExEasy)} replaces its
-\code{library(WARDEN)}; WARDEN installed from CRAN draws other numbers, and its
+The script of a patient-level simulation runs its base case with the
+simulation engine: its parameters and calculations at their base-case
+values, its items, events, reactions and outcomes as the engine's inputs,
+and \code{\link[=run_sim]{run_sim()}}, which gives the results of \code{\link[=pex_run]{pex_run()}}, with the same
+patients. The script also runs with WARDEN (Sanchez Alvarez), from which
+the simulation engine is adapted, when \code{library(WARDEN)} replaces its
+\code{library(PExEasy)}; WARDEN installed from CRAN draws other numbers, and its
 results differ from PExEasy's.
 
 Numbers are written in decimal notation, with up to 17 significant digits.

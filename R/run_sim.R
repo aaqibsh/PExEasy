@@ -63,7 +63,7 @@
 #'  its inputs in each arm from the next ones. Patient i of simulation k takes
 #'  the ((k - 1) * npats + i)-th stream, so no two simulations or patients
 #'  share random numbers, and adding an arm at the end leaves the other arms'
-#'  results as they were. PExEasy's copy of WARDEN gives the patients these
+#'  results as they were. PExEasy's simulation engine gives the patients these
 #'  streams in place of WARDEN's seeds, which gave consecutive patients related
 #'  numbers and let simulations share patients.
 #'  

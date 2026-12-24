@@ -12,7 +12,7 @@ expect_des_check <- function(m, section, pattern, severity = "error") {
 }
 
 ssd_patients <- function(n) {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- n
   m
 }
@@ -434,7 +434,7 @@ test_that("a simulation's yearly life years and survival follow an exponential t
 })
 
 test_that("the years of a simulation add up to its totals and agree with WARDEN's timed outputs", {
-  for (ex in c("warden_ebc", "warden_cycles", "warden_no_cycles")) {
+  for (ex in c("ebc_sim", "cycles_sim", "no_cycles_sim")) {
     m <- pex_example(ex)
     m$settings$patients <- 300L
     res <- pex_run(m)
@@ -608,27 +608,27 @@ test_that("a simulation's two-way analysis runs the same patients at every combi
   expect_output(print(tw), "the edges between the strategies would move", fixed = TRUE)
 })
 
-test_that("a simulation survives JSON and gives a WARDEN script", {
-  m <- pex_example("warden_ssd")
+test_that("a simulation survives JSON and gives an R script", {
+  m <- pex_example("ssd_sim")
   expect_identical(pex_from_json(pex_to_json(m)), m)
   m$settings$patients <- 100L
   script <- pex_to_r_script(m)
-  expect_match(script, "library(WARDEN)", fixed = TRUE)
+  expect_match(script, "library(PExEasy)", fixed = TRUE)
   lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
   env <- new.env(parent = globalenv())
   utils::capture.output(suppressMessages(
-    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
     type = "message")
   expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
 })
 
-test_that("the WARDEN script says that WARDEN from CRAN draws other random numbers", {
+test_that("the R script says that WARDEN from CRAN draws other random numbers", {
   head <- strsplit(pex_to_r_script(pex_test_des()), "\n", fixed = TRUE)[[1]][1:8]
   expect_true(any(grepl("library(PExEasy)", head, fixed = TRUE)))
   expect_true(any(grepl("installed from CRAN draws other numbers", head, fixed = TRUE)))
 })
 
-test_that("the WARDEN script names the largest seed that WARDEN from CRAN takes", {
+test_that("the R script names the largest seed that WARDEN from CRAN takes", {
   m <- pex_test_des()
   m$settings$patients <- 1000L
   m$settings$simulation_seed <- 6135L
@@ -663,8 +663,8 @@ test_that("changes and the checklist know a simulation's sections", {
   expect_false("Give each alive state a utility" %in% cl$item)
 })
 
-test_that("the warden_ssd example holds example_ssd's inputs", {
-  m <- pex_example("warden_ssd")
+test_that("the ssd_sim example holds example_ssd's inputs", {
+  m <- pex_example("ssd_sim")
   expect_identical(m$type, "des")
   expect_identical(m$strategies$name, c("int", "noint"))
   expect_identical(m$settings$patients, 1000L)
@@ -674,7 +674,7 @@ test_that("the warden_ssd example holds example_ssd's inputs", {
 })
 
 test_that("WARDEN's Markov article is reproduced exactly", {
-  m <- pex_example("warden_markov")
+  m <- pex_example("markov_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(m$settings$patients, 1L)
   res <- pex_run(m)
@@ -693,7 +693,7 @@ test_that("WARDEN's Markov article is reproduced exactly", {
 })
 
 test_that("WARDEN's inputs article is reproduced exactly, one-way runs and scenarios included", {
-  m <- pex_example("warden_inputs")
+  m <- pex_example("ranges_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   p <- m$parameters
   expect_identical(p$dist, c("normal", "beta", "gamma", "gamma", "fixed", "fixed", "fixed"))
@@ -771,7 +771,7 @@ test_that("random streams become WARDEN's and a luck adjustment sets the last nu
 })
 
 test_that("WARDEN's random streams article is reproduced exactly, one-way runs and scenarios included", {
-  m <- pex_example("warden_ssd_stream")
+  m <- pex_example("ssd_streams_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(m$settings$patients, 1000L)
   ref <- pex_stream_vignette()
@@ -801,8 +801,8 @@ test_that("WARDEN's random streams article is reproduced exactly, one-way runs a
   expect_identical(p$dist[p$name == "HR_int"], "lognormal")
 })
 
-test_that("a model with random streams survives JSON, reports its actions and gives a WARDEN script", {
-  m <- pex_example("warden_ssd_stream")
+test_that("a model with random streams survives JSON, reports its actions and gives an R script", {
+  m <- pex_example("ssd_streams_sim")
   expect_identical(pex_from_json(pex_to_json(m)), m)
   expect_match(pex_report(pex_test_des_stream()), "Set the last number drawn")
   m$settings$patients <- 50L
@@ -811,7 +811,7 @@ test_that("a model with random streams survives JSON, reports its actions and gi
   lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
   env <- new.env(parent = globalenv())
   utils::capture.output(suppressMessages(
-    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
     type = "message")
   expect_equal(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost,
                tolerance = 1e-12)
@@ -836,7 +836,7 @@ test_that("a start row sees the events every strategy it is for has scheduled ab
 })
 
 test_that("WARDEN's early breast cancer article is reproduced exactly", {
-  m <- pex_example("warden_ebc")
+  m <- pex_example("ebc_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(m$settings$patients, 2000L)
   expect_identical(m$events$name[c(1, 12)], c("start", "second_line_mbc"))
@@ -1016,7 +1016,7 @@ test_that("adj_val()'s discount cannot be TRUE or FALSE", {
 
 test_that("WARDEN's article on avoiding cycles is reproduced exactly, with and without cycles", {
   for (cycles in c(TRUE, FALSE)) {
-    m <- pex_example(if (cycles) "warden_cycles" else "warden_no_cycles")
+    m <- pex_example(if (cycles) "cycles_sim" else "no_cycles_sim")
     expect_identical(nrow(des_checks(m)), 0L)
     expect_identical(m$settings$patients, 5000L)
     m$settings$patients <- 300L
@@ -1030,8 +1030,8 @@ test_that("WARDEN's article on avoiding cycles is reproduced exactly, with and w
     expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
     expect_true(all(c("luck", "time_cov") %in% names(res$patients)))
   }
-  expect_identical(pex_example("warden_cycles")$events$name, c("start", "annual", "death"))
-  m <- pex_example("warden_no_cycles")
+  expect_identical(pex_example("cycles_sim")$events$name, c("start", "annual", "death"))
+  m <- pex_example("no_cycles_sim")
   expect_identical(m$outcomes$accrual[m$outcomes$variable == "cost_trt"], "cycle")
   expect_identical(m$items$expression[m$items$name == "cost_trt_max_cycles"], "5")
 })
@@ -1218,7 +1218,7 @@ test_that("repeated runs draw without replacement at most the patients with a we
   expect_identical(nrow(pex_replicate(m, 2, patients = 2)$runs), 4L)
 })
 
-test_that("the draw of the simulated patients is saved and written in the WARDEN script", {
+test_that("the draw of the simulated patients is saved and written in the R script", {
   m <- drawn_des()
   expect_identical(pex_from_json(pex_to_json(m)), m)
   expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
@@ -1232,7 +1232,7 @@ test_that("the draw of the simulated patients is saved and written in the WARDEN
   lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
   env <- new.env(parent = globalenv())
   utils::capture.output(suppressMessages(
-    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
     type = "message")
   expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
 })
@@ -1264,7 +1264,7 @@ test_that("paste0() and NA can be used in simulation formulas", {
 })
 
 test_that("WARDEN's article on individual patient data is reproduced exactly", {
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(m$settings$patients, 500L)
   expect_identical(nrow(m$patient_data), 1000L)
@@ -1289,7 +1289,7 @@ test_that("WARDEN's article on individual patient data is reproduced exactly", {
   expect_true(all(c("pfs.time", "nat.death") %in% names(res$patients)))
   set.seed(3)
   seed <- .Random.seed
-  pex_example("warden_ipd")
+  pex_example("ipd_sim")
   expect_identical(.Random.seed, seed)
 })
 
@@ -1323,7 +1323,7 @@ test_that("psa is TRUE only in a PSA's runs, and psa and mvrnorm are reserved", 
   }
 })
 
-test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
+test_that("mvrnorm() is MASS's in a simulation and in its R script", {
   expect_identical(.pex_des_rename(quote(mvrnorm(1, c(1, 2), diag(2)))),
                    quote(MASS::mvrnorm(1, c(1, 2), diag(2))))
   m <- pex_test_des()
@@ -1344,7 +1344,7 @@ test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
   expect_equal(pex_run(m)$summary$cost, pex_run(x)$summary$cost, tolerance = 1e-12)
 })
 
-test_that("the WARDEN script of a simulation whose formulas use psa runs its base case", {
+test_that("the R script of a simulation whose formulas use psa runs its base case", {
   m <- pex_test_des()
   m$items$expression[m$items$name == "c_on"] <- "if (psa) 2 * cost_on else cost_on"
   script <- pex_to_r_script(m)
@@ -1352,7 +1352,7 @@ test_that("the WARDEN script of a simulation whose formulas use psa runs its bas
   lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
   env <- new.env(parent = globalenv())
   utils::capture.output(suppressMessages(
-    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
     type = "message")
   expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
 })
@@ -1498,7 +1498,7 @@ test_that("several cores give a simulation's PSA and repeated runs the results o
               normalizePath(getNamespaceInfo("PExEasy", "path"), "/", mustWork = FALSE),
           "PExEasy is not loaded from the copy installed first, as with library(PExEasy)")
   skip_if(future::nbrOfWorkers(future::multisession) < 2L, "fewer than two cores")
-  m <- pex_example("warden_uncertainty")
+  m <- pex_example("ebc_psa_sim")
   m$settings$patients <- 50L
   one <- pex_run_psa(m, n_sim = 4, seed = 1)
   before <- options()
@@ -1517,7 +1517,7 @@ test_that("several cores give a simulation's PSA and repeated runs the results o
 })
 
 test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and EVPI included", {
-  m <- pex_example("warden_uncertainty")
+  m <- pex_example("ebc_psa_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(m$settings$patients, 1000L)
   expect_identical(nrow(m$parameters), 0L)
@@ -1556,7 +1556,7 @@ test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and 
 
 test_that("WARDEN's colon cancer article is reproduced exactly, one to one and reworked", {
   for (reworked in c(FALSE, TRUE)) {
-    m <- pex_example(if (reworked) "warden_colon_cycles" else "warden_colon")
+    m <- pex_example(if (reworked) "colon_cycles_sim" else "colon_sim")
     expect_identical(nrow(des_checks(m)), 0L)
     expect_identical(m$settings$patients, 5000L)
     m$settings$patients <- 300L
@@ -1571,16 +1571,16 @@ test_that("WARDEN's colon cancer article is reproduced exactly, one to one and r
     expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
     expect_true("n_tox" %in% names(res$patients))
   }
-  expect_identical(pex_example("warden_colon")$events$name,
+  expect_identical(pex_example("colon_sim")$events$name,
                    c("trt_cycle", "monitor_cycle", "advanced", "death"))
-  m <- pex_example("warden_colon_cycles")
+  m <- pex_example("colon_cycles_sim")
   expect_identical(m$events$name, c("start", "monitoring", "advanced", "death"))
   expect_identical(m$outcomes$accrual[m$outcomes$variable == "cost_monitor"], "cycle")
   expect_identical(m$analysis_settings$psa_samples, 5L)
 })
 
 test_that("the one to one colon cancer model runs with more treatment cycles than the article's", {
-  m <- pex_example("warden_colon")
+  m <- pex_example("colon_sim")
   m$settings$patients <- 50L
   m$parameters$value[m$parameters$name == "n_max_adjuvant_cycles"] <- 12
   expect_identical(nrow(des_checks(m)), 0L)
@@ -1588,7 +1588,7 @@ test_that("the one to one colon cancer model runs with more treatment cycles tha
 })
 
 test_that("the PSA of the reworked colon cancer model is the article's probabilistic case exactly", {
-  m <- pex_example("warden_colon_cycles")
+  m <- pex_example("colon_cycles_sim")
   m$settings$patients <- 100L
   psa <- pex_run_psa(m, n_sim = 2)
   ref <- pex_colon_vignette(100L, TRUE, 2L, TRUE)
@@ -1649,9 +1649,9 @@ test_that("pex_event_effects gives the rows WARDEN's extract_from_reactions() re
   }
   end_if <- pex_test_des()
   end_if$reactions$condition[11] <- "time > 4"
-  examples <- c("warden_ssd", "warden_markov", "warden_inputs", "warden_ssd_stream",
-                "warden_ebc", "warden_uncertainty", "warden_cycles", "warden_no_cycles",
-                "warden_ipd")
+  examples <- c("ssd_sim", "markov_sim", "ranges_sim", "ssd_streams_sim",
+                "ebc_sim", "ebc_psa_sim", "cycles_sim", "no_cycles_sim",
+                "ipd_sim")
   for (m in c(lapply(examples, pex_example), list(pex_test_des(), end_if))) {
     fx <- pex_event_effects(m)
     prep <- .pex_des_prepare(m)
@@ -1697,7 +1697,7 @@ test_that("the app's table gives what the start and each event change in a strat
   expect_identical(a$`Ends the simulation`, c("", "", "", "Yes"))
   m$reactions$condition[11] <- "time > 4"
   expect_identical(.pex_event_summary(m, "A")$`Ends the simulation`[4], "If time > 4")
-  st <- .pex_event_summary(pex_example("warden_ssd_stream"), "int")
+  st <- .pex_event_summary(pex_example("ssd_streams_sim"), "int")
   expect_match(st$Sets[st$Event == "sicker"],
                "fl.sick, the last number drawn from rnd_stream_b (if ", fixed = TRUE)
 })
@@ -1736,7 +1736,7 @@ beds_model <- function(constrained = TRUE, units = "n_beds") {
 
 test_that("a simulation's resources and its constrained setting are normalized and saved", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   expect_named(m$resources, c("name", "description", "kind", "expression"))
   expect_identical(m$resources$name, c("beds", "shared_accumulator"))
   expect_identical(m$resources$kind, c("units", "shared"))
@@ -1750,10 +1750,10 @@ test_that("a simulation's resources and its constrained setting are normalized a
   expect_identical(r$resources$name, c("beds", "count"))
   expect_identical(r$resources$kind, c("units", "shared"))
   expect_identical(r$resources$description, c("", ""))
-  expect_identical(nrow(pex_example("warden_ssd")$resources), 0L)
+  expect_identical(nrow(pex_example("ssd_sim")$resources), 0L)
   expect_equal(pex_from_json(pex_to_json(m)), m)
   expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
-  ssd <- pex_example("warden_ssd")
+  ssd <- pex_example("ssd_sim")
   old <- sub(",\"resources\":\\{[^}]*\\}", "", pex_to_json(ssd, pretty = FALSE))
   old <- sub(",\"constrained\":false", "", old, fixed = TRUE)
   expect_false(grepl("resources|constrained", old))
@@ -2366,9 +2366,9 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
     "qtimecov(0.4, 2, 0, dist = \"llogis\")" =
       "'llogis': b \\(the scale\\) must be a number above 0",
     "qtimecov(0.4, 0, 0.05, dist = \"gompertz\")" = paste0(
-      "'gompertz': a \\(the shape\\) must be a number above 0 and below Inf, not 0\\. WARDEN's ",
-      "qtimecov\\(\\) gives no time for a Gompertz shape of 0 or below; for 0, use \"exp\" with ",
-      "the same rate\\.$"),
+      "'gompertz': a \\(the shape\\) must be a number above 0 and below Inf, not 0\\. The ",
+      "simulation engine's qtimecov\\(\\) gives no time for a Gompertz shape of 0 or below; for ",
+      "0, use \"exp\" with the same rate\\.$"),
     "qtimecov(0.4, 0.1, -0.05, dist = \"gompertz\")" =
       "'gompertz': b \\(the rate\\) must be a number of 0 or more",
     "qtimecov(1.5, 0.1)" =
@@ -2708,7 +2708,7 @@ test_that("what each event changes lists the releases of resources", {
   expect_false(grepl("next in the queue", pex_diagram_svg(blank), fixed = TRUE))
 })
 
-test_that("the WARDEN script of a constrained model runs its base case", {
+test_that("the R script of a constrained model runs its base case", {
   m <- beds_model()
   script <- pex_to_r_script(m)
   expect_match(script, "constrained = TRUE,", fixed = TRUE)
@@ -2723,7 +2723,7 @@ test_that("the WARDEN script of a constrained model runs its base case", {
 })
 
 test_that("WARDEN's constrained article is reproduced exactly, constrained or not", {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   m$settings$patients <- 300L
   m$resources$expression[1] <- "195"
@@ -2754,7 +2754,7 @@ test_that("WARDEN's constrained article is reproduced exactly, constrained or no
 })
 
 test_that("the constrained article's one-way analysis and repeated runs are WARDEN's exactly", {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   one_way <- m
   one_way$settings$patients <- 50L
   one_way$settings$discount_costs <- 0.03
@@ -2799,7 +2799,7 @@ test_that("the two beds' life years count from each patient's first event", {
 })
 
 test_that("the constrained article's share of patients who queued is WARDEN's", {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   m$settings$patients <- 300L
   m$resources$expression[1] <- "195"
   ours <- tapply(pex_run(m)$patients$queued, rep(m$strategies$name, each = 300L), mean)
@@ -2816,7 +2816,7 @@ test_that("every random draw of simulation formulas is known to the constrained 
 })
 
 test_that("a constrained model without resources warns about draws in reactions and says so", {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$constrained <- TRUE
   m$reactions$expression[which(m$reactions$event == "sicker")[1]] <- "runif(1)"
   expect_des_check(m, "Reactions", "random numbers", "warning")
@@ -2824,7 +2824,7 @@ test_that("a constrained model without resources warns about draws in reactions 
 })
 
 test_that("a simulation's run stays current when only a description changes", {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   inputs <- .pex_des_run_inputs(m)
   m2 <- m
   m2$resources$description[1] <- "Hospital beds"
@@ -2838,7 +2838,7 @@ test_that("a simulation's run stays current when only a description changes", {
 })
 
 test_that("WARDEN's Scottish CVD article is reproduced exactly", {
-  m <- pex_example("warden_scotcvd")
+  m <- pex_example("scotcvd_sim")
   expect_identical(nrow(des_checks(m)), 0L)
   expect_identical(nrow(des_checks(m, "warning")), 0L)
   expect_identical(m$settings$patients, 30000L)
@@ -2857,15 +2857,15 @@ test_that("WARDEN's Scottish CVD article is reproduced exactly", {
   expect_identical(s$ly_undisc, unname(ref$total_lys_undisc[s$strategy]))
 })
 
-test_that("the WARDEN script of the Scottish CVD example gives its results", {
-  m <- pex_example("warden_scotcvd")
+test_that("the R script of the Scottish CVD example gives its results", {
+  m <- pex_example("scotcvd_sim")
   m$settings$patients <- 40L
   script <- pex_to_r_script(m)
   expect_match(script, "vectorized_f = TRUE", fixed = TRUE)
   lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
   env <- new.env(parent = globalenv())
   utils::capture.output(suppressMessages(
-    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
     type = "message")
   s <- pex_run(m)$summary
   expect_identical(unname(env$results[[1]][[1]]$total_costs), s$cost)
@@ -2917,6 +2917,56 @@ test_that("the example of exacerbations agrees with its exact expected values", 
                 label = paste(s, k))
     }
   }
+})
+
+test_that("the hip replacement simulation agrees with hesim's means", {
+  m <- pex_example("thr_sim")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(nrow(des_checks(m, "warning")), 0L)
+  m$settings$patients <- 500L
+  p <- pex_run(m)$patients
+  # hesim's vignette's model with 1,000,000 patients, as the cross-check runs it.
+  hesim <- list(Standard = c(cost = 513.678170209287, qaly = 15.4215376964502),
+                NP1 = c(cost = 610.382463714658, qaly = 15.4579743539721))
+  for (s in names(hesim)) {
+    x <- p[p$strategy == s, ]
+    for (k in c("cost", "qaly")) {
+      expect_lt(abs(mean(x[[k]]) - hesim[[s]][[k]]), 4 * stats::sd(x[[k]]) / sqrt(nrow(x)),
+                label = paste(s, k))
+    }
+  }
+})
+
+test_that("the Sick-Sicker microsimulation agrees with the expected values of its cohort", {
+  m <- pex_example("sick_sicker_microsim")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(nrow(des_checks(m, "warning")), 0L)
+  m$settings$patients <- 500L
+  p <- pex_run(m)$patients
+  v <- stats::setNames(m$parameters$value, m$parameters$name)
+  p_s1d <- 1 - (1 - v[["p_HD"]])^v[["rr_S1"]]
+  p_s2d <- 1 - (1 - v[["p_HD"]])^v[["rr_S2"]]
+  tp <- matrix(c(1 - v[["p_HS1"]] - v[["p_HD"]], v[["p_HS1"]], 0, v[["p_HD"]],
+                 v[["p_S1H"]], 1 - v[["p_S1H"]] - v[["p_S1S2"]] - p_s1d, v[["p_S1S2"]], p_s1d,
+                 0, 0, 1 - p_s2d, p_s2d, 0, 0, 0, 1), nrow = 4L, byrow = TRUE)
+  share <- matrix(0, 31L, 4L)
+  share[1L, 1L] <- 1
+  for (t in 2:31) share[t, ] <- share[t - 1L, ] %*% tp
+  weight <- 1.03^-(0:30)
+  treated <- c(no_treatment = 0, treatment = 1)
+  for (s in names(treated)) {
+    cost <- c(v[["c_H"]], v[["c_S1"]], v[["c_S2"]], 0) + treated[[s]] * c(0, 1, 1, 0) * v[["c_trt"]]
+    u_s1 <- if (treated[[s]] == 1) v[["u_trt"]] else v[["u_S1"]]
+    exact <- c(cost = sum(weight * share %*% cost),
+               qaly = sum(weight * share %*% c(v[["u_H"]], u_s1, v[["u_S2"]], 0)))
+    x <- p[p$strategy == s, ]
+    for (k in names(exact)) {
+      expect_lt(abs(mean(x[[k]]) - exact[[k]]), 4 * stats::sd(x[[k]]) / sqrt(nrow(x)),
+                label = paste(s, k))
+    }
+  }
+  # The tutorial's cohort model (Krijkamp et al. 2018, Table 2).
+  expect_equal(round(sum(weight * share %*% c(2000, 4000, 15000, 0))), 75976)
 })
 
 test_that("the example of exacerbations runs without fatal exacerbations", {

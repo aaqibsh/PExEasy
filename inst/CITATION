@@ -1,9 +1,9 @@
 bibentry(
   bibtype = "Manual",
-  header = paste("To cite PExEasy, please cite it; if you use its",
-                 "patient-level simulations, which run on an adapted version",
-                 "of WARDEN, please cite WARDEN too:"),
-  title = "{PExEasy}: Point-and-Click Decision Models for Health Technology Assessment",
+  header = paste("To cite PExEasy, please use the first entry. If you use its",
+                 "patient-level simulations, please also cite WARDEN, from",
+                 "which its simulation engine is adapted:"),
+  title = "{PExEasy}: Health Economic Models Without Code",
   author = person("PExEasy maintainer"),
   year = "2026",
   note = paste("R package version", meta$Version),

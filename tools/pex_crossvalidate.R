@@ -341,7 +341,7 @@ psm_label <- "Advanced cancer, partitioned survival (no one-off cost of dying)"
 # WARDEN: patient-level simulations ------------------------------------------------
 
 # WARDEN's vignette example_ssd as the vignette writes it, run by WARDEN, and
-# the same model as PExEasy's example warden_ssd (D86): the same seeds give
+# the same model as PExEasy's example ssd_sim (D86): the same seeds give
 # the same patients, so every number agrees exactly. `values` changes inputs
 # by name, as a one-way run or a scenario does. run_sim() refuses to run when
 # its caller holds a variable with one of its reserved names, so this
@@ -384,7 +384,7 @@ ssd_vignette <- function(n_patients, values = list()) {
     cost_ongoing_list = "c_default", ipd = 1)), type = "message")
   res[[1]][[1]]
 }
-ssd <- pex_example("warden_ssd")
+ssd <- pex_example("ssd_sim")
 ssd_n <- ssd$settings$patients
 ssd_source <- paste0("WARDEN's vignette example_ssd, its own code, ",
                      format(ssd_n, big.mark = ","), " patients")
@@ -425,9 +425,9 @@ checks$warden_ssd_scenarios <- do.call(rbind, lapply(setdiff(unique(scen$scenari
 }))
 
 # WARDEN's articles example_markov and inputs_selector, their own code, and
-# PExEasy's examples warden_markov and warden_inputs: exact.
-# WARDEN's article "Example for a Markov Model" as PExEasy's copy of it on
-# the website writes it (the base case, counted backward; D45), run by WARDEN.
+# PExEasy's examples markov_sim and ranges_sim: exact.
+# WARDEN's article "Example for a Markov Model" with each cycle counted
+# backward, as PExEasy corrected it (the base case; D45), run by WARDEN.
 markov_vignette <- function() {
   ca <- add_item(max_n_cycles = 30, util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0,
                  cost1 = 1000, cost2 = 3000, cost3 = 6000, cost4 = 0, cost_int = 1000)
@@ -529,13 +529,13 @@ inputs_vignette <- function(sensitivity_names = NULL) {
     sensitivity_names = sensitivity_names)), type = "message")
   lapply(res, `[[`, 1L)
 }
-markov_source <- "WARDEN's article example_markov, counted backward as on this website, 1 patient"
+markov_source <- "WARDEN's article example_markov, counted backward (D45), 1 patient"
 markov_ref <- markov_vignette()
-markov_base <- pex_run(pex_example("warden_markov"))$summary
+markov_base <- pex_run(pex_example("markov_sim"))$summary
 checks$warden_markov <- ssd_rows("example_markov, base case", markov_base$strategy,
                                  markov_base, markov_ref, ssd_all[c(1, 2, 4, 5)],
                                  markov_source)
-inp <- pex_example("warden_inputs")
+inp <- pex_example("ranges_sim")
 inp_source <- paste0("WARDEN's article inputs_selector, its own code, ",
                      inp$settings$patients, " patients")
 inp_base <- pex_run(inp)$summary
@@ -609,7 +609,7 @@ stream_vignette <- function(n_patients = 1000L, values = list()) {
     cost_ongoing_list = "c_default", ipd = 1)), type = "message")
   res[[1]][[1]]
 }
-stream <- pex_example("warden_ssd_stream")
+stream <- pex_example("ssd_streams_sim")
 stream_source <- paste0("WARDEN's article example_ssd_stream, its own code, ",
                         format(stream$settings$patients, big.mark = ","), " patients")
 stream_n <- stream$settings$patients
@@ -857,7 +857,7 @@ ebc_vignette <- function(n_patients = 2000L) {
     input_out = c("os.early", "os.mbc", "nat.os.s", "sex_pt"))), type = "message")
   res[[1]][[1]]
 }
-ebc <- pex_example("warden_ebc")
+ebc <- pex_example("ebc_sim")
 ebc_source <- paste0("WARDEN's article example_eBC, its own code, ",
                      format(ebc$settings$patients, big.mark = ","), " patients")
 ebc_base <- pex_run(ebc)$summary
@@ -1101,7 +1101,7 @@ uncertainty_vignette <- function(n_patients = 1000L, n_runs = 1L, draw_inputs = 
     type = "message")
   res
 }
-unc <- pex_example("warden_uncertainty")
+unc <- pex_example("ebc_psa_sim")
 unc_n <- unc$settings$patients
 unc_source <- "WARDEN's article example_uncertainty, its own code"
 unc_label <- function(what) paste0("example_uncertainty, ", what)
@@ -1166,8 +1166,8 @@ unc_rep_rows <- lapply(unc_sizes, function(N) {
 # summarized alike, and its acceptability curves and EVPI by WARDEN's
 # ceac_des() and evpi_des(). WARDEN's ceac_des() gave every strategy a
 # probability of 0 at a threshold where a sample's largest net benefit was not
-# positive, so the curves are compared where every sample's is; PExEasy's copy
-# counts every sample (D116), and the release's full cross-check compares the
+# positive, so the curves are compared where every sample's is; PExEasy's
+# ceac_des() counts every sample (D116), and the release's full cross-check compares the
 # curves at every threshold (D172).
 unc_psa <- pex_run_psa(unc, n_sim = unc$analysis_settings$psa_samples)
 unc_psa_ref <- uncertainty_vignette(unc_n, unc_psa$n_sim, TRUE)
@@ -1212,7 +1212,7 @@ if (length(find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)) > 0L &&
   cores_out <- tempfile(fileext = ".rds")
   writeLines(c(paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
                "suppressMessages(library(PExEasy))",
-               "m <- pex_example(\"warden_uncertainty\")",
+               "m <- pex_example(\"ebc_psa_sim\")",
                sprintf("saveRDS(pex_run_psa(m, n_sim = %dL, cores = 2), %s)",
                        unc_psa$n_sim, deparse(cores_out))),
              cores_script)
@@ -1321,7 +1321,7 @@ cycles_vignette <- function(n_patients = 5000L, cycles = TRUE) {
   res[[1]][[1]]
 }
 for (cycles in c(TRUE, FALSE)) {
-  cyc <- pex_example(if (cycles) "warden_cycles" else "warden_no_cycles")
+  cyc <- pex_example(if (cycles) "cycles_sim" else "no_cycles_sim")
   cyc_label <- paste0("example_avoiding_cycles, ", if (cycles) "with" else "without",
                       " cycles")
   cyc_source <- paste0("WARDEN's article example_avoiding_cycles, its own code, ",
@@ -1420,7 +1420,7 @@ ipd_vignette <- function(sex, age, coef_os, coef_ttp) {
     input_out = c("BLAge", "Sex", "nat.death", "pfs.time"))), type = "message")
   res[[1]][[1]]
 }
-ipd <- pex_example("warden_ipd")
+ipd <- pex_example("ipd_sim")
 ipd_pd <- ipd$patient_data
 ipd_par <- stats::setNames(ipd$parameters$value, ipd$parameters$name)
 ipd_base <- pex_run(ipd)$summary
@@ -1490,8 +1490,8 @@ colon_source <- function(n) {
   paste0("WARDEN's article example_colon_degeling, its own code, ",
          format(n, big.mark = ","), " patients")
 }
-colon <- pex_example("warden_colon")
-colon_cycles <- pex_example("warden_colon_cycles")
+colon <- pex_example("colon_sim")
+colon_cycles <- pex_example("colon_cycles_sim")
 colon_n <- colon$settings$patients
 colon_base <- pex_run(colon)$summary
 colon_cycles_base <- pex_run(colon_cycles)$summary
@@ -1514,7 +1514,7 @@ checks$warden_colon <- rbind(
   })))
 
 # WARDEN's article example_ssd_constrained as its code writes it, run by
-# WARDEN, and PExEasy's example warden_ssd_constrained (D90): the 1,000
+# WARDEN, and PExEasy's example beds_sim (D90): the 1,000
 # patients of each strategy share 650 beds, and those who fall sicker when no
 # bed is free queue for one and die sooner. The article also runs the model
 # not constrained and with 1,000 beds, which never run out, and its one-way
@@ -1527,7 +1527,7 @@ cons_source <- function(n) {
   paste0("WARDEN's article example_ssd_constrained, its own code, ",
          format(n, big.mark = ","), " patients")
 }
-cons <- pex_example("warden_ssd_constrained")
+cons <- pex_example("beds_sim")
 cons_n <- cons$settings$patients
 cons_beds <- cons$resources$name == "beds"
 cons_beds_n <- as.integer(cons$resources$expression[cons_beds])
@@ -1603,14 +1603,14 @@ checks$warden_constrained <- rbind(
 # WARDEN's article on the Scottish cardiovascular disease model of Lin and
 # Briggs (2026) (example_ScotCVD_LinBriggs) as its code writes it, run by
 # WARDEN with the article's 30,000 patients, and PExEasy's example
-# warden_scotcvd (D91), whose costs and utilities use adj_val() with
+# scotcvd_sim (D91), whose costs and utilities use adj_val() with
 # vectorized = TRUE. The article reads its coefficients from the workbook
 # data/CVDparameters.xlsx of WARDEN's sources with readxl, which PExEasy does
 # not use; the tests' helper pex_scotcvd_vignette() holds the workbook's
 # values, which are compared with the workbook itself when readxl is
 # installed and the workbook is present.
 pex_scotcvd_vignette <- read_helper("pex_scotcvd_vignette")
-scot <- pex_example("warden_scotcvd")
+scot <- pex_example("scotcvd_sim")
 scot_n <- scot$settings$patients
 scot_base <- pex_run(scot)$summary
 scot_source <- paste0("WARDEN's article example_ScotCVD_LinBriggs, its own code, ",
@@ -1647,7 +1647,7 @@ mc_rows <- function(label, res, quantity, column, reference, outcome = NULL) {
   p <- res$patients
   x <- if (is.null(outcome)) p[[column]] else p[[outcome]]
   n <- length(x)
-  compare("WARDEN simulation, closed forms",
+  compare("Simulation, closed forms",
           paste0("Expected value of the model's distribution, ",
                  format(n, big.mark = ","), " patients"),
           label, quantity, p$strategy[1], mean(x), reference, n_se * stats::sd(x) / sqrt(n))
@@ -1722,7 +1722,7 @@ expo_year <- function(quantity, pex, h, k) {
                      rel.tol = 1e-12)$value + h(k)^p * exp(-lambda * k)
   }
   m1 <- moment(1)
-  compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
+  compare("Simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
           quantity, "All", pex, m1, n_se * sqrt((moment(2) - m1^2) / expo_n))
 }
 expo_death <- expo$cycles_by_category[expo$cycles_by_category$category == "c_death", ]
@@ -1735,7 +1735,7 @@ checks$des_closed_years <- do.call(rbind, lapply(c(1, 5, 10, 20), function(k) {
               \(t) (exp(-rho * (k - 1)) - exp(-rho * pmin(pmax(t, k - 1), k))) / rho, k),
     expo_year(paste0("cost at death in year ", k, ", discounted"), expo_death$cost_disc[k],
               \(t) ifelse(t >= k - 1 & t < k, 10000 * exp(-rho * t), 0), k),
-    compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
+    compare("Simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
             paste0("share alive at time ", k), "All", expo_alive(k), exp(-lambda * k),
             n_se * sqrt(exp(-lambda * k) * (1 - exp(-lambda * k)) / expo_n))
   )
@@ -1797,13 +1797,13 @@ exac_rows <- function(strategy) {
   y <- x$n_exac
   m4 <- mean((y - mean(y))^4)
   rbind(
-    compare("WARDEN simulation, closed forms", exac_source, exac_label,
+    compare("Simulation, closed forms", exac_source, exac_label,
             unname(exac_quantities), strategy,
             vapply(names(exac_quantities), \(k) mean(x[[k]]), numeric(1)),
             ex[names(exac_quantities)],
             vapply(names(exac_quantities), \(k) n_se * stats::sd(x[[k]]) / sqrt(exac_n),
                    numeric(1))),
-    compare("WARDEN simulation, closed forms", exac_source, exac_label,
+    compare("Simulation, closed forms", exac_source, exac_label,
             "variance of the exacerbations per patient", strategy, stats::var(y),
             ex[["n_exac_var"]], n_se * sqrt((m4 - stats::var(y)^2) / exac_n))
   )
@@ -1816,7 +1816,7 @@ exac_inc <- c("cost", "qaly", "n_exac")
 exac_d <- lapply(exac_inc, \(k) exac_new[[k]] - exac_usual[[k]])
 checks$des_closed_recurrent <- rbind(
   exac_rows("usual_care"), exac_rows("new_treatment"),
-  compare("WARDEN simulation, closed forms", exac_source, exac_label,
+  compare("Simulation, closed forms", exac_source, exac_label,
           paste("incremental", exac_quantities[exac_inc]), "new_treatment vs usual_care",
           vapply(exac_d, mean, numeric(1)), exac_diff[exac_inc],
           vapply(exac_d, \(d) n_se * stats::sd(d) / sqrt(exac_n), numeric(1)))
@@ -1884,7 +1884,7 @@ if (has("flexsurv", "survival")) {
     sum(w * f) * 0.05 / 3
   }, numeric(1))
   checks$des_flexsurv <- compare(
-    "WARDEN simulation, other packages",
+    "Simulation, other packages",
     paste0(version_of("flexsurv"), " totlos.fs() and pmatrix.fs(); PExEasy ",
            format(ms_n, big.mark = ","), " patients"),
     ms_label, names(ms_times), "All", ms_mean,
@@ -1924,7 +1924,7 @@ if (has("hesim", "data.table", "flexsurv", "survival")) {
                       hesim_time(2, rho))
   hesim_se <- vapply(hesim_times, \(x) stats::sd(x) / sqrt(ms_n), numeric(1))
   checks$des_hesim <- compare(
-    "WARDEN simulation, other packages",
+    "Simulation, other packages",
     paste0(version_of("hesim"), " IndivCtstm, ", format(ms_n, big.mark = ","),
            " patients each"),
     ms_label, names(ms_times), "All", ms_mean, vapply(hesim_times, mean, numeric(1)),
@@ -2099,7 +2099,7 @@ if (has("hesim", "data.table")) {
   ithr_se_theirs <- unlist(lapply(ithr_ref, \(r) vapply(r, stats::sd, numeric(1)))) /
     sqrt(ithr_n_hesim)
   checks$des_hesim_thr <- compare(
-    "WARDEN simulation, other packages",
+    "Simulation, other packages",
     paste0(version_of("hesim"), " IndivCtstm, ", format(ithr_n_hesim, big.mark = ","),
            " patients; PExEasy ", format(ithr_n, big.mark = ","), " patients"),
     "Hip replacement, hesim's individual-level model (women aged 60)",
@@ -2120,7 +2120,7 @@ if (has("hesim", "data.table")) {
 # events, scheduling at the start is an assignment, and removals and the
 # release of a resource are not read. WARDEN stops on a statement holding a
 # function, such as the qtimecov() call that schedules death at the start of
-# warden_no_cycles: such statements are read on their own and left out, with
+# no_cycles_sim: such statements are read on their own and left out, with
 # their rows. The two lists of each example agree when every row is in both.
 effects_view <- function(fx, at_start) {
   fx <- fx[!fx$action %in% c("remove", "release"), , drop = FALSE]
@@ -2157,17 +2157,17 @@ in_common <- function(a, b) {
   keys <- union(ka, kb)
   sum(pmin(table(factor(ka, keys)), table(factor(kb, keys))))
 }
-effects_examples <- c(example_ssd = "warden_ssd", example_markov = "warden_markov",
-                      inputs_selector = "warden_inputs",
-                      example_ssd_stream = "warden_ssd_stream", example_eBC = "warden_ebc",
-                      example_uncertainty = "warden_uncertainty",
-                      `example_avoiding_cycles, with cycles` = "warden_cycles",
-                      `example_avoiding_cycles, without cycles` = "warden_no_cycles",
-                      example_ipd = "warden_ipd",
-                      `example_colon_degeling, one to one conversion` = "warden_colon",
-                      `example_colon_degeling, costs per cycle` = "warden_colon_cycles",
-                      example_ssd_constrained = "warden_ssd_constrained",
-                      example_ScotCVD_LinBriggs = "warden_scotcvd")
+effects_examples <- c(example_ssd = "ssd_sim", example_markov = "markov_sim",
+                      inputs_selector = "ranges_sim",
+                      example_ssd_stream = "ssd_streams_sim", example_eBC = "ebc_sim",
+                      example_uncertainty = "ebc_psa_sim",
+                      `example_avoiding_cycles, with cycles` = "cycles_sim",
+                      `example_avoiding_cycles, without cycles` = "no_cycles_sim",
+                      example_ipd = "ipd_sim",
+                      `example_colon_degeling, one to one conversion` = "colon_sim",
+                      `example_colon_degeling, costs per cycle` = "colon_cycles_sim",
+                      example_ssd_constrained = "beds_sim",
+                      example_ScotCVD_LinBriggs = "scotcvd_sim")
 effects_rows <- lapply(names(effects_examples), function(article) {
   m <- pex_example(effects_examples[[article]])
   fx <- pex_event_effects(m)

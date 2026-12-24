@@ -493,6 +493,26 @@ test_that("a tree survives JSON, a link and its R script, which leaves out the c
   expect_false(any(pex_validate(x)$section %in% c("Calibration targets", "Calibration")))
 })
 
+test_that("the diet example gives the costs and QALYs of rdecision's vignette and its scenarios", {
+  m <- pex_example("diet_tree")
+  expect_identical(nrow(pex_validate(m)), 0L)
+  s <- pex_run(m)$summary
+  expect_equal(s$cost, c(4167.64705882353, 4198.27586206897))
+  expect_equal(s$qaly, c(0.958823529411765, 0.96551724137931))
+  r <- pex_run_scenarios(m)$runs
+  r <- r[r$scenario != "Base case", ]
+  expect_equal(r$cost, c(4569.40300204573, 4754.74961130891, 3675.99591979123,
+                         3579.86793211216))
+  expect_equal(r$qaly, c(0.954805969979543, 0.959952503886911, 0.963740040802088,
+                         0.971701320678878))
+})
+
+test_that("the Tegaderm example gives the costs of rdecision's vignette", {
+  m <- pex_example("tegaderm_tree")
+  expect_identical(nrow(pex_validate(m)), 0L)
+  expect_equal(pex_run(m)$summary$cost, c(151.292605042017, 77.7499250420168))
+})
+
 test_that("the migraine example reproduces Briggs et al.'s Box 2.3 and Evans et al.'s ICER", {
   m <- pex_example("migraine_tree")
   expect_identical(m$type, "decision_tree")

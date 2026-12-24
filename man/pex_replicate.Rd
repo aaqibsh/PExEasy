@@ -16,13 +16,13 @@ pex_replicate(model, n = 20L, patients = NULL, cores = 1L)
 \item{model}{A patient-level simulation (\code{type = "des"}).}
 
 \item{n}{Number of runs for each number of patients, from 2 to 10,000
-(the default 20 is the number WARDEN's article on uncertainty uses).}
+(default 20).}
 
 \item{patients}{Numbers of patients of a run, such as
 \code{c(100, 500, 1000)}; the default is the model's number of patients.}
 
 \item{cores}{Number of the computer's cores to run on, from 1 to the
-cores available. With more than one, WARDEN's \code{\link[=run_sim_parallel]{run_sim_parallel()}} runs
+cores available. With more than one, \code{\link[=run_sim_parallel]{run_sim_parallel()}} runs
 the runs in that many R sessions, which take a few seconds to start; the
 results are the same, as each run's random numbers are set before the
 runs start. Each of those sessions loads the installed PExEasy, so more
@@ -55,8 +55,8 @@ incremental net monetary benefit at the threshold (\code{measure} is
 }
 \description{
 Runs the base case of a patient-level simulation \code{n} times for each
-number of patients, each run with other simulated patients, as WARDEN's
-simulations with \code{psa_bool = FALSE} do. The spread of a result between
+number of patients, each run with other simulated patients, as
+\code{\link[=run_sim]{run_sim()}} does with \code{psa_bool = FALSE}. The spread of a result between
 the runs is its Monte Carlo error: the part of it that comes from
 simulating a finite number of patients, which more patients reduce.
 Parameters keep their base values and the name \code{psa} is \code{FALSE}, so
@@ -73,7 +73,7 @@ number of patients needs more patients; the ICER varies most, as a ratio
 of two small differences.
 }
 \examples{
-rep <- pex_replicate(pex_example("warden_ssd"), n = 5, patients = c(50, 200))
+rep <- pex_replicate(pex_example("ssd_sim"), n = 5, patients = c(50, 200))
 rep
 summary(rep)
 }

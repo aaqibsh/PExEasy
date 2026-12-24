@@ -215,7 +215,7 @@ test_that("pex_methods says when the budget impact of each scenario was computed
 })
 
 test_that("pex_methods describes the budget impact of a simulation's base case only", {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
   m <- pex_add_budget(m, data.frame(year = 1:2, strategy = "int", current = 0, new = 10))
   md <- pex_methods(m)
@@ -662,15 +662,15 @@ test_that("pex_methods refuses a PSA made from samples", {
 })
 
 test_that("the methods say which values come from the patient data", {
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$settings$patients <- 20L
   expect_match(pex_methods(m), paste0("The 500 patients of the patient data had values of ",
                                       "`SEX`, `AGE`"), fixed = TRUE)
-  expect_false(grepl("patient data had", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
+  expect_false(grepl("patient data had", pex_methods(pex_example("ssd_sim")), fixed = TRUE))
 })
 
 test_that("the methods say how the simulated patients were drawn from the patient data", {
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$settings$patients <- 20L
   m$patient_data <- rbind(m$patient_data, data.frame(patient = 1:500, variable = "wt", value = 1))
   m$settings$patient_rows <- "without_replacement"
@@ -680,7 +680,7 @@ test_that("the methods say how the simulated patients were drawn from the patien
 })
 
 test_that("the methods describe the resources the patients share", {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   m$settings$patients <- 20L
   md <- pex_methods(m)
   expect_match(md, "## Resources", fixed = TRUE)
@@ -690,23 +690,23 @@ test_that("the methods describe the resources the patients share", {
   expect_match(pex_methods(m, format = "html"), "<h2>Resources</h2>", fixed = TRUE)
   m$settings$constrained <- FALSE
   expect_match(pex_methods(m), "a shared value kept its starting value", fixed = TRUE)
-  expect_false(grepl("## Resources", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
+  expect_false(grepl("## Resources", pex_methods(pex_example("ssd_sim")), fixed = TRUE))
 })
 
 test_that("the methods say a simulation is constrained, with or without resources", {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
-  expect_false(grepl("constrained engine", pex_methods(m), fixed = TRUE))
+  expect_false(grepl("constrained simulation engine", pex_methods(m), fixed = TRUE))
   m$settings$constrained <- TRUE
-  expect_match(pex_methods(m), "in time order (WARDEN's constrained engine).", fixed = TRUE)
-  b <- pex_example("warden_ssd_constrained")
+  expect_match(pex_methods(m), "in time order (the constrained simulation engine).", fixed = TRUE)
+  b <- pex_example("beds_sim")
   b$settings$patients <- 20L
   expect_match(pex_methods(b), "shared its resources (beds and shared\\_accumulator).",
                fixed = TRUE)
 })
 
 test_that("the methods describe the repeated runs of a simulation", {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
   r <- pex_replicate(m, n = 2, patients = c(10, 20))
   md <- pex_methods(m, replicate = r)
@@ -722,7 +722,7 @@ test_that("the methods describe the repeated runs of a simulation", {
 })
 
 test_that("the methods say that each simulated patient draws from a stream of its own", {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 10L
   expect_match(pex_methods(m), "random numbers from a stream of its own (seed 1)", fixed = TRUE)
   md <- pex_methods(m, replicate = pex_replicate(m, n = 2))

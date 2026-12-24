@@ -55,7 +55,7 @@ its values in the strategy.
 \examples{
 svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 substr(svg, 1, 60)
-events <- pex_diagram_svg(pex_example("warden_ipd"), strategy = "int")
+events <- pex_diagram_svg(pex_example("ipd_sim"), strategy = "int")
 tree <- pex_diagram_svg(pex_example("migraine_tree"),
                         strategy = "Sumatriptan")
 }

@@ -37,7 +37,7 @@ items and the reactions that set them, as the mean or location of a
 normal, lognormal or logistic distribution, flexsurv's Gompertz shape or
 generalized gamma \code{mu} or \code{Q}, \code{mvrnorm()}'s \code{mu}, a coefficient of
 \code{draw_tte()} that can be negative for its distribution, or \code{qtimecov()}'s
-mean or \code{meanlog}; not as the shape of WARDEN's conditional Gompertz
+mean or \code{meanlog}; not as the shape of the conditional Gompertz
 functions, which do not handle a shape of 0 or below). Rows of observed
 survival that cannot be used (an unknown strategy or curve, a missing or
 negative time, a survival outside 0 to 1) are warnings too, as the data

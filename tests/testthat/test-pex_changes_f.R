@@ -226,7 +226,7 @@ test_that("pex_changes names the settings that draw patients from the patient da
 })
 
 test_that("pex_changes names resources by name and the constrained setting", {
-  old <- pex_example("warden_ssd_constrained")
+  old <- pex_example("beds_sim")
   new <- old
   new$resources$expression[1] <- "600"
   new$settings$constrained <- FALSE

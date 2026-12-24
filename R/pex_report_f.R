@@ -685,7 +685,8 @@ img, svg { max-width: 100%; height: auto; }
     Setting = c("Model type", "Patients", "Simulation seed", "Values over time",
                 "Discount rate for costs", "Discount rate for QALYs and life years",
                 "Willingness to pay per QALY", "Comparator"),
-    Value = c("Patient-level simulation (discrete event simulation), run by WARDEN",
+    Value = c(paste("Patient-level simulation (discrete event simulation), run by PExEasy's",
+                    "simulation engine (adapted from WARDEN)"),
               paste(format(s$patients, big.mark = ","),
                     "in each strategy (the same patients in every strategy)"),
               format(s$simulation_seed),
@@ -745,9 +746,9 @@ img, svg { max-width: 100%; height: auto; }
     "the formula: the number of units of a resource, or the starting value of a shared value.",
     if (isTRUE(model$settings$constrained)) {
       paste("The patients of a strategy shared them: the events of all the patients of a",
-            "strategy were processed in time order (WARDEN's constrained engine), a patient",
-            "who asked for a unit when none was free joined the resource's queue, first come,",
-            "first served, and a release gave the unit to the next patient in the queue, who",
+            "strategy were processed in time order (the constrained simulation engine), a",
+            "patient who asked for a unit when none was free joined the resource's queue, first",
+            "come, first served, and a release gave the unit to the next patient in the queue, who",
             "then had the event the release names.")
     } else {
       paste("The model was not constrained: the patients were simulated one after another, so",
@@ -829,9 +830,9 @@ img, svg { max-width: 100%; height: auto; }
            if (s$patient_rows == "with_replacement") "with" else "without", " replacement, ",
            if (is.na(s$patient_weight)) "with equal weights" else
              paste0("weighted by ", .pex_xml(s$patient_weight)),
-           ", at the start of each run with WARDEN's replicate_profiles(): one-way analyses ",
-           "and scenarios draw the base case's patients, and each PSA sample and repeated run ",
-           "draws its own.</p>")
+           ", at the start of each run with the simulation engine's replicate_profiles(): ",
+           "one-way analyses and scenarios draw the base case's patients, and each PSA sample ",
+           "and repeated run draws its own.</p>")
   }
   c(paste0("<p>Formulas read each simulated patient's values with ",
            "patient_value(\"variable\").</p>"),

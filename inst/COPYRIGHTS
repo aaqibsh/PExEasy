@@ -40,10 +40,6 @@ PExEasy includes these files from WARDEN:
   test-regression_ssd.R, test-regression_ssd_constrained.R,
   test-resource_discrete.R, test-resource_helpers.R, test-utilities.R and
   test-validate.R.
-- vignettes/: example_ssd.Rmd, and in articles/ example_*.Rmd,
-  inputs_selector.Rmd and warden_explained.Rmd.
-- inst/figures/: WARDEN_logo.png (man/figures/logo.png in WARDEN) and
-  WARDEN_logo_small.png.
 - inst/NEWS-WARDEN.md: WARDEN's history of changes (NEWS.md in WARDEN,
   with a short header added).
 
@@ -124,21 +120,13 @@ Changes made to these files for PExEasy (December 2026):
   threshold, simulation and arm; they build their tables without tidyr,
   which moved from Imports to Suggests (DESCRIPTION). The help of these
   functions says what changed.
-- The tests and articles load PExEasy instead of WARDEN, and each article
-  says that it comes from WARDEN and that its simulations' results differ
-  from those of WARDEN's article, and, where it uses them, that the
-  summaries of probabilistic results are corrected; the article on
-  constrained models has a note on the patients' streams. The article
-  example_uncertainty.Rmd draws its acceptability frontier as the curve of
-  the arm with the largest expected net benefit, where WARDEN's drew every
-  arm's curve as steps (24 December 2026).
-- The article example_markov.Rmd runs its model with
-  accum_backwards = TRUE, with a dated note at its top (22 December 2026):
-  each cycle event sets the costs and QALYs of the cycle that has just
-  ended, which WARDEN's default counts forward, to the next event, so the
-  article's totals counted the starting cohort twice and left out the last
-  cycle.
+- The tests load PExEasy instead of WARDEN.
 - Files were renamed or moved as listed above.
+
+WARDEN's articles (vignettes) and logos are not included (removed on 24
+December 2026); its articles are on its website,
+<https://jsanchezalv.github.io/WARDEN/>. Thirteen of PExEasy's examples
+(pex_example()) are models of those articles, each crediting its article.
 
 
 2. Methods that PExEasy reimplements from other work

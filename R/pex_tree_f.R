@@ -611,10 +611,12 @@
     description = paste(
       "A decision tree of a migraine attack treated with oral sumatriptan or with",
       "caffeine/ergotamine (Evans et al. 1997), as in Briggs, Claxton and Sculpher",
-      "(2006), Box 2.3, and rdecision's vignette DT01. Relief may be followed by a",
-      "recurrence, treated with a second dose; without relief, a patient endures the",
-      "attack or goes to the emergency room, where a few are admitted to hospital.",
-      "QALYs are those of the 24 hours of the attack; costs are in Canadian dollars."),
+      "(2006), Box 2.3. Relief may be followed by a recurrence, treated with a second",
+      "dose; without relief, a patient endures the attack or goes to the emergency room,",
+      "where a few are admitted to hospital. QALYs are those of the 24 hours of the",
+      "attack; costs are in Canadian dollars. We took this example from the rdecision",
+      "package's vignette of the book's model, with thanks to its authors; PExEasy gives",
+      "the book's results (see the validation article)."),
     type = "decision_tree",
     settings = pex_settings(currency = "CAD", wtp = 50000, comparator = ce),
     strategies = data.frame(
@@ -669,4 +671,123 @@
       scenario = c("Fewer emergency visits", "Cheaper sumatriptan"),
       input = c("p_er", "c_sumatriptan"), value = c("0.04", "10"))
   )
+}
+
+# rdecision's tutorial vignette DT00: a diet or an exercise programme.
+.pex_example_diet_tree <- function() {
+  values <- rbind(
+    c("Diet", "Outcome", "cost", "c_diet"),
+    c("Exercise", "Outcome", "cost", "c_exercise"),
+    c("Diet", "Success", "probability", "p_diet"),
+    c("Exercise", "Success", "probability", "p_exercise"),
+    c("", "Success", "qaly", "1"),
+    c("", "Failure", "probability", "C"),
+    c("", "Failure", "cost", "c_stent"),
+    c("", "Failure", "qaly", "0.95"))
+  # The vignette's Beta(12, 56) and Beta(18, 40), by their means and standard errors.
+  beta_se <- \(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  pex_model(
+    name = "Diet or exercise: a first decision tree",
+    description = paste(
+      "A first decision tree, with made-up numbers: people with vascular disease are",
+      "offered a diet or an exercise programme; those whose programme fails need a stent,",
+      "which costs 5,000 and 0.05 QALYs. The probabilities of success come from trials of",
+      "68 and 58 people (12 and 18 successes), with beta distributions. We took this",
+      "example from the rdecision package's tutorial vignette \"Introduction to the",
+      "construction of decision trees\", with thanks to its authors; PExEasy gives the",
+      "vignette's results, its two scenarios included (see the validation article)."),
+    type = "decision_tree",
+    settings = pex_settings(currency = "GBP", comparator = "Diet"),
+    strategies = data.frame(name = c("Diet", "Exercise"),
+                            description = c("Diet programme", "Exercise programme")),
+    parameters = data.frame(
+      name = c("c_diet", "c_exercise", "c_stent", "p_diet", "p_exercise"),
+      description = c("Cost of the diet programme", "Cost of the exercise programme",
+                      "Cost of a stent", "Probability of success of the diet (12 of 68)",
+                      "Probability of success of exercise (18 of 58)"),
+      value = c(50, 750, 5000, 12 / 68, 18 / 58),
+      dist = c("fixed", "fixed", "fixed", "beta", "beta"),
+      se = c(NA, NA, NA, beta_se(12, 56), beta_se(18, 40))),
+    nodes = data.frame(name = c("Outcome", "Success", "Failure"),
+                       description = c("The programme's outcome", "The programme succeeds",
+                                       "The programme fails and a stent is needed"),
+                       parent = c("", "Outcome", "Outcome")),
+    node_values = data.frame(strategy = values[, 1L], node = values[, 2L],
+                             value = values[, 3L], expression = values[, 4L]),
+    scenarios = data.frame(
+      scenario = rep(c("2.5% quantiles", "97.5% quantiles"), each = 2L),
+      input = c("p_diet", "p_exercise"),
+      value = sprintf("%.17g", c(stats::qbeta(0.025, 12, 56), stats::qbeta(0.025, 18, 40),
+                                 stats::qbeta(0.975, 12, 56), stats::qbeta(0.975, 18, 40)))))
+}
+
+# Jenks et al.'s (2016) Tegaderm dressings, as rdecision's vignette DT02 builds
+# them.
+.pex_example_tegaderm_tree <- function() {
+  gamma_q <- function(mean, sd) {
+    stats::qgamma(c(0.025, 0.975), shape = (mean / sd)^2, scale = sd^2 / mean)
+  }
+  lnorm_q <- function(mean, sd) {
+    s <- sqrt(log(1 + (sd / mean)^2))
+    stats::qlnorm(c(0.025, 0.975), log(mean) - s^2 / 2, s)
+  }
+  hr_sd <- (0.868 - 0.186) / (2 * 1.96)
+  # The one-way ranges are the 95% intervals of the vignette's distributions.
+  limits <- rbind(gamma_q(1.48, 0.12), gamma_q(0.14, 0.5), stats::qbeta(c(0.025, 0.975), 1, 475),
+                  lnorm_q(0.402, hr_sd), lnorm_q(0.402, hr_sd), lnorm_q(1, 0.5),
+                  gamma_q(9900, 3000), gamma_q(100, 30), gamma_q(6, 3), gamma_q(3, 2),
+                  gamma_q(10, 5))
+  crbsi <- c("CRBSI", "No CRBSI")
+  lsi <- paste0(rep(crbsi, each = 2L), ", ", c("LSI", "no LSI"))
+  derm <- paste0(rep(lsi, each = 2L), ", ", c("dermatitis", "no dermatitis"))
+  event <- c(crbsi[1L], lsi[c(1L, 3L)], derm[c(1L, 3L, 5L, 7L)])
+  of_event <- \(x) x[c(1L, 2L, 2L, 3L, 3L, 3L, 3L)]
+  values <- rbind(
+    c("Standard", "Dressing", "cost", "1.54 * n_dressings"),
+    c("Tegaderm", "Dressing", "cost", "6.26 * n_dressings"),
+    cbind("Standard", event, "probability", of_event(c("p_crbsi", "p_lsi", "r_derm"))),
+    cbind("Tegaderm", event, "probability",
+          of_event(c("p_crbsi * hr_crbsi", "p_lsi * hr_lsi", "r_derm * rr_derm"))),
+    cbind("", event, "cost", of_event(c("c_crbsi", "c_lsi", "c_derm"))),
+    cbind("", setdiff(c(crbsi, lsi, derm), event), "probability", "C"))
+  pex_model(
+    name = "Tegaderm dressings for catheters (Jenks et al. 2016)",
+    description = paste(
+      "The decision tree of Jenks et al. (2016), who compared a chlorhexidine gluconate",
+      "dressing (Tegaderm CHG) with a standard dressing for central venous and arterial",
+      "catheters, for NICE: a catheter may cause a bloodstream infection (CRBSI), a local",
+      "infection (LSI) and dermatitis, and Tegaderm lowers the rates of the infections.",
+      "Costs only, in pounds. The one-way ranges are the 95% intervals of the",
+      "distributions of the paper's Table 4; no PSA distributions are set, as the",
+      "paper's log-normal ratios are fitted to a mean and PExEasy's log-normal value is",
+      "a median. We took this example from the rdecision package's vignette \"Decision",
+      "tree with PSA (Jenks 2016)\", with thanks to its authors; PExEasy gives the",
+      "vignette's costs and tornado diagram (see the validation article)."),
+    type = "decision_tree",
+    settings = pex_settings(currency = "GBP", comparator = "Standard"),
+    strategies = data.frame(name = c("Standard", "Tegaderm"),
+                            description = c("Standard dressing", "Tegaderm CHG dressing")),
+    parameters = data.frame(
+      name = c("r_crbsi", "r_lsi", "r_derm", "hr_crbsi", "hr_lsi", "rr_derm", "c_crbsi",
+               "c_lsi", "c_derm", "n_dressings", "n_cathdays"),
+      description = c("CRBSIs per 1,000 catheter days with a standard dressing",
+                      "LSIs per 1,000 catheter days with a standard dressing",
+                      "Risk of dermatitis with a standard dressing",
+                      "Hazard ratio of a CRBSI with Tegaderm",
+                      "Hazard ratio of an LSI with Tegaderm",
+                      "Relative risk of dermatitis with Tegaderm", "Cost of a CRBSI",
+                      "Cost of an LSI", "Cost of dermatitis", "Number of dressings",
+                      "Number of days with a catheter"),
+      value = c(1.48, 0.14, 1 / 476, 0.402, 0.402, 1, 9900, 100, 6, 3, 10),
+      dsa_low = limits[, 1L], dsa_high = limits[, 2L]),
+    calculations = data.frame(
+      name = c("p_crbsi", "p_lsi"),
+      description = c("Probability of a CRBSI with a standard dressing",
+                      "Probability of an LSI with a standard dressing"),
+      expression = c("r_crbsi * n_cathdays / 1000", "r_lsi * n_cathdays / 1000")),
+    nodes = data.frame(name = c("Dressing", crbsi, lsi, derm),
+                       parent = c("", "Dressing", "Dressing", rep(crbsi, each = 2L),
+                                  rep(lsi, each = 2L))),
+    node_values = data.frame(strategy = values[, 1L], node = values[, 2L],
+                             value = values[, 3L], expression = values[, 4L]))
 }

@@ -7133,11 +7133,10 @@ later), **Open** (needs your input before going further).
   once at the end of the years in full, and years in full below 0 start
   the fading before the start, in both kinds of model.
 
-### D174. PExEasy presented as a tool of its own, crediting WARDEN among the tools it builds on — In design
+### D174. PExEasy presented as a tool of its own, crediting WARDEN among the tools it builds on — Adopted
 
-- **Status:** answers of 24 December 2026 recorded below; the Reference
-  page's layout, the wording of the authors' note and more simulation
-  examples are still asked (task 311). Nothing is built yet; 11.31 waits.
+- **Status:** the user's answers of 24 December 2026, over three rounds,
+  are final (below); built in progress.md 11.32, while 11.31 waits.
 - **Why:** the user (24 December 2026): "At many places, this website
   just feels like a second version of the WARDEN package, whereas in
   actuality, this website is a new tool that solves a new problem
@@ -7160,8 +7159,11 @@ later), **Open** (needs your input before going further).
   2. (2A, and 4 "as recommended") WARDEN's 13 articles leave the site
      and the repository; their models stay as examples and in the tests,
      and the credits link to WARDEN's own site.
-  3. Reference page: not a folded list ("Think of something better");
-     the options are asked again.
+  3. Reference page: one toolkit sorted by task, PExEasy's functions in
+     task sections and the engine's in one section, "Write a simulation
+     in R code", whose short description alone names WARDEN. A list of
+     improvements there and a credit line on each engine page were "an
+     overdo don't mention much act pragmatically".
   4. (4A, names "fine") The 13 examples are named by what they model,
      their source credited in their descriptions, with new R names
      (`ssd_sim`, `markov_sim`, `ranges_sim`, `ssd_streams_sim`, `ebc_sim`,
@@ -7171,10 +7173,17 @@ later), **Open** (needs your input before going further).
      validated, for whichever you already have all the data, please go
      ahead": the cross-check's knee replacement (rdecision SM02),
      prosthetic heart valve (SM00), Tegaderm (DT02), diet or exercise
-     (DT00), heart transplant candidates (Gidwani and Russell 2020) and
-     hesim's individual-level hip replacement. The list is "a mix
-     categorized by type", not WARDEN's examples first or last, "and if
-     possible, bring more examples".
+     (DT00) and hesim's individual-level hip replacement; not the heart
+     transplant candidates ("so just remove it"). Each description
+     credits the published article first and then the package whose
+     documentation we took the example from, so that it reads as "a
+     conscious step from our side to credit the package". More
+     simulations: DARTH's Sick-Sicker microsimulation (Krijkamp et al.
+     2018) now; hesim's three-state cancer simulation "if not very
+     tough", else after the engine corrections: deferred, as it needs
+     curves fitted to hesim's data and a check against hesim. The list
+     is "a mix categorized by type", not WARDEN's examples first or
+     last, "and if possible, bring more examples".
   5. (5A) One even "Built with" list naming the many tools PExEasy
      uses; the detailed list of changes to WARDEN's code moves to the
      copyright notes.
@@ -7184,10 +7193,64 @@ later), **Open** (needs your input before going further).
      script with `library(PExEasy)`), with a note that the script also
      runs with WARDEN from CRAN, which draws other numbers.
   8. (8A) WARDEN's authors stay in the authors list, the only outside
-     names, as no other package's code is included; a note says why,
-     "and also somehow give the indication because we are improving ...
-     correcting mistakes ... and building further on top of them".
+     names, as no other package's code is included. The note follows
+     the user's order: PExEasy does many things; patient-level
+     simulation is one; for it PExEasy built its model builder and the
+     rest; to run the events it adapted WARDEN's engine rather than
+     write one; then, in detail, how it improved the engine (errors
+     corrected, streams per patient, values checked, a limit on events),
+     stated as facts.
   9. Tests (question 3 "as you recommended"): the expected wording of
      existing tests may change to the new wording; no numbers, no checks
      removed.
-  10. The GitHub repository's description and topics: not yet answered.
+  10. The GitHub repository's description and topics: later, before the
+      public release, "be specific. We have to market our product. So
+      say how" (a TODO).
+- **Built** (progress.md 11.32): the 26 examples and their groups in the
+  app (`"hiv"` still the first choice and `pex_example()`'s default);
+  the Reference by task in `_pkgdown.yml`; WARDEN's articles, their menu,
+  the two unused logos and `VignetteBuilder` removed; the README, About,
+  `?PExEasy`, DESCRIPTION and CITATION rewritten from the line, with
+  "Built with" and the engine note; "the simulation engine" in the app,
+  report, methods, messages, roxygen, guide and validation article.
+- **Calls made, to discuss** [discuss]:
+  1. `"tegaderm_tree"` has no PSA distributions: the vignette's
+     lognormal ratios are fitted to a mean, and PExEasy's lognormal value
+     is a median.
+  2. The cross-check's checks "WARDEN simulation, closed forms" and
+     "WARDEN simulation, other packages" became "Simulation, closed
+     forms" and "Simulation, other packages"; the other WARDEN labels
+     stay, as their rows are compared with WARDEN's own code. The source
+     "counted backward as on this website" became "counted backward
+     (D45)", as the copy of the article is gone.
+  3. ggplot2, kableExtra and tidyr left Suggests: only the removed
+     articles used them (D172's tidyr in Suggests is therefore moot).
+  4. The internal builders were renamed after the new ids
+     (`.pex_example_ssd_sim()` and the others).
+  5. `"tkr"` counts with the trapezoid: its costs are rdecision's either
+     way, and its QALYs times 1.035^(1/24) are rdecision's (rdecision
+     discounts each cycle at its middle).
+  6. The cohort examples' `name` fields stay as they were; only the app's
+     labels changed.
+  7. `"sick_sicker_microsim"`'s costs were 2.27 standard errors from the
+     cohort's at seed 1 with 20,000 patients; seeds 7 and 99 gave 0.12
+     and 0.6, so chance.
+  8. Messages say "the simulation engine"; the constrained-model warning
+     no longer says "as WARDEN's articles do"; the guided note on
+     "forward" says "the default, forward from each event, is the usual
+     one".
+  9. Roxygen links name the functions alone ("[run_sim()]", not
+     "WARDEN's [run_sim()]"); `pex_replicate()`'s `n` says "(default
+     20)".
+  10. The guide's limit "WARDEN's code statements ..." reads "Code
+      statements in simulations, and Sobol points".
+  11. `inst/COPYRIGHTS` says WARDEN's articles and logos are not included
+      (removed on 24 December 2026) and that 13 examples credit them; the
+      notes on edits to the removed articles went.
+  12. The About card's first paragraph is the line in the card's words;
+      the card keeps its four links.
+  13. The NEWS bullet on WARDEN's Markov article on the site went, its
+      content folded into `pex_example()`'s bullet; the `pex_model()`
+      bullet no longer says threshold, two-way, horizon, survival and
+      budget impact are unavailable for simulations (D168, D169), only
+      results by health state.

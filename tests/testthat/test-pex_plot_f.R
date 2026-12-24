@@ -421,7 +421,7 @@ test_that("event diagram draws the start, the events and the end of a strategy",
   svg <- pex_diagram_svg(no_end, "A")
   expect_identical(count(svg, "<rect"), 4L)
   expect_false(grepl(">End</text>", svg, fixed = TRUE))
-  ssd <- pex_diagram_svg(pex_example("warden_ssd"))
+  ssd <- pex_diagram_svg(pex_example("ssd_sim"))
   expect_match(ssd, "aria-label=\"Event diagram\"", fixed = TRUE)
   none <- m
   none$events <- none$events[0, ]
@@ -481,7 +481,7 @@ test_that("an event diagram has an arrowhead per arrow and round-ended start and
 test_that("pex_plot_replicate draws each run of each number of patients", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   r <- pex_replicate(m, n = 3, patients = c(10, 20))
   of <- function(s, col) r$runs[[col]][r$runs$strategy == s]
   dc <- of("int", "cost") - of("noint", "cost")
@@ -945,7 +945,7 @@ test_that("the budget impact and the repeated runs are read at their years and g
     "total budget impact", vapply(v, \(x) if (is.na(x)) "" else money(x), "")))))
   expect_true("Short: not computed" %in% texts)
 
-  r <- pex_replicate(pex_example("warden_ssd"), n = 3, patients = c(10, 20))
+  r <- pex_replicate(pex_example("ssd_sim"), n = 3, patients = c(10, 20))
   panels <- .pex_record_readout(function() pex_plot_replicate(r, "inc_cost"))
   s <- summary(r)
   s <- s[s$strategy == "int" & s$measure == "inc_cost", ]

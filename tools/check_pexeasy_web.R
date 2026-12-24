@@ -353,7 +353,7 @@ main <- function(args) {
     note = .pex_dg_put_note(box))
   expected$traced <- trace_figure(file.path(work, "km.bmp"))
 
-  simulation <- pex_example("warden_ssd")
+  simulation <- pex_example("ssd_sim")
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(simulation, simulation_file)
   expected$simulation <- list(

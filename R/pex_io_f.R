@@ -493,14 +493,13 @@ pex_from_link <- function(link) {
 #' runs the base case. The script documents the model in a form that can be
 #' reviewed, version-controlled and extended in R.
 #'
-#' The script of a patient-level simulation is a script for WARDEN
-#' (Sanchez Alvarez), which runs it: its parameters and calculations at their
-#' base-case values, its items, events, reactions and outcomes as WARDEN's
-#' inputs, and `run_sim()`, which gives the base case of the model. It needs
-#' only the WARDEN package. PExEasy's copy of WARDEN gives each simulated
-#' patient random numbers of its own, so the script gives the results of
-#' [pex_run()], with the same patients, when `library(PExEasy)` replaces its
-#' `library(WARDEN)`; WARDEN installed from CRAN draws other numbers, and its
+#' The script of a patient-level simulation runs its base case with the
+#' simulation engine: its parameters and calculations at their base-case
+#' values, its items, events, reactions and outcomes as the engine's inputs,
+#' and [run_sim()], which gives the results of [pex_run()], with the same
+#' patients. The script also runs with WARDEN (Sanchez Alvarez), from which
+#' the simulation engine is adapted, when `library(WARDEN)` replaces its
+#' `library(PExEasy)`; WARDEN installed from CRAN draws other numbers, and its
 #' results differ from PExEasy's.
 #'
 #' Numbers are written in decimal notation, with up to 17 significant digits.
@@ -716,8 +715,18 @@ pex_to_r_script <- function(model, path = NULL) {
 #'
 #' Ready-made models, most of which reproduce published analyses. The package
 #' tests check their base-case results against the published values or
-#' against other packages.
+#' against other packages. Each model's description names its sources: the
+#' publication first and then, where we took the example from another
+#' package's documentation, that package, with thanks to its authors.
 #'
+#' Markov models:
+#'
+#' * `"heart_valve"`: a patient with a prosthetic heart valve (Sonnenberg and
+#'   Beck 1993), who may become disabled and dies at a higher rate once
+#'   disabled: one strategy, three states, 25 yearly cycles counted at their
+#'   ends, no discounting, QALYs only. We took it from the rdecision
+#'   package's vignette "Introduction to the construction of Markov models";
+#'   the tests give the vignette's QALYs.
 #' * `"hiv"`: HIV/AIDS, zidovudine monotherapy versus zidovudine plus
 #'   lamivudine (Chancellor et al. 1997), as in Briggs, Claxton and Sculpher
 #'   (2006). Four states, annual cycles, 20 years, time-dependent treatment
@@ -725,9 +734,19 @@ pex_to_r_script <- function(model, path = NULL) {
 #' * `"thr"`: total hip replacement, standard versus NP1 prosthesis (Briggs,
 #'   Claxton and Sculpher 2006). Five states, 60 annual cycles, age-dependent
 #'   mortality from a lookup table and a time-dependent (Weibull) revision
-#'   risk. Its calibration targets, the share in revision surgery after 19
-#'   years with each prosthesis, are illustrative (those of heemod's
-#'   calibration vignette).
+#'   risk. Its probabilistic distributions are those of the hesim package's
+#'   version of the model. Its calibration targets, the share in revision
+#'   surgery after 19 years with each prosthesis, are illustrative (those of
+#'   the heemod package's calibration vignette).
+#' * `"tkr"`: total knee replacement, conventional or computer-assisted
+#'   surgery (Dong and Buxton 2006): nine states, monthly cycles over 10
+#'   years, the costs of operations counted on entering a state, and the
+#'   published probabilistic distributions (gamma counts for the transitions,
+#'   betas for the utilities, gammas for the costs and a log-normal effect of
+#'   computer-assisted surgery). We took it from the rdecision package's
+#'   vignette "Markov model with probabilistic sensitivity analysis"; the
+#'   tests give the vignette's costs, and its QALYs, which rdecision discounts
+#'   half a month less.
 #' * `"sick_sicker"`: the Sick-Sicker model with four strategies (Alarid-
 #'   Escudero et al. 2023), time-independent version. The published analysis
 #'   weights the cohort at each cycle boundary as in its code (a version of
@@ -744,117 +763,85 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   tutorial, whereas the time-dependent tutorial uses a life table, so there
 #'   are no published results to compare with; the tests compare it with the
 #'   tutorial's tunnel states built by hand and with heemod.
+#'
+#' Partitioned survival:
+#'
 #' * `"cancer_psm"`: a partitioned survival model of a new drug for advanced
 #'   cancer, with made-up inputs. Progression-free and overall survival with
 #'   standard care follow Weibull curves, the new drug multiplies their
 #'   hazards by hazard ratios, and it is given until progression. Monthly
 #'   cycles over 20 years. The tests compare it with a direct computation from
 #'   its curves.
-#' * `"warden_ssd"`: WARDEN's example of a patient-level simulation (the
-#'   vignette "Example for a Sick-Sicker-Dead model", Sanchez Alvarez),
-#'   with its names, values, one-way ranges and scenarios: 1,000 patients
-#'   start sick, may become sicker, which shortens their remaining life by
-#'   20%, and die; the intervention lowers the hazard of becoming sicker. Its
-#'   PSA distributions are those of the vignette's PSA. The vignette's second
-#'   scenario lists nine values for eight parameters; its eighth value is left
-#'   out, so the hazard ratio of that scenario is 0.9. The tests reproduce the
-#'   vignette's results exactly with its own code.
-#' * `"warden_markov"`: WARDEN's article "Example for a Markov Model": one
-#'   patient carries the trace of a four-state cohort model through 30
-#'   annual cycles, and the comparator pays the intervention's cost. Each
-#'   cycle's costs and QALYs are set by the event at the cycle's end, so
-#'   they count backward, to the previous event (`accumulate = "backward"`
-#'   in [pex_settings()]), as in the copy of the article on PExEasy's
-#'   website; WARDEN's own article counts them forward, so its totals count
+#'
+#' Decision trees:
+#'
+#' * `"diet_tree"`: a first decision tree, with made-up numbers: people with
+#'   vascular disease are offered a diet or an exercise programme, and those
+#'   whose programme fails need a stent. The probabilities of success have
+#'   beta distributions, and two scenarios set both at their 2.5% or 97.5%
+#'   quantiles. We took it from the rdecision package's tutorial vignette
+#'   "Introduction to the construction of decision trees"; the tests give the
+#'   vignette's costs and QALYs, those of the scenarios included.
+#' * `"migraine_tree"`: a decision tree of a migraine attack treated with
+#'   oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997), as in
+#'   Briggs, Claxton and Sculpher (2006), Box 2.3: relief, then a recurrence
+#'   or not; without relief, enduring the attack or the emergency room, then
+#'   relief there or a stay in hospital. Drug and hospital costs in Canadian
+#'   dollars, and QALYs of the day of the attack. The probability of relief
+#'   with sumatriptan has the one-way range of Evans et al. and an
+#'   illustrative beta distribution; the other inputs are fixed. We took it
+#'   from the rdecision package's vignette of the book's model; the tests
+#'   reproduce the book's paths and results, and the validation article
+#'   compares them with rdecision.
+#' * `"tegaderm_tree"`: the decision tree of Jenks et al. (2016), a
+#'   chlorhexidine dressing (Tegaderm CHG) or a standard dressing for
+#'   catheters, with the bloodstream and local infections and the dermatitis
+#'   it may prevent; costs only, in pounds. The one-way ranges are the 95%
+#'   intervals of the published distributions, which are not set as PSA
+#'   distributions: their log-normal ratios are fitted to a mean, and the
+#'   value of a log-normal parameter in PExEasy is its median. We took it
+#'   from the rdecision package's vignette "Decision tree with PSA (Jenks
+#'   2016)"; the tests give the vignette's costs, and the validation article
+#'   its tornado diagram.
+#'
+#' Patient-level simulations (each strategy's model run patient by patient
+#' by PExEasy's simulation engine, adapted from WARDEN):
+#'
+#' * `"ssd_sim"`: a Sick-Sicker-Dead model with its names, values, one-way
+#'   ranges and scenarios: 1,000 patients start sick, may become sicker,
+#'   which shortens their remaining life by 20%, and die; the intervention
+#'   lowers the hazard of becoming sicker. We took it from the WARDEN
+#'   package's vignette "Example for a Sick-Sicker-Dead model" (Sanchez
+#'   Alvarez). Its PSA distributions are those of the vignette's PSA. The
+#'   vignette's second scenario lists nine values for eight parameters; its
+#'   eighth value is left out, so the hazard ratio of that scenario is 0.9.
+#'   The tests reproduce the vignette's results exactly with its own code.
+#' * `"sick_sicker_microsim"`: the simple Sick-Sicker microsimulation of
+#'   Krijkamp et al.'s (2018) tutorial: each year a person's next state is
+#'   drawn with `sample.int()` from the row of a transition matrix, and the
+#'   costs and QALYs of each year, from year 0 to year 30, are counted at its
+#'   start, discounted at 3%. We took it from the tutorial and the code its
+#'   authors, of the DARTH workgroup, published with it. The tests compare
+#'   its results with the exact expected values of the tutorial's cohort
+#'   model.
+#' * `"markov_sim"`: a cohort Markov model run as a simulation: one patient
+#'   carries the trace of a four-state cohort model through 30 annual cycles,
+#'   and the comparator pays the intervention's cost. We took it from the
+#'   WARDEN package's article "Example for a Markov Model". Each cycle's
+#'   costs and QALYs are set by the event at the cycle's end, so they count
+#'   backward, to the previous event (`accumulate = "backward"` in
+#'   [pex_settings()]); the article counts them forward, so its totals count
 #'   the starting cohort twice and leave out the last cycle. Its event
 #'   `cycle` is named `annual`, as `cycle` is a reserved name. Utilities and
 #'   costs of 0 are fixed in the PSA.
-#' * `"warden_inputs"`: the model of WARDEN's article "Selecting inputs":
-#'   seven parameters with the article's base values, PSA distributions (the
-#'   first four vary), one-way ranges and scenarios, in a model of two years
-#'   with a constant utility and cost. The tests reproduce its base case,
-#'   one-way runs and scenarios exactly with WARDEN's own runs.
-#' * `"warden_ssd_stream"`: WARDEN's article "Example for a Sick-Sicker-Dead
-#'   model with random streams": each patient's times come from two random
-#'   streams (`random_stream()`, `draw_n()`) and a luck adjustment
-#'   (`set_random_n`) moves the time of death of some patients who become
-#'   sicker. The parameters hold the one-way ranges, PSA distributions and
-#'   scenarios of the article's sensitivity analysis. The tests reproduce its
-#'   results exactly with its own code.
-#' * `"warden_ebc"`: WARDEN's article "Example in Early Breast Cancer": twelve
-#'   events, first events that depend on the patient (remission or an early
-#'   metastasis), adverse events counted from a random stream, each bringing
-#'   death forward, and an instant cost. As in the article's code, values are
-#'   computed from flags before the flags change. The tests reproduce its
-#'   results exactly with its own code.
-#' * `"warden_uncertainty"`: WARDEN's article "Structural and Parametric
-#'   Uncertainty": the early breast cancer model, whose utilities, costs and
-#'   coefficients of the times to events are items that draw their own values
-#'   in a PSA (`if (psa) ...`, with `mvrnorm()`, `rgamma_mse()` and
-#'   `rnorm()`), as the article's code does. [pex_replicate()] runs its base
-#'   case again with other patients, as the article does 20 times for 50,
-#'   100, 500 and 1,000 patients, to show the Monte Carlo error (which the
-#'   article calls structural uncertainty); its analysis settings run the
-#'   article's 20 PSA samples. The tests reproduce the article's runs, PSA,
-#'   acceptability curves and EVPI exactly with its own code.
-#' * `"warden_cycles"` and `"warden_no_cycles"`: WARDEN's article "How to
-#'   Avoid Using Cycles to Speed Up Model": a risk of death that grows each
-#'   year, a utility that falls with age and a yearly treatment cost, with a
-#'   yearly event that updates them, or without it, using `qtimecov()`,
-#'   `adj_val()` and a cost counted per cycle. The tests reproduce the
-#'   results of both versions exactly with the article's code.
-#' * `"warden_ipd"`: WARDEN's article "Example with IPD trial data": the 500
-#'   patients of a trial, whose sex and age the formulas read from the
-#'   patient data with `patient_value()`, times to progression and death from
-#'   Weibull curves fitted to the trial (the article's flexsurv coefficients),
-#'   drawn with seeds made from the patient and the run with `paste0()`, so
-#'   that an adverse event redraws the same patient's time to progression.
-#'   The sex and age are drawn once with a fixed seed, as the article draws
-#'   them without one. The tests reproduce its results exactly with its own
-#'   code.
-#' * `"warden_colon"` and `"warden_colon_cycles"`: WARDEN's article on the
-#'   colon cancer model of Degeling et al. (2025): up to 10 cycles of adjuvant
-#'   treatment, each with a chance of a toxicity, then up to 5 yearly
-#'   monitoring visits, until a recurrence from a log-logistic cure model
-#'   (`qllogis()`), by arm and risk group. `"warden_colon"` is the article's
-#'   "one to one conversion", with an event for each cycle and visit;
-#'   `"warden_colon_cycles"` is its reworked model, whose costs are counted
-#'   per cycle, with the article's probabilistic case drawn by its items in a
-#'   PSA (the coefficients of the survival models from multivariate normals).
-#'   As in the article's code, the reworked model always counts 10 treatment
-#'   cycles for the toxicities and its PSA's probabilities of a toxicity have
-#'   half the base values as means. The tests reproduce both models and the
-#'   PSA exactly with the article's code.
-#' * `"warden_ssd_constrained"`: WARDEN's article "Example for a Resource
-#'   Constrained Sick-Sicker-Dead model": the patients of a strategy share
-#'   650 beds (`resources`, with `constrained = TRUE` in [pex_settings()]),
-#'   asked for with `seize()` on becoming sicker and released at death; a
-#'   patient who finds no free bed joins the queue and dies sooner, and
-#'   becomes sicker again, taking a bed, when one is freed. The article's
-#'   item `had_to_queue` is named `queued`. The tests reproduce the article's
-#'   results constrained and not, its one-way analysis and its repeated runs
-#'   exactly with its own code.
-#' * `"warden_scotcvd"`: WARDEN's article on the Scottish cardiovascular
-#'   disease (CVD) model of Lin and Briggs (2026): 30,000 patients aged 60
-#'   have a first event (a nonfatal coronary heart disease or
-#'   cerebrovascular disease event, a CVD death or another death) from
-#'   Gompertz curves of their risk factors, and die after a nonfatal one; the
-#'   treatment lowers the LDL and raises the HDL cholesterol. Costs and
-#'   utilities follow restricted cubic splines of the time and the age,
-#'   averaged month by month by `adj_val()` with `vectorized = TRUE`, with the
-#'   coefficients of the article's workbook and its calibration. The
-#'   article's PSA is left out. The tests reproduce its results exactly with
-#'   its own code.
-#' * `"migraine_tree"`: a decision tree of a migraine attack treated with
-#'   oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997), as in
-#'   Briggs, Claxton and Sculpher (2006), Box 2.3, and rdecision's vignette
-#'   of it: relief, then a recurrence or not; without relief, enduring the
-#'   attack or the emergency room, then relief there or a stay in hospital.
-#'   Drug and hospital costs in Canadian dollars, and QALYs of the day of the
-#'   attack. The probability of relief with sumatriptan has the one-way range
-#'   of Evans et al. and an illustrative beta distribution; the other inputs
-#'   are fixed. The tests reproduce the book's paths and results; the
-#'   validation article compares them with rdecision.
+#' * `"thr_sim"`: the hip replacement model of Briggs, Claxton and Sculpher
+#'   (2006) simulated patient by patient in continuous time, for women aged
+#'   60, with the parameters at their expected values: the time to revision
+#'   from the model's Weibull regression and death from mortality rates that
+#'   change at 65, 75 and 85, drawn again at each event and change of age
+#'   band. We took it from the hesim package's vignette "Time inhomogeneous
+#'   Markov individual-level models"; the tests and the validation article
+#'   compare its results with hesim's.
 #' * `"exacerbations"`: an illustrative simulation, with made-up inputs, of a
 #'   chronic disease with exacerbations, such as chronic obstructive
 #'   pulmonary disease, over 10 years. Each patient's exacerbations come at
@@ -867,20 +854,103 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   seed of the exacerbations, the time of death from other causes and the
 #'   first fatal exacerbation, which run items draw for all patients), so the
 #'   new treatment's times are those of usual care stretched by 1/0.75, up to
-#'   the 47 that WARDEN draws at most with it (61 with usual care). The
-#'   probability of a fatal exacerbation has a one-way range of 0.01 to 0.03
-#'   and no PSA distribution, so that a scenario can set it to 0. The tests
-#'   and the validation article compare its results with their exact
-#'   expected values.
+#'   the 47 that the simulation engine draws at most with it (61 with usual
+#'   care). The probability of a fatal exacerbation has a one-way range of
+#'   0.01 to 0.03 and no PSA distribution, so that a scenario can set it to 0.
+#'   The tests and the validation article compare its results with their
+#'   exact expected values.
+#' * `"ebc_sim"`: early breast cancer: twelve events, first events that depend
+#'   on the patient (remission or an early metastasis), adverse events
+#'   counted from a random stream, each bringing death forward, and an
+#'   instant cost. We took it from the WARDEN package's article "Example in
+#'   Early Breast Cancer". As in the article's code, values are computed from
+#'   flags before the flags change. The tests reproduce its results exactly
+#'   with its own code.
+#' * `"ipd_sim"`: the 500 patients of a trial, whose sex and age the formulas
+#'   read from the patient data with `patient_value()`, times to progression
+#'   and death from Weibull curves fitted to the trial (flexsurv
+#'   coefficients), drawn with seeds made from the patient and the run with
+#'   `paste0()`, so that an adverse event redraws the same patient's time to
+#'   progression. We took it from the WARDEN package's article "Example with
+#'   IPD trial data". The sex and age are drawn once with a fixed seed, as
+#'   the article draws them without one. The tests reproduce its results
+#'   exactly with its own code.
+#' * `"colon_sim"` and `"colon_cycles_sim"`: the colon cancer model of
+#'   Degeling et al. (2025): up to 10 cycles of adjuvant treatment, each with
+#'   a chance of a toxicity, then up to 5 yearly monitoring visits, until a
+#'   recurrence from a log-logistic cure model (`qllogis()`), by arm and risk
+#'   group. We took both from the WARDEN package's article that rebuilds the
+#'   model. `"colon_sim"` is the article's "one to one conversion", with an
+#'   event for each cycle and visit; `"colon_cycles_sim"` is its reworked
+#'   model, whose costs are counted per cycle, with the article's
+#'   probabilistic case drawn by its items in a PSA (the coefficients of the
+#'   survival models from multivariate normals). As in the article's code,
+#'   the reworked model always counts 10 treatment cycles for the toxicities
+#'   and its PSA's probabilities of a toxicity have half the base values as
+#'   means. The tests reproduce both models and the PSA exactly with the
+#'   article's code.
+#' * `"scotcvd_sim"`: the Scottish cardiovascular disease (CVD) model of Lin
+#'   and Briggs (2026): 30,000 patients aged 60 have a first event (a
+#'   nonfatal coronary heart disease or cerebrovascular disease event, a CVD
+#'   death or another death) from Gompertz curves of their risk factors, and
+#'   die after a nonfatal one; the treatment lowers the LDL and raises the
+#'   HDL cholesterol. Costs and utilities follow restricted cubic splines of
+#'   the time and the age, averaged month by month by `adj_val()` with
+#'   `vectorized = TRUE`, with the coefficients of the article's workbook and
+#'   its calibration. We took it from the WARDEN package's article on the
+#'   model. The article's PSA is left out. The tests reproduce its results
+#'   exactly with its own code.
+#' * `"cycles_sim"` and `"no_cycles_sim"`: a risk of death that grows each
+#'   year, a utility that falls with age and a yearly treatment cost, with a
+#'   yearly event that updates them, or without it, using `qtimecov()`,
+#'   `adj_val()` and a cost counted per cycle. We took both from the WARDEN
+#'   package's article "How to Avoid Using Cycles to Speed Up Model". The
+#'   tests reproduce the results of both versions exactly with the article's
+#'   code.
+#' * `"ranges_sim"`: seven parameters with base values, PSA distributions
+#'   (the first four vary), one-way ranges and scenarios, in a model of two
+#'   years with a constant utility and cost. We took it from the WARDEN
+#'   package's article "Selecting inputs". The tests reproduce its base case,
+#'   one-way runs and scenarios exactly with the article's own runs.
+#' * `"ssd_streams_sim"`: a Sick-Sicker-Dead model in which each patient's
+#'   times come from two random streams (`random_stream()`, `draw_n()`) and a
+#'   luck adjustment (`set_random_n`) moves the time of death of some
+#'   patients who become sicker. The parameters hold the one-way ranges, PSA
+#'   distributions and scenarios of the source's sensitivity analysis. We
+#'   took it from the WARDEN package's article "Example for a
+#'   Sick-Sicker-Dead model with random streams". The tests reproduce its
+#'   results exactly with its own code.
+#' * `"ebc_psa_sim"`: the early breast cancer model, whose utilities, costs
+#'   and coefficients of the times to events are items that draw their own
+#'   values in a PSA (`if (psa) ...`, with `mvrnorm()`, `rgamma_mse()` and
+#'   `rnorm()`). We took it from the WARDEN package's article "Structural and
+#'   Parametric Uncertainty". [pex_replicate()] runs its base case again with
+#'   other patients, as the article does 20 times for 50, 100, 500 and 1,000
+#'   patients, to show the Monte Carlo error (which the article calls
+#'   structural uncertainty); its analysis settings run the article's 20 PSA
+#'   samples. The tests reproduce the article's runs, PSA, acceptability
+#'   curves and EVPI exactly with its own code.
+#' * `"beds_sim"`: the patients of a strategy share 650 beds (`resources`,
+#'   with `constrained = TRUE` in [pex_settings()]), asked for with `seize()`
+#'   on becoming sicker and released at death; a patient who finds no free
+#'   bed joins the queue and dies sooner, and becomes sicker again, taking a
+#'   bed, when one is freed. We took it from the WARDEN package's article
+#'   "Example for a Resource Constrained Sick-Sicker-Dead model", whose item
+#'   `had_to_queue` is named `queued`. The tests reproduce the article's
+#'   results constrained and not, its one-way analysis and its repeated runs
+#'   exactly with its own code.
+#'
+#' The simulations' earlier names, such as `"warden_ssd"` for `"ssd_sim"`,
+#' still open them.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
 #' correlation of 0.5 between the two Weibull parameters); the hip replacement
 #' example has those of hesim's version of the model, including the
 #' correlations between its regression coefficients. DSA ranges are the 95%
-#' intervals of the distributions, except those of WARDEN's example, which
-#' are the vignette's, and that of the probability of a fatal exacerbation in
-#' `"exacerbations"`.
+#' intervals of the distributions, except those of the simulations taken from
+#' WARDEN's documentation, which are their sources' own, and that of the
+#' probability of a fatal exacerbation in `"exacerbations"`.
 #' Each example also has a few illustrative scenarios for
 #' [pex_run_scenarios()], which are not part of the publications.
 #'
@@ -895,6 +965,16 @@ pex_to_r_script <- function(model, path = NULL) {
 #' effectiveness of lamivudine/zidovudine combination therapy in HIV
 #' infection. *PharmacoEconomics*. 1997;12(1):54-66.
 #'
+#' Sonnenberg FA, Beck JR. Markov models in medical decision making: a
+#' practical guide. *Medical Decision Making*. 1993;13(4):322-338.
+#' \doi{10.1177/0272989X9301300409}
+#'
+#' Dong H, Buxton M. Early assessment of the likely cost-effectiveness of a
+#' new technology: a Markov model with probabilistic sensitivity analysis of
+#' computer-assisted total knee replacement. *International Journal of
+#' Technology Assessment in Health Care*. 2006;22(2):191-202.
+#' \doi{10.1017/S0266462306051014}
+#'
 #' Alarid-Escudero F, Krijkamp E, Enns EA, et al. An introductory tutorial on
 #' cohort state-transition models in R using a cost-effectiveness analysis
 #' example. *Medical Decision Making*. 2023;43(1):3-20.
@@ -903,13 +983,20 @@ pex_to_r_script <- function(model, path = NULL) {
 #' cohort state-transition models in R using a cost-effectiveness analysis
 #' example. *Medical Decision Making*. 2023;43(1):21-41.
 #'
-#' Incerti D, Jansen JP. hesim: health economic simulation modeling and
-#' decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
-#' Markov cohort models".
+#' Krijkamp EM, Alarid-Escudero F, Enns EA, Jalal HJ, Hunink MGM,
+#' Pechlivanoglou P. Microsimulation modeling for health decision sciences
+#' using R: a tutorial. *Medical Decision Making*. 2018;38(3):400-422.
+#' \doi{10.1177/0272989X18754513}
 #'
-#' Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
-#' Technology Assessments in R using Discrete EveNts. R package version 2.0.6;
-#' 2026. Vignette "Example for a Sick-Sicker-Dead model".
+#' Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
+#' sumatriptan compared with oral caffeine/ergotamine for migraine.
+#' *PharmacoEconomics*. 1997;12(5):565-577.
+#' \doi{10.2165/00019053-199712050-00007}
+#'
+#' Jenks M, Craig J, Green W, Hewitt N, Arber M, Sims AJ. Tegaderm CHG IV
+#' securement dressing for central venous and arterial catheter insertion
+#' sites: a NICE medical technology guidance. *Applied Health Economics and
+#' Health Policy*. 2016;14(2):135-149. \doi{10.1007/s40258-015-0202-5}
 #'
 #' Degeling K, Karnon J, van de Ven M, Brennan A, Koffijberg H. Discrete
 #' event simulation in R using the 'simmer' package for health economic
@@ -921,46 +1008,110 @@ pex_to_r_script <- function(model, path = NULL) {
 #' model using R. *PharmacoEconomics*. 2026;44(4):389-408.
 #' \doi{10.1007/s40273-025-01560-6}
 #'
-#' Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
-#' sumatriptan compared with oral caffeine/ergotamine for migraine.
-#' *PharmacoEconomics*. 1997;12(5):565-577.
-#' \doi{10.2165/00019053-199712050-00007}
+#' Sims A, Keltie K, Cognigni P. rdecision: decision analytic modelling in
+#' health economics. R package version 1.3.1. Vignettes "Introduction to the
+#' construction of Markov models", "Markov model with probabilistic
+#' sensitivity analysis", "Introduction to the construction of decision
+#' trees", "Decision tree with PSA (Jenks 2016)" and the vignette of the
+#' sumatriptan model.
+#'
+#' Incerti D, Jansen JP. hesim: health economic simulation modeling and
+#' decision analysis. arXiv:2102.09437; 2021. Vignettes "Time inhomogeneous
+#' Markov cohort models" and "Time inhomogeneous Markov individual-level
+#' models".
+#'
+#' Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
+#' Technology Assessments in R using Discrete EveNts. R package version 2.0.6;
+#' 2026. Vignette "Example for a Sick-Sicker-Dead model" and the articles on
+#' its website, <https://jsanchezalv.github.io/WARDEN/>.
 #' @export
 #'
 #' @examples
 #' m <- pex_example("thr")
 #' m
 #' summary(pex_run(m))
-pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
-                                 "cancer_psm", "warden_ssd", "warden_markov",
-                                 "warden_inputs", "warden_ssd_stream", "warden_ebc",
-                                 "warden_uncertainty", "warden_cycles", "warden_no_cycles",
-                                 "warden_ipd", "warden_colon", "warden_colon_cycles",
-                                 "warden_ssd_constrained", "warden_scotcvd",
-                                 "migraine_tree", "exacerbations")) {
+pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker",
+                                 "sick_sicker_time", "cancer_psm", "diet_tree",
+                                 "migraine_tree", "tegaderm_tree", "ssd_sim",
+                                 "sick_sicker_microsim", "markov_sim", "thr_sim",
+                                 "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
+                                 "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
+                                 "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
+                                 "ebc_psa_sim", "beds_sim")) {
+  if (length(name) == 1L && name %in% names(.pex_example_aliases)) {
+    name <- .pex_example_aliases[[name]]
+  }
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
+                  heart_valve = .pex_example_heart_valve(),
                   thr = .pex_example_thr(),
+                  tkr = .pex_example_tkr(),
                   sick_sicker = .pex_example_sick_sicker(),
                   sick_sicker_time = .pex_example_sick_sicker_time(),
                   cancer_psm = .pex_example_cancer_psm(),
-                  warden_ssd = .pex_example_warden_ssd(),
-                  warden_markov = .pex_example_warden_markov(),
-                  warden_inputs = .pex_example_warden_inputs(),
-                  warden_ssd_stream = .pex_example_warden_ssd_stream(),
-                  warden_ebc = .pex_example_warden_ebc(),
-                  warden_uncertainty = .pex_example_warden_ebc(uncertainty = TRUE),
-                  warden_cycles = .pex_example_warden_avoiding_cycles(TRUE),
-                  warden_no_cycles = .pex_example_warden_avoiding_cycles(FALSE),
-                  warden_ipd = .pex_example_warden_ipd(),
-                  warden_colon = .pex_example_warden_colon(FALSE),
-                  warden_colon_cycles = .pex_example_warden_colon(TRUE),
-                  warden_ssd_constrained = .pex_example_warden_ssd_constrained(),
-                  warden_scotcvd = .pex_example_warden_scotcvd(),
+                  diet_tree = .pex_example_diet_tree(),
                   migraine_tree = .pex_example_migraine_tree(),
-                  exacerbations = .pex_example_exacerbations())
+                  tegaderm_tree = .pex_example_tegaderm_tree(),
+                  ssd_sim = .pex_example_ssd_sim(),
+                  sick_sicker_microsim = .pex_example_sick_sicker_microsim(),
+                  markov_sim = .pex_example_markov_sim(),
+                  thr_sim = .pex_example_thr_sim(),
+                  exacerbations = .pex_example_exacerbations(),
+                  ebc_sim = .pex_example_ebc_sim(),
+                  ipd_sim = .pex_example_ipd_sim(),
+                  colon_sim = .pex_example_colon_sim(FALSE),
+                  colon_cycles_sim = .pex_example_colon_sim(TRUE),
+                  scotcvd_sim = .pex_example_scotcvd_sim(),
+                  cycles_sim = .pex_example_cycles_sim(TRUE),
+                  no_cycles_sim = .pex_example_cycles_sim(FALSE),
+                  ranges_sim = .pex_example_ranges_sim(),
+                  ssd_streams_sim = .pex_example_ssd_streams_sim(),
+                  ebc_psa_sim = .pex_example_ebc_sim(uncertainty = TRUE),
+                  beds_sim = .pex_example_beds_sim())
   pex_dsa_fill_ranges(model)
+}
+
+# The names of the simulation examples before D174, which still open them.
+.pex_example_aliases <- c(
+  warden_ssd = "ssd_sim", warden_markov = "markov_sim", warden_inputs = "ranges_sim",
+  warden_ssd_stream = "ssd_streams_sim", warden_ebc = "ebc_sim",
+  warden_uncertainty = "ebc_psa_sim", warden_cycles = "cycles_sim",
+  warden_no_cycles = "no_cycles_sim", warden_ipd = "ipd_sim", warden_colon = "colon_sim",
+  warden_colon_cycles = "colon_cycles_sim", warden_ssd_constrained = "beds_sim",
+  warden_scotcvd = "scotcvd_sim")
+
+# Sonnenberg and Beck's (1993) prosthetic heart valve, as rdecision's
+# vignette SM00 builds it.
+.pex_example_heart_valve <- function() {
+  pex_model(
+    name = "Prosthetic heart valve (Sonnenberg and Beck 1993)",
+    description = paste(
+      "The Markov model of a patient with a prosthetic heart valve from Sonnenberg and",
+      "Beck's (1993) primer on Markov models in medical decision making: patients start",
+      "well, may become disabled, and die at a higher rate once disabled. 25 yearly",
+      "cycles, counted at their ends, without discounting; QALYs only. We met this",
+      "example in the rdecision package's vignette \"Introduction to the construction of",
+      "Markov models\", which builds it in R, and took it from there with thanks to its",
+      "authors; PExEasy gives the vignette's results (see the validation article)."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 25, discount_costs = 0,
+                            discount_effects = 0, discount_timing = "end", correction = "end"),
+    states = data.frame(name = c("Well", "Disabled", "Dead"), initial = c(1, 0, 0),
+                        dead = c(FALSE, FALSE, TRUE)),
+    strategies = data.frame(name = "Prosthetic valve",
+                            description = "Life with a prosthetic heart valve"),
+    parameters = data.frame(
+      name = c("p_disabled", "p_dead_well", "p_dead_disabled", "u_disabled"),
+      description = c("Yearly probability of becoming disabled when well",
+                      "Yearly probability of death when well",
+                      "Yearly probability of death when disabled", "Utility when disabled"),
+      value = c(0.2, 0.2, 0.4, 0.7)),
+    transitions = data.frame(
+      from = c("Well", "Well", "Well", "Disabled", "Disabled", "Dead"),
+      to = c("Well", "Disabled", "Dead", "Disabled", "Dead", "Dead"),
+      expression = c("C", "p_disabled", "p_dead_well", "C", "p_dead_disabled", "1")),
+    state_values = data.frame(state = c("Well", "Disabled"), value = "utility",
+                              expression = c("1", "u_disabled")))
 }
 
 .pex_example_hiv <- function() {
@@ -1180,6 +1331,101 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
     calibration_parameters = data.frame(parameter = c("lngamma", "lnrrNP1"))
   )
   pex_set_covariance(model, vcov)
+}
+
+# Dong and Buxton's (2006) knee replacement with or without computer-assisted
+# surgery, as rdecision's vignette SM02 builds it, with its probabilistic
+# distributions: each row of the transition matrix from gamma counts of 1,000
+# times the probabilities, the utilities from Beta(u nu, (1 - u) nu), the
+# costs from gammas with standard deviations from their 95% ranges, and the
+# effect of computer-assisted surgery on serious complications log-normal.
+.pex_example_tkr <- function() {
+  ids <- LETTERS[1:9]
+  # Each month's transition probabilities, by row (from) and column (to);
+  # NA is the rest of the row.
+  p <- matrix(c(
+    0, 0.01495, 0.04285, NA, 0, 0, 0, 0, 0,
+    0, 0, 0.01385, 0, 0.02469, 0.00523, NA, 0, 0.00387,
+    0, 0.00921, 0.02505, NA, 0, 0.0025, 0.01701, 0, 0.00387,
+    0, 0.00921, 0.01385, NA, 0, 0, 0, 0, 0.00387,
+    0, 0.02545, 0, 0, 0, 0, 0, NA, 0.00492,
+    0, 0.0159, 0.00816, 0, 0, 0, 0.01701, NA, 0.00492,
+    0, 0.00921, 0.01385, NA, 0, 0.0025, 0, 0, 0.00387,
+    0, 0, 0, 0, 0.02003, 0.01038, 0, NA, 0.00492,
+    0, 0, 0, 0, 0, 0, 0, 0, 1), nrow = 9, byrow = TRUE)
+  rest <- is.na(p)
+  p[rest] <- (1 - rowSums(p, na.rm = TRUE))[row(p)[rest]]
+  cell <- which(p > 0 & row(p) < 9, arr.ind = TRUE)
+  cell <- cell[order(cell[, 1L], cell[, 2L]), ]
+  from <- ids[cell[, 1L]]
+  to <- ids[cell[, 2L]]
+  g <- paste0("g_", from, to)
+  count <- 1000 * p[cell]
+  move <- ifelse(rest[cell], "C", paste0(g, " / tot_", from))
+  u <- c(0.72, 0.35, 0.66, 0.78, 0.51, 0.66, 0.72, 0.68)
+  nu <- c(0.42, 0.8, 0.32, 0.34, 0.55, 0.57, 0.34, 0.38)
+  cost <- c(c_A = 5197, c_E = 7326, c_F = 6234, c_G = 2844)
+  cost_sd <- c(6217 - 4218, 11307 - 5086, 7972 - 5043, 5579 - 1428) / (2 * 1.96)
+  strategies <- c("Conventional", "Computer-assisted")
+  entry <- c(rep("ifelse(cycle == 1, c_A, 0)", 3), "c_E", "c_F", "c_G")
+  pex_model(
+    name = "Knee replacement: computer-assisted surgery (Dong and Buxton 2006)",
+    description = paste(
+      "The Markov model of Dong and Buxton (2006), who assessed computer-assisted surgery",
+      "for total knee replacement early in its development: after the operation, a patient",
+      "may have minor or serious complications, revisions and other treatments, or die,",
+      "over 10 years in monthly cycles. Computer-assisted surgery costs 235 more per",
+      "operation and lowers the probability of serious complications by 34%. Costs in",
+      "pounds and QALYs, both discounted at 3.5%, with the published probabilistic",
+      "distributions. We took this example from the rdecision package's vignette",
+      "\"Markov model with probabilistic sensitivity analysis\", with thanks to its",
+      "authors; PExEasy gives the vignette's costs, and its QALYs, which rdecision",
+      "discounts half a month less (see the validation article)."),
+    settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120, discount_costs = 0.035,
+                            discount_effects = 0.035, discount_timing = "end",
+                            correction = "trapezoid", currency = "GBP",
+                            comparator = "Conventional"),
+    states = data.frame(
+      name = ids,
+      description = c("TKR operation for knee problems", "TKR with serious complications",
+                      "TKR with minor complications", "Normal health after primary TKR",
+                      "Complex revision", "Simple revision", "Other treatments",
+                      "Normal health after TKR revision", "Death"),
+      initial = c(1, rep(0, 8)), dead = c(rep(FALSE, 8), TRUE)),
+    strategies = data.frame(name = strategies,
+                            description = c("Conventional surgery",
+                                            "Computer-assisted surgery")),
+    cost_categories = data.frame(name = "operations",
+                                 description = "Operations and other treatments"),
+    parameters = data.frame(
+      name = c(g, paste0("u_", ids[1:8]), names(cost), "c_CAS", "cas_effect"),
+      description = c(
+        paste0("Monthly moves from ", from, " to ", to, ", out of 1,000"),
+        paste("Utility of state", ids[1:8]),
+        "Cost of a knee replacement", "Cost of a complex revision",
+        "Cost of a simple revision", "Cost of other treatments",
+        "Extra cost of computer-assisted surgery per operation",
+        paste("Relative reduction of the probability of serious complications with",
+              "computer-assisted surgery (the vignette's log-normal: the article gives no",
+              "range)")),
+      value = c(count, u, cost, 235, 0.34),
+      dist = c(rep("gamma", length(g)), rep("beta", 8), rep("gamma", 5), "lognormal"),
+      se = c(sqrt(count), sqrt(u * (1 - u) / (nu + 1)), cost_sd,
+             4 * cost_sd[1] / cost[[1]] * 235, log(1.25))),
+    calculations = data.frame(
+      name = paste0("tot_", ids[1:8]),
+      expression = vapply(ids[1:8], \(s) paste(g[from == s], collapse = " + "), "",
+                          USE.NAMES = FALSE)),
+    transitions = data.frame(
+      strategy = rep(strategies, each = length(g) + 1L), from = c(from, "I"), to = c(to, "I"),
+      expression = c(move, "1", ifelse(to == "B", paste0(move, " * (1 - cas_effect)"), move),
+                     "1")),
+    state_values = data.frame(state = ids[1:8], value = "utility",
+                              expression = paste0("u_", ids[1:8])),
+    entry_values = data.frame(
+      strategy = rep(strategies, each = 6), state = c("B", "C", "D", "E", "F", "G"),
+      value = "operations",
+      expression = c(entry, sub("c_([AEF])", "(c_\\1 + c_CAS)", entry))))
 }
 
 .pex_example_sick_sicker <- function() {

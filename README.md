@@ -1,17 +1,21 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file. -->
 
-# PExEasy: point-and-click decision models for health technology assessment
+# PExEasy: health economic models without code
 
 <!-- badges: start -->
 <!-- badges: end -->
 
-PExEasy builds, checks and analyzes decision models for health
-technology assessment (HTA) without writing code: Markov models,
+**Build, check and analyze the decision models that health technology
+assessment (HTA) needs, in your browser, free, with every result
+reproducible in R.**
+
+Today a credible model means a spreadsheet (hard to check, limited
+analyses) or programming in R (out of reach for most analysts and
+reviewers). PExEasy closes that gap. It covers Markov models,
 partitioned survival models, decision trees and patient-level
-simulations. It is an app that runs in the web browser, and every model
-it builds is also an R object, so analysts who prefer code get exactly
-the same results.
+simulations, and every model it builds is also an R object, so analysts
+who prefer code get exactly the same results.
 
 ## Try it
 
@@ -50,13 +54,13 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
 ## What it does
 
 - **Models:** Markov models, partitioned survival models, decision trees
-  and patient-level simulations (run by WARDEN's engine); health states,
-  strategies, parameters with their uncertainty, calculations and lookup
-  tables, and transitions or survival curves written as formulas; costs
-  by category, utilities and one-off values; time spent in a state;
-  parametric, cure and spline survival curves; a guided view for
-  researchers new to these models, with a model built step by step from
-  questions.
+  and patient-level simulations (on PExEasy’s simulation engine); health
+  states, strategies, parameters with their uncertainty, calculations
+  and lookup tables, and transitions or survival curves written as
+  formulas; costs by category, utilities and one-off values; time spent
+  in a state; parametric, cure and spline survival curves; a guided view
+  for researchers new to these models, with a model built step by step
+  from questions.
 - **Checks:** the model is checked as it is built, with plain messages
   that name the section and row, warnings about likely mistakes and a
   checklist of next steps.
@@ -81,8 +85,8 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
 
 PExEasy reproduces the published HIV and total hip replacement models of
 Briggs, Claxton and Sculpher (2006) and the Sick-Sicker tutorial, and
-agrees with 11 other R packages: WARDEN, heemod, hesim, flexsurv,
-flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision. See [the
+agrees with 11 other R packages: BCEA, dampack, flexsurv, flexsurvcure,
+heemod, hesim, mgcv, rdecision, survHE, voi and WARDEN. See [the
 validation
 article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
 
@@ -114,7 +118,7 @@ before they inform a decision.
 
 ## Report a problem
 
-In [GitHub's Issues](https://github.com/aaqibsh/PExEasy/issues), which
+In [GitHub’s Issues](https://github.com/aaqibsh/PExEasy/issues), which
 anyone can read: never post patient data, confidential prices or
 confidential models there. For anything private, write to
 <support@ipen.page>.
@@ -132,43 +136,44 @@ confidential models there. For anything private, write to
 
 PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
 
-## Credits
+## Built with
 
-PExEasy builds on the work of others:
-
-- **WARDEN, for patient-level simulations alone.** PExEasy includes the
-  code of [WARDEN](https://CRAN.R-project.org/package=WARDEN) 2.0.6
-  (Workflows for Health Technology Assessments in R using Discrete
-  EveNts), by Javier Sanchez Alvarez, with contributions from Gabriel
-  Lemyre and Valerie Aponte Ribero, and adapts it: each simulated
-  patient draws random numbers from a stream of its own, so simulations
-  give other numbers than WARDEN's; a simulation stops with an error
-  when a patient has more than 100,000 events in a strategy; some of
-  WARDEN's distribution helpers are corrected where they gave NaN,
-  ignored a standard error of 0 or a seed; `qtimecov()` gives exact
-  times for every curve and `luck_adj()` checks the lengths of its
-  numbers; its summaries of probabilistic results give the ICER as the
-  ratio of the mean increments, and `ceac_des()` counts each simulation's
-  best arm whatever the sign of its net benefit; and WARDEN's article on
-  a Markov model counts each cycle once. PExEasy's
-  simulation models also check their values before they reach WARDEN's
-  compiled code. WARDEN's functions (`run_sim()` and the others) and
-  articles otherwise work as in WARDEN. WARDEN's authors have not made
-  or reviewed PExEasy.
-- **R packages.** The app is built with shiny, bslib and jsonlite, and
-  its compiled parts with Rcpp; the web version runs R in the browser
-  with [webR](https://docs.r-wasm.org/webr/) and
+- **The app:** shiny, bslib and jsonlite. **The web version:**
+  [webR](https://docs.r-wasm.org/webr/) and
   [Shinylive](https://posit-dev.github.io/r-shinylive/).
-- **Published methods**, written anew in PExEasy's own code so that they
-  also run in a browser: the survival distributions of flexsurv, the
-  reconstruction of patient data from Kaplan-Meier curves of Guyot and
-  colleagues (2012), the EVPPI by regression of Strong and
-  colleagues (2014) with the splines of mgcv and the settings of voi,
-  and the correlated draws of heemod.
-- **Checks.** PExEasy's results are compared with published models and
-  with eleven R packages (WARDEN, heemod, hesim, flexsurv, flexsurvcure,
-  survHE, dampack, BCEA, mgcv, voi and rdecision) in the [validation
-  article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
+- **The simulation engine:** adapted from
+  [WARDEN](https://jsanchezalv.github.io/WARDEN/) 2.0.6, by Javier
+  Sanchez Alvarez, with contributions from Gabriel Lemyre and Valerie
+  Aponte Ribero (see below).
+- **Computing:** Rcpp; future, foreach, doFuture, parallelly and
+  progressr, to run on several cores; data.table, purrr, zoo, MASS,
+  flexsurv and lifecycle.
+- **Published methods**, written anew so that they also run in a
+  browser: the reconstruction of patient data from Kaplan-Meier curves
+  of Guyot and colleagues (2012); the EVPPI by regression of Strong and
+  colleagues (2014), with the splines of mgcv and the settings of voi;
+  the correlated draws of heemod; the survival distributions of
+  flexsurv.
+- **Checked against** published models and eleven R packages: BCEA,
+  dampack, flexsurv, flexsurvcure, heemod, hesim, mgcv, rdecision,
+  survHE, voi and WARDEN (see [the validation
+  article](https://pexeasy.ipen.page/articles/pexeasy_validation.html)).
+- **Examples** from published models and from the documentation of
+  rdecision, hesim, WARDEN and the Sick-Sicker tutorials, each crediting
+  its source (`?pex_example`).
+
+**The simulation engine.** Patient-level simulation is one of the things
+PExEasy does. For it, PExEasy built its own model format, checks, app
+pages, step-by-step builder and analyses, and to run the events it
+adapted WARDEN’s engine rather than writing one. PExEasy corrected
+errors in the engine’s draws of times to events, in `qtimecov()` and
+`luck_adj()` and in its summaries of probabilistic results; gave each
+simulated patient a random number stream of its own; checks values
+before they reach the engine; and stops a simulation when a patient has
+more than 100,000 events in a strategy. WARDEN’s authors are listed as
+copyright holder and contributors of the code PExEasy includes; they
+have not reviewed PExEasy. PExEasy builds on tested tools wherever it
+can, and credits each one.
 
 `?PExEasy` and `inst/COPYRIGHTS` give the details.
 
@@ -179,6 +184,5 @@ patient-level simulations, WARDEN.
 
 ## License
 
-GPL (\>= 3), as WARDEN: PExEasy is free software, which you can use,
-share and change under the license's terms, and it comes with no
-warranty.
+GPL (\>= 3): PExEasy is free software, which you can use, share and
+change under the license’s terms, and it comes with no warranty.

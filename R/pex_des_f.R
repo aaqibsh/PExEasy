@@ -199,8 +199,8 @@
   start <- paste0("qtimecov() with ", .pex_q(dist), ": ", par, " (", p[1L], ") must be a number ",
                   range, ", not ")
   end <- if (dist == "gompertz" && par == "a") {
-    paste(". WARDEN's qtimecov() gives no time for a Gompertz shape of 0 or below; for 0, use",
-          "\"exp\" with the same rate.")
+    paste(". The simulation engine's qtimecov() gives no time for a Gompertz shape of 0 or",
+          "below; for 0, use \"exp\" with the same rate.")
   } else {
     "."
   }
@@ -371,7 +371,7 @@
   }
   if (length(ev) < 2L) {
     log$add("error", "Events", "", "Add at least two events, such as the start of the ",
-            "simulation and death: WARDEN needs two.")
+            "simulation and death: the simulation engine needs two.")
   }
 }
 
@@ -1247,7 +1247,7 @@
                 "row draws random numbers in a constrained model, where a patient's waits ",
                 "for resources can change the order of its events, and so which of its ",
                 "random numbers each event gets. Draw them in items at the patient level, ",
-                "as WARDEN's articles do, or give the draw a seed.")
+                "or give the draw a seed.")
       }
     }
   }
@@ -2250,7 +2250,7 @@
   last <- which(!duplicated(key, fromLast = TRUE))
   n_found <- tabulate(match(arm[first], strategies), length(strategies))
   if (any(n_found != prep$patients)) {
-    stop("WARDEN returned results for ", min(n_found), " of ", prep$patients,
+    stop("The simulation engine returned results for ", min(n_found), " of ", prep$patients,
          " patients in a strategy; every patient needs an event.", call. = FALSE)
   }
   ord <- order(match(arm[first], strategies), pid[first])
@@ -2464,10 +2464,10 @@
   out
 }
 
-# Warnings from a run of a simulation: WARDEN's own, and patients whose
+# Warnings from a run of a simulation: the simulation engine's own, and patients whose
 # first event is after time 0 when values accumulate forward.
 .pex_des_diagnostics <- function(log, model, out) {
-  for (w in out$warnings) log$add("warning", "Run", "", "WARDEN warned: ", w)
+  for (w in out$warnings) log$add("warning", "Run", "", "The simulation engine warned: ", w)
   strategies <- model$strategies$name
   n <- model$settings$patients
   for (k in which(out$late_start > 0L)) {
@@ -2545,8 +2545,8 @@
 #' Repeat a simulation's base case with other patients
 #'
 #' Runs the base case of a patient-level simulation `n` times for each
-#' number of patients, each run with other simulated patients, as WARDEN's
-#' simulations with `psa_bool = FALSE` do. The spread of a result between
+#' number of patients, each run with other simulated patients, as
+#' [run_sim()] does with `psa_bool = FALSE`. The spread of a result between
 #' the runs is its Monte Carlo error: the part of it that comes from
 #' simulating a finite number of patients, which more patients reduce.
 #' Parameters keep their base values and the name `psa` is `FALSE`, so
@@ -2563,11 +2563,11 @@
 #'
 #' @param model A patient-level simulation (`type = "des"`).
 #' @param n Number of runs for each number of patients, from 2 to 10,000
-#'   (the default 20 is the number WARDEN's article on uncertainty uses).
+#'   (default 20).
 #' @param patients Numbers of patients of a run, such as
 #'   `c(100, 500, 1000)`; the default is the model's number of patients.
 #' @param cores Number of the computer's cores to run on, from 1 to the
-#'   cores available. With more than one, WARDEN's [run_sim_parallel()] runs
+#'   cores available. With more than one, [run_sim_parallel()] runs
 #'   the runs in that many R sessions, which take a few seconds to start; the
 #'   results are the same, as each run's random numbers are set before the
 #'   runs start. Each of those sessions loads the installed PExEasy, so more
@@ -2590,7 +2590,7 @@
 #' @export
 #'
 #' @examples
-#' rep <- pex_replicate(pex_example("warden_ssd"), n = 5, patients = c(50, 200))
+#' rep <- pex_replicate(pex_example("ssd_sim"), n = 5, patients = c(50, 200))
 #' rep
 #' summary(rep)
 pex_replicate <- function(model, n = 20L, patients = NULL, cores = 1L) {
@@ -2754,11 +2754,11 @@ print.pex_replicate <- function(x, ...) {
 #' What each event of a simulation changes
 #'
 #' Lists the reactions of a patient-level simulation by event, in the form of
-#' WARDEN's `extract_from_reactions()`: what the start of each patient's
-#' simulation and each event change, with the formula and the condition of
-#' each change. WARDEN's function reads the code of the reactions; this one
-#' reads the model's rows, so it also has the start, where WARDEN's code
-#' schedules the first events in `add_tte()`, and removals of events.
+#' [extract_from_reactions()]: what the start of each patient's simulation and
+#' each event change, with the formula and the condition of each change. That
+#' function reads the code of the reactions; this one reads the model's rows,
+#' so it also has the start, which the code schedules in `add_tte()`, and
+#' removals of events.
 #'
 #' @param model A patient-level simulation (a `pex_model` with
 #'   `type = "des"`).
@@ -2781,14 +2781,15 @@ print.pex_replicate <- function(x, ...) {
 #'       release the event the next patient in the queue has.}
 #'     \item{condition}{The row's condition, or `""` for always.}
 #'   }
-#'   WARDEN's `conditional_flag` is TRUE for the rows with a condition and,
+#'   [extract_from_reactions()]'s `conditional_flag` is TRUE for the rows
+#'   with a condition and,
 #'   at events, for the rows of one strategy.
 #' @seealso [pex_diagram_svg()] draws the events of a strategy and what each
 #'   changes.
 #' @export
 #'
 #' @examples
-#' fx <- pex_event_effects(pex_example("warden_ssd"))
+#' fx <- pex_event_effects(pex_example("ssd_sim"))
 #' fx[fx$type == "event", c("event", "action", "name", "definition")]
 #' # The events that change an item, and how:
 #' fx[fx$name == "q_default", c("event", "definition")]
@@ -2903,18 +2904,18 @@ pex_event_effects <- function(model) {
            gsub("\n", "\n  ", .pex_des_block_code(prep$react[[k]]$react), fixed = TRUE), ")")
   }, "")
   lists <- vapply(names(prep$lists), \(nm) paste0("  ", nm, " = ", vec(prep$lists[[nm]]), ","), "")
-  # WARDEN 2.0.6 from CRAN stops when seed * (1007 + 349 * patients) passes R's
-  # largest integer (its base case has one run).
+  # WARDEN 2.0.6 from CRAN, from which the simulation engine is adapted, stops when
+  # seed * (1007 + 349 * patients) passes R's largest integer (its base case has
+  # one run).
   cran_seed_max <- floor(.Machine$integer.max / (1007 + 349 * as.double(prep$patients)))
   c(
     paste0("# PExEasy simulation: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PExEasy ", .pex_version(), " as a script for WARDEN (Sanchez ",
-           "Alvarez et al.),"),
-    "# which runs it: run_sim() gives the base case of the model. PExEasy's copy of",
-    "# WARDEN gives each simulated patient random numbers of its own, so this script",
-    "# gives PExEasy's results, with the same patients, when library(PExEasy) replaces",
-    "# library(WARDEN) below; WARDEN installed from CRAN draws other numbers, and its",
-    "# results differ from PExEasy's.",
+    paste0("# Exported from PExEasy ", .pex_version(), " as an R script of the model's base ",
+           "case, run by"),
+    "# run_sim() of PExEasy's simulation engine (adapted from WARDEN, by Sanchez",
+    "# Alvarez et al.). It also runs with WARDEN when library(WARDEN) replaces",
+    "# library(PExEasy) below, but WARDEN installed from CRAN draws other numbers,",
+    "# so its results differ from PExEasy's.",
     if (prep$seed > cran_seed_max) {
       c(paste0("# WARDEN from CRAN refuses this seed (", prep$seed, ") for ",
                format(prep$patients, big.mark = ","), " patients: it takes"),
@@ -2922,7 +2923,7 @@ pex_event_effects <- function(model) {
                ". PExEasy takes any seed up to 2,147,483,647."))
     },
     "",
-    "library(WARDEN)",
+    "library(PExEasy)",
     "",
     item_code("common_all", args$common_all_inputs,
               paste0("# The inputs of each run: parameters, calculations, discount rates, ",
@@ -2971,16 +2972,19 @@ pex_event_effects <- function(model) {
 # choices and its scenarios. Its second scenario lists nine values for
 # eight parameters; the eighth, log(0.1), is left out, so the hazard ratio
 # of that scenario is 0.9 as its one-way maximum.
-.pex_example_warden_ssd <- function() {
+.pex_example_ssd_sim <- function() {
   pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
           cost.int = 1000, coef_noint = log(0.2), coef_death = log(0.05), HR_int = 0.7)
   pex_model(
     type = "des",
-    name = "Sick-Sicker-Dead simulation (WARDEN's example_ssd)",
+    name = "Sick-Sicker-Dead simulation",
     description = paste(
-      "WARDEN's example of a discrete event simulation: patients start sick and may",
-      "become sicker, which shortens their remaining life by 20%; the intervention",
-      "lowers the hazard of becoming sicker and costs 1,000 a year."),
+      "A discrete event simulation of a Sick-Sicker-Dead model: patients start sick and",
+      "may become sicker, which shortens their remaining life by 20%; the intervention",
+      "lowers the hazard of becoming sicker and costs 1,000 a year. We took this example",
+      "from the WARDEN package (Sanchez Alvarez et al.), whose vignette \"Example for a",
+      "Sick-Sicker-Dead model\" builds it, with thanks to its authors; PExEasy reproduces",
+      "the vignette's results exactly (see the validation article)."),
     settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
                             comparator = "noint", patients = 1000L),
     strategies = data.frame(name = c("int", "noint"),
@@ -3034,16 +3038,16 @@ pex_event_effects <- function(model) {
   )
 }
 
-# WARDEN's article "Example for a Markov Model" as PExEasy's copy of it on
-# the website runs it: one patient carries the trace of four states through
-# 30 annual cycles. Its event `cycle` is named `annual`, as cycle is a
-# reserved name. Each annual event sets the rewards of the cycle it ends, so
+# WARDEN's article "Example for a Markov Model", with each cycle counted
+# backward as PExEasy corrected it (D45): one patient carries the trace of
+# four states through 30 annual cycles. Its event `cycle` is named `annual`,
+# as cycle is a reserved name. Each annual event sets the rewards of the cycle it ends, so
 # they count backward, to the previous event; WARDEN's own article counts
 # them forward, so its starting cohort counts twice and cycle 30 is left out
 # (D45). The comparator pays cost_int. The PSA distributions are the
 # article's, except that a value of 0 (util4, cost4) is fixed, as a beta or
 # gamma distribution with mean 0 has none.
-.pex_example_warden_markov <- function() {
+.pex_example_markov_sim <- function() {
   pv <- c(util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0, cost1 = 1000, cost2 = 3000,
           cost3 = 6000, cost4 = 0, cost_int = 1000, max_n_cycles = 30)
   utility <- "trace %*% c(util1, util2, util3, util4)"
@@ -3059,16 +3063,17 @@ pex_event_effects <- function(model) {
     matrix_of(c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1)))
   pex_model(
     type = "des",
-    name = "Markov model as a simulation (WARDEN's example_markov)",
+    name = "A Markov model run as a simulation",
     description = paste(
-      "WARDEN's example of a cohort Markov model run by its event engine: one patient",
-      "carries the share of the cohort in each of four states (the trace) through 30",
-      "annual cycles, and the cost of the intervention is paid in the comparator. Each",
-      "cycle's costs and QALYs are set by the event at the cycle's end, so they are",
-      "counted backward, to the previous event (Count values that accrue over time, in",
-      "2. Settings, expert view), as in the copy of the article on PExEasy's website.",
-      "WARDEN's own article counts them forward, from each event to the next, so its",
-      "totals count the starting cohort twice and leave out the last cycle."),
+      "A cohort Markov model run by the simulation engine: one patient carries the share",
+      "of the cohort in each of four states (the trace) through 30 annual cycles, and",
+      "the cost of the intervention is paid in the comparator. Each cycle's costs and",
+      "QALYs are set by the event at the cycle's end, so they are counted backward, to",
+      "the previous event (Count values that accrue over time, in 2. Settings, expert",
+      "view). We took this example from the WARDEN package's article \"Example for a",
+      "Markov Model\", with thanks to its authors; the article counts the values",
+      "forward, from each event to the next, so its totals count the starting cohort",
+      "twice and leave out the last cycle."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
                             comparator = "noint", patients = 1L, accumulate = "backward"),
     strategies = data.frame(name = c("int", "noint"),
@@ -3107,7 +3112,7 @@ pex_event_effects <- function(model) {
 # seven parameters with their base values, PSA distributions (only the first
 # four vary, as its psa_indicators say), one-way ranges and scenarios, in a
 # model of two years with a constant utility and cost.
-.pex_example_warden_inputs <- function() {
+.pex_example_ranges_sim <- function() {
   pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
           cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
   low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
@@ -3115,12 +3120,14 @@ pex_event_effects <- function(model) {
   cost <- "cost.sick + if (strategy == \"int\") cost.int else 0"
   pex_model(
     type = "des",
-    name = "Selecting inputs (WARDEN's inputs_selector)",
+    name = "One-way ranges and scenarios in a simulation",
     description = paste(
-      "The model of WARDEN's article on selecting inputs: seven parameters with base",
-      "values, PSA distributions (the first four vary), one-way ranges and two",
-      "scenarios, used by five patients who are sick for two years. Only the utility",
-      "while sick and the costs while sick and of the intervention change the results."),
+      "Seven parameters with base values, PSA distributions (the first four vary),",
+      "one-way ranges and two scenarios, used by five patients who are sick for two",
+      "years. Only the utility while sick and the costs while sick and of the",
+      "intervention change the results. We took this example from the WARDEN package's",
+      "article \"Selecting inputs\", with thanks to its authors; PExEasy reproduces its",
+      "base case, one-way runs and scenarios exactly."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
                             comparator = "noint", patients = 5L),
     strategies = data.frame(name = c("int", "noint"),
@@ -3164,7 +3171,7 @@ pex_event_effects <- function(model) {
 # can set; its times to death are a patient item that the start schedules.
 # The parameters have the article's one-way ranges, PSA distributions and
 # scenarios.
-.pex_example_warden_ssd_constrained <- function() {
+.pex_example_beds_sim <- function() {
   pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
           cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
   low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
@@ -3175,13 +3182,15 @@ pex_event_effects <- function(model) {
   bed_items <- c("beds_free", "beds_util", "beds_n_using")
   pex_model(
     type = "des",
-    name = "Sick-Sicker-Dead simulation with shared beds (WARDEN's example_ssd_constrained)",
+    name = "Shared beds: patients wait for a resource",
     description = paste(
-      "WARDEN's example of a resource constrained model: the patients of a strategy share",
-      "650 beds. A patient asks for a bed on becoming sicker and gives it back at death; a",
-      "patient who finds no free bed joins the queue and dies sooner, and takes a bed when",
-      "one is freed. The intervention lowers the hazard of becoming sicker and costs 1,000",
-      "a year."),
+      "A Sick-Sicker-Dead model whose patients share a resource: the patients of a",
+      "strategy share 650 beds. A patient asks for a bed on becoming sicker and gives it",
+      "back at death; a patient who finds no free bed joins the queue and dies sooner, and",
+      "takes a bed when one is freed. The intervention lowers the hazard of becoming",
+      "sicker and costs 1,000 a year. We took this example from the WARDEN package's",
+      "article \"Example for a Resource Constrained Sick-Sicker-Dead model\", with thanks",
+      "to its authors; PExEasy reproduces its results exactly."),
     settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
                             comparator = "noint", patients = 1000L, constrained = TRUE),
     strategies = data.frame(name = c("int", "noint"),
@@ -3246,7 +3255,7 @@ pex_event_effects <- function(model) {
 # patients who become sicker. The parameters have the one-way ranges, PSA
 # distributions (standard errors a tenth of the value) and scenarios of the
 # article's sensitivity analysis.
-.pex_example_warden_ssd_stream <- function() {
+.pex_example_ssd_streams_sim <- function() {
   pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
           cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
   low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
@@ -3255,13 +3264,15 @@ pex_event_effects <- function(model) {
   luck <- "(common_luck + ifelse(strategy == \"noint\", 0.1, 0)) > 0.7"
   pex_model(
     type = "des",
-    name = "Sick-Sicker-Dead simulation with random streams (WARDEN's example_ssd_stream)",
+    name = "Sick-Sicker-Dead with random number streams",
     description = paste(
-      "WARDEN's example of random streams: each patient draws the time to becoming",
-      "sicker and the time to death from streams of random numbers of their own. When a",
-      "patient becomes sicker, a luck adjustment moves the time of death of some patients",
-      "(more often without the intervention) to a curve with a shorter life, keeping",
-      "their luck."),
+      "A Sick-Sicker-Dead model with random number streams: each patient draws the time",
+      "to becoming sicker and the time to death from streams of random numbers of their",
+      "own. When a patient becomes sicker, a luck adjustment moves the time of death of",
+      "some patients (more often without the intervention) to a curve with a shorter",
+      "life, keeping their luck. We took this example from the WARDEN package's article",
+      "\"Example for a Sick-Sicker-Dead model with random streams\", with thanks to its",
+      "authors; PExEasy reproduces its results exactly."),
     settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
                             comparator = "noint", patients = 1000L),
     strategies = data.frame(name = c("int", "noint"),
@@ -3322,7 +3333,7 @@ pex_event_effects <- function(model) {
 # items that a PSA draws in the article's order (utilities, costs, then the
 # coefficients of the times to events), so that they use the same random
 # numbers; the article draws coef16_psa but uses none of it.
-.pex_example_warden_ebc <- function(uncertainty = FALSE) {
+.pex_example_ebc_sim <- function(uncertainty = FALSE) {
   util <- c(util.idfs.ontx = 0.75, util.idfs.offtx = 0.8, util.remission = 0.9,
             util.recurrence = 0.7, util.mbc.progression.mbc = 0.6, util.mbc.pps = 0.5)
   cost <- c(cost.idfs.tx = 40000, cost.recurrence = 5000, cost.mbc.tx = 3000,
@@ -3500,27 +3511,31 @@ pex_event_effects <- function(model) {
   pex_model(
     type = "des",
     name = if (uncertainty) {
-      "Uncertainty in the early breast cancer simulation (WARDEN's example_uncertainty)"
+      "Early breast cancer: repeated runs and PSA"
     } else {
-      "Early breast cancer simulation (WARDEN's example_eBC)"
+      "Early breast cancer"
     },
     description = if (uncertainty) {
       paste(
-        "WARDEN's article on uncertainty: the early breast cancer simulation of the example",
-        "warden_ebc, oddities included, whose utilities, costs and coefficients of the times",
-        "to events are items that draw their own values in a PSA, as the article's code does:",
-        "the six utilities together from a multivariate normal (standard error 0.02), the ten",
-        "costs from gammas (standard error a fifth of the mean) and the coefficients from",
-        "normals. Repeated runs of the base case show the Monte Carlo error of 50 to 1,000",
-        "patients, which the article calls structural uncertainty; its PSA has 20 samples.")
+        "The early breast cancer simulation of the example ebc_sim, oddities included,",
+        "whose utilities, costs and coefficients of the times to events are items that draw",
+        "their own values in a PSA: the six utilities together from a multivariate normal",
+        "(standard error 0.02), the ten costs from gammas (standard error a fifth of the",
+        "mean) and the coefficients from normals. Repeated runs of the base case show the",
+        "Monte Carlo error of 50 to 1,000 patients, which the source calls structural",
+        "uncertainty; its PSA has 20 samples. We took this example from the WARDEN",
+        "package's article \"Structural and Parametric Uncertainty\", with thanks to its",
+        "authors; PExEasy reproduces its runs, PSA, acceptability curves and EVPI exactly.")
     } else {
       paste(
-        "WARDEN's example in early breast cancer: patients start disease-free on treatment",
-        "and go into remission, followed by a possible recurrence, or have an early",
-        "metastasis; metastatic disease progresses to a second line of treatment, and each",
-        "adverse event brings death forward by 1.5 months. As in the article's code, values",
-        "are computed from flags before the flags change, the utility off treatment",
-        "evaluates to 1, and the times after a recurrence count the disease-free time twice.")
+        "Early breast cancer: patients start disease-free on treatment and go into",
+        "remission, followed by a possible recurrence, or have an early metastasis;",
+        "metastatic disease progresses to a second line of treatment, and each adverse",
+        "event brings death forward by 1.5 months. We took this example from the WARDEN",
+        "package's article \"Example in Early Breast Cancer\", with thanks to its authors;",
+        "PExEasy reproduces its results exactly. As in the article's code, values are",
+        "computed from flags before the flags change, the utility off treatment evaluates",
+        "to 1, and the times after a recurrence count the disease-free time twice.")
     },
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
                             comparator = "noint", patients = if (uncertainty) 1000L else 2000L),
@@ -3558,7 +3573,7 @@ pex_event_effects <- function(model) {
 # here that is the item `arm_rate`, and its function of time `bs_rate_f()`
 # is written out where it is used. Items its reactions assign first start at
 # 0.
-.pex_example_warden_avoiding_cycles <- function(cycles) {
+.pex_example_cycles_sim <- function(cycles) {
   age_utility <- function(t) paste0("u_bs * u_age[min(100, floor(", t, " + bs_age))]")
   row <- function(event, action, target, expression = "", condition = "") {
     data.frame(event = event, strategy = "", action = action, target = target,
@@ -3623,12 +3638,14 @@ pex_event_effects <- function(model) {
   }
   pex_model(
     type = "des",
-    name = if (cycles) "Avoiding cycles: the model with cycles (WARDEN's example)" else
-      "Avoiding cycles: the model without cycles (WARDEN's example)",
+    name = if (cycles) "Rates that change over time: with yearly cycles" else
+      "Rates that change over time: without cycles",
     description = paste(
-      "WARDEN's example of a model that avoids cycles: the risk of death grows each year",
-      "with a covariate of the patient, the utility falls with age and the treatment costs",
-      "a yearly amount for five years.",
+      "Rates and values that change over time: the risk of death grows each year with a",
+      "covariate of the patient, the utility falls with age and the treatment costs a",
+      "yearly amount for five years. We took this example from the WARDEN package's",
+      "article \"How to Avoid Using Cycles to Speed Up Model\", with thanks to its",
+      "authors; PExEasy reproduces the results of both versions exactly.",
       if (cycles) {
         paste("This version has a yearly event that updates the risk of death (a luck",
               "adjustment), the utility and the cost.")
@@ -3670,7 +3687,7 @@ pex_event_effects <- function(model) {
 # effect of arm B on the log scale) and the trial's 500 patients, with a sex
 # and age drawn once with a fixed seed (the article draws them unseeded).
 # The session's random numbers are left as they were.
-.pex_example_warden_ipd <- function() {
+.pex_example_ipd_sim <- function() {
   had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
   on.exit({
@@ -3731,9 +3748,10 @@ pex_event_effects <- function(model) {
   rownames(reactions) <- NULL
   pex_model(
     type = "des",
-    name = "Individual patient data (WARDEN's example)",
+    name = "Patients drawn from trial data",
     description = paste(
-      "WARDEN's example of a model that simulates the patients of a trial: each patient's",
+      "A model that simulates the patients of a trial, taken from the WARDEN package's",
+      "article \"Example with IPD trial data\", with thanks to its authors: each patient's",
       "sex and age come from the patient data, the times to progression and death from",
       "Weibull curves fitted to the trial with flexsurv, and an adverse event redraws",
       "the time to progression. The times are drawn with seeds made from the patient and the",
@@ -3808,7 +3826,7 @@ pex_event_effects <- function(model) {
 # article's probabilistic case in a PSA. The article's qllogiscure() and
 # thetaToProb() are written out where they are used, and the coefficients'
 # names lose the characters a name cannot hold (rxLev+5FU is rx_lev5fu).
-.pex_example_warden_colon <- function(reworked) {
+.pex_example_colon_sim <- function(reworked) {
   row <- function(event, action, target, expression = "", condition = "", strategy = "") {
     data.frame(event = event, strategy = strategy, action = action, target = target,
                expression = expression, condition = condition)
@@ -4073,13 +4091,14 @@ pex_event_effects <- function(model) {
   pex_model(
     type = "des",
     name = if (reworked) {
-      "Colon cancer with costs per cycle and its PSA (WARDEN's example after Degeling et al.)"
+      "Colon cancer (Degeling et al. 2025): costs per cycle and PSA"
     } else {
-      "Colon cancer, one to one conversion (WARDEN's example after Degeling et al.)"
+      "Colon cancer (Degeling et al. 2025)"
     },
     description = if (reworked) {
       paste(
-        "The colon cancer model of the example warden_colon, reworked as in WARDEN's article:",
+        "The colon cancer model of the example colon_sim, reworked as in the article it comes",
+        "from (below):",
         "the treatment, toxicity and monitoring costs are counted per cycle (10 cycles of 3",
         "weeks from the start, 5 yearly cycles from the start of monitoring), and the toxicity",
         "cost and disutility follow the share of the 10 cycles with a toxicity. Its run items",
@@ -4088,16 +4107,20 @@ pex_event_effects <- function(model) {
         "from log-normals, the probabilities of a toxicity from betas and two costs from",
         "gammas. As in the article's code, the number of treatment cycles counted is always",
         "10, and the PSA's probabilities of a toxicity have means of 0.1 and 0.2, half the base",
-        "values; the article runs its PSA with 1,000 patients and 5 samples.")
+        "values; the article runs its PSA with 1,000 patients and 5 samples. The model is",
+        "Degeling et al.'s (2025); we took this version from the WARDEN package's article",
+        "that rebuilds it, with thanks to its authors.")
     } else {
       paste(
-        "WARDEN's article rebuilding the colon cancer model of Degeling et al. (2025), written",
-        "with simmer: after surgery, up to 10 cycles of adjuvant treatment of 3 weeks, each with",
+        "The colon cancer model of Degeling et al. (2025), written with simmer: after",
+        "surgery, up to 10 cycles of adjuvant treatment of 3 weeks, each with",
         "a chance of a toxicity that adds a cost and lowers the utility for that cycle, then up",
         "to 5 yearly monitoring visits. A recurrence, from a log-logistic cure model of the arm",
         "and the risk group, stops treatment and monitoring and can bring death forward. This",
         "is the article's one to one conversion, with an event for each cycle and visit; each",
-        "patient's random numbers are the same in both arms.")
+        "patient's random numbers are the same in both arms. We took it from the WARDEN",
+        "package's article that rebuilds the model, with thanks to its authors; PExEasy",
+        "reproduces the article's results exactly.")
     },
     settings = pex_settings(discount_costs = 0.04, discount_effects = 0.015,
                             comparator = "one", patients = 5000L),
@@ -4150,7 +4173,7 @@ pex_event_effects <- function(model) {
 # findInterval() picks inside adj_val(). Left out: the article's PSA (only
 # its base values are used), its items `status` and `coef_c2`, which it never
 # uses, and its second value of `status_2`, which nothing reads.
-.pex_example_warden_scotcvd <- function() {
+.pex_example_scotcvd_sim <- function() {
   num <- function(x) sprintf("%.15g", x)
   vec <- function(x) paste0("c(", paste(num(x), collapse = ", "), ")")
   mat <- function(x) paste0("matrix(c(", paste(num(x), collapse = ", "), "), ", nrow(x), ")")
@@ -4489,9 +4512,9 @@ pex_event_effects <- function(model) {
     row("event_2", "end", ""))
   pex_model(
     type = "des",
-    name = "Scottish CVD model (Lin and Briggs, WARDEN's example)",
+    name = "Scottish cardiovascular disease (Lin and Briggs 2026)",
     description = paste(
-      "WARDEN's article on the Scottish cardiovascular disease (CVD) model of Lin and Briggs:",
+      "The Scottish cardiovascular disease (CVD) model of Lin and Briggs (2026):",
       "patients aged 60, half of them men, have a first event, a nonfatal coronary heart",
       "disease (CHD) or cerebrovascular disease (CBVD) event, a CVD death or a non-CVD death,",
       "whose times follow Gompertz curves of their risk factors; after a nonfatal event they",
@@ -4500,7 +4523,9 @@ pex_event_effects <- function(model) {
       "last event and utilities with age and the chances of secondary events, through",
       "restricted cubic splines, which adj_val(vectorized = TRUE) averages month by month",
       "with the discounting's weights. The article's PSA, which it defines but does not run,",
-      "is left out. A run of the article's 30,000 patients takes a few minutes."),
+      "is left out. A run of the article's 30,000 patients takes a few minutes. We took",
+      "this example from the WARDEN package's article on the model, with thanks to its",
+      "authors; PExEasy reproduces the article's results exactly."),
     settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
                             comparator = "comp", patients = 30000L),
     strategies = data.frame(name = c("int", "comp"),
@@ -4633,4 +4658,164 @@ pex_event_effects <- function(model) {
       input = c("rate_exac", "rr_exac", "p_fatal"),
       value = c(1.2, 0.85, 0))
   )
+}
+
+# hesim's individual-level hip replacement model (its vignette "Time
+# inhomogeneous Markov individual-level models"), as the cross-check runs it.
+.pex_example_thr_sim <- function() {
+  mort <- "ifelse(time < 5, mr_60, ifelse(time < 15, mr_65, ifelse(time < 25, mr_75, mr_85)))"
+  row <- function(event, action, target, expression = "", condition = "") {
+    data.frame(event = event, action = action, target = target, expression = expression,
+               condition = condition)
+  }
+  pex_model(
+    type = "des",
+    name = "Hip replacement: NP1 versus standard, patient by patient",
+    description = paste(
+      "The hip replacement model of Briggs, Claxton and Sculpher (2006), the standard",
+      "prosthesis against NP1, simulated patient by patient in continuous time for women",
+      "aged 60, with the parameters at their expected values. A primary operation succeeds",
+      "at a rate of 2 a year or kills at the rate of a 2% risk in a year; after it, the",
+      "time to revision follows the Weibull regression of the model (NP1 lowers the",
+      "hazard) and death the women's mortality, which changes at 65, 75 and 85. A",
+      "revision lasts a year, costs 5,294 and adds the operative mortality; a successful",
+      "revision is revised again at the rate of a 4% risk in a year. The time of death is",
+      "drawn again at each event and at each change of age band, which is exact for rates",
+      "that are constant within the bands. We took this version from the hesim package's",
+      "vignette \"Time inhomogeneous Markov individual-level models\", with thanks to its",
+      "authors; the validation article compares PExEasy's results with hesim's."),
+    settings = pex_settings(discount_costs = exp(0.06) - 1, discount_effects = exp(0.015) - 1,
+                            comparator = "Standard", patients = 1000L),
+    strategies = data.frame(name = c("Standard", "NP1"),
+                            description = c("Standard prosthesis", "NP1 prosthesis")),
+    parameters = data.frame(
+      name = c("ttr", "omr", "lngamma", "cons", "age_coef", "np1_coef", "mr_60", "mr_65",
+               "mr_75", "mr_85", "rrr"),
+      description = c("Rate of success of a primary operation (per year)",
+                      "Rate of operative mortality (a 2% risk in a year)",
+                      "Log of the shape of the Weibull time to revision",
+                      "Constant of the Weibull regression of the time to revision",
+                      "Coefficient of age in the Weibull regression",
+                      "Coefficient of NP1 in the Weibull regression",
+                      "Rate of death of women aged 60 to 64",
+                      "Rate of death of women aged 65 to 74",
+                      "Rate of death of women aged 75 to 84",
+                      "Rate of death of women aged 85 and over",
+                      "Rate of revision after a successful revision (a 4% risk in a year)"),
+      value = c(2, -log(1 - 0.02), 0.3740968, -5.490935, -0.0367022, -1.344474, 0.0067,
+                0.0193, 0.0535, 0.1548, -log(1 - 0.04))),
+    items = data.frame(
+      name = c("state", "u", "c_med", "c_drug", "rr_scale"),
+      description = c(paste("State: 1 primary operation, 2 successful primary, 3 revision,",
+                            "4 successful revision"),
+                      "Utility", "Medical cost per year", "Cost of the prosthesis",
+                      "Scale of the Weibull time to revision of the patient"),
+      level = "patient_strategy",
+      expression = c("1", "0", "0", "0",
+                     "exp(cons + age_coef * 60 + np1_coef * (strategy == \"NP1\"))")),
+    events = data.frame(
+      name = c("start", "success_p", "revision", "success_r", "death", "age_band", "horizon"),
+      description = c("Start", "Successful primary operation", "Revision operation",
+                      "Successful revision", "Death", "Next age band of mortality",
+                      "End of the 60 years")),
+    reactions = rbind(
+      row("", "schedule", "start", "0"),
+      row("", "schedule", "success_p", "rexp(1, ttr)"),
+      row("", "schedule", "death", "rexp(1, omr)"),
+      row("", "schedule", "age_band", "5"),
+      row("", "schedule", "horizon", "60"),
+      row("start", "set", "c_drug", "ifelse(strategy == \"NP1\", 579, 394)"),
+      row("success_p", "set", "state", "2"),
+      row("success_p", "set", "u", "0.85"),
+      row("success_p", "schedule", "revision",
+          "time + qcond_weibullPH(runif(1), exp(lngamma), rr_scale, lower_bound = time)"),
+      row("success_p", "change_time", "death", paste0("time + rexp(1, ", mort, ")")),
+      row("revision", "set", "state", "3"),
+      row("revision", "set", "u", "0.3"),
+      row("revision", "set", "c_med", "5294"),
+      row("revision", "schedule", "success_r", "time + 1"),
+      row("revision", "change_time", "death", paste0("time + rexp(1, ", mort, " + omr)")),
+      row("success_r", "set", "state", "4"),
+      row("success_r", "set", "u", "0.75"),
+      row("success_r", "set", "c_med", "0"),
+      row("success_r", "schedule", "revision", "time + rexp(1, rrr)"),
+      row("success_r", "change_time", "death", paste0("time + rexp(1, ", mort, ")")),
+      row("age_band", "change_time", "death", paste0("time + rexp(1, ", mort, ")"),
+          "state == 2 | state == 4"),
+      row("age_band", "change_time", "death", paste0("time + rexp(1, ", mort, " + omr)"),
+          "state == 3"),
+      row("age_band", "schedule", "age_band", "ifelse(time < 15, 15, 25)", "time < 25"),
+      row("death", "end", ""),
+      row("horizon", "end", "")),
+    outcomes = data.frame(variable = c("u", "c_med", "c_drug"), kind = c("qaly", "cost", "cost"),
+                          accrual = c("ongoing", "ongoing", "instant")))
+}
+
+# Krijkamp et al.'s (2018) simple Sick-Sicker microsimulation: each year's
+# state drawn from the row of the transition matrix of the person's state,
+# its costs and QALYs counted at the year's start (instant outcomes,
+# discounted by 1.03^-t as the tutorial's weights).
+.pex_example_sick_sicker_microsim <- function() {
+  pv <- c(p_HS1 = 0.15, p_S1H = 0.5, p_S1S2 = 0.105, p_HD = 0.005, rr_S1 = 3, rr_S2 = 10,
+          c_H = 2000, c_S1 = 4000, c_S2 = 15000, c_trt = 12000, u_H = 1, u_S1 = 0.75,
+          u_S2 = 0.5, u_trt = 0.95, horizon = 30)
+  trt <- "strategy == \"treatment\""
+  pex_model(
+    type = "des",
+    name = "Sick-Sicker microsimulation (Krijkamp et al. 2018)",
+    description = paste(
+      "The simple Sick-Sicker microsimulation of Krijkamp et al.'s (2018) tutorial, for",
+      "healthy people aged 25: each year a person's next state (Healthy, Sick, Sicker or",
+      "Dead) is drawn from the row of the transition matrix for the person's state, and",
+      "the costs and QALYs of the person's state are counted at the start of each year,",
+      "from year 0 to year 30, discounted at 3% a year. The treatment costs 12,000 a year",
+      "while sick or sicker and raises the utility while sick from 0.75 to 0.95. The",
+      "tutorial's cohort model gives the expected results: costs of 75,976 and 141,623,",
+      "and 15.84 and 16.40 QALYs. We took this example from the tutorial and the R code",
+      "that its authors, of the DARTH workgroup, published with it, with thanks to them."),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "no_treatment", patients = 1000L),
+    strategies = data.frame(name = c("no_treatment", "treatment"),
+                            description = c("No treatment", "Treatment")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Yearly probability of becoming sick when healthy",
+                      "Yearly probability of recovering when sick",
+                      "Yearly probability of becoming sicker when sick",
+                      "Yearly probability of death when healthy",
+                      "Rate ratio of death when sick, against healthy",
+                      "Rate ratio of death when sicker, against healthy",
+                      "Yearly cost when healthy", "Yearly cost when sick",
+                      "Yearly cost when sicker", "Yearly cost of the treatment",
+                      "Utility when healthy", "Utility when sick", "Utility when sicker",
+                      "Utility when sick and treated", "Years simulated"),
+      value = unname(pv)),
+    items = data.frame(
+      name = c("transition", "cost_by_state", "utility_by_state", "state", "cost", "qaly"),
+      description = c("Yearly transition probabilities, from the row's state to the column's",
+                      "Yearly cost of each state in the strategy",
+                      "Utility of each state in the strategy",
+                      "State: 1 healthy, 2 sick, 3 sicker, 4 dead", "Cost of the year",
+                      "QALYs of the year"),
+      level = c("run", rep("patient_strategy", 5L)),
+      expression = c(
+        paste("matrix(c(1 - p_HS1 - p_HD, p_HS1, 0, p_HD,",
+              "p_S1H, (1 - p_HD)^rr_S1 - p_S1H - p_S1S2, p_S1S2, 1 - (1 - p_HD)^rr_S1,",
+              "0, 0, (1 - p_HD)^rr_S2, 1 - (1 - p_HD)^rr_S2, 0, 0, 0, 1), nrow = 4,",
+              "byrow = TRUE)"),
+        paste0("c(c_H, c_S1, c_S2, 0) + (if (", trt, ") c(0, c_trt, c_trt, 0) else 0)"),
+        paste0("c(u_H, if (", trt, ") u_trt else u_S1, u_S2, 0)"), "1", "0", "0")),
+    events = data.frame(name = c("start", "year"),
+                        description = c("Start: the costs and QALYs of year 0",
+                                        "A year: the next state, then its costs and QALYs")),
+    reactions = data.frame(
+      event = c("", "start", "start", "start", "year", "year", "year", "year", "year"),
+      action = c("schedule", "set", "set", "schedule", "set", "set", "set", "end", "schedule"),
+      target = c("start", "cost", "qaly", "year", "state", "cost", "qaly", "", "year"),
+      expression = c("0", "cost_by_state[state]", "utility_by_state[state]", "1",
+                     "sample.int(4, 1, prob = transition[state, 1:4])", "cost_by_state[state]",
+                     "utility_by_state[state]", "", "time + 1"),
+      condition = c(rep("", 7L), "state == 4 | time >= horizon", "state != 4 & time < horizon")),
+    outcomes = data.frame(variable = c("cost", "qaly"), kind = c("cost", "qaly"),
+                          accrual = "instant"))
 }

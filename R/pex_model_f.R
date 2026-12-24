@@ -111,12 +111,12 @@
 #' @param patients Number of patients a simulation follows in each strategy
 #'   (1 to 1,000,000). The same patients go through every strategy.
 #' @param simulation_seed Random seed of a simulation (a whole number from 1
-#'   to 2,147,483,647, WARDEN's `seed`): the same seed gives the same
+#'   to 2,147,483,647, [run_sim()]'s `seed`): the same seed gives the same
 #'   patients.
 #' @param accumulate How a simulation counts values that accrue over time,
-#'   such as a cost per year: `"forward"` (WARDEN's default) counts the value
+#'   such as a cost per year: `"forward"` (the default) counts the value
 #'   an item has after the reactions to an event until the patient's next
-#'   event, and nothing before the first event; `"backward"` (WARDEN's
+#'   event, and nothing before the first event; `"backward"` ([run_sim()]'s
 #'   `accum_backwards = TRUE`) counts the value an item has at an event where
 #'   a reaction sets it, and at the patient's last event, back to the previous
 #'   such event or to time 0.
@@ -124,18 +124,18 @@
 #'   patient data (see [pex_model()]): `"in_order"` (simulated patient i has
 #'   the values of patient i), `"with_replacement"` or
 #'   `"without_replacement"` (the patients are drawn from those of the
-#'   patient data with WARDEN's [replicate_profiles()], at the start of each
+#'   patient data with [replicate_profiles()], at the start of each
 #'   run: one-way analyses and scenarios draw the base case's patients, and
 #'   each PSA sample and repeated run draws its own). With replacement, a
 #'   simulation can have more patients than the patient data.
 #' @param patient_weight `NA` (equal weights) or the name of a variable of
 #'   the patient data holding each patient's weight in the draw (at least 0;
 #'   the weights need not add up to 1). Used only when patients are drawn.
-#' @param constrained `TRUE` runs a simulation with WARDEN's constrained
-#'   engine, in which the patients of a strategy share the model's
+#' @param constrained `TRUE` runs a simulation with the constrained
+#'   simulation engine, in which the patients of a strategy share the model's
 #'   `resources` (see [pex_model()]): the events of all of them are processed
 #'   in time order, so a patient can wait for a unit another patient holds.
-#'   `FALSE` (WARDEN's default) simulates the patients one after another: the
+#'   `FALSE` (the default) simulates the patients one after another: the
 #'   units of a resource carry over from patient to patient, and a shared
 #'   value keeps its starting value.
 #'
@@ -402,7 +402,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' cycle) and `cycle_length` (years).
 #'
 #' `waning_hr(base_hr, time_on_tx, start, duration, type = "linear")` is a
-#' hazard ratio that wanes, as WARDEN's [waning_hr()]: `base_hr` until
+#' hazard ratio that wanes, as [waning_hr()]: `base_hr` until
 #' `start`, then moving to 1, which it reaches at `start + duration`,
 #' linearly (`"linear"`), linearly on the log scale (`"exponential"`) or at
 #' once at `start` (`"instant"`); the type, in quotes, is the only text
@@ -489,7 +489,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'
 #' With `type = "des"`, a patient-level simulation (a discrete event
 #' simulation), each of `patients` simulated people goes through each
-#' strategy, and WARDEN (Sanchez Alvarez) runs the model: see
+#' strategy, and PExEasy's simulation engine (adapted from WARDEN) runs the
+#' model: see
 #' [pex_settings()] for its settings. Time is in years. `items` are values
 #' each run, each patient or each patient in each strategy has; `events` can
 #' happen to a patient; `reactions` say when events happen and what changes
@@ -509,19 +510,19 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `x[[k]]`,
 #' `c()`, `rep()`, `seq()`, `sum()`, `length()`, `unlist()`, random numbers
 #' such as `rexp()` and `runif()`, quantile and distribution functions such as
-#' `qexp()`, WARDEN's [draw_tte()] and, in reactions to events,
+#' `qexp()`, [draw_tte()] and, in reactions to events,
 #' `get_event("name")` (the time an event is scheduled for),
 #' `has_event("name")` and `next_event_time()` (the time of the patient's
 #' next event; an error in the reaction to the last one, such as death). A
 #' call of `draw_tte()` is checked before the run: its distribution, the
 #' coefficients the distribution needs and uses, the arguments after
 #' `coef3`, which take their full names (`beta_tx`, `seed`), and the numbers
-#' written in the formula. `"poisgamma"` (and WARDEN's [rpoisgamma()]) draws
+#' written in the formula. `"poisgamma"` (and [rpoisgamma()]) draws
 #' the times of a patient's recurring events up to `obs_time`, 1 unless it
 #' is given, as a list, whose times `unlist()` reads (`return_ind_rate` and
 #' `return_df`, which make it return more, are refused):
 #' `unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))`, as does `[[1]]`
-#' for one draw; [pex_validate()] warns of a draw without `obs_time`. WARDEN's
+#' for one draw; [pex_validate()] warns of a draw without `obs_time`.
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` are formulas in which `at`
 #' is the time: the rate of `"exp"` (no `b`); the shape and rate of `"gamma"`;
@@ -529,12 +530,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' mean and standard deviation of `"norm"`; the shape and scale of `"weibull"`
 #' and `"llogis"`; the shape and scale of `"weibullPH"`, whose cumulative hazard
 #' is `b` times the time to the power `a` (flexsurv's), so a hazard ratio
-#' multiplies `b`; the shape and rate of `"gompertz"` (WARDEN's own help of
+#' multiplies `b`; the shape and rate of `"gompertz"` (the help of
 #' [qtimecov()] does not list `"weibullPH"`, which it takes). Each value must be
 #' a finite number: the means of `"lnorm"` and `"norm"` can be any finite
 #' number; the rates of `"exp"` and `"gompertz"` and the scale of `"weibullPH"`
 #' can be 0 (no hazard until the formula changes it); the others must be above
-#' 0, a Gompertz shape too (WARDEN gives no time for a shape of 0 or below), and
+#' 0, a Gompertz shape too (`qtimecov()` gives no time for a shape of 0 or
+#' below), and
 #' `luck` must be 0 or more and below 1. They are checked before the run, or as
 #' it runs. `qtimecov()` evaluates `a` and `b` at `start_time` and every `dt`
 #' years after it and keeps them until the next step, so its time is that of
@@ -554,7 +556,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' for each time (`ifelse()` rather than `if`, `pmin()` rather than `min()`),
 #' without missing values. `patient_value("name")`
 #' is the patient's value in `patient_data`, `paste0()` joins values as text
-#' (as in WARDEN's seeds made from the patient and the run) and `NA` is a
+#' (as in seeds made from the patient and the run) and `NA` is a
 #' missing value, such as the time of an event that has not happened yet; an
 #' outcome or a time of an event that is missing stops the simulation.
 #' Calculations are evaluated once per run and cannot use the built-in
@@ -713,7 +715,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"` can
 #'   be used. An event's time is one number (`Inf` if it does not happen), the
 #'   number `"set_random_n"` sets is one from 0 to 1, and the arguments of
-#'   WARDEN's `luck_adj()` and conditional quantiles (`qcond_exp()` and the
+#'   `luck_adj()` and conditional quantiles (`qcond_exp()` and the
 #'   others) are numbers (those of `luck_adj()`'s `prevsurv` and `cursurv` one
 #'   or as many as its `luck`), and `condq` is `TRUE` or `FALSE`: a value that
 #'   breaks these rules is refused before the run where it is written in the
@@ -726,7 +728,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   event, the value the reactions to that event give it, as it is reset to
 #'   0 before them, so a value set at the start never counts; `"cycle"`:
 #'   counted once per cycle, for costs and QALYs, with the cycles in items
-#'   named after the outcome as in WARDEN, `<name>_cycle_l` (the length in
+#'   named after the outcome, `<name>_cycle_l` (the length in
 #'   years), `<name>_cycle_starttime` (when the first starts) and
 #'   `<name>_max_cycles` (how many; `Inf` for no limit), which are a year,
 #'   from time 0 and no limit when there is no such item) and
@@ -763,10 +765,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   [pex_validate()] reports rows that cannot be used.
 #' @param resources For a simulation, a data frame of what the patients of
 #'   a strategy share: `name`, `description`, `kind` (`"units"`, the
-#'   default: a resource of whole units, such as beds, WARDEN's
+#'   default: a resource of whole units, such as beds, a
 #'   [resource_discrete()], whose queue is first come, first served, with no
 #'   limit; `"shared"`: a value the patients share, such as a counter,
-#'   WARDEN's [shared_input()]) and `expression` (a formula of parameters,
+#'   a [shared_input()]) and `expression` (a formula of parameters,
 #'   calculations and tables, evaluated for each run as calculations are:
 #'   the number of units, a whole number of at least 0, or the starting
 #'   value). Each strategy has its own copy. In reactions to events,
@@ -1787,8 +1789,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
               "name; choose another.")
     } else if (length(ending) > 0L) {
       log$add("error", section, nm, label, " ", .pex_q(nm), " is a reserved name: ",
-              "WARDEN gives names ending in ", .pex_q(ending[1L]), " to its own values; ",
-              "choose another.")
+              "the simulation engine gives names ending in ", .pex_q(ending[1L]),
+              " to its own values; choose another.")
     }
   }
 }
@@ -3354,7 +3356,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
 #' normal, lognormal or logistic distribution, flexsurv's Gompertz shape or
 #' generalized gamma `mu` or `Q`, `mvrnorm()`'s `mu`, a coefficient of
 #' `draw_tte()` that can be negative for its distribution, or `qtimecov()`'s
-#' mean or `meanlog`; not as the shape of WARDEN's conditional Gompertz
+#' mean or `meanlog`; not as the shape of the conditional Gompertz
 #' functions, which do not handle a shape of 0 or below). Rows of observed
 #' survival that cannot be used (an unknown strategy or curve, a missing or
 #' negative time, a survival outside 0 to 1) are warnings too, as the data

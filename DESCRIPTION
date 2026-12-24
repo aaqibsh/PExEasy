@@ -1,29 +1,31 @@
 Package: PExEasy
-Title: Point-and-Click Decision Models for Health Technology Assessment
+Title: Health Economic Models Without Code
 Version: 1.0.0
 Authors@R: c(
     person("PExEasy", "maintainer", role = c("aut", "cre"),
            email = "support@ipen.page"),
     person("Javier", "Sanchez Alvarez", role = c("ctb", "cph"),
-           comment = "author of WARDEN, whose code PExEasy includes and adapts"),
+           comment = "author of WARDEN, from which PExEasy's simulation engine is adapted"),
     person("Gabriel", "Lemyre", role = "ctb",
            comment = "contributor to WARDEN"),
     person("Valerie", "Aponte Ribero", role = "ctb",
            comment = "contributor to WARDEN")
   )
 Maintainer: PExEasy maintainer <support@ipen.page>
-Description: A browser app and R functions to build, check and analyze
-    decision models for health technology assessment (HTA): Markov models,
-    partitioned survival models, decision trees and patient-level
-    simulations. Analyses include incremental
-    cost-effectiveness with dominance, one-way, threshold, two-way, scenario
-    and probabilistic sensitivity analyses, acceptability curves, value of
-    information, budget impact, fitting survival curves to data and
-    rebuilding patient data from published Kaplan-Meier curves. The app also
-    runs in a web browser without installing R. The patient-level
-    simulations run on an adapted version of the discrete event simulation
-    toolkit of the 'WARDEN' package
-    <https://CRAN.R-project.org/package=WARDEN>, whose code is included.
+Description: Build, check and analyze the decision models that health
+    technology assessment (HTA) needs without writing code, in a browser app
+    that is free and runs with or without R, with every result reproducible
+    in R. Today a credible model means a spreadsheet, which is hard to check
+    and limits the analyses, or programming in R, which is out of reach for
+    most analysts and reviewers; 'PExEasy' closes that gap. It covers Markov
+    models, partitioned survival models, decision trees and patient-level
+    simulations, with incremental cost-effectiveness and dominance, one-way,
+    threshold, two-way, scenario and probabilistic sensitivity analyses,
+    acceptability curves, value of information, budget impact, survival
+    curves fitted to data and patient data rebuilt from published
+    Kaplan-Meier curves. Its simulation engine is adapted from the 'WARDEN'
+    package <https://CRAN.R-project.org/package=WARDEN>, whose code is
+    included.
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
@@ -32,16 +34,13 @@ RoxygenNote: 7.3.2
 BugReports: https://github.com/aaqibsh/PExEasy/issues
 Suggests: 
     dplyr,
-    ggplot2,
     knitr,
     rmarkdown,
-    kableExtra,
     testthat (>= 3.0.0),
     survival,
     shiny (>= 1.11.0),
     bslib (>= 0.6.0),
-    jsonlite,
-    tidyr
+    jsonlite
 Imports: 
     purrr,
     data.table,
@@ -60,7 +59,6 @@ Imports:
     parallel,
     parallelly (>= 1.45.0),
     Rcpp
-VignetteBuilder: knitr
 Config/testthat/edition: 3
 Depends: 
     R (>= 4.1.0)

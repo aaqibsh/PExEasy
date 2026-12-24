@@ -56,13 +56,13 @@ calculation.}
 (1 to 1,000,000). The same patients go through every strategy.}
 
 \item{simulation_seed}{Random seed of a simulation (a whole number from 1
-to 2,147,483,647, WARDEN's \code{seed}): the same seed gives the same
+to 2,147,483,647, \code{\link[=run_sim]{run_sim()}}'s \code{seed}): the same seed gives the same
 patients.}
 
 \item{accumulate}{How a simulation counts values that accrue over time,
-such as a cost per year: \code{"forward"} (WARDEN's default) counts the value
+such as a cost per year: \code{"forward"} (the default) counts the value
 an item has after the reactions to an event until the patient's next
-event, and nothing before the first event; \code{"backward"} (WARDEN's
+event, and nothing before the first event; \code{"backward"} (\code{\link[=run_sim]{run_sim()}}'s
 \code{accum_backwards = TRUE}) counts the value an item has at an event where
 a reaction sets it, and at the patient's last event, back to the previous
 such event or to time 0.}
@@ -71,7 +71,7 @@ such event or to time 0.}
 patient data (see \code{\link[=pex_model]{pex_model()}}): \code{"in_order"} (simulated patient i has
 the values of patient i), \code{"with_replacement"} or
 \code{"without_replacement"} (the patients are drawn from those of the
-patient data with WARDEN's \code{\link[=replicate_profiles]{replicate_profiles()}}, at the start of each
+patient data with \code{\link[=replicate_profiles]{replicate_profiles()}}, at the start of each
 run: one-way analyses and scenarios draw the base case's patients, and
 each PSA sample and repeated run draws its own). With replacement, a
 simulation can have more patients than the patient data.}
@@ -80,11 +80,11 @@ simulation can have more patients than the patient data.}
 the patient data holding each patient's weight in the draw (at least 0;
 the weights need not add up to 1). Used only when patients are drawn.}
 
-\item{constrained}{\code{TRUE} runs a simulation with WARDEN's constrained
-engine, in which the patients of a strategy share the model's
+\item{constrained}{\code{TRUE} runs a simulation with the constrained
+simulation engine, in which the patients of a strategy share the model's
 \code{resources} (see \code{\link[=pex_model]{pex_model()}}): the events of all of them are processed
 in time order, so a patient can wait for a unit another patient holds.
-\code{FALSE} (WARDEN's default) simulates the patients one after another: the
+\code{FALSE} (the default) simulates the patients one after another: the
 units of a resource carry over from patient to patient, and a shared
 value keeps its starting value.}
 }

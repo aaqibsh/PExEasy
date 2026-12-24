@@ -855,7 +855,7 @@ test_that("a simulation's report shows its survival, results by time horizon and
 
 test_that("the report summarizes each variable of the patient data", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$settings$patients <- 20L
   html <- pex_report(m)
   expect_match(html, "<caption>Patient data", fixed = TRUE)
@@ -867,7 +867,7 @@ test_that("the report summarizes each variable of the patient data", {
 
 test_that("the report says how the simulated patients were drawn from the patient data", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$settings$patients <- 20L
   expect_false(grepl("drawn from the", pex_report(m), fixed = TRUE))
   m$settings$patient_rows <- "with_replacement"
@@ -878,7 +878,7 @@ test_that("the report says how the simulated patients were drawn from the patien
 
 test_that("the report lists the resources the patients share and whether they are constrained", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   m$settings$patients <- 20L
   html <- pex_report(m)
   expect_match(html, "<h2>Resources</h2>", fixed = TRUE)
@@ -887,15 +887,15 @@ test_that("the report lists the resources the patients share and whether they ar
   expect_match(html, "<td>Shared by the patients of each strategy (constrained)</td>",
                fixed = TRUE)
   expect_match(html, "<td>Release a unit of</td><td class=\"code\">beds</td>", fixed = TRUE)
-  expect_match(html, "WARDEN&#39;s constrained engine", fixed = TRUE)
+  expect_match(html, "the constrained simulation engine", fixed = TRUE)
   m$settings$constrained <- FALSE
   expect_match(pex_report(m), "The model was not constrained", fixed = TRUE)
-  expect_false(grepl("Resources", pex_report(pex_example("warden_ssd")), fixed = TRUE))
+  expect_false(grepl("Resources", pex_report(pex_example("ssd_sim")), fixed = TRUE))
 })
 
 test_that("the report says a simulation without resources is constrained", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
   m$settings$constrained <- TRUE
   expect_match(pex_report(m), paste("<td>None; the events of all the patients of a strategy",
@@ -905,7 +905,7 @@ test_that("the report says a simulation without resources is constrained", {
 
 test_that("a simulation's report draws its event diagram, for each strategy when they differ", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
   html <- pex_report(m)
   expect_identical(lengths(regmatches(html, gregexpr("<h3>Event diagram", html))), 1L)
@@ -919,7 +919,7 @@ test_that("a simulation's report draws its event diagram, for each strategy when
 
 test_that("the report shows the repeated runs of a simulation", {
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 20L
   r <- pex_replicate(m, n = 2, patients = c(10, 20))
   html <- pex_report(m, replicate = r)

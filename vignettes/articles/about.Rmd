@@ -27,12 +27,16 @@ private <- if (is.null(address)) {
 
 ## What PExEasy is
 
-PExEasy builds, checks and analyzes decision models for health technology
-assessment (HTA) without writing code: Markov models, partitioned survival
-models, decision trees and patient-level simulations. It is an app that runs
-in the web browser with nothing to install, and an R package whose functions
-give the same results, so that analysts who prefer code can review, script
-and extend every model. The app has a guided view, which explains each step
+Health economic models without code: PExEasy builds, checks and analyzes
+the decision models that health technology assessment (HTA) needs, in your
+browser, free, with every result reproducible in R. Today a credible model
+means a spreadsheet (hard to check, limited analyses) or programming in R
+(out of reach for most analysts and reviewers); PExEasy closes that gap.
+
+It covers Markov models, partitioned survival models, decision trees and
+patient-level simulations. It is an app that runs in the web browser with
+nothing to install, and an R package whose functions give the same results,
+so that analysts who prefer code can review, script and extend every model. The app has a guided view, which explains each step
 for researchers new to these models, and an expert view, which shows every
 option.
 
@@ -46,8 +50,9 @@ This is version `r version`, the first public release.
   validation article](pexeasy_validation.html).
 - **Patient-level simulations** are built, checked and saved in both
   versions, but run only in R: in the web version, *Run simulation* gives
-  the model file and an R script to run on your computer. Their engine is
-  WARDEN's, checked against exact results and against hesim and flexsurv.
+  the model file and an R script to run on your computer. They run on
+  PExEasy's simulation engine (adapted from WARDEN), checked against exact
+  results and against hesim and flexsurv.
 
 Known limitations:
 
@@ -57,9 +62,9 @@ Known limitations:
 - Large analyses, such as a probabilistic analysis of thousands of samples
   of a large model, take longer in the web version than in R on your
   computer.
-- WARDEN's own functions, used directly in R, keep some problems of WARDEN
-  2.0.6: the normal draws of `draw_tte()` and the direction of its
-  `beta_tx`. PExEasy's own models warn about the first, and the help of
+- The simulation engine's own functions, used directly in R, keep two
+  behaviors of WARDEN 2.0.6: the normal draws of `draw_tte()` and the
+  direction of its `beta_tx`. PExEasy's own models warn about the first, and the help of
   `draw_tte()` says what `beta_tx` does for each distribution.
   `DECISIONS.md` in the repository describes them (D114).
 
@@ -118,50 +123,54 @@ R or the R functions, and the steps that lead to the problem.
 
 ## Who made PExEasy
 
-PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim. Its
-patient-level simulations run on an adapted version of
-[WARDEN](https://CRAN.R-project.org/package=WARDEN), by Javier Sanchez
-Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero,
-who are credited as its authors. They have not made or reviewed PExEasy,
-and the changes PExEasy makes to WARDEN's code are its own.
+PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
 
-## License and credits
+## License
 
 PExEasy is free software under the [GNU General Public
-License](../LICENSE.html), version 3 or later, as WARDEN is: you can use,
-share and change it under its terms. PExEasy builds on the work of others:
+License](../LICENSE.html), version 3 or later: you can use, share and change
+it under its terms.
 
-- **WARDEN, for patient-level simulations alone.** PExEasy includes the
-  code of [WARDEN](https://CRAN.R-project.org/package=WARDEN) 2.0.6 and
-  adapts it: each simulated patient draws random numbers from a stream of
-  its own, which gives other numbers than WARDEN's; a simulation stops with
-  an error when a patient has more than 100,000 events in a strategy; some
-  of WARDEN's distribution helpers are corrected where they gave NaN,
-  ignored a standard error of 0 or a seed; `qtimecov()` gives exact times
-  for every curve and `luck_adj()` checks the lengths of its numbers; its
-  summaries of probabilistic results give the ICER as the ratio of the
-  mean increments, and `ceac_des()` counts each simulation's best arm
-  whatever the sign of its net benefit; and WARDEN's article on a Markov
-  model counts each cycle once. PExEasy's
-  simulation models also check their values before they reach WARDEN's
-  compiled code. The Markov models, partitioned survival models, decision
-  trees and their analyses are PExEasy's own code.
-- **R packages.** The app is built with shiny, bslib and jsonlite, and its
-  compiled parts with Rcpp; the web version runs R in the browser with
+## Built with
+
+- **The app:** shiny, bslib and jsonlite. **The web version:**
   [webR](https://docs.r-wasm.org/webr/) and
   [Shinylive](https://posit-dev.github.io/r-shinylive/).
-- **Published methods**, written anew in PExEasy's own code so that they
-  also run in a browser: the survival distributions of flexsurv, the
-  reconstruction of patient data from Kaplan-Meier curves of Guyot and
-  colleagues (2012), the EVPPI by regression of Strong and colleagues (2014)
-  with the splines of mgcv and the settings of voi, and the correlated
-  draws of heemod.
-  [COPYRIGHTS](https://github.com/aaqibsh/PExEasy/blob/main/inst/COPYRIGHTS)
-  gives the details.
-- **Checks.** PExEasy's results are compared with published models and
-  with eleven R packages (WARDEN, heemod, hesim, flexsurv, flexsurvcure,
-  survHE, dampack, BCEA, mgcv, voi and rdecision) in the [validation
-  article](pexeasy_validation.html).
+- **The simulation engine:** adapted from
+  [WARDEN](https://jsanchezalv.github.io/WARDEN/) 2.0.6, by Javier Sanchez
+  Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero
+  (see below).
+- **Computing:** Rcpp; future, foreach, doFuture, parallelly and progressr,
+  to run on several cores; data.table, purrr, zoo, MASS, flexsurv and
+  lifecycle.
+- **Published methods**, written anew so that they also run in a browser:
+  the reconstruction of patient data from Kaplan-Meier curves of Guyot and
+  colleagues (2012); the EVPPI by regression of Strong and colleagues
+  (2014), with the splines of mgcv and the settings of voi; the correlated
+  draws of heemod; the survival distributions of flexsurv.
+- **Checked against** published models and eleven R packages: BCEA,
+  dampack, flexsurv, flexsurvcure, heemod, hesim, mgcv, rdecision, survHE,
+  voi and WARDEN (see [the validation article](pexeasy_validation.html)).
+- **Examples** from published models and from the documentation of
+  rdecision, hesim, WARDEN and the Sick-Sicker tutorials, each crediting
+  its source (`?pex_example`).
+
+### The simulation engine
+
+Patient-level simulation is one of the things PExEasy does. For it, PExEasy
+built its own model format, checks, app pages, step-by-step builder and
+analyses, and to run the events it adapted WARDEN's engine rather than
+writing one. PExEasy corrected errors in the engine's draws of times to
+events, in `qtimecov()` and `luck_adj()` and in its summaries of
+probabilistic results; gave each simulated patient a random number stream of
+its own; checks values before they reach the engine; and stops a simulation
+when a patient has more than 100,000 events in a strategy. WARDEN's authors
+are listed as copyright holder and contributors of the code PExEasy
+includes; they have not reviewed PExEasy. PExEasy builds on tested tools
+wherever it can, and credits each one.
+[COPYRIGHTS](https://github.com/aaqibsh/PExEasy/blob/main/inst/COPYRIGHTS)
+lists the files that come from WARDEN, what changed in them, and the
+methods PExEasy reimplements.
 
 ## Cite PExEasy
 

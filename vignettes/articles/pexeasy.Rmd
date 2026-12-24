@@ -27,12 +27,12 @@ article can run, so analysts who prefer code get exactly the same results.
 A Markov cohort model is a *discrete-state, discrete-time* model: a group of
 identical people (the cohort) moves between a fixed set of health states once
 per cycle. In a partitioned survival model, common in cancer, survival curves
-give the share of the cohort in each state instead. The package also
-includes WARDEN, by Javier Sanchez Alvarez and colleagues, which does
-*discrete event simulation* (DES): it follows individual people in
-continuous time. PExEasy's patient-level simulations are run by WARDEN (see
-[Patient-level simulations](#patient-level-simulations)); WARDEN's own
-articles show what its functions can do beyond them.
+give the share of the cohort in each state instead. A decision tree follows
+the paths of a single decision. A patient-level simulation (a *discrete
+event simulation*, DES) follows individual people in continuous time; it
+runs on PExEasy's simulation engine, adapted from WARDEN, by Javier Sanchez
+Alvarez and colleagues (see
+[Patient-level simulations](#patient-level-simulations)).
 
 The app is written for two groups:
 
@@ -1265,7 +1265,8 @@ wane after some years, gradually or at once. In a Markov model both are
 formulas of a cycle's transition: `max(p_os, p_gp)`, with `p_gp` the
 population's probability of death from a life table, and `apply_hr(p, hr)`
 with a hazard ratio that changes with `time`. `waning_hr(base_hr,
-time_on_tx, start, duration, type)`, WARDEN's hazard ratio that wanes, gives
+time_on_tx, start, duration, type)`, the simulation engine's hazard ratio
+that wanes, gives
 that ratio: `base_hr` until `start`, then 1 from `start + duration`, reached
 linearly (`"linear"`, the default), linearly on the log scale
 (`"exponential"`) or at once at `start` (`"instant"`).
@@ -1330,7 +1331,7 @@ used only in the curves of a partitioned survival model, and a run stops at
 a cycle whose `p` is not between 0 and 1. The methods file says how each
 curve built this way was computed. The validation article compares such
 curves with heemod's `join()` and `add_hazards()` and with a loop over the
-cycles in R, and `waning_hr()` with WARDEN's, value by value.
+cycles in R, and `waning_hr()` with WARDEN's original, value by value.
 
 ## Calibration
 
@@ -1435,7 +1436,7 @@ A patient-level simulation follows simulated patients one at a time, each
 with values of their own drawn at random, such as a time to death. Events
 happen to each patient in continuous time, at the times the model draws, and
 the results are means over the patients. PExEasy builds these models, checks
-them and translates them for WARDEN's `run_sim()`, which runs them. The app
+them and runs them on its simulation engine, adapted from WARDEN. The app
 builds them too; the web version does not run them, but gives the files that
 run them in R on your computer.
 
@@ -1454,14 +1455,15 @@ transitions and values of a cohort model:
 - `outcomes`: the items that are costs, QALYs or other results, counted over
   time (a rate per year) or at events (an amount).
 
-WARDEN's own example, `"warden_ssd"`, is included. Patients start sick, may
+The example `"ssd_sim"`, from WARDEN's documentation, shows them. Patients
+start sick, may
 become sicker, which brings their death closer, and die; the intervention
 lowers the hazard of becoming sicker and costs 1,000 a year. A random number
 drawn once per run for each patient gives each patient their own time to
 death, the same in both strategies:
 
 ```{r}
-s <- pex_example("warden_ssd")
+s <- pex_example("ssd_sim")
 s$items[, c("name", "level", "expression")]
 ```
 
@@ -1476,7 +1478,7 @@ s$reactions[, c("event", "action", "target")]
 s$reactions$expression[c(2, 7)]
 ```
 
-`pex_event_effects()` lists the same rows by event, as WARDEN's
+`pex_event_effects()` lists the same rows by event, as
 `extract_from_reactions()` does, with the kind of change: an item, an event
 or the end of the simulation. It shows, for example, which events change an
 item and how, and `pex_diagram_svg()` draws the events of a strategy with an
@@ -1488,9 +1490,10 @@ fx[fx$name == "q_default", c("event", "definition")]
 ```
 
 Formulas of items and reactions are computed for one patient at a time, by
-WARDEN, so they can use `if` and `else`, `strategy` (the strategy's name,
-`strategy == "int"`), `time` (the time of the event), random numbers from R's
-distributions and WARDEN's helpers such as `draw_tte()` and `get_event()`.
+the simulation engine, so they can use `if` and `else`, `strategy` (the
+strategy's name, `strategy == "int"`), `time` (the time of the event), random
+numbers from R's distributions and the engine's helpers such as `draw_tte()`
+and `get_event()`.
 `pex_validate()` checks every formula against the functions they may use
 before anything runs, and reports, for example, a formula that compares
 `strategy` with a name that is not one of the strategies.
@@ -1529,7 +1532,7 @@ pex_plot_replicate(reps)
 `pex_run_dsa()`, `pex_run_scenarios()` (which can change parameters,
 calculations and the discount rates) and `pex_run_psa()` work as for cohort
 models, with one simulation for each of their runs, and `pex_to_r_script()`
-writes the WARDEN script that gives the same base case.
+writes the R script that gives the same base case.
 
 The base case also gives the survival of the simulated patients, the results
 by time horizon and the budget impact. The survival curve is the share of the
@@ -1582,18 +1585,18 @@ value, and `shared_add(name, x)` adds to it. Formulas read resources with
 `n_free()`, `n_using()`, `utilization()`, `queue_size()`, `had_to_queue()`,
 `queue_time()` and `shared_value()`. Each strategy has its own copy.
 
-With `pex_settings(constrained = TRUE)`, WARDEN's constrained engine
+With `pex_settings(constrained = TRUE)`, the constrained simulation engine
 processes the events of all the patients of a strategy in time order, so a
 patient who asks for a unit when none is free joins its queue. Otherwise the
 patients are simulated one after another, and each finds free every unit the
-patients before gave back. WARDEN's article on a resource constrained model
-is the example `"warden_ssd_constrained"`, in which the patients of each
+patients before gave back. The example `"beds_sim"`, from WARDEN's article
+on a resource constrained model, is one in which the patients of each
 strategy share 650 beds and a patient who becomes sicker when no bed is free
 dies sooner. With 300 patients and 195 beds, some patients queue for a bed,
 more of them without the intervention:
 
 ```{r}
-b <- pex_example("warden_ssd_constrained")
+b <- pex_example("beds_sim")
 b$resources[, c("name", "kind", "expression")]
 b$settings$patients <- 300
 b$resources$expression[1] <- "195"
@@ -1609,8 +1612,8 @@ as the example does.
 ## Simulations in the app
 
 In both versions of the app, *Model type* on the Start page offers
-*Patient-level simulation*, and the example menu offers simulations from
-WARDEN's articles. The build steps follow:
+*Patient-level simulation*, and the example menu offers simulations, under
+*Patient-level simulations*. The build steps follow:
 *3. Events*, *6. Items* and *7. Reactions and outcomes* take the places of the
 health states, the transitions and the costs and utilities, and *2. Settings*
 asks for the number of patients and the random seed. Choices are shown in
@@ -1620,7 +1623,7 @@ Under the reactions, *What each event changes* draws the event diagram of
 the strategy you choose, with a table of what the start and each event
 schedule, move, remove and set. *3. Events* also lists the resources the
 patients share, and *Patients share the resources* in *2. Settings* chooses
-WARDEN's constrained engine.
+the constrained simulation engine.
 
 A simulation takes seconds or minutes, so it runs when you press *Run
 simulation* in the Status panel, not after every edit; the checks still
@@ -1636,17 +1639,17 @@ model is unchanged. An analysis estimated to take more than two minutes asks
 before it starts.
 
 The web version builds, checks and saves simulations in the same way, but
-does not run them: it would first have to download WARDEN into the browser.
+does not run them: it would first have to download the simulation engine
+into the browser.
 There, *Run simulation* and the buttons that run the one-way analysis, the
 scenarios, the PSA, the subgroups and the repeated runs open *Run this
 simulation on your computer*, which downloads two files and shows the lines
 of R that run them. The model file opens in PExEasy installed in R, with
 every result and analysis (`run_pexeasy(pex_read_json("file.json"))`); the R
-script needs only the WARDEN package and prints each strategy's mean
-discounted costs, QALYs and life years per patient. PExEasy's copy of WARDEN
-gives each simulated patient random numbers of its own, so the script gives
-PExEasy's results with `library(PExEasy)` in place of its `library(WARDEN)`;
-WARDEN from CRAN draws other numbers, and its results differ. A model with
+script runs the base case with PExEasy and prints each strategy's mean
+discounted costs, QALYs and life years per patient. The script also runs with
+WARDEN from CRAN, with `library(WARDEN)` in place of its `library(PExEasy)`,
+but WARDEN draws other random numbers, so its results differ. A model with
 errors gives no files: fix the errors that the Status panel lists first.
 
 # Decision trees
@@ -2423,15 +2426,15 @@ A few things need R, for these reasons:
 - **Running patient-level simulations**: the web version builds, checks and
   saves them, and *Run simulation* gives the files and the lines of R that
   run them on your computer; to run them itself, the web version would first
-  download WARDEN, about 80 MB, into the browser.
-- **WARDEN's code statements and functions, and Sobol points**
-  (simulations written partly in R code, quasi-random numbers): the first
-  are planned for the app's simulations, and Sobol points need a package
-  that PExEasy does not use. WARDEN's articles show both in R.
-- **WARDEN's own functions**: those a formula can use are on the app's list
-  of functions, and WARDEN runs the app's simulations. Its other functions,
-  such as the event queues and the debug mode, are for programmers; the R
-  script of a simulation is WARDEN code that can use them.
+  download the simulation engine, about 80 MB, into the browser.
+- **Code statements in simulations, and Sobol points** (simulations written
+  partly in R code, quasi-random numbers): the first are planned for the
+  app's simulations, and Sobol points need a package that PExEasy does not
+  use. WARDEN's articles show both in R.
+- **The simulation engine's other functions**: those a formula can use are
+  on the app's list of functions. The others, such as the event queues and
+  the debug mode, are for programmers; the R script of a simulation is code
+  that can use them.
 - **`print()` and `summary()`**: the R console's view of what the app shows
   on its pages.
 
@@ -2473,7 +2476,8 @@ GBP 6,276 per life year gained) and the total hip replacement model
 Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
 package tests. The article [PExEasy: checks against published models and
 other R packages](pexeasy_validation.html) also compares PExEasy with the
-Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
+Sick-Sicker tutorial, WARDEN (the package the simulation engine is adapted
+from), heemod,
 hesim, flexsurv, mgcv, dampack, BCEA and rdecision, including partitioned
 survival models in heemod and hesim, survival curves fitted to data in
 flexsurv and decision trees in rdecision.

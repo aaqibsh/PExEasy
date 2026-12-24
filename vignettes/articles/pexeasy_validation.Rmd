@@ -27,7 +27,7 @@ is_exact <- function(g) all(abs(g$difference) <= 1e-9 * pmax(1, abs(g$reference)
 # chance"), and their differences in standard errors.
 n_se <- 4
 chance_checks <- c("WARDEN microsimulation", "WARDEN microsimulation, time in state",
-                   "WARDEN simulation, closed forms", "WARDEN simulation, other packages",
+                   "Simulation, closed forms", "Simulation, other packages",
                    "heemod PSA", "hesim PSA", "flexsurv PSA", "flexsurvcure PSA",
                    "rdecision PSA", "EVPI, closed form", "EVPPI and EVSI, closed forms",
                    "EVSI, closed forms", "EVPPI and EVSI standard errors")
@@ -273,7 +273,8 @@ conclusions are the same: A is dominated, and the ICERs are
 
 # WARDEN's discrete event simulation engine
 
-WARDEN's article [Example for a Markov Model](example_markov.html) runs a
+WARDEN's article [Example for a Markov
+Model](https://jsanchezalv.github.io/WARDEN/articles/example_markov.html) runs a
 four-state Markov model through WARDEN's discrete event simulation engine.
 The same model in PExEasy:
 
@@ -357,8 +358,8 @@ Two conventions differ:
   (`accum_backwards = TRUE`). By default it adds them up forwards, from this
   event to the next. WARDEN's own article uses the default, so its totals
   count the starting cohort twice and leave out the last cycle (4.90 instead
-  of 4.00 undiscounted QALYs without the intervention); the copy of the
-  article on this website counts backwards.
+  of 4.00 undiscounted QALYs without the intervention); the article's code
+  run here counts backwards.
 - WARDEN adds up rewards continuously in time and discounts them
   continuously, so a cycle that starts at year *t* is discounted by
   1.03^−*t*^ (as in PExEasy) times the average discount factor within the
@@ -882,15 +883,15 @@ show(results[start_rows, ], "heemod")
 # Patient-level simulations
 
 A patient-level simulation in PExEasy (`pex_model(type = "des")`) is
-translated into a model for WARDEN's `run_sim()`, which simulates the
-patients. Three kinds of check cover it: WARDEN's own examples run by their
+translated into a model for `run_sim()` of PExEasy's simulation engine
+(adapted from WARDEN), which simulates the patients. Three kinds of check cover it: WARDEN's own examples run by their
 own code, expected values known in closed form, and a multi-state model
 that flexsurv and hesim also compute.
 
-## WARDEN's examples
+## Examples from WARDEN's articles
 
 WARDEN's vignette "Example for a Sick-Sicker-Dead model" (example_ssd) is
-the example `pex_example("warden_ssd")`. The vignette's code, run unchanged
+the example `pex_example("ssd_sim")`. The vignette's code, run unchanged
 by WARDEN with the same number of patients, gives the same patients as
 PExEasy's model, because the translation keeps the vignette's statements in
 their order and WARDEN gives each patient the same random numbers in both.
@@ -929,10 +930,10 @@ Markov Model" (example_markov) runs a four-state Markov model as a
 simulation of one patient whose attributes hold the state membership: an
 event each year multiplies them by the strategy's transition matrix and
 adds up that year's costs and QALYs, and a condition ends the simulation
-after the last cycle. It is `pex_example("warden_markov")`, with the
+after the last cycle. It is `pex_example("markov_sim")`, with the
 transition matrices as items and the yearly event's statements, in their
-order, as reactions. Both sides count backwards, as the copy of the article
-on this website does and as the example does with
+order, as reactions. Both sides count backwards, as the article's code run
+here does and as the example does with
 `accumulate = "backward"`; WARDEN's own article counts forwards, so its
 totals count the starting cohort twice (section *The cohort, one event per
 cycle*):
@@ -944,7 +945,7 @@ show(sim_rows[startsWith(sim_rows$model, "example_markov"), ], "WARDEN")
 "Selecting inputs" (inputs_selector) describes the inputs of a simulation
 with WARDEN's `input_block()`: base values, distributions for the PSA,
 one-way ranges and two scenarios in one table. It is
-`pex_example("warden_inputs")`, in which these are the parameters'
+`pex_example("ranges_sim")`, in which these are the parameters'
 columns and the model's scenarios. WARDEN's own one-way runs (each
 parameter at its `DSA_min`, then each at its `DSA_max`) and scenarios agree
 with PExEasy's one-way runs and scenarios to the last digit:
@@ -962,7 +963,7 @@ of the one-way runs also agree exactly (the largest difference is
 (example_ssd_stream) draws each patient's times from two streams of random
 numbers and, for some patients who become sicker, moves the time of death
 to another curve with a luck adjustment, which replaces the last number
-drawn from a stream. In PExEasy, `pex_example("warden_ssd_stream")`, a
+drawn from a stream. In PExEasy, `pex_example("ssd_streams_sim")`, a
 stream is an item whose formula is `random_stream(100)`, `draw_n()` takes
 its next number and the action `set_random_n` replaces its last one. The
 base case, the one-way runs and the two scenarios (the article's model run
@@ -983,7 +984,7 @@ and a possible recurrence or an early metastasis, progression to a second
 line, and adverse events, each of which brings death forward by 1.5 months.
 Its first events depend on the patient: a patient in remission has the
 times of metastatic disease only if alive at the recurrence. In PExEasy,
-`pex_example("warden_ebc")`, these are rows at the start with conditions,
+`pex_example("ebc_sim")`, these are rows at the start with conditions,
 in the article's order; the number of adverse events is drawn from a
 stream at the end of treatment and at the start of the second line, and
 their cost counts once, at each event. The model keeps the choices of the
@@ -1004,8 +1005,8 @@ updates them, with a luck adjustment for the risk of death; the second has
 none: the time to death comes from WARDEN's `qtimecov()`, which takes the
 rate as a function of time, the utility from `adj_val()`, its average over
 the patient's life weighted by the discounting, and the cost is counted
-per cycle. They are `pex_example("warden_cycles")`, with the event named
-`annual`, and `pex_example("warden_no_cycles")`, whose formulas use
+per cycle. They are `pex_example("cycles_sim")`, with the event named
+`annual`, and `pex_example("no_cycles_sim")`, whose formulas use
 `qtimecov()` and `adj_val()` with the name `at` for the time, and whose
 cost is an outcome counted per cycle, with the cycles in items named as in
 WARDEN. With the article's 5,000 patients, both agree exactly with its
@@ -1025,7 +1026,7 @@ a trial: each patient's sex and age are read from the data, the times to
 progression and death come from Weibull curves fitted to the trial with
 flexsurv, and the times are drawn with seeds made from the patient and the
 run, so that an adverse event, meant to bring progression forward, redraws
-the same patient's time. In `pex_example("warden_ipd")`, the sex and age are
+the same patient's time. In `pex_example("ipd_sim")`, the sex and age are
 the model's patient data, read with `patient_value("SEX")` and
 `patient_value("AGE")`, the seeds are written with `paste0()` as in the
 article, the time of progression starts as `NA`, and the coefficients of
@@ -1054,7 +1055,7 @@ show(sim_rows[startsWith(sim_rows$model, "example_ipd"), ], "WARDEN")
 breast cancer model with utilities, costs and coefficients of the times to
 events that each run of a PSA draws: the six utilities together from a
 multivariate normal, the ten costs from gammas and the coefficients from
-normals. In `pex_example("warden_uncertainty")` these are items of the run
+normals. In `pex_example("ebc_psa_sim")` these are items of the run
 whose formulas draw only when the name `psa` is `TRUE`, as the article's
 code does with `psa_bool`, such as
 `if (psa) mvrnorm(1, util_mean, diag(rep(0.02, 6)^2)) else util_mean`, in
@@ -1091,7 +1092,7 @@ show(unc_psa[!unc_curves, ], "WARDEN")
 WARDEN's `ceac_des()` gave every strategy a probability of 0 at a
 threshold where a sample's largest net benefit was not positive, while
 `pex_ceac()` counts the samples in which each strategy has the largest net
-benefit at every threshold; PExEasy's copy of `ceac_des()` now counts them
+benefit at every threshold; PExEasy's `ceac_des()` now counts them
 too (D116), and the tests compare the two curves at every threshold. This
 comparison, made before the correction, keeps the thresholds where every
 sample's largest net benefit is positive: there the acceptability curves
@@ -1132,7 +1133,7 @@ event for each cycle and visit, then reworks it with fewer events and the
 costs counted per cycle, and runs a PSA of the reworked model in which its
 items draw the inputs, including the coefficients of the two fitted
 survival models from multivariate normals. They are
-`pex_example("warden_colon")` and `pex_example("warden_colon_cycles")`. The
+`pex_example("colon_sim")` and `pex_example("colon_cycles_sim")`. The
 article's own functions, the quantile of a cure model and a coefficient
 turned into a probability, are written as formulas, which can call
 flexsurv's `qllogis()`, and the PSA's draws are items of the run, in the
@@ -1158,7 +1159,7 @@ hospital beds to share. A patient who falls sicker takes a bed or, when none
 is free, joins the queue for one and dies sooner; a patient who dies frees
 the bed, and the next patient in the queue then takes it. WARDEN's
 constrained engine processes the events of all the patients of a strategy
-in time order. In `pex_example("warden_ssd_constrained")` the beds are a
+in time order. In `pex_example("beds_sim")` the beds are a
 resource of units and the article's running count of the patients who fell
 ill is a shared value; a formula takes a bed with `seize(beds)`, and a
 reaction with the action `"release"` gives it back. With the article's
@@ -1201,7 +1202,7 @@ die, at a time from another Gompertz curve. Costs change with the time
 since the last event, and utilities with age and with the chances of
 secondary events, through restricted cubic splines, which the article's
 functions evaluate month by month in `adj_val()` with `vectorized_f =
-TRUE`. In `pex_example("warden_scotcvd")` a spline is a matrix of the
+TRUE`. In `pex_example("scotcvd_sim")` a spline is a matrix of the
 coefficients of its segments, whose rows `findInterval()` picks in a
 formula of the time, and `adj_val()` takes `vectorized = TRUE`, which
 PExEasy writes as `vectorized_f = TRUE` with a check that the formula gives one
@@ -1301,7 +1302,7 @@ the cost at death falls in the year of death, and the share of patients
 alive at time t is exp(−0.08t):
 
 ```{r, echo = FALSE}
-closed <- results$check == "WARDEN simulation, closed forms"
+closed <- results$check == "Simulation, closed forms"
 recurring <- startsWith(results$model, "Recurring exacerbations")
 show(results[closed & !recurring, ], "Exact", allowed = "Allowed (4 SE)")
 ```
@@ -1381,7 +1382,7 @@ come from the disease paths it simulates. The limit for hesim is four
 standard errors of the difference between the two simulations.
 
 ```{r, echo = FALSE}
-show(results[results$check == "WARDEN simulation, other packages" & !ithr_rows, ],
+show(results[results$check == "Simulation, other packages" & !ithr_rows, ],
      "flexsurv or hesim", allowed = "Allowed (4 SE)")
 ```
 
@@ -1670,14 +1671,15 @@ year. The vignette draws 500 samples of the parameters for a PSA of 1,000
 patients; as in the other hesim checks, the parameters here take their
 expected values.
 
-In PExEasy, the model is a patient-level simulation. Each patient's time
-of death is drawn at the start from the operative mortality, and drawn
+In PExEasy, the model is a patient-level simulation, the example
+`pex_example("thr_sim")`. Each patient's time of death is drawn at the
+start from the operative mortality, and drawn
 again from the new rate whenever the patient changes state and at each
 change of age band (5, 15 and 25 years after the start): as the rates are
 constant within each band, the times have the same distribution as
 hesim's. The time to revision, drawn when the primary operation succeeds,
 follows the Weibull curve in the time since the start, given that the
-prosthesis has not failed before (WARDEN's `qcond_weibullPH()`). A
+prosthesis has not failed before (`qcond_weibullPH()`). A
 revision ends a year later, as in hesim, whose fixed times count from the
 time a patient enters the state even with the forward clock:
 
@@ -1715,7 +1717,7 @@ hesim, the standard prosthesis's costs and revisions were 4.0 and 3.7
 standard errors of the difference above hesim's, close to the limit; with
 the numbers of patients here, the costs and revisions of both prostheses
 would be 4.6 to 5.3 standard errors above hesim's, and the check would
-fail. PExEasy's copy of WARDEN gives each patient a stream of random
+fail. PExEasy's simulation engine gives each patient a stream of random
 numbers of its own (see `?run_sim`), and the numbers agree.
 
 # Partitioned survival
@@ -2730,14 +2732,15 @@ unchanged, without their plots, and the same trees were built in PExEasy:
 
 - "Introduction to the construction of decision trees" (DT00): a diet or an
   exercise programme, after which those whose programme fails need a stent,
-  which costs 0.05 QALYs;
+  which costs 0.05 QALYs, PExEasy's example `pex_example("diet_tree")`;
 - "Elementary decision tree (Evans 1997)" (DT01): a migraine attack treated
   with oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997),
   PExEasy's example `pex_example("migraine_tree")`;
 - "Decision tree with PSA (Jenks 2016)" (DT02): a dressing with
   chlorhexidine (Tegaderm) or a standard dressing for a catheter, which may
   cause a bloodstream infection, then a local infection, then dermatitis
-  (Jenks et al. 2016). It counts costs only.
+  (Jenks et al. 2016), PExEasy's example `pex_example("tegaderm_tree")`.
+  It counts costs only.
 
 rdecision puts a cost on the edge into a node, PExEasy on the node itself,
 which is the same. rdecision's results by path are weighted by the
@@ -2838,7 +2841,7 @@ same models were built in PExEasy:
 - "Introduction to the construction of Markov models" (SM00): the
   prosthetic heart valve of Sonnenberg and Beck (1993), with 10,000 people
   in three states (Well, Disabled and Dead) over 25 yearly cycles, without
-  discounting;
+  discounting, PExEasy's example `pex_example("heart_valve")`;
 - "Elementary Semi-Markov Model (Chancellor 1997)" (SM01): the HIV model of
   Chancellor et al. (1997) as Briggs et al. (2006) give it, PExEasy's
   example `pex_example("hiv")`, with each state's costs of direct medical
@@ -2847,7 +2850,9 @@ same models were built in PExEasy:
 - "Markov model with probabilistic sensitivity analysis" (SM02): total knee
   replacement with conventional or computer-assisted surgery (CAS), the
   model of Dong and Buxton (2006), with nine states over 120 monthly cycles
-  and costs and QALYs discounted at 3.5% a year.
+  and costs and QALYs discounted at 3.5% a year, PExEasy's example
+  `pex_example("tkr")` (counted with the trapezoid, as rdecision counts its
+  QALYs).
 
 rdecision counts the cohort at the end of each cycle and discounts each
 cycle at its end, as PExEasy does with `correction = "end"` and

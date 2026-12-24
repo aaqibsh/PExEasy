@@ -29,19 +29,20 @@ end).}
 release the event the next patient in the queue has.}
 \item{condition}{The row's condition, or \code{""} for always.}
 }
-WARDEN's \code{conditional_flag} is TRUE for the rows with a condition and,
+\code{\link[=extract_from_reactions]{extract_from_reactions()}}'s \code{conditional_flag} is TRUE for the rows
+with a condition and,
 at events, for the rows of one strategy.
 }
 \description{
 Lists the reactions of a patient-level simulation by event, in the form of
-WARDEN's \code{extract_from_reactions()}: what the start of each patient's
-simulation and each event change, with the formula and the condition of
-each change. WARDEN's function reads the code of the reactions; this one
-reads the model's rows, so it also has the start, where WARDEN's code
-schedules the first events in \code{add_tte()}, and removals of events.
+\code{\link[=extract_from_reactions]{extract_from_reactions()}}: what the start of each patient's simulation and
+each event change, with the formula and the condition of each change. That
+function reads the code of the reactions; this one reads the model's rows,
+so it also has the start, which the code schedules in \code{add_tte()}, and
+removals of events.
 }
 \examples{
-fx <- pex_event_effects(pex_example("warden_ssd"))
+fx <- pex_event_effects(pex_example("ssd_sim"))
 fx[fx$type == "event", c("event", "action", "name", "definition")]
 # The events that change an item, and how:
 fx[fx$name == "q_default", c("event", "definition")]

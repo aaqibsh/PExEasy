@@ -762,7 +762,7 @@ test_that("pex_validate flags starting shares it cannot use", {
                                                            expression = "x"))
   expect_false(any(pex_validate(psm)$severity == "error"))
   expect_true(found(psm, "not used", "warning", "Starting shares"))
-  des <- pex_example("warden_ssd")
+  des <- pex_example("ssd_sim")
   des$settings$patients <- 20L
   des <- pex_add_initial_shares(des, data.frame(strategy = "", state = "S", expression = "1"))
   expect_false(any(pex_validate(des)$severity == "error"))
@@ -835,7 +835,7 @@ test_that("pex_validate flags values at the start it cannot use", {
   psm <- pex_add_start_values(pex_test_psm(), data.frame(strategy = "A", state = "PF",
                                                          value = "cost", expression = "100"))
   expect_false(any(pex_validate(psm)$section == "Values at the start"))
-  des <- pex_example("warden_ssd")
+  des <- pex_example("ssd_sim")
   des$settings$patients <- 20L
   des <- pex_add_start_values(des, data.frame(strategy = "", state = "S", value = "cost",
                                               expression = "1"))
@@ -1567,7 +1567,7 @@ test_that("pex_validate checks the sets of samples and the parameters drawn from
   t$parameters$dist[1] <- "weibull"
   expect_match(problems(t), paste0("Use one of: fixed, normal, beta, gamma, lognormal, ",
                                    "uniform, triangular, samples."), fixed = TRUE)
-  for (ex in c("migraine_tree", "warden_ssd")) {
+  for (ex in c("migraine_tree", "ssd_sim")) {
     t <- pex_example(ex)
     t$parameters$dist[1] <- "samples"
     expect_match(pex_validate(t)$message, "a samples distribution needs its samples",

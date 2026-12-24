@@ -794,3 +794,31 @@ test_that("unfinished models survive JSON and links unchanged", {
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })
+
+test_that("the examples' old names give the models of their new names", {
+  new <- c(warden_ssd = "ssd_sim", warden_markov = "markov_sim", warden_inputs = "ranges_sim",
+           warden_ssd_stream = "ssd_streams_sim", warden_ebc = "ebc_sim",
+           warden_uncertainty = "ebc_psa_sim", warden_cycles = "cycles_sim",
+           warden_no_cycles = "no_cycles_sim", warden_ipd = "ipd_sim",
+           warden_colon = "colon_sim", warden_colon_cycles = "colon_cycles_sim",
+           warden_ssd_constrained = "beds_sim", warden_scotcvd = "scotcvd_sim")
+  for (old in names(new)) {
+    expect_identical(pex_example(old), pex_example(new[[old]]), info = old)
+  }
+})
+
+test_that("the heart valve example gives the QALYs of rdecision's vignette", {
+  m <- pex_example("heart_valve")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_equal(pex_run(m)$summary$qaly, 2.37496837130457)
+})
+
+test_that("the knee replacement example gives the costs and QALYs of rdecision's vignette", {
+  m <- pex_example("tkr")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  s <- pex_run(m)$summary
+  expect_identical(s$strategy, c("Conventional", "Computer-assisted"))
+  expect_equal(s$cost, c(7693.63425206389, 7133.74664576036))
+  # rdecision discounts each cycle's QALYs half a month less.
+  expect_equal(s$qaly * 1.035^(1 / 24), c(5.30898293579666, 5.32329162123058))
+})

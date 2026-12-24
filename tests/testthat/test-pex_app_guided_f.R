@@ -151,7 +151,7 @@ test_that(".pex_expert_options_used lists the expert options a model uses", {
     "correlations between parameters (Build > 5. Parameters)",
     "groups of parameters for the value of information (Sensitivity > Probabilistic (PSA))",
     "a population for the value of information (Sensitivity > Probabilistic (PSA))"))
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$accumulate <- "backward"
   expect_identical(.pex_expert_options_used(m),
                    "values that accrue over time counted backward (Build > 2. Settings)")

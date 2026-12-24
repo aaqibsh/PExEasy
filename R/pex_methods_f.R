@@ -813,7 +813,7 @@ li { margin: 0.2em 0; }"
              "simulation ended at the event that ended it."),
       if (isTRUE(s$constrained)) {
         paste0("The events of all the patients of a strategy were processed in time order ",
-               "(WARDEN's constrained engine)",
+               "(the constrained simulation engine)",
                if (nrow(model$resources) > 0L) {
                  paste0(", so that the patients shared its resources (",
                         .pex_and(model$resources$name), ")")
@@ -845,7 +845,8 @@ li { margin: 0.2em 0; }"
                .pex_and(format(r$patients, big.mark = ",", trim = TRUE)), " patients.")
       },
       .pex_methods_budget_point(model),
-      "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PExEasy."))
+      paste("The simulation was run in PExEasy, whose simulation engine is adapted from",
+            "WARDEN (Sanchez Alvarez et al., 2026).")))
 }
 
 .pex_methods_des_structure <- function(model) {
@@ -885,7 +886,8 @@ li { margin: 0.2em 0; }"
                   " replacement, ",
                   if (is.na(s$patient_weight)) "with equal weights" else
                     list("weighted by ", code(s$patient_weight)),
-                  ", at the start of each run with WARDEN's ", code("replicate_profiles()"),
+                  ", at the start of each run with the simulation engine's ",
+                  code("replicate_profiles()"),
                   ": one-way analyses and scenarios drew the base case's patients, and each ",
                   "sample of the probabilistic analysis and each repeated run drew its own.")
            }
@@ -949,7 +951,7 @@ li { margin: 0.2em 0; }"
                       "-th of them (from 0) discounted by ",
                       math("(1 + r)^{-(t_1 + jL)}", paste0(
                         "(1 + <i>r</i>)<sup>&minus;(<i>t</i><sub>1</sub> + <i>jL</i>)</sup>")),
-                      ", as WARDEN counts them.")
+                      ", as the simulation engine counts them.")
          }),
     where(list(v, " = the value of the outcome's item"),
           list(r, " = ", if (rc == re) paste0(rate(rc), " for every outcome") else

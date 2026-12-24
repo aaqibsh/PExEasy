@@ -238,7 +238,7 @@
              paste("they inform decisions about further research, after the standard",
                    "results of the PSA"),
              "for R users",
-             "a convention; the default, forward from each event, is WARDEN's and the usual one"))
+             "a convention; the default, forward from each event, is the usual one"))
 
 # An expert-only element: hidden in the guided view, never removed, so its
 # inputs keep their values and work as in the expert view.

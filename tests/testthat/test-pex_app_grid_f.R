@@ -736,7 +736,7 @@ test_that("tables grid converts long rows", {
 })
 
 grid_ssd <- function() {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- 30L
   m
 }
@@ -861,7 +861,7 @@ test_that("renaming a strategy follows it into reactions and formulas, and delet
 })
 
 grid_beds <- function() {
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   m$settings$patients <- 40L
   m
 }

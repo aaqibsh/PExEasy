@@ -511,7 +511,7 @@ test_that("server opens the curves page when undo hides the transitions page", {
 })
 
 app_ssd <- function(patients = 40L) {
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   m$settings$patients <- patients
   m
 }
@@ -521,29 +521,29 @@ test_that("the desktop app and the web version offer simulations", {
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
   expect_match(ui, "value=\"des\"", fixed = TRUE)
-  expect_match(ui, "value=\"warden_ssd\"", fixed = TRUE)
+  expect_match(ui, "value=\"ssd_sim\"", fixed = TRUE)
   expect_true(all(c("grid_events", "grid_items", "grid_reactions", "grid_outcomes", "run_sim",
                     "set_patients", "set_simulation_seed", "set_accumulate", "dl_patients",
                     "res_des_mc", "res_des_events", "res_des_outcomes") %in% unlist(.pex_ui())))
-  m <- pex_example("warden_ssd")
+  m <- pex_example("ssd_sim")
   expect_s3_class(pexeasy_app(m), "shiny.appobj")
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   ui <- as.character(.pex_ui())
   expect_match(ui, "value=\"des\"", fixed = TRUE)
-  expect_match(ui, "value=\"warden_ssd\"", fixed = TRUE)
+  expect_match(ui, "value=\"ssd_sim\"", fixed = TRUE)
 })
 
-test_that("both versions' example menus offer WARDEN's examples", {
+test_that("both versions' example menus offer the simulation examples", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
-  for (ex in c("warden_markov", "warden_inputs")) {
+  for (ex in c("markov_sim", "ranges_sim")) {
     expect_match(ui, paste0("value=\"", ex, "\""), fixed = TRUE)
   }
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_match(as.character(.pex_ui()), "warden_markov", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "markov_sim", fixed = TRUE)
 })
 
 test_that("the web version builds simulations: their type, examples and help, but no cores", {
@@ -552,10 +552,10 @@ test_that("the web version builds simulations: their type, examples and help, bu
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   ui <- as.character(.pex_ui())
-  examples <- c("warden_ssd", "warden_markov", "warden_inputs", "warden_ssd_stream",
-                "warden_ebc", "warden_uncertainty", "warden_cycles", "warden_no_cycles",
-                "warden_ipd", "warden_colon", "warden_colon_cycles", "warden_ssd_constrained",
-                "warden_scotcvd", "exacerbations")
+  examples <- c("ssd_sim", "markov_sim", "ranges_sim", "ssd_streams_sim",
+                "ebc_sim", "ebc_psa_sim", "cycles_sim", "no_cycles_sim",
+                "ipd_sim", "colon_sim", "colon_cycles_sim", "beds_sim",
+                "scotcvd_sim", "exacerbations")
   for (x in c("value=\"des\"", paste0("value=\"", examples, "\""), "id=\"run_sim\"",
               "<dt>Patient-level simulation</dt>", "<dt>Resource</dt>",
               "The results of a patient-level simulation have one too",
@@ -657,7 +657,8 @@ test_that("the dialog to run a simulation names its files and DESCRIPTION's repo
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))
   for (x in c("Run this simulation on your computer", "id=\"dl_json_run\"", "id=\"dl_r_run\"",
               paste0("remotes::install_github(\"", .pex_github_repo, "\")"),
-              "run_pexeasy(pex_read_json(\"my_model.json\"))", "install.packages(\"WARDEN\")",
+              "run_pexeasy(pex_read_json(\"my_model.json\"))",
+              "The script also runs with WARDEN from CRAN",
               "source(\"my_model.R\")")) {
     expect_match(html, x, fixed = TRUE)
   }
@@ -681,7 +682,7 @@ test_that("the dialog to run a simulation says that WARDEN's results differ from
   skip_if_not_installed("shiny")
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))
   expect_match(html, "its results differ from PExEasy's", fixed = TRUE)
-  expect_match(html, "library(PExEasy) in place of the script's library(WARDEN)", fixed = TRUE)
+  expect_match(html, "library(WARDEN) in place of its library(PExEasy)", fixed = TRUE)
 })
 
 test_that("the About card gives the version, the data, the warranty, reporting and the license", {
@@ -770,7 +771,7 @@ test_that("the web sources check, save and script simulations without the instal
   }
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  for (ex in c("warden_ssd", "warden_ipd", "warden_colon", "warden_ssd_constrained",
+  for (ex in c("ssd_sim", "ipd_sim", "colon_sim", "beds_sim",
                "exacerbations")) {
     m <- web$pex_example(ex)
     expect_identical(m, pex_example(ex))
@@ -781,10 +782,10 @@ test_that("the web sources check, save and script simulations without the instal
   expect_error(web$pex_run(m), web$.pex_des_web_refusal, fixed = TRUE)
 })
 
-test_that("the desktop app's example menu offers WARDEN's random streams example", {
+test_that("the desktop app's example menu offers the random streams example", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  expect_match(as.character(.pex_ui()), "value=\"warden_ssd_stream\"", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "value=\"ssd_streams_sim\"", fixed = TRUE)
 })
 
 test_that("server shows the build steps of a simulation and hides the others", {
@@ -1511,7 +1512,7 @@ test_that("server takes late reports of the values it put in inputs for its own"
 test_that("server sends the weight box the model's weight when redo comes before the report", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$settings$patient_weight <- "AGE"
   shiny::testServer(.pex_server(m), {
     session$flushReact()
@@ -2484,11 +2485,11 @@ test_that("Start lists the colon cancer examples in both versions", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
-  expect_match(ui, "value=\"warden_colon\"", fixed = TRUE)
-  expect_match(ui, "value=\"warden_colon_cycles\"", fixed = TRUE)
+  expect_match(ui, "value=\"colon_sim\"", fixed = TRUE)
+  expect_match(ui, "value=\"colon_cycles_sim\"", fixed = TRUE)
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_match(as.character(.pex_ui()), "warden_colon", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "colon_sim", fixed = TRUE)
 })
 
 test_that("the patient data panel sets how the simulated patients take its rows", {
@@ -2497,7 +2498,7 @@ test_that("the patient data panel sets how the simulated patients take its rows"
   ui <- as.character(.pex_ui())
   expect_match(ui, "id=\"set_patient_rows\"", fixed = TRUE)
   expect_match(ui, "id=\"set_patient_weight\"", fixed = TRUE)
-  m <- pex_example("warden_ipd")
+  m <- pex_example("ipd_sim")
   m$patient_data <- rbind(m$patient_data, data.frame(patient = 1:500, variable = "wt", value = 1))
   expect_identical(.pex_weight_choices(m$patient_data),
                    c("Equal weights" = "", SEX = "SEX", AGE = "AGE", wt = "wt"))
@@ -2525,7 +2526,7 @@ test_that("server draws what each event changes in the strategy chosen", {
   skip_if_not_installed("jsonlite")
   expect_true(all(c("rx_strategy", "event_diagram", "event_table") %in% unlist(.pex_ui())))
   labels <- \(html) lengths(regmatches(html, gregexpr("changes time</text>", html, fixed = TRUE)))
-  shiny::testServer(.pex_server(pex_example("warden_ipd")), {
+  shiny::testServer(.pex_server(pex_example("ipd_sim")), {
     session$flushReact()
     session$setInputs(rx_strategy = "int")
     expect_identical(labels(output$event_diagram$html), 2L)
@@ -2558,24 +2559,24 @@ test_that("the app lists the resources, the constrained setting and the example"
   skip_if_not_installed("bslib")
   expect_true(all(c("grid_resources", "set_constrained") %in% unlist(.pex_ui())))
   ui <- as.character(.pex_ui())
-  expect_match(ui, "value=\"warden_ssd_constrained\"", fixed = TRUE)
+  expect_match(ui, "value=\"beds_sim\"", fixed = TRUE)
   for (f in c("seize(r)", "n_free(r)", "queue_time(r)", "shared_add(s, x)")) {
     expect_match(ui, f, fixed = TRUE)
   }
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_match(as.character(.pex_ui()), "warden_ssd_constrained", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "beds_sim", fixed = TRUE)
 })
 
 test_that("Start lists the Scottish CVD example in both versions", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
-  expect_match(ui, "value=\"warden_scotcvd\"", fixed = TRUE)
+  expect_match(ui, "value=\"scotcvd_sim\"", fixed = TRUE)
   expect_match(ui, "vectorized", fixed = TRUE)
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_match(as.character(.pex_ui()), "warden_scotcvd", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "scotcvd_sim", fixed = TRUE)
 })
 
 test_that("Start lists the example of exacerbations in both versions", {
@@ -2591,7 +2592,7 @@ test_that("server sets whether the patients share the resources and renames a re
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")
-  m <- pex_example("warden_ssd_constrained")
+  m <- pex_example("beds_sim")
   m$settings$patients <- 30L
   shiny::testServer(.pex_server(m), {
     session$flushReact()

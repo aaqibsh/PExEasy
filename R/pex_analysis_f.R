@@ -1386,9 +1386,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   each chunk.
 #' @param cores Number of the computer's cores to run a patient-level
 #'   simulation's samples on, from 1 to the cores available. With more than
-#'   one, WARDEN's [run_sim_parallel()] runs the samples in that many R
-#'   sessions, which take a few seconds to start; the results are the same,
-#'   as WARDEN seeds each sample by its number. Each of those sessions loads
+#'   one, [run_sim_parallel()] runs the samples in that many R sessions,
+#'   which take a few seconds to start; the results are the same, as the
+#'   simulation engine seeds each sample by its number. Each of those sessions loads
 #'   the installed PExEasy, so more than one core needs PExEasy loaded with
 #'   `library(PExEasy)` (not `devtools::load_all()`). A cohort model's
 #'   samples are evaluated together as vectors, so it does not use them. Not

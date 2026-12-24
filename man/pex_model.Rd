@@ -183,7 +183,7 @@ formula) and \code{condition} (a formula; the row applies only when it is
 \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"} can
 be used. An event's time is one number (\code{Inf} if it does not happen), the
 number \code{"set_random_n"} sets is one from 0 to 1, and the arguments of
-WARDEN's \code{luck_adj()} and conditional quantiles (\code{qcond_exp()} and the
+\code{luck_adj()} and conditional quantiles (\code{qcond_exp()} and the
 others) are numbers (those of \code{luck_adj()}'s \code{prevsurv} and \code{cursurv} one
 or as many as its \code{luck}), and \code{condq} is \code{TRUE} or \code{FALSE}: a value that
 breaks these rules is refused before the run where it is written in the
@@ -197,7 +197,7 @@ level), \code{kind} (\code{"cost"}, \code{"qaly"} or \code{"other"}), \code{accr
 event, the value the reactions to that event give it, as it is reset to
 0 before them, so a value set at the start never counts; \code{"cycle"}:
 counted once per cycle, for costs and QALYs, with the cycles in items
-named after the outcome as in WARDEN, \verb{<name>_cycle_l} (the length in
+named after the outcome, \verb{<name>_cycle_l} (the length in
 years), \verb{<name>_cycle_starttime} (when the first starts) and
 \verb{<name>_max_cycles} (how many; \code{Inf} for no limit), which are a year,
 from time 0 and no limit when there is no such item) and
@@ -238,10 +238,10 @@ share the settings. The subgroups change no result of the model;
 
 \item{resources}{For a simulation, a data frame of what the patients of
 a strategy share: \code{name}, \code{description}, \code{kind} (\code{"units"}, the
-default: a resource of whole units, such as beds, WARDEN's
+default: a resource of whole units, such as beds, a
 \code{\link[=resource_discrete]{resource_discrete()}}, whose queue is first come, first served, with no
 limit; \code{"shared"}: a value the patients share, such as a counter,
-WARDEN's \code{\link[=shared_input]{shared_input()}}) and \code{expression} (a formula of parameters,
+a \code{\link[=shared_input]{shared_input()}}) and \code{expression} (a formula of parameters,
 calculations and tables, evaluated for each run as calculations are:
 the number of units, a whole number of at least 0, or the starting
 value). Each strategy has its own copy. In reactions to events,
@@ -333,7 +333,7 @@ time variables \code{cycle} (1, 2, ...), \code{time} (years at the start of the
 cycle) and \code{cycle_length} (years).
 
 \code{waning_hr(base_hr, time_on_tx, start, duration, type = "linear")} is a
-hazard ratio that wanes, as WARDEN's \code{\link[=waning_hr]{waning_hr()}}: \code{base_hr} until
+hazard ratio that wanes, as \code{\link[=waning_hr]{waning_hr()}}: \code{base_hr} until
 \code{start}, then moving to 1, which it reaches at \code{start + duration},
 linearly (\code{"linear"}), linearly on the log scale (\code{"exponential"}) or at
 once at \code{start} (\code{"instant"}); the type, in quotes, is the only text
@@ -420,7 +420,8 @@ both when its type changes.
 
 With \code{type = "des"}, a patient-level simulation (a discrete event
 simulation), each of \code{patients} simulated people goes through each
-strategy, and WARDEN (Sanchez Alvarez) runs the model: see
+strategy, and PExEasy's simulation engine (adapted from WARDEN) runs the
+model: see
 \code{\link[=pex_settings]{pex_settings()}} for its settings. Time is in years. \code{items} are values
 each run, each patient or each patient in each strategy has; \code{events} can
 happen to a patient; \code{reactions} say when events happen and what changes
@@ -440,19 +441,19 @@ applied). Besides the functions of other formulas, simulation formulas can
 use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]}, \code{x[[k]]},
 \code{c()}, \code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, \code{unlist()}, random numbers
 such as \code{rexp()} and \code{runif()}, quantile and distribution functions such as
-\code{qexp()}, WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events,
+\code{qexp()}, \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events,
 \code{get_event("name")} (the time an event is scheduled for),
 \code{has_event("name")} and \code{next_event_time()} (the time of the patient's
 next event; an error in the reaction to the last one, such as death). A
 call of \code{draw_tte()} is checked before the run: its distribution, the
 coefficients the distribution needs and uses, the arguments after
 \code{coef3}, which take their full names (\code{beta_tx}, \code{seed}), and the numbers
-written in the formula. \code{"poisgamma"} (and WARDEN's \code{\link[=rpoisgamma]{rpoisgamma()}}) draws
+written in the formula. \code{"poisgamma"} (and \code{\link[=rpoisgamma]{rpoisgamma()}}) draws
 the times of a patient's recurring events up to \code{obs_time}, 1 unless it
 is given, as a list, whose times \code{unlist()} reads (\code{return_ind_rate} and
 \code{return_df}, which make it return more, are refused):
 \code{unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))}, as does \verb{[[1]]}
-for one draw; \code{\link[=pex_validate]{pex_validate()}} warns of a draw without \code{obs_time}. WARDEN's
+for one draw; \code{\link[=pex_validate]{pex_validate()}} warns of a draw without \code{obs_time}.
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
 event whose distribution's parameters \code{a} and \code{b} are formulas in which \code{at}
 is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of \code{"gamma"};
@@ -460,12 +461,13 @@ the mean and standard deviation of the log of the time for \code{"lnorm"}; the
 mean and standard deviation of \code{"norm"}; the shape and scale of \code{"weibull"}
 and \code{"llogis"}; the shape and scale of \code{"weibullPH"}, whose cumulative hazard
 is \code{b} times the time to the power \code{a} (flexsurv's), so a hazard ratio
-multiplies \code{b}; the shape and rate of \code{"gompertz"} (WARDEN's own help of
+multiplies \code{b}; the shape and rate of \code{"gompertz"} (the help of
 \code{\link[=qtimecov]{qtimecov()}} does not list \code{"weibullPH"}, which it takes). Each value must be
 a finite number: the means of \code{"lnorm"} and \code{"norm"} can be any finite
 number; the rates of \code{"exp"} and \code{"gompertz"} and the scale of \code{"weibullPH"}
 can be 0 (no hazard until the formula changes it); the others must be above
-0, a Gompertz shape too (WARDEN gives no time for a shape of 0 or below), and
+0, a Gompertz shape too (\code{qtimecov()} gives no time for a shape of 0 or
+below), and
 \code{luck} must be 0 or more and below 1. They are checked before the run, or as
 it runs. \code{qtimecov()} evaluates \code{a} and \code{b} at \code{start_time} and every \code{dt}
 years after it and keeps them until the next step, so its time is that of
@@ -485,7 +487,7 @@ evaluated once for all the times, which is faster, and must give one value
 for each time (\code{ifelse()} rather than \code{if}, \code{pmin()} rather than \code{min()}),
 without missing values. \code{patient_value("name")}
 is the patient's value in \code{patient_data}, \code{paste0()} joins values as text
-(as in WARDEN's seeds made from the patient and the run) and \code{NA} is a
+(as in seeds made from the patient and the run) and \code{NA} is a
 missing value, such as the time of an event that has not happened yet; an
 outcome or a time of an event that is missing stops the simulation.
 Calculations are evaluated once per run and cannot use the built-in

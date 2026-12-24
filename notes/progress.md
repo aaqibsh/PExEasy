@@ -26860,3 +26860,182 @@ each, with years in full of 0 and below, fading years of 0, below 0 and
 1e-9, rates of 0 and hazard ratios of 0, 1 and above): largest
 differences 1.3e-14 for the Markov share and 1.4e-11 (relative) for the
 simulation's times; a rate of 0 gives a time of Inf, as without fading.
+
+## 11.32 PExEasy presented as a tool of its own (D174)
+
+Asked by the user on 24 December 2026 ("this website just feels like a
+second version of the WARDEN package, whereas in actuality, this website
+is a new tool that solves a new problem statement ... It should look
+like a tool that addresses a need and where crediting things it may
+credit WARDEN also, just like many other things I'm using"). The
+answers of three rounds are in D174; "Else you start this and let me
+know once this restructuring is done". 11.31 waits until this is done.
+
+### Specification
+
+1. The need, in one line (1A), with "analyze" in US English: "Health
+   economic models without code: build, check and analyze the decision
+   models that HTA needs, in your browser, free, with every result
+   reproducible in R." It opens the README (the site's home), with the
+   second sentence "Today a credible model means a spreadsheet (hard to
+   check, limited analyses) or programming in R (out of reach for most
+   analysts and reviewers). PExEasy closes that gap."; DESCRIPTION's
+   Title becomes "Health Economic Models Without Code" and its
+   Description starts from the line; the About article and the app's
+   About card start from it too.
+2. Examples (4A and the new ones). Six new examples, each the model the
+   cross-check already compares, with the same numbers:
+   - `heart_valve`, Markov, "Prosthetic heart valve (Sonnenberg and Beck
+     1993)": one strategy, 25 yearly cycles, no discounting, counted at
+     each cycle's end (the cross-check's SM00 block).
+   - `tkr`, Markov, "Knee replacement: computer-assisted surgery (Dong
+     and Buxton 2006)": 120 monthly cycles, the SM02 block's parameters
+     with their PSA distributions; its probabilities, utilities and
+     costs written out from rdecision's vignette (printed with
+     `dput()`), so the example needs no other package.
+   - `diet_tree`, decision tree, "Diet or exercise: a first decision
+     tree" (rdecision DT00), with the vignette's beta distributions of
+     the two probabilities (Beta(12, 56) and Beta(18, 40), by their
+     means and standard errors) and its two scenarios of quantiles.
+   - `tegaderm_tree`, decision tree, "Tegaderm dressings for catheters
+     (Jenks et al. 2016)" (rdecision DT02), with the one-way ranges of
+     the cross-check (the vignette's 95% intervals) and no PSA
+     distributions: the vignette's lognormal ratios are fitted to a
+     mean, and PExEasy's lognormal value is a median.
+   - `thr_sim`, simulation, "Hip replacement: NP1 versus standard,
+     patient by patient" (hesim's vignette "Time inhomogeneous Markov
+     individual-level models"; the cross-check's model with 1,000
+     patients).
+   - `sick_sicker_microsim`, simulation, "Sick-Sicker microsimulation
+     (Krijkamp et al. 2018)": the tutorial's simple model (Table 1),
+     each year a person's next state drawn with `sample.int()` from the
+     row of a transition matrix, each year's cost and QALYs counted as
+     instant outcomes at the years' starts 0 to 30 (discounted by
+     1.03^-t, as the tutorial's weights), ending at death or year 30;
+     1,000 patients. Its expected results are those of the tutorial's
+     cohort model (75,976 and 15.84; 141,623 and 16.40).
+   The 13 examples from WARDEN's articles get the new ids of D174 (old
+   ids still work, through `.pex_example_aliases`, before
+   `match.arg()`), names that say what they model, and descriptions
+   that credit, in deliberate words, first the published article (where
+   there is one) and then the package whose documentation we took the
+   example from. The new examples credit the same way (e.g. "...; we
+   took this example from the rdecision package's vignette ..., which
+   builds it"). The app's list groups the examples by type with
+   optgroups, in the approved order (Markov models; partitioned
+   survival; decision trees; patient-level simulations with the
+   microsimulation second). Internal builders are renamed after the new
+   ids (`.pex_example_ssd_sim` and so on).
+3. The site (2A, Reference). WARDEN's 13 articles and their menu leave
+   the site and the repository; the README and About link WARDEN's own
+   site. The Reference is one toolkit sorted by task: Start; Build and
+   check a model; Formulas; Survival curves; Run and compare;
+   Sensitivity analyses; Value of information; Budget impact; Plots;
+   Save, share and report; and "Write a simulation in R code", the
+   engine's functions in a few groups, its short description the only
+   place WARDEN is named ("adapted from WARDEN"). No per-page credit
+   lines. WARDEN's two unused logo files go.
+4. Credits (5A, 6A, 8A). One even "Built with" list (the app, the web
+   version, the simulation engine adapted from WARDEN 2.0.6, the other
+   packages PExEasy imports, the methods it rewrites, the 11 packages
+   it is checked against, the sources of the examples) in the README,
+   `?PExEasy` and About. A note on the engine, in this order: PExEasy
+   covers many kinds of model; patient-level simulation is one; for it
+   PExEasy built its own model format, checks, app pages, builder and
+   analyses; to run the events it adapted WARDEN's engine rather than
+   write one; what it changed (errors corrected in the draws of times
+   to events, in curves that change over time and in the results
+   summaries; a random number stream per patient; values checked
+   before they reach the engine; at most 100,000 events per patient
+   and strategy); "WARDEN's authors are listed as copyright holder and
+   contributors of the code PExEasy includes; they have not reviewed
+   PExEasy." First mention "PExEasy's simulation engine (adapted from
+   WARDEN)", then "the simulation engine", in the app, report,
+   methods, messages, guide and validation article; the methods say
+   "The simulation was run in PExEasy, whose simulation engine is
+   adapted from WARDEN (Sanchez Alvarez et al., 2026)." CITATION:
+   "If you use its patient-level simulations, please also cite
+   WARDEN, from which its simulation engine is adapted." Authors@R
+   keeps WARDEN's three authors, their comments saying they wrote
+   WARDEN, whose code PExEasy's simulation engine adapts.
+5. The run box of the web version (7A) offers PExEasy alone: the model
+   file, and an R script that starts with `library(PExEasy)`, with a
+   small note that the script also runs with WARDEN from CRAN (its
+   `library(WARDEN)` in place), which draws other random numbers and
+   refuses large seeds.
+6. Validation: the article's and the cross-check's example ids change;
+   the checks "WARDEN simulation, closed forms" and "WARDEN
+   simulation, other packages" become "Simulation, closed forms" and
+   "Simulation, other packages" (script, CSV and article, numbers
+   unchanged; the CSV's other labels name WARDEN's own code, which the
+   rows are compared with, and stay). The new examples are named where
+   the article shows their models.
+7. Not now: the GitHub description and topics, written to market
+   PExEasy before the public release (TODO); hesim's three-state
+   cancer simulation, after the engine corrections (TODO).
+
+### Plan
+
+1. Tests first (wording and names of existing tests may change, no
+   numbers or checks; D174 answer 9):
+   - test-pex_io_f.R: the old ids give the same models as the new;
+     `heart_valve` gives the cross-check's QALYs (2.37496837130457);
+     `tkr` the cross-check's costs (7693.63425206389,
+     7133.74664576036) and, counted as rdecision counts QALYs (the
+     trapezoid times 1.035^(1/24)), 5.30898293579666 and
+     5.32329162123058.
+   - test-pex_tree_f.R: `diet_tree` and `tegaderm_tree` give the
+     cross-check's numbers.
+   - test-pex_des_f.R: `thr_sim` with 500 patients within 4 standard
+     errors of hesim's 1,000,000-patient means; `sick_sicker_microsim`
+     with 500 patients within 4 standard errors of the cohort's exact
+     expectation (worked out in the test); the script's
+     `library(PExEasy)` (wording of the existing tests).
+   - test-pex_app_f.R: the example list's groups hold every example
+     id; wording of the run box and the About card.
+   - test-pex_methods_f.R, test-pex_report_f.R: the new wording.
+2. R/pex_io_f.R: `pex_example()` choices, aliases, switch, roxygen
+   (descriptions and references); `.pex_example_heart_valve()`,
+   `.pex_example_tkr()`; new labels of hiv, thr, sick_sicker,
+   cancer_psm. R/pex_tree_f.R: `.pex_example_diet_tree()`,
+   `.pex_example_tegaderm_tree()`, migraine's label. R/pex_des_f.R:
+   `.pex_example_thr_sim()`, `.pex_example_sick_sicker_microsim()`,
+   the 13 renamed builders with their names and descriptions, the
+   messages and the script (6A, 7A).
+3. R/pex_app_f.R: example optgroups, About card, run box, help rows
+   without "WARDEN: ", other mentions (6A); R/pex_app_guided_f.R;
+   R/pex_methods_f.R; R/pex_report_f.R; R/pex_model_f.R.
+4. Site and package files: delete the 13 vignettes and the logos;
+   _pkgdown.yml (menu, Reference); DESCRIPTION (Title, Description,
+   Authors@R comments, VignetteBuilder dropped, as no vignette is
+   left); inst/CITATION; inst/COPYRIGHTS (file list); README.Rmd and
+   README.md; R/PExEasy-package.R; about.Rmd; pexeasy.Rmd;
+   pexeasy_validation.Rmd; tools/pex_crossvalidate.R and the CSV
+   (labels only); tools/check_pexeasy_web.R; NEWS.md.
+5. Run the changed test files in C.UTF-8 and C; document;
+   `pkgdown::check_pkgdown()`; function index; CLAUDE.md; a light
+   review; commit and push without [skip ci], so the preview shows it.
+
+### Plan review
+
+Against D174: 1A (point 1), 2A and the Reference (point 3, WARDEN named
+once in that section, no per-page lines), 4A and the new examples with
+their credits (point 2; heart transplant left out, the microsimulation
+added, hesim's cancer model deferred), 5A, 6A and 8A (point 4), 7A
+(point 5), the tests (plan 1), the GitHub description later (point 7).
+The examples' numbers are the cross-check's, so they are validated;
+the two simulations are checked by chance-based bands, as the
+cross-check's simulations are (D151's 4 standard errors).
+
+### Status (24 December 2026)
+
+Built as planned (calls made, to discuss: D174's list). The site has
+five menu entries (Open PExEasy, Guide, Validation, About, Reference);
+the Reference has eleven task sections and "Write a simulation in R
+code". `devtools::document()`, `pkgdown::check_pkgdown()` (no
+problems), the function index (0 mismatches), line lengths (none over
+100) and the README rendered. Tests: the twelve changed files in
+C.UTF-8 and C (results in the report to the user). Still to do (TODO):
+the marketing GitHub description before the release; hesim's
+three-state cancer simulation after the engine corrections. Next:
+11.31 resumes at its tests.
