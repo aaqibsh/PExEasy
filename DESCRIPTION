@@ -38,6 +38,7 @@ Suggests:
     rmarkdown,
     testthat (>= 3.0.0),
     survival,
+    flexsurv,
     shiny (>= 1.11.0),
     bslib (>= 0.6.0),
     jsonlite
@@ -51,7 +52,6 @@ Imports:
     utils,
     graphics,
     grDevices,
-    flexsurv,
     MASS,
     zoo,
     progressr,

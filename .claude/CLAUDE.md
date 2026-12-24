@@ -111,7 +111,7 @@ The simulation engine (WARDEN's code, included and adapted): DES engine, constra
 ### Tech stack
 
 - **Language**: R (>= 4.1.0) with Rcpp (WARDEN's C++ in `src/`; PExEasy's `pex_signals.cpp`)
-- **Imports/Suggests**: see DESCRIPTION; PExEasy needs only Suggests `shiny (>= 1.11.0)`, `bslib (>= 0.6.0)`, `jsonlite`
+- **Imports/Suggests**: see DESCRIPTION; PExEasy needs only Suggests `shiny (>= 1.11.0)`, `bslib (>= 0.6.0)`, `jsonlite`; flexsurv is in Suggests (its fits, examples, tests): its distributions are PExEasy's own, `R/distributions_f.R`, unexported (D180)
 - **Front end**: bslib `page_navbar(fillable = FALSE)`, JS grid binding `inst/pexeasy/www/pex-grid.js`, `pex-web.js` (web only), base graphics, palette `.pex_pal`
 - **Docs**: roxygen2 7.3.2 (matches `RoxygenNote`; newer roxygen rewrites every Rd)
 - **Cloud container**: `Rscript` (R 4.3.3) with scratchpad scripts instead of the Windows paths above; cross-check packages in scratch libraries; the locale is C, so also run tests with `LANG=C.UTF-8`; several cores need a scratch install (`R_LIBS`), `test_file(load_package = "installed")`

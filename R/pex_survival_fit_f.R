@@ -174,7 +174,7 @@
 #' Document 21: flexible methods for survival analysis*. 2020.
 #' @export
 #'
-#' @examples
+#' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
 #' fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group,
 #'                              data = flexsurv::bc, dist = "weibull")
 #' pex_survival_fit(fit, "rfs")
@@ -1123,7 +1123,7 @@ print.pex_survival_fit <- function(x, ...) {
 #' @seealso [pex_survival_fit()], [pex_survival_curve()], [pex_model()]
 #' @export
 #'
-#' @examples
+#' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
 #' m <- pex_example("cancer_psm")
 #' m$curves
 #' # Times to progression or death of 300 people with standard care, simulated

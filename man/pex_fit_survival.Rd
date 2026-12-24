@@ -177,6 +177,7 @@ data, is listed in the summary as not converged and has no curve. The BIC
 uses the number of people, as flexsurv's \code{BIC()} does.
 }
 \examples{
+\dontshow{if (requireNamespace("flexsurv", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 # Recurrence-free survival of 686 women with breast cancer, by prognostic
 # group
 fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
@@ -202,6 +203,7 @@ splines <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
                                               "spline_2"))
 summary(splines)
 plot(splines, max_time = 15, type = "hazard")
+\dontshow{\}) # examplesIf}
 }
 \references{
 Amdahl J. flexsurvcure: flexible parametric cure models. R package version

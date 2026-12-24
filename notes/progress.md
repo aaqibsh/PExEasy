@@ -27291,6 +27291,18 @@ app's *Download short summary*; `.pex_doc_html_body()` and
 `.pex_report_page()` shared. One smoke run (HIV with a DSA, a simulation).
 Two tests written, not run; none changed. Next: plan item 17 (test gaps).
 
+## 11.47 The engine without flexsurv (D180)
+
+Plan item 18, first step; item 17 adds tests only, so it waits for the
+testing pass (the user, 24 December 2026). `R/distributions_f.R` has
+flexsurv's p, q and r functions of four distributions in base R,
+unexported; the engine, the translation and R scripts use them; flexsurv
+moves to Suggests (22 other packages instead of 63), its help examples
+under `@examplesIf`. One smoke run: values and draws identical to flexsurv
+2.4.0's on edge values; scotcvd_sim and colon_sim run. Two tests written
+(test-distributions_f.R), not run; none changed. Next: item 18's workflow
+that builds the engine for the browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

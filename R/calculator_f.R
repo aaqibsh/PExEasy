@@ -44,7 +44,6 @@ if(getRversion() >= "2.15.1") {
 #' @return A vector of time to event estimates from the given parameters
 #'
 #' @importFrom stats rlnorm rnorm rweibull rgamma rexp rbeta
-#' @importFrom flexsurv rweibullPH rllogis rgompertz rgengamma
 #' @importFrom MASS mvrnorm
 #'
 #' @export
@@ -367,13 +366,13 @@ rcond_gompertz_lu <- function(n, shape, rate , lower_bound = 0, upper_bound = In
     set.seed(seed)
   }
 
-  surv_prob <- flexsurv::pgompertz(c(lower_bound, upper_bound),shape, rate)
+  surv_prob <- pgompertz(c(lower_bound, upper_bound),shape, rate)
   # PExEasy (D114): without an upper bound, the draws go up to 1, where
   # qgompertz() gives Inf to the share that never has the event (a shape below
   # 0); pgompertz(Inf) is 1 for other shapes.
   if (isTRUE(upper_bound == Inf)) surv_prob[2] <- 1
   uniform_random_numbers <- stats::runif(n, surv_prob[1], surv_prob[2])
-  flexsurv::qgompertz(uniform_random_numbers, shape, rate ) - lower_bound
+  qgompertz(uniform_random_numbers, shape, rate ) - lower_bound
 }
 
 #' Draw from a conditional Gompertz distribution (lower bound only)

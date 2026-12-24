@@ -26,6 +26,7 @@ not added: put \code{x$formulas$survival} in the model's curves, or
 them yet.
 }
 \examples{
+\dontshow{if (requireNamespace("flexsurv", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 m <- pex_example("cancer_psm")
 m$curves
 # Times to progression or death of 300 people with standard care, simulated
@@ -42,6 +43,7 @@ m <- pex_add_survival_fit(m, x)
 m$parameters[1:2, c("name", "value", "dist", "se")]
 m$correlations
 pex_run(m)$summary
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_survival_curve]{pex_survival_curve()}}, \code{\link[=pex_model]{pex_model()}}

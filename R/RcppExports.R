@@ -253,7 +253,6 @@ qcond_gamma <- function(rnd, shape, rate, lower_bound, s_obs) {
 #'   the event comes, or that of `max_time`.
 #' 
 #' 
-#' @importFrom flexsurv pllogis pgompertz pweibullPH
 #' @importFrom stats pexp pgamma plnorm pnorm pweibull
 #' 
 #' @export

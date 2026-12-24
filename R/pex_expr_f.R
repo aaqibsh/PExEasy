@@ -137,18 +137,15 @@
     "nbinom"),
   paste0))
 
-# flexsurv's quantiles and pgengamma(), which WARDEN does not import: the
-# translation calls them as flexsurv::f.
-.pex_des_flexsurv_funs <- c("pgengamma", "qgengamma", "qgompertz", "qllogis", "qweibullPH")
-
 # The functions that only simulation formulas have: those of stats above,
-# flexsurv's (those WARDEN imports, and the quantiles above), MASS's
-# mvrnorm(), WARDEN's helpers and the functions of resources (D90), which
-# .pex_check_des_ast() checks apart. Their names are reserved in simulations.
+# flexsurv's distributions (PExEasy's own copies, R/distributions_f.R, D180),
+# MASS's mvrnorm(), WARDEN's helpers and the functions of resources (D90),
+# which .pex_check_des_ast() checks apart. Their names are reserved in
+# simulations.
 .pex_des_sim_funs <- c(
   .pex_des_stats_funs,
-  "pgompertz", "pllogis", "pweibullPH", "rgengamma", "rgompertz", "rllogis", "rweibullPH",
-  .pex_des_flexsurv_funs, "mvrnorm",
+  "pgompertz", "qgompertz", "rgompertz", "pllogis", "qllogis", "rllogis", "pweibullPH",
+  "qweibullPH", "rweibullPH", "pgengamma", "qgengamma", "rgengamma", "mvrnorm",
   "draw_tte", "get_event", "has_event", "luck_adj", "qcond_exp", "qcond_weibull",
   "qcond_weibullPH", "qcond_llogis", "qcond_gompertz", "qcond_lnorm", "qcond_norm",
   "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",

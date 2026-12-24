@@ -131,6 +131,7 @@ survival curve, to be combined with the population's survival in the
 model. \code{pex_survival_fit()} then warns.
 }
 \examples{
+\dontshow{if (requireNamespace("flexsurv", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group,
                              data = flexsurv::bc, dist = "weibull")
 pex_survival_fit(fit, "rfs")
@@ -142,6 +143,7 @@ x <- pex_survival_fit(fit, "rfs", clock = "time_in_state",
                                            group = c("Poor", "Medium")))
 x$formulas
 x$parameters[, c("name", "value", "dist", "se")]
+\dontshow{\}) # examplesIf}
 }
 \references{
 Amdahl J. flexsurvcure: flexible parametric cure models. R package version

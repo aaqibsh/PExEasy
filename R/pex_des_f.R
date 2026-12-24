@@ -1446,8 +1446,6 @@
   if (identical(fn, as.name("random_n"))) return(call("$", expr[[2L]], fn))
   if (is.symbol(fn) && as.character(fn) %in% .pex_des_stats_funs) {
     fn <- call("::", as.name("stats"), fn)
-  } else if (is.symbol(fn) && as.character(fn) %in% .pex_des_flexsurv_funs) {
-    fn <- call("::", as.name("flexsurv"), fn)
   }
   if (identical(fn, as.name("mvrnorm"))) fn <- call("::", as.name("MASS"), fn)
   as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))

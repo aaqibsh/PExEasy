@@ -600,7 +600,7 @@
 #' Document 21: flexible methods for survival analysis*. 2020.
 #' @export
 #'
-#' @examples
+#' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
 #' # Recurrence-free survival of 686 women with breast cancer, by prognostic
 #' # group
 #' fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",

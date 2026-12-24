@@ -464,7 +464,6 @@ qcond_gamma_old <- function(rnd = 0.5, shape,rate, lower_bound=0, s_obs) {
 #' @return Numeric. Simulated time-to-event.
 #' 
 #' 
-#' @importFrom flexsurv pllogis pgompertz pweibullPH
 #' @importFrom stats pexp pgamma plnorm pnorm pweibull
 #' 
 #' 
@@ -609,16 +608,16 @@ qtimecov_old <- function(
     return_luck = FALSE,
     start_time = 0
 ) {
-  # Internal survival and conditional quantile functions (require flexsurv for some)
+  # Internal survival and conditional quantile functions (flexsurv's, D180)
   sf_fun <- switch(dist,
                    exp       = function(.time, rate, ...) 1 - pexp(.time, rate),
                    gamma     = function(.time, shape, rate) 1 - pgamma(.time, shape = shape, rate = rate),
                    lnorm     = function(.time, meanlog, sdlog) 1 - plnorm(.time, meanlog, sdlog),
                    norm      = function(.time, mean, sd) 1 - pnorm(.time, mean, sd),
                    weibull   = function(.time, shape, scale) 1 - pweibull(.time, shape, scale),
-                   weibullPH = function(.time, shape, scale) 1 - flexsurv::pweibullPH(.time, shape, scale),
-                   llogis    = function(.time, shape, scale) flexsurv::pllogis(q = .time, shape = shape, scale = scale, lower.tail = FALSE),
-                   gompertz  = function(.time, shape, rate) flexsurv::pgompertz(q = .time, shape = shape, rate = rate, lower.tail = FALSE),
+                   weibullPH = function(.time, shape, scale) 1 - pweibullPH(.time, shape, scale),
+                   llogis    = function(.time, shape, scale) pllogis(q = .time, shape = shape, scale = scale, lower.tail = FALSE),
+                   gompertz  = function(.time, shape, rate) pgompertz(q = .time, shape = shape, rate = rate, lower.tail = FALSE),
                    stop("Unsupported distribution")
   )
   

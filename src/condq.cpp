@@ -462,7 +462,6 @@ static double qtimecov_value(SEXP x, const char* fun, int range, const std::stri
 //'   the event comes, or that of `max_time`.
 //' 
 //' 
-//' @importFrom flexsurv pllogis pgompertz pweibullPH
 //' @importFrom stats pexp pgamma plnorm pnorm pweibull
 //' 
 //' @export

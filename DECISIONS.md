@@ -7551,3 +7551,28 @@ later), **Open** (needs your input before going further).
 - **Test:** "pex_validate warns of moves out of a state whose
   competing_prob() names other ways" (test-pex_model_f.R), not run yet;
   the builder's tests changed (progress.md, Changed tests).
+
+### D180. The simulation engine without flexsurv — Adopted **[discuss]**
+
+- **What:** plan item 18's first step (B2c). The Gompertz, log-logistic,
+  Weibull (proportional hazards) and generalized gamma functions that the
+  simulation engine and simulation formulas use, p, q and r of each
+  (`pgompertz()` to `rgengamma()`), are PExEasy's own in base R
+  (`R/distributions_f.R`), with flexsurv 2.4.0's names, parametrizations,
+  formulas, parameter checks and random draws: a seed gives the same
+  patients. They are not exported: the formulas, `draw_tte()`,
+  `qtimecov()` and `rcond_gompertz_lu()` find them in PExEasy's namespace,
+  the translation no longer writes `flexsurv::` (R scripts run without
+  flexsurv), and attaching flexsurv masks nothing. flexsurv moves from
+  Imports to Suggests, still used to read its fits, in help examples
+  (`@examplesIf`), tests and the cross-check. Two of flexsurv's slips are
+  corrected: `qllogis(log.p = TRUE)` took the logarithm twice (NaN), and
+  `rgengamma()` with Q of 0 for some draws only gave those draws the
+  first draws' mu and sigma.
+- **Why:** flexsurv brought 41 of the 63 packages an install pulled in;
+  now 22. Item 18's engine download in the browser shrinks with it.
+- **[discuss]:** (1) flexsurv's names, unexported, rather than `pex_`
+  names, so formulas and R scripts read as before; (2) the corrections
+  change results only where flexsurv gave NaN or the wrong mu.
+- **Test:** test-distributions_f.R (not run); 11.47's smoke run: values
+  and draws identical to flexsurv's on edge values, two simulations run.
