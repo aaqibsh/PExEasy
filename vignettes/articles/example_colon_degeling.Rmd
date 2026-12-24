@@ -22,6 +22,9 @@ vignette: >
 > loaded with `library(PExEasy)`, except that each simulated patient draws
 > random numbers of its own (see `?run_sim`), so the simulations' results
 > differ from those of WARDEN's article.
+> Its summaries of probabilistic results also give the ICER and ICUR as the
+> ratio of the mean increments, where WARDEN's give the mean of the
+> simulations' ratios (see `?summary_results_sim`).
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(

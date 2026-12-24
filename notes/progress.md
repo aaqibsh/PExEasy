@@ -25000,7 +25000,8 @@ that's enough. Please do not repeat such checks."
    allowed the change: "change as apt" (23 December 2026); both now read
    "PExEasy", as do its first comment and the card named in its list.
 5. **Cloudflare (D161).** Its Web Analytics stays, GoatCounter goes;
-   email obfuscation is turned off by the developer. The About page,
+   email obfuscation is turned off by the developer (changed on 24
+   December 2026: it stays on, D161). The About page,
    the README and the app's card say Cloudflare serves the site, sees
    each visit's IP address and counts visits without keeping anything
    in the browser. The developer's document gets the three settings
@@ -26562,3 +26563,155 @@ the help's "dt = 1" exact only from a start of whole years (said), and
 two copies of the error of a time left that is not a number (one helper,
 `qtimecov_nan()`). Waiting for the user: D171 points 1 (the warning, its
 test and its NEWS sentence) and 2 (Gompertz shapes of 0 or below).
+
+## 11.30 WARDEN's results summaries corrected in PExEasy's copy (D116, D172)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop"); approved by
+D143 (A2, "Fix copy, tell author"), as for 11.28 and 11.29. D116's "How"
+says that a fix is checked by removing the skips of its tests; 5.1's
+item 39 (A1) adds the last part, `test-pex_des_f.R`'s comparison of
+`pex_ceac()` with `ceac_des()` at every threshold, which waited for this
+batch (11.1, 11.4).
+
+Design (`R/results_summary_f.R`, WARDEN's code, changed where it is
+wrong and no further; each change marked "changed for PExEasy, D116").
+
+- Problem 1: `ceac_des()` takes in each sample the arm with the largest
+  net benefit, whatever its sign; ties go to the first of
+  `interventions`, as before (and as `pex_ceac()`). WARDEN's line that
+  turned a probability of NA into 0 existed for its NA of a sample whose
+  net benefits were all 0 or below; after the fix the only NA left comes
+  from a missing net benefit, for which 0 would claim that no arm is
+  ever best: that threshold gives NA (D172, found while designing).
+- Problem 2: the PSA summaries give the ratio of the mean increments as
+  the ICER and ICUR (and their undiscounted forms), each mean the one the
+  table rounds (`dcosts`, `dlys`, `dqalys`, over the same simulations,
+  missing values left out), so the ratio can be checked from the table;
+  the ratio is of the unrounded means; the cell keeps its form,
+  "7,167 (NA; NA)": no interval, as percentiles of ratios whose
+  denominator can be 0 or change sign mean nothing, and the INMB's
+  interval is right (D116 option "no interval").
+- Problem 3: an `arm` that is not one of the results' arms, or not one
+  value, stops with a message that names it and the arms.
+- Problem 4: a simulation that failed under `continue_on_error` is NULL.
+  `extract_psa_result()` numbers its rows by the simulations' places in
+  the list; the summaries, `ceac_des()` and `evpi_des()` take the arms
+  and other outputs from the first simulation that ran, and
+  `.detect_results_level()` looks past NULL simulations and analyses;
+  `summary_results_sens()` summarizes each analysis over its own
+  simulations and leaves out an analysis with none that ran. Also found
+  while designing (D172): `summary_results_det()` given a simulation
+  that did not run says so, where it stopped with an unclear error, and
+  `print.warden_results()` names the arms of the first simulation that
+  ran, where it named none.
+- Problems 5 and 6: `ceac_des()` and `evpi_des()` build the net benefits
+  of the simulations at the thresholds as a matrix by `outer()`, always
+  of one row per simulation, in long format without `format()`d names
+  (so one threshold works, and a threshold comes back as given, where
+  `format()` kept 7 significant digits); `evpi_des()` gives one row per
+  threshold. The two share one helper, `.psa_nmb()`, which also refuses
+  `interventions` that are not arms of the results, naming them (D172).
+- Problem 7: the reference arm's ICER, ICUR and INMB of the PSA
+  summaries are NA, as in `summary_results_det()`.
+- Docs: the help of the six functions says what changed; a notice at the
+  top of the file; COPYRIGHTS; NEWS; the credits (README, About,
+  `?PExEasy`) and the About page's limitations (D116 goes); D116's Done
+  line, D172; CLAUDE.md; the function index. The validation article and
+  the cross-check say that WARDEN's `ceac_des()` gave 0 before the
+  correction; their comparison stays where every sample's largest net
+  benefit is above 0 until the release's full cross-check (D157), which
+  compares the curves at every threshold and writes the CSV again.
+  WARDEN's uncertainty article draws its "frontier" as the steps of
+  every arm's curve: it draws the curve of the arm with the largest
+  expected net benefit instead.
+
+Specification.
+
+1. `ceac_des(wtp, results, interventions = NULL, sensitivity_used = 1)`
+   gives, for each threshold and arm, the share of the simulations that
+   ran in which the arm has the largest net benefit, whatever its sign,
+   ties to the first of `interventions`; NA for every arm at a threshold
+   where a simulation's net benefit is missing; one threshold or more,
+   each as given; a tibble grouped by `wtp` with `wtp`, `comparator` and
+   `prob_best`, as before.
+2. `evpi_des()` gives one row per threshold (`wtp`, `evpi`, sorted),
+   with WARDEN's values.
+3. Both refuse `interventions` that are not arms of the results:
+   "ceac_des(): interventions must be arms of the results (A, B), not
+   Z." Without `interventions`, they take the arms of the first
+   simulation that ran.
+4. `extract_psa_result(x, element)` has a row for each simulation that
+   ran, and `simulation` is its place in `x`.
+5. `summary_results_det()`, `summary_results_sim()` and
+   `summary_results_sens()` refuse an `arm` that is not one name of the
+   results' arms: "summary_results_sim(): arm must be one of the arms in
+   the results (A, B, C), not "Z"."
+6. `summary_results_det()` refuses a simulation that did not run:
+   "summary_results_det(): simulation 1 of analysis 1 did not run." (of
+   a simulation list: "simulation 1 did not run.").
+6a. `summary_results_sim()`, `ceac_des()` and `evpi_des()` refuse an
+   analysis where no simulation ran: "ceac_des(): no simulation of
+   analysis 2 ran." (added with the implementation, before its first
+   run, with a test block of its own).
+7. `summary_results_sim()` and `summary_results_sens()` skip the
+   simulations that did not run, whichever they are; `summary_results_sens()`
+   summarizes each analysis over its own simulations.
+8. Their ICER, ICUR, ICER_undisc and ICUR_undisc are the ratio of the
+   mean increments, written as the means are (rounded to 0 digits, with
+   a comma), followed by " (NA; NA)"; the reference arm's ICER, ICUR,
+   INMB and their undiscounted forms are NA.
+9. `print.warden_results()` names the arms of the first simulation that
+   ran.
+10. Everything else is WARDEN's: the increments (the reference's over
+    each arm), the means and intervals, the INMB, the long format, the
+    messages for structures it cannot read.
+
+Plan.
+
+1. Tests (`test-results_summary_f.R`): remove D116's seven skips; new
+   blocks, written first and run on WARDEN's code, where they must fail:
+   "ceac_des gives NA where a net benefit is missing and keeps the
+   thresholds as given"; "ceac_des and evpi_des name interventions that
+   are not in the results"; "summary_results_det says that a simulation
+   did not run, and the summaries take one arm"; "print.warden_results
+   names the arms of the first simulation that ran". In
+   `test-pex_des_f.R`, 5.1 item 39's last part: `pex_ceac()` and
+   `ceac_des()` identical at every threshold, without `positive` and
+   `on`.
+2. Run the file and the block on WARDEN's code: the eleven blocks of the
+   file and item 39's block fail.
+3. Implement in `R/results_summary_f.R`: `.first_ran()`,
+   `.detect_results_level()`, `.summary_arm_ref()`, `.ratio_out()`,
+   `.psa_nmb()`; the six functions and the print method.
+4. Run `test-results_summary_f.R`, `test-pex_des_f.R`,
+   `test-model_runs.R` and the four regression files in C.UTF-8 and C.
+5. Docs as listed; `devtools::document()`; NEWS; index; review; commit.
+
+Plan review against D116 and the specification: the seven problems
+have each a change and a test (1: the skipped test and item 39; 2 and
+7: the skipped tests; 3: the skipped test and the new arm test; 4: the
+skipped tests of failed simulations and of analyses of other lengths,
+and the new tests of `summary_results_det()` and the print method; 5
+and 6: the skipped test). The skipped tests' expected values were
+worked by hand in 10.27; the ratio test checks only the point estimate
+("7,167 ("), so the form "(NA; NA)" is the specification's alone, and
+the NA test pins the reference arm. `pex_ceac()` and the fixed
+`ceac_des()` both divide a count by the number of samples, so item 39's
+`expect_identical()` holds to the last bit; `mean()` would not
+guarantee it, so the share stays `sum(...) / n()`. The analyses of
+PExEasy do not call these functions (D116's Why), so its models'
+results do not change; WARDEN's articles print other PSA ICERs and
+curves at low thresholds, as D116 said they would.
+Status (24 December 2026): done; the D172 [discuss] points wait for the
+user. The tests before the code: D116's seven skipped tests, the four
+new blocks and item 39's block failed on WARDEN's code (11 blocks, 18
+failures). The block of analyses where no simulation ran was added with
+the code, before its first run. After the code, `test-results_summary_f.R`,
+`test-pex_des_f.R`, `test-model_runs.R` and the four regression files
+pass in C.UTF-8 and in C (one skip: the several-cores test). The code
+review found that `.ratio_out()` took the two means over different
+simulations where one increment was missing (fixed: both over the
+simulations that know both; the four regression files and
+`test-results_summary_f.R` pass again in both locales). The plan's
+`.ref_na()` was not needed (`replace()` at the reference arm).

@@ -21,8 +21,11 @@
 #' more than 100,000 events in a strategy, and that some of its distribution
 #' helpers are corrected where they gave NaN, ignored a standard error of 0
 #' or a seed (such as [rcond_gompertz()], [rbeta_mse()] and [rpoisgamma()]),
-#' and that [qtimecov()] gives exact times for every curve and [luck_adj()]
-#' checks the lengths of its numbers.
+#' that [qtimecov()] gives exact times for every curve and [luck_adj()]
+#' checks the lengths of its numbers, and that its summaries of probabilistic
+#' results give the ICER as the ratio of the mean increments and
+#' [ceac_des()] counts each simulation's best arm whatever the sign of its
+#' net benefit.
 #' The Markov models, partitioned
 #' survival models, decision trees and their analyses are PExEasy's own code,
 #' built with shiny, bslib, jsonlite and Rcpp; it reimplements published

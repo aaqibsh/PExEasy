@@ -18,7 +18,11 @@ summary_results_det(
 simulation list is passed, \code{sens} and \code{sim} are used to select the
 appropriate element.}
 
-\item{arm}{The reference treatment for calculation of incremental outcomes}
+\item{arm}{The reference treatment for calculation of incremental
+outcomes: one of the arms in the results, or \code{NULL} for the first
+(changed for PExEasy: any other value stops with a message that names
+the arms, where WARDEN stopped with an unclear error or took the first
+of several values)}
 
 \item{wtp}{Willingness to pay to have INMB}
 
@@ -26,7 +30,9 @@ appropriate element.}
 \code{out} is the full results object or a simulation list. Defaults to 1.}
 
 \item{sim}{Integer indicating which simulation to use when \code{out} is the
-full results object or a simulation list. Defaults to 1.}
+full results object or a simulation list. Defaults to 1. A simulation
+that did not run (\code{NULL}, see \code{continue_on_error} in \code{\link[=run_sim]{run_sim()}})
+stops with a message that says so (changed for PExEasy).}
 }
 \value{
 A dataframe with absolute costs, LYs, QALYs, and ICER and ICUR

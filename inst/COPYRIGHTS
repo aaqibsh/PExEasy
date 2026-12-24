@@ -107,10 +107,31 @@ Changes made to these files for PExEasy (December 2026):
   curve takes a rate of 0.
   luck_adj() refuses survivals of a length other than 1 or the luck's,
   which WARDEN read past their ends. The help of both says what changed.
+- The results summaries (results_summary_f.R, with a notice at its top):
+  ceac_des() counts in each simulation the arm with the largest net
+  benefit, whatever its sign, where WARDEN counted a simulation only if its
+  largest net benefit was above 0 and gave 0 where one was missing (now
+  NA); summary_results_sim() and summary_results_sens() give the ratio of
+  the mean increments as the ICER and ICUR, with no interval, where WARDEN
+  gave the mean and percentiles of the simulations' ratios, and NA as the
+  reference arm's ICER, ICUR and INMB; the summaries refuse an arm that is
+  not one of the results' arms, skip the simulations that did not run
+  (continue_on_error) wherever they are, and summary_results_sens()
+  summarizes each analysis over its own simulations; extract_psa_result()
+  numbers its rows by the simulations' places; ceac_des() and evpi_des()
+  take a single threshold and give the thresholds as given, and
+  evpi_des() gives one row per threshold, where WARDEN gave one per
+  threshold, simulation and arm; they build their tables without tidyr,
+  which moved from Imports to Suggests (DESCRIPTION). The help of these
+  functions says what changed.
 - The tests and articles load PExEasy instead of WARDEN, and each article
   says that it comes from WARDEN and that its simulations' results differ
-  from those of WARDEN's article; the article on constrained models has a
-  note on the patients' streams.
+  from those of WARDEN's article, and, where it uses them, that the
+  summaries of probabilistic results are corrected; the article on
+  constrained models has a note on the patients' streams. The article
+  example_uncertainty.Rmd draws its acceptability frontier as the curve of
+  the arm with the largest expected net benefit, where WARDEN's drew every
+  arm's curve as steps (24 December 2026).
 - The article example_markov.Rmd runs its model with
   accum_backwards = TRUE, with a dated note at its top (22 December 2026):
   each cycle event sets the costs and QALYs of the cycle that has just

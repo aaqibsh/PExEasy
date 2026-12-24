@@ -1088,12 +1088,14 @@ unc_curves <- grepl("^probability|^EVPI", unc_psa$quantity)
 show(unc_psa[!unc_curves, ], "WARDEN")
 ```
 
-WARDEN's `ceac_des()` gives every strategy a probability of 0 at a
-threshold where a sample's largest net benefit is not positive, while
+WARDEN's `ceac_des()` gave every strategy a probability of 0 at a
+threshold where a sample's largest net benefit was not positive, while
 `pex_ceac()` counts the samples in which each strategy has the largest net
-benefit at every threshold. Where every sample's largest net benefit is
-positive, the acceptability curves agree exactly, and the EVPI of
-`evpi_des()` agrees at every threshold:
+benefit at every threshold; PExEasy's copy of `ceac_des()` now counts them
+too (D116), and the tests compare the two curves at every threshold. This
+comparison, made before the correction, keeps the thresholds where every
+sample's largest net benefit is positive: there the acceptability curves
+agree exactly, and the EVPI of `evpi_des()` agrees at every threshold:
 
 ```{r, echo = FALSE}
 show(unc_psa[unc_curves, ], "WARDEN")

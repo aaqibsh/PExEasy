@@ -11,12 +11,17 @@ evpi_des(wtp, results, interventions = NULL, sensitivity_used = 1)
 
 \item{results}{The list object returned by \code{run_sim()}}
 
-\item{interventions}{A character vector with the names of the interventions to be used for the analysis}
+\item{interventions}{A character vector with the names of the
+interventions to be used for the analysis: arms of the results, or
+\code{NULL} for all of them}
 
 \item{sensitivity_used}{Integer signaling which sensitivity analysis to use}
 }
 \value{
-A data frame with the EVPI results
+A data frame with the EVPI results: one row for each threshold,
+\code{wtp} and \code{evpi}, over the simulations that ran (changed for PExEasy:
+WARDEN gives a row for each threshold, simulation and intervention, and
+stops with one threshold).
 }
 \description{
 Calculate the Expected Value of Perfect Information (EVPI) for a DES model with a PSA result

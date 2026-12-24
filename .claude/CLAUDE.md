@@ -122,7 +122,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 ### Test files
 
-- WARDEN: `test-input_f.R`, `test-resource_discrete.R`, `test-resource_helpers.R`, `test-queues.R`, `test-utilities.R`, `test-validate.R`, `test-model_runs.R`, `test-regression_{ssd,ssd_constrained,eBC,inputs_selector}.R` (vignettes; `skip_on_cran()`); PExEasy's tests of WARDEN's code: `test-calculator_f.R` (helpers, compiled `qcond_gompertz()`; D114's problems as skipped tests), `test-RcppExports.R` (compiled conditional quantiles, `luck_adj()`, `qtimecov()`; D115's corrected), `test-results_summary_f.R` (summaries, CEAC, EVPI; D116's as skipped tests), `test-regression_markov.R` (corrected Markov article, D45)
+- WARDEN: `test-input_f.R`, `test-resource_discrete.R`, `test-resource_helpers.R`, `test-queues.R`, `test-utilities.R`, `test-validate.R`, `test-model_runs.R`, `test-regression_{ssd,ssd_constrained,eBC,inputs_selector}.R` (vignettes; `skip_on_cran()`); PExEasy's tests of WARDEN's code: `test-calculator_f.R` (helpers, compiled `qcond_gompertz()`; D114's problems as skipped tests), `test-RcppExports.R` (compiled conditional quantiles, `luck_adj()`, `qtimecov()`; D115's corrected), `test-results_summary_f.R` (summaries, CEAC, EVPI; D116's corrected), `test-regression_markov.R` (corrected Markov article, D45)
 - PExEasy: `test-pex_{name}.R` per `R/pex_{name}.R` (expr, model, engine, analysis, io, survival_fit, fit_survival, reconstruct_ipd, plot, report, methods, app_grid, app, app_guided, app_fit, app_wizard, app_samples, app_external, app_digitize, des, subgroups, calibrate, tree), `test-PExEasy-package.R`; helpers in `helper-pex.R`, `helper-pex-calibration.R`
 
 **Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-level variables are NOT visible. All data values must be inlined in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
@@ -143,7 +143,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - `example_markov.Rmd` and example `warden_markov` count backward (11.13, 11.15; D45; report A3)
 - WARDEN's distribution helpers (D114, D170): corrected (11.28) but `draw_tte()`'s normal 1 lower by default (`pex_validate()` warns; its test's removal awaits the user) and `beta_tx`'s directions (WARDEN's design)
 - WARDEN's changing curves (D115, D171): `qtimecov()` and `luck_adj()` corrected (11.29); awaiting the user: `pex_validate()`'s dt > 0.1 warning (now untrue) and Gompertz shapes of 0 or below; PExEasy's checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`
-- WARDEN's results summaries (D116; fix approved): `ceac_des()`, PSA ICERs (means of ratios), unclear errors, `summary_results_sens()`, `evpi_des()`; PExEasy does not call them
+- WARDEN's results summaries (D116, D172): corrected (11.30), PExEasy does not call them; [discuss] the ICER cell "7,167 (NA; NA)", NA at a missing net benefit, tidyr to Suggests; `ceac_des()`/`evpi_des()` still need dplyr (Suggests, WARDEN's)
 - Post-v1: referenced definitions behind the "i" buttons
 - After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126, planned); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
 - Postponed (D143): notes/PLAN.md 5.4

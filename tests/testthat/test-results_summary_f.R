@@ -124,13 +124,11 @@ test_that("print.warden_results describes the analyses, simulations and arms", {
 })
 
 test_that("ceac_des counts the arm with the largest net benefit, above 0 or not", {
-  skip("D116 [discuss]: WARDEN's ceac_des() gives 0 where a sample's net benefits are all 0 or below")
   ceac <- as.data.frame(ceac_des(c(0, 5000), summary_psa()))
   expect_equal(ceac$prob_best, c(1, 0, 0.75, 0.25))
 })
 
 test_that("the PSA summaries give the ratio of the mean increments as the ICER and ICUR", {
-  skip("D116 [discuss]: WARDEN's summaries give the mean of the samples' ratios")
   sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)),
                summary_sim(c(1200, 3500, 5800), c(5.1, 5.4, 5.8), c(8.1, 8.3, 8.6)))
   s <- summary_results_sim(sims)
@@ -142,7 +140,6 @@ test_that("the PSA summaries give the ratio of the mean increments as the ICER a
 })
 
 test_that("the summaries name an arm that is not in the results", {
-  skip("D116 [discuss]: WARDEN's summaries stop with \"missing value where TRUE/FALSE needed\"")
   sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)))
   expect_error(summary_results_det(sims[[1]], arm = "Z"), "\\bZ\\b")
   expect_error(summary_results_sim(sims, arm = "Z"), "\\bZ\\b")
@@ -150,7 +147,6 @@ test_that("the summaries name an arm that is not in the results", {
 })
 
 test_that("the summaries keep the simulations that ran when one failed", {
-  skip("D116 [discuss]: WARDEN's summaries renumber or stop after a failed (NULL) simulation")
   sims <- summary_psa()[[1]]
   gap <- list(sims[[1]], NULL, sims[[3]])
   expect_identical(extract_psa_result(gap, "total_costs")$simulation, c(1L, 3L))
@@ -162,15 +158,12 @@ test_that("the summaries keep the simulations that ran when one failed", {
 })
 
 test_that("ceac_des and evpi_des take a single threshold, and evpi_des gives one row for each", {
-  skip("D116 [discuss]: WARDEN's ceac_des() and evpi_des() stop with one threshold")
   expect_equal(as.data.frame(ceac_des(10000, summary_psa()))$prob_best, c(0.75, 0.25))
   expect_equal(as.data.frame(evpi_des(10000, summary_psa()))$evpi, 750)
   expect_identical(nrow(evpi_des(c(0, 10000, 100000), summary_psa())), 3L)
 })
 
 test_that("summary_results_sens summarizes each analysis over its own simulations", {
-  skip(paste("D116 [discuss]: WARDEN's summary_results_sens() summarizes every analysis over",
-             "the first analysis's number of simulations"))
   sims <- summary_psa()[[1]]
   values <- function(out, k) {
     s <- as.data.frame(summary_results_sens(out))
@@ -181,11 +174,53 @@ test_that("summary_results_sens summarizes each analysis over its own simulation
 })
 
 test_that("the PSA summaries show NA as the reference arm's ICER, ICUR and INMB", {
-  skip("D116 [discuss]: WARDEN's PSA summaries show \"NaN (NA; NA)\" for the reference arm")
   sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)),
                summary_sim(c(1200, 3500, 5800), c(5.1, 5.4, 5.8), c(8.1, 8.3, 8.6)))
   rows <- paste0(c("ICER", "ICUR", "INMB"), rep(c("", "_undisc"), each = 3))
   expect_identical(summary_results_sim(sims)[rows, "A"], rep(NA_character_, 6))
   sens <- as.data.frame(summary_results_sens(list(sims)))
   expect_identical(sens$value[sens$arm == "A" & sens$variable %in% rows], rep(NA_character_, 6))
+})
+
+test_that("ceac_des gives NA where a net benefit is missing and keeps the thresholds as given", {
+  psa <- summary_psa()
+  psa[[1]][[2]]$total_costs["B"] <- NA
+  expect_identical(as.data.frame(ceac_des(c(10000, 100000), psa))$prob_best, rep(NA_real_, 4))
+  ceac <- as.data.frame(ceac_des(c(1234.5678, 5000), summary_psa()))
+  expect_identical(unique(ceac$wtp), c(1234.5678, 5000))
+})
+
+test_that("ceac_des and evpi_des name interventions that are not in the results", {
+  expect_error(ceac_des(c(10000, 20000), summary_psa(), c("A", "Z")),
+               "ceac_des(): interventions must be arms of the results (A, B), not Z.",
+               fixed = TRUE)
+  expect_error(evpi_des(c(10000, 20000), summary_psa(), "Z"),
+               "evpi_des(): interventions must be arms of the results (A, B), not Z.",
+               fixed = TRUE)
+})
+
+test_that("summary_results_det names a simulation that did not run; summaries take one arm", {
+  sims <- summary_psa()[[1]]
+  expect_error(summary_results_det(list(list(NULL, sims[[2]]))),
+               "summary_results_det(): simulation 1 of analysis 1 did not run.", fixed = TRUE)
+  expect_error(summary_results_det(list(sims[[1]], NULL), sim = 2),
+               "summary_results_det(): simulation 2 did not run.", fixed = TRUE)
+  expect_error(summary_results_sim(sims, arm = c("A", "B")),
+               paste0("summary_results_sim(): arm must be one of the arms in the results (A, B), ",
+                      "not c(\"A\", \"B\")."), fixed = TRUE)
+})
+
+test_that("print.warden_results names the arms of the first simulation that ran", {
+  res <- structure(list(list(NULL, summary_psa()[[1]][[2]])), class = c("warden_results", "list"))
+  expect_true("  Arms: A, B " %in% capture.output(print(res)))
+})
+
+test_that("summary_results_sim, ceac_des and evpi_des say that no simulation of an analysis ran", {
+  res <- list(summary_psa()[[1]], list(NULL, NULL))
+  expect_error(summary_results_sim(res, sens = 2),
+               "summary_results_sim(): no simulation of analysis 2 ran.", fixed = TRUE)
+  expect_error(ceac_des(10000, res, sensitivity_used = 2),
+               "ceac_des(): no simulation of analysis 2 ran.", fixed = TRUE)
+  expect_error(evpi_des(10000, res, sensitivity_used = 2),
+               "evpi_des(): no simulation of analysis 2 ran.", fixed = TRUE)
 })

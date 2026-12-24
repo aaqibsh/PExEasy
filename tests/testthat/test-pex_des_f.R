@@ -1549,11 +1549,7 @@ test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and 
   wtp <- seq(0, 150000, by = 1000)
   both <- merge(pex_ceac(psa, wtp), as.data.frame(ceac_des(wtp, ref)),
                 by.x = c("wtp", "strategy"), by.y = c("wtp", "comparator"))
-  positive <- vapply(wtp, \(w) all(apply(w * psa$qaly - psa$cost, 1L, max) > 0), logical(1))
-  on <- both$wtp %in% wtp[positive]
-  expect_true(any(on) && any(!on))
-  expect_identical(both$prob[on], both$prob_best[on])
-  expect_true(all(both$prob_best[!on] == 0))
+  expect_identical(both$prob, both$prob_best)
   ref_evpi <- unique(as.data.frame(evpi_des(wtp, ref)))
   expect_equal(pex_evpi(psa, wtp)$evpi, ref_evpi$evpi[match(wtp, ref_evpi$wtp)])
 })

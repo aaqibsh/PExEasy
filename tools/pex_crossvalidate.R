@@ -1164,9 +1164,11 @@ unc_rep_rows <- lapply(unc_sizes, function(N) {
 })
 # The article's PSA: 20 samples of 1,000 patients, each drawing the inputs,
 # summarized alike, and its acceptability curves and EVPI by WARDEN's
-# ceac_des() and evpi_des(). ceac_des() gives every strategy a probability of
-# 0 at a threshold where a sample's largest net benefit is not positive, so
-# the curves are compared where every sample's is.
+# ceac_des() and evpi_des(). WARDEN's ceac_des() gave every strategy a
+# probability of 0 at a threshold where a sample's largest net benefit was not
+# positive, so the curves are compared where every sample's is; PExEasy's copy
+# counts every sample (D116), and the release's full cross-check compares the
+# curves at every threshold (D172).
 unc_psa <- pex_run_psa(unc, n_sim = unc$analysis_settings$psa_samples)
 unc_psa_ref <- uncertainty_vignette(unc_n, unc_psa$n_sim, TRUE)
 unc_psa_pex <- unc_describe(\(s, m) unc_psa[[m]][, unc_psa$strategies == s])

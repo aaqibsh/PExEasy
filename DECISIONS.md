@@ -4339,6 +4339,10 @@ later), **Open** (needs your input before going further).
   (3) tell WARDEN's author, with D103, D114 and D115.
 - **Answered (D143):** corrected in PEx Easy's copy, each change listed in
   `inst/COPYRIGHTS`, and reported to WARDEN's author (A2).
+- **Done (11.30, D172):** problems 1 to 7 corrected in PExEasy's copy (the
+  ratio with no interval, "7,167 (NA; NA)"); the seven skipped tests run,
+  and `test-pex_des_f.R` compares `ceac_des()` with `pex_ceac()` at every
+  threshold (5.1, item 39).
 
 ### D117. An automated check of the web version — Adopted **[discuss]**
 - **What:** `Rscript tools/check_pexeasy_web.R [appdir]` (10.28) builds
@@ -6455,17 +6459,22 @@ later), **Open** (needs your input before going further).
   keep the name as it was written then.
 - **Decided:** the user's "2B", 23 December 2026 (progress.md 11.19).
 
-### D161. Cloudflare's analytics kept, email obfuscation off — Adopted
+### D161. Cloudflare's analytics kept, email obfuscation on — Adopted
 - **What:** Cloudflare Web Analytics keeps counting visits, and the
-  plan for GoatCounter is dropped. The developer turns off Cloudflare's
-  email obfuscation for the site, so the address reads the same without
-  scripts, and sets Browser Cache TTL to "Respect existing headers".
+  plan for GoatCounter is dropped. Cloudflare's email obfuscation stays
+  on (visitors who block scripts, or copy the text, see "[email
+  protected]" in place of support@ipen.page), and the developer sets
+  Browser Cache TTL to "Respect existing headers".
   The About page, the README and the app's card say that Cloudflare
   serves the website, sees the IP address of each visit and counts
   visits without keeping anything in the browser.
 - **Decided:** the user, 23 December 2026: "rest as recommended", and
   "As recommended and go ahead" to the explanation of email obfuscation
   (progress.md 11.19).
+- **Changed:** the user, 24 December 2026: "Update the developer document
+  to let email scrambling be there I don't see an issue". Obfuscation,
+  first to be turned off, stays on; the developer's document (rev 24)
+  lists three changes and asks to leave it on.
 
 ### D162. Simulations built step by step — Adopted **[discuss]**
 - **What:** *Build a model step by step* (D124) asks in step 3 how the
@@ -6990,3 +6999,64 @@ later), **Open** (needs your input before going further).
   itself when written as `1 - pnorm(...)`; taking the log of `s_obs` in
   them would help only callers who give it exactly (not done; D114's
   helpers).
+
+### D172. WARDEN's results summaries corrected in PExEasy's copy — Adopted **[discuss]**
+- **What:** (11.30) D116's problems, corrected in PExEasy's copy of
+  WARDEN's `R/results_summary_f.R`:
+  - (1) `ceac_des()` takes in each simulation the arm with the largest
+    net benefit, whatever its sign (ties to the first of
+    `interventions`, as before and as `pex_ceac()`), so a sample whose
+    net benefits are all 0 or below counts for its best arm;
+  - (2) `summary_results_sim()` and `summary_results_sens()` give as the
+    ICER and ICUR (and their undiscounted forms) the ratio of the mean
+    increments, each mean as the table shows it, with no interval: the
+    cell reads "7,167 (NA; NA)";
+  - (3) an `arm` that is not one of the results' arms, or not one value,
+    stops with a message that names it and the arms;
+  - (4) a simulation that failed under `continue_on_error` (NULL) is
+    skipped wherever it is: `extract_psa_result()` numbers its rows by
+    the simulations' places, the summaries, `ceac_des()` and
+    `evpi_des()` take the arms from the first simulation that ran, and
+    `summary_results_sens()` summarizes each analysis over its own
+    simulations;
+  - (5, 6) `ceac_des()` and `evpi_des()` take one threshold, give each
+    threshold back as given, and `evpi_des()` gives one row per
+    threshold;
+  - (7) the reference arm's ICER, ICUR and INMB of the PSA summaries
+    are NA, as in `summary_results_det()`;
+  - (8, found while designing) at a threshold where a simulation's net
+    benefit is missing, `ceac_des()` gives NA, where WARDEN gave 0 to
+    every arm; `ceac_des()` and `evpi_des()` refuse `interventions`
+    that are not arms of the results, naming them; `summary_results_det()`
+    says that the simulation it is given did not run, and
+    `summary_results_sim()`, `ceac_des()` and `evpi_des()` that no
+    simulation of the analysis ran; the print method names the arms of
+    the first simulation that ran;
+  - (9) `ceac_des()` and `evpi_des()` build their long tables without
+    tidyr's `gather()`, which PExEasy used nowhere else: tidyr moves from
+    Imports to Suggests, where WARDEN's articles (`library(tidyr)`) still
+    find it.
+- **Why:** D116: the curve is the probability that each arm has the
+  largest net benefit; the ratio of the mean increments is the estimate
+  that follows from the theory (Stinnett and Paltiel 1997), and ratios
+  whose denominator can be 0 or change sign have no meaningful mean or
+  percentiles (Briggs and Fenn 1998; O'Brien and Briggs 2002), which is
+  why the INMB carries the interval; the other problems stopped with
+  unclear errors or summarized the wrong simulations without a word.
+- **How:** D116's seven skipped tests run; new tests for (8); 5.1 item
+  39's last part (A1) compares `pex_ceac()` with `ceac_des()` at every
+  threshold in WARDEN's uncertainty article. WARDEN's articles print
+  other ICERs and curves (D116 said so); the uncertainty article draws
+  the frontier as the curve of the arm with the largest expected net
+  benefit, where it drew every arm's curve as steps. PExEasy's analyses
+  do not call these functions, so its models' results do not change.
+  The validation article and the cross-check compare the curves where
+  every sample's largest net benefit is above 0 until the release's full
+  cross-check (D157) compares them at every threshold.
+- **[discuss]:** (1) the ICER cell's form "(NA; NA)" (no interval), not
+  the percentiles of the ratios or Fieller's interval; (2) NA, not 0, at
+  a threshold with a missing net benefit; (3) the additions of (8); (4)
+  tidyr in Suggests (9); (5) not changed: `ceac_des()` and `evpi_des()`
+  call dplyr, which WARDEN lists in Suggests, so they stop without it
+  ("there is no package called 'dplyr'"); a check with a clear message,
+  or base R in their place, would change WARDEN's code further.

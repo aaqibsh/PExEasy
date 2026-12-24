@@ -11,7 +11,10 @@ summary_results_sim(out = results[[1]], arm = NULL, wtp = 50000, sens = 1)
 (e.g., \code{results[[1]]}). When the full results object is passed, \code{sens}
 is used to select the appropriate sensitivity analysis.}
 
-\item{arm}{The reference treatment for calculation of incremental outcomes}
+\item{arm}{The reference treatment for calculation of incremental
+outcomes: one of the arms in the results, or \code{NULL} for the first
+(changed for PExEasy: any other value stops with a message that names
+the arms)}
 
 \item{wtp}{Willingness to pay to have INMB}
 
@@ -19,8 +22,13 @@ is used to select the appropriate sensitivity analysis.}
 \code{out} is the full results object. Defaults to 1.}
 }
 \value{
-A data frame with mean and 95\% CI of absolute costs, LYs, QALYs,
-ICER and ICUR for each intervention from the PSA samples
+A data frame with the mean and 95\% interval, over the simulations
+that ran (\code{NULL} ones are left out), of each intervention's costs, LYs
+and QALYs, their increments and the INMB. The ICER and ICUR are the
+ratio of the mean increments, with no interval ("7,167 (NA; NA)"), and
+the reference's ICER, ICUR and INMB are \code{NA} (changed for PExEasy:
+WARDEN gives the mean and percentiles of the simulations' ratios, and
+"NaN (NA; NA)" for the reference).
 }
 \description{
 Summary of PSA outputs for a treatment

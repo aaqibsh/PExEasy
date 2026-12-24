@@ -21,6 +21,11 @@ vignette: >
 > loaded with `library(PExEasy)`, except that each simulated patient draws
 > random numbers of its own (see `?run_sim`), so the simulations' results
 > differ from those of WARDEN's article.
+> `ceac_des()` also counts each simulation's best arm whatever the sign of
+> its net benefit, where WARDEN's counts a simulation only if its best net
+> benefit is above 0, and the frontier below is the curve of the arm with
+> the largest expected net benefit, where WARDEN's article drew every arm's
+> curve as steps (see `?ceac_des`; 24 December 2026).
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
@@ -610,7 +615,7 @@ When a PSA is run, additional analyses can be performed to understand the import
 
 ## CEAC/CEAF
 
-We can now use the `ceac_des` function with a vector of willingness to pay and the results of our PSA to generate the CEAC and CEAF plots.
+We can now use the `ceac_des` function with a vector of willingness to pay and the results of our PSA to generate the CEAC and CEAF plots. The frontier (CEAF) follows, at each willingness to pay, the curve of the arm with the largest expected net benefit, found from the mean costs and QALYs of the simulations that `extract_psa_result` gives.
 
 ```{r ceac_ceaf}
 
@@ -628,7 +633,16 @@ ggplot(ceac_out,aes(x=wtp,y=prob_best,group=comparator,col=comparator)) +
 
 
 
-ggplot(ceac_out,aes(x=wtp,y=prob_best,group=comparator,col=comparator)) +
+qalys <- extract_psa_result(results[[1]], "total_qalys")
+costs <- extract_psa_result(results[[1]], "total_costs")
+arms <- results[[1]][[1]]$arm_list
+optimal <- data.frame(
+  wtp = wtp,
+  comparator = arms[vapply(wtp, \(w) which.max(colMeans(w * qalys[arms] - costs[arms])), integer(1))]
+)
+ceaf_out <- inner_join(ceac_out, optimal, by = c("wtp", "comparator"))
+
+ggplot(ceaf_out,aes(x=wtp,y=prob_best,group=1,col=comparator)) +
   geom_step()+
   xlab("Willingness to Pay") +
   ylab("Probability of being cost-effective")+

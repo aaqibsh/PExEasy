@@ -12,7 +12,11 @@ extract_psa_result(x, element)
 \item{element}{Variable for which PSA results are being extracted (single string)}
 }
 \value{
-A dataframe with PSA results from the specified intervention
+A dataframe with PSA results from the specified intervention: a
+row for each simulation that ran (\code{NULL} ones are left out), a column
+for each arm, \code{simulation}, the simulation's place in \code{x} (changed for
+PExEasy: WARDEN numbers the rows 1, 2, ... whatever simulations did not
+run), and \code{element}
 }
 \description{
 Extract PSA results from a treatment

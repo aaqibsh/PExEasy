@@ -11,12 +11,20 @@ ceac_des(wtp, results, interventions = NULL, sensitivity_used = 1)
 
 \item{results}{The list object returned by \code{run_sim()}}
 
-\item{interventions}{A character vector with the names of the interventions to be used for the analysis}
+\item{interventions}{A character vector with the names of the
+interventions to be used for the analysis: arms of the results, or
+\code{NULL} for all of them}
 
 \item{sensitivity_used}{Integer signaling which sensitivity analysis to use}
 }
 \value{
-A data frame with the CEAC results
+A data frame with the CEAC results: for each threshold (as given)
+and intervention, the share of the simulations that ran in which the
+intervention has the largest net benefit, whatever its sign (ties go to
+the first of \code{interventions}), and \code{NA} at a threshold where a net
+benefit is missing (changed for PExEasy: WARDEN counts a simulation only
+where its largest net benefit is above 0, gives 0 where a net benefit
+is missing, and stops with one threshold).
 }
 \description{
 Calculate the cost-effectiveness acceptability curve (CEAC) for a DES model with a PSA result

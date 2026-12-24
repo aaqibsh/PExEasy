@@ -100,15 +100,19 @@
 - Queue/resource C++ wrappers [L461–631, but for L513–519]: `queue_create_cpp`, `new_event_cpp`, etc.
 - `pex_ignore_sigpipe_cpp()` [L513–515] / `pex_sigpipe_ignored_cpp()` [L517–519]: PExEasy's own (`src/pex_signals.cpp`): SIGPIPE ignored, keeping its action, or that action put back; whether SIGPIPE is ignored (never on Windows)
 
-**`R/results_summary_f.R`** — Results summarisation
-- `.detect_results_level()` [L23–29]: Internal helper to detect results nesting level
-- `summary_results_det()` [L70–158]: Summarise deterministic simulation results (auto-unwraps)
-- `summary_results_sim()` [L194–288]: Summarise PSA simulation results (auto-unwraps)
-- `summary_results_sens()` [L319–430]: Summarise sensitivity/scenario analysis results
-- `extract_psa_result()` [~L415]: Extract a specific element from PSA results list
-- `ceac_des()` [~L460]: Compute cost-effectiveness acceptability curve (CEAC) data
-- `evpi_des()` [~L530]: Compute expected value of perfect information (EVPI)
-- `print.warden_results()` [~L615]: Print method for warden_results objects
+**`R/results_summary_f.R`** — Results summarisation (corrected for PExEasy, D116/D172)
+- `.detect_results_level()` [L29–37]: Internal helper to detect results nesting level, past simulations that did not run
+- `.first_ran()` [L41–44]: First simulation that ran (not NULL) of a simulation list, or of a list of analyses (`nested = TRUE`)
+- `.summary_arm_ref()` [L47–56]: Place of the reference arm; refuses an arm not in the results, naming the arms
+- `.ratio_out()` [L61–69]: PSA ICER/ICUR cell: ratio of the mean increments over the simulations where both are known, " (NA; NA)", NA for the reference
+- `.psa_nmb()` [L73–95]: Net benefits of the simulations that ran by threshold and arm, long format, for ceac_des()/evpi_des(); checks arms
+- `summary_results_det()` [L142–237]: Summarise deterministic simulation results (auto-unwraps; says a simulation did not run)
+- `summary_results_sim()` [L281–372]: Summarise PSA simulation results (auto-unwraps)
+- `summary_results_sens()` [L410–517]: Summarise sensitivity/scenario analysis results, each over its own simulations
+- `extract_psa_result()` [L551–559]: Extract a specific element from PSA results list (rows numbered by the simulations' places)
+- `ceac_des()` [L603–617]: Compute cost-effectiveness acceptability curve (CEAC) data
+- `evpi_des()` [L655–668]: Compute expected value of perfect information (EVPI), one row per threshold
+- `print.warden_results()` [L682–701]: Print method for warden_results objects
 
 **`R/utilities.R`** — HTA utility functions
 - `waning_hr()` [L19–30]: Compute effective HR under linear/exponential/instant waning

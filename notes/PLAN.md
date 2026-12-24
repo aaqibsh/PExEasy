@@ -1148,6 +1148,11 @@ Sizes are rough: a batch is one pass of the workflow.
     says); the label "forked from WARDEN" at the top of the repository,
     which GitHub's support removes on request (GitHub's search also
     ranks a fork lower).
+16a. **The curves of WARDEN's uncertainty article in the full
+    cross-check** (11.30, D172): compare PExEasy's corrected
+    `ceac_des()` with `pex_ceac()` at every threshold, drop the filter
+    of positive net benefits in `tools/pex_crossvalidate.R`, and say so
+    in the validation article when the CSV is written again. Me. Tiny.
 
 ### 7.4 After version 1
 
