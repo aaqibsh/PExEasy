@@ -7081,3 +7081,54 @@ later), **Open** (needs your input before going further).
   call dplyr, which WARDEN lists in Suggests, so they stop without it
   ("there is no package called 'dplyr'"); a check with a clear message,
   or base R in their place, would change WARDEN's code further.
+
+### D173. An effect that fades away gradually, built step by step — Adopted **[discuss]**
+- **Status:** designed; its tests and code are under way (progress.md 11.31).
+- **What:** *Build a model step by step* (D124, D162 to D167) asks, in
+  step 5, next to the years that each strategy's effect lasts (now "in
+  full"), over how many years after that it fades away: its hazard
+  ratios and rate ratios against the first strategy move evenly to 1, as
+  WARDEN's `waning_hr()` of type "linear". A blank box is no fading: the
+  effect stops at once, as in D167. With fading years, the years in full
+  may be 0, for an effect that fades from the start.
+- **How:** each answer is a parameter (`years_fade_<strategy>`, right
+  after `years_effect_<strategy>`), made only where the years of effect
+  are kept. A Markov model's `effect_share_<strategy>` becomes the
+  average share of the effect over the cycle, in closed form, so the
+  cycle's cumulative hazard and its expected events stay exact for rates
+  constant within a cycle. A simulation draws each move of such a
+  strategy by inverting its cumulative hazard exactly, from the one draw
+  of D167 (`hazard_draw`): at the rate with the hazard ratio while the
+  effect lasts in full, then over the fading part, where the cumulative
+  hazard is a quadratic whose stable root gives the time, then at the
+  rate alone; items `effect_share` (the share of the effect at the time)
+  and `fade_draw` (the part of the draw used while it fades) keep the
+  formulas readable. An event of such a strategy keeps its draws with
+  the rate ratio of the share at the event's time, which keeps thinning
+  exact. Step 5 checks the fading years (above 0, given once, not for
+  the first strategy, only with years of effect) and, in a Markov model,
+  the moves out of each state in every cycle in which the effect fades;
+  step 8 names the fading years in its prompt on years that change
+  nothing, counts a Markov model's events with the fading shares, and
+  the website's stays say how long the effect lasts in full and fades.
+- **Why:** D167's first [discuss] point, on the user's standing request
+  of 24 December 2026 ("Please continue building the due features of
+  patient simulation ... and do not stop but continue working
+  documenting decisions"; progress.md 11.31): an effect that is kept for
+  some years and then wanes over some more is a common assumption of
+  appraisals, which the builder could not express.
+- **Checked:** before the tests, both closed forms against an exact
+  piecewise integral written apart (20,000 random cases each, with
+  years in full of 0 and below, fading years of 0, below 0 and 1e-9,
+  rates of 0 and hazard ratios of 0, 1 and above): largest differences
+  1.3e-14 for the Markov share and 1.4e-11 (relative) for the
+  simulation's times.
+- **[discuss]:** (1) the fading is linear on the scale of the ratios, as
+  WARDEN's default, not on the log scale (`waning_hr()`'s
+  "exponential"); (2) the yearly costs do not fade, as a treatment is
+  given or not (D167's years of costs stop at once); (3) the
+  characteristics' ratios (D166) do not fade; (4) the fading counts from
+  the start, as the years in full (D167 point 2); (5) fading years of 0
+  or below, which only an edit after Create can give, stop the effect at
+  once at the end of the years in full, and years in full below 0 start
+  the fading before the start, in both kinds of model.

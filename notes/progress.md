@@ -26715,3 +26715,148 @@ simulations where one increment was missing (fixed: both over the
 simulations that know both; the four regression files and
 `test-results_summary_f.R` pass again in both locales). The plan's
 `.ref_na()` was not needed (`replace()` at the reference arm).
+
+## 11.31 An effect that fades away gradually, built step by step (D167 point 1, D173)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop but continue
+working documenting decisions"). D167's first [discuss] point: in the
+builder a strategy's effect stopped at once, while many appraisals
+assume that it lasts some years and then wanes over some more.
+
+Design. Step 5's table of years gains a second column. Column 1, "Years
+its effect lasts in full" (`wz_ye_<s>`, its question unchanged); column
+2, "Years it then takes to fade away" (`wz_yf_<s>`, question "Years over
+which the effect of <s> fades away after it lasts in full"). Caption:
+"For how many years from the start each strategy's hazard ratios and
+rate ratios hold in full, and over how many years after that they fade
+away, moving evenly to 1: after that, its people have the risks of the
+people of <first>, as when a treatment stops or its effect wanes. A
+blank box of years in full is the whole time; a blank box of years of
+fading is none: the effect stops at once." While it fades, a hazard
+ratio (or rate ratio) h is 1 + (h - 1) × w, w falling evenly from 1 at
+the end of the years in full to 0 at the end of the fading: WARDEN's
+`waning_hr()` of type "linear". Years in full may be 0 when the effect
+fades (it fades from the start).
+
+- Parameters: `years_fade_<s>` right after `years_effect_<s>`, for each
+  strategy whose years of effect are kept (a ratio other than 1) and
+  that has fading years.
+- Markov model: `effect_share_<s>` of such a strategy is the average of
+  w over the cycle, exactly: `(pmin(time + cycle_length, A) - pmin(time,
+  A) + ifelse(B > 0, (pmin(pmax(A + B - time, 0), B)^2 - pmin(pmax(A + B
+  - time - cycle_length, 0), B)^2) / (2 * B), 0)) / cycle_length`, A and
+  B its two parameters; the moves, events and costs use the share as in
+  D167, so the cycle's cumulative hazard and its expected events stay
+  exact for rates constant within a cycle. B of 0 or below (an edit
+  after Create) stops the effect at A.
+- Simulation: items `effect_share` (w at the time) and `fade_draw`,
+  after `hazard_draw`. Before the moves or events of such a strategy at
+  an event, a row sets `effect_share` = `ifelse(B > 0, min(max((A + B -
+  time) / B, 0), 1), as.numeric(time < A))` (at the start, `(A + B) /
+  B` and `A > 0`), once for each event and strategy. A move with a
+  hazard ratio H at rate R is drawn by inverting its cumulative hazard
+  exactly, from one draw E = `hazard_draw` as in D167: L = `max(0, A -
+  time)` years in full left (`max(0, A)` at the start); the row `set
+  fade_draw` = `min(max(E - R * H * L, 0), R * effect_share * max(0, B)
+  * (1 + (H - 1) * effect_share / 2))`, the part of E used while the
+  effect fades; the move's time is `[time + ]min(E / (R * H), L) +
+  ifelse(fade_draw > 0, 2 * fade_draw / (R * (1 + (H - 1) *
+  effect_share) + sqrt((R * (1 + (H - 1) * effect_share))^2 + 2 * R * (1
+  - H) * fade_draw / B)), 0) + max(0, E - R * H * L - fade_draw) / R`:
+  in full, then the root of the quadratic of the fading part (its stable
+  form, which keeps a hazard ratio of 0 or 1 exact), then at R alone.
+  One random number per move, as before. An event of such a strategy
+  keeps a draw with `(1 + (<rr> - 1) * effect_share) / rr_max`, w at the
+  event's time: thinning stays exact for a rate that changes in time.
+- Checks, step 5: fading years of a strategy other than the first, known,
+  above 0, given once, and only with years of effect; years of effect of
+  a strategy that fades may be 0. The Markov sums check each share
+  strictly between 0 and 1 that a cycle takes, from one helper that also
+  serves the review (`.pex_wizard_effect_shares()`); while the effect
+  fades their message says "in a cycle in which its effect fades away".
+- Step 8: the prompt on years that change nothing names the fading years
+  too ("lasts <n> years in full and then fades away over <m> years",
+  "leave the boxes blank");
+  the Markov review's events per person take the fading shares; the
+  website's stays add ", at its rates while its effect lasts in full (the
+  first <n> years, after which it fades away over <m> years)".
+- The description's phrase on what lasts some years, when an effect
+  fades: "effects (their hazard ratios and rate ratios, some fading away
+  gradually)"; the Markov description adds ", and of the effect left as
+  it fades".
+- Reader: `wz_yf` (each strategy but the first), blank boxes left out.
+
+Specification. Answers gain `effect_fade` (named numbers), typed by
+`.pex_wizard_tidy()`; `.pex_wizard_parts()` returns `effect_fade`, the
+parameter names of the strategies kept, named by strategy. A model
+without fading years is the same as before 11.31 (formulas, rows,
+items, descriptions and texts).
+
+Messages (new):
+- "A strategy's effect is its hazard ratios and rate ratios against
+  <first>, so <first> has no effect to fade away."
+- "The years over which the effect of <s> fades away must be a number
+  above 0: leave the box blank for an effect that stops at once."
+- "The years over which the effect of <s> fades away are given more
+  than once."
+- "The effect of <s> fades away after the years that it lasts in full:
+  give those years too (0 for an effect that fades from the start), or
+  leave both boxes blank for an effect that lasts the whole time."
+- "The years that the effect of <s> lasts in full must be a number of 0
+  or more (0 for an effect that fades from the start)."
+- "With <s>, the moves out of <y>[ in the first year there] add up to
+  <n> of 100 in a cycle in which its effect fades away, more than 100:
+  lower its hazard ratios or the numbers of step 4."
+- "Step 5. The effect of <s> lasts <n> years in full and then fades
+  away over <m> years, but <s> has no hazard ratio or rate ratio other
+  than 1, so the years change nothing: check its numbers, or leave the
+  boxes blank."
+
+Plan (tests first, in `test-pex_app_wizard_f.R`, next to the D167 tests,
+then the code):
+1. Checks: each message; years in full of 0 pass with fading years; the
+   Markov sums of moves out of Healthy (50 to Sick with hazard ratio 0.5,
+   50 to Dead with 1.7) pass in full and at the end, peak while the
+   effect fades (years 1 and 2 of fading with yearly cycles: refused, 100.4
+   of 100), and pass when the effect stops at year 1; a simulation is not
+   refused.
+2. Parts: parameters' order, values and descriptions; none for a strategy
+   with no ratio other than 1; the model equals the model without them.
+3. Markov: the calculation's text; with yearly cycles, years 1.5 and 2 of
+   fading, the trace equals a cohort computed by hand with the shares 1,
+   15/16, 1/2, 1/16 and 0; years 0 and 2 of fading take 3/4 and 1/4; an
+   effect that lasts and fades beyond the horizon gives the results of no
+   years.
+4. Simulation rows: items, the rows at the start, at a year in a state and
+   of an event, for a strategy that fades; valid and runs.
+5. Simulation numbers, in common random numbers: one move from Alive to
+   Dead, hazard ratios 2 (years 2 and 3 of fading) and 0 (years 1 and 2):
+   each person's time T satisfies T + (H - 1) × (integral of w from 0 to
+   T) = the first strategy's time, for those who die within the horizon
+   in both, with people in each of the three parts; a move drawn again a
+   year after the start (first-year numbers, D165; years 0.5 and 2, so
+   that the year falls while it fades) satisfies the same from year 1;
+   an event's rate ratio 0.5 fading (years 3 and 4) gives the expected
+   number of events within 4 standard errors, and the strategies' life
+   years and draws of the event agree.
+6. Reviews: the prompt with fading years; the Markov events per person
+   with the fading shares (years 4.5 and 3: shares 1, 1, 1, 1, 23/24, 2/3,
+   1/3, 1/24 and 0) and a fading that passes the horizon gives the facts
+   of the whole time; the website's stays.
+7. Dialog and reader: the second column's boxes and caption; `wz_yf` read.
+Implementation: answers, tidy, checks, the helper, parts, Markov,
+simulation, reviews, dialog; no new dependency. Speed: no new
+calculation; a simulation gains one row per move and one per event and
+strategy, for strategies that fade only.
+
+Plan review against the specification: every item of the design has a
+test (1 to 7); with no fading years, the new branches do not run, so the
+earlier tests keep their formulas, rows, texts and numbers; the
+simulation's strategies still draw one random number per move, so they
+keep sharing their draws; the closed forms were checked before the tests
+against an exact piecewise integral written apart (20,000 random cases
+each, with years in full of 0 and below, fading years of 0, below 0 and
+1e-9, rates of 0 and hazard ratios of 0, 1 and above): largest
+differences 1.3e-14 for the Markov share and 1.4e-11 (relative) for the
+simulation's times; a rate of 0 gives a time of Inf, as without fading.
