@@ -1343,8 +1343,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # and models given in R (.pex_optional_number(), D134), as is text in a
 # subgroup's or a target's weight, where a blank means equal weights, and in
 # the bounds of a parameter to calibrate, where a blank means none. Other
-# number cells keep the text as a missing value, which the checks report as
-# an error.
+# number cells of files, links and models given in R keep the text as a
+# missing value, which the checks report as an error; the grids refuse text
+# in every number cell (D37).
 .pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
                            "time", "survival", "year", "current", "new", "patient", "weight",
                            "share", "lower", "upper")
@@ -2586,6 +2587,46 @@ pex_set_samples <- function(model, samples, set = "Samples",
         }
       }
     }
+  }
+  .pex_check_competing_ways(log, tr)
+}
+
+# The ways out that each competing_prob() call of a formula names: for each
+# call, the text of its arguments, sorted and joined. Formulas that cannot be
+# read give none (their own checks report them).
+.pex_competing_ways <- function(text) {
+  e <- tryCatch(.pex_parse(text, ""), error = \(err) NULL)
+  out <- character(0)
+  walk <- function(x) {
+    if (!is.call(x)) return(invisible())
+    if (identical(x[[1L]], as.name("competing_prob"))) {
+      args <- vapply(as.list(x)[-1L], \(a) paste(deparse(a, width.cutoff = 500L), collapse = " "),
+                     character(1))
+      out <<- c(out, paste(sort(args), collapse = ", "))
+    }
+    for (a in as.list(x)[-1L]) walk(a)
+  }
+  walk(e)
+  out
+}
+
+# A strategy's moves out of a state whose competing_prob() calls name
+# different ways out (D142, D143): the shares of the moves then do not add up
+# as the ways compete. Each move with a call must name every set of ways that
+# another move of the row names, such as the first year's and the later ways
+# of a state whose moves differ in the first year there.
+.pex_check_competing_ways <- function(log, tr) {
+  if (!any(grepl("competing_prob", tr$expression, fixed = TRUE))) return(invisible())
+  sets <- lapply(tr$expression, .pex_competing_ways)
+  row_key <- paste(tr$strategy, tr$from, sep = "\r")
+  for (rk in unique(row_key[lengths(sets) > 0L])) {
+    k <- which(row_key == rk & lengths(sets) > 0L)
+    named <- unique(unlist(sets[k]))
+    if (all(vapply(k, \(i) all(named %in% sets[[i]]), logical(1)))) next
+    log$add("warning", "Transitions", tr$from[k[1L]], "The moves out of ",
+            .pex_q(tr$from[k[1L]]), " in strategy ", .pex_q(tr$strategy[k[1L]]),
+            " name different ways out in competing_prob(): (", named[1L], ") and (",
+            named[2L], "). Each move should name the same ways, its own first.")
   }
 }
 

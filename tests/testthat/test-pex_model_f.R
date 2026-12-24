@@ -663,6 +663,28 @@ test_that("pex_validate flags parameter and name errors", {
   expect_true(has_check(m, "distribution"))
 })
 
+test_that("pex_validate warns of moves out of a state whose competing_prob() names other ways", {
+  m <- pex_test_three_state()
+  tr <- m$transitions
+  healthy <- \(to) tr$from == "Healthy" & tr$to == to
+  tr$expression[healthy("Sick")] <- "competing_prob(p_HS, p_HD)"
+  tr$expression[healthy("Dead")] <- "competing_prob(p_HD, p_HS)"
+  m$transitions <- tr
+  expect_false(has_check(m, "name different ways out", "warning"))
+  first <- "ifelse(cycle == 1, competing_prob(p_SD, 0.1), competing_prob(p_SD, 0.2))"
+  tr$expression[tr$from == "Sick" & tr$to == "Dead"] <- first
+  tr$expression[tr$from == "Sick" & tr$to == "Healthy"] <-
+    "ifelse(cycle == 1, competing_prob(0.1, p_SD), competing_prob(0.2, p_SD))"
+  m$transitions <- tr
+  expect_false(has_check(m, "name different ways out", "warning"))
+  tr$expression[tr$strategy == "New" & healthy("Sick")] <- "competing_prob(p_HS_new, p_HD)"
+  m$transitions <- tr
+  expect_true(has_check(m, paste0("The moves out of 'Healthy' in strategy 'New' name different ",
+                                  "ways out in competing_prob\\(\\): \\(p_HD, p_HS_new\\) and ",
+                                  "\\(p_HD, p_HS\\)"), "warning"))
+  expect_false(has_check(m, "'Healthy' in strategy 'Old' name different", "warning"))
+})
+
 test_that("cost categories are per cycle unless their unit says per year", {
   m <- pex_test_budget()
   expect_equal(m$cost_categories$unit, c("cycle", "cycle"))

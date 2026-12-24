@@ -461,6 +461,9 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** text that is not a number is refused in every
   number cell, the old value coming back; the grid's tests that hold the
   old rule may change (later).
+- **Built (11.39):** every column of type number refuses such text; a blank
+  is still taken (not given, a share of 0, or a missing value that the
+  checks report).
 
 ### D38. Confirmations, and undo for everything else — Adopted **[discuss]**
 - The app asks before deleting a state, strategy or cost category (and says
@@ -5894,6 +5897,7 @@ later), **Open** (needs your input before going further).
   may change), and the checks warn about rows whose `competing_prob()`
   calls name different ways out (later); ways certain on their own keep
   sharing equally.
+- **Built (11.39):** see D179.
 
 ---
 
@@ -7427,3 +7431,34 @@ later), **Open** (needs your input before going further).
   whether their costs in the states are per cycle or per year"
   (test-pex_app_grid_f.R), "a cost category's unit is saved, and files
   without units read as per cycle" (test-pex_io_f.R), not run yet.
+
+### D179. The builder's competing ways out and the check of their calls — Adopted **[discuss]**
+
+- **What:** the answers of D142 (D143). *Build a model step by step* makes
+  the yearly numbers of a state with two or more ways out a cycle's
+  probabilities with `rescale_competing()`, the way's own number first; one
+  way out keeps `rescale_prob()`. A strategy's hazard ratio applies to its
+  way's probability alone (`alone = TRUE`) before `competing_prob()`
+  combines the ways. In the first year in a state whose moves differ then
+  (D165), every move out of it takes the first year's ways (a blank box is
+  the later number), not only the moves with a first-year number.
+  `pex_validate()` warns when a strategy's moves out of a state name
+  different sets of ways in their `competing_prob()` calls: each move with
+  a call must name every set that another move of the row names, so the
+  first year's and the later ways of the builder's models pass.
+- **Why:** with monthly cycles, the old formulas kept 88.2 of 100 in
+  Healthy after a year where the answers (10 and 2 of 100 leave) say 88;
+  the competing ways keep 88.0 (11.39's smoke run). The
+  hazard ratio on a way alone is the competing-risks model of constant
+  hazards that the simulations the builder makes already use (a rate of
+  leaving shared by the numbers, the ratio multiplying its way's rate), so
+  both kinds of model of the same answers now agree.
+- **[discuss]:** (1) a strategy's hazard ratio changes the other ways too:
+  with Statin's 0.5 on Healthy to Sick, 2.05 of 100 die from Healthy in a
+  year, not 2, as fewer leave by the slowed way; (2) a move without its own
+  first-year number takes the first year's competition; (3) the warning
+  does not look at `rescale_competing()` calls, nor at moves of a row
+  written without `competing_prob()`.
+- **Test:** "pex_validate warns of moves out of a state whose
+  competing_prob() names other ways" (test-pex_model_f.R), not run yet;
+  the builder's tests changed (progress.md, Changed tests).

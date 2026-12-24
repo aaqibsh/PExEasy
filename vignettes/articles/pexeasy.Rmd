@@ -154,8 +154,12 @@ answers are kept when the dialog is closed and opened again.
 model has unsaved changes). Each answer is a parameter whose description
 holds its question, and the conversions are formulas that can be read and
 changed: the numbers of 100 people a year become probabilities in a cycle
-with `rescale_prob()`, a hazard ratio multiplies the rate of its move with
-`apply_hr()`, and the costs a year are counted per cycle. Death from other
+with `rescale_prob()`, or with `rescale_competing()` where a state has two
+or more ways out, so that the ways compete and a cycle of any length gives
+the yearly numbers back; a hazard ratio multiplies the rate of its move with
+`apply_hr()`, applied to the way's probability alone before
+`competing_prob()` combines the ways; and the costs a year are counted per
+cycle. Death from other
 causes comes first, so the deaths of step 4 are those of the disease; its
 risk doubles every 8 years of age, as in people ([Finch, Pike and Witten
 1990](https://doi.org/10.1126/science.2392680)). Every number is fixed:

@@ -45,14 +45,17 @@ test_that("states grid rejects duplicate or empty names", {
   expect_match(.pex_grid_set(m, "states", rows, ids = grid_ids(g))$error, "empty")
 })
 
-test_that("a blank share is zero, text is missing, and optional numbers refuse text", {
+test_that("a blank share is zero, and every number cell refuses text", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "states")
   rows <- g$rows
-  rows$initial <- c("1", "", "0,5")
+  rows$initial <- c("1", "", "0")
   m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))$model
-  expect_equal(m2$states$initial, c(1, 0, NA))
-  expect_true(any(pex_validate(m2)$severity == "error"))
+  expect_equal(m2$states$initial, c(1, 0, 0))
+  rows$initial[3] <- "0,5"
+  out <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))
+  expect_match(out$error, "Share at start in row 3 \\('Dead'\\): '0,5' is not a number")
+  expect_identical(out$model, m)
   p <- .pex_grid_get(m, "parameters")$rows
   p$dsa_low[1] <- "0,4"
   out <- .pex_grid_set(m, "parameters", p)
@@ -68,8 +71,8 @@ test_that("the grids read numbers as the browser marks them, in decimal notation
   expect_match(out$error, "DSA low in row 1 \\('base_rate'\\): '1e' is not a number")
   p <- .pex_grid_get(m, "parameters")$rows
   p$value[4] <- "0x1A"
-  m2 <- .pex_grid_set(m, "parameters", p)$model
-  expect_true(is.na(m2$parameters$value[4]))
+  out <- .pex_grid_set(m, "parameters", p)
+  expect_match(out$error, "Value in row 4 \\(.*\\): '0x1A' is not a number")
   js <- readLines(system.file("pexeasy", "www", "pex-grid.js", package = "PExEasy"))
   number <- sub("^ *var NUMBER = /(.*)/;$", "\\1", grep("var NUMBER = ", js, value = TRUE))
   expect_identical(number, .pex_number_pattern)
@@ -374,7 +377,7 @@ test_that("parameter grid coerces numbers and keeps blanks as NA", {
   rows[] <- lapply(rows, function(x) if (is.logical(x)) x else as.character(x))
   rows$value[1] <- " 0.25 "
   rows$se[1] <- ""
-  rows$value[2] <- "abc"
+  rows$value[2] <- ""
   rows$dist[4] <- ""
   m2 <- .pex_grid_set(m, "parameters", rows)$model
   expect_equal(m2$parameters$value[1], 0.25)
@@ -382,6 +385,8 @@ test_that("parameter grid coerces numbers and keeps blanks as NA", {
   expect_true(is.na(m2$parameters$value[2]))
   expect_equal(m2$parameters$dist[4], "fixed")
   expect_true(is.numeric(m2$parameters$dsa_low))
+  rows$value[2] <- "abc"
+  expect_match(.pex_grid_set(m, "parameters", rows)$error, "Value in row 2")
 })
 
 test_that("transition matrix grid round trips one strategy", {

@@ -322,13 +322,14 @@
 
 .pex_grid_fail <- function(model, ids, msg) list(model = model, ids = ids, error = msg)
 
-# Edits of text that is not a number in the columns whose blank means "not
-# given" (.pex_optional_numbers) are refused, in the words of the grid's
-# labels. Other number cells keep the text as a missing value, which the
-# checks report as an error.
+# Edits of text that is not a number in a number column are refused, in the
+# words of the grid's labels, and the grid shows the model's value again (D37,
+# D143). A blank is kept: "not given" in the columns whose blank means so
+# (.pex_optional_numbers), a share at start of 0, and otherwise a missing
+# value, which the checks report as an error.
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
-    if (!col$key %in% .pex_optional_numbers || is.null(rows[[col$key]])) next
+    if (!identical(col$type, "number") || is.null(rows[[col$key]])) next
     txt <- .pex_text(rows[[col$key]])
     bad <- which(nzchar(txt) & is.na(.pex_number(txt)))
     if (length(bad) == 0L) next

@@ -1289,34 +1289,60 @@
   }
   fades <- names(ye) %in% names(yf)
 
-  # A move in a cycle, from its yearly probability and the strategy's hazard
-  # ratio, 0 where its number is 0; a move with a first-year number takes it
-  # in the first year in the state (D165). Death from other causes comes
-  # first. Where the strategy's effect ends (D167), the hazard ratio of a
+  # Strategy s's hazard ratio of the move in row j of mv, NULL where it has
+  # none. Where the strategy's effect ends (D167), the hazard ratio of a
   # cycle is weighted by the share of the cycle before the end, which gives
   # the cycle's cumulative hazard, as the rate is constant within a cycle.
+  ratio_of <- function(s, j) {
+    hr <- id("hr", s, mv$from[j], mv$to[j])
+    if (!(hr %in% names(name))) return(NULL)
+    if (s %in% names(effect_share)) {
+      paste0("1 + (", name[[hr]], " - 1) * ", effect_share[[s]])
+    } else {
+      name[[hr]]
+    }
+  }
+  # The probability in a cycle of the move in row k of mv, from the yearly
+  # numbers `par` of the moves out of its state (rows `out` of mv, NA where a
+  # move has none) and strategy s's hazard ratios, 0 where its number is 0.
+  # One way out converts its yearly probability; two or more compete, so that
+  # their yearly numbers come back over a year whatever the cycle (D142): with
+  # hazard ratios, each way's probability alone in a cycle takes its ratio
+  # before they are combined.
+  in_cycle <- function(s, k, out, par) {
+    if (is.na(par[out == k])) return("0")
+    ways <- out[!is.na(par)]
+    par <- par[!is.na(par)]
+    with_hr <- function(j, x) {
+      ratio <- ratio_of(s, j)
+      if (is.null(ratio)) x else paste0("apply_hr(", x, ", ", ratio, ")")
+    }
+    if (length(ways) == 1L) return(paste0("rescale_prob(", with_hr(k, par), ", 1, cycle_length)"))
+    # The way's own share first, then the others' in their order.
+    shares <- function(j) paste(c(par[ways == j], par[ways != j]), collapse = ", ")
+    if (all(vapply(ways, \(j) is.null(ratio_of(s, j)), logical(1)))) {
+      return(paste0("rescale_competing(", shares(k), ", from = 1, to = cycle_length)"))
+    }
+    alone <- vapply(c(k, ways[ways != k]), function(j) {
+      with_hr(j, paste0("rescale_competing(", shares(j), ", from = 1, to = cycle_length, ",
+                        "alone = TRUE)"))
+    }, character(1))
+    paste0("competing_prob(", paste(alone, collapse = ", "), ")")
+  }
+  # A move in a cycle, for strategy s. In the first year in a state whose moves
+  # differ then (D165), each move takes its first-year number, or its later one
+  # where that box is blank. Death from other causes comes first.
   move <- function(s, from, to) {
     k <- which(mv$from == from & mv$to == to)
     if (!length(k)) return(if (other && to == dead) "q_other" else NA_character_)
-    hr <- id("hr", s, from, to)
-    ratio <- if (hr %in% names(name)) {
-      if (s %in% names(effect_share)) {
-        paste0("1 + (", name[[hr]], " - 1) * ", effect_share[[s]])
-      } else {
-        name[[hr]]
-      }
+    out <- which(mv$from == from)
+    later <- unname(name[id("p", mv$from[out], mv$to[out])])
+    m <- in_cycle(s, k, out, later)
+    if (from %in% p$followed) {
+      pf <- unname(name[id("pf", mv$from[out], mv$to[out])])
+      m1 <- in_cycle(s, k, out, ifelse(is.na(mv$first[out]), later, pf))
+      if (m1 != m) m <- paste0("ifelse(time_in_state < 1, ", m1, ", ", m, ")")
     }
-    in_cycle <- function(kind) {
-      par <- id(kind, from, to)
-      if (!(par %in% names(name))) return("0")
-      if (is.null(ratio)) {
-        paste0("rescale_prob(", name[[par]], ", 1, cycle_length)")
-      } else {
-        paste0("rescale_prob(apply_hr(", name[[par]], ", ", ratio, "), 1, cycle_length)")
-      }
-    }
-    m <- in_cycle("p")
-    if (!is.na(mv$first[k])) m <- paste0("ifelse(time_in_state < 1, ", in_cycle("pf"), ", ", m, ")")
     if (!other) m else if (to == dead) paste("q_other + (1 - q_other) *", m) else
       paste("(1 - q_other) *", m)
   }
@@ -1912,7 +1938,7 @@
   schedule_moves <- function(event, from, after) {
     r <- if (from %in% followed) rate_first else rate
     for (k in on_arrival(from)) draw_move(event, k, r[k], after)
-    if (from %in% followed) {
+    if (from %in% p$followed) {
       row(event, "", "schedule", year_in[[from]], if (nzchar(after)) "time + 1" else "1")
     }
   }

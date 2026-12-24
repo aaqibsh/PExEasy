@@ -32,6 +32,26 @@ wizard_sim <- function(...) {
   a
 }
 
+# The builder's formula of a move out of a state with two ways out, whose
+# yearly numbers compete (D142); a hazard ratio applies to a way alone.
+wizard_two_ways <- function(own, other, hr_own = NULL, hr_other = NULL) {
+  if (is.null(hr_own) && is.null(hr_other)) {
+    return(paste0("rescale_competing(", own, ", ", other, ", from = 1, to = cycle_length)"))
+  }
+  alone <- function(a, b, hr) {
+    x <- paste0("rescale_competing(", a, ", ", b, ", from = 1, to = cycle_length, alone = TRUE)")
+    if (is.null(hr)) x else paste0("apply_hr(", x, ", ", hr, ")")
+  }
+  paste0("competing_prob(", alone(own, other, hr_own), ", ", alone(other, own, hr_other), ")")
+}
+
+# A year's probabilities of the ways out whose yearly numbers p compete, with
+# hazard ratios hr, for hazards constant over the year.
+wizard_competing <- function(p, hr = rep(1, length(p))) {
+  h <- hr * p / sum(p) * -log1p(-sum(p))
+  -expm1(-sum(h)) * h / sum(h)
+}
+
 test_that(".pex_wizard_model builds a Markov model from yearly numbers", {
   m <- .pex_wizard_model(wizard_answers())
   expect_s3_class(m, "pex_model")
@@ -57,21 +77,22 @@ test_that(".pex_wizard_model builds a Markov model from yearly numbers", {
   expect_equal(unname(expr[c("No statin|Healthy|Sick", "Statin|Healthy|Sick",
                              "Statin|Healthy|Dead", "Statin|Healthy|Healthy", "Statin|Sick|Sick",
                              "Statin|Sick|Dead", "Statin|Dead|Dead")]),
-               c("rescale_prob(p_healthy_sick, 1, cycle_length)",
-                 "rescale_prob(apply_hr(p_healthy_sick, hr_statin_healthy_sick), 1, cycle_length)",
-                 "rescale_prob(p_healthy_dead, 1, cycle_length)", "C", "C",
-                 "rescale_prob(p_sick_dead, 1, cycle_length)", "1"))
+               c(wizard_two_ways("p_healthy_sick", "p_healthy_dead"),
+                 wizard_two_ways("p_healthy_sick", "p_healthy_dead", "hr_statin_healthy_sick"),
+                 wizard_two_ways("p_healthy_dead", "p_healthy_sick",
+                                 hr_other = "hr_statin_healthy_sick"),
+                 "C", "C", "rescale_prob(p_sick_dead, 1, cycle_length)", "1"))
   expect_false(any(pex_validate(m)$severity == "error"))
   r <- pex_run(m)
-  by_hand <- function(p_hs) {
-    P <- matrix(c(1 - p_hs - 0.02, p_hs, 0.02, 0, 0.8, 0.2, 0, 0, 1), 3, byrow = TRUE)
+  by_hand <- function(p) {
+    P <- matrix(c(1 - sum(p), p, 0, 0.8, 0.2, 0, 0, 1), 3, byrow = TRUE)
     out <- matrix(0, 11, 3)
     out[1, ] <- c(1, 0, 0)
     for (t in 2:11) out[t, ] <- out[t - 1, ] %*% P
     out
   }
-  expect_equal(unname(r$trace[["No statin"]]), by_hand(0.1))
-  expect_equal(unname(r$trace[["Statin"]]), by_hand(1 - 0.9^0.5))
+  expect_equal(unname(r$trace[["No statin"]]), by_hand(c(0.1, 0.02)))
+  expect_equal(unname(r$trace[["Statin"]]), by_hand(wizard_competing(c(0.1, 0.02), c(0.5, 1))))
   cats <- r$costs_by_category
   expect_equal(cats$cost[cats$strategy == "No statin" & cats$category == "treatment"], 0)
   expect_gt(cats$cost[cats$strategy == "Statin" & cats$category == "treatment"], 0)
@@ -116,12 +137,14 @@ test_that("death from other causes doubles every 8 years and comes before the di
     three$expression[three$strategy %in% s & three$from == from & three$to == to]
   }
   expect_equal(get("Statin", "Healthy", "Dead"),
-               "q_other + (1 - q_other) * rescale_prob(p_healthy_dead, 1, cycle_length)")
+               paste("q_other + (1 - q_other) *",
+                     wizard_two_ways("p_healthy_dead", "p_healthy_sick",
+                                     hr_other = "hr_statin_healthy_sick")))
   expect_equal(get("No statin", "Healthy", "Sick"),
-               "(1 - q_other) * rescale_prob(p_healthy_sick, 1, cycle_length)")
+               paste("(1 - q_other) *", wizard_two_ways("p_healthy_sick", "p_healthy_dead")))
   expect_equal(get("Statin", "Healthy", "Sick"),
-               paste("(1 - q_other) * rescale_prob(apply_hr(p_healthy_sick,",
-                     "hr_statin_healthy_sick), 1, cycle_length)"))
+               paste("(1 - q_other) *", wizard_two_ways("p_healthy_sick", "p_healthy_dead",
+                                                        "hr_statin_healthy_sick")))
   quiet <- .pex_wizard_model(wizard_answers(
     age = 60, other_death = 1, moves = data.frame(from = "Healthy", to = "Sick", number = 10)))
   tr <- quiet$transitions
@@ -167,7 +190,7 @@ test_that("the wizard takes moves back to an earlier state", {
   expect_true("p_sick_healthy" %in% m$parameters$name)
   tr <- m$transitions
   expect_equal(tr$expression[tr$from == "Sick" & tr$to == "Healthy"],
-               rep("rescale_prob(p_sick_healthy, 1, cycle_length)", 2))
+               rep(wizard_two_ways("p_sick_healthy", "p_sick_dead"), 2))
   expect_equal(unname(pex_run(m)$trace[["No statin"]][3, ]), c(0.84, 0.14, 0.02))
 })
 
@@ -334,7 +357,7 @@ test_that("a Markov model's one-off costs and drops agree with closed forms", {
   r1 <- pex_run(.pex_wizard_model(do.call(wizard_answers, c(wizard_once, discount = 0))))
   for (s in c("No statin", "Statin")) {
     tr <- r0$trace[[s]]
-    p_sick <- if (s == "Statin") 1 - 0.9^0.5 else 0.1
+    p_sick <- if (s == "Statin") wizard_competing(c(0.1, 0.02), c(0.5, 1))[1] else 0.1
     sick_in <- sum(tr[1:10, 1]) * p_sick
     dead_in <- tr[[11, 3]] - tr[[1, 3]]
     at_start <- if (s == "Statin") c(500, -0.1 * 2 * 7 / 365.25) else c(0, 0)
@@ -441,8 +464,8 @@ test_that(".pex_wizard_model adds moves that differ in the first year to a Marko
                      "rescale_prob(p_sick_dead, 1, cycle_length))"))
   v <- pex_validate(m)
   expect_false(any(v$severity == "error" | v$severity == "warning" & v$section != "Settings"))
-  by_hand <- function(p_hs) {
-    P <- matrix(c(1 - p_hs - 0.02, p_hs, 0, 0.02,
+  by_hand <- function(p) {
+    P <- matrix(c(1 - sum(p), p[1], 0, p[2],
                   0, 0, 0.5, 0.5,
                   0, 0, 0.8, 0.2,
                   0, 0, 0, 1), 4, byrow = TRUE)
@@ -452,8 +475,8 @@ test_that(".pex_wizard_model adds moves that differ in the first year to a Marko
     cbind(out[, 1], out[, 2] + out[, 3], out[, 4])
   }
   r <- pex_run(m)
-  expect_equal(unname(r$trace[["No statin"]]), by_hand(0.1))
-  expect_equal(unname(r$trace[["Statin"]]), by_hand(1 - 0.9^0.5))
+  expect_equal(unname(r$trace[["No statin"]]), by_hand(c(0.1, 0.02)))
+  expect_equal(unname(r$trace[["Statin"]]), by_hand(wizard_competing(c(0.1, 0.02), c(0.5, 1))))
   aged <- .pex_wizard_model(wizard_answers(
     age = 60, other_death = 1, first_year = data.frame(from = "Sick", to = "Dead", number = 50)))
   tr <- aged$transitions
@@ -467,15 +490,16 @@ test_that(".pex_wizard_model adds moves that differ in the first year to a Marko
     first_year = data.frame(from = "Healthy", to = "Sick", number = 30)))
   tr <- both$transitions
   expect_equal(tr$expression[tr$strategy == "Statin" & tr$from == "Healthy" & tr$to == "Sick"],
-               paste("ifelse(time_in_state < 1, rescale_prob(apply_hr(p_first_healthy_sick,",
-                     "hr_statin_healthy_sick), 1, cycle_length),",
-                     "rescale_prob(apply_hr(p_healthy_sick, hr_statin_healthy_sick), 1,",
-                     "cycle_length))"))
+               paste0("ifelse(time_in_state < 1, ",
+                      wizard_two_ways("p_first_healthy_sick", "p_healthy_dead",
+                                      "hr_statin_healthy_sick"), ", ",
+                      wizard_two_ways("p_healthy_sick", "p_healthy_dead", "hr_statin_healthy_sick"),
+                      ")"))
   expect_match(both$parameters$description[both$parameters$name == "p_first_healthy_sick"],
                "who have just arrived in Healthy (or start there), how many are in Sick",
                fixed = TRUE)
   expect_equal(unname(pex_run(both)$trace[["Statin"]][2:3, 1]),
-               c(0.7^0.5 - 0.02, (0.7^0.5 - 0.02) * (0.9^0.5 - 0.02)))
+               cumprod(c(0.68^(0.17 / 0.32), 0.88^(0.07 / 0.12))))
 })
 
 test_that("a Markov model's first-year moves hold at whole years with any cycle", {
@@ -524,8 +548,7 @@ test_that(".pex_wizard_model adds how long effects and yearly costs last to a Ma
   tr <- m$transitions
   statin_sick <- \(tr) tr$expression[tr$strategy %in% "Statin" & tr$from == "Healthy" &
                                        tr$to == "Sick"]
-  expect_equal(statin_sick(tr),
-               paste0("rescale_prob(apply_hr(p_healthy_sick, ", hr, "), 1, cycle_length)"))
+  expect_equal(statin_sick(tr), wizard_two_ways("p_healthy_sick", "p_healthy_dead", hr))
   sv <- m$state_values
   got <- \(s, x, v) sv$expression[sv$strategy %in% s & sv$state == x & sv$value == v]
   expect_equal(got("Statin", "Sick", "treatment"),
@@ -543,29 +566,29 @@ test_that(".pex_wizard_model adds how long effects and yearly costs last to a Ma
     effect_years = c(Statin = 3), first_year = data.frame(from = "Healthy", to = "Sick",
                                                           number = 20)))
   expect_equal(statin_sick(fy$transitions), paste0(
-    "ifelse(time_in_state < 1, rescale_prob(apply_hr(p_first_healthy_sick, ", hr, "), 1, ",
-    "cycle_length), rescale_prob(apply_hr(p_healthy_sick, ", hr, "), 1, cycle_length))"))
+    "ifelse(time_in_state < 1, ", wizard_two_ways("p_first_healthy_sick", "p_healthy_dead", hr),
+    ", ", wizard_two_ways("p_healthy_sick", "p_healthy_dead", hr), ")"))
   nothing <- .pex_wizard_model(wizard_answers(effects = NULL, effect_years = c(Statin = 2),
                                               cost_years = c("No statin" = 3)))
   expect_equal(nothing, .pex_wizard_model(wizard_answers(effects = NULL)))
 })
 
 test_that("a Markov model's effects and yearly costs stop after their years", {
-  by_hand <- function(p_hs) {
+  by_hand <- function(hr) {
     out <- matrix(0, 11, 3)
     out[1, ] <- c(1, 0, 0)
     for (t in 1:10) {
-      P <- matrix(c(1 - p_hs[t] - 0.02, p_hs[t], 0.02, 0, 0.8, 0.2, 0, 0, 1), 3, byrow = TRUE)
+      p <- wizard_competing(c(0.1, 0.02), c(hr[t], 1))
+      P <- matrix(c(1 - sum(p), p, 0, 0.8, 0.2, 0, 0, 1), 3, byrow = TRUE)
       out[t + 1, ] <- out[t, ] %*% P
     }
     out
   }
   trace <- \(...) unname(pex_run(.pex_wizard_model(wizard_answers(...)))$trace[["Statin"]])
-  expect_equal(trace(effect_years = c(Statin = 3)), by_hand(c(rep(1 - 0.9^0.5, 3), rep(0.1, 7))))
-  expect_equal(trace(effect_years = c(Statin = 2.5)),
-               by_hand(c(rep(1 - 0.9^0.5, 2), 1 - 0.9^0.75, rep(0.1, 7))))
+  expect_equal(trace(effect_years = c(Statin = 3)), by_hand(c(rep(0.5, 3), rep(1, 7))))
+  expect_equal(trace(effect_years = c(Statin = 2.5)), by_hand(c(0.5, 0.5, 0.75, rep(1, 7))))
   r <- pex_run(.pex_wizard_model(wizard_answers(discount = 0, cost_years = c(Statin = 2))))
-  alive <- rowSums(by_hand(rep(1 - 0.9^0.5, 10))[, 1:2])
+  alive <- rowSums(by_hand(rep(0.5, 10))[, 1:2])
   cats <- r$costs_by_category
   expect_equal(cats$cost[cats$strategy == "Statin" & cats$category == "treatment"],
                50 * sum((alive[1:2] + alive[2:3]) / 2))

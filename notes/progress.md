@@ -27190,7 +27190,54 @@ same results; check, labels, JSON, report, methods). Four tests written,
 not run (D178's list). Possible breaks to look at in the testing pass: any
 test comparing whole cost category tables or the columns of their grid.
 
+## 11.39 Text refused in every number cell; the builder's competing ways (D37, D142, D179)
+
+`.pex_grid_bad_number()` refuses text in every column of type number (was
+the optional ones only). The builder's Markov moves: `ratio_of()`,
+`in_cycle()` and `move()` in `.pex_wizard_markov()`: one way out keeps
+`rescale_prob()`, two or more use `rescale_competing()`, or with hazard
+ratios `competing_prob()` of each way's probability alone after
+`apply_hr()`; a followed state's moves all take the first year's ways where
+the formulas differ. `pex_validate()`: `.pex_check_competing_ways()` (with
+`.pex_competing_ways()`) warns when a row's `competing_prob()` calls name
+different sets of ways. Guide sentence on the builder's conversions. Two
+quick runs: the builder's traces against the hand formulas (yearly and
+monthly cycles, first year), the warning and the grid's message. New test
+written, not run (D179). Possible breaks to look at in the testing pass:
+app tests that type text into a required number cell and expect it kept;
+builder tests of reviews whose numbers come from Statin's Healthy row.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
-never to make broken code pass). None yet.
+never to make broken code pass), and under D143's answers for D37 and
+D142, which allowed these tests to change.
+
+11.39 (D37; test-pex_app_grid_f.R):
+1. "a blank share is zero, text is missing, and optional numbers refuse
+   text" is now "a blank share is zero, and every number cell refuses
+   text": "0,5" as a share at start is refused with its message and the
+   model unchanged, where it was kept as missing (NA) with a check error.
+2. "the grids read numbers as the browser marks them, in decimal notation
+   only": a value "0x1A" is refused with its message, where it was kept as
+   missing.
+3. "parameter grid coerces numbers and keeps blanks as NA": the value made
+   missing is now a blank, and "abc" is refused with its message.
+
+11.39 (D142, D179; test-pex_app_wizard_f.R; new helpers `wizard_two_ways()`
+and `wizard_competing()` at the top of the file):
+4. ".pex_wizard_model builds a Markov model from yearly numbers": Healthy's
+   formulas are the competing ones, and Statin's trace uses the competing
+   probabilities (Statin's Healthy to Dead is 2.05%, not 2%).
+5. "death from other causes doubles every 8 years and comes before the
+   disease": the three Healthy formulas of the model with two ways out.
+6. "the wizard takes moves back to an earlier state": Sick to Healthy's
+   formula.
+7. "a Markov model's one-off costs and drops agree with closed forms":
+   Statin's yearly share that falls sick.
+8. ".pex_wizard_model adds moves that differ in the first year to a Markov
+   model": Statin's trace, and the formula and first two shares of `both`.
+9. ".pex_wizard_model adds how long effects and yearly costs last to a
+   Markov model": the two formulas of Statin's Healthy to Sick.
+10. "a Markov model's effects and yearly costs stop after their years": the
+   hand trace takes each cycle's hazard ratio.
