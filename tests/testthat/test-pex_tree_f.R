@@ -507,6 +507,18 @@ test_that("the diet example gives the costs and QALYs of rdecision's vignette an
                          0.971701320678878))
 })
 
+test_that("the screening template gives the costs and QALYs worked out by hand", {
+  m <- pex_example("screening_tree")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  s <- pex_run(m)$summary
+  early <- 0.85 + 0.15 * 0.3
+  expect_equal(s$cost, c(0.01 * (300 + 0.3 * 10000 + 0.7 * 18000),
+                         100 + 0.01 * (300 + early * 10000 + (1 - early) * 18000) +
+                           0.99 * 0.05 * 300))
+  expect_equal(s$qaly, c(0.01 * (0.3 * 9 + 0.7 * 8) + 0.99 * 12,
+                         0.01 * (early * 9 + (1 - early) * 8) + 0.99 * (12 - 0.05 * 0.02)))
+})
+
 test_that("the Tegaderm example gives the costs of rdecision's vignette", {
   m <- pex_example("tegaderm_tree")
   expect_identical(nrow(pex_validate(m)), 0L)

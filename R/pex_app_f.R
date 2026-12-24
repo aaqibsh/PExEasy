@@ -184,6 +184,14 @@ pexeasy_app <- function(model = NULL) {
 
 # Starter model -------------------------------------------------------------------------
 
+# The templates by decision problem of the Start a new model dialog (D210):
+# the starter model or an illustrative example.
+.pex_templates <- c(
+  "Chronic disease: a treatment that prevents it (Markov)" = "chronic",
+  "Screening: a test that finds a disease early (decision tree)" = "screening_tree",
+  "Vaccination: protection that wanes (Markov)" = "vaccination",
+  "Cancer drug: progression-free and overall survival (partitioned survival)" = "cancer_psm")
+
 .pex_new_model <- function() {
   pex_model(
     name = "New model",
@@ -1365,12 +1373,14 @@ pexeasy_app <- function(model = NULL) {
       "Hip replacement: NP1 versus standard (Briggs et al. 2006)" = "thr",
       "Knee replacement: computer-assisted surgery (Dong and Buxton 2006)" = "tkr",
       "Sick-Sicker: four strategies (Alarid-Escudero et al. 2023)" = "sick_sicker",
-      "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time"),
+      "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
+      "Vaccination: protection that wanes (illustrative)" = "vaccination"),
     "Partitioned survival" = c("Advanced cancer (illustrative)" = "cancer_psm"),
     "Decision trees" = c(
       "Diet or exercise: a first decision tree" = "diet_tree",
       "Migraine: sumatriptan or caffeine/ergotamine (Evans et al. 1997)" = "migraine_tree",
-      "Tegaderm dressings for catheters (Jenks et al. 2016)" = "tegaderm_tree"),
+      "Tegaderm dressings for catheters (Jenks et al. 2016)" = "tegaderm_tree",
+      "Screening: a test that finds a disease early (illustrative)" = "screening_tree"),
     "Patient-level simulations" = c(
       "Sick-Sicker-Dead simulation" = "ssd_sim",
       "Sick-Sicker microsimulation (Krijkamp et al. 2018)" = "sick_sicker_microsim",
@@ -3707,8 +3717,13 @@ pexeasy_app <- function(model = NULL) {
                    "the utility and the cost) and the reactions to each event in the next",
                    "steps.")),
         shiny::uiOutput("nm_error"),
+        shiny::hr(),
+        shiny::selectInput(
+          "nm_template_kind",
+          "Or open a template of a common decision problem, with illustrative values to replace",
+          .pex_templates, width = "100%"),
         footer = shiny::tagList(
-          shiny::actionButton("nm_template", "Open the worked template instead"),
+          shiny::actionButton("nm_template", "Open the template"),
           shiny::modalButton("Cancel"),
           shiny::actionButton("nm_create", "Create", class = "btn-primary"))))
     })
@@ -3741,7 +3756,10 @@ pexeasy_app <- function(model = NULL) {
         })
       if (!is.null(m)) replace_model(m)
     })
-    shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
+    shiny::observeEvent(input$nm_template, {
+      kind <- input$nm_template_kind
+      replace_model(if (is.null(kind) || kind == "chronic") .pex_new_model() else pex_example(kind))
+    })
     # Build a model step by step: a Markov model or a patient-level simulation
     # from questions in plain words (D124, D162).
     wizard_engine <- if (web) list(info = \() engine_info(), ready = \() engine_ready())

@@ -864,3 +864,13 @@ test_that("the knee replacement example gives the costs and QALYs of rdecision's
   # rdecision discounts each cycle's QALYs half a month less.
   expect_equal(s$qaly * 1.035^(1 / 24), c(5.30898293579666, 5.32329162123058))
 })
+
+test_that("the vaccination template prevents illness, deaths and long-term effects", {
+  m <- pex_example("vaccination")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  r <- pex_run(m)
+  expect_identical(r$summary$strategy, c("No vaccination", "Vaccination"))
+  expect_true(all(diff(r$summary$qaly) > 0 & diff(r$summary$ly) > 0))
+  lt <- vapply(r$trace, \(x) sum(x[, "Long-term effects"]), numeric(1))
+  expect_lt(lt[["Vaccination"]], lt[["No vaccination"]])
+})

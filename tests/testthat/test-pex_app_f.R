@@ -1387,6 +1387,8 @@ test_that("server starts a new model from the dialog", {
     expect_null(nm_error())
     session$setInputs(nm_template = 1)
     expect_equal(model()$name, .pex_new_model()$name)
+    session$setInputs(new_model = 3, nm_template_kind = "screening_tree", nm_template = 2)
+    expect_equal(model()$name, pex_example("screening_tree")$name)
   })
 })
 

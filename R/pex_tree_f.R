@@ -721,6 +721,88 @@
                                  stats::qbeta(0.975, 12, 56), stats::qbeta(0.975, 18, 40)))))
 }
 
+# A template of a one-off screening test (D210), with made-up values.
+.pex_example_screening_tree <- function() {
+  ns <- "No screening"
+  sc <- "Screening"
+  values <- rbind(
+    c(sc, "Person", "screening", "c_test"),
+    c("", "Has the disease", "probability", "prevalence"),
+    c(ns, "Found early", "probability", "p_early_symptoms"),
+    c(sc, "Found early", "probability", "sensitivity + (1 - sensitivity) * p_early_symptoms"),
+    c("", "Found early", "diagnosis", "c_diagnosis"),
+    c("", "Found early", "treatment", "c_early"),
+    c("", "Found early", "qaly", "q_late + q_gain_early"),
+    c("", "Found late", "probability", "C"),
+    c("", "Found late", "diagnosis", "c_diagnosis"),
+    c("", "Found late", "treatment", "c_late"),
+    c("", "Found late", "qaly", "q_late"),
+    c("", "Free of the disease", "probability", "C"),
+    c(ns, "False positive", "probability", "0"),
+    c(sc, "False positive", "probability", "1 - specificity"),
+    c("", "False positive", "diagnosis", "c_diagnosis"),
+    c("", "False positive", "qaly", "q_free - q_loss_false_positive"),
+    c("", "True negative", "probability", "C"),
+    c("", "True negative", "qaly", "q_free"))
+  pex_model(
+    name = "Screening: a test that finds a disease early (illustrative)",
+    description = paste(
+      "A template of a one-off screening test, with made-up values to replace with",
+      "your own. Of the people screened, a few have the disease: the test finds most",
+      "of them (its sensitivity) while it can be treated early, and wrongly flags some",
+      "people free of it (one minus its specificity), who then need further tests and",
+      "lose a little quality of life. Without screening, some people with the disease",
+      "are found early by their symptoms and the rest late. QALYs are those of the rest",
+      "of life, discounted, given at the end of each path."),
+    type = "decision_tree",
+    settings = pex_settings(currency = "GBP", wtp = 20000, comparator = ns),
+    strategies = data.frame(
+      name = c(ns, sc),
+      description = c("The disease is found when it causes symptoms",
+                      "Everyone is offered the screening test once")),
+    cost_categories = data.frame(
+      name = c("screening", "diagnosis", "treatment"),
+      description = c("The screening test", "Tests that confirm or rule out the disease",
+                      "Treatment of the disease")),
+    parameters = data.frame(
+      name = c("prevalence", "sensitivity", "specificity", "p_early_symptoms", "c_test",
+               "c_diagnosis", "c_early", "c_late", "q_free", "q_late", "q_gain_early",
+               "q_loss_false_positive"),
+      description = c(
+        "Share of the people screened who have the disease",
+        "Sensitivity of the test: the share of people with the disease that it finds",
+        "Specificity of the test: the share of people free of the disease that it clears",
+        "Share of people with the disease found early by their symptoms",
+        "Cost of the screening test",
+        "Cost of the tests that confirm or rule out the disease",
+        "Cost of treating the disease found early",
+        "Cost of treating the disease found late",
+        "Discounted QALYs over the rest of life, free of the disease",
+        "Discounted QALYs over the rest of life, the disease found late",
+        "Discounted QALYs gained when the disease is found early",
+        "QALYs lost to a false positive result (worry and further tests)"),
+      value = c(0.01, 0.85, 0.95, 0.3, 100, 300, 10000, 18000, 12, 8, 1, 0.02),
+      dist = c("beta", "beta", "beta", "beta", "gamma", "gamma", "gamma", "gamma", "fixed",
+               "gamma", "gamma", "gamma"),
+      se = c(0.002, 0.04, 0.01, 0.05, 20, 60, 2000, 3600, NA, 0.8, 0.3, 0.01)),
+    nodes = data.frame(
+      name = c("Person", "Has the disease", "Found early", "Found late",
+               "Free of the disease", "False positive", "True negative"),
+      description = c("A person offered the strategy", "",
+                      "The disease is found while it can be treated early",
+                      "The disease is found late, when it causes symptoms", "",
+                      "The test wrongly flags the disease, and further tests rule it out",
+                      ""),
+      parent = c("", "Person", "Has the disease", "Has the disease", "Person",
+                 "Free of the disease", "Free of the disease")),
+    node_values = data.frame(strategy = values[, 1L], node = values[, 2L],
+                             value = values[, 3L], expression = values[, 4L]),
+    scenarios = data.frame(
+      scenario = c("Half the prevalence", "A cheaper test"),
+      input = c("prevalence", "c_test"), value = c("0.005", "50"))
+  )
+}
+
 # Jenks et al.'s (2016) Tegaderm dressings, as rdecision's vignette DT02 builds
 # them.
 .pex_example_tegaderm_tree <- function() {

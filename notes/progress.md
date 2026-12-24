@@ -27595,6 +27595,14 @@ uncertainty text, methods sentence, calibration bounds, app help text and
 SE card. One new test, run once (7 expectations, after correcting its own
 validation check to the Parameters section).
 
+## 11.80 Templates by decision problem (D210)
+
+`.pex_templates` in the new-model dialog's select; `pex_example()` gains
+`"screening_tree"` (`.pex_example_screening_tree()`) and `"vaccination"`
+(`.pex_example_vaccination()`), listed in the app's examples. Three small
+tests, run once (screening against a hand calculation, vaccination's
+gains, the dialog's template).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

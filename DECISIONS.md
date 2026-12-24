@@ -8310,3 +8310,20 @@ later), **Open** (needs your input before going further).
   inside the bounds; (3) no bound at all is a warning, not an error.
 - **Test:** samples within the bound with the truncated mean; the quantile
   function against its formula and far in the upper tail; the checks.
+
+### D210. Templates by decision problem — Adopted **[discuss]**
+
+- **What:** *Start a new model* offers four templates, with illustrative
+  values: a chronic disease with a treatment that prevents it (the starter
+  model of D34), screening (a decision tree of a one-off test: prevalence,
+  sensitivity, specificity, early or late treatment, false positives),
+  vaccination (a Markov model whose protection halves every few years, with
+  illness, deaths and long-term effects) and a cancer drug (the partitioned
+  survival example). The new two are also examples, `"screening_tree"` and
+  `"vaccination"`, so R gives the same models.
+- **Why:** D34's alternative, postponed by D143; a beginner starts from the
+  structure of the question rather than a blank model or a published one.
+- **[discuss]:** (1) the values are made up and say so; (2) screening is a
+  tree, without a Markov model after the test, so its QALYs over the rest
+  of life are inputs; (3) the vaccine protects only those vaccinated (no
+  herd effect); (4) no simulation template.

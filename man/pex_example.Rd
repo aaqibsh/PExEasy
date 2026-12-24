@@ -6,10 +6,11 @@
 \usage{
 pex_example(
   name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker", "sick_sicker_time",
-    "cancer_psm", "diet_tree", "migraine_tree", "tegaderm_tree", "ssd_sim",
-    "sick_sicker_microsim", "markov_sim", "thr_sim", "cancer_sim", "exacerbations",
-    "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
-    "no_cycles_sim", "ranges_sim", "ssd_streams_sim", "ebc_psa_sim", "beds_sim")
+    "vaccination", "cancer_psm", "diet_tree", "migraine_tree", "tegaderm_tree",
+    "screening_tree", "ssd_sim", "sick_sicker_microsim", "markov_sim", "thr_sim",
+    "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim",
+    "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
+    "ebc_psa_sim", "beds_sim")
 )
 }
 \arguments{
@@ -70,6 +71,11 @@ has been Sick (tunnel states). Mortality is constant, as in the first
 tutorial, whereas the time-dependent tutorial uses a life table, so there
 are no published results to compare with; the tests compare it with the
 tutorial's tunnel states built by hand and with heemod.
+\item \code{"vaccination"}: a template of a vaccine given once at age 65, with
+made-up values: each year people who are Well may fall ill, which costs
+money and QALYs, kills a few and leaves some with long-term effects; the
+vaccine prevents a share of the illnesses, and its protection halves
+every few years. The app offers it when a new model is started.
 }
 
 Partitioned survival:
@@ -112,6 +118,13 @@ value of a log-normal parameter in PExEasy is its median. We took it
 from the rdecision package's vignette "Decision tree with PSA (Jenks
 2016)"; the tests give the vignette's costs, and the validation article
 its tornado diagram.
+\item \code{"screening_tree"}: a template of a one-off screening test, with
+made-up values: the test finds most people with the disease early (its
+sensitivity) and wrongly flags some people free of it (one minus its
+specificity), who then need further tests; without screening, some
+people with the disease are found early by their symptoms. The app
+offers it when a new model is started; the tests compare its results
+with a calculation by hand.
 }
 
 Patient-level simulations (each strategy's model run patient by patient

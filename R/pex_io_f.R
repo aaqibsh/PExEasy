@@ -804,6 +804,11 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   tutorial, whereas the time-dependent tutorial uses a life table, so there
 #'   are no published results to compare with; the tests compare it with the
 #'   tutorial's tunnel states built by hand and with heemod.
+#' * `"vaccination"`: a template of a vaccine given once at age 65, with
+#'   made-up values: each year people who are Well may fall ill, which costs
+#'   money and QALYs, kills a few and leaves some with long-term effects; the
+#'   vaccine prevents a share of the illnesses, and its protection halves
+#'   every few years. The app offers it when a new model is started.
 #'
 #' Partitioned survival:
 #'
@@ -844,6 +849,13 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   from the rdecision package's vignette "Decision tree with PSA (Jenks
 #'   2016)"; the tests give the vignette's costs, and the validation article
 #'   its tornado diagram.
+#' * `"screening_tree"`: a template of a one-off screening test, with
+#'   made-up values: the test finds most people with the disease early (its
+#'   sensitivity) and wrongly flags some people free of it (one minus its
+#'   specificity), who then need further tests; without screening, some
+#'   people with the disease are found early by their symptoms. The app
+#'   offers it when a new model is started; the tests compare its results
+#'   with a calculation by hand.
 #'
 #' Patient-level simulations (each strategy's model run patient by patient
 #' by PExEasy's simulation engine, adapted from WARDEN):
@@ -1083,8 +1095,9 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker",
-                                 "sick_sicker_time", "cancer_psm", "diet_tree",
-                                 "migraine_tree", "tegaderm_tree", "ssd_sim",
+                                 "sick_sicker_time", "vaccination", "cancer_psm",
+                                 "diet_tree", "migraine_tree", "tegaderm_tree",
+                                 "screening_tree", "ssd_sim",
                                  "sick_sicker_microsim", "markov_sim", "thr_sim",
                                  "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
                                  "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
@@ -1101,10 +1114,12 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   tkr = .pex_example_tkr(),
                   sick_sicker = .pex_example_sick_sicker(),
                   sick_sicker_time = .pex_example_sick_sicker_time(),
+                  vaccination = .pex_example_vaccination(),
                   cancer_psm = .pex_example_cancer_psm(),
                   diet_tree = .pex_example_diet_tree(),
                   migraine_tree = .pex_example_migraine_tree(),
                   tegaderm_tree = .pex_example_tegaderm_tree(),
+                  screening_tree = .pex_example_screening_tree(),
                   ssd_sim = .pex_example_ssd_sim(),
                   sick_sicker_microsim = .pex_example_sick_sicker_microsim(),
                   markov_sim = .pex_example_markov_sim(),
@@ -1702,5 +1717,89 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                    "Time horizon 10 years"),
       input = c("hr_os", "discount_costs", "discount_effects", "time_horizon"),
       value = c("1", "0.015", "0.015", "10"))
+  )
+}
+
+# A template of a vaccine whose protection wanes (D210), with made-up values.
+.pex_example_vaccination <- function() {
+  nv <- "No vaccination"
+  va <- "Vaccination"
+  pex_model(
+    name = "Vaccination: protection that wanes (illustrative)",
+    description = paste(
+      "A template of a vaccine given once at age 65, with made-up values to replace",
+      "with your own. Each year, people who are Well may fall ill: an illness costs",
+      "money and QALYs, a few people die of it and some are left with long-term",
+      "effects. The vaccine prevents a share of the illnesses, its efficacy, and its",
+      "protection halves every few years. People also die of other causes, by a",
+      "Gompertz curve of age. Yearly cycles until age 105."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 40, wtp = 20000,
+                            currency = "GBP", comparator = nv),
+    states = data.frame(
+      name = c("Well", "Long-term effects", "Dead"),
+      description = c("Alive without long-term effects of the illness",
+                      "Alive with long-term effects of the illness", "Death"),
+      initial = c(1, 0, 0), dead = c(FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = c(nv, va),
+      description = c("No vaccine", "The vaccine, given once at the start")),
+    cost_categories = data.frame(
+      name = c("vaccine", "illness"),
+      description = c("The vaccine and giving it",
+                      "Treating the illness and its long-term effects")),
+    parameters = data.frame(
+      name = c("age_start", "mort_a", "mort_b", "p_ill", "efficacy", "half_life",
+               "p_fatal", "p_long_term", "c_vaccine", "c_illness", "c_long_term",
+               "u_well", "q_loss_illness", "u_long_term"),
+      description = c(
+        "Age at vaccination (years)",
+        "Death from other causes: Gompertz scale (illustrative)",
+        "Death from other causes: Gompertz shape (illustrative)",
+        "Yearly probability of the illness without the vaccine",
+        "Efficacy of the vaccine just after it is given: the share of illnesses it prevents",
+        "Years after which the protection of the vaccine has halved",
+        "Probability of dying of the illness (case fatality)",
+        "Probability of long-term effects after the illness",
+        "Cost of the vaccine and of giving it",
+        "Cost of treating an illness",
+        "Yearly cost of care with long-term effects",
+        "Utility when Well",
+        "QALYs lost to an illness",
+        "Utility with long-term effects"),
+      value = c(65, 0.00003, 0.095, 0.01, 0.6, 5, 0.02, 0.05, 100, 800, 2000, 0.8,
+                0.01, 0.6),
+      dist = c("fixed", "fixed", "fixed", "beta", "beta", "gamma", "beta", "beta",
+               "fixed", "gamma", "gamma", "beta", "gamma", "beta"),
+      se = c(NA, NA, NA, 0.002, 0.08, 1, 0.005, 0.01, NA, 160, 400, 0.03, 0.003, 0.05)),
+    calculations = data.frame(
+      name = c("age", "p_other_death", "protection", "p_ill_vaccinated"),
+      description = c("Age at the start of the cycle",
+                      "Yearly probability of death from other causes at this age",
+                      "Share of illnesses the vaccine still prevents this year",
+                      "Yearly probability of the illness after the vaccine"),
+      expression = c("age_start + time", "rate_to_prob(mort_a * exp(mort_b * age))",
+                     "efficacy * 0.5^(time / half_life)", "p_ill * (1 - protection)")),
+    transitions = data.frame(
+      strategy = c(NA, nv, va, nv, va, NA, NA, NA),
+      from = c("Well", "Well", "Well", "Well", "Well", "Long-term effects",
+               "Long-term effects", "Dead"),
+      to = c("Well", "Long-term effects", "Long-term effects", "Dead", "Dead",
+             "Long-term effects", "Dead", "Dead"),
+      expression = c("C", "p_ill * p_long_term", "p_ill_vaccinated * p_long_term",
+                     "p_other_death + p_ill * p_fatal",
+                     "p_other_death + p_ill_vaccinated * p_fatal", "C", "p_other_death",
+                     "1")),
+    state_values = data.frame(
+      strategy = c(nv, va, nv, va, NA, NA),
+      state = c("Well", "Well", "Well", "Well", "Long-term effects", "Long-term effects"),
+      value = c("utility", "utility", "illness", "illness", "utility", "illness"),
+      expression = c("u_well - p_ill * q_loss_illness",
+                     "u_well - p_ill_vaccinated * q_loss_illness", "p_ill * c_illness",
+                     "p_ill_vaccinated * c_illness", "u_long_term", "c_long_term")),
+    start_values = data.frame(strategy = va, state = "Well", value = "vaccine",
+                              expression = "c_vaccine"),
+    scenarios = data.frame(
+      scenario = c("Protection halves after 10 years", "Protection halves after 2 years"),
+      input = "half_life", value = c("10", "2"))
   )
 }
