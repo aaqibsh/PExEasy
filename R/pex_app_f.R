@@ -2399,7 +2399,24 @@ pexeasy_app <- function(model = NULL) {
                    "there. The table gives the means over the samples, their 95% intervals",
                    "and the share of samples in which the new mix costs more."),
           .pex_table_div("psa_budget"),
-          .pex_plot_output("psa_budget_plot", 360, readout = TRUE)))))
+          .pex_plot_output("psa_budget_plot", 360, readout = TRUE))),
+      # Only for a model with scenarios (D185).
+      shiny::conditionalPanel(
+        "output.psa_has_scenarios",
+        bslib::card(
+          bslib::card_header("Every scenario"),
+          shiny::p(class = "text-muted",
+                   "The PSA of the base case and of each scenario, with the number of",
+                   "samples, the seed and the highest threshold above. The parameters a",
+                   "scenario does not change take the same values in every analysis, so",
+                   "the results differ by the scenarios, not by the samples. It takes as",
+                   "long as one PSA for each."),
+          shiny::div(class = "mb-2",
+                     shiny::actionButton("run_psa_all", "Run every scenario",
+                                         class = "btn-outline-primary")),
+          shiny::uiOutput("psa_all_note"),
+          .pex_table_div("psa_all_summary"),
+          .pex_plot_output("psa_all_ceac", 560, readout = TRUE)))))
 
   # Only the web version can make links that open the model (D73).
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
@@ -2702,6 +2719,7 @@ pexeasy_app <- function(model = NULL) {
     results_version <- shiny::reactiveVal(0L)
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
+    psa_all_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
     sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
@@ -3046,6 +3064,7 @@ pexeasy_app <- function(model = NULL) {
       update_history_buttons()
       dsa_res(NULL)
       psa_res(NULL)
+      psa_all_res(NULL)
       scen_res(NULL)
       sg_res(NULL)
       th_res(NULL)
@@ -4729,34 +4748,95 @@ pexeasy_app <- function(model = NULL) {
     }, align = "llrrr")
 
     # PSA
-    shiny::observeEvent(input$run_psa, {
-      m <- model()
+    # The PSA's number of samples, cores and seed (NULL for a blank box), or
+    # NULL after a message.
+    psa_settings <- function(m) {
       n <- input$psa_n
       if (!is.numeric(n) || !is.finite(n) || n < 10 || n > 20000) {
         shiny::showNotification("Choose between 10 and 20,000 samples.", type = "error")
-        return()
+        return(NULL)
       }
       cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
-      if (is.null(cores)) return()
+      if (is.null(cores)) return(NULL)
       seed <- tryCatch(.pex_psa_seed(input$psa_seed), error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error")
         FALSE
       })
-      if (isFALSE(seed)) return()
+      if (isFALSE(seed)) return(NULL)
+      list(n = round(n), cores = cores, seed = seed)
+    }
+    shiny::observeEvent(input$run_psa, {
+      m <- model()
+      s <- psa_settings(m)
+      if (is.null(s)) return()
       # The base case is the empty choice (D92).
       scenario <- input$psa_scenario
       if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
-      start_analysis(round(n), function() {
+      start_analysis(s$n, function() {
         out <- tryCatch(
           shiny::withProgress(message = "Running the PSA", value = 0, {
-            pex_run_psa(m, n_sim = round(n), seed = seed,
-                        chunk_size = max(100L, ceiling(n / 20)),
+            pex_run_psa(m, n_sim = s$n, seed = s$seed,
+                        chunk_size = max(100L, ceiling(s$n / 20)),
                         progress = function(done, total) shiny::setProgress(done / total),
-                        cores = cores, scenario = scenario)
+                        cores = s$cores, scenario = scenario)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_res(list(res = out, version = results_version()))
-      }, cores = cores)
+      }, cores = s$cores)
+    })
+    # The PSA of every scenario (D185), with the PSA's settings: one PSA for
+    # the base case and one for each scenario.
+    shiny::observeEvent(input$run_psa_all, {
+      m <- model()
+      s <- psa_settings(m)
+      if (is.null(s)) return()
+      start_analysis(s$n * length(.pex_psa_scenario_choices(m)), function() {
+        out <- tryCatch(
+          shiny::withProgress(message = "Running the PSA of every scenario", value = 0, {
+            pex_run_psa_scenarios(m, n_sim = s$n, seed = s$seed,
+                                  chunk_size = max(100L, ceiling(s$n / 20)),
+                                  progress = function(done, total) {
+                                    shiny::setProgress(done / total)
+                                  },
+                                  cores = s$cores)
+          }),
+          error = analysis_error)
+        if (!is.null(out)) psa_all_res(list(res = out, version = results_version()))
+      }, cores = s$cores)
+    })
+    output$psa_has_scenarios <- function(...) length(.pex_psa_scenario_choices(model())) > 1L
+    shiny::outputOptions(output, "psa_has_scenarios", suspendWhenHidden = FALSE)
+    psa_all <- shiny::reactive({
+      r <- psa_all_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run every scenario."))
+      r$res
+    })
+    output$psa_all_note <- shiny::renderUI({
+      r <- psa_all_res()
+      chk <- if (!is.null(r)) summary(r$res)$checks
+      shiny::tagList(
+        stale_note(r),
+        if (!is.null(chk) && nrow(chk) > 0L) {
+          shiny::div(class = "alert alert-light py-2",
+                     "Warnings of the scenarios' models and samples:",
+                     shiny::tags$ul(lapply(paste0(chk$scenario, ": ", chk$message),
+                                           shiny::tags$li)))
+        })
+    })
+    output$psa_all_summary <- shiny::renderTable({
+      t <- summary(psa_all())$table
+      inmb <- .pex_fmt_cost(t$inmb_mean)
+      inmb[is.na(t$inmb_mean)] <- "Comparator"
+      data.frame(Scenario = ifelse(duplicated(t$scenario), "", t$scenario),
+                 Strategy = t$strategy, `Cost, mean` = .pex_fmt_cost(t$cost_mean),
+                 `QALYs, mean` = .pex_fmt_small(t$qaly_mean),
+                 `Net benefit against the comparator` = inmb,
+                 `Probability most cost-effective` = .pex_fmt(t$prob_cost_effective, 3),
+                 check.names = FALSE)
+    }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
+    .pex_readout_plot(input, output, "psa_all_ceac", function() {
+      p <- psa_all()
+      pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
     })
     psa <- shiny::reactive({
       r <- psa_res()

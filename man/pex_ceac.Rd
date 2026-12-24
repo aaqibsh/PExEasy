@@ -12,7 +12,9 @@ pex_ceac(psa, wtp)
 \item{wtp}{Numeric vector of thresholds.}
 }
 \value{
-A data frame with \code{wtp}, \code{strategy}, \code{prob} and \code{optimal}.
+A data frame with \code{wtp}, \code{strategy}, \code{prob} and \code{optimal}; for the
+PSAs of every scenario (\code{\link[=pex_run_psa_scenarios]{pex_run_psa_scenarios()}}), first a column
+\code{scenario}.
 }
 \description{
 For each willingness-to-pay threshold, the probability that each strategy

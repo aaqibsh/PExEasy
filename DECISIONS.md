@@ -7691,3 +7691,31 @@ later), **Open** (needs your input before going further).
   its formulas and print.
 - **Test:** test-pex_survival_fit_f.R (smoke run of the two new tests
   passed); the test helper `fit_curve()` gained the tables.
+
+### D185. The PSA of every scenario at once — Adopted **[discuss]**
+
+- **What:** `pex_run_psa_scenarios()` runs the PSA of the base case and
+  of each scenario (all by default) with the same number of samples and
+  seed: each is exactly `pex_run_psa()`'s, which now checks and runs the
+  model of the analysis (`.pex_psa_model()`) apart from drawing the
+  samples (`.pex_psa_samples()`), so that every scenario is checked, and
+  the base case run once, before the first sample. The result keeps each
+  `pex_psa`; `summary()` gives a table by scenario and strategy (means,
+  the INMB against the comparator, the probability of being optimal) with
+  the scenarios' warnings; `pex_ceac()` adds a column `scenario`;
+  `pex_plot_ceac()` draws one panel per scenario, on the same axes, each
+  strategy in its own color in all of them (D92's *[discuss]* point 2).
+  The app's PSA tab has a card *Every scenario*, shown for models with
+  scenarios, which uses the PSA's samples, seed, threshold and cores.
+- **Why:** decision makers ask how uncertain the decision is under the
+  main alternative assumptions; one PSA per scenario with the same draws
+  answers it, and side-by-side panels keep the curves readable where one
+  plot of every strategy in every scenario would not be.
+- **[discuss]:** (1) the report, the methods and the session's R script
+  do not include it yet; (2) the EVPI and the other value of information
+  by scenario are not offered; (3) subgroups: the PSA of a subgroup does
+  not exist yet, so neither does that of every subgroup; (4) the result
+  is not kept in saved files, like the other analyses' results.
+- **Test:** the PSA of every scenario equals each scenario's PSA with the
+  same seed, its curves and summary; refusals; one panel per scenario.
+

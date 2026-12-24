@@ -170,7 +170,8 @@ frontier, open markers off it. With more than 8 strategies the points
 are drawn in one color and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
-(the acceptability frontier).
+(the acceptability frontier); for the PSAs of every scenario
+(\code{\link[=pex_run_psa_scenarios]{pex_run_psa_scenarios()}}), one panel per scenario, side by side.
 \item \code{pex_plot_expected_loss()}: expected loss curves from
 \code{\link[=pex_expected_loss]{pex_expected_loss()}}, per person or for a population, with the strategy
 that is optimal on average highlighted (its loss is the EVPI). By default

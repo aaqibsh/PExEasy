@@ -27384,6 +27384,15 @@ survival model's trace; the two new tests ran once (passed). The test
 helper `fit_curve()` gained the tables (no expected result changed).
 Next: plan item 20 continues.
 
+## 11.55 The PSA of every scenario at once (D185)
+
+Plan item 20 (D92's point 2). `pex_run_psa_scenarios()` with `summary()`
+and `print()`, `pex_ceac()` by scenario, `pex_plot_ceac()` in panels;
+`pex_run_psa()` split into `.pex_psa_model()` and `.pex_psa_samples()`
+(no change of results); the app's PSA tab has the card *Every scenario*
+(the PSA's settings now read by `psa_settings()`). Two new tests ran once
+(passed). Next: plan item 20 continues.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

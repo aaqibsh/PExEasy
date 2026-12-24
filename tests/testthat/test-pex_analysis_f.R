@@ -2547,6 +2547,43 @@ test_that("a scenario's PSA stops on an unknown scenario and on one that cannot 
                fixed = TRUE)
 })
 
+test_that("the PSA of every scenario is each scenario's PSA with the same seed", {
+  m <- pex_example("hiv")
+  all <- pex_run_psa_scenarios(m, n_sim = 30, seed = 4)
+  expect_s3_class(all, "pex_psa_scenarios")
+  named <- unique(m$scenarios$scenario)
+  expect_named(all$runs, c("Base case", named))
+  base <- pex_run_psa(m, n_sim = 30, seed = 4)
+  expect_identical(all$runs[["Base case"]]$cost, base$cost)
+  for (s in named) {
+    ref <- pex_run_psa(m, n_sim = 30, seed = 4, scenario = s)
+    for (f in c("params", "cost", "qaly", "checks")) expect_identical(all$runs[[s]][[f]], ref[[f]])
+  }
+  expect_named(pex_run_psa_scenarios(m, named[2L], n_sim = 30, seed = 4)$runs,
+               c("Base case", named[2L]))
+  ceac <- pex_ceac(all, c(0, 20000))
+  expect_named(ceac, c("scenario", "wtp", "strategy", "prob", "optimal"))
+  expect_equal(ceac[ceac$scenario == named[1L], -1L],
+               pex_ceac(all$runs[[named[1L]]], c(0, 20000)), ignore_attr = TRUE)
+  sm <- summary(all)
+  b <- summary(base)
+  first <- sm$table$scenario == "Base case"
+  expect_identical(unique(sm$table$scenario), names(all$runs))
+  expect_equal(sm$table$cost_mean[first], b$results$cost_mean)
+  expect_equal(sm$table$prob_cost_effective[first], b$prob_cost_effective$prob)
+  expect_true(is.na(sm$table$inmb_mean[first & sm$table$strategy == b$comparator]))
+  expect_output(print(all), paste0("PSA of the base case and ", length(named), " scenarios, 30 ",
+                                   "samples each"))
+  expect_error(pex_run_psa_scenarios(m, "Other", n_sim = 5),
+               "pex_run_psa_scenarios(): 'Other' is not a scenario of the model.", fixed = TRUE)
+  expect_error(pex_run_psa_scenarios(pex_test_three_state(), n_sim = 5),
+               "pex_run_psa_scenarios(): the model has no scenarios.", fixed = TRUE)
+  broken <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = c("Fine", "Broken"), input = c("c_new", "nothing"), value = c("800", "1")))
+  expect_error(pex_run_psa_scenarios(broken, n_sim = 5),
+               "Scenario 'Broken' cannot be applied", fixed = TRUE)
+})
+
 test_that("a scenario's PSA keeps the warnings of its model that the base case does not have", {
   m <- pex_test_three_state()
   p <- m$parameters

@@ -18,6 +18,15 @@ test_that("plot functions draw without errors", {
                                           log_y = FALSE))
 })
 
+test_that("pex_plot_ceac draws one panel per scenario, read by its name", {
+  all <- pex_run_psa_scenarios(pex_example("hiv"), n_sim = 30, seed = 1)
+  ceac <- pex_ceac(all, seq(0, 50000, 5000))
+  grDevices::png(tempfile(fileext = ".png"), width = 900, height = 700, res = 96)
+  on.exit(grDevices::dev.off())
+  panels <- .pex_record_readout(function() pex_plot_ceac(ceac, currency = "GBP"))
+  expect_identical(vapply(panels, `[[`, "", "name"), names(all$runs))
+})
+
 test_that("acceptability, expected loss and EVPI plots refuse other objects", {
   psa <- pex_run_psa(pex_test_three_state(), n_sim = 20, seed = 1)
   expect_error(pex_plot_ceac(psa), "'ceac' must be a data frame from pex_ceac().",
