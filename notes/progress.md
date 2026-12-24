@@ -27153,8 +27153,10 @@ check over `not_tree`:
       expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
     }
 
-Left for later (D176 [discuss] 5): the item in `thr_sim`,
-`sick_sicker_microsim` and the builder's simulations.
+Then `thr_sim` and `sick_sicker_microsim` set the item (no test of
+theirs lists settings or results by state). Left for later (D176
+[discuss] 5): the builder's simulations, whose tests list the items
+built.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

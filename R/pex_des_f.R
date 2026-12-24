@@ -4850,7 +4850,7 @@ pex_event_effects <- function(model) {
       "vignette \"Time inhomogeneous Markov individual-level models\", with thanks to its",
       "authors; the validation article compares PExEasy's results with hesim's."),
     settings = pex_settings(discount_costs = exp(0.06) - 1, discount_effects = exp(0.015) - 1,
-                            comparator = "Standard", patients = 1000L),
+                            comparator = "Standard", patients = 1000L, state_item = "state"),
     strategies = data.frame(name = c("Standard", "NP1"),
                             description = c("Standard prosthesis", "NP1 prosthesis")),
     parameters = data.frame(
@@ -5059,7 +5059,7 @@ pex_event_effects <- function(model) {
       "and 15.84 and 16.40 QALYs. We took this example from the tutorial and the R code",
       "that its authors, of the DARTH workgroup, published with it, with thanks to them."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
-                            comparator = "no_treatment", patients = 1000L),
+                            comparator = "no_treatment", patients = 1000L, state_item = "state"),
     strategies = data.frame(name = c("no_treatment", "treatment"),
                             description = c("No treatment", "Treatment")),
     parameters = data.frame(

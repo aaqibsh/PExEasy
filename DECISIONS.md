@@ -7355,9 +7355,10 @@ later), **Open** (needs your input before going further).
   accumulated backward, a patient's time before their first event counts
   for the state after that event, as the value before it is not recorded
   (no time is lost when the first event is at time 0, as in most
-  examples); (5) the examples `thr_sim` and `sick_sicker_microsim` and the
-  builder's simulations do not set the item yet, which waits for the
-  testing pass; (6) only the base case is split (one-way analyses, PSA and
+  examples); (5) the examples `thr_sim` and `sick_sicker_microsim` set
+  the item (their state numbers, which the item's description explains);
+  the builder's simulations do not yet, as their tests list the items
+  built (a test change for the user); (6) only the base case is split (one-way analyses, PSA and
   scenarios are not).
 - **Test:** "the parts of the app that need time or states are shown for
   models with cycles" now also expects `res_by_state` among the cycles'
