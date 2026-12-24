@@ -1519,6 +1519,13 @@ pexeasy_app <- function(model = NULL) {
         bslib::card(
           bslib::card_header(type_text(not_tree, "Discounting and decision rule"),
                              type_text(tree, "Decision rule")),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("set_preset", "Reference case of",
+                                        c("Choose an HTA body" = "",
+                                          stats::setNames(.pex_hta_presets$preset,
+                                                          .pex_hta_presets$body)),
+                                        width = "15rem"),
+                     shiny::actionButton("apply_preset", "Use", class = "pex-btn-inline")),
           not_tree_only(
             shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
                                 min = 0, step = 0.5, updateOn = "blur"),
@@ -4614,6 +4621,29 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Scenarios
+    # A body's discount rates, currency and threshold (D190).
+    shiny::observeEvent(input$apply_preset, {
+      presets <- .pex_hta_presets
+      id <- input$set_preset
+      if (length(id) != 1L || !id %in% presets$preset) {
+        shiny::showNotification("Choose an HTA body first.", type = "warning")
+        return()
+      }
+      row <- presets[presets$preset == id, ]
+      set_model(pex_apply_preset(model(), id))
+      update_setting_inputs()
+      rates <- row$scenario_rates[[1L]]
+      if (length(rates)) {
+        shiny::updateTextInput(session, "disc_rates",
+                               value = paste(signif(100 * rates, 6), collapse = ", "))
+      }
+      shiny::showNotification(
+        paste0("The settings of ", row$body, ". ", row$source,
+               if (is.na(row$wtp)) " The willingness to pay is as it was: check it.",
+               if (length(rates)) " Scenarios > Add discounting scenarios has its rates."),
+        duration = 20)
+    })
+
     # One scenario per rate, costs and effects discounted alike (D188).
     shiny::observeEvent(input$add_disc_scen, {
       text <- if (length(input$disc_rates) == 1L) input$disc_rates else ""

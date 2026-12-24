@@ -7807,3 +7807,27 @@ later), **Open** (needs your input before going further).
   without scenarios, a tree and a simulation, print, the methods section;
   the app's table and CSV.
 
+### D190. Reference cases of HTA bodies — Adopted **[discuss]**
+
+- **What:** `pex_hta_presets()` lists seven bodies (NICE, CDA-AMC, ICER,
+  PBAC, HAS, TLV, C2H) with their discount rates, currency, threshold where
+  stated (the lower end of a range), scenario rates and source;
+  `pex_apply_preset()` sets the rates, currency and threshold. The app's
+  discounting card has *Reference case of* and *Use*; the scenario rates go
+  into the Scenarios tab's box (D188).
+- **Why:** plan 5.4's country presets for beginners. Only values found in
+  the bodies' documents or recent reports in December 2026 are included:
+  NICE 3.5% and 25,000 to 35,000 GBP since April 2026; CDA-AMC 1.5% (2017);
+  ICER 3% and 100,000 to 150,000 USD; PBAC 5% (still in November 2026, with
+  3.5% and 0%); HAS 2.5% falling to 1.5% after 30 years (2020 guide,
+  guideline 7, read in the PDF); TLV 3% (0% and 5%); C2H 2% (2019) and
+  5 million JPY.
+- **[discuss]:** (1) the Netherlands (2024 guideline), Germany (IQWiG),
+  Ireland (HIQA 2025) and Scotland (SMC) are left out until their documents
+  are checked; (2) ICER's 3% and C2H's 2024 guideline were not seen in the
+  documents themselves; (3) HAS's falling rate is set as 2.5% throughout;
+  (4) the lower end of a threshold range is set; (5) the values need a
+  check before each release, as guidelines change.
+- **Test:** the table's columns and values, NICE and PBAC applied (the
+  threshold kept where none is stated), refusal; the app's button, undo.
+

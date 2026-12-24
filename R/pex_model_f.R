@@ -248,6 +248,88 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   )
 }
 
+# The reference cases of HTA bodies (D190): annual discount rates for costs and
+# for effects, the currency, the threshold per QALY where the body names one
+# (else NA), the discount rates of the scenarios it asks for, and where each
+# value comes from. Checked against the bodies' documents in December 2026.
+.pex_hta_presets <- data.frame(
+  preset = c("nice", "cda_amc", "icer", "pbac", "has", "tlv", "c2h"),
+  body = c("NICE (England)", "CDA-AMC (Canada)", "ICER (United States)",
+           "PBAC (Australia)", "HAS (France)", "TLV (Sweden)", "C2H (Japan)"),
+  discount_costs = c(0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.02),
+  discount_effects = c(0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.02),
+  currency = c("GBP", "CAD", "USD", "AUD", "EUR", "SEK", "JPY"),
+  wtp = c(25000, NA, 100000, NA, NA, NA, 5000000),
+  scenario_rates = I(list(0.015, numeric(0), numeric(0), c(0.035, 0), c(0.045, 0),
+                          c(0, 0.05), numeric(0))),
+  source = c(
+    paste("NICE health technology evaluations manual (2022): 3.5% a year, and 1.5% as a",
+          "sensitivity analysis. Threshold 25,000 to 35,000 GBP per QALY since April 2026",
+          "(the lower end is set)."),
+    paste("Guidelines for the Economic Evaluation of Health Technologies: Canada, 4th",
+          "edition (2017): 1.5% a year. No stated threshold."),
+    paste("ICER reference case: 3% a year. Health-benefit price benchmarks at 100,000 to",
+          "150,000 USD per QALY (the lower end is set)."),
+    paste("PBAC Guidelines, section 3A.1: 5% a year, with 3.5% and 0% as sensitivity",
+          "analyses; a lower rate was under review in 2026. No stated threshold."),
+    paste("HAS, Choices in methods for economic evaluation (2020), guideline 7: 2.5% a year,",
+          "falling to 1.5% after 30 years (a single rate keeps 2.5%), with 4.5% and 0% as",
+          "sensitivity analyses. No stated threshold."),
+    paste("TLV's general guidelines for economic evaluations (TLVAR 2003:2, amended 2017):",
+          "3% a year, with 0% and 5% as sensitivity analyses. No stated threshold."),
+    paste("C2H guideline for cost-effectiveness evaluations (version 2.0, 2019): 2% a year.",
+          "Prices are adjusted above 5 million JPY per QALY (the value set).")))
+
+#' Reference cases of HTA bodies
+#'
+#' `pex_hta_presets()` lists the reference cases PExEasy knows: each body's
+#' annual discount rates for costs and for effects, its currency, its
+#' threshold per QALY where it names one, the discount rates of the scenarios
+#' it asks for, and the document each value comes from. `pex_apply_preset()`
+#' gives a model a body's discount rates, currency and threshold.
+#'
+#' The values were checked against each body's document in December 2026.
+#' Guidelines change: check the current one before a submission. A body that
+#' names no threshold leaves the model's willingness to pay as it is (in the
+#' new currency, so check it). A rate that falls after some years, as France's
+#' does after 30 years, is set as its first rate. The scenarios' rates can be
+#' added with [pex_add_discount_scenarios()].
+#'
+#' @param model A `pex_model`.
+#' @param preset The `preset` of a row of `pex_hta_presets()`, such as
+#'   `"nice"`.
+#'
+#' @return `pex_hta_presets()`: a data frame with columns `preset`, `body`,
+#'   `discount_costs`, `discount_effects`, `currency`, `wtp` (`NA` where the
+#'   body names no threshold), `scenario_rates` (a list of rates) and
+#'   `source`. `pex_apply_preset()`: the model with the preset's settings.
+#' @seealso [pex_settings()], [pex_add_discount_scenarios()]
+#' @export
+#'
+#' @examples
+#' pex_hta_presets()[, c("preset", "body", "discount_costs", "currency", "wtp")]
+#' m <- pex_apply_preset(pex_example("hiv"), "cda_amc")
+#' m$settings[c("discount_costs", "discount_effects", "currency", "wtp")]
+pex_hta_presets <- function() .pex_hta_presets
+
+#' @rdname pex_hta_presets
+#' @export
+pex_apply_preset <- function(model, preset) {
+  model <- .pex_read_model(model, "pex_apply_preset")
+  presets <- .pex_hta_presets
+  if (!is.character(preset) || length(preset) != 1L || !preset %in% presets$preset) {
+    stop("pex_apply_preset(): 'preset' must be one of ",
+         paste(.pex_q(presets$preset), collapse = ", "), ".", call. = FALSE)
+  }
+  row <- presets[presets$preset == preset, ]
+  x <- unclass(model)
+  x$settings$discount_costs <- row$discount_costs
+  x$settings$discount_effects <- row$discount_effects
+  x$settings$currency <- row$currency
+  if (!is.na(row$wtp)) x$settings$wtp <- row$wtp
+  .pex_as_model(x)
+}
+
 # Like match.arg(), with an error message that names the setting.
 .pex_match_arg <- function(x, arg, fn = "pex_settings") {
   choices <- .pex_choices[[arg]]

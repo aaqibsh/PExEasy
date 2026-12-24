@@ -27424,6 +27424,13 @@ once (passed).
 section `.pex_methods_cheers()` in R/pex_methods_f.R; the Save tab's card.
 Two new tests ran once (passed).
 
+## 11.60 Reference cases of HTA bodies (D190)
+
+`.pex_hta_presets`, `pex_hta_presets()` and `pex_apply_preset()` in
+R/pex_model_f.R; the settings card's *Reference case of* and *Use*. Values
+from web searches and the HAS guide's PDF (D190 lists them and what is
+still to check). Two new tests ran once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

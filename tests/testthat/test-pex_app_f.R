@@ -1256,6 +1256,22 @@ test_that("server copies a strategy under a new name", {
   })
 })
 
+test_that("server applies the reference case of an HTA body", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    first <- model()
+    session$setInputs(set_preset = "", apply_preset = 1)
+    expect_identical(model(), first)
+    session$setInputs(set_preset = "has", apply_preset = 2)
+    expect_identical(model(), pex_apply_preset(first, "has"))
+    session$setInputs(undo = 1)
+    expect_identical(model(), first)
+  })
+})
+
 test_that("server shows and downloads the CHEERS 2022 checklist", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
