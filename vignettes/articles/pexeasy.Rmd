@@ -608,8 +608,11 @@ summary(psm_res)
 `pex_plot_survival()` draws the curves of every strategy as the model uses
 them, and `pex_survival_summary()` gives their medians, their means over the
 time horizon and the share left at its end, to compare with the trial and to
-judge the extrapolation. The mean of overall survival is the undiscounted
-life years. A Markov model has overall survival (the share alive) only.
+judge the extrapolation. The medians are solved from the curves' formulas,
+so they do not depend on the cycle length. The mean of overall survival is
+the undiscounted life years. A Markov model has overall survival (the share
+alive) only, and its median takes straight lines between the cycle
+boundaries.
 
 ```{r}
 pex_plot_survival(psm_res)

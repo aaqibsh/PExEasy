@@ -623,6 +623,21 @@ test_that("pex_survival_summary gives exact medians and means of straight-line c
   expect_equal(s$mean, c(5.5, 5.5, 7.75, 7.75))
 })
 
+test_that("pex_survival_summary solves a partitioned survival model's medians from its curves", {
+  m <- pex_test_psm(pex_settings(n_cycles = 20, discount_costs = 0, discount_effects = 0))
+  m$curves$expression <- ifelse(m$curves$state == "PF", "surv_weibull(time, 1.5, 2)",
+                                "surv_weibull(time, 1.2, 5)")
+  s <- pex_survival_summary(pex_run(m))
+  expect_equal(s$median, rep(c(2 * log(2)^(1 / 1.5), 5 * log(2)^(1 / 1.2)), each = 2),
+               tolerance = 1e-8)
+  m$curves$expression[m$curves$state == "PF"] <-
+    "surv_from_tp(tp_weibull(time, cycle_length, 1.5, 2))"
+  res <- pex_run(m)
+  cv <- .pex_survival_curves(res, "test")$A
+  expect_equal(pex_survival_summary(res)$median[1L], .pex_median_time(cv$PF, cv$time))
+  expect_equal(pex_survival_summary(res)$median[3L], 5 * log(2)^(1 / 1.2), tolerance = 1e-8)
+})
+
 test_that("pex_survival_summary gives overall survival of a Markov model", {
   res <- pex_run(pex_test_two_state(p = "0.2", n_cycles = 10))
   s <- pex_survival_summary(res)

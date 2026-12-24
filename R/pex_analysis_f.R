@@ -897,8 +897,13 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
 #' Markov model has overall survival only: the share in the states that are
 #' not death.
 #'
-#' The median is the time when the curve first falls to 50% or below, with
-#' straight lines between the cycle boundaries. The mean is the time under the
+#' The median is the time when the curve first falls to 50% or below. In a
+#' partitioned survival model it is solved from the curves' formulas between
+#' the two cycle boundaries where the trace crosses 50% (lowered curves
+#' included), except where a curve, or a later one it is lowered to, is built
+#' cycle by cycle with `surv_from_tp()`; there, and in a Markov model, whose
+#' curve is known at the cycle boundaries only, it takes straight lines
+#' between the boundaries. The mean is the time under the
 #' curve over the time horizon, undiscounted and with the model's half-cycle
 #' correction, so the mean of overall survival equals the undiscounted life
 #' years of the results. It is restricted to the time horizon: if a curve is
@@ -951,8 +956,13 @@ pex_survival_summary <- function(results) {
     after <- S[-1L, , drop = FALSE]
     occupancy <- switch(s$correction, start = before, end = after,
                         trapezoid = (before + after) * 0.5)
+    # A partitioned survival model's medians solved from its curves where
+    # possible (D63), else straight lines.
+    median <- unname(apply(S, 2L, .pex_median_time, time = cv[[1L]]))
+    exact <- results$medians[[strategy]]
+    if (length(exact) == length(median)) median <- ifelse(is.na(exact), median, exact)
     data.frame(q = seq_len(ncol(S)), curve = names(cv)[-1L], strategy = strategy,
-               median = unname(apply(S, 2L, .pex_median_time, time = cv[[1L]])),
+               median = median,
                mean = unname(colSums(occupancy)) * s$cycle_length,
                at_end = unname(S[n + 1L, ]), stringsAsFactors = FALSE)
   }))

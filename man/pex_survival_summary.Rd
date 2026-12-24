@@ -33,8 +33,13 @@ that was lowered because it crossed a later one is lowered here too. A
 Markov model has overall survival only: the share in the states that are
 not death.
 
-The median is the time when the curve first falls to 50\% or below, with
-straight lines between the cycle boundaries. The mean is the time under the
+The median is the time when the curve first falls to 50\% or below. In a
+partitioned survival model it is solved from the curves' formulas between
+the two cycle boundaries where the trace crosses 50\% (lowered curves
+included), except where a curve, or a later one it is lowered to, is built
+cycle by cycle with \code{surv_from_tp()}; there, and in a Markov model, whose
+curve is known at the cycle boundaries only, it takes straight lines
+between the boundaries. The mean is the time under the
 curve over the time horizon, undiscounted and with the model's half-cycle
 correction, so the mean of overall survival equals the undiscounted life
 years of the results. It is restricted to the time horizon: if a curve is

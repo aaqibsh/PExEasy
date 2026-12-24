@@ -27257,6 +27257,16 @@ and drops the offer once its model is open. *Forget the copy in this
 browser* in the Save card. One smoke run (offer, open, a broken copy
 ignored). One test written, not run. Desktop limit in D83 [discuss].
 
+## 11.43 Exact medians of partitioned survival curves (D63)
+
+Plan item 16, first part. The engine's base case (`keep_cycles`) gives
+`medians` per strategy for a partitioned survival model: each lowered curve
+solved for 50% between the boundaries that bracket it, the time-dependent
+calculations evaluated at the fractional cycle (`at_times()`);
+`pex_survival_summary()` takes them, straight lines where NA. One smoke run
+(cancer_psm: the same medians as a run with cycles 40 times shorter, to 7
+digits; Weibull closed forms to 4e-13). One test written, not run.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

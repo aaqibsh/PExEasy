@@ -413,6 +413,7 @@
 
   if (keep_cycles) {
     out$trace <- list()
+    out$medians <- list()
     out$cycles <- list()
     out$cycles_by_category <- list()
     out$cycles_by_category_disc <- list()
@@ -513,6 +514,31 @@
         }
         matrix(.pex_eval(cl$expr, e, n, cl$where, lab, n_runs = R), R, length(ends))
       })
+    }
+    # The medians of the base case's curves (D63, D143): the time each curve,
+    # as the model used it (lowered to the later curves), falls to 50%, solved
+    # from the curves' formulas between the two cycle boundaries where the
+    # trace crosses 50%. NA where a curve stays above 50%, and where it or a
+    # later curve is built cycle by cycle or cannot be evaluated between the
+    # boundaries: the summary then joins the boundaries by straight lines.
+    psm_medians <- function(trace) {
+      lim <- trace[, alive_states, drop = FALSE] %*% (1 * upper.tri(diag(J), diag = TRUE))
+      time <- (seq_len(nrow(lim)) - 1L) * h
+      vapply(seq_len(J), function(q) {
+        k <- match(TRUE, lim[, q] <= 0.5)
+        if (is.na(k)) return(NA_real_)
+        if (k == 1L) return(0)
+        later <- st$curves[q:J]
+        if (any(vapply(later, \(cl) length(cl$products) > 0L, TRUE))) return(NA_real_)
+        lab <- "the median"
+        above_half <- function(t) {
+          e <- at_times(t / h, t, lab)
+          v <- vapply(later, \(cl) .pex_eval(cl$expr, e, 1L, cl$where, lab, n_runs = 1L), 0)
+          min(pmin(pmax(v, 0), 1)) - 0.5
+        }
+        tryCatch(stats::uniroot(above_half, time[c(k - 1L, k)], tol = 1e-10 * h)$root,
+                 error = \(e) NA_real_, warning = \(w) NA_real_)
+      }, numeric(1))
     }
     # The products of the curves built cycle by cycle (D129) at the ends of
     # the cycles `tb` of a block, runs x cycles each, from `last`, the
@@ -885,6 +911,7 @@
       cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, -1L]
       out$start_values[[nm]] <- v0[1L, ]
       out$trace[[nm]] <- trace
+      if (psm) out$medians[[nm]] <- psm_medians(trace)
       out$by_state[[nm]] <- by_state
       out$cycles[[nm]] <- data.frame(
         cycle = seq_len(N), time = (seq_len(N) - 1) * h,
@@ -970,6 +997,7 @@
                  costs_by_category = costs_by_category, by_state = by_state,
                  trace = out$trace, cycles = out$cycles,
                  cycles_by_category = cycles_by_category, start_values = start_values,
+                 medians = out$medians,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }

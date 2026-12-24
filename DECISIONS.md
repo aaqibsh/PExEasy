@@ -1239,6 +1239,12 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** partitioned survival models report their curve's
   exact median; Markov models keep straight lines; the methods say which
   (later).
+- **Built (11.43):** the engine's base case solves each curve, lowered to
+  the later curves as the model used it, for 50% with `uniroot()` between
+  the two cycle boundaries where the trace crosses 50% (`psm_medians()`,
+  results' `medians`); a curve built with `surv_from_tp()`, or lowered to
+  one, or that cannot be evaluated between the boundaries keeps straight
+  lines. The report's note says which; the methods do not report medians.
 
 ### D64. Starting a new model with a short dialog — Adopted **[discuss]**
 

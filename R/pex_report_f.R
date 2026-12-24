@@ -1080,8 +1080,10 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 .pex_survival_note <- paste(
-  "The median is the time when a curve first reaches 50%, with straight lines between the",
-  "cycle boundaries (\"Not reached\": it stays above 50% over the time horizon). The mean",
+  "The median is the time when a curve first reaches 50% (\"Not reached\": it stays above",
+  "50% over the time horizon): in a partitioned survival model, solved from the curves'",
+  "formulas, except for curves built cycle by cycle; otherwise with straight lines between",
+  "the cycle boundaries. The mean",
   "is the time under the curve over the time horizon, undiscounted, with the model's",
   "half-cycle correction: for overall survival, the undiscounted life years.")
 
