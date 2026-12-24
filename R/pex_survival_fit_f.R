@@ -149,8 +149,9 @@
 #'     for a spline, `knots`, its knots on log time; and `relative = TRUE`
 #'     for a fit with background hazards;
 #'   * `statistics`: the number of people `n`, the `events`, the
-#'     `log_likelihood`, `aic` and `bic` (with the number of people, as
-#'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them;
+#'     `log_likelihood`, `aic`, `bic` (with the number of people, as
+#'     flexsurv's `BIC()`) and `bic_events` (with the number of events, as
+#'     some prefer), or `NULL` if the fit does not keep them;
 #'   * for a cure model, `cure_fraction`: a data frame with a row per curve,
 #'     the columns of `newdata` (or the levels of the covariates), and the
 #'     cure fraction's `estimate` with the `lower` and `upper` ends of its 95%
@@ -309,7 +310,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (number(fit$N) && number(fit$events) && number(fit$loglik) && number(fit$AIC) &&
       number(fit$npars)) {
     statistics <- list(n = fit$N, events = fit$events, log_likelihood = fit$loglik,
-                       aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N))
+                       aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N),
+                       bic_events = -2 * fit$loglik + fit$npars * log(fit$events))
   }
   patterns <- .pex_fit_patterns(fit, newdata, coefs, !is.null(cure), fn)
   out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
@@ -394,10 +396,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' lognormal's `meanlog` or a spline coefficient, as it is. With it, the
 #' parameters on the log scale are lognormal and the others normal, with the
 #' standard errors and correlations of the matrix, as those of
-#' [pex_survival_fit()]. Without it, every parameter is fixed: the estimates
-#' of a curve's parameters are usually strongly correlated, so standard
-#' errors alone, drawn independently, would exaggerate the uncertainty of
-#' the curve. With the identity link, the cure fraction is normal on its own
+#' [pex_survival_fit()]. Without it, every parameter is fixed, unless `se`
+#' gives the standard errors of the estimates on the same scale: the
+#' parameters are then drawn independently, with a warning, as the estimates
+#' of a curve's parameters are usually strongly correlated, so that
+#' independent draws can exaggerate or understate the uncertainty of the
+#' curve (D121). With the identity link, the cure fraction is normal on its own
 #' scale, and a warning says when its distribution gives values outside 0 to
 #' 1 in more than 0.1% of the samples of a probabilistic analysis.
 #'
@@ -427,6 +431,9 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' @param cov `NULL`, or the covariance matrix of the estimates (see
 #'   Details), with a row and a column for each parameter, named after them in
 #'   any order, or unnamed and in the order of the parameters, `theta` first.
+#' @param se `NULL`, or, without `cov`, the standard errors of the estimates
+#'   on the scale of `cov`, one for each parameter, named after them in any
+#'   order, or unnamed and in the order of the parameters, `theta` first.
 #'
 #' @return A `pex_survival_fit` object, as [pex_survival_fit()] returns, with
 #'   `statistics` `NULL` and `source = "parameters"` in `curve`. Without
@@ -456,7 +463,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, theta = 0.2,
 #'                    cure = "mixture", unit = "months")
 pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "none",
-                               link = "logistic", unit = "years", clock = "time", cov = NULL) {
+                               link = "logistic", unit = "years", clock = "time", cov = NULL,
+                               se = NULL) {
   fn <- "pex_survival_curve"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   .pex_check_curve_args(name, unit, clock, fn)
@@ -544,11 +552,12 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     # 1, and a covariance would draw a cure fraction of 0 or 1 beyond it in
     # half the samples (D121).
     if (j == 1L && cure != "none") {
-      open <- link != "identity" || !is.null(cov)
+      open <- link != "identity" || !is.null(cov) || !is.null(se)
       if (if (open) x <= 0 || x >= 1 else x < 0 || x > 1) {
         refuse("'theta', the cure fraction, must be between 0 and 1",
                if (link != "identity") paste0(", and not 0 or 1 with the ", link, " link")
-               else if (open) ", and not 0 or 1 with a covariance matrix", ".")
+               else if (open) ", and not 0 or 1 with a covariance matrix or standard errors",
+               ".")
       }
     }
   }
@@ -558,6 +567,28 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   if (cure != "none") estimates[1L] <- .pex_cure_links[[link]]$link_value(values[1L])
 
   n_par <- length(pars)
+  # Standard errors alone make a covariance matrix without correlations
+  # (D121, D143).
+  if (!is.null(se)) {
+    if (!is.null(cov)) refuse("give 'cov' or 'se', not both.")
+    if (!is.numeric(se) || length(se) != n_par || !all(is.finite(se)) || any(se <= 0)) {
+      refuse("'se' must be ", if (n_par == 1L) "a standard error above 0 for the curve's " else
+               paste0(n_par, " standard errors above 0, one for each of the curve's "),
+             if (n_par == 1L) "parameter." else "parameters.")
+    }
+    if (!is.null(names(se))) {
+      if (anyDuplicated(names(se)) || !setequal(names(se), pars)) {
+        refuse("name the standard errors in 'se' after the curve's parameters (",
+               .pex_and(.pex_q(pars)), "), or leave them unnamed.")
+      }
+      se <- se[pars]
+    }
+    cov <- diag(as.double(se)^2, n_par)
+    warning(fn, "(): the curve's parameters are drawn independently, from their standard ",
+            "errors alone; the estimates of a curve's parameters are usually correlated, so ",
+            "the probabilistic analysis can exaggerate or understate its uncertainty. Give ",
+            "their covariance matrix ('cov') if it is known.", call. = FALSE)
+  }
   opt <- integer(0)
   if (is.null(cov)) {
     cov <- matrix(0, 0L, 0L)
@@ -1033,6 +1064,7 @@ print.pex_survival_fit <- function(x, ...) {
     cat(.pex_fit_data_text(st$n, st$events), "; log-likelihood ",
         format(round(st$log_likelihood, 2), nsmall = 2), ", AIC ",
         format(round(st$aic, 2), nsmall = 2), ", BIC ", format(round(st$bic, 2), nsmall = 2),
+        " counting people, ", format(round(st$bic_events, 2), nsmall = 2), " counting events",
         "\n", sep = "")
   }
   cat("\n")

@@ -564,7 +564,9 @@
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
 #'   the curves that converged, named by distribution, each a
 #'   `pex_survival_fit` (see [pex_survival_fit()]) whose `statistics` hold the
-#'   number of people and events, the log-likelihood, the AIC and the BIC, and
+#'   number of people and events, the log-likelihood, the AIC and the BIC
+#'   counting people (`bic`, as flexsurv's `BIC()`) and events (`bic_events`;
+#'   D75), and
 #'   whose `cure_fraction`, for a cure model, holds the cure fraction of each
 #'   group with its 95% interval.
 #'   `summary()` returns a data frame with a row per distribution, sorted by
@@ -830,12 +832,14 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     k <- n_par + n_coef + if (cure != "none") n_coef + 1L else 0L
     row <- data.frame(distribution = dist, label = label,
                       parameters = k, log_likelihood = NA_real_, aic = NA_real_,
-                      bic = NA_real_, converged = fit$converged, note = fit$note)
+                      bic = NA_real_, bic_events = NA_real_, converged = fit$converged,
+                      note = fit$note)
     if (!fit$converged) return(list(row = row, curve = NULL))
     ll <- fit$log_likelihood
     statistics <- list(n = n, events = length(dat$ev), log_likelihood = ll, aic = -2 * ll + 2 * k,
-                       bic = -2 * ll + k * log(n))
-    row[c("log_likelihood", "aic", "bic")] <- statistics[c("log_likelihood", "aic", "bic")]
+                       bic = -2 * ll + k * log(n), bic_events = -2 * ll + k * log(length(dat$ev)))
+    kept <- c("log_likelihood", "aic", "bic", "bic_events")
+    row[kept] <- statistics[kept]
     patterns <- list(labels = data.frame(row.names = 1L), design = matrix(0, 1L, 0L),
                      owner = character(0), column = character(0))
     if (!is.null(levels)) {
@@ -1016,13 +1020,15 @@ print.pex_survival_fits <- function(x, ...) {
   number <- function(v) ifelse(is.na(v), "", format(round(v, 2), nsmall = 2))
   shown <- data.frame(distribution = format(tab$label), parameters = tab$parameters,
                       "log-likelihood" = number(tab$log_likelihood), AIC = number(tab$aic),
-                      BIC = number(tab$bic), check.names = FALSE)
+                      "BIC (people)" = number(tab$bic),
+                      "BIC (events)" = number(tab$bic_events), check.names = FALSE)
   if (!all(tab$converged)) shown$note <- tab$note
   cat("\n")
   print(shown, row.names = FALSE)
   if (any(tab$converged)) {
     cat("\nLowest AIC: ", tab$label[which.min(tab$aic)], "; lowest BIC: ",
-        tab$label[which.min(tab$bic)], "\n", sep = "")
+        tab$label[which.min(tab$bic)], " counting people, ",
+        tab$label[which.min(tab$bic_events)], " counting events\n", sep = "")
     cat("Each curve, such as x$", tab$distribution[1L], ", goes into a model with ",
         "pex_add_survival_fit().\n", sep = "")
   }

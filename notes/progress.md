@@ -27267,6 +27267,14 @@ calculations evaluated at the fractional cycle (`at_times()`);
 (cancer_psm: the same medians as a run with cycles 40 times shorter, to 7
 digits; Weibull closed forms to 4e-13). One test written, not run.
 
+## 11.44 Both BICs (D75) and independent draws without a covariance (D121)
+
+Plan item 16, second part. `bic_events` (counting events) beside `bic` in
+the fits' tables, statistics, printouts and page 6a's table;
+`pex_survival_curve(se = )` with a warning, and the card's box for standard
+errors. One smoke run (parser, warning, distributions, printout). Three
+tests written, not run; one changed (see below).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27301,3 +27309,6 @@ and `wizard_competing()` at the top of the file):
    Markov model": the two formulas of Statin's Healthy to Sick.
 10. "a Markov model's effects and yearly costs stop after their years": the
    hand trace takes each cycle's hazard ratio.
+11. (11.44, D75 answered in D143) "summary sorts the fits by AIC and print
+   shows the data and the best fits" (test-pex_fit_survival_f.R): the
+   summary's names gain `bic_events`.

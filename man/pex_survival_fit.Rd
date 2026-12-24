@@ -49,8 +49,9 @@ a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \co
 for a spline, \code{knots}, its knots on log time; and \code{relative = TRUE}
 for a fit with background hazards;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
-\code{log_likelihood}, \code{aic} and \code{bic} (with the number of people, as
-flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them;
+\code{log_likelihood}, \code{aic}, \code{bic} (with the number of people, as
+flexsurv's \code{BIC()}) and \code{bic_events} (with the number of events, as
+some prefer), or \code{NULL} if the fit does not keep them;
 \item for a cure model, \code{cure_fraction}: a data frame with a row per curve,
 the columns of \code{newdata} (or the levels of the covariates), and the
 cure fraction's \code{estimate} with the \code{lower} and \code{upper} ends of its 95\%

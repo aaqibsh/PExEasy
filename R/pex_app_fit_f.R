@@ -315,6 +315,25 @@
 
 # The numbers in one box of the card, separated by spaces, semicolons or a
 # comma and a space, or an error naming the box (`what`, such as "the knots").
+# Names with numbers, such as "shape 0.08, scale 0.05" (also with = or :, or
+# one per line), as a named vector.
+.pex_read_named_numbers <- function(text, what) {
+  items <- trimws(strsplit(.pex_typed_text(text), "[,;\n]+")[[1L]])
+  items <- items[nzchar(items)]
+  parts <- regmatches(items, regexec("^([A-Za-z][A-Za-z0-9_.]*)(?:\\s*[=:]\\s*|\\s+)(\\S+)$", items,
+                                     perl = TRUE))
+  bad <- match(TRUE, lengths(parts) != 3L)
+  if (!is.na(bad)) {
+    stop("Write ", what, " as a name and a number each, such as shape 0.08, scale 0.05: ",
+         .pex_q(items[bad]), " is not",
+         if (grepl("^[0-9]", items[bad])) ", and numbers take a decimal point", ".", call. = FALSE)
+  }
+  values <- .pex_as_number(vapply(parts, `[`, "", 3L))
+  bad <- match(TRUE, is.na(values))
+  if (!is.na(bad)) stop(.pex_q(parts[[bad]][3L]), " in ", what, " is not a number.", call. = FALSE)
+  stats::setNames(values, vapply(parts, `[`, "", 2L))
+}
+
 .pex_read_numbers <- function(text, what) {
   cells <- strsplit(.pex_typed_text(text), "[[:space:]]*;[[:space:]]*|,[[:space:]]+|[[:space:]]+")
   cells <- cells[[1L]][nzchar(cells[[1L]])]
@@ -336,6 +355,7 @@
   msg <- sub("^plot: ", "", msg)
   words <- c("'theta', the cure fraction," = "the cure fraction", "'knots'" = "the knots",
              "'gamma1'" = "gamma1, the second coefficient,", "'cov'" = "the covariance matrix",
+             "'se'" = "the standard errors",
              ", or leave them unnamed" = "")
   for (w in names(words)) msg <- gsub(w, words[[w]], msg, fixed = TRUE)
   .pex_fit_message(msg)
@@ -605,7 +625,14 @@
                "coefficients. Its scale is flexsurv's, as vcov() of a flexsurv or flexsurvcure",
                "fit gives it: the log of a positive parameter, such as a Weibull's shape and",
                "scale, and a cure fraction on the scale of its link. Without it, the parameters",
-               "are fixed in the probabilistic analysis."),
+               "are fixed in the probabilistic analysis, unless their standard errors are given",
+               "below."),
+      shiny::textInput("pc_se", "Or standard errors of the estimates, on the same scale (optional)",
+                       "", width = "100%", placeholder = "shape 0.08, scale 0.05"),
+      shiny::p(class = "text-muted",
+               "A name and a number for each parameter. The parameters are then drawn",
+               "independently, which can exaggerate or understate the uncertainty of a curve",
+               "whose estimates are correlated, as they usually are."),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("pc_make", "Make the curve", class = "btn-primary")),
       shiny::uiOutput("pc_note"),
@@ -909,7 +936,8 @@
     tab <- tab[order(!tab$converged, tab$aic), , drop = FALSE]
     best <- if (any(tab$converged)) min(tab$aic[tab$converged]) else NA_real_
     out <- data.frame(Distribution = tab$label, Parameters = as.integer(tab$parameters),
-                      "Log-likelihood" = tab$log_likelihood, AIC = tab$aic, BIC = tab$bic,
+                      "Log-likelihood" = tab$log_likelihood, AIC = tab$aic,
+                      "BIC (people)" = tab$bic, "BIC (events)" = tab$bic_events,
                       "AIC difference" = tab$aic - best, check.names = FALSE)
     if (any(nzchar(tab$note))) out$Note <- tab$note
     out
@@ -966,7 +994,9 @@
         }
       }
       cov_text <- .pex_typed_text(input$pc_cov)
-      list(values = values, knots = knots, cov = if (nzchar(cov_text)) .pex_parse_matrix(cov_text))
+      se_text <- .pex_typed_text(input$pc_se)
+      list(values = values, knots = knots, cov = if (nzchar(cov_text)) .pex_parse_matrix(cov_text),
+           se = if (nzchar(se_text)) .pex_read_named_numbers(se_text, "the standard errors"))
     }, error = function(e) {
       fail(conditionMessage(e))
       NULL
@@ -978,7 +1008,7 @@
         do.call(pex_survival_curve,
                 c(list(name, dist), args$values,
                   list(knots = args$knots, cure = cure, link = link, unit = input$pc_unit,
-                       clock = clock, cov = args$cov))),
+                       clock = clock, cov = args$cov, se = args$se))),
         warning = function(w) {
           caught <<- c(caught, .pex_curve_message(conditionMessage(w)))
           invokeRestart("muffleWarning")

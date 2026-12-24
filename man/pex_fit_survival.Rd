@@ -81,7 +81,9 @@ of the plot.}
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of
 the curves that converged, named by distribution, each a
 \code{pex_survival_fit} (see \code{\link[=pex_survival_fit]{pex_survival_fit()}}) whose \code{statistics} hold the
-number of people and events, the log-likelihood, the AIC and the BIC, and
+number of people and events, the log-likelihood, the AIC and the BIC
+counting people (\code{bic}, as flexsurv's \code{BIC()}) and events (\code{bic_events};
+D75), and
 whose \code{cure_fraction}, for a cure model, holds the cure fraction of each
 group with its 95\% interval.
 \code{summary()} returns a data frame with a row per distribution, sorted by

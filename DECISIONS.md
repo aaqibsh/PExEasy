@@ -1952,6 +1952,10 @@ later), **Open** (needs your input before going further).
   location parameter only.
 - **Answered (D143):** the fit table shows both BICs, counting people and
   counting events (later).
+- **Built (11.44):** `bic_events` beside `bic` in `pex_fit_survival()`'s
+  table and statistics, in `pex_survival_fit()`'s statistics (flexsurv's
+  `events`), in both printouts and in page 6a's table ("BIC (people)",
+  "BIC (events)").
 - **Added (11.16):** the steps are 3% of 1 / sqrt(curvature), and the
   stencils' errors fall with the fourth power of the step: the five-point
   stencil on the axes, Richardson's extrapolation of the four-point
@@ -4739,6 +4743,10 @@ later), **Open** (needs your input before going further).
   them, such as `survreg()`'s or Stata's?
 - **Answered (D143):** (1) independent draws are allowed, with a warning
   (later); (2) and (3) are postponed.
+- **Built (11.44):** `pex_survival_curve(se = )`, not with `cov`: standard
+  errors on `cov`'s scale, named or in order, make a covariance matrix
+  without correlations, with a warning; the card's *Or standard errors*
+  box takes names and numbers (`.pex_read_named_numbers()`).
 
 ### D122. Cure fractions outside 0 to 1 with the identity link — Adopted
 - **What:** (10.33) a cure curve with the identity link warns when a

@@ -761,6 +761,14 @@ test_that("the fit page makes a curve from its parameters and puts it into a Mar
   })
 })
 
+test_that("the curve card reads standard errors as names and numbers", {
+  expect_equal(.pex_read_named_numbers("shape 0.08, scale = 0.05", "x"),
+               c(shape = 0.08, scale = 0.05))
+  expect_equal(.pex_read_named_numbers("theta: 0.2\nshape 0.1", "x"), c(theta = 0.2, shape = 0.1))
+  expect_error(.pex_read_named_numbers("shape", "the standard errors"), "'shape' is not")
+  expect_error(.pex_read_named_numbers("shape 0,08", "x"), "decimal point")
+})
+
 test_that("the curve card refuses a curve it cannot draw and keeps the one made before", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -192,7 +192,7 @@ test_that("summary sorts the fits by AIC and print shows the data and the best f
   fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group")
   s <- summary(fits)
   expect_equal(names(s), c("distribution", "label", "parameters", "log_likelihood", "aic", "bic",
-                           "converged", "note"))
+                           "bic_events", "converged", "note"))
   expect_false(is.unsorted(s$aic))
   expect_equal(s$parameters[s$distribution == "gengamma"], 5L)
   expect_equal(s$label[s$distribution == "loglogistic"], "log-logistic")
@@ -200,6 +200,10 @@ test_that("summary sorts the fits by AIC and print shows the data and the best f
   expect_output(print(fits), "Good, Medium, Poor")
   expect_output(print(fits), paste0("Lowest AIC: ", s$label[1]))
   expect_output(print(fits$weibull), "686 people, 299 events")
+  w <- fits$weibull$statistics
+  expect_equal(w$bic_events, -2 * w$log_likelihood + s$parameters[s$distribution == "weibull"] *
+                 log(299))
+  expect_output(print(fits), "BIC (events)", fixed = TRUE)
 })
 
 test_that("plot draws the Kaplan-Meier curves with the fitted curves", {

@@ -13,7 +13,8 @@ pex_survival_curve(
   link = "logistic",
   unit = "years",
   clock = "time",
-  cov = NULL
+  cov = NULL,
+  se = NULL
 )
 }
 \arguments{
@@ -53,6 +54,10 @@ for the transitions out of a state of a Markov model (see \code{\link[=pex_model
 \item{cov}{\code{NULL}, or the covariance matrix of the estimates (see
 Details), with a row and a column for each parameter, named after them in
 any order, or unnamed and in the order of the parameters, \code{theta} first.}
+
+\item{se}{\code{NULL}, or, without \code{cov}, the standard errors of the estimates
+on the scale of \code{cov}, one for each parameter, named after them in any
+order, or unnamed and in the order of the parameters, \code{theta} first.}
 }
 \value{
 A \code{pex_survival_fit} object, as \code{\link[=pex_survival_fit]{pex_survival_fit()}} returns, with
@@ -96,10 +101,12 @@ as the logit of \code{theta}; any other parameter, such as a Gompertz shape, a
 lognormal's \code{meanlog} or a spline coefficient, as it is. With it, the
 parameters on the log scale are lognormal and the others normal, with the
 standard errors and correlations of the matrix, as those of
-\code{\link[=pex_survival_fit]{pex_survival_fit()}}. Without it, every parameter is fixed: the estimates
-of a curve's parameters are usually strongly correlated, so standard
-errors alone, drawn independently, would exaggerate the uncertainty of
-the curve. With the identity link, the cure fraction is normal on its own
+\code{\link[=pex_survival_fit]{pex_survival_fit()}}. Without it, every parameter is fixed, unless \code{se}
+gives the standard errors of the estimates on the same scale: the
+parameters are then drawn independently, with a warning, as the estimates
+of a curve's parameters are usually strongly correlated, so that
+independent draws can exaggerate or understate the uncertainty of the
+curve (D121). With the identity link, the cure fraction is normal on its own
 scale, and a warning says when its distribution gives values outside 0 to
 1 in more than 0.1\% of the samples of a probabilistic analysis.
 }

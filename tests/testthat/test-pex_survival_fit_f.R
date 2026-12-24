@@ -148,6 +148,7 @@ test_that("pex_survival_fit gives the fit's log-likelihood, AIC and BIC", {
   expect_equal(x$statistics, list(n = 686, events = 299, log_likelihood = fit$loglik,
                                   aic = fit$AIC, bic = -2 * fit$loglik + 4 * log(686)))
   expect_equal(x$statistics$bic, stats::BIC(fit))
+  expect_equal(x$statistics$bic_events, -2 * fit$loglik + fit$npars * log(fit$events))
   expect_output(print(x), "686 people, 299 events")
   fixed <- pex_survival_fit(fs_bc_fit("weibull", fixedpars = 1), "rfs")
   expect_equal(fixed$statistics$aic, -2 * fixed$statistics$log_likelihood + 2 * 3)
@@ -672,6 +673,20 @@ test_that("pex_survival_curve with a fit's estimates and covariance gives the fi
     expect_equal(do.call(pex_survival_curve, c(args, list(cov = unname(v))))$parameters,
                  fit$parameters)
   }
+})
+
+test_that("pex_survival_curve draws parameters independently from standard errors", {
+  expect_warning(
+    x <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 18,
+                            se = c(scale = 0.05, shape = 0.08)),
+    "drawn independently")
+  expect_equal(x$parameters$dist, c("lognormal", "lognormal"))
+  expect_equal(x$parameters$se, c(0.08, 0.05))
+  expect_equal(nrow(x$correlations), 0L)
+  expect_error(pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, se = c(0.1, 0.1),
+                                  cov = diag(0.01, 2)), "not both")
+  expect_error(pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, se = 0.1),
+               "2 standard errors above 0")
 })
 
 test_that("pex_survival_curve makes a spline curve from its coefficients and knots", {
