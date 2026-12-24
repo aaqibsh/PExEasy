@@ -402,7 +402,8 @@ A few conventions to keep in mind:
   the other probabilities in the row.
 - A row with `strategy = NA` applies to every strategy without its own row.
 - Utilities are annual weights and are multiplied by the cycle length; costs
-  are per cycle.
+  are per cycle, or per year in a cost category whose `unit` is `"year"`,
+  and then multiplied by the cycle length too.
 - Formulas can use parameters, calculations, `cycle` (1, 2, ...), `time`
   (years at the start of the cycle), `cycle_length`, `lookup(table, x)`,
   helpers such as `rate_to_prob()` and `apply_hr()` (see

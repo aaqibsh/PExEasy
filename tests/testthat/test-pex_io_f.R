@@ -28,6 +28,18 @@ test_that("JSON files round trip", {
   expect_equal(pex_read_json(path), m)
 })
 
+test_that("a cost category's unit is saved, and files without units read as per cycle", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget()
+  m$cost_categories$unit <- c("year", "cycle")
+  expect_identical(pex_from_json(pex_to_json(m))$cost_categories$unit, c("year", "cycle"))
+  x <- jsonlite::parse_json(pex_to_json(pex_test_budget()))
+  x$cost_categories$unit <- NULL
+  old <- pex_from_json(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null",
+                                                        digits = NA)))
+  expect_equal(old$cost_categories$unit, c("cycle", "cycle"))
+})
+
 test_that("pex_from_json rejects files that are not PExEasy models", {
   skip_if_not_installed("jsonlite")
   expect_error(pex_from_json('{"a": 1}'), "PExEasy")

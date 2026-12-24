@@ -34,7 +34,7 @@
   states = list(name = "", description = "", initial = NA_real_, dead = FALSE,
                 max_cycle_in_state = NA_real_),
   strategies = list(name = "", description = ""),
-  cost_categories = list(name = "", description = ""),
+  cost_categories = list(name = "", description = "", unit = "cycle"),
   parameters = list(name = "", description = "", value = NA_real_,
                     dist = "fixed", se = NA_real_, min = NA_real_,
                     max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_),
@@ -386,6 +386,18 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
   if (length(chosen) == 0L && length(saved) > 0L) categories else chosen
 }
 
+# The units of the costs in the states (D178): a cost per cycle, or a cost per
+# year that models with cycles multiply by the cycle length.
+.pex_cost_unit_names <- c("cycle", "year")
+
+# Each cost category's unit: "year", or "cycle", which a blank or a missing
+# column means.
+.pex_cost_units <- function(model) {
+  unit <- model$cost_categories$unit
+  if (is.null(unit)) unit <- character(nrow(model$cost_categories))
+  .pex_cost_unit_names[(unit %in% "year") + 1L]
+}
+
 # The names of a model's costs, the categories of its budget impact: its cost
 # categories, or a simulation's cost outcomes (D168).
 .pex_cost_names <- function(model) {
@@ -590,7 +602,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param strategies Character vector of strategy names, or a data frame with
 #'   `name` and `description`.
 #' @param cost_categories Character vector or data frame (`name`,
-#'   `description`) of cost categories. Defaults to a single category `"cost"`.
+#'   `description`, `unit`) of cost categories. Defaults to a single category
+#'   `"cost"`. `unit` says whether the category's costs in `state_values` are
+#'   per cycle (`"cycle"`, the default) or per year (`"year"`); models with
+#'   cycles multiply a cost per year by the cycle length. One-off costs and
+#'   costs at the start are counted once in either unit.
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
 #'   `"lognormal"`, `"uniform"`, `"triangular"` or `"samples"`, drawn from the
@@ -610,7 +626,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param state_values Data frame with `strategy`, `state`, `value`,
 #'   `expression`: the per-cycle value of each state. `value` is `"utility"`
 #'   (annual QALY weight, multiplied by the cycle length) or the name of a
-#'   cost category (cost per cycle). Missing values are 0.
+#'   cost category (a cost per cycle, or per year if the category's `unit` is
+#'   `"year"`). Missing values are 0.
 #' @param entry_values Data frame with `strategy`, `state`, `value`,
 #'   `expression`: one-off values applied to people entering a state. `value`
 #'   is `"qaly"` (QALYs gained or lost per person entering) or a cost
@@ -1693,6 +1710,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
   strategies <- .pex_named_df(x[["strategies"]], "strategies")
   cats <- if (is.null(x[["cost_categories"]])) "cost" else x[["cost_categories"]]
   cost_categories <- .pex_named_df(cats, "cost_categories")
+  # A blank unit is per cycle, as in the files written before units (D178).
+  cost_categories$unit <- tolower(cost_categories$unit)
+  cost_categories$unit[!nzchar(cost_categories$unit)] <- "cycle"
   value_order <- c("utility", "qaly", cost_categories$name)
   nodes <- .pex_norm_nodes(x[["nodes"]])
 
@@ -1910,6 +1930,10 @@ pex_set_samples <- function(model, samples, set = "Samples",
   for (nm in intersect(cc$name, .pex_reserved_categories(model$type))) {
     log$add("error", "Costs", nm, "Cost category ", .pex_q(nm),
             " is a reserved name; choose another.")
+  }
+  for (k in which(!cc$unit %in% c("", .pex_cost_unit_names))) {
+    log$add("error", "Costs", cc$name[k], "Cost category ", .pex_q(cc$name[k]),
+            ": the unit must be \"cycle\" or \"year\" (not ", .pex_q(cc$unit[k]), ").")
   }
 }
 

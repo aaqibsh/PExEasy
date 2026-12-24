@@ -150,7 +150,7 @@ later), **Open** (needs your input before going further).
 - **Alternative:** enter annual costs and scale them by cycle length.
 - **Answered (D143):** each cost row gets a unit, per cycle or per year,
   and yearly costs are scaled by the cycle length; older files read as per
-  cycle (later).
+  cycle (later). Built as a unit for each cost category (D178).
 
 ### D11. One-off values on entry to a state — Adopted
 - Besides per-cycle values, each state can carry one-off costs (per category)
@@ -7396,3 +7396,34 @@ later), **Open** (needs your input before going further).
   over time" (test-pex_des_f.R) and "the results of a simulation plot its
   patients in each health state" (test-pex_app_f.R), not run yet.
 
+
+### D178. A unit for each cost category, per cycle or per year — Adopted **[discuss]**
+
+- **What:** the answer to D10 (D143). `cost_categories` gains `unit`:
+  `"cycle"` (the default, and what a blank or a file written before means)
+  or `"year"`. In Markov and partitioned survival models, the costs of a
+  category per year in `state_values` are multiplied by the cycle length in
+  each cycle's costs, by state and in the budget impact; one-off costs and
+  costs at the start are counted once whatever the unit, and trees and
+  simulations ignore it. `pex_validate()` refuses other units. The app's
+  table of cost categories has a column *Costs in the states* (per cycle,
+  per year; not for trees and simulations), and each cost column of the
+  state values says "(per year)" or "(per cycle)". The report's and the
+  methods' table of categories adds the unit, and their sentence on costs
+  and the methods' definition of a cycle's cost mention the costs per year,
+  only when a category is per year, so other models' documents are
+  unchanged.
+- **Why:** a cost a year typed into a model with monthly cycles counted 12
+  times without a word, the likeliest serious mistake of a beginner.
+- **[discuss]:** (1) the unit is per category rather than per cell: a grid
+  cell has no room for one, and a model that needs both units uses two
+  categories; (2) the default stays per cycle, as files written before
+  were; (3) the warning about negative costs gives the value typed, not the
+  cost of a cycle; (4) the builder's Markov models still write costs a year
+  times the cycle length (their tests list the formulas).
+- **Test:** "cost categories are per cycle unless their unit says per
+  year" (test-pex_model_f.R), "a cost category's costs per year count for
+  the length of each cycle" (test-pex_engine_f.R), "cost categories say
+  whether their costs in the states are per cycle or per year"
+  (test-pex_app_grid_f.R), "a cost category's unit is saved, and files
+  without units read as per cycle" (test-pex_io_f.R), not run yet.

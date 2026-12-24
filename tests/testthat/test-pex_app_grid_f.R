@@ -154,6 +154,20 @@ test_that("cost category renames propagate to values", {
   expect_identical(out$model, m)
 })
 
+test_that("cost categories say whether their costs in the states are per cycle or per year", {
+  m <- pex_test_budget()
+  g <- .pex_grid_get(m, "cost_categories")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "description", "unit"))
+  rows <- g$rows
+  rows$unit <- c("year", "cycle")
+  m2 <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))$model
+  expect_equal(m2$cost_categories$unit, c("year", "cycle"))
+  labels <- vapply(.pex_grid_get(m2, "state_values")$columns, `[[`, "", "label")
+  expect_true(all(c("Cost: drug (per year)", "Cost: care (per cycle)") %in% labels))
+  tree <- .pex_grid_get(pex_example("diet_tree"), "cost_categories")
+  expect_equal(vapply(tree$columns, `[[`, "", "key"), c("name", "description"))
+})
+
 test_that("renaming a parameter, calculation or table rewrites the formulas", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "parameters")

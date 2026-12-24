@@ -152,9 +152,9 @@
           "strategy.")),
   values = c(
     paste("For each strategy and state, enter the utility, a quality-of-life weight per",
-          "year (1 is full health and 0 a state as bad as death), and the cost per cycle in",
-          "each cost category: an annual cost times the cycle length in years. The dead",
-          "state usually has neither."),
+          "year (1 is full health and 0 a state as bad as death), and the cost in each cost",
+          "category, per cycle or per year as the category says (Costs in the states, in",
+          "the table of cost categories). The dead state usually has neither."),
     paste("One-off values are for events such as surgery or death: they count once for",
           "each person who moves into the state.")),
   tree_values = paste(

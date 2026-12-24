@@ -422,6 +422,19 @@ test_that("results keep each cost category's cost per cycle", {
   }
 })
 
+test_that("a cost category's costs per year count for the length of each cycle", {
+  m <- pex_test_budget(cycle_length = 0.25, n_cycles = 40)
+  x <- unclass(m)
+  x$cost_categories$unit <- c("year", "cycle")
+  x$state_values$expression[x$state_values$value == "drug"] <- c("60", "250")
+  y <- .pex_as_model(x)
+  a <- pex_run(m)
+  b <- pex_run(y)
+  expect_equal(b$summary, a$summary)
+  expect_equal(b$cycles_by_category, a$cycles_by_category)
+  expect_equal(pex_by_state(b, "cost"), pex_by_state(a, "cost"))
+})
+
 test_that("a model without cost categories runs, with no costs", {
   m <- pex_test_budget()
   m$cost_categories <- m$cost_categories[0, ]

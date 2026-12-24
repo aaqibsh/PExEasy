@@ -179,6 +179,8 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)),
     strat = strat, tables = tables,
     h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
+    # A category's costs per year count for the length of each cycle (D178).
+    cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
     r_e = s$discount_effects, timing = s$discount_timing,
     correction = s$correction, sandbox = .pex_sandbox()
   )
@@ -263,6 +265,7 @@
   h <- prep$h
   L <- prep$L
   n_cat <- length(prep$cats)
+  cat_h <- prep$cat_h
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   label <- .pex_label_fun(run_labels)
 
@@ -809,7 +812,7 @@
         }
         c_tot <- numeric(R)
         for (c in seq_len(n_cat)) {
-          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) else numeric(R)
+          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) * cat_h[c] else numeric(R)
           if (st$has_entry && ev_used[c + 1L]) c_t <- c_t + rowSums(inflow * Ve[[c + 1L]])
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
@@ -834,7 +837,7 @@
           l_s <- occ[1L, ] * h * !prep$dead
           q_s <- value_by_state(1L, occ, occ_t) * h
           c_s <- 0
-          for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t)
+          for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_h[c]
           if (st$has_entry) {
             q_s <- q_s + inflow[1L, ] * Ve[[1L]][1L, ]
             for (c in seq_len(n_cat)) c_s <- c_s + inflow[1L, ] * Ve[[c + 1L]][1L, ]

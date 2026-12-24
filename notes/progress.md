@@ -27176,6 +27176,20 @@ end of each year from `state_trace` (the last grid time at or before it).
 One quick render (thr_sim, 50 patients). Test "the results of a simulation
 give each year's results" written, not run.
 
+## 11.38 A unit for each cost category (D10, D178)
+
+`cost_categories$unit` ("cycle" default, "year"), normalized in
+`.pex_as_model()`, checked in `.pex_check_categories()`, read by
+`.pex_cost_units()`. Engine: `prep$cat_h` multiplies a yearly category's
+per-cycle and by-state costs by h (one-off and start values untouched;
+min/max for the warnings stay as typed). Grid column *Costs in the states*
+(not trees, simulations), "(per year)" labels; report/methods table column
+and sentences only when a category is per year; change label; guide line.
+One smoke run (cycle 0.25, yearly costs = old `* cycle_length` formulas,
+same results; check, labels, JSON, report, methods). Four tests written,
+not run (D178's list). Possible breaks to look at in the testing pass: any
+test comparing whole cost category tables or the columns of their grid.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

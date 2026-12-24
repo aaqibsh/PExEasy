@@ -481,10 +481,7 @@ li { margin: 0.2em 0; }"
     list(.pex_doc_table(data.frame(Strategy = model$strategies$name,
                                    Description = model$strategies$description),
                         caption = "Strategies"),
-         .pex_doc_table(data.frame(`Cost category` = model$cost_categories$name,
-                                   Description = model$cost_categories$description,
-                                   check.names = FALSE),
-                        caption = "Cost categories")))
+         .pex_doc_table(.pex_category_table(model), caption = "Cost categories")))
 }
 
 # The curves of a partitioned survival model built cycle by cycle with
@@ -641,6 +638,7 @@ li { margin: 0.2em 0; }"
 
   entry <- any(nzchar(model$entry_values$expression))
   cats <- model$cost_categories$name
+  per_year <- .pex_cost_units(model) == "year"
   a_ts <- math("a_{t,s}", "<i>a</i><sub><i>t</i>,<i>s</i></sub>")
   values <- c(
     list(.pex_doc_h(3, "Costs, QALYs and life years of a cycle"),
@@ -660,11 +658,16 @@ li { margin: 0.2em 0; }"
          eq("l_t = h \\sum_{s \\notin D} \\bar m_{t,s}",
             paste0("<i>l</i><sub><i>t</i></sub> = <i>h</i> &sum;<sub><i>s</i> &notin; <i>D</i>",
                    "</sub> <i>m&#772;</i><sub><i>t</i>,<i>s</i></sub>"))),
-    where(list(math("c_{t,s}", "<i>c</i><sub><i>t</i>,<i>s</i></sub>"), " = the cost of one ",
-               "cycle in state ", s_, " in cycle ", t,
-               if (length(cats) == 0L) ", 0 as the model has no cost categories" else
-                 paste0(", the sum of its cost categories (", .pex_and(cats), ")"),
-               ", from the formulas under Costs and utilities"),
+    where(c(list(math("c_{t,s}", "<i>c</i><sub><i>t</i>,<i>s</i></sub>"), " = the cost of one ",
+                 "cycle in state ", s_, " in cycle ", t,
+                 if (length(cats) == 0L) ", 0 as the model has no cost categories" else
+                   paste0(", the sum of its cost categories (", .pex_and(cats), ")"),
+                 ", from the formulas under Costs and utilities"),
+            # Costs per year count for the length of the cycle (D178).
+            if (any(per_year)) {
+              list(", those of the costs per year (", .pex_and(cats[per_year]),
+                   ") multiplied by ", math("h", "<i>h</i>"))
+            }),
           list(math("u_{t,s}", "<i>u</i><sub><i>t</i>,<i>s</i></sub>"), " = the utility of ",
                "state ", s_, " in cycle ", t, ", a value per year"),
           if (!psm) {
@@ -1243,8 +1246,8 @@ li { margin: 0.2em 0; }"
     },
     list(.pex_doc_h(2, "Costs and utilities"),
          .pex_doc_p("Utilities are values per year, counted for the length of each cycle; costs ",
-                    "are per cycle. One-off values are counted once for the people entering a ",
-                    "state.",
+                    .pex_cost_unit_text(model), ". One-off values are counted once for the ",
+                    "people entering a state.",
                     if (nrow(model$start_values) > 0L) {
                       paste0(" Values at the start are counted once for the people who start ",
                              "in each state, before the first cycle, without discounting.")

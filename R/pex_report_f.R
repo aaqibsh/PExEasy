@@ -332,6 +332,24 @@ img, svg { max-width: 100%; height: auto; }
   .table, img, .diagram { break-inside: avoid; }
 }"
 
+# The cost categories of a model with cycles, with the unit of their costs in
+# the states when one is per year (D178), and the words for the units.
+.pex_category_table <- function(model) {
+  out <- data.frame(`Cost category` = model$cost_categories$name,
+                    Description = model$cost_categories$description, check.names = FALSE)
+  units <- .pex_cost_units(model)
+  if (any(units == "year")) {
+    out$`Costs in the states` <- ifelse(units == "year", "Per year", "Per cycle")
+  }
+  out
+}
+
+.pex_cost_unit_text <- function(model) {
+  if (!any(.pex_cost_units(model) == "year")) return("are per cycle")
+  paste("are per cycle, or per year in the cost categories that say so, counted for the",
+        "length of each cycle")
+}
+
 # A data frame as an HTML table: every cell is escaped, `align` has one letter
 # per column ("r" right-aligns numbers) and `code` lists columns of formulas.
 .pex_html_table <- function(df, align = strrep("l", ncol(df)), caption = NULL,
@@ -532,10 +550,7 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Strategy = strategies,
                                Description = model$strategies$description),
                     caption = "Strategies"),
-    .pex_html_table(data.frame(`Cost category` = model$cost_categories$name,
-                               Description = model$cost_categories$description,
-                               check.names = FALSE),
-                    caption = "Cost categories"),
+    .pex_html_table(.pex_category_table(model), caption = "Cost categories"),
     if (psm) {
       c("<h3>State diagram</h3>",
         paste0("<div class=\"diagram\">", pex_diagram_svg(model), "</div>"))
@@ -573,7 +588,8 @@ img, svg { max-width: 100%; height: auto; }
     },
     "<h2>Costs and utilities</h2>",
     paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
-           "are per cycle. One-off values are counted for people entering a state.",
+           .pex_cost_unit_text(model), ". One-off values are counted for people entering ",
+           "a state.",
            if (nrow(model$start_values) > 0L) {
              paste0(" Values at the start are counted once for the people who start in each ",
                     "state, before the first cycle, without discounting.")

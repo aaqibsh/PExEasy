@@ -74,8 +74,15 @@
   },
   strategies = list(.pex_col("name", "Strategy"),
                     .pex_col("description", "Description")),
-  cost_categories = list(.pex_col("name", "Cost category"),
-                         .pex_col("description", "Description")),
+  cost_categories = {
+    cols <- list(.pex_col("name", "Cost category"),
+                 .pex_col("description", "Description"),
+                 .pex_col("unit", "Costs in the states", "select", .pex_cost_unit_names,
+                          labels = c("Per cycle", "Per year"), initial = "cycle"))
+    # A cost per year is multiplied by the cycle length (D178): a tree has no
+    # cycles, and a simulation counts its costs in its outcomes.
+    if (isTRUE(model$type %in% c("decision_tree", "des"))) cols[1:2] else cols
+  },
   # A node branches from a saved node, chosen from a list so that its name
   # cannot be misspelled; the first node has none (D119).
   nodes = {
@@ -280,7 +287,9 @@
   labels <- switch(section,
     transitions = values,
     state_values = c("Utility (per year)",
-                     paste0("Cost: ", values[-1L], " (per cycle)", recycle0 = TRUE)),
+                     paste0("Cost: ", values[-1L],
+                            ifelse(.pex_cost_units(model) == "year", " (per year)", " (per cycle)"),
+                            recycle0 = TRUE)),
     entry_values = c(paste0("One-off cost: ", values[-length(values)], recycle0 = TRUE),
                      "One-off QALYs"),
     curves = "Survival curve: share in this state or an earlier one",

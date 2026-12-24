@@ -663,6 +663,16 @@ test_that("pex_validate flags parameter and name errors", {
   expect_true(has_check(m, "distribution"))
 })
 
+test_that("cost categories are per cycle unless their unit says per year", {
+  m <- pex_test_budget()
+  expect_equal(m$cost_categories$unit, c("cycle", "cycle"))
+  x <- unclass(m)
+  x$cost_categories$unit <- c("Year", "")
+  expect_equal(.pex_as_model(x)$cost_categories$unit, c("year", "cycle"))
+  m$cost_categories$unit <- c("month", "cycle")
+  expect_true(has_check(m, "Cost category 'drug': the unit must be"))
+})
+
 test_that("pex_validate flags formula and dependency errors", {
   m <- pex_test_three_state()
   m$calculations$expression[1] <- "rate_to_prob(base_rate * hr_neww)"

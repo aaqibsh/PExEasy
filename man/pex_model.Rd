@@ -60,7 +60,11 @@ horizon).}
 \code{name} and \code{description}.}
 
 \item{cost_categories}{Character vector or data frame (\code{name},
-\code{description}) of cost categories. Defaults to a single category \code{"cost"}.}
+\code{description}, \code{unit}) of cost categories. Defaults to a single category
+\code{"cost"}. \code{unit} says whether the category's costs in \code{state_values} are
+per cycle (\code{"cycle"}, the default) or per year (\code{"year"}); models with
+cycles multiply a cost per year by the cycle length. One-off costs and
+costs at the start are counted once in either unit.}
 
 \item{parameters}{Data frame of input parameters: \code{name}, \code{description},
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
@@ -85,7 +89,8 @@ row). Missing transitions are 0.}
 \item{state_values}{Data frame with \code{strategy}, \code{state}, \code{value},
 \code{expression}: the per-cycle value of each state. \code{value} is \code{"utility"}
 (annual QALY weight, multiplied by the cycle length) or the name of a
-cost category (cost per cycle). Missing values are 0.}
+cost category (a cost per cycle, or per year if the category's \code{unit} is
+\code{"year"}). Missing values are 0.}
 
 \item{entry_values}{Data frame with \code{strategy}, \code{state}, \code{value},
 \code{expression}: one-off values applied to people entering a state. \code{value}

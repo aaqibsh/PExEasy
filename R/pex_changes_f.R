@@ -45,7 +45,8 @@
   correlation = "Correlation", survival = "Survival (0 to 1)",
   current = "People, current mix", new = "People, new mix", level = "Level",
   output = "Kept for each patient", condition = "Condition", kind = "Kind",
-  accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent")
+  accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent",
+  unit = "Costs in the states")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",

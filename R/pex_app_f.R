@@ -1652,8 +1652,10 @@ pexeasy_app <- function(model = NULL) {
       .pex_intro(
         cycles_only(shiny::p(
           "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
-          "they are multiplied by the cycle length. Costs are per cycle. Use cost",
-          "categories to report costs separately, for example drugs and hospital care.")),
+          "they are multiplied by the cycle length. Costs are per cycle, or per year in",
+          "a cost category whose costs in the states are per year (table below), and",
+          "then multiplied by the cycle length. Use cost categories to report costs",
+          "separately, for example drugs and hospital care.")),
         tree_only(shiny::p(
           "Give each node the costs, QALYs and life years of the people who reach it, as",
           "numbers or formulas. A tree counts each value once, so a value over a period is",
