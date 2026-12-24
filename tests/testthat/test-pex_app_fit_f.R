@@ -430,6 +430,8 @@ test_that("the fit page draws the hazards and the log cumulative hazards", {
     }
     expect_match(plots, "^data:image/png;base64,")
     expect_length(unique(plots), 3L)
+    session$setInputs(fit_plot_type = "hazard_smooth")
+    expect_false(output$fit_plot$src %in% plots)
   })
 })
 

@@ -434,6 +434,42 @@
              hazard = events / at_risk)
 }
 
+# The data's kernel-smoothed hazard at `at` (D216): the Nelson-Aalen
+# increments d / Y at the event times smoothed with the Epanechnikov kernel
+# and bandwidth b (Ramlau-Hansen), with Mueller and Wang's boundary kernels
+# within b of time 0 and of the last time, so that the hazard does not fall
+# towards them; negative values of the boundary kernels' estimate are 0.
+# By default b is a quarter of the last time, times (8 / E)^(1/5) for E events.
+.pex_smooth_hazard <- function(time, event, at, bandwidth = NULL) {
+  ev <- time[event == 1]
+  tj <- sort(unique(ev))
+  d <- tabulate(match(ev, tj), length(tj))
+  dH <- d / vapply(tj, \(t) sum(time >= t), 1)
+  last <- max(time)
+  b <- if (is.null(bandwidth)) 0.25 * last * (8 / length(ev))^0.2 else bandwidth
+  # Each point's side: the nearer boundary within b (left +1, right -1), and
+  # q, its distance to it in bandwidths (1 away from both).
+  left <- at / b
+  right <- (last - at) / b
+  side <- ifelse(left <= right, 1, -1)
+  q <- pmin(1, left, right)
+  z <- side * outer(at, tj, "-") / b
+  k <- .pex_boundary_kernel(z, q)
+  pmax(0, drop(k %*% dH) / b)
+}
+
+# Mueller and Wang's boundary kernel of the Epanechnikov kernel at z, a matrix
+# with a row per point, for the points' distances q (from 0 to 1) to a
+# boundary in bandwidths: on [-1, q] it integrates to 1 with a first moment of
+# 0, and with q = 1 it is the Epanechnikov kernel 0.75 (1 - z^2).
+.pex_boundary_kernel <- function(z, q) {
+  q <- matrix(q, nrow(z), ncol(z))
+  inside <- z >= -1 & z <= q
+  out <- 12 / (1 + q)^4 * (z + 1) * (z * (1 - 2 * q) + (3 * q^2 - 2 * q + 1) / 2)
+  out[!inside] <- 0
+  out
+}
+
 #' Fit survival curves to data
 #'
 #' Fits the standard parametric survival curves to right-censored times by
@@ -562,6 +598,16 @@
 #' @param at_risk For `type = "survival"`, `TRUE` (the default) writes the
 #'   number of people at risk at each time on the axis under each group's
 #'   panel: those whose time is at least that time.
+#' @param smooth For `type = "hazard"`, `TRUE` draws the data's hazard
+#'   smoothed with a kernel instead of in intervals: the Nelson-Aalen
+#'   estimate's increments smoothed with the Epanechnikov kernel, with
+#'   Mueller and Wang's boundary kernels near time 0 and the group's last
+#'   time (negative values there taken as 0), from time 0 to the last time
+#'   at which 10 people are at risk (the group's last time with fewer than
+#'   20 people).
+#' @param bandwidth For `smooth = TRUE`, the kernel's half-width in the
+#'   unit of the data; by default a quarter of each group's last time, times
+#'   (8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.
 #' @param ... Not used.
 #'
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
@@ -1041,13 +1087,19 @@ print.pex_survival_fits <- function(x, ...) {
 #' @rdname pex_fit_survival
 #' @export
 plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
-                                   type = "survival", at_risk = TRUE, ...) {
+                                   type = "survival", at_risk = TRUE, smooth = FALSE,
+                                   bandwidth = NULL, ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
   if (!is.character(type) || length(type) != 1L ||
       !type %in% c("survival", "hazard", "cloglog")) {
     refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
   }
   if (!isTRUE(at_risk) && !isFALSE(at_risk)) refuse("'at_risk' must be TRUE or FALSE.")
+  if (!isTRUE(smooth) && !isFALSE(smooth)) refuse("'smooth' must be TRUE or FALSE.")
+  if (!is.null(bandwidth) && !(is.numeric(bandwidth) && length(bandwidth) == 1L &&
+                               is.finite(bandwidth) && bandwidth > 0)) {
+    refuse("'bandwidth' must be NULL or a number above 0.")
+  }
   # The log(-log) plot draws the data alone.
   if (length(x) == 0L) {
     if (type != "cloglog") {
@@ -1085,7 +1137,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   # Each curve keeps its color and line type whichever curves are drawn: past
   # eight, the colors repeat with dashed and then dotted lines.
   k <- match(distributions, c(names(.pex_mle_dists), .pex_spline_fits))
-  labels <- c(if (type == "survival") "Kaplan-Meier" else "Data (events / time at risk)",
+  smooth <- smooth && type == "hazard"
+  labels <- c(if (type == "survival") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
+                "Data (events / time at risk)",
               vapply(x[distributions], \(cv) cv$curve$label, ""))
   G <- max(1L, length(dat$levels))
   nc <- min(G, 3L)
@@ -1106,11 +1160,22 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     if (type == "survival") {
       .pex_frame(c(0, max_time), c(0, 1), main, xlab, "Survival", ypct = TRUE)
     } else {
-      steps <- .pex_data_hazard(dat$time[rows], dat$event[rows])
+      if (smooth) {
+        # To the last time at which 10 people are at risk, where the estimate
+        # still rests on several people.
+        tg <- dat$time[rows]
+        end <- if (length(tg) >= 20L) sort(tg, decreasing = TRUE)[10L] else max(tg)
+        at <- seq(0, end, length.out = 201L)
+        steps <- list(x = at, y = .pex_smooth_hazard(tg, dat$event[rows], at, bandwidth))
+        top <- max(steps$y)
+      } else {
+        steps <- .pex_data_hazard(dat$time[rows], dat$event[rows])
+        top <- max(steps$hazard)
+      }
       # Up to twice the data's largest hazard, so that the data stay readable
       # when a curve rises far above them (or is infinite at time 0); such a
       # curve leaves the top of the plot.
-      .pex_frame(c(0, max_time), c(0, 2 * max(steps$hazard)), main, xlab,
+      .pex_frame(c(0, max_time), c(0, 2 * top), main, xlab,
                  paste("Hazard per", sub("s$", "", dat$unit)))
     }
     for (i in seq_along(curves)) {
@@ -1122,11 +1187,14 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
       surv <- c(1, km$survival)
       data <- list(x = c(0, km$time, max(dat$time[rows])), y = c(surv, surv[length(surv)]))
+    } else if (smooth) {
+      data <- steps
     } else {
       last <- nrow(steps)
       data <- list(x = c(steps$start, steps$end[last]), y = c(steps$hazard, steps$hazard[last]))
     }
-    graphics::lines(data$x, data$y, type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    graphics::lines(data$x, data$y, type = if (smooth) "l" else "s", col = .pex_ink[["primary"]],
+                    lwd = 1.5)
     if (risk) {
       at <- pretty(c(0, max_time))
       at <- at[at <= max_time]
@@ -1139,7 +1207,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       graphics::mtext("At risk", side = 1, line = 3.9, at = at[1L] - gap, adj = 1, cex = cex,
                       col = .pex_ink[["secondary"]])
     }
-    .pex_readout_panel(c(list(list(name = labels[[1L]], x = data$x, y = data$y, step = TRUE)),
+    .pex_readout_panel(c(list(list(name = labels[[1L]], x = data$x, y = data$y, step = !smooth)),
                          lapply(seq_along(curves), function(i) {
                            list(name = labels[[i + 1L]], x = times, y = curves[[i]])
                          })),

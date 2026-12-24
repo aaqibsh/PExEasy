@@ -27642,6 +27642,12 @@ Page 6a's *Add to the model*: `.pex_hr_name()`, `.pex_hr_formula()`,
 `.pex_place_hr()` and three inputs (strategy, hazard ratio, interval); the
 place button moved after them. Two new tests, run once.
 
+## 11.86 The data's hazard smoothed with a kernel (D216)
+
+`.pex_smooth_hazard()` and `.pex_boundary_kernel()`; `plot()`'s `smooth`
+and `bandwidth`; page 6a's *Hazard, data smoothed*. One new test and an
+expectation added at the end of the app's plot test, run once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

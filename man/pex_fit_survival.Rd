@@ -26,6 +26,8 @@ pex_fit_survival(
   max_time = NULL,
   type = "survival",
   at_risk = TRUE,
+  smooth = FALSE,
+  bandwidth = NULL,
   ...
 )
 }
@@ -87,6 +89,18 @@ of the plot.}
 \item{at_risk}{For \code{type = "survival"}, \code{TRUE} (the default) writes the
 number of people at risk at each time on the axis under each group's
 panel: those whose time is at least that time.}
+
+\item{smooth}{For \code{type = "hazard"}, \code{TRUE} draws the data's hazard
+smoothed with a kernel instead of in intervals: the Nelson-Aalen
+estimate's increments smoothed with the Epanechnikov kernel, with
+Mueller and Wang's boundary kernels near time 0 and the group's last
+time (negative values there taken as 0), from time 0 to the last time
+at which 10 people are at risk (the group's last time with fewer than
+20 people).}
+
+\item{bandwidth}{For \code{smooth = TRUE}, the kernel's half-width in the
+unit of the data; by default a quarter of each group's last time, times
+(8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of

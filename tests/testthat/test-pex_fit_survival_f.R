@@ -301,6 +301,31 @@ test_that("plot draws the hazards and the log cumulative hazards", {
   expect_error(plot(fits, type = "density"), "'type' must be")
 })
 
+test_that("the data's smoothed hazard follows a constant hazard up to both ends", {
+  for (q in c(0, 0.3, 0.7, 1)) {
+    k <- \(z) .pex_boundary_kernel(matrix(z, 1), q)[1, ]
+    expect_equal(stats::integrate(k, -1, q)$value, 1, tolerance = 1e-8)
+    expect_equal(stats::integrate(\(z) z * k(z), -1, q)$value, 0, tolerance = 1e-8)
+  }
+  expect_equal(.pex_boundary_kernel(matrix(c(-0.5, 0, 0.5, 1.2), 1), 1)[1, ],
+               c(0.75 * (1 - 0.25), 0.75, 0.75 * (1 - 0.25), 0))
+  set.seed(5)
+  time <- stats::rexp(4000, 0.5)
+  cut <- pmin(time, 4)
+  at <- seq(0, 3, by = 0.25)
+  h <- .pex_smooth_hazard(cut, as.integer(time <= 4), at)
+  expect_equal(h, rep(0.5, length(at)), tolerance = 0.15)
+  expect_equal(mean(h), 0.5, tolerance = 0.05)
+  narrow <- .pex_smooth_hazard(cut, as.integer(time <= 4), at, bandwidth = 0.2)
+  expect_gt(stats::sd(narrow), stats::sd(h))
+
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  text <- pex_drawn_text(function() expect_invisible(plot(fits, type = "hazard", smooth = TRUE)))
+  expect_match(text, "smoothed", fixed = TRUE)
+  expect_error(plot(fits, type = "hazard", smooth = TRUE, bandwidth = 0),
+               "'bandwidth' must be NULL or a number above 0.", fixed = TRUE)
+})
+
 test_that("the Kaplan-Meier curve is survfit's", {
   v <- survival::veteran
   km <- .pex_kaplan_meier(v$time, v$status)

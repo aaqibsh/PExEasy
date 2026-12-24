@@ -616,6 +616,7 @@
       .pex_table_div("fit_table"),
       shiny::selectInput("fit_plot_type", "Plot",
                          c("Survival" = "survival", "Hazard" = "hazard",
+                           "Hazard, data smoothed" = "hazard_smooth",
                            "Log cumulative hazard" = "cloglog"), width = "14rem"),
       shiny::conditionalPanel(
         "input.fit_plot_type != 'cloglog'",
@@ -624,8 +625,9 @@
       shiny::p(class = "text-muted",
                "The curves run to the end of the model's time horizon. The hazard is the risk",
                "of the event at each time among those still at risk: in the data, the events",
-               "divided by the time at risk in intervals with equal numbers of events; in each",
-               "curve, a shape that carries on beyond the data and decides the extrapolation.",
+               "divided by the time at risk in intervals with equal numbers of events, or",
+               "smoothed with a kernel; in each curve, a shape that carries on beyond the data",
+               "and decides the extrapolation.",
                "On the log cumulative hazard plot, parallel lines suggest that one curve with",
                "a group effect suits the groups, and straight lines suggest a Weibull curve.",
                "Choose a curve by how closely it follows the data and by whether its",
@@ -1096,7 +1098,9 @@
     s <- model()$settings
     horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
-    plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time), type = type)
+    smooth <- type == "hazard_smooth"
+    plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time),
+         type = if (smooth) "hazard" else type, smooth = smooth)
   }, res = 72)
 
   # A curve from its parameters (D121): the boxes are read in the order the

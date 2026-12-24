@@ -8432,3 +8432,23 @@ later), **Open** (needs your input before going further).
   here (`waning_hr()` in the formula by hand); (4) the interval is taken as
   a 95% one; (5) only from the card, no R function, where the formulas are
   one line.
+
+### D216. The data's hazard smoothed with a kernel — Adopted **[discuss]**
+
+- **What:** D78's first postponed point. `plot()` of `pex_fit_survival()`
+  results takes `smooth` and `bandwidth`: with `type = "hazard"` and
+  `smooth = TRUE`, the data's hazard is the Nelson-Aalen increments
+  smoothed with the Epanechnikov kernel (Ramlau-Hansen), with Mueller and
+  Wang's boundary kernels within a bandwidth of time 0 and of the group's
+  last time, drawn to the last time at which 10 people are at risk. Page
+  6a's plot select adds *Hazard, data smoothed*.
+- **Why:** the steps of D78 are coarse with few events and hide the shape
+  that decides the extrapolation (a rise and fall, which only some curves
+  follow); a smooth line shows it, as muhaz does, without a dependency.
+- **[discuss]:** (1) a global bandwidth of a quarter of the last time times
+  (8 / E)^(1/5), not chosen by cross-validation (muhaz's local
+  bandwidths); (2) negative values of the boundary kernels' estimate are
+  set to 0; (3) the line stops where fewer than 10 people are at risk (the
+  group's last time with fewer than 20 people); (4) fitted curves on the
+  log cumulative hazard plot (D78's second point) still wait; (5) the
+  steps stay the default.
