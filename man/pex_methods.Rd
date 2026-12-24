@@ -20,7 +20,8 @@ pex_methods(
   calibration = NULL,
   evsi = NULL,
   enbs = NULL,
-  evppi_se = FALSE
+  evppi_se = FALSE,
+  oneway = NULL
 )
 }
 \arguments{
@@ -77,6 +78,9 @@ EVSI; the study of each is described with those of \code{evsi}.}
 standard errors, as by \code{\link[=pex_report]{pex_report()}} with \code{evppi_se = TRUE}: how they
 were estimated is described with those of the studies in \code{evsi} and
 \code{enbs} that have them.}
+
+\item{oneway}{Optional results of \code{\link[=pex_oneway]{pex_oneway()}} for this model, one
+result or a list of them.}
 }
 \value{
 The text, invisibly when it is written to a file.

@@ -417,6 +417,14 @@
 #'   names inside the regions where they fit and the base case as a point.
 #'   Between grid values each strategy's net benefit is interpolated
 #'   bilinearly, for the drawing only.
+#' * `pex_plot_oneway()`: with `parameter`, or with one parameter in the
+#'   analysis of [pex_oneway()], every strategy's net monetary benefit over
+#'   its range, the highest in a wide gray band, with dashed lines where the
+#'   optimal strategy changes and a dotted line at the base case. Otherwise a
+#'   bar for each parameter from its lowest to its highest value, colored by
+#'   the strategy optimal over each part, with the values where it changes
+#'   above it and the base case as a point; the parameters whose range
+#'   changes the optimal strategy come first.
 #' * `pex_plot_budget_impact()`: the cost of each year with the current and
 #'   with the new mix of treatments, from [pex_budget_impact()], with the
 #'   budget impact (new minus current) over each year when the labels fit.
@@ -458,6 +466,9 @@
 #'   the default, or `"cost"`, `"qaly"` or `"ly"` of any strategy.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
+#' @param oneway A `pex_oneway` object from [pex_oneway()].
+#' @param parameter For `pex_plot_oneway()`, the parameter whose net
+#'   benefits to draw; by default the bars of every parameter.
 #' @param impact A `pex_budget_impact` or `pex_budget_scenarios` object from
 #'   [pex_budget_impact()].
 #' @param currency Currency label for axis titles (for the budget impact,
@@ -1665,6 +1676,121 @@ pex_plot_twoway <- function(twoway) {
               pt.cex = c(rep(2, length(shown)), if (base_shown) 1.5), pt.lwd = 1.5,
               ncol = lg$ncol)
   invisible(twoway)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_oneway <- function(oneway, parameter = NULL) {
+  if (!inherits(oneway, "pex_oneway")) {
+    stop("'oneway' must be the result of pex_oneway().", call. = FALSE)
+  }
+  pars <- oneway$parameters$parameter
+  if (is.null(parameter) && length(pars) == 1L) parameter <- pars
+  if (is.null(parameter)) return(.pex_plot_oneway_bars(oneway))
+  if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% pars) {
+    stop("pex_plot_oneway(): 'parameter' must be one of the parameters of the analysis.",
+         call. = FALSE)
+  }
+  x <- oneway
+  strategies <- x$model$strategies$name
+  K <- length(strategies)
+  cur <- x$model$settings$currency
+  lim <- x$parameters[match(parameter, pars), ]
+  d <- x$curve[x$curve$parameter == parameter, , drop = FALSE]
+  ch <- x$changes$value[x$changes$parameter == parameter]
+  reg <- x$regions[x$regions$parameter == parameter, , drop = FALSE]
+  base_shown <- lim$base >= lim$low && lim$base <= lim$high
+  has_ch <- length(ch) > 0L
+  keys <- c(strategies, "Optimal",
+            if (has_ch) {
+              paste0("Where the optimal strategy changes (",
+                     paste(.pex_tick_labels(signif(ch, 4)), collapse = "; "), ")")
+            })
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(c(lim$low, lim$high), range(d$nmb),
+             paste("Net monetary benefit at", .pex_money(x$wtp, cur), "per QALY"), parameter,
+             paste0("Net monetary benefit (", cur, ")"))
+  # The highest net benefit: each region's optimal strategy, interpolated
+  # linearly to the values where it changes.
+  for (r in seq_len(nrow(reg))) {
+    e <- d[d$strategy == reg$optimal[r], , drop = FALSE]
+    at <- c(reg$from[r], e$value[e$value > reg$from[r] & e$value < reg$to[r]], reg$to[r])
+    graphics::lines(at, stats::approx(e$value, e$nmb, at)$y, col = .pex_ink[["grid"]], lwd = 9)
+  }
+  if (has_ch) graphics::abline(v = ch, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+  if (base_shown) {
+    graphics::abline(v = lim$base, lty = 3, lwd = 1.5, col = .pex_ink[["primary"]])
+    graphics::mtext(paste("Base case", .pex_tick_labels(signif(lim$base, 4))), side = 3,
+                    at = lim$base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  }
+  curves <- lapply(seq_len(K), function(k) {
+    e <- d[d$strategy == strategies[k], , drop = FALSE]
+    graphics::lines(e$value, e$nmb, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                    lwd = 2)
+    list(name = strategies[k], x = e$value, y = e$nmb, mark = e$optimal)
+  })
+  .pex_readout_panel(curves, \(v) paste0("When ", parameter, " is ", .pex_num_label(v, 4)),
+                     "money", mark_text = "optimal")
+  .pex_legend(legend = keys,
+              col = c(.pex_series_col(seq_len(K)), .pex_ink[["grid"]],
+                      if (has_ch) .pex_ink[["secondary"]]),
+              lty = c(.pex_series_lty(seq_len(K)), 1, if (has_ch) 2),
+              lwd = c(rep(2, K), 9, if (has_ch) 1.5), ncol = lg$ncol)
+  invisible(oneway)
+}
+
+# The optimal strategy over each parameter's range of pex_oneway(): a bar for
+# each parameter from its lowest to its highest value, in the color of the
+# strategy optimal over each part, the parameters whose range changes it
+# first.
+.pex_plot_oneway_bars <- function(x) {
+  strategies <- x$model$strategies$name
+  cols <- .pex_series_col(seq_along(strategies))
+  pars <- x$parameters[order(!x$parameters$parameter %in% x$changes$parameter), , drop = FALSE]
+  k <- nrow(pars)
+  sentences <- .pex_oneway_sentences(x)[-1L][match(pars$parameter, x$parameters$parameter)]
+  labels <- paste0(pars$parameter, " (", .pex_num_label(pars$low), " to ",
+                   .pex_num_label(pars$high), ")")
+  shown <- sort(unique(match(x$regions$optimal, strategies)))
+  inside <- pars$base >= pars$low & pars$base <= pars$high
+  keys <- c(strategies[shown], if (any(inside)) "Base case")
+  lab_w <- max(graphics::strwidth(labels, units = "inches", cex = 0.85))
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, lab_w / graphics::par("csi") + 1.2, 3, 1.5))
+  on.exit(graphics::par(op))
+  .pex_frame(c(0, 1), c(0.5, k + 0.5),
+             paste("Optimal strategy at", .pex_money(x$wtp, x$model$settings$currency),
+                   "per QALY"), "", "", horizontal = TRUE, xat = c(0, 1),
+             xlabels = c("Lowest value", "Highest value"))
+  y <- rev(seq_len(k))
+  half <- 0.28
+  for (i in seq_len(k)) {
+    pos <- function(v) (v - pars$low[i]) / (pars$high[i] - pars$low[i])
+    r <- x$regions[x$regions$parameter == pars$parameter[i], , drop = FALSE]
+    # White borders leave a gap where the optimal strategy changes.
+    graphics::rect(pos(r$from), y[i] - half, pos(r$to), y[i] + half,
+                   col = cols[match(r$optimal, strategies)], border = "white", lwd = 2)
+    if (nrow(r) > 1L) {
+      at <- r$from[-1L]
+      graphics::text(pos(at), y[i] + half, .pex_tick_labels(signif(at, 3)), pos = 3,
+                     offset = 0.15, cex = 0.7, col = .pex_ink[["secondary"]], xpd = NA)
+    }
+    if (inside[i]) {
+      graphics::points(pos(pars$base[i]), y[i], pch = 21, cex = 1.3, lwd = 1.5, col = "white",
+                       bg = .pex_ink[["primary"]])
+    }
+  }
+  graphics::mtext(labels, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
+                  col = .pex_ink[["primary"]])
+  .pex_readout_items(function(i) sentences[i], y = y)
+  .pex_legend(legend = keys, pch = c(rep(22, length(shown)), if (any(inside)) 21),
+              pt.bg = c(cols[shown], if (any(inside)) .pex_ink[["primary"]]),
+              col = c(cols[shown], if (any(inside)) "white"),
+              pt.cex = c(rep(2, length(shown)), if (any(inside)) 1.5), pt.lwd = 1.5,
+              ncol = lg$ncol)
+  invisible(x)
 }
 
 # The text of each run of a two-way analysis under its plot (D123): each

@@ -650,6 +650,9 @@ pex_to_r_script <- function(model, path = NULL) {
                       ", ", .pex_r_str(iv), if (!is.null(r)) paste0(", range = ", r), ")"),
                "# pex_plot_threshold(threshold)")
   }
+  if (length(others) > 0L && any(is.finite(p$dsa_low) & is.finite(p$dsa_high))) {
+    lines <- c(lines, "# oneway <- pex_oneway(model)", "# pex_plot_oneway(oneway)")
+  }
   x <- a$twoway_x
   y <- a$twoway_y
   if (isTRUE(x %in% p$name) && isTRUE(y %in% p$name) && x != y && length(others) > 0L) {

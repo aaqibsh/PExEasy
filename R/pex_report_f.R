@@ -27,6 +27,8 @@
 #' @param threshold,twoway Optional results of [pex_threshold()] and
 #'   [pex_twoway()] for this model, each one result or a list of them (as for
 #'   `dsa`, results of another version of the model are refused).
+#' @param oneway Optional results of [pex_oneway()] for this model, one
+#'   result or a list of them.
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
@@ -80,7 +82,8 @@
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
-                       evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE) {
+                       evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
+                       oneway = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite", "pex_report")
   .pex_check_population(population, "pex_report")
@@ -91,7 +94,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     stop("pex_report(): 'short' must be TRUE or FALSE.", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi, enbs, population)
+                                  replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
@@ -111,6 +114,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (!is.null(replicate)) .pex_report_replicate(replicate),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
+    if (length(analyses$oneway) > 0L) .pex_report_oneway(analyses$oneway),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
     if (!is.null(psa)) {
@@ -174,13 +178,13 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 
 # The analyses given to pex_report() or pex_methods() (`fn`, named in the
 # messages), each checked to be the result of its function for this version of
-# the model. A threshold or two-way analysis may be one result or a list of
-# them; both come back as lists, as do the values of studies (`evsi`), checked
+# the model. A threshold, two-way or optimal-strategy analysis may be one
+# result or a list of them; they come back as lists, as do the values of studies (`evsi`), checked
 # to be of the PSA, and their net benefits (`enbs`), checked to be of the PSA
 # and for the `population` of the values of information.
 .pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
                                 replicate = NULL, subgroups = NULL, evsi = NULL, enbs = NULL,
-                                population = 1) {
+                                population = 1, oneway = NULL) {
   single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate,
                  subgroups = subgroups)
   for (arg in names(single)) {
@@ -199,7 +203,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
            call. = FALSE)
     }
   }
-  lists <- list(threshold = threshold, twoway = twoway)
+  lists <- list(threshold = threshold, twoway = twoway, oneway = oneway)
   for (arg in names(lists)) {
     x <- lists[[arg]]
     cls <- paste0("pex_", arg)
@@ -1468,6 +1472,35 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(function() pex_plot_threshold(th),
                             paste("Net monetary benefit of", th$intervention, "against",
                                   th$parameter)))
+  }
+  out
+}
+
+# The optimal strategy over each range: the sentences, the bars of every
+# parameter (with several) and every strategy's net benefit over the range
+# of each parameter that changes the optimal strategy (or of the only one).
+.pex_report_oneway <- function(oneways) {
+  out <- c("<h2>Optimal strategy over each parameter's range</h2>",
+           paste0("<p>The strategy with the highest net monetary benefit as one parameter ",
+                  "at a time takes values across its range, every other input at its ",
+                  "base-case value.</p>"))
+  for (ow in oneways) {
+    s <- .pex_oneway_sentences(ow)
+    note <- .pex_same_patients_note(ow)
+    pars <- ow$parameters$parameter
+    each <- if (length(pars) == 1L) pars else unique(ow$changes$parameter)
+    out <- c(out, paste0("<p>", .pex_xml(s[1L]), "</p>"),
+             paste0("<ul>", paste0("<li>", .pex_xml(s[-1L]), "</li>", collapse = ""), "</ul>"),
+             if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
+             if (length(pars) > 1L) {
+               .pex_html_plot(function() pex_plot_oneway(ow),
+                              "Optimal strategy over each parameter's range",
+                              height = max(3.5, 1.8 + 0.3 * length(pars)))
+             },
+             unlist(lapply(each, function(par) {
+               .pex_html_plot(function() pex_plot_oneway(ow, par),
+                              paste("Net monetary benefit of every strategy over", par))
+             })))
   }
   out
 }

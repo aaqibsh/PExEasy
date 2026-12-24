@@ -27491,6 +27491,12 @@ EVPPI's and EVSI's standard errors skip the PSA's draws by
 for the app (box `res_state_shares`, a session input) and the report
 (always with shares). One new test, run once (passed).
 
+## 11.68 The optimal strategy over each parameter's range (D198)
+
+`pex_oneway()`, `pex_plot_oneway()` (bars or one parameter's net benefits),
+the app card under One-way (DSA), report and methods sections, the script
+line. Two new tests, each run once (passed); plots looked at once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27547,3 +27553,6 @@ and `wizard_competing()` at the top of the file):
    where it was "for triangular distributions".
 18. 11.66 (D196 adds an analysis setting): test-pex_model_f.R "pex_analysis_settings stores the
     app's defaults and rejects bad types" expects the names to end with `psa_sampling`.
+19. 11.68 (new test, corrected before its first commit): test-pex_app_f.R "server runs every
+    strategy over each range and shows one parameter" chose c_lami, which has no DSA range in
+    the HIV example; it now chooses the analysis's first parameter.

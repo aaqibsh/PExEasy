@@ -8005,3 +8005,28 @@ later), **Open** (needs your input before going further).
 - **Test:** the shares of the sick_sicker example and their Total; no
   column with one strategy; a refused `shares`.
 
+### D198. The optimal strategy over each parameter's range — Adopted **[discuss]**
+
+- **What:** `pex_oneway(model, parameters, wtp, ranges, n = 50)` runs every
+  strategy at `n` values of each parameter's range (by default those with
+  DSA low and high values), one parameter at a time, and finds the optimal
+  strategy at each value; where it changes between neighboring values,
+  `uniroot()` finds where the two strategies' net benefits are equal.
+  `pex_plot_oneway()` draws a bar per parameter colored by the optimal
+  strategy, or, for one parameter, every strategy's net benefit over its
+  range. The app has a card under One-way (DSA); `pex_report()` and
+  `pex_methods()` take `oneway`; the R script has a commented line.
+- **Why:** D104's [discuss] (2), postponed by D143: dampack's
+  `owsa_opt_strat()` and every strategy's net benefit over one range, where
+  `pex_threshold()` follows one strategy against the comparator.
+- **[discuss]:** (1) a strategy optimal only between two neighboring values
+  is missed (as two thresholds between two values in `pex_threshold()`);
+  (2) the bars put the parameters whose range changes the optimal strategy
+  first, and the report draws every strategy's net benefit only for those;
+  (3) `oneway` is the last argument of `pex_report()` and `pex_methods()`, so
+  that calls by position keep working; (4) a simulation runs 50 times per
+  parameter in the app (it asks first, as for the other analyses); (5) the
+  results are not kept in saved files.
+- **Test:** the change point of the HIV example equals `pex_threshold()`'s;
+  the app runs it and shows one parameter's sentence.
+

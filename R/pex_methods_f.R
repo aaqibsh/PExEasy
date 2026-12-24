@@ -34,6 +34,8 @@
 #'   five times the model's threshold.
 #' @param threshold,twoway Optional results of [pex_threshold()] and
 #'   [pex_twoway()] for this model, each one result or a list of them.
+#' @param oneway Optional results of [pex_oneway()] for this model, one
+#'   result or a list of them.
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
@@ -84,7 +86,8 @@
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                         format = NULL, replicate = NULL, subgroups = NULL,
-                        calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE) {
+                        calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE,
+                        oneway = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
@@ -98,7 +101,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
     stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi, enbs, population)
+                                  replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
@@ -235,8 +238,8 @@ print.pex_cheers <- function(x, ...) {
   wanted <- c("discount rates", if (!des) "time horizon")
   varied <- c(if (any(c("discount_costs", "discount_effects") %in% inputs)) "discount rates",
               if (!des && "time_horizon" %in% inputs) "time horizon")
-  ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
-           scenarios = "scenario", psa = "probabilistic")
+  ran <- c(dsa = "one-way", threshold = "threshold", oneway = "optimal-strategy",
+           twoway = "two-way", scenarios = "scenario", psa = "probabilistic")
   ran <- ran[lengths(analyses[names(ran)]) > 0L]
   items <- list(
     list("Title", "Title", "authors",
@@ -572,8 +575,9 @@ li { margin: 0.2em 0; }"
   re <- s$discount_effects
   rate <- .pex_methods_rate
   timing <- .pex_discount_text(s, past = TRUE)
-  names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
-                 scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
+  names_ran <- c(dsa = "one-way", threshold = "threshold", oneway = "optimal-strategy",
+                 twoway = "two-way", scenarios = "scenario",
+                 psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   tree <- model$type == "decision_tree"
   nodes <- model$nodes
@@ -1048,8 +1052,9 @@ li { margin: 0.2em 0; }"
   rc <- s$discount_costs
   re <- s$discount_effects
   rate <- .pex_methods_rate
-  names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
-                 scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
+  names_ran <- c(dsa = "one-way", threshold = "threshold", oneway = "optimal-strategy",
+                 twoway = "two-way", scenarios = "scenario",
+                 psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   costs <- oc$variable[oc$kind == "cost"]
   qalys <- oc$variable[oc$kind == "qaly"]
@@ -1669,6 +1674,29 @@ li { margin: 0.2em 0; }"
                           ".")
              }))
   }
+  if (length(analyses$oneway) > 0L) {
+    out <- c(out, list(.pex_doc_h(3, "Optimal strategy over each parameter's range")),
+             lapply(analyses$oneway, function(ow) {
+               pars <- ow$parameters
+               n <- sum(ow$curve$parameter == pars$parameter[1L] &
+                          ow$curve$strategy == ow$curve$strategy[1L])
+               ranges <- lapply(seq_len(nrow(pars)), function(i) {
+                 list(if (i > 1L) if (i == nrow(pars)) " and " else ", ", code(pars$parameter[i]),
+                      " (from ", num(pars$low[i]), " to ", num(pars$high[i]), ")")
+               })
+               .pex_doc_p(if (nrow(pars) == 1L) "The parameter " else "The parameters ", ranges,
+                          if (nrow(pars) == 1L) " was" else " were each", " set to ", n,
+                          " evenly spaced values across its range, one at a time and every ",
+                          "other input at its base-case value",
+                          if (des) paste(" and each value a run of the simulation with", same),
+                          ". At each value, the optimal strategy was the one with the highest ",
+                          "net monetary benefit at ", money(ow$wtp), " per QALY (ties went to ",
+                          "the strategy listed first); where it differed between neighboring ",
+                          "values, the value at which the two strategies' net benefits were ",
+                          "equal was located by root finding (", code("uniroot()"), " in R)",
+                          if (des) " to a millionth of the range", ".")
+             }))
+  }
   if (length(analyses$twoway) > 0L) {
     out <- c(out, list(.pex_doc_h(3, "Two-way sensitivity analysis")),
              lapply(analyses$twoway, function(tw) {
@@ -1718,7 +1746,8 @@ li { margin: 0.2em 0; }"
   # What a probability of a Dirichlet group set by an analysis leaves of the
   # group goes to the others (D183).
   set_values <- !is.null(analyses$dsa) || length(analyses$threshold) > 0L ||
-    length(analyses$twoway) > 0L || !is.null(analyses$scenarios)
+    length(analyses$twoway) > 0L || length(analyses$oneway) > 0L ||
+    !is.null(analyses$scenarios)
   if (set_values && length(.pex_dirichlet_groups(model)) > 0L) {
     out <- c(out, list(.pex_doc_p(
       "Where an analysis or scenario set some of the probabilities drawn together in a group ",

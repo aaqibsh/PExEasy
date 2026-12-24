@@ -4227,6 +4227,249 @@ print.pex_twoway <- function(x, ...) {
   invisible(x)
 }
 
+# The optimal strategy over each parameter's range ---------------------------------
+
+#' The optimal strategy over each parameter's range
+#'
+#' Runs the model at values across the range of each of one or more
+#' parameters, one parameter at a time and every other input at its base-case
+#' value, and finds the strategy with the highest net monetary benefit at each
+#' value and the values at which it changes. Where [pex_threshold()] follows
+#' one strategy against the comparator, this follows every strategy at once.
+#'
+#' The model is run at `n` evenly spaced values of each parameter, together as
+#' vectors (in chunks of 5,000 runs), and at the base case. Ties go to the
+#' strategy listed first, as in the PSA. Where the optimal strategy differs
+#' between two neighboring values, the value at which the two strategies' net
+#' monetary benefits are equal is found with [stats::uniroot()] to 1e-14 of
+#' the range. A strategy that is optimal only between two neighboring values
+#' is missed; a larger `n` finds it.
+#'
+#' In a patient-level simulation, each value is a run of the simulation with
+#' the same patients and random numbers as the base case, so the values where
+#' the optimal strategy changes are those of the simulated patients; the
+#' search stops at 1e-6 of the range, as each of its steps is a run. A
+#' simulation runs `n` times for each parameter, once for the base case and
+#' about 15 times for each change, so give a slow simulation a smaller `n`.
+#'
+#' @param model A `pex_model`.
+#' @param parameters Names of the parameters; by default every parameter with
+#'   DSA low and high values.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param ranges Lowest and highest value of each parameter: a list of pairs
+#'   named by parameter (a parameter left out takes its DSA low and high
+#'   values) or, for one parameter, one pair. By default the DSA low and high
+#'   values.
+#' @param n Number of values of each parameter, at least 3.
+#'
+#' @return An object of class `pex_oneway`: a list with the `model`, `wtp`,
+#'   `parameters` (a data frame with `parameter`, `low`, `high` and the `base`
+#'   value), `curve` (a data frame with `parameter`, `value`, `strategy`,
+#'   `cost`, `qaly`, `nmb`, the net monetary benefit, and `optimal`, whether
+#'   the strategy has the highest net benefit, at the `n` values of each
+#'   parameter), `changes` (a data frame with `parameter`, `value`, `from` and
+#'   `to`: where the optimal strategy changes), `regions` (a data frame with
+#'   `parameter`, `from`, `to` and `optimal`: the parts of each range between
+#'   changes and the optimal strategy in each) and `base` (a list with each
+#'   strategy's `nmb` in the base case and the `optimal` strategy there).
+#' @seealso [pex_plot_oneway()], [pex_threshold()], [pex_run_dsa()]
+#' @export
+#'
+#' @examples
+#' ow <- pex_oneway(pex_example("sick_sicker"), n = 21)
+#' ow
+#' pex_plot_oneway(ow)
+#' pex_plot_oneway(ow, "u_trtA")
+pex_oneway <- function(model, parameters = NULL, wtp = NULL, ranges = NULL, n = 50L) {
+  model <- .pex_read_model(model, "pex_oneway")
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  if (K < 2L) {
+    stop("pex_oneway(): the model needs at least two strategies to compare.", call. = FALSE)
+  }
+  p <- model$parameters
+  if (is.null(parameters)) {
+    parameters <- p$name[is.finite(p$dsa_low) & is.finite(p$dsa_high)]
+    if (length(parameters) == 0L) {
+      stop("pex_oneway(): no parameter has DSA low and high values; give 'parameters' and ",
+           "their 'ranges'.", call. = FALSE)
+    }
+  }
+  if (!is.character(parameters) || length(parameters) == 0L || anyNA(parameters) ||
+      anyDuplicated(parameters) > 0L) {
+    stop("pex_oneway(): 'parameters' must be names of parameters, each given once.",
+         call. = FALSE)
+  }
+  unknown <- setdiff(parameters, p$name)
+  if (length(unknown) > 0L) {
+    stop("pex_oneway(): ", .pex_q(unknown[1L]), " is not a parameter of the model.",
+         call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_oneway(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  if (is.numeric(ranges) && length(parameters) == 1L) {
+    ranges <- stats::setNames(list(ranges), parameters)
+  }
+  if (!is.null(ranges) && (!is.list(ranges) || is.null(names(ranges)) ||
+                           !all(names(ranges) %in% parameters))) {
+    stop("pex_oneway(): 'ranges' must be a list of pairs named by the parameters of the ",
+         "analysis, or one pair for one parameter.", call. = FALSE)
+  }
+  j <- match(parameters, p$name)
+  lims <- vapply(seq_along(parameters), function(i) {
+    r <- ranges[[parameters[i]]]
+    if (is.null(r)) {
+      r <- c(p$dsa_low[j[i]], p$dsa_high[j[i]])
+      if (!all(is.finite(r))) {
+        stop("pex_oneway(): give the range of ", .pex_q(parameters[i]), " in 'ranges', or ",
+             "its DSA low and high values.", call. = FALSE)
+      }
+    }
+    if (!is.numeric(r) || length(r) != 2L || !all(is.finite(r)) || r[1L] >= r[2L]) {
+      stop("pex_oneway(): the range of ", .pex_q(parameters[i]), " must be two finite ",
+           "numbers, the lower one first.", call. = FALSE)
+    }
+    r
+  }, numeric(2))
+  n <- .pex_check_n(n, "n")
+  if (n < 3L) stop("pex_oneway(): 'n' must be at least 3.", call. = FALSE)
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+  k <- length(parameters)
+  values <- lapply(seq_len(k), \(i) seq(lims[1L, i], lims[2L, i], length.out = n))
+  base <- .pex_base_values(model)
+  # The n values of each parameter in turn, then the base case.
+  rows <- k * n
+  which_par <- rep(seq_len(k), each = n)
+  pm <- matrix(base, rows + 1L, length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
+  pm[cbind(seq_len(rows), j[which_par])] <- unlist(values)
+  prep <- .pex_prepare(model)
+  chunks <- split(seq_len(rows + 1L), ceiling(seq_len(rows + 1L) / 5000))
+  parts <- lapply(chunks, function(idx) {
+    .pex_engine(prep, pm[idx, , drop = FALSE], run_labels = function(i) {
+      r <- idx[i]
+      if (r > rows) return("base-case run")
+      paste0("one-way run with ", parameters[which_par[r]], " = ",
+             signif(pm[r, j[which_par[r]]], 6))
+    })
+  })
+  stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
+  cost <- stack("cost")
+  qaly <- stack("qaly")
+  nmb <- wtp * qaly - cost
+  bad <- which(!is.finite(nmb), arr.ind = TRUE)
+  if (nrow(bad) > 0L) {
+    r <- bad[1L, 1L]
+    stop("pex_oneway(): the net monetary benefit of ", strategies[bad[1L, 2L]],
+         " is not a finite number ", if (r > rows) "in the base case" else {
+           paste0("at ", parameters[which_par[r]], " = ", signif(pm[r, j[which_par[r]]], 6),
+                  "; search a narrower range")
+         }, ".", call. = FALSE)
+  }
+  best <- .pex_nmb_best(nmb)
+  # The difference between the net benefits of strategies a and b with
+  # parameter pk at value v.
+  gap <- function(v, pk, a, b) {
+    one <- base
+    one[j[pk]] <- v
+    out <- .pex_engine(prep, matrix(one, 1L, dimnames = list(NULL, names(base))),
+                       run_labels = paste0("one-way run with ", parameters[pk], " = ",
+                                           signif(v, 6)))
+    wtp * (out$qaly[1L, a] - out$qaly[1L, b]) - (out$cost[1L, a] - out$cost[1L, b])
+  }
+  # Each step of a simulation's search is a run of the simulation.
+  step <- if (model$type == "des") 1e-6 else 1e-14
+  changes <- lapply(seq_len(k), function(i) {
+    r <- (i - 1L) * n + seq_len(n)
+    at <- which(best[r[-n]] != best[r[-1L]])
+    vapply(at, function(g) {
+      a <- best[r[g]]
+      b <- best[r[g + 1L]]
+      lo <- nmb[r[g], a] - nmb[r[g], b]
+      hi <- nmb[r[g + 1L], a] - nmb[r[g + 1L], b]
+      if (lo == 0) return(values[[i]][g])
+      if (hi == 0) return(values[[i]][g + 1L])
+      stats::uniroot(gap, values[[i]][g + 0:1], pk = i, a = a, b = b, f.lower = lo,
+                     f.upper = hi, tol = diff(lims[, i]) * step)$root
+    }, numeric(1))
+  })
+  # Each run of one optimal strategy over the values is a region; one change
+  # lies between each two regions.
+  regions <- do.call(rbind, lapply(seq_len(k), function(i) {
+    runs <- rle(best[(i - 1L) * n + seq_len(n)])
+    data.frame(parameter = parameters[i], from = c(lims[1L, i], changes[[i]]),
+               to = c(changes[[i]], lims[2L, i]), optimal = strategies[runs$values],
+               stringsAsFactors = FALSE)
+  }))
+  cut <- which(regions$parameter[-nrow(regions)] == regions$parameter[-1L])
+  idx <- seq_len(rows)
+  structure(list(
+    model = model, wtp = wtp,
+    parameters = data.frame(parameter = parameters, low = lims[1L, ], high = lims[2L, ],
+                            base = unname(base[j]), stringsAsFactors = FALSE),
+    curve = data.frame(parameter = rep(parameters, each = n * K),
+                       value = rep(unlist(values), each = K),
+                       strategy = rep(strategies, rows),
+                       cost = as.vector(t(cost[idx, , drop = FALSE])),
+                       qaly = as.vector(t(qaly[idx, , drop = FALSE])),
+                       nmb = as.vector(t(nmb[idx, , drop = FALSE])),
+                       optimal = as.vector(t(outer(best[idx], seq_len(K), `==`))),
+                       stringsAsFactors = FALSE),
+    changes = data.frame(parameter = regions$parameter[cut], value = regions$to[cut],
+                         from = regions$optimal[cut], to = regions$optimal[cut + 1L],
+                         stringsAsFactors = FALSE),
+    regions = regions,
+    base = list(nmb = stats::setNames(nmb[rows + 1L, ], strategies),
+                optimal = strategies[best[rows + 1L]])),
+    class = "pex_oneway")
+}
+
+# The result of a one-way analysis of every strategy in words: the optimal
+# strategy in the base case (and, with several parameters, those whose range
+# changes it), then a sentence for each parameter.
+.pex_oneway_sentences <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  pars <- x$parameters
+  each <- vapply(seq_len(nrow(pars)), function(i) {
+    r <- x$regions[x$regions$parameter == pars$parameter[i], , drop = FALSE]
+    m <- nrow(r)
+    mid <- seq_len(m)[-c(1L, m)]
+    parts <- if (m == 1L) {
+      paste(r$optimal, "throughout")
+    } else {
+      c(paste(r$optimal[1L], "up to", num(r$to[1L])),
+        if (m > 2L) paste(r$optimal[mid], "from", num(r$from[mid]), "to", num(r$to[mid])),
+        paste(r$optimal[m], "from", num(r$from[m])))
+    }
+    paste0("As ", pars$parameter[i], " goes from ", num(pars$low[i]), " to ",
+           num(pars$high[i]), ", the optimal strategy is ", .pex_and(parts), ".")
+  }, character(1))
+  changed <- unique(x$changes$parameter)
+  head <- paste0("At ", .pex_money(x$wtp, x$model$settings$currency), " per QALY, ",
+                 x$base$optimal, " is optimal in the base case.",
+                 if (nrow(pars) > 1L) {
+                   if (length(changed) == 0L) {
+                     paste0(" It stays optimal over the ranges of all ", nrow(pars),
+                            " parameters.")
+                   } else {
+                     paste0(" The optimal strategy changes over the range of ",
+                            length(changed), " of the ", nrow(pars), " parameters: ",
+                            .pex_and(changed), ".")
+                   }
+                 })
+  c(head, each)
+}
+
+#' @export
+print.pex_oneway <- function(x, ...) {
+  cat("Optimal strategy over each parameter's range\n\n",
+      paste(.pex_oneway_sentences(x), collapse = "\n"), "\n", sep = "")
+  note <- .pex_same_patients_note(x)
+  if (!is.null(note)) cat(note, "\n", sep = "")
+  invisible(x)
+}
+
 # Scenarios -------------------------------------------------------------------------
 
 # The model with the changes in `ch` (rows of .pex_scenario_changes() without

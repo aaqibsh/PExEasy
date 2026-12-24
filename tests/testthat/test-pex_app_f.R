@@ -2002,6 +2002,21 @@ test_that("server finds a threshold and marks it out of date after an edit", {
   })
 })
 
+test_that("server runs every strategy over each range and shows one parameter", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(run_ow = 1)
+    expect_s3_class(ow_res()$res, "pex_oneway")
+    expect_match(output$ow_text$html, "is optimal in the base case", fixed = TRUE)
+    first <- ow_res()$res$parameters$parameter[1L]
+    session$setInputs(ow_show = first)
+    expect_match(output$ow_text$html, paste("As", first, "goes from"), fixed = TRUE)
+  })
+})
+
 test_that("the report download holds an up-to-date threshold analysis", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

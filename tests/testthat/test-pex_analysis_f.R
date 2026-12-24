@@ -2342,6 +2342,17 @@ test_that("pex_threshold finds the price at which the combination stops being co
   expect_output(print(th), "below")
 })
 
+test_that("pex_oneway finds where the optimal strategy changes over each range", {
+  m <- pex_example("hiv")
+  ow <- pex_oneway(m, "c_lami", ranges = c(0, 10000), n = 21)
+  th <- pex_threshold(m, "c_lami", "Combination", range = c(0, 10000), n = 21)
+  expect_equal(ow$changes$value, th$thresholds, tolerance = 1e-8)
+  expect_identical(ow$regions$optimal, c("Combination", "Monotherapy"))
+  expect_identical(ow$base$optimal, "Combination")
+  expect_match(.pex_oneway_sentences(ow)[2L], "Combination up to 9,236.99 and Monotherapy from")
+  expect_error(pex_oneway(m, "nope"), "not a parameter")
+})
+
 test_that("pex_threshold reports ranges without a threshold and zeros on the grid", {
   m <- pex_test_three_state()
   none <- pex_threshold(m, "hr_new", "New", wtp = 1e6)

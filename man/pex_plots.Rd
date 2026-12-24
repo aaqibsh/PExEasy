@@ -20,6 +20,7 @@
 \alias{pex_plot_subgroups}
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
+\alias{pex_plot_oneway}
 \alias{pex_plot_budget_impact}
 \title{Plot PExEasy results}
 \usage{
@@ -77,6 +78,8 @@ pex_plot_threshold(threshold)
 
 pex_plot_twoway(twoway)
 
+pex_plot_oneway(oneway, parameter = NULL)
+
 pex_plot_budget_impact(impact, currency = NULL)
 }
 \arguments{
@@ -133,6 +136,11 @@ the default, or \code{"cost"}, \code{"qaly"} or \code{"ly"} of any strategy.}
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 
 \item{twoway}{A \code{pex_twoway} object from \code{\link[=pex_twoway]{pex_twoway()}}.}
+
+\item{oneway}{A \code{pex_oneway} object from \code{\link[=pex_oneway]{pex_oneway()}}.}
+
+\item{parameter}{For \code{pex_plot_oneway()}, the parameter whose net
+benefits to draw; by default the bars of every parameter.}
 
 \item{impact}{A \code{pex_budget_impact} or \code{pex_budget_scenarios} object from
 \code{\link[=pex_budget_impact]{pex_budget_impact()}}.}
@@ -241,6 +249,14 @@ over the grid of \code{\link[=pex_twoway]{pex_twoway()}}, with white lines where
 names inside the regions where they fit and the base case as a point.
 Between grid values each strategy's net benefit is interpolated
 bilinearly, for the drawing only.
+\item \code{pex_plot_oneway()}: with \code{parameter}, or with one parameter in the
+analysis of \code{\link[=pex_oneway]{pex_oneway()}}, every strategy's net monetary benefit over
+its range, the highest in a wide gray band, with dashed lines where the
+optimal strategy changes and a dotted line at the base case. Otherwise a
+bar for each parameter from its lowest to its highest value, colored by
+the strategy optimal over each part, with the values where it changes
+above it and the base case as a point; the parameters whose range
+changes the optimal strategy come first.
 \item \code{pex_plot_budget_impact()}: the cost of each year with the current and
 with the new mix of treatments, from \code{\link[=pex_budget_impact]{pex_budget_impact()}}, with the
 budget impact (new minus current) over each year when the labels fit.

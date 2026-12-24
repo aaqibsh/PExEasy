@@ -20,7 +20,8 @@ pex_report(
   evsi = NULL,
   enbs = NULL,
   evppi_se = FALSE,
-  short = FALSE
+  short = FALSE,
+  oneway = NULL
 )
 }
 \arguments{
@@ -88,6 +89,9 @@ its result in \code{evsi} or \code{enbs}.}
 \item{short}{\code{TRUE} for the short summary (D48): the key points, the
 summary of the base case (with the number of the model's warnings) and
 the analyses given, as in the full report.}
+
+\item{oneway}{Optional results of \code{\link[=pex_oneway]{pex_oneway()}} for this model, one
+result or a list of them.}
 }
 \value{
 The HTML text, invisibly.

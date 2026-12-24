@@ -2149,7 +2149,19 @@ pexeasy_app <- function(model = NULL) {
                    shiny::actionButton("run_th", "Find threshold",
                                        class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("th_text"),
-        .pex_plot_output("th_plot", 380, readout = TRUE))),
+        .pex_plot_output("th_plot", 380, readout = TRUE)),
+      bslib::card(
+        bslib::card_header("Optimal strategy over each range"),
+        shiny::p(class = "text-muted",
+                 "Every strategy's net monetary benefit as each parameter with DSA low and",
+                 "high values takes 50 values across its range, the others at their base",
+                 "values: where the strategy with the highest net benefit changes."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("ow_show", "Show", c("Every parameter" = "*"),
+                                      width = "16rem"),
+                   shiny::actionButton("run_ow", "Run", class = "btn-primary pex-btn-inline")),
+        shiny::uiOutput("ow_text"),
+        .pex_plot_output("ow_plot", 440, readout = TRUE))),
     bslib::nav_panel(
       "Two-way", value = "twoway",
       shiny::p(class = "text-muted",
@@ -2803,6 +2815,7 @@ pexeasy_app <- function(model = NULL) {
     sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
     tw_res <- shiny::reactiveVal(NULL)
+    ow_res <- shiny::reactiveVal(NULL)
     # The value of a study, with the PSA it was estimated from (D106).
     evsi_res <- shiny::reactiveVal(NULL)
     # The last run of a simulation (see base_run()), and an analysis of a
@@ -3152,6 +3165,7 @@ pexeasy_app <- function(model = NULL) {
       sg_res(NULL)
       th_res(NULL)
       tw_res(NULL)
+      ow_res(NULL)
       evsi_res(NULL)
       sim_res(NULL)
       rep_res(NULL)
@@ -4604,6 +4618,52 @@ pexeasy_app <- function(model = NULL) {
       pex_plot_threshold(r$res)
     })
 
+    # The optimal strategy over the DSA range of each parameter that has one.
+    shiny::observeEvent(input$run_ow, {
+      m <- model()
+      p <- m$parameters
+      ranged <- p$name[is.finite(p$dsa_low) & is.finite(p$dsa_high)]
+      problem <- if (nrow(m$strategies) < 2L) {
+        "The model needs at least two strategies to compare."
+      } else if (length(ranged) == 0L) {
+        "Fill the DSA low and high values of the parameters to vary (Build > Parameters)."
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      # A simulation runs at the n values of each parameter, the base case and
+      # about 15 steps of the search at each change.
+      n <- 50L
+      start_analysis(n * length(ranged) + 1L, function() {
+        out <- tryCatch(shiny::withProgress(pex_oneway(m, ranged, n = n),
+                                            message = "Running every strategy over each range"),
+                        error = analysis_error)
+        if (is.null(out)) return()
+        ow_res(list(res = out, version = results_version()))
+        choices <- c("Every parameter" = "*", stats::setNames(ranged, ranged))
+        keep <- isTRUE(input$ow_show %in% ranged)
+        shiny::updateSelectInput(session, "ow_show", choices = choices,
+                                 selected = if (keep) input$ow_show else "*")
+      }, about = TRUE)
+    })
+    output$ow_text <- shiny::renderUI({
+      r <- ow_res()
+      if (is.null(r)) return(NULL)
+      s <- .pex_oneway_sentences(r$res)
+      pars <- r$res$parameters$parameter
+      one <- isTRUE(input$ow_show %in% pars)
+      shiny::tagList(stale_note(r), shiny::p(s[1L]),
+                     if (one) shiny::p(s[match(input$ow_show, pars) + 1L]),
+                     same_patients(r$res))
+    })
+    .pex_readout_plot(input, output, "ow_plot", function() {
+      r <- ow_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run."))
+      pars <- r$res$parameters$parameter
+      pex_plot_oneway(r$res, if (isTRUE(input$ow_show %in% pars)) input$ow_show)
+    })
+
     # Two-way: blank ends of the ranges take the parameters' DSA values.
     shiny::observeEvent(input$run_tw, {
       m <- model()
@@ -5623,6 +5683,7 @@ pexeasy_app <- function(model = NULL) {
               pex_report(full_model(), file, dsa = fresh(dsa_res()),
                          scenarios = fresh(scen_res()), psa = fresh(psa_res()), wtp = wtp_grid(),
                          threshold = fresh(th_res()), twoway = fresh(tw_res()),
+                         oneway = fresh(ow_res()),
                          population = voi_population(), replicate = fresh(rep_res()),
                          subgroups = fresh(sg_res()), calibration = current_calibration(),
                          evsi = current_evsi(), enbs = current_enbs(),
@@ -5646,7 +5707,8 @@ pexeasy_app <- function(model = NULL) {
               pex_methods(full_model(), file, dsa = fresh(dsa_res()),
                           scenarios = fresh(scen_res()), psa = fresh(psa_res()),
                           wtp = wtp_grid(), threshold = fresh(th_res()),
-                          twoway = fresh(tw_res()), population = voi_population(),
+                          twoway = fresh(tw_res()), oneway = fresh(ow_res()),
+                          population = voi_population(),
                           format = format, replicate = fresh(rep_res()),
                           subgroups = fresh(sg_res()), calibration = current_calibration(),
                           evsi = current_evsi(), enbs = current_enbs(),

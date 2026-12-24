@@ -84,6 +84,7 @@ reference:
       - pex_dsa_fill_ranges
       - pex_tornado
       - pex_threshold
+      - pex_oneway
       - pex_twoway
       - pex_run_scenarios
       - pex_apply_scenario
