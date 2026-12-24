@@ -7858,3 +7858,31 @@ later), **Open** (needs your input before going further).
   the survivors' mix, refusals; the table added and replaced in a model; the
   app's form, undo.
 
+
+### D192. The builder's death from other causes from a life table — Adopted **[discuss]**
+
+- **What:** step 3 of *Build a model step by step* asks also for the years of
+  age in which the yearly risk of death from other causes doubles (blank: 8,
+  as before; parameter `other_death_doubling`), and *Fill in* fills in both
+  numbers from a country's life table (D191) for men, women or both, from
+  the age at the start: a Gompertz curve whose shape is fitted to the log
+  hazards -log(1 - q) by least squares weighted by the share alive at each
+  age, and whose level keeps the table's years lived from that age to 100.
+  A note gives the fit's share alive 20 years later by curve and table.
+- **Why:** beginners rarely know the doubling time; the life table gives
+  both numbers, and the builder's Markov formula and simulation draw stay
+  as they are. Weighting by the share alive fits the ages where people are;
+  a fit to the log hazards alone gave 0.3 to 0.4 fewer years lived from 60
+  (UK, Japan, US), as death rates rise more slowly at the oldest ages, so
+  the level is set to keep the years lived (the doubling years stay those of
+  the fit). Japan, UK, Nigeria, India, US from 30, 60, 80: shares alive
+  within 3 points of the table's 20 and 30 years on.
+- **[discuss]:** (1) a Gompertz curve, not the table itself: the builder
+  could use the table in its formulas (Markov `lookup()`, simulation draws
+  by age) in a later step; (2) the risk and doubling years shown to 4
+  digits; (3) the table counts deaths from all causes, the modelled
+  disease's included; (4) a refit is needed if the age or country changes
+  (the boxes are not linked).
+- **Test:** the fit keeps the years lived, doubling years and refusal of a
+  one-row table; the doubling years as a parameter and in the description,
+  blank is 8, text and 0 refused; the app's *Fill in* messages.

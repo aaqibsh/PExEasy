@@ -31,3 +31,16 @@ test_that("pex_add_life_table adds a life table to a model's lookup tables", {
   expect_equal(sum(m$tables$name == "mr_male"), 6)
   expect_error(pex_add_life_table(m, "GBR", name = "1table"), "must start with a letter")
 })
+
+test_that("a Gompertz curve fitted to a life table keeps its years lived", {
+  lt <- pex_life_table("JPN", "female", start_age = 60)
+  fit <- .pex_gompertz_from_life_table(lt)
+  expect_equal(fit$years, sum(fit$alive_table[-41] + fit$alive_table[-1]) / 2)
+  t <- seq(0, 40, by = 0.001)
+  s <- exp(-fit$h0 / fit$shape * expm1(fit$shape * t))
+  expect_equal(sum(diff(t) * (s[-1] + s[-length(s)]) / 2), fit$years, tolerance = 1e-6)
+  expect_equal(fit$doubling, log(2) / fit$shape)
+  expect_true(fit$doubling > 5 && fit$doubling < 9)
+  expect_lt(max(abs(fit$alive_curve - fit$alive_table)), 0.05)
+  expect_null(.pex_gompertz_from_life_table(lt[1, ]))
+})

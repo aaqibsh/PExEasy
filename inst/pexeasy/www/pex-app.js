@@ -176,6 +176,13 @@
     unsubscribe: function (el) {
       window.jQuery(el).off(".pexWizard");
     },
+    // R fills in boxes, such as step 3's from a life table (D192).
+    receiveMessage: function (el, data) {
+      if (Object.prototype.hasOwnProperty.call(data, "value")) {
+        el.value = data.value === null ? "" : String(data.value);
+        window.jQuery(el).trigger("change");
+      }
+    },
     getRatePolicy: function () {
       return { policy: "debounce", delay: 250 };
     }

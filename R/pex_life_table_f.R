@@ -147,3 +147,35 @@ pex_add_life_table <- function(model, country, sex = c("both", "male", "female")
   rownames(x$tables) <- NULL
   .pex_as_model(x)
 }
+
+# A Gompertz curve fitted to a life table (D192), `lt` as pex_life_table()
+# gives it: the hazard h0 * exp(shape * t) at t years after the table's first
+# age. The shape is fitted to the log hazards -log(1 - q) by least squares
+# weighted by the share of people alive at each age; h0 then keeps the
+# table's years lived from the first age to the last (100), which the fit
+# alone would lower, as death rates rise more slowly at the oldest ages than
+# the curve's. NULL if the hazard does not grow with age. Also the shares
+# alive at each age of the table by the table and by the curve.
+.pex_gompertz_from_life_table <- function(lt) {
+  n <- nrow(lt)
+  if (n < 2L) return(NULL)
+  t <- lt$age - lt$age[1L]
+  alive <- cumprod(c(1, 1 - lt$q[-n]))
+  log_h <- log(-log1p(-lt$q))
+  w <- alive / sum(alive)
+  t_mean <- sum(w * t)
+  h_mean <- sum(w * log_h)
+  shape <- sum(w * (t - t_mean) * (log_h - h_mean)) / sum(w * (t - t_mean)^2)
+  if (!is.finite(shape) || shape <= 0) return(NULL)
+  grid <- seq(0, t[n], length.out = ceiling(100 * t[n]) + 1L)
+  years <- function(log_h0) {
+    s <- exp(-exp(log_h0) / shape * expm1(shape * grid))
+    sum(diff(grid) * (s[-1L] + s[-length(s)]) / 2)
+  }
+  years_table <- sum(alive[-n] + alive[-1L]) / 2
+  log_h0 <- stats::uniroot(\(x) years(x) - years_table, h_mean - shape * t_mean + c(-1, 1),
+                           extendInt = "downX", tol = 1e-10)$root
+  h0 <- exp(log_h0)
+  list(h0 = h0, shape = shape, doubling = log(2) / shape, years = years_table, age = lt$age,
+       alive_table = alive, alive_curve = exp(-h0 / shape * expm1(shape * t)))
+}

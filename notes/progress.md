@@ -27439,6 +27439,16 @@ R/pex_life_table_f.R (`pex_life_table()`, `pex_add_life_table()`,
 build's copy in `data/` (not tried in a web build yet: the next web check).
 New tests in test-pex_life_table_f.R and one app test, run once (passed).
 
+## 11.62 The builder's death from other causes from a life table (D192)
+
+R/pex_app_wizard_f.R: step 3's box for the doubling years
+(`wz_other_doubling`, blank 8, `.pex_wizard_doubling_years()`), its check,
+the life-table row (`wz_lt_country`, `wz_lt_sex`, `wz_lt_share`, *Fill in*,
+note) and its observer; `.pex_gompertz_from_life_table()` in
+R/pex_life_table_f.R; pex-app.js's wizard number boxes take values from R
+(`receiveMessage`). New tests (life table fit; wizard parameter, answers,
+server), run once (passed). Not yet tried in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

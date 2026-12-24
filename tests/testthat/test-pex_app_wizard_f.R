@@ -194,6 +194,37 @@ test_that("the wizard takes moves back to an earlier state", {
   expect_equal(unname(pex_run(m)$trace[["No statin"]][3, ]), c(0.84, 0.14, 0.02))
 })
 
+test_that("step 3's years in which death from other causes doubles are a parameter", {
+  m <- .pex_wizard_model(wizard_alive_dead(age = 60, other_death = 1, other_doubling = 6.5))
+  p <- stats::setNames(m$parameters$value, m$parameters$name)
+  expect_equal(p[["other_death_doubling"]], 6.5)
+  expect_match(m$description, "doubles every 6.5 years of age", fixed = TRUE)
+  expect_error(.pex_wizard_model(wizard_alive_dead(age = 60, other_death = 1, other_doubling = 0)),
+               "^Step 3.*above 0")
+  inputs <- list(wz_type = "markov", wz_other = TRUE, wz_other_death = 1)
+  expect_equal(.pex_wizard_answers(\(x) inputs[[x]])$other_doubling, 8)
+  inputs$wz_other_doubling <- "7,5"
+  expect_true(is.nan(.pex_wizard_answers(\(x) inputs[[x]])$other_doubling))
+})
+
+test_that("step 3 fills in death from other causes from a country's life table", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(wz_open = 1, wz_lt_country = "", wz_lt_fill = 1)
+    expect_match(as.character(output$wz_lt_note$html), "Choose a country first")
+    session$setInputs(wz_lt_country = "JPN", wz_lt_sex = "female", wz_age = 60, wz_lt_fill = 2)
+    note <- as.character(output$wz_lt_note$html)
+    expect_match(note, "life table of Japan for women, 2023, fitted from age 60")
+    fit <- .pex_gompertz_from_life_table(pex_life_table("JPN", "female", start_age = 60))
+    expect_match(note, paste0(signif(100 * (1 - exp(-fit$h0)), 4), " of 100 die"), fixed = TRUE)
+    session$setInputs(wz_lt_sex = "both", wz_lt_share = 2, wz_lt_fill = 3)
+    expect_match(as.character(output$wz_lt_note$html), "share of men must be")
+  })
+})
+
 test_that(".pex_wizard_model names the step of each answer it cannot use", {
   bad <- function(pattern, ...) {
     expect_error(.pex_wizard_model(wizard_answers(...)), pattern)

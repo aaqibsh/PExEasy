@@ -36,6 +36,12 @@
 # 1990, doi:10.1126/science.2392680).
 .pex_wizard_doubling <- 8
 
+# The years in which that risk doubles: step 3's answer (D192), or Gompertz's
+# 8 where there is none.
+.pex_wizard_doubling_years <- function(a) {
+  if (.pex_wizard_finite(a$other_doubling)) a$other_doubling else .pex_wizard_doubling
+}
+
 # A lifetime ends at this age.
 .pex_wizard_max_age <- 100
 
@@ -403,6 +409,10 @@
       if (!(finite(a$other_death) && a$other_death >= 0 && a$other_death <= 100)) {
         return(paste("The number of 100 people who die of other causes within a year must be a",
                      "number from 0 to 100."))
+      }
+      if (!none(a$other_doubling) && !(finite(a$other_doubling) && a$other_doubling > 0)) {
+        return(paste("The years of age in which the risk of death from other causes doubles",
+                     "must be a number above 0, or blank for", .pex_wizard_doubling, "years."))
       }
     }
     if (identical(a$horizon, "lifetime")) {
@@ -1129,7 +1139,7 @@
         c(paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
                  "year? (step 3): ", num(a$other_death), " of 100."),
           paste0("Years in which the yearly risk of death from other causes doubles, by ",
-                 "Gompertz's law of mortality (step 3): ", .pex_wizard_doubling, "."))
+                 "Gompertz's law of mortality (step 3): ", num(.pex_wizard_doubling_years(a)), "."))
       },
       if (horizon) paste0("Time horizon, in years (step 3): ", num(a$horizon), "."),
       paste0("Of 100 people in ", later$from, " at the start of a year, ",
@@ -1199,7 +1209,8 @@
               paste0("Weeks that the drop in quality of life at each ", de$event,
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
-              if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
+              if (other) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
+              if (horizon) a$horizon,
               later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, y_value,
               unname(a$trait_shares[traits]) / 100, te$hr, unname(tother), tee$rr, care,
               gc$cost, unname(yc), unname(c0), unname(ca),
@@ -1460,7 +1471,7 @@
         paste0("for ", num(a$horizon), " years"),
       " in cycles of ", cycle$text,
       if (other) paste0(", and the risk of death from other causes doubles every ",
-                        .pex_wizard_doubling, " years of age"),
+                        num(.pex_wizard_doubling_years(a)), " years of age"),
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "transitions (6) turn the yearly numbers into those of a cycle",
       if (length(p$followed)) {
@@ -2072,7 +2083,7 @@
                "first year there)")
       },
       if (other) paste0(", and the risk of death from other causes doubles every ",
-                        .pex_wizard_doubling, " years of age"),
+                        num(.pex_wizard_doubling_years(a)), " years of age"),
       if (length(happening)) {
         paste(". The events of step 2 happen again and again at random times, at their yearly",
               "rates, without changing the state")
@@ -2802,6 +2813,10 @@
     age = if (is.null(age)) NA else age,
     age_sd = if (is.null(age_sd)) NA else age_sd,
     other_death = if (other) required(get("wz_other_death")) else NA,
+    other_doubling = if (other) {
+      doubling <- number(get("wz_other_doubling"))
+      if (is.null(doubling)) .pex_wizard_doubling else doubling
+    } else NA,
     horizon = if (identical(get("wz_horizon_kind"), "lifetime")) "lifetime" else
       required(get("wz_horizon")),
     cycle = text(get("wz_cycle")),
@@ -3306,10 +3321,31 @@
                .pex_wizard_field("wz_other_death", number("wz_other_death", NULL),
                                  paste("Of 100 people of that age, how many die of other causes",
                                        "within a year?"), width = "100%"),
-               intro("Take it from a life table of the country: the probability of death",
-                     "within a year at that age (qx), times 100. The model doubles it every",
-                     .pex_wizard_doubling, "years of age, as the risk of death grows in",
-                     "people.")),
+               .pex_wizard_field("wz_other_doubling", number("wz_other_doubling", NULL),
+                                 paste0("Years of age in which that risk doubles (blank: ",
+                                        .pex_wizard_doubling, ")"), width = "100%"),
+               intro("Take them from a life table of the country: the probability of death",
+                     "within a year at that age (qx), times 100, and the years in which it",
+                     "doubles, about", .pex_wizard_doubling, "in people. Or fill both in from",
+                     "a country's life table of 2023 (United Nations), fitted from the age at",
+                     "the start:"),
+               shiny::div(class = "pex-inline",
+                          shiny::selectizeInput("wz_lt_country", "Life table of",
+                                                .pex_life_table_choices(),
+                                                selected = text("wz_lt_country", ""),
+                                                width = "14rem"),
+                          shiny::selectInput("wz_lt_sex", "For",
+                                             c("Men and women" = "both", "Men" = "male",
+                                               "Women" = "female"),
+                                             selected = text("wz_lt_sex", "both"),
+                                             width = "10rem"),
+                          shiny::conditionalPanel(
+                            "input.wz_lt_sex == 'both'",
+                            .pex_wizard_field("wz_lt_share", number("wz_lt_share", 0.5),
+                                              "Share of men", width = "8rem")),
+                          shiny::actionButton("wz_lt_fill", "Fill in",
+                                              class = "pex-btn-inline")),
+               shiny::uiOutput("wz_lt_note")),
              shiny::radioButtons("wz_horizon_kind", "For how long?", width = "100%",
                                  choiceNames = c("Their lifetime, to age 100",
                                                  "A number of years"),
@@ -3396,6 +3432,7 @@
   step <- shiny::reactiveVal(1L)
   error <- shiny::reactiveVal(NULL)
   review <- shiny::reactiveVal(NULL)
+  lt_note <- shiny::reactiveVal(NULL)
   get <- function(id) input[[id]]
   answers <- function() shiny::isolate(.pex_wizard_answers(get))
   engine_info <- function() if (!is.null(engine)) shiny::isolate(engine$info())
@@ -3406,6 +3443,7 @@
   shiny::observeEvent(input$wz_open, {
     error(NULL)
     review(NULL)
+    lt_note(NULL)
     step(1L)
     shiny::showModal(.pex_wizard_ui(function(id) shiny::isolate(input[[id]]), engine_info()))
   })
@@ -3425,6 +3463,52 @@
     shiny::updateSelectInput(session, "wz_start", choices = living,
                              selected = if (isTRUE(start %in% living)) start else living[1L])
   }, ignoreInit = TRUE)
+  # Step 3's life table fills in the yearly risk of death from other causes at
+  # the age at the start and the years in which it doubles, from a Gompertz
+  # curve fitted to the table from that age (D192).
+  output$wz_lt_note <- shiny::renderUI(lt_note())
+  shiny::observeEvent(input$wz_lt_fill, {
+    say <- function(...) lt_note(shiny::p(class = "text-muted", paste0(...)))
+    country <- input$wz_lt_country %||% ""
+    age <- input$wz_age
+    sex <- input$wz_lt_sex %||% "both"
+    share <- input$wz_lt_share
+    if (!nzchar(country)) return(say("Choose a country first."))
+    if (!(.pex_wizard_finite(age) && age >= 0 && age < .pex_wizard_max_age)) {
+      return(say("Give the age at the start first, from 0 to below ", .pex_wizard_max_age,
+                 ": the life table is fitted from that age."))
+    }
+    if (sex == "both" && !(.pex_wizard_finite(share) && share >= 0 && share <= 1)) {
+      return(say("The share of men must be a number from 0 to 1."))
+    }
+    from <- floor(age)
+    lt <- pex_life_table(country, sex, male_share = if (sex == "both") share else 0.5,
+                         start_age = from)
+    fit <- .pex_gompertz_from_life_table(lt)
+    if (is.null(fit)) {
+      return(say("The risk of death in this life table does not grow with age from age ",
+                 from, ", so no curve that doubles it can be fitted."))
+    }
+    # The fitted risk at the age itself, which can fall within the year.
+    other <- signif(100 * (1 - exp(-fit$h0 * exp(fit$shape * (age - from)))), 4)
+    doubling <- signif(fit$doubling, 4)
+    session$sendInputMessage("wz_other_death", list(value = other))
+    session$sendInputMessage("wz_other_doubling", list(value = doubling))
+    countries <- pex_life_table_countries()
+    who <- switch(sex, male = "men", female = "women",
+                  paste0("men and women (", signif(100 * share, 3), "% men at ", from, ")"))
+    later <- match(from + 20, fit$age)
+    say("Filled in from the life table of ", countries$country[countries$iso3 == country],
+        " for ", who, ", 2023, fitted from age ", from, ": ", other, " of 100 die within a ",
+        "year at ", age, ", and the risk doubles every ", doubling, " years. The curve keeps ",
+        "the table's years lived from ", from, " to ", .pex_wizard_max_age, " (",
+        format(round(fit$years, 1), nsmall = 1), ")",
+        if (!is.na(later)) {
+          paste0("; alive at ", from + 20, ": ", round(100 * fit$alive_curve[later]),
+                 "% by the curve, ", round(100 * fit$alive_table[later]), "% by the table")
+        },
+        ". The table counts deaths from every cause, the disease's included.")
+  })
   shiny::observeEvent(input$wz_back, {
     if (step() > 1L) {
       error(NULL)
