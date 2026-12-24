@@ -155,3 +155,18 @@ by others, so that the app also runs in a web browser:
   hazards) and generalized gamma distribution functions of flexsurv 2.4.0
   (Christopher Jackson; GPL (>= 2)), written again in base R with its
   formulas, parameter checks and random draws, two slips corrected (D180).
+
+
+3. Data from other sources
+--------------------------
+
+- inst/pexeasy/life_tables.rds, read by pex_life_table(): United Nations,
+  Department of Economic and Social Affairs, Population Division (2024).
+  World Population Prospects 2024, complete life tables, medium variant,
+  estimates for 2023 (<https://population.un.org/wpp/>). Copyright (C) 2024
+  United Nations, made available under a Creative Commons license
+  CC BY 3.0 IGO (<http://creativecommons.org/licenses/by/3.0/igo/>).
+  Changes: only 2023, countries and areas, men and women; probabilities
+  stored as integers (times 1e8); the open age group 100 and over given a
+  year's probability, 1 - exp(-m), from its death rate m. Built by
+  tools/build_life_tables.R.

@@ -27431,6 +27431,14 @@ R/pex_model_f.R; the settings card's *Reference case of* and *Use*. Values
 from web searches and the HAS guide's PDF (D190 lists them and what is
 still to check). Two new tests ran once (passed).
 
+## 11.61 Life tables of countries (D191)
+
+R/pex_life_table_f.R (`pex_life_table()`, `pex_add_life_table()`,
+`pex_life_table_countries()`), `tools/build_life_tables.R` and its
+`inst/pexeasy/life_tables.rds`; the lookup tables' panel's form; the web
+build's copy in `data/` (not tried in a web build yet: the next web check).
+New tests in test-pex_life_table_f.R and one app test, run once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

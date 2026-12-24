@@ -7832,3 +7832,29 @@ later), **Open** (needs your input before going further).
 - **Test:** the table's columns and values, NICE and PBAC applied (the
   threshold kept where none is stated), refusal; the app's button, undo.
 
+### D191. Life tables of countries — Adopted **[discuss]**
+
+- **What:** `pex_life_table()`, `pex_add_life_table()` and
+  `pex_life_table_countries()` (R/pex_life_table_f.R) give the yearly
+  probabilities of death by age in 2023 of 237 countries and areas, from the
+  UN's World Population Prospects 2024 (complete life tables, medium
+  variant), for men, women, or both: the survivors' mix of a group with a
+  share of men at a start age. The app's lookup tables' panel has a form.
+  `tools/build_life_tables.R` builds `inst/pexeasy/life_tables.rds` (131 KB)
+  from the UN's files; the web build copies it to `data/` and names the
+  folder in the option `pexeasy.data`.
+- **Why:** plan 5.4's built-in life tables for beginners. The UN's tables
+  cover every country in one source under CC BY 3.0 IGO, which allows
+  copies with credit (inst/COPYRIGHTS); national tables (ONS, NCHS) differ
+  by country in format and licence.
+- **[discuss]:** (1) 2023 only, a period table: no projected improvements in
+  mortality (the UN's projections to 2100 could give cohort tables); (2) the
+  UN's 2023 figures are estimates, and national statistics offices' tables
+  may differ slightly; (3) ages 100 and over keep the rate of the open age
+  group; (4) the builder (step 3) still uses its Gompertz death from other
+  causes: a life table there is a next step; (5) deaths from the modelled
+  disease are not taken out.
+- **Test:** UN values reproduced (Burundi, men, ages 0 to 2), name and code,
+  the survivors' mix, refusals; the table added and replaced in a model; the
+  app's form, undo.
+

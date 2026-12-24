@@ -1256,6 +1256,24 @@ test_that("server copies a strategy under a new name", {
   })
 })
 
+test_that("server adds a country's life table to the lookup tables", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    first <- model()
+    session$setInputs(lt_country = "", add_life_table = 1)
+    expect_identical(model(), first)
+    session$setInputs(lt_country = "JPN", lt_sex = "both", lt_male_share = 0.5,
+                      lt_start_age = 40, lt_name = "lt_jp", add_life_table = 2)
+    expect_identical(model(), pex_add_life_table(first, "JPN", "both", start_age = 40,
+                                                 name = "lt_jp"))
+    session$setInputs(undo = 1)
+    expect_identical(model(), first)
+  })
+})
+
 test_that("server applies the reference case of an HTA body", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

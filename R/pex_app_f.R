@@ -1660,7 +1660,28 @@ pexeasy_app <- function(model = NULL) {
           shiny::p(class = "text-muted",
                    "Each table has keys (x) and values (y); ", shiny::code("lookup(table, x)"),
                    " returns the value of the largest key at or below x."),
-          .pex_grid_div("grid_tables")),
+          .pex_grid_div("grid_tables"),
+          shiny::p(class = "text-muted mt-3",
+                   "A country's life table: the yearly probabilities of death by age in 2023,",
+                   "from the United Nations' World Population Prospects 2024 (CC BY 3.0 IGO).",
+                   "For a cycle's probability at the age", shiny::code("age", .noWS = "after"),
+                   ", write", shiny::code("rescale_prob(lookup(life_table, age), 1, cycle_length)",
+                                         .noWS = "after"), "."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectizeInput("lt_country", "Life table of",
+                                           .pex_life_table_choices(), width = "15rem"),
+                     shiny::selectInput("lt_sex", "For", c("Men and women" = "both",
+                                                           "Men" = "male", "Women" = "female"),
+                                        width = "10rem"),
+                     shiny::conditionalPanel(
+                       "input.lt_sex == 'both'",
+                       shiny::numericInput("lt_male_share", "Share of men", 0.5, min = 0, max = 1,
+                                           step = 0.05, width = "8rem")),
+                     shiny::numericInput("lt_start_age", "From age", 0, min = 0, max = 100,
+                                         step = 1, width = "7rem"),
+                     shiny::textInput("lt_name", "Table name", "life_table", width = "9rem"),
+                     shiny::actionButton("add_life_table", "Add the life table",
+                                         class = "pex-btn-inline"))),
         .pex_expert(bslib::accordion_panel(
           "Correlations between parameters (probabilistic analysis)",
           shiny::p(class = "text-muted",
@@ -4642,6 +4663,32 @@ pexeasy_app <- function(model = NULL) {
                if (is.na(row$wtp)) " The willingness to pay is as it was: check it.",
                if (length(rates)) " Scenarios > Add discounting scenarios has its rates."),
         duration = 20)
+    })
+
+    # A country's life table as a lookup table (D191).
+    shiny::observeEvent(input$add_life_table, {
+      if (!nzchar(input$lt_country %||% "")) {
+        shiny::showNotification("Choose a country first.", type = "warning")
+        return()
+      }
+      name <- trimws(input$lt_name %||% "")
+      new <- tryCatch(
+        pex_add_life_table(model(), input$lt_country, input$lt_sex,
+                           male_share = input$lt_male_share %||% 0.5,
+                           start_age = input$lt_start_age, name = name),
+        error = function(e) {
+          shiny::showNotification(sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)),
+                                  type = "warning")
+          NULL
+        })
+      if (is.null(new)) return()
+      set_model(new)
+      push_grid("tables")
+      shiny::showNotification(
+        paste0("Table ", name, " holds the yearly probabilities of death from age ",
+               input$lt_start_age, " to 100. In a formula, rescale_prob(lookup(", name,
+               ", age), 1, cycle_length) is a cycle's probability at the age 'age'."),
+        duration = 15)
     })
 
     # One scenario per rate, costs and effects discounted alike (D188).
