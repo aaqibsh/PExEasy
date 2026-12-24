@@ -7932,3 +7932,33 @@ later), **Open** (needs your input before going further).
 - **Test:** the mean and range of 40,000 draws, the quantiles against
   `qbeta()`, the median of a symmetric PERT, both refusals.
 
+### D195. A partitioned survival model built step by step — Adopted **[discuss]**
+
+- **What:** step 3 of *Build a model step by step* offers a partitioned
+  survival model (`type = "psm"`). Step 4 asks, for each living state's
+  curve (alive in it or a better state; the last is overall survival), how
+  many of 100 people with the first strategy are still in it at one or two
+  times (`wz_ct1`, `wz_ct2`; `wz_cs1`, `wz_cs2`). The answers are
+  parameters (`years_1`, `years_2`, `s1_<curve>`, `s2_<curve>`, `os` for
+  overall survival); calculations give a Weibull curve through two numbers
+  (shape log(log s2 / log s1) / log(t2 / t1), scale t1 / (-log s1)^(1/shape))
+  or an exponential one through one. Step 5 asks a hazard ratio per strategy
+  and curve (`wz_chr`), a power of the curve; with years of effect the curve
+  is S(t) S(min(t, years))^(hr - 1). Costs, quality of life, one-off values
+  and events are those of the Markov builder; step 8 prompts where a curve
+  rises above the next one.
+- **Why:** plan 5.4 "the builder for other model types"; most HTA models of
+  cancer are partitioned survival models, and trials report survival at
+  landmark times.
+- **[discuss]:** (1) two numbers give an exact Weibull curve, not a fit to
+  the whole Kaplan-Meier curve (page 6a fits curves for experts); (2) no
+  death from other causes, and the extrapolated curves are not capped by a
+  life table; (3) effects stop at once after their years, without fading;
+  (4) everyone starts in the first state, and one-off costs on arriving are
+  only those of death, as the engine allows; (5) hazard ratios of the curves
+  are independent, so a strategy's curves can cross, which the engine
+  lowers and step 8 reports.
+- **Test:** curves equal to the `cancer_psm` example's give its life years
+  in each state; an exponential curve; the refusals of crossing numbers and
+  of another starting state.
+

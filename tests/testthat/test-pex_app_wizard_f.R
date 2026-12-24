@@ -2594,3 +2594,30 @@ test_that("server builds a model with events step by step", {
     expect_equal(model()$state_values, expected$state_values)
   })
 })
+
+test_that("the builder makes a partitioned survival model from curves read at two times", {
+  S <- function(t, shape, scale) 100 * exp(-(t / scale)^shape)
+  a <- wizard_answers(
+    strategies = c("Standard care", "New drug"), states = c("Progression-free", "Progressed",
+                                                            "Death"),
+    start = "Progression-free", type = "psm", horizon = 20, cycle = "month", moves = NULL,
+    effects = NULL, curve_years = c(1, 2),
+    curves = data.frame(state = c("Progression-free", "Progressed"),
+                        first = c(S(1, 1.25, 1.1), S(1, 1.15, 2.6)),
+                        second = c(S(2, 1.25, 1.1), S(2, 1.15, 2.6))),
+    curve_effects = data.frame(strategy = "New drug", state = c("Progression-free", "Progressed"),
+                               hr = c(0.6, 0.75)),
+    state_costs = c(`Progression-free` = 4800, Progressed = 14400), strategy_costs = NULL,
+    utilities = c(`Progression-free` = 0.75, Progressed = 0.55))
+  m <- .pex_wizard_model(a)
+  expect_equal(m$type, "psm")
+  expect_true("surv_weibull(time, shape_os, scale_os)^hr_new_drug_os" %in% m$curves$expression)
+  expect_equal(pex_run(m)$by_state$ly_undisc,
+               pex_run(pex_example("cancer_psm"))$by_state$ly_undisc, tolerance = 1e-6)
+  a$curves$second <- NA
+  expect_true("surv_weibull(time, 1, scale_os)" %in% .pex_wizard_model(a)$curves$expression)
+  a$curves$first <- c(80, 70)
+  expect_match(.pex_wizard_check(a, 4), "80 of 100 people are still alive in Progression-free")
+  a$start <- "Progressed"
+  expect_match(.pex_wizard_check(a, 3), "everyone starts in the first state")
+})

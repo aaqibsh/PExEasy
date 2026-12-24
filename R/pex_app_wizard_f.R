@@ -7,8 +7,9 @@
 # within a year, in their first year in a state where it differs, D165,
 # hazard ratios, yearly and one-off costs, quality of life and its drops for
 # some weeks, D163, and events that happen again and again, with their
-# yearly rates and rate ratios, D164). It builds a Markov model, or a
-# patient-level simulation (D162), in which people can also have
+# yearly rates and rate ratios, D164). It builds a Markov model, a
+# partitioned survival model from survival curves read at two times (D195),
+# or a patient-level simulation (D162), in which people can also have
 # characteristics other than age that change their risks (D166), whose
 # parameters, calculations and transitions or reactions an expert can read
 # and edit. The numbers are per year whatever the cycle: the formulas
@@ -149,9 +150,9 @@
 }
 
 # "A", "A and B", "A, B and C".
-.pex_wizard_and <- function(x) {
+.pex_wizard_and <- function(x, word = "and") {
   if (length(x) < 2L) return(x)
-  paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+  paste(paste(x[-length(x)], collapse = ", "), word, x[length(x)])
 }
 
 # The states in which people are alive: all but the last.
@@ -161,11 +162,85 @@
 .pex_wizard_pid <- function(...) paste(..., sep = "\r", recycle0 = TRUE)
 
 # The states that people arrive in: those that the moves of step 4 reach and,
-# with death from other causes, death.
+# with death from other causes, death; in a partitioned survival model, whose
+# curves do not say who enters the other states, death alone (D195).
 .pex_wizard_reached <- function(a) {
+  dead <- a$states[length(a$states)]
+  if (identical(a$type, "psm")) return(dead)
   to <- .pex_wizard_up(a)$to
-  if (!.pex_wizard_none(a$other_death)) to <- c(to, a$states[length(a$states)])
+  if (!.pex_wizard_none(a$other_death)) to <- c(to, dead)
   a$states[a$states %in% to]
+}
+
+# The survival curves of a partitioned survival model (D195), one for each
+# living state: the share of people alive in it or in a better state, the
+# last one being overall survival. `still` says whom a curve counts, `leave`
+# what lowers it, and `first` and `second` hold how many of 100 people are
+# still in it at the two times of step 4 (NA where blank).
+.pex_wizard_curves <- function(a) {
+  living <- .pex_wizard_living(a)
+  n <- length(living)
+  last <- seq_len(n) == n
+  or <- vapply(seq_len(n), \(k) .pex_wizard_and(living[seq_len(k)], "or"), character(1))
+  k <- match(living, a$curves$state)
+  data.frame(state = living, still = ifelse(last, "alive", paste("alive in", or)),
+             leave = ifelse(last, "dying", paste("leaving", or)),
+             first = a$curves$first[k], second = a$curves$second[k])
+}
+
+# The problem with the survival curves of step 4 (D195), or NULL: the first
+# time at which they are read is above 0 and the second, if any, later; each
+# curve has a number of 100 people still in it at the first time, above 0 and
+# below 100, and at the second time, if any, a smaller one; and no curve is
+# above the curve of the next state, which counts its people too.
+.pex_wizard_curve_problem <- function(a) {
+  finite <- .pex_wizard_finite
+  none <- .pex_wizard_none
+  num <- .pex_wizard_num
+  t1 <- a$curve_years[1L]
+  t2 <- a$curve_years[2L]
+  if (!(finite(t1) && t1 > 0)) {
+    return("The first time at which the curves are read must be a number of years above 0.")
+  }
+  if (!none(t2) && !(finite(t2) && t2 > t1)) {
+    return(paste("The second time at which the curves are read must be a number of years above",
+                 "the first, or blank."))
+  }
+  cv <- .pex_wizard_curves(a)
+  after <- \(t) paste0("after ", num(t), " year", if (t != 1) "s")
+  for (k in seq_len(nrow(cv))) {
+    s1 <- cv$first[k]
+    s2 <- cv$second[k]
+    still <- cv$still[k]
+    if (none(s1)) {
+      return(paste0("Enter how many of 100 people are still ", still, " ", after(t1), "."))
+    }
+    if (!(finite(s1) && s1 > 0 && s1 < 100)) {
+      return(paste0("The number of 100 people still ", still, " ", after(t1), " must be a number ",
+                    "above 0 and below 100."))
+    }
+    if (none(s2)) next
+    if (none(t2)) {
+      return(paste("Give the second time at which the curves are read, or leave the numbers of",
+                   "that time blank."))
+    }
+    if (!(finite(s2) && s2 > 0 && s2 < s1)) {
+      return(paste0("The number of 100 people still ", still, " ", after(t2), " must be a number ",
+                    "above 0 and below the number ", after(t1), " (", num(s1), ")."))
+    }
+  }
+  for (k in seq_len(nrow(cv) - 1L)) {
+    for (j in 1:2) {
+      x <- if (j == 1L) cv$first[k + 0:1] else cv$second[k + 0:1]
+      if (!anyNA(x) && x[1L] > x[2L]) {
+        return(paste0("A", substring(after(a$curve_years[j]), 2L), ", ", num(x[1L]),
+                      " of 100 people are still ",
+                      cv$still[k], " but only ", num(x[2L]), " are still ", cv$still[k + 1L],
+                      ", which counts them too: the first number cannot be the larger."))
+      }
+    }
+  }
+  NULL
 }
 
 # The moves that happen: those with a number above 0 in the table of moves of
@@ -285,6 +360,9 @@
   a$effect_years <- named(a$effect_years)
   a$effect_fade <- named(a$effect_fade)
   a$cost_years <- named(a$cost_years)
+  a$curve_years <- c(suppressWarnings(as.numeric(a$curve_years)), NA, NA)[1:2]
+  a$curves <- table(a$curves, c("state", "first", "second"), c("first", "second"))
+  a$curve_effects <- table(a$curve_effects, c("strategy", "state", "hr"))
   if (.pex_wizard_none(a$type)) a$type <- "markov"
   a
 }
@@ -377,10 +455,18 @@
   function(a) {
     finite <- .pex_wizard_finite
     none <- .pex_wizard_none
-    if (!(length(a$type) == 1L && isTRUE(a$type %in% c("markov", "des")))) {
-      return("Choose how the model follows the people: as one group, or one person at a time.")
+    if (!(length(a$type) == 1L && isTRUE(a$type %in% c("markov", "psm", "des")))) {
+      return(paste("Choose how the model follows the people: as one group, by survival curves,",
+                   "or one person at a time."))
     }
     sim <- a$type == "des"
+    # A partitioned survival model's curves all start at 1 (D195).
+    first <- .pex_wizard_living(a)[1L]
+    if (a$type == "psm" && !identical(a$start, first)) {
+      return(paste0("In a partitioned survival model everyone starts in the first state, ", first,
+                    ", as its survival curves start with everyone in it: choose it in step 2 ",
+                    "or put the states in another order."))
+    }
     if (!sim && length(a$traits)) {
       return(paste("Characteristics other than age need a simulation, which follows one person",
                    "at a time: a Markov model follows one group."))
@@ -443,6 +529,10 @@
     NULL
   },
   function(a) {
+    if (a$type == "psm") {
+      problem <- .pex_wizard_curve_problem(a)
+      if (!is.null(problem)) return(problem)
+    }
     mv <- a$moves
     living <- .pex_wizard_living(a)
     for (k in seq_len(nrow(mv))) {
@@ -566,6 +656,36 @@
     if (!is.null(twice)) {
       return(paste0("The hazard ratio of ", twice[1L], " for moving from ", twice[2L], " to ",
                     twice[3L], " is given more than once."))
+    }
+    # The hazard ratios of the survival curves of a partitioned survival model
+    # (D195), whose effects stop at once.
+    ch <- a$curve_effects
+    cv <- .pex_wizard_curves(a)
+    for (k in seq_len(nrow(ch))) {
+      s <- ch$strategy[k]
+      if (identical(s, first)) {
+        return(paste0("Hazard ratios compare a strategy with ", first, ", the first strategy, ",
+                      "so ", first, " cannot have one."))
+      }
+      if (!(s %in% a$strategies)) return(paste0("There is no strategy '", s, "'."))
+      j <- match(ch$state[k], cv$state)
+      if (a$type != "psm" || is.na(j)) {
+        return(paste0("There is no survival curve of ", ch$state[k], " in step 4, so it cannot ",
+                      "have a hazard ratio."))
+      }
+      if (!(is.finite(ch$hr[k]) && ch$hr[k] >= 0)) {
+        return(paste0("The hazard ratio of ", s, " for ", cv$leave[j], " must be a number of 0 ",
+                      "or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(ch$strategy, ch$state)
+    if (!is.null(twice)) {
+      return(paste0("The hazard ratio of ", twice[1L], " for ", cv$leave[cv$state == twice[2L]],
+                    " is given more than once."))
+    }
+    if (a$type == "psm" && length(a$effect_fade)) {
+      return(paste("In a partitioned survival model a strategy's effect stops at once after its",
+                   "years: leave the years of fading away blank."))
     }
     # The years from the start that each strategy's effect lasts in full
     # (D167), and those over which it then fades away (11.31), after which
@@ -1033,6 +1153,18 @@
   followed <- .pex_wizard_followed(a, mv)
   later <- mv[mv$number > 0, , drop = FALSE]
   first_year <- mv[which(mv$first > 0), , drop = FALSE]
+  # The survival curves of a partitioned survival model (D195), each with its
+  # key ("os" for overall survival), those with a number at the second time
+  # (`cv2`), and each strategy's hazard ratios other than 1 (`ch`).
+  psm <- a$type == "psm"
+  cv <- .pex_wizard_curves(a)
+  if (!psm) cv <- cv[0L, , drop = FALSE]
+  cv$key <- if (psm) c(unname(key[cv$state[-nrow(cv)]]), "os") else character(0)
+  ckey <- stats::setNames(cv$key, cv$state)
+  cv2 <- cv[!is.na(cv$second), , drop = FALSE]
+  after <- function(t) if (psm && !is.na(t)) paste0("after ", num(t), " year", if (t != 1) "s")
+  ch <- a$curve_effects[a$curve_effects$hr != 1, , drop = FALSE]
+  ch <- ch[order(match(ch$state, states), match(ch$strategy, strategies)), , drop = FALSE]
   ef <- a$effects
   ef <- ef[ef$hr != 1, , drop = FALSE]
   ef <- ef[order(match(id(ef$from, ef$to), id(mv$from, mv$to)),
@@ -1071,7 +1203,7 @@
   # The years that strategies' effects and yearly costs last (D167), where
   # they change something: a strategy's effect is its hazard ratios and rate
   # ratios other than 1, and its yearly costs are those above 0.
-  ye <- a$effect_years[names(a$effect_years) %in% c(ef$strategy, ee$strategy)]
+  ye <- a$effect_years[names(a$effect_years) %in% c(ef$strategy, ee$strategy, ch$strategy)]
   ye <- ye[order(match(names(ye), strategies))]
   yc <- a$cost_years[names(a$cost_years) %in% gc$strategy]
   yc <- yc[order(match(names(yc), strategies))]
@@ -1088,9 +1220,11 @@
   }
   pars <- data.frame(
     id = c(if (aged) "age", if (spread) "age_sd", if (other) c("other", "doubling"),
-           if (horizon) "horizon", id("p", later$from, later$to),
+           if (horizon) "horizon", if (psm) "t1", if (nrow(cv2)) "t2", id("s1", cv$state),
+           id("s2", cv2$state), id("p", later$from, later$to),
            id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
-           id("hr", ef$strategy, ef$from, ef$to), id("rr", ee$strategy, ee$event),
+           id("hr", ef$strategy, ef$from, ef$to), id("chr", ch$strategy, ch$state),
+           id("rr", ee$strategy, ee$event),
            ifelse(y_fade, id("yf", y_s), id("ye", y_s)), id("ts", traits),
            id("th", te$trait, te$from, te$to),
            id("to", names(tother)), id("tr", tee$trait, tee$event), id("c", living),
@@ -1101,11 +1235,14 @@
            c(rbind(id("ude", de$event), id("uwe", de$event)))),
     name = c(if (aged) "age_start", if (spread) "age_sd",
              if (other) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
+             if (psm) "years_1", if (nrow(cv2)) "years_2",
+             paste0("s1_", cv$key, recycle0 = TRUE), paste0("s2_", cv2$key, recycle0 = TRUE),
              paste("p", key[later$from], key[later$to], sep = "_", recycle0 = TRUE),
              paste("p_first", key[first_year$from], key[first_year$to], sep = "_",
                    recycle0 = TRUE),
              paste("rate", ekey[ev$event], key[ev$state], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
+             paste("hr", skey[ch$strategy], ckey[ch$state], sep = "_", recycle0 = TRUE),
              paste("rr", skey[ee$strategy], ekey[ee$event], sep = "_", recycle0 = TRUE),
              ifelse(y_fade, paste("years_fade", skey[y_s], sep = "_", recycle0 = TRUE),
                     paste("years_effect", skey[y_s], sep = "_", recycle0 = TRUE)),
@@ -1142,6 +1279,20 @@
                  "Gompertz's law of mortality (step 3): ", num(.pex_wizard_doubling_years(a)), "."))
       },
       if (horizon) paste0("Time horizon, in years (step 3): ", num(a$horizon), "."),
+      if (psm) {
+        paste0("First time at which the survival curves are read, in years from the start ",
+               "(step 4): ", num(a$curve_years[1L]), ".")
+      },
+      if (nrow(cv2)) {
+        paste0("Second time at which the survival curves are read, in years from the start ",
+               "(step 4): ", num(a$curve_years[2L]), ".")
+      },
+      paste0("Of 100 people with ", first, ", how many are still ", cv$still, " ",
+             after(a$curve_years[1L]), "? (step 4): ", vapply(cv$first, num, ""), " of 100.",
+             recycle0 = TRUE),
+      paste0("Of 100 people with ", first, ", how many are still ", cv2$still, " ",
+             after(a$curve_years[2L]), "? (step 4): ", vapply(cv2$second, num, ""), " of 100.",
+             recycle0 = TRUE),
       paste0("Of 100 people in ", later$from, " at the start of a year, ",
              ifelse(is.na(later$first), "", "after their first year there, "), "how many ",
              where(later$to), " a year later? (step 4): ", vapply(later$number, num, ""),
@@ -1154,6 +1305,10 @@
              ev$state, "? (step 4): ", vapply(ev$rate, num, ""), ".", recycle0 = TRUE),
       paste0("Hazard ratio of ", ef$strategy, " versus ", first, " for moving from ", ef$from,
              " to ", ef$to, " (step 5): ", vapply(ef$hr, num, ""), ".", recycle0 = TRUE),
+      paste0("Hazard ratio of ", ch$strategy, " versus ", first, " for ",
+             cv$leave[match(ch$state, cv$state)], ", which lowers the survival curve of the ",
+             "people still ", cv$still[match(ch$state, cv$state)], " (step 5): ",
+             vapply(ch$hr, num, ""), ".", recycle0 = TRUE),
       paste0("Rate ratio of ", ee$strategy, " versus ", first, " for ", ee$event, ", the same ",
              "in every state (step 5): ", vapply(ee$rr, num, ""), ".", recycle0 = TRUE),
       ifelse(y_fade,
@@ -1210,8 +1365,9 @@
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (other) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
-              if (horizon) a$horizon,
-              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, y_value,
+              if (horizon) a$horizon, if (psm) a$curve_years[1L],
+              if (nrow(cv2)) a$curve_years[2L], cv$first / 100, cv2$second / 100,
+              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ch$hr, ee$rr, y_value,
               unname(a$trait_shares[traits]) / 100, te$hr, unname(tother), tee$rr, care,
               gc$cost, unname(yc), unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
@@ -1257,6 +1413,7 @@
        event_cost = stats::setNames(unname(name[id("ce", names(ce))]), names(ce)),
        event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event),
        traits = traits, tkey = tkey, te = te, tother = tother, tee = tee, ef = ef, skey = skey,
+       psm = psm, cv = cv, ch = ch,
        effect_years = stats::setNames(unname(name[id("ye", names(ye))]), names(ye)),
        effect_fade = stats::setNames(unname(name[id("yf", names(yf))]), names(yf)),
        cost_years = stats::setNames(unname(name[id("yc", names(yc))]), names(yc)),
@@ -1266,7 +1423,9 @@
        })
 }
 
-# The Markov model of checked answers and their parts.
+# The Markov model of checked answers and their parts, or the partitioned
+# survival model (D195), which has the same values and survival curves in
+# place of transitions.
 .pex_wizard_markov <- function(a, p) {
   states <- p$states
   living <- p$living
@@ -1276,14 +1435,18 @@
   mv <- p$mv
   gc <- p$gc
   name <- p$name
+  psm <- p$psm
   num <- .pex_wizard_num
   id <- .pex_wizard_pid
   cycle <- .pex_wizard_cycles[[a$cycle]]
 
   # The share of each cycle before each strategy's effect or yearly costs
   # end (D167): calculations named by strategy, 1 until the end, the part
-  # before it in the cycle in which it comes, and 0 after.
+  # before it in the cycle in which it comes, and 0 after. A partitioned
+  # survival model's curves hold the years of their hazard ratios
+  # themselves, so its shares of an effect are those of its rate ratios.
   ye <- p$effect_years
+  if (psm) ye <- ye[names(ye) %in% p$ee$strategy]
   yf <- p$effect_fade
   yc <- p$cost_years
   shares <- .pex_wizard_unique(c(paste0("effect_share_", p$skey[names(ye)], recycle0 = TRUE),
@@ -1366,7 +1529,7 @@
       lapply(seq_along(strategies), \(i) c(strategies[i], x, y, f[i]))
   }
   rows <- list()
-  for (from in living) {
+  for (from in if (!psm) living) {
     for (to in states) {
       if (to == from) {
         rows <- c(rows, list(c(NA, from, to, "C")))
@@ -1379,8 +1542,10 @@
   }
   rows <- c(rows, list(c(NA, dead, dead, "1")))
   cell <- function(rows, j) vapply(rows, \(r) r[j], character(1))
-  transitions <- data.frame(strategy = cell(rows, 1L), from = cell(rows, 2L),
-                            to = cell(rows, 3L), expression = cell(rows, 4L))
+  transitions <- if (!psm) {
+    data.frame(strategy = cell(rows, 1L), from = cell(rows, 2L), to = cell(rows, 3L),
+               expression = cell(rows, 4L))
+  }
 
   calculations <- if (other || length(shares)) {
     data.frame(
@@ -1409,6 +1574,57 @@
                  ") / ", name[["doubling"]], ")), 1, cycle_length)"))
       }, vapply(names(ye), \(s) if (s %in% names(yf)) fading(ye[[s]], yf[[s]]) else until(ye[[s]]),
                 character(1), USE.NAMES = FALSE), until(yc)))
+  }
+  # A partitioned survival model's curves (D195): a Weibull curve through
+  # each curve's two numbers, or an exponential one (shape 1) through its one
+  # number, from calculations of its shape and scale. A strategy's hazard
+  # ratio raises its curve to that power, which holds for its years of
+  # effect, if any, after which the curve falls as fast as the first
+  # strategy's: S(t) S(min(t, years))^(hr - 1).
+  curves <- NULL
+  if (psm) {
+    cv <- p$cv
+    two <- !is.na(cv$second)
+    calc <- .pex_wizard_unique(c(paste0("shape_", cv$key[two], recycle0 = TRUE),
+                                 paste0("scale_", cv$key)),
+                               .pex_max_name_chars, c(p$pars$name, calculations$name))
+    shape <- rep("1", nrow(cv))
+    shape[two] <- calc[seq_len(sum(two))]
+    scale <- calc[sum(two) + seq_len(nrow(cv))]
+    t1 <- name[["t1"]]
+    s1 <- unname(name[id("s1", cv$state)])
+    s2 <- unname(name[id("s2", cv$state)])
+    whom <- paste("the people still", cv$still)
+    calculations <- rbind(data.frame(
+      name = calc,
+      description = c(
+        paste0("Shape of the Weibull survival curve of ", whom[two], ", through its numbers at ",
+               "the two times of step 4.", recycle0 = TRUE),
+        ifelse(two, paste0("Scale, in years, of the Weibull survival curve of ", whom,
+                           ", through its numbers at the two times of step 4."),
+               paste0("Scale, in years, of the exponential survival curve (a Weibull curve of ",
+                      "shape 1) of ", whom, ", through its number at the first time of ",
+                      "step 4."))),
+      expression = c(
+        if (any(two)) {
+          paste0("log(log(", s2[two], ") / log(", s1[two], ")) / log(", name[["t2"]], " / ", t1,
+                 ")")
+        },
+        ifelse(two, paste0(t1, " / (-log(", s1, "))^(1 / ", shape, ")"),
+               paste0(t1, " / -log(", s1, ")")))), calculations)
+    base <- paste0("surv_weibull(time, ", shape, ", ", scale, ")")
+    curves <- data.frame(strategy = rep(strategies, times = nrow(cv)),
+                         state = rep(cv$state, each = length(strategies)))
+    curves$expression <- unlist(lapply(seq_len(nrow(cv)), function(k) {
+      vapply(strategies, function(s) {
+        hr <- name[id("chr", s, cv$state[k])]
+        years <- p$effect_years[s]
+        if (is.na(hr)) return(base[k])
+        if (is.na(years)) return(paste0(base[k], "^", hr))
+        paste0(base[k], " * surv_weibull(pmin(time, ", years, "), ", shape[k], ", ", scale[k],
+               ")^(", hr, " - 1)")
+      }, character(1), USE.NAMES = FALSE)
+    }))
   }
   # Utilities are yearly in the engine; costs are per cycle, so the yearly
   # costs are multiplied by the cycle length. The events that happen again and
@@ -1465,7 +1681,9 @@
   pex_model(
     name = p$title,
     description = paste0(
-      "Built step by step from yearly numbers: everyone starts in ", a$start,
+      "Built step by step from ",
+      if (psm) "survival curves read at one or two times" else "yearly numbers",
+      ": everyone starts in ", a$start,
       if (p$has_age) paste0(", aged ", num(a$age), ","), " and is followed ",
       if (p$lifetime) paste0("to age ", .pex_wizard_max_age) else
         paste0("for ", num(a$horizon), " years"),
@@ -1473,7 +1691,11 @@
       if (other) paste0(", and the risk of death from other causes doubles every ",
                         num(.pex_wizard_doubling_years(a)), " years of age"),
       ". Each answer is a parameter (5) whose description holds its question; the ",
-      "transitions (6) turn the yearly numbers into those of a cycle",
+      if (psm) {
+        paste0("calculations (5) draw a Weibull curve through each curve's two numbers, or an ",
+               "exponential one through one, and the survival curves (6) share the people ",
+               "among the states, a strategy's hazard ratio being a power of a curve")
+      } else "transitions (6) turn the yearly numbers into those of a cycle",
       if (length(p$followed)) {
         paste0("; the moves out of ", .pex_wizard_and(p$followed), " differ in the first year ",
                "there, so the health states (3) track the time in ",
@@ -1490,7 +1712,11 @@
                                  if (length(loss)) "their losses of quality of life")),
                " in the states where they happen (7)")
       },
-      if (!is.null(p$lasting)) {
+      if (!is.null(p$lasting) && psm) {
+        paste0("; ", p$lasting, ": until then, a strategy's hazard ratios hold, after which its ",
+               "curves fall as fast as those of ", p$first,
+               if (length(shares)) ", and the calculations (5) give the share of each cycle")
+      } else if (!is.null(p$lasting)) {
         paste0("; ", p$lasting, ", as the calculations (5) give the share of each cycle before ",
                "they end", if (length(p$effect_fade)) {
                  ", or the share of the effect left, on average, as it fades"
@@ -1522,7 +1748,9 @@
                       })),
     parameters = p$pars[c("name", "description", "value")],
     calculations = calculations,
+    type = if (psm) "psm" else "markov",
     transitions = transitions,
+    curves = curves,
     state_values = state_values,
     entry_values = entry_values,
     start_values = start_values)
@@ -2179,7 +2407,7 @@
 # and its events that happen again and again (D164); `care` and `u` are the
 # yearly costs of care and the qualities of life, named by the living
 # states.
-.pex_wizard_choices <- function(strategies, pairs, move, own, care, u) {
+.pex_wizard_choices <- function(strategies, pairs, move, own, care, u, changes = "no move") {
   first <- strategies[1L]
   living <- names(u)
   prompts <- character(0)
@@ -2201,8 +2429,8 @@
       if (abs(m - m0) > .pex_wizard_tol * max(m, m0)) same <- FALSE
     }
     if (same && all(own(s) == 0)) {
-      add("Step 5. ", s, " changes no move and costs nothing more than ", first, " (step 6), ",
-          "so the two give the same results: check that this is what you meant.")
+      add("Step 5. ", s, " changes ", changes, " and costs nothing more than ", first,
+          " (step 6), so the two give the same results: check that this is what you meant.")
     }
   }
   free <- living[care[living] == 0]
@@ -2284,7 +2512,8 @@
 # and those of the yearly costs of a strategy with no yearly cost.
 .pex_wizard_duration_prompts <- function(a) {
   effective <- c(a$effects$strategy[a$effects$hr != 1],
-                 a$event_effects$strategy[a$event_effects$rr != 1])
+                 a$event_effects$strategy[a$event_effects$rr != 1],
+                 a$curve_effects$strategy[a$curve_effects$hr != 1])
   ye <- a$effect_years[!(names(a$effect_years) %in% effective)]
   yc <- a$cost_years[!(names(a$cost_years) %in% a$strategy_costs$strategy[
     a$strategy_costs$cost > 0])]
@@ -2409,7 +2638,9 @@
     }
     .pex_eval(.pex_parse(expr, "Review"), env, 1L, "Review")
   }
-  tr <- model$transitions
+  psm <- model$type == "psm"
+  tr <- if (!psm) model$transitions else data.frame(strategy = character(0), from = character(0),
+                                                     to = character(0), expression = character(0))
   applies <- function(x, s) is.na(x$strategy) | x$strategy == s
   move_at <- function(s, from, to, time_in_state) {
     k <- which(applies(tr, s) & tr$from == from & tr$to == to)
@@ -2446,8 +2677,51 @@
                 "differences between the strategies.")
         })
   }
-  prompts <- c(prompts, .pex_wizard_paths(states, dead, states[st$initial > 0], out$from,
-                                          out$to))
+  if (!psm) {
+    prompts <- c(prompts, .pex_wizard_paths(states, dead, states[st$initial > 0], out$from,
+                                            out$to))
+  }
+  # A partitioned survival model's curves (D195), each strategy's evaluated
+  # at the end of every cycle: the first time that one rises above the curve
+  # of the next state, which the model then lowers it to; and the hazard
+  # ratios that stop a curve or make it fall faster than the first
+  # strategy's.
+  ch <- if (psm && !is.null(tidy)) tidy$curve_effects else NULL
+  if (psm) {
+    cv <- model$curves
+    times <- set$cycle_length * seq_len(set$n_cycles)
+    # The calculations at time 0, then each curve at the end of every cycle.
+    value("0", set$cycle_length)
+    assign("time", times, envir = env)
+    for (s in strategies) {
+      curve <- vapply(living, function(x) {
+        expr <- .pex_parse(cv$expression[cv$strategy == s & cv$state == x], "Review")
+        .pex_eval(expr, env, length(times), "Review")
+      }, numeric(length(times)))
+      curve <- matrix(curve, ncol = length(living))
+      for (k in seq_len(length(living) - 1L)) {
+        above <- which(curve[, k] > curve[, k + 1L] + 1e-9)
+        if (length(above)) {
+          add(if (s == first) "Step 4" else "Step 5", ". With ", s, ", the survival curve of ",
+              living[k], " rises above that of ", living[k + 1L], " from year ",
+              one(times[above[1L]]), ": the model lowers it to that curve, so that nobody is ",
+              "in ", living[k + 1L], " then. Check the numbers of step 4",
+              if (s != first) " and the hazard ratios of step 5", ".")
+        }
+      }
+    }
+    assign("time", 0, envir = env)
+  }
+  for (k in seq_len(NROW(ch))) {
+    leave <- .pex_wizard_curves(tidy)$leave[match(ch$state[k], living)]
+    if (ch$hr[k] == 0) {
+      add("Step 5. With ", ch$strategy[k], ", the hazard ratio for ", leave, " is 0, so that ",
+          "curve never falls: check that this is what you meant.")
+    } else if (ch$hr[k] > 1) {
+      add("Step 5. With ", ch$strategy[k], ", the hazard ratio for ", leave, " is above 1, so ",
+          "it comes sooner than with ", first, ": check that this is what you meant.")
+    }
+  }
   # Death from other causes comes first and grows with age, so the people who
   # leave a state in every cycle include at least the first cycle's deaths.
   q_first <- if ("p_other_death" %in% names(par)) {
@@ -2455,7 +2729,7 @@
   } else {
     0
   }
-  for (x in living) {
+  for (x in if (!psm) living) {
     to <- pairs$to[pairs$from == x]
     leave <- vapply(c(0, 1), function(t) {
       q_first + (1 - q_first) * max(vapply(strategies, function(s) {
@@ -2480,11 +2754,12 @@
     differ <- \(what) vapply(living, \(x) yearly(s, x, what) - yearly(first, x, what), numeric(1))
     c(differ("treatment"), differ("events"), differ("utility"),
       at_start(s, "one_off") - at_start(first, "one_off"),
-      at_start(s, "qaly") - at_start(first, "qaly"))
+      at_start(s, "qaly") - at_start(first, "qaly"), ch$hr[ch$strategy == s] - 1)
   }
   prompts <- c(prompts, .pex_wizard_choices(
     strategies, pairs, move, own, care = vapply(living, \(x) yearly(first, x, "care"), numeric(1)),
-    u = vapply(living, \(x) yearly(first, x, "utility"), numeric(1))),
+    u = vapply(living, \(x) yearly(first, x, "utility"), numeric(1)),
+    changes = if (psm) "no survival curve" else "no move"),
     if (!is.null(tidy)) c(.pex_wizard_event_prompts(tidy), .pex_wizard_duration_prompts(tidy)))
   list(facts = facts, prompts = .pex_wizard_by_step(prompts))
 }
@@ -2773,9 +3048,19 @@
   others <- strategies[-1L]
   states <- .pex_lines(get("wz_states"))
   living <- states[-length(states)]
+  sim <- identical(get("wz_type"), "des")
+  # A partitioned survival model has survival curves in place of moves, and
+  # no death from other causes, which its curve of overall survival counts
+  # (D195).
+  psm <- identical(get("wz_type"), "psm")
   from <- rep(living, each = length(states))
   to <- rep(states, times = length(living))
   pairs <- data.frame(from = from[from != to], to = to[from != to])
+  if (psm) pairs <- pairs[0L, , drop = FALSE]
+  box <- function(id) {
+    x <- number(get(id))
+    if (is.null(x)) NA_real_ else x
+  }
   moves <- filled(pairs, "wz_mv", "number")
   first_year <- filled(pairs, "wz_fy", "number")
   up <- .pex_wizard_up(list(states = states, moves = moves, first_year = first_year))
@@ -2786,9 +3071,9 @@
                                       state = rep(living, times = length(strategies))),
                            "wz_sc", "cost")
   # Only the rows that steps 6 and 7 show: the states that people arrive in.
-  other <- isTRUE(get("wz_other"))
+  other <- isTRUE(get("wz_other")) && !psm
   dead <- states[length(states)]
-  reached <- states[states %in% c(up$to, if (other) dead)]
+  reached <- states[states %in% c(up$to, if (other || psm) dead)]
   # Only the events that happen in some state (step 4) have boxes in steps 5
   # to 7.
   events <- .pex_lines(get("wz_events"))
@@ -2796,7 +3081,6 @@
                                    state = rep(living, times = length(events))), "wz_ev", "rate")
   happening <- .pex_wizard_happening(list(events = events, event_rates = event_rates))
   age <- number(get("wz_age"))
-  sim <- identical(get("wz_type"), "des")
   age_sd <- if (sim) number(get("wz_age_sd"))
   # The characteristics of step 3, in a simulation alone (D166), whose boxes
   # in step 5 are those of the moves that happen, of death from other causes
@@ -2810,7 +3094,7 @@
     states = states,
     start = text(get("wz_start")),
     events = events,
-    type = if (sim) "des" else "markov",
+    type = if (sim) "des" else if (psm) "psm" else "markov",
     age = if (is.null(age)) NA else age,
     age_sd = if (is.null(age_sd)) NA else age_sd,
     other_death = if (other) required(get("wz_other_death")) else NA,
@@ -2838,8 +3122,19 @@
     trait_event_effects = filled(data.frame(trait = rep(traits, times = length(happening)),
                                             event = rep(happening, each = length(traits))),
                                  "wz_tr", "rr"),
+    curve_years = if (psm) c(box("wz_ct1"), box("wz_ct2")),
+    curves = if (psm) {
+      data.frame(state = living,
+                 first = vapply(living, \(x) box(.pex_wizard_id("wz_cs1", x)), numeric(1)),
+                 second = vapply(living, \(x) box(.pex_wizard_id("wz_cs2", x)), numeric(1)),
+                 row.names = NULL)
+    },
+    curve_effects = if (psm) {
+      filled(data.frame(strategy = rep(others, times = length(living)),
+                        state = rep(living, each = length(others))), "wz_chr", "hr")
+    },
     effect_years = named("wz_ye", others),
-    effect_fade = named("wz_yf", others),
+    effect_fade = if (!psm) named("wz_yf", others),
     state_costs = named("wz_c", living),
     strategy_costs = strategy_costs,
     cost_years = named("wz_yc", strategies),
@@ -2893,6 +3188,7 @@
 # year differs (D165); and how many times a year each event of step 2
 # happens to a person in each living state (D164).
 .pex_wizard_moves_ui <- function(a, get) {
+  if (identical(a$type, "psm")) return(.pex_wizard_curves_ui(a, get))
   states <- a$states
   living <- .pex_wizard_living(a)
   dead <- states[length(states)]
@@ -2937,11 +3233,43 @@
           "Of 100 people who have just arrived in ", from, if (from == a$start) " (or start there)",
           ", how many ", where(to), " a year later?"))
       }))
-  if (!length(events)) return(shiny::tagList(moves, first_year))
-  shiny::tagList(moves, first_year, .pex_wizard_table(
+  shiny::tagList(moves, first_year, .pex_wizard_events_ui(a, get))
+}
+
+# Step 4 of a partitioned survival model (D195): how many of 100 people with
+# the first strategy are still in each survival curve at the two times of
+# the step, and the events of step 2.
+.pex_wizard_curves_ui <- function(a, get) {
+  cv <- .pex_wizard_curves(a)
+  first <- a$strategies[1L]
+  when <- c("first", "second")
+  shiny::tagList(
+    .pex_wizard_table(
+      paste0("Of 100 people with ", first, " at the start, how many are still in each curve at ",
+             "the first and at the second time? A curve counts the people alive in its state or ",
+             "a better one; the last counts all the people alive (overall survival). A blank ",
+             "box at the second time gives an exponential curve through the first number."),
+      paste("Still", cv$still), c("At the first time", "At the second time"),
+      function(i, j) {
+        id <- .pex_wizard_id(c("wz_cs1", "wz_cs2")[j], cv$state[i])
+        .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+          "Of 100 people with ", first, ", how many are still ", cv$still[i], " at the ",
+          when[j], " time?"))
+      }),
+    .pex_wizard_events_ui(a, get))
+}
+
+# Step 4's table of how many times a year each event of step 2 happens to a
+# person in each living state (D164), or NULL without events.
+.pex_wizard_events_ui <- function(a, get) {
+  events <- a$events
+  living <- .pex_wizard_living(a)
+  if (!length(events)) return(NULL)
+  .pex_wizard_table(
     paste0("How many times a year, on average, does each event happen to a person in each ",
            "living state? A blank box is 0: it does not happen there. The deaths that an event ",
-           "causes go in the moves to death above.",
+           "causes ", if (a$type == "psm") "count in the survival curves" else
+             "go in the moves to death", " above.",
            if (a$type == "des") {
              paste0(" A simulation takes at most ", .pex_wizard_max_rate, " times a year.")
            }),
@@ -2951,7 +3279,7 @@
       .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
         "How many times a year, on average, does ", events[i], " happen to a person in ",
         living[j], "?"))
-    }))
+    })
 }
 
 # Step 5: each strategy's hazard ratio for each move of step 4, its rate
@@ -2964,13 +3292,29 @@
   mv <- .pex_wizard_up(a)
   happening <- .pex_wizard_happening(a)
   traits <- if (a$type == "des") a$traits else character(0)
+  psm <- identical(a$type, "psm")
+  cv <- if (psm) .pex_wizard_curves(a)
   done <- if (length(traits)) "." else ": choose Next."
   strategies <- if (!length(others)) {
     shiny::p(paste0("There is only one strategy, so there is nothing to compare", done))
-  } else if (!nrow(mv) && !length(happening)) {
+  } else if (!psm && !nrow(mv) && !length(happening)) {
     shiny::p(paste0("Step 4 has no moves, so a strategy cannot change any", done))
   } else {
     shiny::tagList(
+      # A partitioned survival model's hazard ratios of its curves (D195).
+      if (psm) {
+        .pex_wizard_table(
+          paste0("The hazard ratio of each strategy against ", first, " for each survival ",
+                 "curve, as trials report it, such as that of progression or death for ",
+                 "progression-free survival: below 1 people stay in the curve longer than with ",
+                 first, ", above 1 they leave it sooner. A blank box is 1, no change."),
+          paste0(toupper(substring(cv$leave, 1L, 1L)), substring(cv$leave, 2L)), others,
+          function(i, j) {
+            id <- .pex_wizard_id("wz_chr", others[j], cv$state[i])
+            .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+              "Hazard ratio of ", others[j], " against ", first, " for ", cv$leave[i]))
+          })
+      },
       if (nrow(mv)) {
         .pex_wizard_table(
           paste0("The hazard ratio of each strategy against ", first, " for each move, as ",
@@ -2996,7 +3340,19 @@
               "Rate ratio of ", others[j], " against ", first, " for ", happening[i]))
           })
       },
-      .pex_wizard_table(
+      if (psm) {
+        .pex_wizard_table(
+          paste0("For how many years from the start each strategy's hazard ratios and rate ",
+                 "ratios hold: after that, its people have the risks of the people of ", first,
+                 ", as when a treatment stops or its effect wanes. A blank box is the whole ",
+                 "time."),
+          others, "Years its effect lasts",
+          function(i, j) {
+            id <- .pex_wizard_id("wz_ye", others[i])
+            .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+              "Years from the start that the effect of ", others[i], " lasts"))
+          })
+      } else .pex_wizard_table(
         paste0("For how many years from the start each strategy's hazard ratios and rate ",
                "ratios hold in full, and over how many years after that they fade away, moving ",
                "evenly to 1: after that, its people have the risks of the people of ", first,
@@ -3238,11 +3594,20 @@
     "loaded"
   } else if (is.null(engine)) "none" else "offered"
   review_people <- if (web) .pex_wizard_web_review_people else .pex_wizard_review_people
-  # Parts shown for one kind of model: a Markov model or a simulation.
-  markov_only <- function(...) shiny::conditionalPanel("input.wz_type !== 'des'", ...)
-  sim_only <- function(...) shiny::conditionalPanel("input.wz_type === 'des'", ...)
+  # Parts shown for one kind of model: a Markov model, a partitioned survival
+  # model (D195), both of which have cycles, or a simulation.
+  panel <- \(condition) function(...) shiny::conditionalPanel(condition, ...)
+  cycles_only <- panel("input.wz_type !== 'des'")
+  markov_only <- panel("input.wz_type !== 'des' && input.wz_type !== 'psm'")
+  psm_only <- panel("input.wz_type === 'psm'")
+  not_psm <- panel("input.wz_type !== 'psm'")
+  sim_only <- panel("input.wz_type === 'des'")
+  # A step's title, or its titles in a partitioned survival model and in the
+  # others.
   step <- function(k, title, ...) {
-    shiny::tabPanelBody(as.character(k), shiny::h5(paste0(k, ". ", title)), ...)
+    head <- \(x) shiny::h5(paste0(k, ". ", x))
+    shiny::tabPanelBody(as.character(k), if (length(title) == 1L) head(title) else
+      shiny::tagList(not_psm(head(title[[1L]])), psm_only(head(title[[2L]]))), ...)
   }
   intro <- function(...) shiny::p(class = "text-muted", ...)
   shiny::modalDialog(
@@ -3286,10 +3651,14 @@
                "wz_type", "How should the model follow the people?", width = "100%",
                choiceNames = c(
                  "As one group, in cycles: a Markov model, quick to run",
+                 paste("As one group, by survival curves: a partitioned survival model, for",
+                       "trials that report curves such as progression-free and overall",
+                       "survival"),
                  paste("One person at a time: a patient-level simulation, in which each person",
                        "has an age of their own and moves at times drawn by chance")),
-               choiceValues = c("markov", "des"),
-               selected = if (identical(get("wz_type"), "des")) "des" else "markov"),
+               choiceValues = c("markov", "psm", "des"),
+               selected = if (isTRUE(get("wz_type") %in% c("psm", "des"))) get("wz_type") else
+                 "markov"),
              switch(engine_state,
                     none = sim_only(intro(
                       "The website builds simulations but does not run them: after Create,",
@@ -3313,12 +3682,14 @@
                                            paste("Characteristics that change the risks, one per",
                                                  "line (optional), such as Woman or Smoker"),
                                            text("wz_traits", ""), rows = 2, width = "100%")),
-             shiny::checkboxInput("wz_other",
-                                  "People also die of other causes, more often as they age",
-                                  if (is.logical(other) && length(other) == 1L && !is.na(other))
-                                    other else TRUE, width = "100%"),
+             psm_only(intro("The curve of overall survival (step 4) counts the deaths from",
+                            "every cause, so a partitioned survival model adds none.")),
+             not_psm(shiny::checkboxInput(
+               "wz_other", "People also die of other causes, more often as they age",
+               if (is.logical(other) && length(other) == 1L && !is.na(other)) other else TRUE,
+               width = "100%")),
              shiny::conditionalPanel(
-               "input.wz_other",
+               "input.wz_other && input.wz_type !== 'psm'",
                .pex_wizard_field("wz_other_death", number("wz_other_death", NULL),
                                  paste("Of 100 people of that age, how many die of other causes",
                                        "within a year?"), width = "100%"),
@@ -3355,7 +3726,7 @@
              shiny::conditionalPanel(
                "input.wz_horizon_kind === 'years'",
                .pex_wizard_field("wz_horizon", number("wz_horizon", 20), "Number of years")),
-             markov_only(
+             cycles_only(
                intro("The model counts time in cycles: in each cycle, people can move to",
                      "another state."),
                shiny::selectInput(
@@ -3369,10 +3740,19 @@
                intro("1,000 people are quick for a first look; final results usually need many",
                      "more, such as 10,000, so that they change little from one run to the",
                      "next."))),
-        step(4, "Moves between states",
+        step(4, c("Moves between states", "Survival curves"),
              markov_only(intro("How many people move between the states within a year, as",
                                "studies or registries report it, whatever the cycle: the model",
                                "converts the numbers to its cycle.")),
+             psm_only(intro("How many people are still in each survival curve at one or two",
+                            "times with the first strategy, as read off a trial's",
+                            "Kaplan-Meier curves: the model draws a Weibull curve through two",
+                            "numbers, or an exponential one through one."),
+                      shiny::div(class = "pex-inline",
+                                 .pex_wizard_field("wz_ct1", number("wz_ct1", 1),
+                                                   "First time, in years from the start"),
+                                 .pex_wizard_field("wz_ct2", number("wz_ct2", 2),
+                                                   "Second time, in years (blank: none)"))),
              sim_only(intro("How many people move between the states within a year, as studies",
                             "or registries report it: the simulation turns the numbers into the",
                             "rates at which each person moves.")),
@@ -3380,6 +3760,8 @@
         step(5, "What changes the risks",
              markov_only(intro("How each strategy changes the moves and the events of step 4,",
                                "compared with the first.")),
+             psm_only(intro("How each strategy changes the survival curves and the events of",
+                            "step 4, compared with the first.")),
              sim_only(intro("How each strategy changes the moves and the events of step 4,",
                             "compared with the first, and how the characteristics of step 3",
                             "change them.")),
@@ -3402,7 +3784,7 @@
              .pex_wizard_field("wz_wtp", number("wz_wtp", 20000),
                                "Threshold per year in full health (QALY)", width = "18rem")),
         step(8, "Is this sensible?",
-             markov_only(intro("The model is built from your answers and run. Check what it",
+             cycles_only(intro("The model is built from your answers and run. Check what it",
                                "implies, and go back to change an answer.")),
              sim_only(intro(if (engine_state == "none") {
                paste("The simulation is built from your answers; the website does not run it.",

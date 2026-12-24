@@ -27466,6 +27466,16 @@ app's hint and parameters text, report, methods. New test, run once
 (passed); two tests changed (list items 16, 17). A PSA and its methods
 tried once.
 
+## 11.65 A partitioned survival model built step by step (D195)
+
+Third choice of the builder's step 3 in R/pex_app_wizard_f.R: answers
+(`curve_years`, `curves`, `curve_effects`), checks of steps 3 to 5, parts
+and model (`.pex_wizard_markov()` builds curves in place of transitions),
+screens (`.pex_wizard_curves_ui()`, the times in step 4's static panel,
+step 5's hazard ratios and years of effect), review (curves that cross,
+hazard ratios of 0 or above 1). One new test, run once (passed); one smoke
+run: the builder's curves reproduce `cancer_psm`'s life years by state.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
