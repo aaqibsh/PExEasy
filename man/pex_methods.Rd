@@ -45,8 +45,10 @@ five times the model's threshold.}
 information of the PSA (see \code{\link[=pex_population]{pex_population()}}); the default 1 gives
 values per person.}
 
-\item{format}{\code{"markdown"} or \code{"html"}. By default \code{"html"} when \code{file} ends
-in \code{.html} or \code{.htm}, and \code{"markdown"} otherwise.}
+\item{format}{\code{"markdown"}, \code{"html"} or \code{"docx"} (a Word document, whose
+equations are text rather than Word equations). By default \code{"html"} when
+\code{file} ends in \code{.html} or \code{.htm}, \code{"docx"} when it ends in \code{.docx}, and
+\code{"markdown"} otherwise.}
 
 \item{replicate}{Optional result of \code{\link[=pex_replicate]{pex_replicate()}} for this simulation,
 whose repeated runs are described in a section on Monte Carlo error
@@ -83,7 +85,8 @@ were estimated is described with those of the studies in \code{evsi} and
 result or a list of them.}
 }
 \value{
-The text, invisibly when it is written to a file.
+The text, invisibly when it is written to a file; for a Word
+document, its bytes (a raw vector), invisibly.
 }
 \description{
 Writes the methods of a model, and of the analyses run on it, in the words

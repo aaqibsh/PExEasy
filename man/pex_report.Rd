@@ -21,14 +21,15 @@ pex_report(
   enbs = NULL,
   evppi_se = FALSE,
   short = FALSE,
-  oneway = NULL
+  oneway = NULL,
+  format = NULL
 )
 }
 \arguments{
 \item{model}{A \code{pex_model} without errors.}
 
-\item{file}{Path of the HTML file to write, or \code{NULL} to only return the
-text.}
+\item{file}{Path of the file to write, or \code{NULL} to only return the
+document.}
 
 \item{dsa, scenarios, psa}{Optional results of \code{\link[=pex_run_dsa]{pex_run_dsa()}},
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}} and \code{\link[=pex_run_psa]{pex_run_psa()}} for this model, added to the
@@ -92,9 +93,13 @@ the analyses given, as in the full report.}
 
 \item{oneway}{Optional results of \code{\link[=pex_oneway]{pex_oneway()}} for this model, one
 result or a list of them.}
+
+\item{format}{\code{"html"} for a web page or \code{"docx"} for a Word document. By
+default \code{"docx"} when \code{file} ends in \code{.docx}, and \code{"html"} otherwise.}
 }
 \value{
-The HTML text, invisibly.
+The HTML text, invisibly; for a Word document, its bytes (a raw
+vector), invisibly.
 }
 \description{
 Writes one web page that documents the model in full (settings, health
@@ -104,7 +109,9 @@ sensitivity analyses and the subgroup analysis it is given and, for a
 patient-level simulation, its repeated runs (\code{\link[=pex_replicate]{pex_replicate()}}). The page
 has no scripts and loads nothing from the internet: plots are embedded
 images and state diagrams are SVG. Open it in a web browser to read it, or
-print it from the browser as a PDF. With \code{short = TRUE} it is a short
+print it from the browser as a PDF. With \code{format = "docx"} it is a Word
+document instead, to edit: the same headings, text and tables, with the
+plots and diagrams as images. With \code{short = TRUE} it is a short
 summary for decision makers: the key points of the model, the base-case
 results and the analyses it is given, without the model's inputs,
 formulas, checks and detailed results.
@@ -114,6 +121,7 @@ m <- pex_example("hiv")
 path <- tempfile(fileext = ".html")
 pex_report(m, path, dsa = pex_run_dsa(m))
 # utils::browseURL(path)
+pex_report(m, tempfile(fileext = ".docx"), short = TRUE)
 }
 \seealso{
 \code{\link[=pex_write_json]{pex_write_json()}} and \code{\link[=pex_to_r_script]{pex_to_r_script()}} to share the model

@@ -9,14 +9,16 @@
 #' patient-level simulation, its repeated runs ([pex_replicate()]). The page
 #' has no scripts and loads nothing from the internet: plots are embedded
 #' images and state diagrams are SVG. Open it in a web browser to read it, or
-#' print it from the browser as a PDF. With `short = TRUE` it is a short
+#' print it from the browser as a PDF. With `format = "docx"` it is a Word
+#' document instead, to edit: the same headings, text and tables, with the
+#' plots and diagrams as images. With `short = TRUE` it is a short
 #' summary for decision makers: the key points of the model, the base-case
 #' results and the analyses it is given, without the model's inputs,
 #' formulas, checks and detailed results.
 #'
 #' @param model A `pex_model` without errors.
-#' @param file Path of the HTML file to write, or `NULL` to only return the
-#'   text.
+#' @param file Path of the file to write, or `NULL` to only return the
+#'   document.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] for this model, added to the
 #'   report. Results that were run on another version of the model are
@@ -68,8 +70,11 @@
 #' @param short `TRUE` for the short summary (D48): the key points, the
 #'   summary of the base case (with the number of the model's warnings) and
 #'   the analyses given, as in the full report.
+#' @param format `"html"` for a web page or `"docx"` for a Word document. By
+#'   default `"docx"` when `file` ends in `.docx`, and `"html"` otherwise.
 #'
-#' @return The HTML text, invisibly.
+#' @return The HTML text, invisibly; for a Word document, its bytes (a raw
+#'   vector), invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
 #'   itself.
 #' @export
@@ -79,12 +84,14 @@
 #' path <- tempfile(fileext = ".html")
 #' pex_report(m, path, dsa = pex_run_dsa(m))
 #' # utils::browseURL(path)
+#' pex_report(m, tempfile(fileext = ".docx"), short = TRUE)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
                        evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
-                       oneway = NULL) {
+                       oneway = NULL, format = NULL) {
   model <- .pex_read_model(model, "pex_report")
+  format <- .pex_doc_format(format, file, c("html", "docx"), "html", "pex_report")
   .pex_need("jsonlite", "pex_report")
   .pex_check_population(population, "pex_report")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
@@ -124,16 +131,15 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   if (short) {
     n <- nrow(checks)
-    html <- .pex_report_page(model$name, "summary", c(
+    body <- c(
       head, .pex_doc_html_body(.pex_methods_key_points(model, analyses)),
       .pex_report_summary(res),
       if (n > 0L) {
         paste0("<p class=\"meta\">The model has ", n, " warning", if (n != 1L) "s",
                ", listed in the full report.</p>")
       },
-      analyses_html))
-    if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
-    return(invisible(html))
+      analyses_html)
+    return(.pex_report_write(body, model$name, "summary", format, file))
   }
   checklist <- pex_checklist(model, checks)
   body <- c(
@@ -158,7 +164,18 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       check.names = FALSE)),
     .pex_report_results(res),
     analyses_html)
-  html <- .pex_report_page(model$name, "report", body)
+  .pex_report_write(body, model$name, "report", format, file)
+}
+
+# The report or its short summary (`kind`) from its body, as a web page or a
+# Word document (`format`), written to `file` unless NULL; returned invisibly.
+.pex_report_write <- function(body, name, kind, format, file) {
+  if (format == "docx") {
+    out <- .pex_docx(body, name)
+    if (!is.null(file)) writeBin(out, file)
+    return(invisible(out))
+  }
+  html <- .pex_report_page(name, kind, body)
   if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
   invisible(html)
 }

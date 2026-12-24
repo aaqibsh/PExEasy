@@ -8339,3 +8339,22 @@ later), **Open** (needs your input before going further).
   times only; (3) not under the hazard or log cumulative hazard plots, nor
   under the observed survival of `pex_plot_survival()`, which holds no
   patient data.
+
+### D212. Word documents of the report and the methods — Adopted **[discuss]**
+
+- **What:** `pex_report()` and `pex_methods()` write a Word document
+  (`format = "docx"`, or a file ending in `.docx`), and the app's Report
+  and Methods cards download it. The HTML of the report or methods file
+  becomes WordprocessingML (headings, paragraphs, lists, tables with header
+  rows repeated, links, images); the diagrams' SVG is drawn again with base
+  graphics as PNG images; the parts are zipped with the deflate data and
+  CRC-32 of R's gzip connection. No new dependency, so also on the website.
+- **Why:** submissions and papers are edited in Word (PLAN 5.4, "a Word
+  report"); a web page pasted into a word processor loses the diagrams and
+  the tables' layout.
+- **[discuss]:** (1) equations are formatted text (italics, sub- and
+  superscripts, Cambria Math), not Word equation objects; the Markdown file
+  through pandoc still gives editable ones; (2) A4 pages with margins of one
+  inch, Calibri 11 points, tables in 9 points across the page; (3) a
+  column is at least as wide as its longest word, and the rest of the width
+  goes by its text's length; (4) diagrams and plots are images, not shapes.

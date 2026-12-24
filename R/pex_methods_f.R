@@ -39,8 +39,10 @@
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
-#' @param format `"markdown"` or `"html"`. By default `"html"` when `file` ends
-#'   in `.html` or `.htm`, and `"markdown"` otherwise.
+#' @param format `"markdown"`, `"html"` or `"docx"` (a Word document, whose
+#'   equations are text rather than Word equations). By default `"html"` when
+#'   `file` ends in `.html` or `.htm`, `"docx"` when it ends in `.docx`, and
+#'   `"markdown"` otherwise.
 #' @param replicate Optional result of [pex_replicate()] for this simulation,
 #'   whose repeated runs are described in a section on Monte Carlo error
 #'   (refused, as for `dsa`, when run on another version of the model).
@@ -67,7 +69,8 @@
 #'   were estimated is described with those of the studies in `evsi` and
 #'   `enbs` that have them.
 #'
-#' @return The text, invisibly when it is written to a file.
+#' @return The text, invisibly when it is written to a file; for a Word
+#'   document, its bytes (a raw vector), invisibly.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
 #'   Health Economic Evaluation Reporting Standards 2022 (CHEERS 2022)
 #'   statement: updated reporting guidance for health economic evaluations.
@@ -93,13 +96,8 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
     stop("pex_methods(): 'evppi_se' must be TRUE or FALSE.", call. = FALSE)
   }
-  if (is.null(format)) {
-    html <- is.character(file) && grepl("\\.html?$", file, ignore.case = TRUE)
-    format <- if (html) "html" else "markdown"
-  }
-  if (!identical(format, "markdown") && !identical(format, "html")) {
-    stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
-  }
+  format <- .pex_doc_format(format, file, c("markdown", "html", "docx"), "markdown",
+                            "pex_methods")
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_methods")
@@ -121,6 +119,11 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_references(model, analyses, population, calibration))
   # Sections leave out what does not apply as NULL.
   blocks <- Filter(Negate(is.null), blocks)
+  if (format == "docx") {
+    out <- .pex_docx(.pex_doc_html_body(blocks), paste0("Methods: ", model$name))
+    if (!is.null(file)) writeBin(out, file)
+    return(invisible(out))
+  }
   text <- if (format == "html") {
     .pex_doc_html(blocks, paste0("Methods: ", model$name))
   } else {

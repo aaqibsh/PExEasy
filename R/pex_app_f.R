@@ -2608,21 +2608,27 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(bslib::card_header("Report"),
                   shiny::p("A web page that describes the model, its inputs, checks and results,",
                            "with the sensitivity analyses that are up to date. Open it in a",
-                           "browser to read it or to print it as a PDF. The short summary,",
-                           "for decision makers, has the key points and the results only."),
+                           "browser to read it or to print it as a PDF; the Word document is",
+                           "the same report, to edit. The short summary, for decision",
+                           "makers, has the key points and the results only."),
                   shiny::div(
                     class = "d-flex flex-wrap gap-2",
                     shiny::downloadButton("dl_report", "Download report (.html)"),
+                    shiny::downloadButton("dl_report_docx", "Download report (.docx)"),
                     shiny::downloadButton("dl_report_short", "Download short summary (.html)",
+                                          class = "btn-outline-secondary"),
+                    shiny::downloadButton("dl_report_short_docx",
+                                          "Download short summary (.docx)",
                                           class = "btn-outline-secondary"))),
       bslib::card(bslib::card_header("Methods"),
                   shiny::p("The methods in fixed sentences and equations, to adapt for a paper,",
                            "a protocol or a submission: the structure, the equations, the inputs",
-                           "and the sensitivity analyses that are up to date. The web page",
-                           "pastes into a word processor; the Markdown file, with LaTeX",
-                           "equations, is for Quarto, R Markdown or pandoc (which turns it into",
-                           "a Word document)."),
+                           "and the sensitivity analyses that are up to date. The Word",
+                           "document opens in a word processor and the web page pastes into",
+                           "one; the Markdown file, with LaTeX equations, is for Quarto,",
+                           "R Markdown or pandoc."),
                   shiny::div(class = "d-flex flex-wrap gap-2",
+                             shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
     bslib::card(bslib::card_header("CHEERS 2022 checklist"),
@@ -5825,7 +5831,7 @@ pexeasy_app <- function(model = NULL) {
         filename = function() paste0(file_stub(), ".R"),
         content = function(file) {
           tryCatch(pex_to_r_script(full_model(), path = file),
-                   error = function(e) failed_download(file, "R script", e, html = FALSE))
+                   error = function(e) failed_download(file, "R script", e, "text"))
         })
     }
     # What the model gives for each item of CHEERS 2022 (D189).
@@ -5898,9 +5904,16 @@ pexeasy_app <- function(model = NULL) {
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
     # When a report or the methods cannot be written, the file says why, as
     # the notification does.
-    failed_download <- function(file, what, e, html = TRUE) {
+    # What could not be written, in a file of the format asked for ("html",
+    # "docx", or else text).
+    failed_download <- function(file, what, e, format = "html") {
       shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-      text <- if (html) {
+      if (format == "docx") {
+        page <- c(paste0("<p>The ", what, " could not be written:</p>"),
+                  paste0("<p>", .pex_xml(conditionMessage(e)), "</p>"))
+        return(writeBin(.pex_docx(page, paste("No", what)), file))
+      }
+      text <- if (format == "html") {
         c("<!DOCTYPE html>", "<meta charset=\"utf-8\">", paste0("<title>No ", what, "</title>"),
           paste0("<p>The ", what, " could not be written:</p>"),
           paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>"))
@@ -5909,13 +5922,13 @@ pexeasy_app <- function(model = NULL) {
       }
       writeLines(enc2utf8(text), file, useBytes = TRUE)
     }
-    report_download <- function(short) {
+    report_download <- function(short, format = "html") {
       what <- if (short) "summary" else "report"
       shiny::downloadHandler(
-        filename = function() paste0(file_stub(), "_", what, ".html"),
+        filename = function() paste0(file_stub(), "_", what, ".", format),
         content = function(file) {
           note <- web_note()
-          if (!is.null(note)) return(failed_download(file, what, simpleError(note)))
+          if (!is.null(note)) return(failed_download(file, what, simpleError(note), format))
           # It runs the model again: a simulation can take a while.
           tryCatch(
             shiny::withProgress(
@@ -5926,20 +5939,22 @@ pexeasy_app <- function(model = NULL) {
                          population = voi_population(), replicate = fresh(rep_res()),
                          subgroups = fresh(sg_res()), calibration = current_calibration(),
                          evsi = current_evsi(), enbs = current_enbs(),
-                         evppi_se = isTRUE(input$evppi_se), short = short),
+                         evppi_se = isTRUE(input$evppi_se), short = short, format = format),
               message = paste("Writing the", what)),
-            error = function(e) failed_download(file, what, e))
+            error = function(e) failed_download(file, what, e, format))
         })
     }
     output$dl_report <- report_download(FALSE)
     output$dl_report_short <- report_download(TRUE)
+    output$dl_report_docx <- report_download(FALSE, "docx")
+    output$dl_report_short_docx <- report_download(TRUE, "docx")
     methods_download <- function(format, extension) {
       shiny::downloadHandler(
         filename = function() paste0(file_stub(), "_methods.", extension),
         content = function(file) {
           note <- web_note()
           if (!is.null(note)) {
-            return(failed_download(file, "methods", simpleError(note), html = format == "html"))
+            return(failed_download(file, "methods", simpleError(note), format))
           }
           tryCatch(
             shiny::withProgress(
@@ -5953,11 +5968,12 @@ pexeasy_app <- function(model = NULL) {
                           evsi = current_evsi(), enbs = current_enbs(),
                           evppi_se = isTRUE(input$evppi_se)),
               message = "Writing the methods"),
-            error = function(e) failed_download(file, "methods", e, html = format == "html"))
+            error = function(e) failed_download(file, "methods", e, format))
         })
     }
     output$dl_methods_html <- methods_download("html", "html")
     output$dl_methods_md <- methods_download("markdown", "md")
+    output$dl_methods_docx <- methods_download("docx", "docx")
 
     # Changes (D80): from the model as opened, or from a saved file chosen in
     # the card until the user goes back or opens another model.

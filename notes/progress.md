@@ -27609,6 +27609,17 @@ gains, the dialog's template).
 numbers at risk under each group's panel. One new test and one line in an
 existing test, run once; the plot viewed once.
 
+## 11.82 Word documents of the report and the methods (D212)
+
+New file `R/pex_docx_f.R`: `.pex_docx()` turns the report's and the methods'
+HTML into a .docx (styles, numbering, images, links), `.pex_svg_png()` draws
+the diagrams' SVG with base graphics, `.pex_zip_raw()` zips with R's gzip
+connection. `pex_report()` and `pex_methods()` take `format = "docx"`; the app
+has three new download buttons, and a failed Word download is itself a small
+Word file. New test file `test-pex_docx_f.R` (4 tests, 20 expectations), run
+once; LibreOffice opened the report, the methods file and a tree's summary,
+viewed once (column widths and the square decision node fixed after it).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
