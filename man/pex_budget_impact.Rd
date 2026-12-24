@@ -4,7 +4,12 @@
 \alias{pex_budget_impact}
 \title{Budget impact analysis}
 \usage{
-pex_budget_impact(results, budget = NULL, categories = NULL)
+pex_budget_impact(
+  results,
+  budget = NULL,
+  categories = NULL,
+  price_changes = NULL
+)
 }
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}, a \code{pex_psa}
@@ -21,6 +26,10 @@ starting it that year.}
 
 \item{categories}{The cost categories to include (the cost outcomes of a
 patient-level simulation); defaults to all.}
+
+\item{price_changes}{A data frame with \code{strategy}, \code{category}, \code{year} and
+\code{multiplier}, as the \code{price_changes} argument of \code{\link[=pex_model]{pex_model()}}. Defaults
+to the model's price changes.}
 }
 \value{
 An object of class \code{pex_budget_impact}, a list of data frames:
@@ -31,7 +40,7 @@ each mix), \code{impact} (new minus current) and \code{cumulative_impact};
 it that year (\code{people_current}, \code{people_new});
 \item \code{by_category}: the costs by year and cost category;
 \item \code{per_person}: the cost per person of each strategy in each year after
-starting it (year 1 is the first);
+starting it (year 1 is the first), before price changes;
 \item \code{outcomes}: for each year, the life years lived in it (\code{ly_current},
 \code{ly_new} and \code{ly_difference}, new minus current), which are the mean
 numbers of people alive in the year, and the QALYs (\code{qaly_current},
@@ -41,7 +50,10 @@ starting (\code{NULL} for a PSA);
 \item \code{states}: for a Markov or partitioned survival model, the people in
 each state at the end of each year (\code{people_current}, \code{people_new} and
 \code{difference}), from each strategy's trace at that time after starting,
-linear between cycles (\code{NULL} for other models and for a PSA).
+linear between cycles (\code{NULL} for other models and for a PSA);
+\item \code{scenarios}: for a base-case run of a model with scenarios of its
+budget table, the budget impact of the base case and of each of them,
+as for a scenario analysis below (\code{NULL} otherwise).
 }
 
 Attributes \code{categories} (those included), \code{currency} and \code{strategies}.
@@ -102,6 +114,20 @@ strategy and the costs of each scenario's own model, as ISPOR recommends
 for the sensitivity analysis of a budget impact. A scenario whose time
 horizon is shorter than the budget is not computed.
 
+The model's price changes (the \code{price_changes} argument of \code{\link[=pex_model]{pex_model()}})
+multiply the costs of a cost category in a strategy from a year of the
+budget on, whichever year people started in, as when a price falls at the
+end of a patent. They change only the budget impact: the model follows
+each cohort from its start, so its own costs cannot change with the
+calendar. \code{per_person} gives the costs per person before them.
+
+The model's scenarios of the budget table (the \code{budget_scenarios} argument
+of \code{\link[=pex_model]{pex_model()}}) give the budget impact with other people starting each
+strategy, such as a faster uptake of the new technology or more people
+eligible: each scenario's rows replace the rows of the budget table of the
+same year and strategy. The budget impact of a base-case run gives them in
+\code{scenarios}, with the same costs per person.
+
 In a patient-level simulation, the cost categories are its cost outcomes,
 and the cost per person in a year after starting a strategy is the
 simulated patients' mean undiscounted cost in that year of the
@@ -120,6 +146,14 @@ psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 psa_bia <- pex_budget_impact(psa)
 psa_bia
 pex_plot_budget_impact(psa_bia)
+# A price that halves from year 3, and a faster uptake as a scenario
+m <- pex_example("hiv")
+m$price_changes <- data.frame(strategy = "Combination", category = "drug",
+                              year = 3, multiplier = 0.5)
+m$budget_scenarios <- data.frame(scenario = "Faster uptake", year = 1,
+                                 strategy = c("Monotherapy", "Combination"),
+                                 current = c(1000, 0), new = c(500, 500))
+pex_budget_impact(pex_run(m))
 # The budget impact of each scenario
 scenarios_bia <- pex_budget_impact(pex_run_scenarios(pex_example("hiv")))
 scenarios_bia

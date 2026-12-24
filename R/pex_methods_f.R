@@ -2687,6 +2687,31 @@ li { margin: 0.2em 0; }"
                                    `People, new mix` = .pex_report_num(raw$new),
                                    check.names = FALSE),
                         "rlrr", caption = "People starting each strategy each year")),
+    # The price changes and the scenarios of the budget table (D214).
+    if (nrow(model$price_changes) > 0L) {
+      list(.pex_doc_p("The costs of a cost category in a strategy changed with the year of ",
+                      "the budget, whichever year people started in: from the year given ",
+                      "below, they were multiplied by the multiplier, until a later year's ",
+                      "change of the same category and strategy. The costs of the ",
+                      "cost-effectiveness analysis did not change."),
+           .pex_doc_table(.pex_price_changes_table(model$price_changes), "llrr",
+                          caption = "Price changes"))
+    },
+    if (nrow(model$budget_scenarios) > 0L) {
+      bs <- model$budget_scenarios
+      bs <- bs[order(match(bs$scenario, unique(bs$scenario)), bs$year, bs$strategy), ,
+               drop = FALSE]
+      list(.pex_doc_p("Scenarios of the budget table changed the people starting each ",
+                      "strategy, with the same costs per person: each scenario replaced the ",
+                      "rows of the budget table of the same year and strategy, and kept its ",
+                      "other rows."),
+           .pex_doc_table(data.frame(Scenario = bs$scenario, Year = .pex_report_num(bs$year),
+                                     Strategy = bs$strategy,
+                                     `People, current mix` = .pex_report_num(bs$current),
+                                     `People, new mix` = .pex_report_num(bs$new),
+                                     check.names = FALSE),
+                          "lrlrr", caption = "Scenarios of the budget table"))
+    },
     # A simulation's PSA and scenario analysis keep no yearly costs (D168).
     if (des && !(is.null(psa) && is.null(scenarios))) {
       given <- c(if (!is.null(psa)) "the probabilistic sensitivity analysis",

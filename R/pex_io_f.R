@@ -5,7 +5,8 @@
                    "transitions",
                    "curves", "initial_shares", "state_values", "entry_values", "start_values",
                    "scenarios", "subgroups", "subgroup_values", "observed",
-                   "parameter_groups", "budget", "calibration_targets",
+                   "parameter_groups", "budget", "price_changes", "budget_scenarios",
+                   "calibration_targets",
                    "calibration_parameters", "items", "events", "resources", "reactions",
                    "outcomes", "patient_data", "nodes", "node_values")
 

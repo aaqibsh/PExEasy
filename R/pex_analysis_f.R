@@ -313,6 +313,20 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' for the sensitivity analysis of a budget impact. A scenario whose time
 #' horizon is shorter than the budget is not computed.
 #'
+#' The model's price changes (the `price_changes` argument of [pex_model()])
+#' multiply the costs of a cost category in a strategy from a year of the
+#' budget on, whichever year people started in, as when a price falls at the
+#' end of a patent. They change only the budget impact: the model follows
+#' each cohort from its start, so its own costs cannot change with the
+#' calendar. `per_person` gives the costs per person before them.
+#'
+#' The model's scenarios of the budget table (the `budget_scenarios` argument
+#' of [pex_model()]) give the budget impact with other people starting each
+#' strategy, such as a faster uptake of the new technology or more people
+#' eligible: each scenario's rows replace the rows of the budget table of the
+#' same year and strategy. The budget impact of a base-case run gives them in
+#' `scenarios`, with the same costs per person.
+#'
 #' In a patient-level simulation, the cost categories are its cost outcomes,
 #' and the cost per person in a year after starting a strategy is the
 #' simulated patients' mean undiscounted cost in that year of the
@@ -334,6 +348,9 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'   starting it that year.
 #' @param categories The cost categories to include (the cost outcomes of a
 #'   patient-level simulation); defaults to all.
+#' @param price_changes A data frame with `strategy`, `category`, `year` and
+#'   `multiplier`, as the `price_changes` argument of [pex_model()]. Defaults
+#'   to the model's price changes.
 #'
 #' @return An object of class `pex_budget_impact`, a list of data frames:
 #'   * `years`: for each year, `cost_current` and `cost_new` (the costs with
@@ -342,7 +359,7 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'     it that year (`people_current`, `people_new`);
 #'   * `by_category`: the costs by year and cost category;
 #'   * `per_person`: the cost per person of each strategy in each year after
-#'     starting it (year 1 is the first);
+#'     starting it (year 1 is the first), before price changes;
 #'   * `outcomes`: for each year, the life years lived in it (`ly_current`,
 #'     `ly_new` and `ly_difference`, new minus current), which are the mean
 #'     numbers of people alive in the year, and the QALYs (`qaly_current`,
@@ -352,7 +369,10 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'   * `states`: for a Markov or partitioned survival model, the people in
 #'     each state at the end of each year (`people_current`, `people_new` and
 #'     `difference`), from each strategy's trace at that time after starting,
-#'     linear between cycles (`NULL` for other models and for a PSA).
+#'     linear between cycles (`NULL` for other models and for a PSA);
+#'   * `scenarios`: for a base-case run of a model with scenarios of its
+#'     budget table, the budget impact of the base case and of each of them,
+#'     as for a scenario analysis below (`NULL` otherwise).
 #'
 #'   Attributes `categories` (those included), `currency` and `strategies`.
 #'
@@ -391,11 +411,20 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' psa_bia <- pex_budget_impact(psa)
 #' psa_bia
 #' pex_plot_budget_impact(psa_bia)
+#' # A price that halves from year 3, and a faster uptake as a scenario
+#' m <- pex_example("hiv")
+#' m$price_changes <- data.frame(strategy = "Combination", category = "drug",
+#'                               year = 3, multiplier = 0.5)
+#' m$budget_scenarios <- data.frame(scenario = "Faster uptake", year = 1,
+#'                                  strategy = c("Monotherapy", "Combination"),
+#'                                  current = c(1000, 0), new = c(500, 500))
+#' pex_budget_impact(pex_run(m))
 #' # The budget impact of each scenario
 #' scenarios_bia <- pex_budget_impact(pex_run_scenarios(pex_example("hiv")))
 #' scenarios_bia
 #' pex_plot_budget_impact(scenarios_bia)
-pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
+pex_budget_impact <- function(results, budget = NULL, categories = NULL,
+                              price_changes = NULL) {
   psa <- inherits(results, "pex_psa")
   scenarios <- inherits(results, "pex_scenarios")
   if (!inherits(results, "pex_results") && !psa && !scenarios) {
@@ -427,6 +456,10 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
   if (!is.null(budget)) {
     .pex_warn_unknown(list(budget = budget), "pex_budget_impact")
     model$budget <- .pex_norm_budget(budget)
+  }
+  if (!is.null(price_changes)) {
+    .pex_warn_unknown(list(price_changes = price_changes), "pex_budget_impact")
+    model$price_changes <- .pex_norm_price_changes(price_changes)
   }
   b <- .pex_budget(model)
   if (nrow(b) == 0L) {
@@ -464,6 +497,13 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
          call. = FALSE)
   }
   categories <- cats[cats %in% categories]
+  pc <- .pex_price_change_rows(model)
+  groups <- .pex_row_groups(pc$problem)
+  if (length(groups) > 0L) {
+    stop("pex_budget_impact(): the price changes have rows that cannot be used: ",
+         paste(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""), collapse = "; "),
+         ".", call. = FALSE)
+  }
 
   strategies <- model$strategies$name
   K <- length(strategies)
@@ -471,7 +511,8 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
   years <- seq_len(max(b$year))
   Y <- length(years)
   people <- .pex_budget_people(b, Y, strategies)
-  if (scenarios) return(.pex_budget_of_scenarios(results, b, people, categories))
+  mult <- .pex_budget_multipliers(pc, strategies, categories, Y)
+  if (scenarios) return(.pex_budget_of_scenarios(results, b, people, categories, mult))
   # The cost per person of each strategy and category in each year after
   # starting it (years x strategies x categories): for a PSA, the mean over
   # its samples of the costs it kept (D94).
@@ -512,7 +553,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
     pp <- .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
                                  at_start)
   }
-  cost <- lapply(people, .pex_budget_costs, pp = pp)
+  cost <- lapply(people, \(p) .pex_budget_costs(p, pp) * mult)
   per_person <- rowSums(pp, dims = 2L)
   total <- lapply(cost, rowSums)
   by_strategy <- lapply(cost, rowSums, dims = 2L)
@@ -551,19 +592,29 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
         people_current = by_year(sc$current), people_new = by_year(sc$new),
         difference = by_year(sc$new - sc$current), stringsAsFactors = FALSE)
     }
+    if (nrow(model$budget_scenarios) > 0L) {
+      out$scenarios <- .pex_budget_table_scenarios(model, b, pp, mult, categories)
+    }
   }
   n_sim <- NULL
   if (psa) {
     n_sim <- dim(kept)[1L]
     # Each sample's costs per person (samples x years x strategies), and its
     # costs of each budget year with each mix (samples x years).
+    # A price change multiplies each category's costs in the budget years
+    # it holds (D214), so the categories stay apart where there are some.
+    priced <- any(mult != 1)
     per_sample <- rowSums(kept, dims = 3L)
     sample_cost <- lapply(people, function(p) {
       m <- matrix(0, n_sim, Y)
       for (i in seq_len(K)) {
         for (x in which(p[, i] != 0)) {
           later <- x:Y
-          m[, later] <- m[, later] + p[x, i] * per_sample[, seq_along(later), i]
+          add <- if (!priced) per_sample[, seq_along(later), i] else {
+            Reduce(`+`, lapply(seq_len(C), \(j) kept[, seq_along(later), i, j] *
+                                 rep(mult[later, i, j], each = n_sim)))
+          }
+          m[, later] <- m[, later] + p[x, i] * add
         }
       }
       m
@@ -589,6 +640,67 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
             scenario = scenario)
 }
 
+# The multiplier of each strategy's costs of each category in each of the `Y`
+# years of the budget (years x strategies x categories) from the usable rows
+# of the price changes `pc` (D214): 1 until a row's year, and then the row's
+# multiplier until a later year's row for the same strategy and category.
+# Rows of categories left out of the budget impact change nothing.
+.pex_budget_multipliers <- function(pc, strategies, categories, Y) {
+  mult <- array(1, c(Y, length(strategies), length(categories)))
+  pc <- pc[pc$category %in% categories & pc$year <= Y, , drop = FALSE]
+  pc <- pc[order(pc$year), , drop = FALSE]
+  for (r in seq_len(nrow(pc))) {
+    mult[pc$year[r]:Y, match(pc$strategy[r], strategies), match(pc$category[r], categories)] <-
+      pc$multiplier[r]
+  }
+  mult
+}
+
+# The budget impact of the base case and of each scenario of the budget table
+# of `model` (D214) as a pex_budget_scenarios, from the costs per person in
+# each year after starting (`pp`) and the price changes' multipliers
+# (`mult`), both for the years of the budget table `b` (from .pex_budget(),
+# without problems). A scenario's usable rows replace the table's rows of the
+# same year and strategy; a scenario with rows that cannot be used gets NA
+# and a note.
+.pex_budget_table_scenarios <- function(model, b, pp, mult, categories) {
+  strategies <- model$strategies$name
+  Y <- dim(pp)[1L]
+  bs <- .pex_budget_scenario_rows(model)
+  names <- unique(bs$scenario[nzchar(bs$scenario) & bs$scenario != "Base case"])
+  base <- b[c("year", "strategy", "current", "new")]
+  run <- function(table) {
+    cost <- lapply(.pex_budget_people(table, Y, strategies),
+                   \(p) rowSums(.pex_budget_costs(p, pp) * mult))
+    c(cost, note = NA_character_)
+  }
+  runs <- c(list(run(base)), lapply(names, function(name) {
+    rows <- bs[bs$scenario == name, , drop = FALSE]
+    if (any(!is.na(rows$problem))) {
+      return(list(current = rep(NA_real_, Y), new = rep(NA_real_, Y),
+                  note = "it has rows that cannot be used, which the checks of the model list"))
+    }
+    replaced <- paste(base$year, base$strategy) %in% paste(rows$year, rows$strategy)
+    run(rbind(base[!replaced, , drop = FALSE], rows[names(base)]))
+  }))
+  labels <- c("Base case", names)
+  impact <- lapply(runs, \(r) r$new - r$current)
+  cumulative <- lapply(impact, cumsum)
+  total <- vapply(cumulative, \(x) x[Y], numeric(1), USE.NAMES = FALSE)
+  out <- list(
+    years = data.frame(scenario = rep(labels, each = Y), year = rep(seq_len(Y), length(runs)),
+                       cost_current = unlist(lapply(runs, `[[`, "current"), use.names = FALSE),
+                       cost_new = unlist(lapply(runs, `[[`, "new"), use.names = FALSE),
+                       impact = unlist(impact, use.names = FALSE),
+                       cumulative_impact = unlist(cumulative, use.names = FALSE),
+                       stringsAsFactors = FALSE),
+    totals = data.frame(scenario = labels, total_impact = total, change = total - total[1L],
+                        note = vapply(runs, `[[`, character(1), "note", USE.NAMES = FALSE),
+                        stringsAsFactors = FALSE))
+  structure(out, class = "pex_budget_scenarios", categories = categories,
+            currency = model$settings$currency, strategies = strategies, table = TRUE)
+}
+
 #' @export
 print.pex_budget_impact <- function(x, ...) {
   n_sim <- attr(x, "n_sim")
@@ -601,6 +713,12 @@ print.pex_budget_impact <- function(x, ...) {
     if (!is.null(x$outcomes)) {
       cat("Life years and QALYs, undiscounted\n")
       print(.pex_budget_outcomes_table(x), row.names = FALSE, right = TRUE)
+    }
+    if (!is.null(x$scenarios)) {
+      cat("Budget impact of each scenario of the budget table\n")
+      print(.pex_budget_scenarios_table(x$scenarios), row.names = FALSE, right = TRUE)
+      notes <- .pex_budget_scenarios_notes(x$scenarios)
+      if (length(notes) > 0L) cat("Not computed:\n", paste0("  - ", notes, "\n"), sep = "")
     }
   } else {
     cat(": means over ", format(n_sim, big.mark = ","), " PSA samples, with 95% intervals\n",
@@ -757,8 +875,11 @@ print.pex_budget_impact <- function(x, ...) {
 #'   year), or a matrix or data frame with a column named by each strategy
 #'   and a row for each year (one row for every year). A strategy not named
 #'   has a share of 0.
+#' @param scenario `NULL` to set the budget table, or the name of a scenario
+#'   of the budget table (the `budget_scenarios` argument of [pex_model()])
+#'   whose rows to set in place of its rows so far.
 #'
-#' @return The model, with its budget table set.
+#' @return The model, with its budget table or the scenario's rows set.
 #' @seealso [pex_budget_impact()]
 #' @export
 #'
@@ -769,9 +890,21 @@ print.pex_budget_impact <- function(x, ...) {
 #'                                 c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)))
 #' m$budget
 #' pex_budget_impact(pex_run(m))
-pex_set_budget <- function(model, eligible, current, new) {
+#' # A scenario with twice as many people eligible
+#' m <- pex_set_budget(m, eligible = c(2000, 500, 500, 500),
+#'                     current = c(Monotherapy = 1, Combination = 0),
+#'                     new = rbind(c(Monotherapy = 0.75, Combination = 0.25),
+#'                                 c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)),
+#'                     scenario = "More people eligible")
+#' pex_budget_impact(pex_run(m))$scenarios
+pex_set_budget <- function(model, eligible, current, new, scenario = NULL) {
   model <- .pex_read_model(model, "pex_set_budget")
   fn <- "pex_set_budget(): "
+  if (!is.null(scenario) && (!is.character(scenario) || length(scenario) != 1L ||
+                             is.na(scenario) || !nzchar(trimws(scenario)))) {
+    stop(fn, "'scenario' must be the name of a scenario of the budget table, or NULL.",
+         call. = FALSE)
+  }
   strategies <- model$strategies$name
   if (!is.numeric(eligible) || length(eligible) == 0L || anyNA(eligible) ||
       any(!is.finite(eligible)) || any(eligible < 0)) {
@@ -829,19 +962,27 @@ pex_set_budget <- function(model, eligible, current, new) {
     }
     as.vector(t(m * eligible))
   }
-  model$budget <- .pex_norm_budget(data.frame(
-    year = rep(seq_len(Y), each = length(named)), strategy = rep(named, Y),
-    current = people(current), new = people(new), stringsAsFactors = FALSE))
+  rows <- data.frame(year = rep(seq_len(Y), each = length(named)), strategy = rep(named, Y),
+                     current = people(current), new = people(new), stringsAsFactors = FALSE)
+  if (is.null(scenario)) {
+    model$budget <- .pex_norm_budget(rows)
+  } else {
+    scenario <- .pex_utf8(trimws(scenario))
+    bs <- model$budget_scenarios
+    model$budget_scenarios <- .pex_norm_budget_scenarios(
+      rbind(bs[bs$scenario != scenario, , drop = FALSE], data.frame(scenario = scenario, rows)))
+  }
   model
 }
 
 # The budget impact of the base case and of each scenario of a scenario
 # analysis `sc` (D95), each from its own run's costs per cycle, with the
-# budget table `b` (whose people are `people`, from .pex_budget_people()) and
-# the cost categories `categories`. pex_budget_impact() has checked the base
+# budget table `b` (whose people are `people`, from .pex_budget_people()),
+# the cost categories `categories` and the price changes' multipliers `mult`
+# (D214). pex_budget_impact() has checked the base
 # case; a scenario whose time horizon is shorter than the budget gets NA and
 # a note.
-.pex_budget_of_scenarios <- function(sc, b, people, categories) {
+.pex_budget_of_scenarios <- function(sc, b, people, categories, mult) {
   kept <- sc$costs_by_cycle
   if (is.null(kept)) {
     stop("pex_budget_impact(): the scenario analysis has no costs per cycle, as an earlier ",
@@ -876,7 +1017,7 @@ pex_set_budget <- function(model, eligible, current, new) {
     }
     pp <- .pex_budget_per_person(share, per_cycle,
                                  if (!is.null(start)) start[strategies, categories, drop = FALSE])
-    c(lapply(people, \(p) rowSums(.pex_budget_costs(p, pp))), note = NA_character_)
+    c(lapply(people, \(p) rowSums(.pex_budget_costs(p, pp) * mult)), note = NA_character_)
   }, kept, at_start)
   labels <- names(kept)
   impact <- lapply(runs, \(r) r$new - r$current)
@@ -931,7 +1072,7 @@ print.pex_budget_scenarios <- function(x, ...) {
 # budget impact cannot be computed (D94).
 .pex_psa_budget_years <- function(model) {
   b <- .pex_budget(model)
-  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) return(0L)
+  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b, prices = FALSE))) return(0L)
   as.integer(max(b$year))
 }
 

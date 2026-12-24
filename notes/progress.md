@@ -27628,6 +27628,14 @@ print, plot, report, methods and an app box. Two new tests, run once (the new
 smoothing test's fixture and its fit bound corrected before its first
 commit); the plot viewed once. D140's EVSI made elsewhere still waits.
 
+## 11.84 Price changes and scenarios of the budget table (D214)
+
+Sections `price_changes` and `budget_scenarios` (model, io, changes, grids,
+app budget card, report, methods); `pex_budget_impact(price_changes =)` and
+its `scenarios`; `pex_set_budget(scenario =)`. Five new tests, run once (the
+grid's column list read the model when none was given: fixed); the two
+examples run once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

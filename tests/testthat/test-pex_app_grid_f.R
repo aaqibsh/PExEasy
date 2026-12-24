@@ -612,6 +612,30 @@ test_that("budget grid takes numbers and follows strategy renames and deletions"
   expect_equal(.pex_copy_strategy(m, "A", "C")$budget, m$budget)
 })
 
+test_that("price change and budget scenario grids follow renames of strategies and categories", {
+  m <- pex_test_budget()
+  m$price_changes <- data.frame(strategy = "B", category = "drug", year = 2, multiplier = 0.5)
+  m$budget_scenarios <- data.frame(scenario = "Faster", year = 1, strategy = "B", current = 0,
+                                   new = 500)
+  g <- .pex_grid_get(m, "price_changes")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("strategy", "category", "year", "multiplier"))
+  expect_equal(g$columns[[2]]$options, c("drug", "care"))
+  rows <- g$rows
+  rows$multiplier[1] <- "0.25"
+  expect_equal(.pex_grid_set(m, "price_changes", rows)$model$price_changes$multiplier, 0.25)
+  gk <- .pex_grid_get(m, "strategies")
+  rows <- gk$rows
+  rows$name[2] <- "B2"
+  m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model
+  expect_equal(m2$price_changes$strategy, "B2")
+  expect_equal(m2$budget_scenarios$strategy, "B2")
+  gc <- .pex_grid_get(m, "cost_categories")
+  rows <- gc$rows
+  rows$name[1] <- "medicines"
+  m3 <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(gc))$model
+  expect_equal(m3$price_changes$category, "medicines")
+})
+
 test_that("calibration grids offer the model's names, check numbers and follow renames", {
   m <- pex_add_calibration(
     pex_test_three_state(),

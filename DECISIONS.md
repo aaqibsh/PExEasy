@@ -8379,3 +8379,32 @@ later), **Open** (needs your input before going further).
   worth its cost is given only when it is a size estimated; (3) the app
   keeps yearly discounting of the population (no box for continuous);
   (4) D140's second point, an EVSI made elsewhere, still waits.
+
+### D214. Price changes by year and scenarios of the budget table — Adopted **[discuss]**
+
+- **What:** two new model sections that only the budget impact reads (D72's
+  and D95's postponed points). `price_changes` (strategy, category, year,
+  multiplier): from budget year `year` on, the costs of the category in the
+  strategy are multiplied, until a later row of the same pair, whichever year
+  people started in; for the base case, a PSA's samples and each scenario of
+  a scenario analysis. `budget_scenarios` (scenario, year, strategy, people
+  current and new): each scenario's rows replace the budget table's rows of
+  the same year and strategy, and `pex_budget_impact()` of a base-case run
+  gives each scenario's yearly impact, total and change from the base case
+  (`scenarios`). `pex_set_budget(scenario =)` fills a scenario's rows from
+  eligible people and market shares. Checks, files, links, R script,
+  changes, report, methods and the app's budget card (two grids, a table and
+  a plot) take them; both change no other result.
+- **Why:** a patent that ends, or a price agreed for some years, and
+  uptake or eligibility as uncertain as the costs, are what budget impact
+  submissions ask about (Sullivan et al. 2014).
+- **[discuss]:** (1) a multiplier per strategy and category from a year on,
+  not prices of single resources, and one row per strategy and category
+  (no blank for all); (2) only the budget impact uses them, the
+  cost-effectiveness results keep the model's prices; (3) a scenario only
+  replaces rows of the table's years, so it cannot add years; (4) no
+  scenarios of price changes, and scenarios of the table only for a
+  base-case run, not a PSA nor a scenario analysis; (5) a scenario with rows
+  that cannot be used is not computed (with a note) rather than stopping
+  the budget impact; (6) the costs per person stay before price changes;
+  (7) copying a strategy copies no price rows or scenario rows.

@@ -2101,6 +2101,17 @@ pexeasy_app <- function(model = NULL) {
       .pex_grid_div("grid_budget"),
       shiny::div(shiny::actionButton("budget_shares", "Fill from market shares",
                                      class = "btn-sm btn-outline-secondary mb-2")),
+      bslib::accordion(
+        open = FALSE, class = "mb-2",
+        bslib::accordion_panel(
+          "Price changes over the years",
+          shiny::p(class = "text-muted",
+                   "Costs that change with the year of the budget, whichever year people",
+                   "started in, such as a price that falls when a patent ends: from the year",
+                   "given, the costs of the category in the strategy are multiplied by the",
+                   "multiplier (0.5 halves them), until a later year's row for the same",
+                   "strategy and category. Only the budget impact uses them."),
+          .pex_grid_div("grid_price_changes"))),
       shiny::conditionalPanel(
         "output.budget_several_categories",
         shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
@@ -2113,7 +2124,19 @@ pexeasy_app <- function(model = NULL) {
         bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")),
         bslib::accordion_panel("Life years and QALYs", .pex_table_div("res_budget_outcomes")),
         bslib::accordion_panel("People in each state at the end of each year",
-                               .pex_table_div("res_budget_states")))),
+                               .pex_table_div("res_budget_states")),
+        bslib::accordion_panel(
+          "Scenarios of the budget table",
+          shiny::p(class = "text-muted",
+                   "Other people starting each strategy, such as a faster uptake of the new",
+                   "technology or more people eligible. A scenario gives only the rows it",
+                   "changes, in the years of the budget table: each row replaces the budget",
+                   "table's row of the same year and strategy. Fill from market shares with a",
+                   "scenario's name fills all its rows."),
+          .pex_grid_div("grid_budget_scenarios"),
+          .pex_table_div("res_budget_scenarios"),
+          shiny::uiOutput("res_budget_scenarios_notes"),
+          .pex_plot_output("res_budget_scenarios_plot", "auto", readout = TRUE)))),
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
@@ -2810,6 +2833,7 @@ pexeasy_app <- function(model = NULL) {
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
+                     "price_changes", "budget_scenarios",
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
                      "nodes", "node_probabilities", "node_payoffs")
@@ -2829,9 +2853,11 @@ pexeasy_app <- function(model = NULL) {
   dependents <- list(states = c(setdiff(.pex_matrix_sections, .pex_tree_grids), "observed",
                                 "calibration_targets"),
                      strategies = c(.pex_matrix_sections, "observed", "budget",
+                                    "price_changes", "budget_scenarios",
                                     "calibration_targets", "items", "reactions"),
                      cost_categories = c("state_values", "entry_values", "start_values",
-                                         "node_payoffs"),
+                                         "node_payoffs", "price_changes"),
+                     outcomes = "price_changes",
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
                                     "dirichlet", "parameter_groups",
@@ -3920,6 +3946,8 @@ pexeasy_app <- function(model = NULL) {
       push_grid("strategies")
       push_grid("observed")
       push_grid("budget")
+      push_grid("price_changes")
+      push_grid("budget_scenarios")
       push_grid("calibration_targets")
       update_strategy_inputs()
       shiny::updateTextInput(session, "copy_name", value = "")
@@ -4480,6 +4508,26 @@ pexeasy_app <- function(model = NULL) {
                                                      align = "rlrrrr")
     output$res_budget_outcomes <- shiny::renderTable(.pex_budget_outcomes_table(budget_run()),
                                                      align = "rrrrrrr")
+    budget_table_scenarios <- shiny::reactive({
+      bia <- budget_run()
+      shiny::validate(shiny::need(!is.null(bia$scenarios), paste(
+        "Give a scenario's rows above to see its budget impact.")))
+      bia$scenarios
+    })
+    output$res_budget_scenarios <- shiny::renderTable(
+      .pex_budget_scenarios_table(budget_table_scenarios()),
+      align = \() paste0("l", strrep("r", 2L + max(budget_table_scenarios()$years$year))))
+    output$res_budget_scenarios_notes <- shiny::renderUI({
+      notes <- .pex_budget_scenarios_notes(budget_table_scenarios())
+      if (length(notes) > 0L) shiny::p(class = "text-muted", paste(notes, collapse = " "))
+    })
+    .pex_readout_plot(
+      input, output, "res_budget_scenarios_plot",
+      \() pex_plot_budget_impact(budget_table_scenarios()),
+      height = function() {
+        runs <- 1L + length(unique(model()$budget_scenarios$scenario))
+        round(96 * min(8, 1.6 + 0.45 * runs))
+      })
     output$res_budget_states <- shiny::renderTable({
       bia <- budget_run()
       shiny::validate(shiny::need(!is.null(bia$states), paste(
@@ -4504,8 +4552,10 @@ pexeasy_app <- function(model = NULL) {
           "treated in year 1, and each strategy's share of them without the new technology",
           "(current mix) and with it (new mix). A box takes one number for every year, or one",
           "for each year separated by spaces, such as 10 20 30 for years 1 to 3. Each year's",
-          "shares add up to 100% in each mix, and a blank share is 0. The table replaces the",
-          "budget table.")),
+          "shares add up to 100% in each mix, and a blank share is 0. The rows replace the",
+          "budget table, or, with a scenario's name, that scenario's rows.")),
+        shiny::textInput("bs_scenario", "Scenario of the budget table (blank: the table itself)",
+                         width = "100%"),
         shiny::textInput("bs_eligible", "People eligible each year", width = "100%"),
         shiny::tags$table(
           class = "table table-sm",
@@ -4557,8 +4607,11 @@ pexeasy_app <- function(model = NULL) {
           }
         }
       }
+      scenario <- trimws(.pex_text(input$bs_scenario))
+      scenario <- if (length(scenario) == 1L && nzchar(scenario)) scenario
       if (is.null(problem)) {
-        res <- tryCatch(pex_set_budget(m, eligible, mixes$current / 100, mixes$new / 100),
+        res <- tryCatch(pex_set_budget(m, eligible, mixes$current / 100, mixes$new / 100,
+                                       scenario = scenario),
                         error = \(e) e)
         if (inherits(res, "error")) {
           problem <- sub("^pex_set_budget\\(\\): ", "", conditionMessage(res))
@@ -4569,7 +4622,7 @@ pexeasy_app <- function(model = NULL) {
         return()
       }
       set_model(res)
-      push_grid("budget")
+      push_grid(if (is.null(scenario)) "budget" else "budget_scenarios")
       shiny::removeModal()
     })
     output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),

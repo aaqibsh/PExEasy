@@ -58,6 +58,18 @@ test_that("a cost category's unit is saved, and files without units read as per 
   expect_equal(old$cost_categories$unit, c("cycle", "cycle"))
 })
 
+test_that("price changes and scenarios of the budget table are saved", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget()
+  m$price_changes <- data.frame(strategy = "B", category = "drug", year = 2, multiplier = 0.5)
+  m$budget_scenarios <- data.frame(scenario = "Faster", year = 1, strategy = "B", current = 0,
+                                   new = 500)
+  back <- pex_from_json(pex_to_json(m))
+  expect_equal(back$price_changes, m$price_changes)
+  expect_equal(back$budget_scenarios, m$budget_scenarios)
+  expect_match(pex_to_r_script(m), "price_changes = data.frame(", fixed = TRUE)
+})
+
 test_that("pex_from_json rejects files that are not PExEasy models", {
   skip_if_not_installed("jsonlite")
   expect_error(pex_from_json('{"a": 1}'), "PExEasy")

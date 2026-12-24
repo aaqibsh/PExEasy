@@ -551,8 +551,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D70: no flexsurv `timescale = "identity"` or `splines2ns`; rising PSA
   samples stop the run.
 - D71: extra columns of a model edited in R are dropped.
-- D72: budget impact: starters only, no calendar changes, costs not
-  discounted, numbers of people entered directly.
+- D72: budget impact: starters only, costs not discounted (calendar price
+  changes and market shares done: D214, D206).
 - D73: links have no password or expiry.
 - D74: only flexsurv fits are read; curves at given covariate values, not
   averaged.
@@ -588,8 +588,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D92: a scenario cannot change a distribution; one scenario's PSA at a
   time (question B3).
 - D93: the Gaussian process uses at most 5,000 samples.
-- D94, D95: the budget's PSA keeps the table's years; no scenarios of the
-  budget table itself.
+- D94, D95: the budget's PSA keeps the table's years (scenarios of the
+  budget table done: D214).
 - D96: the diagrams' text shrinks no further than 80%, so wide diagrams
   scroll (70% needs a test change).
 - D97, D98: starting shares and values: a state without a row starts

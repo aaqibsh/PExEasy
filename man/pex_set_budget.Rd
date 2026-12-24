@@ -4,7 +4,7 @@
 \alias{pex_set_budget}
 \title{Fill a model's budget table from the eligible people and market shares}
 \usage{
-pex_set_budget(model, eligible, current, new)
+pex_set_budget(model, eligible, current, new, scenario = NULL)
 }
 \arguments{
 \item{model}{A \code{pex_model} from \code{\link[=pex_model]{pex_model()}}.}
@@ -18,9 +18,13 @@ up to 1 in each year: a vector named by strategy (the same shares every
 year), or a matrix or data frame with a column named by each strategy
 and a row for each year (one row for every year). A strategy not named
 has a share of 0.}
+
+\item{scenario}{\code{NULL} to set the budget table, or the name of a scenario
+of the budget table (the \code{budget_scenarios} argument of \code{\link[=pex_model]{pex_model()}})
+whose rows to set in place of its rows so far.}
 }
 \value{
-The model, with its budget table set.
+The model, with its budget table or the scenario's rows set.
 }
 \description{
 Sets the budget table of a model, the people who start each strategy in
@@ -45,6 +49,13 @@ m <- pex_set_budget(pex_example("hiv"), eligible = c(1000, 250, 250, 250),
                                 c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)))
 m$budget
 pex_budget_impact(pex_run(m))
+# A scenario with twice as many people eligible
+m <- pex_set_budget(m, eligible = c(2000, 500, 500, 500),
+                    current = c(Monotherapy = 1, Combination = 0),
+                    new = rbind(c(Monotherapy = 0.75, Combination = 0.25),
+                                c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)),
+                    scenario = "More people eligible")
+pex_budget_impact(pex_run(m))$scenarios
 }
 \seealso{
 \code{\link[=pex_budget_impact]{pex_budget_impact()}}

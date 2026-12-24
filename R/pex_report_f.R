@@ -1409,7 +1409,8 @@ img, svg { max-width: 100%; height: auto; }
 # analysis ran) or a model without a budget table.
 .pex_analysis_budget <- function(x, model, categories = NULL) {
   if (model$type == "des" || x$model$type == "des" || nrow(model$budget) == 0L) return(NULL)
-  tryCatch(pex_budget_impact(x, budget = model$budget, categories = categories),
+  tryCatch(pex_budget_impact(x, budget = model$budget, categories = categories,
+                             price_changes = model$price_changes),
            error = function(e) {
              msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
              paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L))
@@ -1467,15 +1468,52 @@ img, svg { max-width: 100%; height: auto; }
     if (!is.null(bia$states)) {
       .pex_html_table(.pex_budget_states_table(bia), "rlrrr",
                       caption = "People in each state at the end of each year")
+    },
+    if (nrow(model$price_changes) > 0L) {
+      c(paste0("<p>", .pex_xml(.pex_price_changes_note), "</p>"),
+        .pex_html_table(.pex_price_changes_table(model$price_changes), "llrr",
+                        caption = "Price changes"))
+    },
+    if (!is.null(bia$scenarios)) {
+      table <- .pex_budget_scenarios_table(bia$scenarios)
+      notes <- .pex_budget_scenarios_notes(bia$scenarios)
+      c(paste0("<p>", .pex_xml(.pex_budget_table_scenarios_note), "</p>"),
+        .pex_html_table(table, paste0("l", strrep("r", ncol(table) - 1L)),
+                        caption = paste0("Budget impact of each scenario of the budget table (",
+                                         cur, ")")),
+        if (length(notes) > 0L) paste0("<p>", .pex_xml(paste(notes, collapse = " ")), "</p>"))
     })
 }
 
+# The price changes (D214) as shown in the app and the report, in the order
+# they hold.
+.pex_price_changes_table <- function(pc) {
+  pc <- pc[order(pc$strategy, pc$category, pc$year), , drop = FALSE]
+  data.frame(Strategy = pc$strategy, `Cost category` = pc$category,
+             `From year` = .pex_num_label(pc$year, 6),
+             Multiplier = .pex_num_label(pc$multiplier, 4), check.names = FALSE)
+}
+
+.pex_price_changes_note <- paste(
+  "The costs of these categories change with the year of the budget, whichever year people",
+  "started in: from the year given, they are multiplied by the multiplier, until a later",
+  "year's change for the same strategy and category. Only the budget impact uses them.")
+
+.pex_budget_table_scenarios_note <- paste(
+  "The budget impact with other people starting each strategy: each scenario of the budget",
+  "table replaces its rows of the same year and strategy, with the same costs per person.",
+  "The total is that of the years of the budget, and its change is from the base case's.")
+
 # Why the budget impact of a model with a budget table `b` (from .pex_budget())
 # cannot be computed, or NULL when it can; `see` is where the checks are.
-.pex_budget_problem <- function(model, b, see = "the checks of the model") {
+# `prices = FALSE` leaves out the price changes (D214), which the costs a PSA
+# keeps do not depend on.
+.pex_budget_problem <- function(model, b, see = "the checks of the model", prices = TRUE) {
   too_long <- .pex_budget_too_long(model, b)
   if (any(!is.na(b$problem))) {
     paste0("The budget table has rows that cannot be used (see ", see, ")")
+  } else if (prices && any(!is.na(.pex_price_change_rows(model)$problem))) {
+    paste0("The price changes have rows that cannot be used (see ", see, ")")
   } else if (!is.null(too_long)) {
     paste("The budget", too_long)
   } else if (length(.pex_cost_names(model)) == 0L) {
@@ -1647,7 +1685,8 @@ img, svg { max-width: 100%; height: auto; }
 # ran. The budget impact of each scenario says, with the table as it is now,
 # which scenarios it cannot compute (D95).
 .pex_scenario_checks_shown <- function(checks) {
-  checks[checks$section != "Budget table", , drop = FALSE]
+  checks[!checks$section %in% c("Budget table", "Price changes", "Budget scenarios"), ,
+         drop = FALSE]
 }
 
 # The budget impact of each scenario in the report (D95): nothing for a

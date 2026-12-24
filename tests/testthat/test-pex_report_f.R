@@ -379,6 +379,23 @@ test_that("the report shows the budget table and the budget impact", {
   expect_match(pex_report(bad), "The budget table has rows that cannot be used", fixed = TRUE)
 })
 
+test_that("the report and the methods show price changes and scenarios of the budget table", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget()
+  m$price_changes <- data.frame(strategy = "B", category = "drug", year = 2, multiplier = 0.5)
+  m$budget_scenarios <- data.frame(scenario = "Faster", year = 1, strategy = c("A", "B"),
+                                   current = c(1000, 0), new = c(500, 500))
+  html <- pex_report(m)
+  expect_match(html, "<caption>Price changes</caption>", fixed = TRUE)
+  expect_match(html, "Budget impact of each scenario of the budget table", fixed = TRUE)
+  expect_match(html, "142,100", fixed = TRUE)
+  methods <- pex_methods(m)
+  expect_match(methods, "whichever year people started in", fixed = TRUE)
+  expect_match(methods, "Scenarios of the budget table changed the people", fixed = TRUE)
+  m$price_changes$strategy <- "Other"
+  expect_match(pex_report(m), "The price changes have rows that cannot be used", fixed = TRUE)
+})
+
 test_that("the report says why a model without cost categories has no budget impact", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_budget()

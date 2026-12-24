@@ -323,6 +323,49 @@ test_that("pex_set_budget fills the budget table from eligible people and market
                               rbind(c(Monotherapy = 1), c(Monotherapy = 1))), "'new' gives 2 years")
 })
 
+test_that("pex_budget_impact applies price changes from a year of the budget on", {
+  m <- pex_test_budget()
+  m$price_changes <- data.frame(strategy = "B", category = "drug", year = c(2, 3),
+                                multiplier = c(0.5, 1))
+  res <- pex_run(m)
+  bia <- pex_budget_impact(res)
+  expect_equal(bia$years$cost_current, c(100000, 90000, 82000))
+  expect_equal(bia$years$cost_new, c(120000, 101500, 119400))
+  expect_equal(bia$per_person$cost, c(100, 80, 64, 300, 270, 243))
+  expect_equal(pex_budget_impact(res, price_changes = m$price_changes[1, ])$years$cost_new,
+               c(120000, 101500, 97400))
+  expect_equal(pex_budget_impact(res, categories = "care")$years$cost_new,
+               pex_budget_impact(pex_run(pex_test_budget()), categories = "care")$years$cost_new)
+  m$price_changes$multiplier[2] <- -1
+  expect_error(pex_budget_impact(pex_run(m)), "the multiplier cannot be negative")
+  expect_true(any(pex_validate(m)$section == "Price changes"))
+})
+
+test_that("pex_budget_impact gives the budget impact of each scenario of the budget table", {
+  m <- pex_test_budget()
+  m$budget_scenarios <- data.frame(scenario = c("Faster", "Faster", "Later"), year = c(1, 1, 4),
+                                   strategy = c("A", "B", "B"), current = c(1000, 0, 0),
+                                   new = c(500, 500, 10))
+  bia <- pex_budget_impact(pex_run(m))
+  sc <- bia$scenarios
+  expect_s3_class(sc, "pex_budget_scenarios")
+  expect_equal(sc$totals$scenario, c("Base case", "Faster", "Later"))
+  faster <- sc$years[sc$years$scenario == "Faster", ]
+  expect_equal(faster$cost_new, c(200000, 195000, 191000))
+  expect_equal(faster$impact, c(100000, 105000, 109000))
+  expect_equal(sc$totals$change[2], 314000 - 86400)
+  expect_true(is.na(sc$totals$total_impact[3]))
+  expect_match(.pex_budget_scenarios_notes(sc), "Scenario 'Later'", fixed = TRUE)
+  expect_match(pex_validate(m)$message[pex_validate(m)$section == "Budget scenarios"],
+               "after the last year of the budget table (3)", fixed = TRUE)
+  expect_output(print(bia), "Budget impact of each scenario of the budget table", fixed = TRUE)
+  expect_null(pex_budget_impact(pex_run(pex_test_budget()))$scenarios)
+  set <- pex_set_budget(m, 100, c(A = 1), c(A = 0.5, B = 0.5), scenario = "Faster")
+  expect_equal(set$budget, m$budget)
+  expect_equal(set$budget_scenarios$scenario, c("Later", "Faster", "Faster"))
+  expect_equal(set$budget_scenarios$new, c(10, 50, 50))
+})
+
 test_that("pex_budget_impact of a PSA gives the budget impact of each sample", {
   m <- pex_test_budget_psa()
   psa <- pex_run_psa(m, n_sim = 40, seed = 3)

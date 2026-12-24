@@ -40,7 +40,9 @@ pex_model(
   nodes = NULL,
   node_values = NULL,
   samples = NULL,
-  dirichlet = NULL
+  dirichlet = NULL,
+  price_changes = NULL,
+  budget_scenarios = NULL
 )
 }
 \arguments{
@@ -336,6 +338,21 @@ the counts their weight of evidence (see \code{\link[=pex_sample_parameters]{pex
 analysis, scenario or subgroup that sets some parameters of a group
 shares what they leave of its total among the others, in proportion to
 their values in the base case.}
+
+\item{price_changes}{Data frame of changes in costs with the calendar year,
+for \code{\link[=pex_budget_impact]{pex_budget_impact()}} only, such as a price that falls when a patent
+ends: \code{strategy}, \code{category} (a cost category, or a cost outcome of a
+patient-level simulation), \code{year} (from this year of the budget on) and
+\code{multiplier} (0 or more: the category's costs in that strategy are
+multiplied by it, until a later year's row for the same strategy and
+category). It changes no other result.}
+
+\item{budget_scenarios}{Data frame of scenarios of the budget table, for
+\code{\link[=pex_budget_impact]{pex_budget_impact()}}: \code{scenario} (its name), \code{year}, \code{strategy},
+\code{current} and \code{new}, as in \code{budget}. A scenario's rows replace the budget
+table's rows of the same year and strategy, and its other rows stay, so
+a scenario gives only the people it changes, in the years of the budget
+table. It changes no result.}
 }
 \value{
 An object of class \code{pex_model}.

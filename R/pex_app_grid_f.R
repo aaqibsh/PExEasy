@@ -165,6 +165,19 @@
                 .pex_col("strategy", "Strategy", "select", model$strategies$name),
                 .pex_col("current", "People, current mix", "number"),
                 .pex_col("new", "People, new mix", "number")),
+  # Price changes and scenarios of the budget table (D214).
+  price_changes = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
+                       .pex_col("category",
+                                if (identical(model$type, "des")) "Cost outcome"
+                                else "Cost category",
+                                "select", if (!is.null(model)) .pex_cost_names(model)),
+                       .pex_col("year", "From year", "number"),
+                       .pex_col("multiplier", "Multiplier", "number")),
+  budget_scenarios = list(.pex_col("scenario", "Scenario"),
+                          .pex_col("year", "Year", "number"),
+                          .pex_col("strategy", "Strategy", "select", model$strategies$name),
+                          .pex_col("current", "People, current mix", "number"),
+                          .pex_col("new", "People, new mix", "number")),
   # Calibration (D101): the targets and the parameters to calibrate.
   calibration_targets = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
                              .pex_col("state", "State", "select", model$states$name),
@@ -376,7 +389,8 @@
     } else if (section == "subgroups") {
       .pex_grid_set_subgroups(model, rows, ids)
     } else if (section %in% c("scenarios", "subgroup_values", "correlations", "dirichlet",
-                              "observed", "parameter_groups", "budget", "calibration_targets",
+                              "observed", "parameter_groups", "budget", "price_changes",
+                              "budget_scenarios", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
                               "patient_data")) {
       x <- unclass(model)
@@ -503,6 +517,8 @@
     }
     x$observed <- follow(x$observed, "strategy")
     x$budget <- follow(x$budget, "strategy")
+    x$price_changes <- follow(x$price_changes, "strategy")
+    x$budget_scenarios <- follow(x$budget_scenarios, "strategy")
     x$calibration_targets <- follow(x$calibration_targets, "strategy")
     # A simulation's reactions go with a deleted strategy, and its formulas
     # follow a renamed one where they compare `strategy` with its name.
@@ -531,6 +547,7 @@
       df$value[is_cat] <- rename(df$value[is_cat])
       x[[sec]] <- df
     }
+    x$price_changes <- follow(x$price_changes, "category")
     cats <- x$analysis_settings$budget_categories
     hit <- cats %in% names(map)
     if (any(hit)) {

@@ -59,6 +59,9 @@
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
   budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
+  price_changes = list(strategy = "", category = "", year = NA_real_, multiplier = NA_real_),
+  budget_scenarios = list(scenario = "", year = NA_real_, strategy = "", current = NA_real_,
+                          new = NA_real_),
   calibration_targets = list(strategy = "", state = "", time = NA_real_, share = NA_real_,
                              weight = NA_real_),
   calibration_parameters = list(parameter = "", lower = NA_real_, upper = NA_real_,
@@ -842,6 +845,19 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param price_changes Data frame of changes in costs with the calendar year,
+#'   for [pex_budget_impact()] only, such as a price that falls when a patent
+#'   ends: `strategy`, `category` (a cost category, or a cost outcome of a
+#'   patient-level simulation), `year` (from this year of the budget on) and
+#'   `multiplier` (0 or more: the category's costs in that strategy are
+#'   multiplied by it, until a later year's row for the same strategy and
+#'   category). It changes no other result.
+#' @param budget_scenarios Data frame of scenarios of the budget table, for
+#'   [pex_budget_impact()]: `scenario` (its name), `year`, `strategy`,
+#'   `current` and `new`, as in `budget`. A scenario's rows replace the budget
+#'   table's rows of the same year and strategy, and its other rows stay, so
+#'   a scenario gives only the people it changes, in the years of the budget
+#'   table. It changes no result.
 #' @param calibration_targets Data frame of the targets of a calibration, one
 #'   row per target: `strategy`, `state`, `time` (years since the start),
 #'   `share` (the share of the strategy's cohort in the state at that time,
@@ -1114,7 +1130,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       resources = NULL, initial_shares = NULL, start_values = NULL,
                       calibration_targets = NULL, calibration_parameters = NULL,
                       nodes = NULL, node_values = NULL, samples = NULL,
-                      dirichlet = NULL) {
+                      dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1124,7 +1140,8 @@ pex_model <- function(name = "Untitled model", description = "",
     dirichlet = dirichlet, calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
-    observed = observed, parameter_groups = parameter_groups, budget = budget, items = items,
+    observed = observed, parameter_groups = parameter_groups, budget = budget,
+    price_changes = price_changes, budget_scenarios = budget_scenarios, items = items,
     events = events,
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
@@ -1775,6 +1792,18 @@ pex_set_samples <- function(model, samples, set = "Samples",
               !is.na(out$new))
 }
 
+.pex_norm_price_changes <- function(x) {
+  out <- .pex_df(x, "price_changes")
+  .pex_rows(out, nzchar(out$strategy) | nzchar(out$category) | !is.na(out$year) |
+              !is.na(out$multiplier))
+}
+
+.pex_norm_budget_scenarios <- function(x) {
+  out <- .pex_df(x, "budget_scenarios")
+  .pex_rows(out, nzchar(out$scenario) | !is.na(out$year) | nzchar(out$strategy) |
+              !is.na(out$current) | !is.na(out$new))
+}
+
 # Blank rows are dropped; a blank weight counts as 1 where the targets are
 # used (D101).
 .pex_norm_calibration_targets <- function(x) {
@@ -1914,6 +1943,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
     budget = .pex_norm_budget(x[["budget"]]),
+    price_changes = .pex_norm_price_changes(x[["price_changes"]]),
+    budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
     calibration_targets = .pex_norm_calibration_targets(x[["calibration_targets"]]),
     calibration_parameters = .pex_norm_calibration_parameters(x[["calibration_parameters"]]),
     items = .pex_norm_items(x[["items"]]),
@@ -3542,6 +3573,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # when it can; D72).
 .pex_budget <- function(model) {
   b <- model$budget
+  problems <- .pex_budget_row_problems(b, model$strategies$name, rep("", nrow(b)))
+  data.frame(b, problem = .pex_join_problems(problems), stringsAsFactors = FALSE)
+}
+
+# The problems of rows of people starting each strategy in each year (a
+# matrix with a column for each check): those of the budget table, and those
+# of its scenarios, whose rows are repeated only within a scenario (`group`).
+.pex_budget_row_problems <- function(b, strategies, group) {
   year_ok <- is.finite(b$year) & b$year >= 1 & b$year == round(b$year)
   people <- function(v, mix) {
     what <- paste0("the number of people with the ", mix, " mix ")
@@ -3549,22 +3588,73 @@ pex_set_samples <- function(model, samples, set = "Samples",
            ifelse(v < 0, paste0(what, "cannot be negative"),
                   ifelse(is.finite(v), NA_character_, paste0(what, "is not a finite number"))))
   }
-  key <- ifelse(year_ok & nzchar(b$strategy), paste(b$year, b$strategy, sep = "\r"), NA)
+  key <- ifelse(year_ok & nzchar(b$strategy), paste(group, b$year, b$strategy, sep = "\r"),
+                NA)
   repeated <- !is.na(key) & (duplicated(key) | duplicated(key, fromLast = TRUE))
-  problems <- cbind(
+  cbind(
     ifelse(is.na(b$year), "the year is missing",
            ifelse(year_ok, NA_character_, "the year must be a whole number of at least 1")),
     ifelse(!nzchar(b$strategy), "the strategy is missing",
-           ifelse(b$strategy %in% model$strategies$name, NA_character_,
+           ifelse(b$strategy %in% strategies, NA_character_,
                   paste0(.pex_q(b$strategy), " is not a strategy of the model"))),
     people(b$current, "current"),
     people(b$new, "new"),
     ifelse(repeated, "there is another row for the same year and strategy", NA_character_))
-  problem <- vapply(seq_len(nrow(b)), function(k) {
+}
+
+# Each row's problems as one text, NA for a row without any.
+.pex_join_problems <- function(problems) {
+  vapply(seq_len(nrow(problems)), function(k) {
     p <- problems[k, ]
     if (all(is.na(p))) NA_character_ else paste(p[!is.na(p)], collapse = "; ")
   }, "")
-  data.frame(b, problem = problem, stringsAsFactors = FALSE)
+}
+
+# The rows of the scenarios of the budget table with why each cannot be used
+# (D214): a scenario changes the people of the years of the budget table, so
+# its years go no further than the table's last usable year.
+.pex_budget_scenario_rows <- function(model) {
+  bs <- model$budget_scenarios
+  b <- .pex_budget(model)
+  last <- max(0, b$year[is.na(b$problem)])
+  problems <- cbind(
+    ifelse(!nzchar(bs$scenario), "the scenario has no name",
+           ifelse(bs$scenario == "Base case",
+                  "the name \"Base case\" is kept for the budget table itself", NA_character_)),
+    .pex_budget_row_problems(bs, model$strategies$name, bs$scenario),
+    ifelse(is.finite(bs$year) & bs$year > last,
+           if (last == 0) "the budget table has no rows for the scenario to change" else
+             paste0("the year is after the last year of the budget table (", last, ")"),
+           NA_character_))
+  data.frame(bs, problem = .pex_join_problems(problems), stringsAsFactors = FALSE)
+}
+
+# The rows of the price changes with why each cannot be used (D214).
+.pex_price_change_rows <- function(model) {
+  pc <- model$price_changes
+  categories <- .pex_cost_names(model)
+  what <- if (model$type == "des") "a cost outcome of the simulation" else
+    "a cost category of the model"
+  year_ok <- is.finite(pc$year) & pc$year >= 1 & pc$year == round(pc$year)
+  key <- ifelse(year_ok & nzchar(pc$strategy) & nzchar(pc$category),
+                paste(pc$strategy, pc$category, pc$year, sep = "\r"), NA)
+  repeated <- !is.na(key) & (duplicated(key) | duplicated(key, fromLast = TRUE))
+  problems <- cbind(
+    ifelse(!nzchar(pc$strategy), "the strategy is missing",
+           ifelse(pc$strategy %in% model$strategies$name, NA_character_,
+                  paste0(.pex_q(pc$strategy), " is not a strategy of the model"))),
+    ifelse(!nzchar(pc$category), "the cost category is missing",
+           ifelse(pc$category %in% categories, NA_character_,
+                  paste0(.pex_q(pc$category), " is not ", what))),
+    ifelse(is.na(pc$year), "the year is missing",
+           ifelse(year_ok, NA_character_, "the year must be a whole number of at least 1")),
+    ifelse(is.na(pc$multiplier), "the multiplier is missing",
+           ifelse(!is.finite(pc$multiplier), "the multiplier is not a finite number",
+                  ifelse(pc$multiplier < 0, "the multiplier cannot be negative",
+                         NA_character_))),
+    ifelse(repeated, "there is another row for the same strategy, category and year",
+           NA_character_))
+  data.frame(pc, problem = .pex_join_problems(problems), stringsAsFactors = FALSE)
 }
 
 # "runs for 12 years, longer than the time horizon of 10 years" when the
@@ -3594,6 +3684,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("warning", "Budget table", "Time horizon", "The budget ", too_long,
             ": lengthen the time horizon to compute the budget impact.")
   }
+  .pex_warn_rows(log, "Price changes", .pex_price_change_rows(model)$problem,
+                 ending = c("the budget impact cannot be computed until the row is fixed.",
+                            "the budget impact cannot be computed until these rows are fixed."))
+  .pex_warn_rows(log, "Budget scenarios", .pex_budget_scenario_rows(model)$problem,
+                 ending = c("its scenario is not computed until the row is fixed.",
+                            "their scenarios are not computed until these rows are fixed."))
 }
 
 .pex_run_diagnostics <- function(log, model, out) {
@@ -4044,12 +4140,12 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Two models give the same results when they differ at most in their observed
-# survival, groups of parameters, budget table, calibration targets and
-# parameters to calibrate, and analysis settings, which no result of the
-# model uses.
+# survival, groups of parameters, budget table, price changes and budget
+# scenarios, calibration targets and parameters to calibrate, and analysis
+# settings, which no result of the model uses.
 .pex_same_results <- function(a, b) {
-  neutral <- c("observed", "parameter_groups", "budget", "calibration_targets",
-               "calibration_parameters", "analysis_settings")
+  neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
+               "calibration_targets", "calibration_parameters", "analysis_settings")
   identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 
