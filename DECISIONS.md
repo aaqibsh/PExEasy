@@ -6441,6 +6441,15 @@ later), **Open** (needs your input before going further).
   is "Respect Existing Headers" for all of ipen.page, so scripts and
   styles revalidate at each visit (`max-age=0, must-revalidate`; an
   unchanged file answers 304) and an update shows at once.
+- **Changed (24 December 2026, my call):** previews start by themselves
+  only from pushes to the main working branch,
+  `claude/magical-faraday-im7csx`; any branch can still start one by
+  hand. The user asked how to work on the project in another chat "such
+  that we can merge the works safely": a second chat works on a branch
+  of its own, and as the one address shows one branch, its pushes would
+  have replaced the preview with a version without this chat's work, and
+  this chat's pushes its own. A new main working branch changes the name
+  in `preview.yaml`.
 
 ### D159. Authors and credits — Adopted
 - **What:** DESCRIPTION's authors are the maintainer ("PExEasy

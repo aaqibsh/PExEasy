@@ -55,6 +55,7 @@ Be careful with segfault errors when running bash or powershell and executing R 
 ### GitHub
 
 - Commit and push to the working branch as and where required (permission given on 2026-12-11). Do not open pull requests, merge, or comment on GitHub unless asked.
+- Side chats (D158): the main working branch is `claude/magical-faraday-im7csx`. Another chat starts its own branch from it, pushes only there, never merges, and writes its notes in `notes/side-<topic>.md`, never in DECISIONS.md, NEWS.md, `notes/progress.md` or `.claude/`. The main chat merges its branch, folds the notes in and tests the parts changed. Previews start by themselves only from the main working branch (`preview.yaml`); a new main working branch changes the name there.
 
 ### Writing
 

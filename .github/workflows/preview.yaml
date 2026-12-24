@@ -1,13 +1,16 @@
-# Previews (D158): the website and the app of a working branch, without checks,
-# published to the branch preview, which Cloudflare Pages shows at
+# Previews (D158): the website and the app of the main working branch, named
+# below, or of any branch when started by hand, without checks, published to
+# the branch preview, which Cloudflare Pages shows at
 # https://preview.pexeasy.pages.dev/ (preview deployments for that branch
-# alone). When only the app's sources changed since the commit last shown,
+# alone). The one address shows one branch, so a push to another branch, such
+# as a side chat's, builds nothing; a new main working branch changes the name.
+# When only the app's sources changed since the commit last shown,
 # only the app is rebuilt, in a few minutes; otherwise the whole site, in
 # about 12. A newer push replaces a preview still being built. The branch
 # keeps one commit, whose preview-source.txt names the commit shown.
 on:
   push:
-    branches: ['claude/**']
+    branches: ['claude/magical-faraday-im7csx']
     paths:
       - '**'
       - '!notes/**'
