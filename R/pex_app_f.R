@@ -1427,6 +1427,7 @@ pexeasy_app <- function(model = NULL) {
           shiny::selectInput("set_type", "Model type", type_choices, width = "100%")),
         bslib::card(
           bslib::card_header("Start from"),
+          shiny::uiOutput("kept_offer"),
           shiny::selectInput("example", "An example", ex_choices, selected = "hiv",
                              width = "100%"),
           shiny::actionButton("load_example", "Open example", class = "btn-primary"),
@@ -2402,7 +2403,13 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(bslib::card_header("Save the model"),
                   shiny::p("A JSON file you can open again in PExEasy (Build > Start),",
                            "with the analysis settings: the same file as Save at the top."),
-                  shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save")),
+                  shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save"),
+                  shiny::p(class = "small text-muted mt-3",
+                           "This browser also keeps a copy of the model you work on, without",
+                           "page 6a's data, and offers it when the app opens again. On a",
+                           "shared computer, forget it before you leave."),
+                  shiny::actionButton("keep_forget", "Forget the copy in this browser",
+                                      class = "btn-sm btn-outline-secondary")),
       !!!share,
       .pex_expert(bslib::card(
         bslib::card_header("R script"),
@@ -3066,6 +3073,70 @@ pexeasy_app <- function(model = NULL) {
     })
 
     shiny::isolate(load_model(initial_model))
+
+    # The model being worked on is kept in the browser (D83, D143): once the
+    # user has changed or opened a model, the saved file without page 6a's
+    # data, two seconds after the last change, so that opening the app and
+    # leaving keeps the copy of the last visit. The copy of the last visit,
+    # which the browser sends once connected, is offered on the Start page,
+    # and is not replaced until the user opens or forgets it. Forget in the
+    # Save card removes the copy and keeps none for the rest of the visit.
+    start_version <- shiny::isolate(version())
+    start_model <- shiny::isolate(full_model())
+    keep_copy <- TRUE
+    kept <- shiny::reactiveVal(NULL)
+    keep_now <- shiny::debounce(shiny::reactive({
+      m <- full_model()
+      if (version() == start_version && identical(m, start_model)) return(NULL)
+      list(model = m, inputs = .pex_input_values(input, .pex_session_inputs))
+    }), 2000)
+    shiny::observe({
+      k <- keep_now()
+      if (is.null(k) || !keep_copy || !is.null(kept())) return()
+      session$sendCustomMessage("pex-keep", .pex_session_json(k$model, list(inputs = k$inputs)))
+    })
+    shiny::observeEvent(input$kept_model, {
+      x <- input$kept_model
+      if (!is.list(x) || !is.character(x$json) || length(x$json) != 1L) return()
+      m <- tryCatch(suppressWarnings(pex_from_json(x$json)), error = \(e) NULL)
+      if (is.null(m) || identical(m, full_model())) return()
+      time <- if (is.character(x$time) && length(x$time) == 1L) x$time else ""
+      kept(list(model = m, app = tryCatch(.pex_session_from_json(x$json), error = \(e) NULL),
+                time = time))
+    })
+    output$kept_offer <- shiny::renderUI({
+      k <- kept()
+      if (is.null(k)) return(NULL)
+      shiny::div(
+        class = "alert alert-info py-2",
+        shiny::p(class = "mb-2", "This browser kept the model you last worked on: ",
+                 shiny::strong(k$model$name, .noWS = "outside"),
+                 paste0(if (nzchar(k$time)) paste0(", changed ", k$time), "."),
+                 "Until you open or forget it, the browser keeps it rather than the model",
+                 "open now."),
+        shiny::actionButton("kept_open", "Open it", class = "btn-primary btn-sm"),
+        shiny::actionButton("kept_forget", "Forget it", class = "btn-sm btn-outline-secondary"))
+    })
+    # The offer goes once its model is open, after Open it or otherwise.
+    shiny::observeEvent(input$kept_open, {
+      k <- kept()
+      if (!is.null(k)) replace_model(k$model, k$app)
+    })
+    shiny::observe({
+      k <- kept()
+      if (!is.null(k) && identical(k$model, full_model())) kept(NULL)
+    })
+    shiny::observeEvent(input$kept_forget, {
+      kept(NULL)
+      session$sendCustomMessage("pex-keep", "")
+    })
+    shiny::observeEvent(input$keep_forget, {
+      keep_copy <<- FALSE
+      kept(NULL)
+      session$sendCustomMessage("pex-keep", "")
+      shiny::showNotification(paste("The copy in this browser is forgotten, and none is kept",
+                                    "for the rest of this visit."), duration = 8)
+    })
 
     # Grid edits
     lapply(grid_sections, function(sec) {

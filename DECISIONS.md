@@ -2402,8 +2402,17 @@ later), **Open** (needs your input before going further).
   strategy or outcome each table, plot and analysis shows, the
   calibration's method, the *Value of a study* card's boxes, the standard
   errors of the value of information) in their `app_session` part, put
-  back once the opened model's lists have their choices. The last model
-  offered at the start, with a way to clear it, follows (11.42).
+  back once the opened model's lists have their choices.
+- **Built (11.42):** the browser keeps the model being worked on
+  (`localStorage`, the saved file without page 6a's part), two seconds after
+  the last change once the user has changed or opened a model; the copy of
+  the last visit is offered on the *Start* page and not replaced until the
+  offer is answered; *Forget the copy in this browser* (Save card) removes it
+  and keeps none for the rest of the visit. **[discuss]** The desktop app
+  takes a new port, so a new origin, each time R starts it, and the copy
+  lasts only within a run: a fixed port in `run_pexeasy()`, or a copy in R's
+  user folder (never for a deployed app, whose users share the folder),
+  would keep it between runs.
 
 ### D84. Methods file in fixed sentences and equations — Adopted **[discuss]**
 

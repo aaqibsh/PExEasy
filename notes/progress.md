@@ -27244,6 +27244,19 @@ for the testing pass: tests matching the whole text of `.pex_ci_note()`
 for a beta or gamma (it now adds the fitted standard error), and tests
 that compare a parameter's description after *Use this standard error*.
 
+## 11.42 The last model offered at the start, with a way to forget it (D83)
+
+Plan item 15, last part. The server sends `pex-keep` with
+`.pex_session_json()` of the model and display choices (no page 6a part),
+debounced two seconds, once the model differs from the start; `pex-app.js`
+keeps it in `localStorage` (`pexeasy_last_model`, with the time), reads the
+last visit's copy at load and sends it as `kept_model` once connected. The
+server offers it (`kept_offer` on the Start page: *Open it*, *Forget it*)
+unless it is the open model, keeps the old copy while the offer is shown,
+and drops the offer once its model is open. *Forget the copy in this
+browser* in the Save card. One smoke run (offer, open, a broken copy
+ignored). One test written, not run. Desktop limit in D83 [discuss].
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

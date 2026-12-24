@@ -1623,6 +1623,28 @@ test_that("the Save button saves the whole model and clears the unsaved changes"
   })
 })
 
+test_that("the app offers the model kept in the browser, and forgets it when asked", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  thr <- pex_example("thr")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(kept_model = list(json = pex_to_json(thr), time = "24/12/2026, 14:05:00"))
+    expect_match(output$kept_offer$html, "kept the model you last worked on", fixed = TRUE)
+    expect_match(output$kept_offer$html, "changed 24/12/2026, 14:05:00", fixed = TRUE)
+    session$setInputs(kept_open = 1)
+    expect_identical(full_model(), thr)
+    expect_null(kept())
+    session$setInputs(kept_model = list(json = pex_to_json(pex_example("hiv")), time = ""))
+    expect_false(is.null(kept()))
+    session$setInputs(keep_forget = 1)
+    expect_null(kept())
+    session$setInputs(kept_model = list(json = "not a model", time = ""))
+    expect_null(kept())
+  })
+})
+
 test_that("server opens a file with names it ignores and keeps the warning in the app", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

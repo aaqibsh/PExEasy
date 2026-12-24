@@ -1,7 +1,7 @@
-// PExEasy: the view (D85), the mark of unsaved changes (D83), the keys of
-// Undo and Redo (D38) and the number boxes of Build a model step by step
-// (D124). Both the desktop and the web version load this script, in the
-// page's head.
+// PExEasy: the view (D85), the mark of unsaved changes (D83), the copy of
+// the model kept in the browser (D83), the keys of Undo and Redo (D38) and
+// the number boxes of Build a model step by step (D124). Both the desktop
+// and the web version load this script, in the page's head.
 (function () {
   "use strict";
 
@@ -95,6 +95,54 @@
         button.removeAttribute("title");
       }
     });
+  });
+
+  // The model being worked on is kept in this browser (D83, D143): R sends
+  // "pex-keep" with the saved file's text, without page 6a's data, after the
+  // user's changes, or "" to forget it. The copy of the last visit, read
+  // before any is kept, is sent to R once connected, which offers it. A
+  // browser that refuses storage (a sandboxed frame, a full store) keeps
+  // nothing, and a copy that cannot be replaced is removed rather than
+  // offered later as the last model. The page's origin includes the port, so
+  // the desktop app, which takes a new port at each start, finds no copy.
+  var KEPT = "pexeasy_last_model";
+  var kept = null;
+  try {
+    kept = window.localStorage.getItem(KEPT);
+  } catch (e) {
+    kept = null;
+  }
+
+  window.Shiny.addCustomMessageHandler("pex-keep", function (text) {
+    try {
+      if (typeof text !== "string" || text === "") {
+        window.localStorage.removeItem(KEPT);
+      } else {
+        window.localStorage.setItem(KEPT, JSON.stringify({
+          json: text, time: new Date().toLocaleString()
+        }));
+      }
+    } catch (e) {
+      try {
+        window.localStorage.removeItem(KEPT);
+      } catch (e2) {
+        // Storage is refused: nothing is kept.
+      }
+    }
+  });
+
+  window.jQuery(document).one("shiny:connected", function () {
+    var item = null;
+    try {
+      item = kept ? JSON.parse(kept) : null;
+    } catch (e) {
+      item = null;
+    }
+    if (item && typeof item.json === "string") {
+      window.Shiny.setInputValue("kept_model", {
+        json: item.json, time: typeof item.time === "string" ? item.time : ""
+      }, { priority: "event" });
+    }
   });
 
   // R numbers each flush that puts values in inputs and sends the number

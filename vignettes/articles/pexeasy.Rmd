@@ -2302,9 +2302,13 @@ the value of information and the cost categories of the budget impact
 no result. A file saved by the app also keeps what each table, plot and
 analysis shows, and page 6a's data, rebuilt curves and choices, whose curves
 are fitted again when the file is opened; a file with page 6a's patient data
-says so when it is saved, and links leave these out. While the model has changes that are not saved, the *Save* button
-at the top of the app is marked with a dot, opening another model asks
-first, and the browser asks before the page is closed or reloaded.
+says so when it is saved, and links leave these out. While the model has
+changes that are not saved, the *Save* button at the top of the app is marked
+with a dot, opening another model asks first, and the browser asks before the
+page is closed or reloaded. The browser also keeps a copy of the model being
+worked on, without page 6a's data, and offers it on the *Start* page when the
+app opens again; on a shared computer, *Forget the copy in this browser*
+(*Save and export*) removes it.
 
 ```{r}
 m3 <- m
