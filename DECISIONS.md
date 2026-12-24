@@ -8595,3 +8595,37 @@ later), **Open** (needs your input before going further).
   Markov models: a partitioned survival model's curves start at the
   start of treatment, and a simulation would need patient profiles;
   (5) `pex_set_budget()` does not fill them from market shares.
+
+### D223. Severity of the condition: NICE's QALY shortfall and weights — Adopted **[discuss]**
+
+- **What:** `pex_severity(results, general_qalys, comparator, wtp, weights)`
+  gives the absolute shortfall (the general population's expected QALYs less
+  those of current care, the comparator) and the proportional one (over the
+  general population's QALYs), NICE's QALY weight (1.2 from a proportional
+  shortfall of 0.85 or an absolute one of 12, 1.7 from 0.95 or 18, the
+  higher weight when the two differ and at a cut-off; `weights` sets others)
+  and each strategy's incremental QALYs, ICER and INMB with the QALYs
+  weighted. The general population's QALYs are a new analysis setting,
+  `general_qalys` (it changes no result). `pex_general_qalys(country, age,
+  utility, male_share, discount, timing)` works them out from the life
+  tables of D191 and utilities by age (one number, one column or one per
+  sex). App: a *Severity of the condition* card on the Results page with the
+  number box and a calculator (country, age, share of men, pasted utilities,
+  the model's rate and timing for effects); report section, methods
+  paragraph with the equations and NICE's manual as a reference, R script
+  line, change label.
+- **Why:** NICE has weighted QALYs by severity since 2022 instead of the
+  end-of-life modifier; every NICE submission works out the shortfall, and
+  other countries (the Netherlands, Norway) set thresholds by it.
+- **[discuss]:** (1) the cut-offs 0.85/0.95 and 12/18 and the weights
+  1.2/1.7 were confirmed only in part from secondary sources (NICE's page
+  refused the fetch): to be checked against the manual before the release,
+  with the presets of D190; (2) the weight comes from the base case only,
+  not from each PSA sample, and multiplies every strategy's QALYs gained or
+  lost against current care; (3) `pex_general_qalys()` uses the UN period
+  life table of 2023 and the utilities given, with the years lived in each
+  year of age as the mean of the shares alive at its ends, discounted at the
+  start, middle or end of each year as the model's timing; NICE's DSU
+  calculator for England uses its own data, so values can differ slightly;
+  (4) no utility norms are built in (no verified source at hand), so the
+  user gives them; (5) subgroups and scenarios get no severity of their own.

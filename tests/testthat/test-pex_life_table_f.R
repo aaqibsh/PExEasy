@@ -44,3 +44,26 @@ test_that("a Gompertz curve fitted to a life table keeps its years lived", {
   expect_lt(max(abs(fit$alive_curve - fit$alive_table)), 0.05)
   expect_null(.pex_gompertz_from_life_table(lt[1, ]))
 })
+
+test_that("pex_general_qalys sums the years lived at each age times its utility", {
+  years <- function(sex) {
+    q <- pex_life_table("GBR", sex, start_age = 60)$q
+    alive <- cumprod(c(1, 1 - c(q, rep(q[length(q)], 90 - length(q)))))
+    (alive[-1] + alive[-91]) / 2
+  }
+  ym <- years("male")
+  yf <- years("female")
+  expect_equal(pex_general_qalys("GBR", 60, 1, discount = 0), sum(ym) / 2 + sum(yf) / 2)
+  u <- data.frame(age = c(50, 70, 80), male = c(0.9, 0.8, 0.7), female = c(0.85, 0.75, 0.65))
+  d <- 1.035^-(0:89)
+  expect_equal(pex_general_qalys("GBR", 60, u, male_share = 0.4),
+               0.4 * sum(ym * rep(u$male, c(10, 10, 70)) * d) +
+                 0.6 * sum(yf * rep(u$female, c(10, 10, 70)) * d))
+  expect_equal(pex_general_qalys("GBR", 60, 0.8, timing = "end"),
+               pex_general_qalys("GBR", 60, 0.8) / 1.035)
+  expect_error(pex_general_qalys("GBR", 60, data.frame(age = 65, utility = 0.8)),
+               "start at age 65")
+  expect_error(pex_general_qalys("GBR", 60.5, 0.8), "whole number")
+  expect_error(pex_general_qalys("GBR", 60, 1.2), "from 0 to 1")
+  expect_error(pex_general_qalys("Atlantis", 60, 0.8), "pex_general_qalys\\(\\): there is no")
+})

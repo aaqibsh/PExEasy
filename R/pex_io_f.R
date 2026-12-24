@@ -688,6 +688,9 @@ pex_to_r_script <- function(model, path = NULL) {
                       num(a$population_years), ", ", rate, ")"),
                "# print(pex_evpi(psa, model$settings$wtp, population = population))")
   }
+  if (is.finite(a$general_qalys) && nrow(model$strategies) > 1L) {
+    lines <- c(lines, "# print(pex_severity(results))")
+  }
   if (nrow(model$scenarios) > 0L) {
     lines <- c(lines, "# scenarios <- pex_run_scenarios(model)", "# print(scenarios)")
   }

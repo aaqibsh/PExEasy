@@ -988,6 +988,7 @@ img, svg { max-width: 100%; height: auto; }
     },
     .pex_report_survival(res),
     if (nrow(s) > 1L) .pex_report_horizon(res),
+    .pex_report_severity(res),
     .pex_report_budget(res))
 }
 
@@ -1071,6 +1072,7 @@ img, svg { max-width: 100%; height: auto; }
     unlist(lapply(intersect(res$model$strategies$name, res$paths$strategy), function(k) {
       .pex_html_table(.pex_paths_table(res, k), "lrrrr", caption = paste("Paths of", k))
     })),
+    .pex_report_severity(res),
     .pex_report_budget(res))
 }
 
@@ -1125,7 +1127,27 @@ img, svg { max-width: 100%; height: auto; }
     .pex_report_survival(res),
     .pex_report_targets(res),
     if (nrow(s) > 1L) .pex_report_horizon(res),
+    .pex_report_severity(res),
     .pex_report_budget(res))
+}
+
+# The severity of the condition (D223), when the model's analysis settings
+# give the general population's expected QALYs.
+.pex_report_severity <- function(res) {
+  if (!isTRUE(is.finite(res$model$analysis_settings$general_qalys))) return(NULL)
+  sev <- tryCatch(pex_severity(res), error = function(e) conditionMessage(e))
+  if (is.character(sev)) {
+    return(c("<h3>Severity of the condition</h3>",
+             paste0("<p>", .pex_xml(sub("^pex_severity\\(\\): ", "", sev)), "</p>")))
+  }
+  c("<h3>Severity of the condition</h3>",
+    paste0("<p>", .pex_xml(.pex_severity_note(sev)), "</p>"),
+    .pex_html_table(.pex_severity_table(sev), "lr", caption = "QALY shortfall"),
+    if (nrow(sev$comparison) > 0L) {
+      .pex_html_table(.pex_severity_comparison_table(sev), "lrrrrrr",
+                      caption = paste0("Compared with ", sev$comparator,
+                                       ", the QALYs weighted by ", format(sev$weight)))
+    })
 }
 
 # The discounted results by health state with each state's share of the

@@ -179,3 +179,76 @@ pex_add_life_table <- function(model, country, sex = c("both", "male", "female")
   list(h0 = h0, shape = shape, doubling = log(2) / shape, years = years_table, age = lt$age,
        alive_table = alive, alive_curve = exp(-h0 / shape * expm1(shape * t)))
 }
+
+#' @rdname pex_severity
+#' @export
+pex_general_qalys <- function(country, age, utility, male_share = 0.5, discount = 0.035,
+                              timing = c("start", "middle", "end")) {
+  timing <- match.arg(timing)
+  fail <- function(...) stop("pex_general_qalys(): ", ..., call. = FALSE)
+  lt <- .pex_life_tables()
+  k <- .pex_life_table_column(lt, country, "pex_general_qalys")
+  if (!is.numeric(age) || length(age) != 1L || !is.finite(age) || age != round(age) ||
+      age < 0 || age > 100) {
+    fail("'age' must be a whole number from 0 to 100.")
+  }
+  if (!is.numeric(male_share) || length(male_share) != 1L || !is.finite(male_share) ||
+      male_share < 0 || male_share > 1) {
+    fail("'male_share' must be a number from 0 to 1.")
+  }
+  if (!is.numeric(discount) || length(discount) != 1L || !is.finite(discount) ||
+      discount < 0 || discount >= 1) {
+    fail("'discount' must be a rate of at least 0 and below 1, such as 0.035.")
+  }
+  u <- .pex_general_utility(utility, age)
+  # Each year of age from `age` to 149; the table's last probability (age 100)
+  # holds after it.
+  ages <- seq.int(age, 149L)
+  rows <- seq.int(age + 1L, length(lt$age))
+  d <- (1 + discount)^-(ages - age + switch(timing, start = 0, middle = 0.5, end = 1))
+  qalys <- function(q, v) {
+    q <- c(q, rep(q[length(q)], length(ages) - length(q)))
+    alive <- cumprod(c(1, 1 - q))
+    sum((alive[-1L] + alive[-length(alive)]) / 2 * v$value[findInterval(ages, v$age)] * d)
+  }
+  male_share * qalys(lt$male[rows, k] / 1e8, u$male) +
+    (1 - male_share) * qalys(lt$female[rows, k] / 1e8, u$female)
+}
+
+# The general population's utilities for pex_general_qalys(): for men and for
+# women, the ages from which each value holds, in order.
+.pex_general_utility <- function(utility, age) {
+  fail <- function(...) stop("pex_general_qalys(): ", ..., call. = FALSE)
+  valid <- function(v) is.numeric(v) && all(is.finite(v) & v >= 0 & v <= 1)
+  if (!is.data.frame(utility)) {
+    if (!is.numeric(utility) || length(utility) != 1L || !valid(utility)) {
+      fail("'utility' must be a number from 0 to 1, or a data frame with a column age ",
+           "and either a column utility or columns male and female.")
+    }
+    one <- list(age = age, value = as.numeric(utility))
+    return(list(male = one, female = one))
+  }
+  by_sex <- all(c("male", "female") %in% names(utility))
+  if (nrow(utility) == 0L || !"age" %in% names(utility) ||
+      by_sex == ("utility" %in% names(utility))) {
+    fail("'utility' must have a column age and either a column utility or columns male ",
+         "and female.")
+  }
+  a <- utility$age
+  if (!is.numeric(a) || !all(is.finite(a)) || anyDuplicated(a)) {
+    fail("the ages of 'utility' must be numbers, each given once.")
+  }
+  o <- order(a)
+  if (a[o[1L]] > age) {
+    fail("the utilities start at age ", format(a[o[1L]]), ", above the age at the start (",
+         age, ").")
+  }
+  column <- function(name) {
+    v <- utility[[name]]
+    if (!valid(v)) fail("the utilities (column ", name, ") must be numbers from 0 to 1.")
+    list(age = a[o], value = as.numeric(v[o]))
+  }
+  if (by_sex) return(list(male = column("male"), female = column("female")))
+  one <- column("utility")
+  list(male = one, female = one)
+}

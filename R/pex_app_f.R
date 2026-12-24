@@ -472,6 +472,26 @@ pexeasy_app <- function(model = NULL) {
   x
 }
 
+# The general population's utilities pasted on the Severity card (D223): a
+# row for each age with one utility, or with the utilities of men and of
+# women, separated by tabs, commas, semicolons or spaces. A first row of names
+# is left out.
+.pex_parse_utilities <- function(text) {
+  lines <- trimws(strsplit(text, "\r\n|\n|\r")[[1L]])
+  lines <- lines[nzchar(lines)]
+  rows <- lapply(strsplit(lines, "[\t,; ]+"), .pex_as_number)
+  if (length(rows) > 0L && all(is.na(rows[[1L]]))) rows <- rows[-1L]
+  n <- lengths(rows)
+  if (length(rows) == 0L || any(n != n[1L]) || !n[1L] %in% c(2L, 3L) ||
+      anyNA(unlist(rows))) {
+    stop("Paste a row for each age with an age and one utility, or an age and the ",
+         "utilities of men and of women, as numbers.", call. = FALSE)
+  }
+  m <- matrix(unlist(rows), ncol = n[1L], byrow = TRUE)
+  if (n[1L] == 2L) return(data.frame(age = m[, 1L], utility = m[, 2L]))
+  data.frame(age = m[, 1L], male = m[, 2L], female = m[, 3L])
+}
+
 # A pasted table of subgroups (D87) ----------------------------------------------------
 
 # The cells of one line of a pasted table, separated by `sep`. A cell that
@@ -1952,6 +1972,37 @@ pexeasy_app <- function(model = NULL) {
     bslib::card(bslib::card_header("Incremental analysis"),
                 .pex_plot_output("res_frontier", 380, readout = TRUE),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
+    bslib::card(
+      bslib::card_header("Severity of the condition"),
+      shiny::p(class = "text-muted",
+               "NICE weights the QALYs of people with a severe condition by 1.2 or 1.7, by how",
+               "many of the general population's expected QALYs they lose under current care",
+               "(the comparator): the absolute and the proportional QALY shortfall. Give the",
+               "expected QALYs over the rest of their lives of the general population of the",
+               "same age and sex, discounted as the model's, and run the model over a lifetime."),
+      shiny::numericInput("sev_general", "Expected QALYs of the general population", NA,
+                          min = 0, step = 0.1, width = "20rem"),
+      bslib::accordion(
+        open = FALSE, class = "mb-2",
+        bslib::accordion_panel(
+          "Work them out from a life table",
+          shiny::p(class = "text-muted",
+                   "From the country's life table of 2023 and the general population's",
+                   "utilities by age, discounted at the model's rate for effects. Paste a row",
+                   "for each age with one utility, or with the utilities of men and of women:",
+                   "each holds from its age to the next row's."),
+          bslib::layout_columns(
+            col_widths = c(4, 4, 4),
+            shiny::selectInput("sev_country", "Country", .pex_life_table_choices()),
+            shiny::numericInput("sev_age", "Age at the start", 60, min = 0, max = 100,
+                                step = 1),
+            shiny::numericInput("sev_male", "Share of men", 0.5, min = 0, max = 1,
+                                step = 0.05)),
+          shiny::textAreaInput("sev_utility", "Utilities by age", "", rows = 5,
+                               width = "100%", placeholder = "18 0.93\n45 0.88\n65 0.80"),
+          shiny::uiOutput("sev_error"),
+          shiny::actionButton("sev_compute", "Work them out"))),
+      .pex_table_div("res_severity"), .pex_table_div("res_severity_comparison")),
     tree_only(bslib::card(
       bslib::card_header("Paths"),
       shiny::p(class = "text-muted", .pex_paths_note),
@@ -2916,7 +2967,7 @@ pexeasy_app <- function(model = NULL) {
                         tw_x_high = "twoway_x_high", tw_y_low = "twoway_y_low",
                         tw_y_high = "twoway_y_high", voi_people = "population_people",
                         voi_years = "population_years", voi_discount = "population_discount",
-                        rep_n = "replicate_runs")
+                        rep_n = "replicate_runs", sev_general = "general_qalys")
   number_scale <- c(voi_discount = 100)
   analysis_selects <- c(th_parameter = "threshold_parameter",
                         th_intervention = "threshold_strategy", tw_x = "twoway_x",
@@ -4580,6 +4631,46 @@ pexeasy_app <- function(model = NULL) {
         "that is theirs.")))
       .pex_budget_prevalent_table(bia)
     }, align = "rrrr")
+    # The severity of the condition (D223).
+    severity_run <- shiny::reactive({
+      res <- need_results()
+      g <- analysis()$general_qalys
+      shiny::validate(shiny::need(is.finite(g) && g > 0, paste(
+        "Give the expected QALYs of the general population of the same age and sex to see",
+        "the QALY shortfall and the weight.")))
+      pex_severity(res, general_qalys = g)
+    })
+    output$res_severity <- shiny::renderTable(.pex_severity_table(severity_run()), align = "lr")
+    output$res_severity_comparison <- shiny::renderTable({
+      sev <- severity_run()
+      shiny::validate(shiny::need(nrow(sev$comparison) > 0L,
+                                  "Add a strategy to compare with current care."))
+      .pex_severity_comparison_table(sev)
+    }, align = "lrrrrrr")
+    sev_error <- shiny::reactiveVal(NULL)
+    output$sev_error <- shiny::renderUI({
+      if (!is.null(sev_error())) shiny::div(class = "alert alert-danger py-2", sev_error())
+    })
+    shiny::observeEvent(input$sev_compute, {
+      s <- model()$settings
+      g <- tryCatch({
+        if (!nzchar(input$sev_country)) stop("Choose a country.", call. = FALSE)
+        pex_general_qalys(input$sev_country, input$sev_age,
+                          .pex_parse_utilities(input$sev_utility),
+                          male_share = input$sev_male, discount = s$discount_effects,
+                          timing = s$discount_timing)
+      }, error = function(e) {
+        msg <- sub("^pex_general_qalys\\(\\): ", "", conditionMessage(e))
+        sev_error(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+        NULL
+      })
+      if (is.null(g)) return()
+      sev_error(NULL)
+      g <- signif(g, 10)
+      store_analysis("general_qalys", g)
+      expect_echo("sev_general", g)
+      shiny::updateNumericInput(session, "sev_general", value = g)
+    })
     output$res_budget_states <- shiny::renderTable({
       bia <- budget_run()
       shiny::validate(shiny::need(!is.null(bia$states), paste(

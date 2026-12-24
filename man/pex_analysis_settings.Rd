@@ -26,7 +26,8 @@ pex_analysis_settings(
   replicate_runs = 20,
   replicate_patients = NULL,
   psa_scenario = NA,
-  psa_sampling = "random"
+  psa_sampling = "random",
+  general_qalys = NA
 )
 }
 \arguments{
@@ -81,6 +82,11 @@ app runs (\code{\link[=pex_run_psa]{pex_run_psa()}}); \code{NA} runs that of the
 \item{psa_sampling}{How the probabilistic analysis draws its samples:
 \code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin hypercube, see
 \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
+
+\item{general_qalys}{The expected QALYs of the general population of the
+same age and sex over the rest of their lives, discounted as the model's,
+for the severity of the condition (\code{\link[=pex_severity]{pex_severity()}}); \code{NA} gives no
+severity weight.}
 }
 \value{
 A list of analysis settings, for the \code{analysis_settings} argument

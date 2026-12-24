@@ -69,6 +69,7 @@ reference:
       - pex_run
       - pex_icer
       - pex_compare
+      - pex_severity
       - pex_horizon
       - pex_by_state
       - pex_survival_summary

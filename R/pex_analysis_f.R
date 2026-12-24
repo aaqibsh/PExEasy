@@ -5725,3 +5725,213 @@ print.pex_scenarios <- function(x, ...) {
   }
   invisible(x)
 }
+
+# Severity of the condition (D223) ---------------------------------------------------
+
+# NICE's QALY weights for severity (health technology evaluations: the manual,
+# 2022): each row's weight applies from its proportional or its absolute QALY
+# shortfall on, and the weight is 1 below the first row.
+.pex_nice_severity <- data.frame(weight = c(1.2, 1.7), proportional = c(0.85, 0.95),
+                                 absolute = c(12, 18))
+
+#' Severity of the condition: the QALY shortfall and NICE's QALY weight
+#'
+#' `pex_severity()` gives how many of the general population's expected QALYs
+#' the people with the condition lose under current care (the comparator), as
+#' an absolute and a proportional QALY shortfall, the weight that NICE gives
+#' their QALYs for that severity, and each strategy's results against current
+#' care with its QALYs weighted. `pex_general_qalys()` works out the general
+#' population's expected QALYs from a country's life table and utilities by
+#' age.
+#'
+#' The absolute shortfall is the expected QALYs of the general population of
+#' the same age and sex over the rest of their lives less the QALYs of current
+#' care; the proportional shortfall is the absolute shortfall over the general
+#' population's QALYs. Both use discounted QALYs: give the general
+#' population's QALYs discounted as the model's (NICE: 3.5% a year), and run
+#' the model over a lifetime, so that its QALYs are those of the rest of the
+#' people's lives.
+#'
+#' NICE's manual (2022) weights the QALYs by 1.2 when the proportional
+#' shortfall is at least 0.85 or the absolute at least 12, and by 1.7 when the
+#' proportional shortfall is at least 0.95 or the absolute at least 18. The
+#' higher weight applies when the two point to different weights, and a
+#' shortfall on a cut-off takes the higher weight. `weights` gives other
+#' cut-offs. The weight multiplies the QALYs each strategy gains (or loses)
+#' against current care: the weighted ICER is its incremental cost over its
+#' weighted incremental QALYs, and the weighted INMB uses the weighted QALYs.
+#' The weight comes from the base case only.
+#'
+#' `pex_general_qalys()` follows men and women from `age` with the country's
+#' life table of 2023 ([pex_life_table()]; the probability of death at 100
+#' holds for every later age, up to 150): the years each lives in each year of
+#' age (the mean of the shares alive at its start and at its end) times the
+#' utility of that age, discounted at `discount` a year at the start, middle
+#' or end of each year, summed, and weighted by the shares of men and women
+#' at `age`. NICE's Decision Support Unit gives the data it advises for
+#' England (Technical Support Document 23 and its calculator), with which the
+#' result can differ slightly.
+#'
+#' @param results A base case from [pex_run()].
+#' @param general_qalys The general population's expected QALYs, discounted
+#'   as the model's; defaults to the model's analysis setting `general_qalys`
+#'   (see [pex_analysis_settings()]).
+#' @param comparator The strategy of current care; defaults to the model
+#'   setting (or the first strategy).
+#' @param wtp Willingness to pay per QALY of the INMB; defaults to the model
+#'   setting.
+#' @param weights `NULL` for NICE's weights, or a data frame of other weights
+#'   with columns `weight`, `proportional` and `absolute`: each row's weight
+#'   applies from that proportional or that absolute shortfall on (`NA` for a
+#'   shortfall that does not count), the highest weight that applies is used,
+#'   and the weight is 1 when none applies.
+#' @param country,age,male_share The general population: a country's name or
+#'   code, as for [pex_life_table()], the age at the start (a whole number
+#'   from 0 to 100) and the share of men at that age.
+#' @param utility The general population's utility by age: one number for
+#'   every age, or a data frame with a column `age` and either a column
+#'   `utility` or columns `male` and `female`. Each row's utility holds from
+#'   its age to the next row's, and the last row's for every later age; the
+#'   first row must be at or below `age`.
+#' @param discount Annual discount rate, e.g. `0.035` for 3.5%.
+#' @param timing When each year's QALYs are discounted: at its `"start"` (the
+#'   first year is not discounted), `"middle"` or `"end"`, as the model's
+#'   setting `discount_timing`.
+#'
+#' @return `pex_severity()`: a list of class `pex_severity` with
+#'   `general_qalys`, `comparator`, `comparator_qalys` (the QALYs of current
+#'   care), `absolute` and `proportional` (the shortfalls), `weight`,
+#'   `weights` (the cut-offs used), `wtp`, `currency` and `comparison`, a data
+#'   frame with a row for each other strategy and columns `strategy`,
+#'   `inc_cost`, `inc_qaly`, `weighted_inc_qaly`, `icer`, `weighted_icer`
+#'   (`NA` unless costs and QALYs move in the same direction, as in
+#'   [pex_compare()]), `inmb` and `weighted_inmb`. `pex_general_qalys()`: the
+#'   expected QALYs per person, a number.
+#' @seealso [pex_life_table()], [pex_compare()]
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("hiv"))
+#' sev <- pex_severity(res, general_qalys = 20)
+#' sev
+#' sev$weight
+#' # Made-up utilities by age, for the example
+#' norms <- data.frame(age = c(18, 25, 35, 45, 55, 65, 75),
+#'                     utility = c(0.93, 0.92, 0.90, 0.87, 0.84, 0.81, 0.76))
+#' pex_general_qalys("GBR", age = 60, utility = norms)
+pex_severity <- function(results, general_qalys = NULL, comparator = NULL, wtp = NULL,
+                         weights = NULL) {
+  if (!inherits(results, "pex_results")) {
+    stop("pex_severity(): 'results' must be a base case from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  g <- general_qalys %||% model$analysis_settings$general_qalys
+  if (!is.numeric(g) || length(g) != 1L || !is.finite(g) || g <= 0) {
+    stop("pex_severity(): give the expected QALYs of the general population of the same ",
+         "age and sex, a number above 0 (the argument general_qalys or the model's ",
+         "analysis setting general_qalys).", call. = FALSE)
+  }
+  w <- .pex_severity_weights(weights)
+  s <- results$summary
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, s$strategy, "pex_severity", "comparator")
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp)) {
+    stop("pex_severity(): 'wtp' must be a number.", call. = FALSE)
+  }
+  q_c <- s$qaly[s$strategy == comparator]
+  absolute <- g - q_c
+  proportional <- absolute / g
+  # A shortfall on a cut-off takes the higher weight: rounding keeps errors in
+  # the last digits from putting it below.
+  hit <- (!is.na(w$proportional) & round(proportional, 10) >= w$proportional) |
+    (!is.na(w$absolute) & round(absolute, 10) >= w$absolute)
+  weight <- if (any(hit)) max(w$weight[hit]) else 1
+  p <- pex_compare(s$cost, s$qaly, s$strategy, comparator, wtp)
+  dq <- weight * p$inc_effect
+  same_sign <- (p$inc_cost > 0 & dq > 0) | (p$inc_cost < 0 & dq < 0)
+  comparison <- data.frame(strategy = p$strategy, inc_cost = p$inc_cost,
+                           inc_qaly = p$inc_effect, weighted_inc_qaly = dq, icer = p$icer,
+                           weighted_icer = ifelse(same_sign, p$inc_cost / dq, NA_real_),
+                           inmb = p$inmb, weighted_inmb = wtp * dq - p$inc_cost)
+  structure(list(general_qalys = g, comparator = comparator, comparator_qalys = q_c,
+                 absolute = absolute, proportional = proportional, weight = weight,
+                 weights = w, wtp = wtp, currency = model$settings$currency,
+                 comparison = comparison), class = "pex_severity")
+}
+
+# The weights of pex_severity(): NICE's, or the data frame given, checked.
+.pex_severity_weights <- function(weights) {
+  if (is.null(weights)) return(.pex_nice_severity)
+  ok <- is.data.frame(weights) && nrow(weights) > 0L &&
+    all(c("weight", "proportional", "absolute") %in% names(weights))
+  if (ok) {
+    w <- data.frame(weight = weights$weight, proportional = weights$proportional,
+                    absolute = weights$absolute)
+    cut_off <- function(v) (is.numeric(v) || all(is.na(v))) && all(is.na(v) | is.finite(v))
+    ok <- is.numeric(w$weight) && all(is.finite(w$weight) & w$weight > 0) &&
+      cut_off(w$proportional) && cut_off(w$absolute) &&
+      all(!is.na(w$proportional) | !is.na(w$absolute))
+  }
+  if (!ok) {
+    stop("pex_severity(): 'weights' must be a data frame with columns weight (numbers above ",
+         "0), proportional and absolute (the shortfalls from which each weight applies; NA ",
+         "for one that does not count, but not for both).", call. = FALSE)
+  }
+  w$proportional <- as.numeric(w$proportional)
+  w$absolute <- as.numeric(w$absolute)
+  w
+}
+
+# The cut-offs of the weights in words, e.g. "by 1.2 from a proportional
+# shortfall of 0.85 or an absolute shortfall of 12, and by 1.7 from ...".
+.pex_severity_rule <- function(w) {
+  each <- vapply(seq_len(nrow(w)), function(i) {
+    from <- c(if (!is.na(w$proportional[i])) {
+      paste("a proportional shortfall of", format(w$proportional[i]))
+    }, if (!is.na(w$absolute[i])) paste("an absolute shortfall of", format(w$absolute[i])))
+    paste0("by ", format(w$weight[i]), " from ", paste(from, collapse = " or "))
+  }, character(1))
+  paste(each, collapse = ", and ")
+}
+
+# The shortfalls and the weight, and each strategy's results with the QALYs
+# weighted, as the app, the report and print() show them.
+.pex_severity_table <- function(x) {
+  data.frame(Measure = c("Expected QALYs of the general population",
+                         paste0("QALYs under current care (", x$comparator, ")"),
+                         "Absolute QALY shortfall", "Proportional QALY shortfall",
+                         "QALY weight"),
+             Value = c(.pex_fmt(c(x$general_qalys, x$comparator_qalys, x$absolute,
+                                  x$proportional), 3), format(x$weight)))
+}
+
+.pex_severity_comparison_table <- function(x) {
+  p <- x$comparison
+  data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt_cost(p$inc_cost),
+             `Inc. QALYs` = .pex_fmt_small(p$inc_qaly),
+             `Weighted inc. QALYs` = .pex_fmt_small(p$weighted_inc_qaly),
+             ICER = .pex_fmt(p$icer, 0), `Weighted ICER` = .pex_fmt(p$weighted_icer, 0),
+             `Weighted INMB` = .pex_fmt(p$weighted_inmb, 0), check.names = FALSE)
+}
+
+# What the shortfall compares and how the QALYs are weighted (report).
+.pex_severity_note <- function(x) {
+  paste0("The QALY shortfall compares the QALYs of current care (", x$comparator, ") with ",
+         "the expected QALYs of the general population of the same age and sex. The QALYs ",
+         "gained against current care are weighted ", .pex_severity_rule(x$weights),
+         if (identical(x$weights, .pex_nice_severity)) " (NICE's weights)",
+         ", the higher weight applying; here the weight is ", format(x$weight), ".")
+}
+
+#' @export
+print.pex_severity <- function(x, ...) {
+  cat("Severity of the condition: the QALY shortfall under ", x$comparator, "\n", sep = "")
+  print(.pex_severity_table(x), row.names = FALSE, right = FALSE)
+  if (nrow(x$comparison) > 0L) {
+    cat("\nCompared with ", x$comparator, ", the QALYs weighted by ", format(x$weight),
+        " (threshold ", .pex_money(x$wtp, x$currency), " per QALY)\n", sep = "")
+    print(.pex_severity_comparison_table(x), row.names = FALSE, right = FALSE)
+  }
+  invisible(x)
+}

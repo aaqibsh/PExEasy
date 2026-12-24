@@ -415,6 +415,10 @@ pex_apply_preset <- function(model, preset) {
 #' @param psa_sampling How the probabilistic analysis draws its samples:
 #'   `"random"` (simple Monte Carlo) or `"latin"` (a Latin hypercube, see
 #'   [pex_sample_parameters()]).
+#' @param general_qalys The expected QALYs of the general population of the
+#'   same age and sex over the rest of their lives, discounted as the model's,
+#'   for the severity of the condition ([pex_severity()]); `NA` gives no
+#'   severity weight.
 #'
 #' @return A list of analysis settings, for the `analysis_settings` argument
 #'   of [pex_model()].
@@ -437,7 +441,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
                                   population_years = 10, population_discount = NA,
                                   budget_categories = NULL, replicate_runs = 20,
                                   replicate_patients = NULL, psa_scenario = NA,
-                                  psa_sampling = "random") {
+                                  psa_sampling = "random", general_qalys = NA) {
   number <- function(v, arg, count = FALSE) {
     if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
@@ -504,7 +508,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     } else {
       stop("pex_analysis_settings(): 'psa_sampling' must be \"random\" or \"latin\".",
            call. = FALSE)
-    }
+    },
+    general_qalys = number(general_qalys, "general_qalys")
   )
 }
 

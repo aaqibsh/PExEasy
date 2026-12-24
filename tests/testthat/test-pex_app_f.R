@@ -311,6 +311,15 @@ test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CS
   expect_error(.pex_parse_matrix("a\tb\tc\na\t1\nb\t0.2\t1\nc\t\t0.3\t1"), "across the diagonal")
 })
 
+test_that(".pex_parse_utilities reads utilities by age, for both sexes or each", {
+  expect_equal(.pex_parse_utilities("age\tutility\n18\t0.93\n65\t0.8\n"),
+               data.frame(age = c(18, 65), utility = c(0.93, 0.8)))
+  expect_equal(.pex_parse_utilities("18, 0.94, 0.92\r\n65; 0.81; 0.79"),
+               data.frame(age = c(18, 65), male = c(0.94, 0.81), female = c(0.92, 0.79)))
+  expect_error(.pex_parse_utilities("18 0.9\n65"), "a row for each age")
+  expect_error(.pex_parse_utilities(""), "a row for each age")
+})
+
 test_that(".pex_parse_matrix refuses text that R alone reads as a number", {
   expect_error(.pex_parse_matrix("a b\na 1 1e\nb 1e 4"), "'1e' in the row of 'a' is not a number",
                fixed = TRUE)

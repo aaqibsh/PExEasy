@@ -52,6 +52,32 @@ test_that("a model with one strategy has a summary without comparisons", {
   expect_output(print(sm), "Full incremental analysis")
 })
 
+test_that("pex_severity gives the QALY shortfall, NICE's weight and the weighted results", {
+  m <- pex_example("hiv")
+  res <- pex_run(m)
+  q <- res$summary$qaly[res$summary$strategy == .pex_comparator(m)]
+  sev <- pex_severity(res, general_qalys = q + 12)
+  expect_equal(c(sev$comparator_qalys, sev$absolute, sev$proportional), c(q, 12, 12 / (q + 12)))
+  expect_equal(sev$weight, 1.2)
+  p <- summary(res)$pairwise
+  expect_equal(sev$comparison$weighted_inc_qaly, 1.2 * p$inc_effect)
+  expect_equal(sev$comparison$weighted_inmb, m$settings$wtp * 1.2 * p$inc_effect - p$inc_cost)
+  ok <- !is.na(p$icer)
+  expect_equal(sev$comparison$weighted_icer[ok], p$icer[ok] / 1.2)
+  expect_equal(pex_severity(res, general_qalys = q + 18)$weight, 1.7)
+  expect_equal(pex_severity(res, general_qalys = q + 17.9)$weight, 1.2)
+  w <- data.frame(weight = 1.5, proportional = 0.5, absolute = NA)
+  expect_equal(pex_severity(res, general_qalys = 2 * q, weights = w)$weight, 1.5)
+  expect_equal(pex_severity(res, general_qalys = 1.9 * q, weights = w)$weight, 1)
+  m$analysis_settings$general_qalys <- q + 12
+  expect_equal(pex_severity(pex_run(m))$general_qalys, q + 12)
+  expect_output(print(sev), "Proportional QALY shortfall")
+  expect_error(pex_severity(res), "expected QALYs of the general population")
+  expect_error(pex_severity(res, general_qalys = -1), "a number above 0")
+  expect_error(pex_severity(res, general_qalys = 10, weights = data.frame(weight = 2)),
+               "'weights' must be")
+})
+
 test_that("summary and print give a tree's small QALYs enough decimals", {
   m <- pex_example("migraine_tree")
   res <- pex_run(m)

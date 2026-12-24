@@ -27704,6 +27704,19 @@ report, methods. New test in test-pex_analysis_f.R (10 checks), run once
 and passing (its first run failed on the test's own missing budget table,
 fixed). Not tried: the app grid in a browser (testing pass).
 
+## 11.93 Severity of the condition: NICE's QALY shortfall and weights (D223)
+
+`pex_severity()` and `print.pex_severity()` (R/pex_analysis_f.R, with
+`.pex_nice_severity`, `.pex_severity_weights()`, `.pex_severity_rule()`,
+the tables and the note), `pex_general_qalys()` and
+`.pex_general_utility()` (R/pex_life_table_f.R), analysis setting
+`general_qalys`, app card *Severity of the condition* with
+`.pex_parse_utilities()`, report section `.pex_report_severity()`, methods
+block `.pex_methods_severity()` with NICE's manual as a reference, R script
+line, change label, `_pkgdown.yml`. New tests: test-pex_analysis_f.R (14
+checks), test-pex_life_table_f.R (7), test-pex_app_f.R (4), run once and
+passing. Not tried: the card in a browser (testing pass).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

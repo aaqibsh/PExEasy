@@ -114,6 +114,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
+              .pex_methods_severity(res),
               .pex_methods_results(res),
               .pex_methods_cheers(model, analyses),
               .pex_methods_references(model, analyses, population, calibration))
@@ -2608,6 +2609,47 @@ li { margin: 0.2em 0; }"
     })
 }
 
+# The severity of the condition (D223), when the analysis settings give the
+# general population's expected QALYs: the QALY shortfall, NICE's weights and
+# the weighted ICER, with the base case's values.
+.pex_methods_severity <- function(res) {
+  model <- res$model
+  g <- model$analysis_settings$general_qalys
+  if (!isTRUE(is.finite(g))) return(NULL)
+  math <- .pex_doc_math
+  out <- list(.pex_doc_h(2, "Severity of the condition"))
+  sev <- tryCatch(pex_severity(res), error = function(e) conditionMessage(e))
+  if (is.character(sev)) {
+    return(c(out, list(.pex_doc_p(sub("^pex_severity\\(\\): ", "", sev),
+                                  " The severity of the condition was not computed."))))
+  }
+  q_gen <- math("Q_{\\mathrm{gen}}", "<i>Q</i><sub>gen</sub>")
+  q_cur <- math("Q_{\\mathrm{cur}}", "<i>Q</i><sub>cur</sub>")
+  c(out, list(
+    .pex_doc_p("The severity of the condition was measured by the QALY shortfall (NICE, 2022): ",
+               "how many of the expected QALYs of the general population of the same age and ",
+               "sex over the rest of their lives the people lose under current care (",
+               sev$comparator, "):"),
+    .pex_doc_eq(paste0("\\mathrm{AS} = Q_{\\mathrm{gen}} - Q_{\\mathrm{cur}}, \\qquad ",
+                       "\\mathrm{PS} = \\frac{\\mathrm{AS}}{Q_{\\mathrm{gen}}}"),
+                paste0("AS = <i>Q</i><sub>gen</sub> &minus; <i>Q</i><sub>cur</sub>, &emsp; ",
+                       "PS = AS / <i>Q</i><sub>gen</sub>")),
+    .pex_doc_where(
+      list(q_gen, " = the expected QALYs of the general population, ", .pex_fmt(g, 3),
+           " (discounted as the model's QALYs)"),
+      list(q_cur, " = the QALYs per person of current care in the base case, ",
+           .pex_fmt(sev$comparator_qalys, 3)),
+      list(math("\\mathrm{AS}, \\mathrm{PS}", "AS, PS"), " = the absolute and the ",
+           "proportional QALY shortfall, here ", .pex_fmt(sev$absolute, 3), " and ",
+           .pex_fmt(sev$proportional, 3))),
+    .pex_doc_p("The QALYs gained against current care were weighted ",
+               .pex_severity_rule(sev$weights), " (the higher weight when the two shortfalls ",
+               "differed); the weight was ", format(sev$weight), ". The weighted ICER of a ",
+               "strategy was its incremental cost over its weighted incremental QALYs:"),
+    .pex_doc_eq("\\mathrm{ICER}_w = \\frac{\\Delta C}{w\\, \\Delta Q}",
+                "ICER<sub><i>w</i></sub> = &Delta;<i>C</i> / (<i>w</i> &Delta;<i>Q</i>)")))
+}
+
 .pex_methods_budget <- function(model, psa = NULL, scenarios = NULL) {
   b <- .pex_budget(model)
   if (nrow(b) == 0L) return(NULL)
@@ -2840,6 +2882,9 @@ li { margin: 0.2em 0; }"
                          "calibrating health policy models: a tutorial. Pharmacoeconomics.",
                          "2017;35(6):613-624. "),
                    url("https://doi.org/10.1007/s40273-017-0494-4")),
+    nice = list(paste("National Institute for Health and Care Excellence. NICE health",
+                      "technology evaluations: the manual (PMG36). London: NICE; 2022. "),
+                url("https://www.nice.org.uk/process/pmg36")),
     rothery = list(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
                          "analytical methods: report 2 of the ISPOR Value of Information",
                          "Analysis Emerging Good Practices Task Force. Value Health.",
@@ -2883,6 +2928,7 @@ li { margin: 0.2em 0; }"
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),
             menzies = !is.null(calibration) && identical(calibration$method, "SIR"),
+            nice = isTRUE(is.finite(model$analysis_settings$general_qalys)),
             rothery = voi && population != 1, sanchez = des, strong = voi,
             strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
             sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
