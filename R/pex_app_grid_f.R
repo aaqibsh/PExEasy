@@ -182,6 +182,13 @@
                           .pex_col("strategy", "Strategy", "select", model$strategies$name),
                           .pex_col("current", "People, current mix", "number"),
                           .pex_col("new", "People, new mix", "number")),
+  # People already in a state at the start of the budget (D222): states other
+  # than death.
+  budget_prevalent = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
+                          .pex_col("state", "State", "select",
+                                   model$states$name[!model$states$dead]),
+                          .pex_col("current", "People, current mix", "number"),
+                          .pex_col("new", "People, new mix", "number")),
   # Calibration (D101): the targets and the parameters to calibrate.
   calibration_targets = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
                              .pex_col("state", "State", "select", model$states$name),
@@ -394,7 +401,7 @@
       .pex_grid_set_subgroups(model, rows, ids)
     } else if (section %in% c("scenarios", "subgroup_values", "correlations", "dirichlet",
                               "observed", "parameter_groups", "budget", "price_changes",
-                              "budget_scenarios", "calibration_targets",
+                              "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
                               "patient_data")) {
       x <- unclass(model)
@@ -488,6 +495,7 @@
       x[[sec]] <- df
     }
     x$observed <- follow(x$observed, "curve")
+    x$budget_prevalent <- follow(x$budget_prevalent, "state")
     x$calibration_targets <- follow(x$calibration_targets, "state")
   } else if (section == "nodes") {
     # A renamed node keeps its values and stays the parent of its branches. A
@@ -523,6 +531,7 @@
     x$budget <- follow(x$budget, "strategy")
     x$price_changes <- follow(x$price_changes, "strategy")
     x$budget_scenarios <- follow(x$budget_scenarios, "strategy")
+    x$budget_prevalent <- follow(x$budget_prevalent, "strategy")
     x$calibration_targets <- follow(x$calibration_targets, "strategy")
     # A simulation's reactions go with a deleted strategy, and its formulas
     # follow a renamed one where they compare `strategy` with its name.

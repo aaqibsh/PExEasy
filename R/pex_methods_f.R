@@ -662,8 +662,9 @@ li { margin: 0.2em 0; }"
   b <- .pex_budget(model)
   if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) return(NULL)
   years <- max(b$year)
-  paste0("Budget impact: the costs of the people starting each strategy over ", years,
-         " year", if (years != 1) "s", ".")
+  paste0("Budget impact: the costs of the people starting each strategy",
+         if (.pex_budget_has_prevalent(model)) " and of those already in a state at the start",
+         " over ", years, " year", if (years != 1) "s", ".")
 }
 
 .pex_methods_structure <- function(model) {
@@ -2616,6 +2617,7 @@ li { margin: 0.2em 0; }"
   if (!is.null(problem)) {
     return(c(out, list(.pex_doc_p(problem, ", so the budget impact was not computed."))))
   }
+  prevalent <- .pex_budget_has_prevalent(model)
   math <- .pex_doc_math
   y <- math("y", "<i>y</i>")
   j <- math("j", "<i>j</i>")
@@ -2692,6 +2694,16 @@ li { margin: 0.2em 0; }"
                                    `People, new mix` = .pex_report_num(raw$new),
                                    check.names = FALSE),
                         "rlrr", caption = "People starting each strategy each year")),
+    # The people already in a state at the start (D222).
+    if (prevalent) {
+      list(.pex_doc_p("People already in a state at the start of the budget followed the ",
+                      "model from that state, from its first cycle, as if they started the ",
+                      "strategy then but without the values counted at the start: their costs, ",
+                      "life years, QALYs and states in each year were added to those of the ",
+                      "same year of the budget, with each mix."),
+           .pex_doc_table(.pex_budget_prevalent_rows_table(model$budget_prevalent), "llrr",
+                          caption = "People already in each state at the start"))
+    },
     # The price changes and the scenarios of the budget table (D214).
     if (nrow(model$price_changes) > 0L) {
       list(.pex_doc_p("The costs of a cost category in a strategy changed with the year of ",
@@ -2724,9 +2736,17 @@ li { margin: 0.2em 0; }"
       list(.pex_doc_p("The budget impact of ", paste(given, collapse = " and of "), " was not ",
                       "computed: a simulation keeps the yearly costs of its base case only."))
     },
+    if (prevalent && !(is.null(psa) && is.null(scenarios))) {
+      given <- c(if (!is.null(psa)) "the probabilistic sensitivity analysis",
+                 if (!is.null(scenarios)) "the scenarios")
+      list(.pex_doc_p("The budget impact of ", paste(given, collapse = " and of "), " was not ",
+                      "computed: the people already in a state at the start are counted in ",
+                      "the base case only."))
+    },
     # The PSA ran this version of the model (.pex_check_analyses()), so it
     # gives the budget impact when it kept enough years (D94).
-    if (!des && !is.null(psa) && is.null(.pex_psa_kept_problem(psa, max(b$year)))) {
+    if (!des && !prevalent && !is.null(psa) &&
+        is.null(.pex_psa_kept_problem(psa, max(b$year)))) {
       of_scenario <- if (is.null(psa$scenario)) "" else paste0(" of the scenario ", psa$scenario)
       list(.pex_doc_p("The budget impact was also computed for each sample of the ",
                       "probabilistic sensitivity analysis", of_scenario, ", with that ",

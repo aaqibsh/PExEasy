@@ -27690,6 +27690,20 @@ New test in test-pex_analysis_f.R (14 checks) and one changed expectation
 (Changed tests 21), both run once and passing. Not done: the cross-check
 of D140 could pass voi's result directly (testing pass).
 
+## 11.92 People already in a state at the start of the budget (D222)
+
+New section `budget_prevalent` (strategy, state, current, new; Markov
+only): `.pex_budget_prevalent_rows()` checks it, `pex_budget_impact()`
+(argument `prevalent`) adds the costs, outcomes and states of one run per
+state with everyone starting there (`.pex_budget_prevalent()`,
+`.pex_budget_cohort_costs()` taken out of `pex_budget_impact()`), gives
+`prevalent`, keeps them in the budget table's scenarios and refuses them
+for a PSA or scenario analysis. `.pex_budget_problem()`'s `prices` became
+`extras`. App grid and table on the *Budget impact* card, files, changes,
+report, methods. New test in test-pex_analysis_f.R (10 checks), run once
+and passing (its first run failed on the test's own missing budget table,
+fixed). Not tried: the app grid in a browser (testing pass).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

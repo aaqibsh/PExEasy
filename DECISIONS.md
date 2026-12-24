@@ -8564,3 +8564,34 @@ later), **Open** (needs your input before going further).
   methods do not take it (they check an ENBS's EVSI against their PSA);
   (3) the cross-check's hand-built EVSI (D140) still uses `pex_evsi()`'s
   form and could now pass voi's result directly; (4) not in the app.
+
+### D222. People already in a state at the start of the budget — Adopted **[discuss]**
+
+- **What:** D72's last open point. A new section `budget_prevalent`
+  (`strategy`, `state`, `current`, `new`) gives, in a Markov model, the
+  people already in each state at the start of year 1 with each mix
+  (people who move to the new technology at the start are in its rows of
+  the new mix). `pex_budget_impact()` (new argument `prevalent`) runs the
+  model once for each state with someone in it, every strategy's cohort
+  starting there and no values counted at the start, and adds each
+  strategy's people times its results per person in each year after the
+  start to that year: costs (with price changes), life years, QALYs and
+  people in each state; `prevalent` gives their part of the costs. The
+  scenarios of the budget table keep them. Rows of other model types,
+  unknown names, states of death, missing or negative numbers and
+  repeated pairs cannot be used. App: a grid on the *Budget impact* card
+  (Markov models only) with their costs; files, links, the R script,
+  `pex_changes()`, report and methods take them.
+- **Why:** budget impact submissions count the people already treated,
+  who are not at the start of the model; counted as starters of year 1,
+  they all began in the first state.
+- **[discuss]:** (1) they follow the model's first cycles, so
+  probabilities that change with the time since the start (or with age
+  through time) treat them as if they had just started, and time in a
+  state starts at 0; (2) the values counted at the start are left out, as
+  they started before; (3) a PSA or a scenario analysis refuses to give a
+  budget impact while the model has some, rather than leaving them out
+  (their runs would need one PSA or scenario run per state); (4) only
+  Markov models: a partitioned survival model's curves start at the
+  start of treatment, and a simulation would need patient profiles;
+  (5) `pex_set_budget()` does not fill them from market shares.

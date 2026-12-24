@@ -341,6 +341,46 @@ test_that("pex_budget_impact applies price changes from a year of the budget on"
   expect_true(any(pex_validate(m)$section == "Price changes"))
 })
 
+test_that("pex_budget_impact follows the people already in a state from that state", {
+  m <- pex_example("hiv")
+  m$budget_prevalent <- data.frame(strategy = c("Monotherapy", "Monotherapy", "Combination"),
+                                   state = c("CD4 below 200", "AIDS", "CD4 below 200"),
+                                   current = c(300, 100, 0), new = c(150, 100, 150))
+  bia <- pex_budget_impact(pex_run(m))
+  base <- pex_budget_impact(pex_run(pex_example("hiv")))
+  # The same people as the year 1 starters of a model that starts in the state.
+  starting_in <- function(state, current, new) {
+    s <- pex_example("hiv")
+    s$initial_shares <- data.frame(strategy = c("Monotherapy", "Combination"), state = state,
+                                   expression = "1")
+    s$budget <- data.frame(year = rep(1:5, each = 2),
+                           strategy = rep(c("Monotherapy", "Combination"), 5),
+                           current = c(current, rep(0, 8)), new = c(new, rep(0, 8)))
+    pex_budget_impact(pex_run(s))
+  }
+  in_b <- starting_in("CD4 below 200", c(300, 0), c(150, 150))
+  in_c <- starting_in("AIDS", c(100, 0), c(100, 0))
+  expect_equal(bia$prevalent$cost_current, in_b$years$cost_current + in_c$years$cost_current)
+  expect_equal(bia$prevalent$impact, in_b$years$impact + in_c$years$impact)
+  expect_equal(bia$years$cost_new, base$years$cost_new + bia$prevalent$cost_new)
+  expect_equal(bia$outcomes$qaly_new,
+               base$outcomes$qaly_new + in_b$outcomes$qaly_new + in_c$outcomes$qaly_new)
+  expect_equal(bia$states$people_current, base$states$people_current +
+                 in_b$states$people_current + in_c$states$people_current)
+  expect_output(print(bia), "people already in a state at the start", fixed = TRUE)
+  expect_error(pex_budget_impact(pex_run_psa(m, n_sim = 20, seed = 1)),
+               "counted only in the budget impact of a base case", fixed = TRUE)
+  m$budget_prevalent$state[3] <- "Death"
+  expect_error(pex_budget_impact(pex_run(m)), "no one is already in 'Death', a state of death",
+               fixed = TRUE)
+  expect_true(any(pex_validate(m)$section == "People already in a state"))
+  psm <- pex_example("cancer_psm")
+  psm$budget <- data.frame(year = 1, strategy = psm$strategies$name[1], current = 10, new = 10)
+  psm$budget_prevalent <- data.frame(strategy = psm$strategies$name[1],
+                                     state = psm$states$name[2], current = 10, new = 10)
+  expect_error(pex_budget_impact(pex_run(psm)), "counted only in Markov models", fixed = TRUE)
+})
+
 test_that("pex_budget_impact gives the budget impact of each scenario of the budget table", {
   m <- pex_test_budget()
   m$budget_scenarios <- data.frame(scenario = c("Faster", "Faster", "Later"), year = c(1, 1, 4),

@@ -42,7 +42,8 @@ pex_model(
   samples = NULL,
   dirichlet = NULL,
   price_changes = NULL,
-  budget_scenarios = NULL
+  budget_scenarios = NULL,
+  budget_prevalent = NULL
 )
 }
 \arguments{
@@ -356,6 +357,15 @@ category). It changes no other result.}
 table's rows of the same year and strategy, and its other rows stay, so
 a scenario gives only the people it changes, in the years of the budget
 table. It changes no result.}
+
+\item{budget_prevalent}{Data frame of the people already in a state at the
+start of the budget, for \code{\link[=pex_budget_impact]{pex_budget_impact()}} in a Markov model:
+\code{strategy}, \code{state} (a state other than death), \code{current} (the number of
+people in it at the start of year 1 without the new technology) and
+\code{new} (with it, when some have moved to it). They follow the model from
+that state, from its first cycle and without the values counted at the
+start, and their costs count in every year of the budget. It changes no
+result.}
 }
 \value{
 An object of class \code{pex_model}.

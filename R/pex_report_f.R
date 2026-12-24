@@ -1416,7 +1416,8 @@ img, svg { max-width: 100%; height: auto; }
 .pex_analysis_budget <- function(x, model, categories = NULL) {
   if (model$type == "des" || x$model$type == "des" || nrow(model$budget) == 0L) return(NULL)
   tryCatch(pex_budget_impact(x, budget = model$budget, categories = categories,
-                             price_changes = model$price_changes),
+                             price_changes = model$price_changes,
+                             prevalent = model$budget_prevalent),
            error = function(e) {
              msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
              paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L))
@@ -1465,6 +1466,14 @@ img, svg { max-width: 100%; height: auto; }
                    "Cost of each year with the current and the new mix"),
     .pex_html_table(.pex_budget_strategy_table(bia), "rlrrrr",
                     caption = "People starting each strategy and their costs"),
+    if (!is.null(bia$prevalent)) {
+      c(paste0("<p>", .pex_xml(.pex_budget_prevalent_note), "</p>"),
+        .pex_html_table(.pex_budget_prevalent_rows_table(model$budget_prevalent), "llrr",
+                        caption = "People already in a state at the start"),
+        .pex_html_table(.pex_budget_prevalent_table(bia), "rrrr",
+                        caption = paste0("Costs of the people already in a state at the start (",
+                                         cur, ")")))
+    },
     if (length(attr(bia, "categories")) > 1L) {
       .pex_html_table(.pex_budget_category_table(bia), "rlrrr",
                       caption = "Budget impact by cost category")
@@ -1491,6 +1500,27 @@ img, svg { max-width: 100%; height: auto; }
     })
 }
 
+# The people already in a state at the start (D222): their rows as the report
+# and the methods show them, and the part of each year's costs that is theirs
+# as the app and the report show it.
+.pex_budget_prevalent_rows_table <- function(bp) {
+  data.frame(Strategy = bp$strategy, State = bp$state,
+             `People, current mix` = .pex_report_num(bp$current),
+             `People, new mix` = .pex_report_num(bp$new), check.names = FALSE)
+}
+
+.pex_budget_prevalent_table <- function(impact) {
+  p <- impact$prevalent
+  data.frame(Year = p$year, `Current mix` = .pex_fmt(p$cost_current, 0),
+             `New mix` = .pex_fmt(p$cost_new, 0), `Budget impact` = .pex_fmt(p$impact, 0),
+             check.names = FALSE)
+}
+
+.pex_budget_prevalent_note <- paste(
+  "The people already in a state at the start of the budget follow the model from that",
+  "state, from its first cycle and without the values counted at the start, and their costs",
+  "are part of each year's costs, life years, QALYs and people in each state.")
+
 # The price changes (D214) as shown in the app and the report, in the order
 # they hold.
 .pex_price_changes_table <- function(pc) {
@@ -1512,14 +1542,17 @@ img, svg { max-width: 100%; height: auto; }
 
 # Why the budget impact of a model with a budget table `b` (from .pex_budget())
 # cannot be computed, or NULL when it can; `see` is where the checks are.
-# `prices = FALSE` leaves out the price changes (D214), which the costs a PSA
-# keeps do not depend on.
-.pex_budget_problem <- function(model, b, see = "the checks of the model", prices = TRUE) {
+# `extras = FALSE` leaves out the price changes (D214) and the people already
+# in a state at the start (D222): the costs a PSA keeps depend on neither.
+.pex_budget_problem <- function(model, b, see = "the checks of the model", extras = TRUE) {
   too_long <- .pex_budget_too_long(model, b)
   if (any(!is.na(b$problem))) {
     paste0("The budget table has rows that cannot be used (see ", see, ")")
-  } else if (prices && any(!is.na(.pex_price_change_rows(model)$problem))) {
+  } else if (extras && any(!is.na(.pex_price_change_rows(model)$problem))) {
     paste0("The price changes have rows that cannot be used (see ", see, ")")
+  } else if (extras && any(!is.na(.pex_budget_prevalent_rows(model)$problem))) {
+    paste0("The people already in a state at the start have rows that cannot be used (see ",
+           see, ")")
   } else if (!is.null(too_long)) {
     paste("The budget", too_long)
   } else if (length(.pex_cost_names(model)) == 0L) {
@@ -1691,8 +1724,8 @@ img, svg { max-width: 100%; height: auto; }
 # ran. The budget impact of each scenario says, with the table as it is now,
 # which scenarios it cannot compute (D95).
 .pex_scenario_checks_shown <- function(checks) {
-  checks[!checks$section %in% c("Budget table", "Price changes", "Budget scenarios"), ,
-         drop = FALSE]
+  checks[!checks$section %in% c("Budget table", "Price changes", "Budget scenarios",
+                                "People already in a state"), , drop = FALSE]
 }
 
 # The budget impact of each scenario in the report (D95): nothing for a

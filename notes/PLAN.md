@@ -551,8 +551,8 @@ default in force. "Settled" marks points that a later batch answered.
 - D70: no flexsurv `timescale = "identity"` or `splines2ns`; rising PSA
   samples stop the run.
 - D71: extra columns of a model edited in R are dropped.
-- D72: budget impact: starters only, costs not discounted (calendar price
-  changes and market shares done: D214, D206).
+- D72: budget impact: costs not discounted (calendar price changes,
+  market shares and people already in a state done: D214, D206, D222).
 - D73: links have no password or expiry.
 - D74: only flexsurv fits are read; curves at given covariate values, not
   averaged.

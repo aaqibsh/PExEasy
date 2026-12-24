@@ -62,6 +62,7 @@
   price_changes = list(strategy = "", category = "", year = NA_real_, multiplier = NA_real_),
   budget_scenarios = list(scenario = "", year = NA_real_, strategy = "", current = NA_real_,
                           new = NA_real_),
+  budget_prevalent = list(strategy = "", state = "", current = NA_real_, new = NA_real_),
   calibration_targets = list(strategy = "", state = "", time = NA_real_, share = NA_real_,
                              weight = NA_real_),
   calibration_parameters = list(parameter = "", lower = NA_real_, upper = NA_real_,
@@ -858,6 +859,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   table's rows of the same year and strategy, and its other rows stay, so
 #'   a scenario gives only the people it changes, in the years of the budget
 #'   table. It changes no result.
+#' @param budget_prevalent Data frame of the people already in a state at the
+#'   start of the budget, for [pex_budget_impact()] in a Markov model:
+#'   `strategy`, `state` (a state other than death), `current` (the number of
+#'   people in it at the start of year 1 without the new technology) and
+#'   `new` (with it, when some have moved to it). They follow the model from
+#'   that state, from its first cycle and without the values counted at the
+#'   start, and their costs count in every year of the budget. It changes no
+#'   result.
 #' @param calibration_targets Data frame of the targets of a calibration, one
 #'   row per target: `strategy`, `state`, `time` (years since the start),
 #'   `share` (the share of the strategy's cohort in the state at that time,
@@ -1133,7 +1142,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       resources = NULL, initial_shares = NULL, start_values = NULL,
                       calibration_targets = NULL, calibration_parameters = NULL,
                       nodes = NULL, node_values = NULL, samples = NULL,
-                      dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL) {
+                      dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
+                      budget_prevalent = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1144,7 +1154,8 @@ pex_model <- function(name = "Untitled model", description = "",
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
     observed = observed, parameter_groups = parameter_groups, budget = budget,
-    price_changes = price_changes, budget_scenarios = budget_scenarios, items = items,
+    price_changes = price_changes, budget_scenarios = budget_scenarios,
+    budget_prevalent = budget_prevalent, items = items,
     events = events,
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
@@ -1807,6 +1818,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
               !is.na(out$current) | !is.na(out$new))
 }
 
+.pex_norm_budget_prevalent <- function(x) {
+  out <- .pex_df(x, "budget_prevalent")
+  .pex_rows(out, nzchar(out$strategy) | nzchar(out$state) | !is.na(out$current) |
+              !is.na(out$new))
+}
+
 # Blank rows are dropped; a blank weight counts as 1 where the targets are
 # used (D101).
 .pex_norm_calibration_targets <- function(x) {
@@ -1948,6 +1965,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     budget = .pex_norm_budget(x[["budget"]]),
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
     budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
+    budget_prevalent = .pex_norm_budget_prevalent(x[["budget_prevalent"]]),
     calibration_targets = .pex_norm_calibration_targets(x[["calibration_targets"]]),
     calibration_parameters = .pex_norm_calibration_parameters(x[["calibration_parameters"]]),
     items = .pex_norm_items(x[["items"]]),
@@ -3620,12 +3638,6 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # of its scenarios, whose rows are repeated only within a scenario (`group`).
 .pex_budget_row_problems <- function(b, strategies, group) {
   year_ok <- is.finite(b$year) & b$year >= 1 & b$year == round(b$year)
-  people <- function(v, mix) {
-    what <- paste0("the number of people with the ", mix, " mix ")
-    ifelse(is.na(v), paste0(what, "is missing (enter 0 if no one starts the strategy)"),
-           ifelse(v < 0, paste0(what, "cannot be negative"),
-                  ifelse(is.finite(v), NA_character_, paste0(what, "is not a finite number"))))
-  }
   key <- ifelse(year_ok & nzchar(b$strategy), paste(group, b$year, b$strategy, sep = "\r"),
                 NA)
   repeated <- !is.na(key) & (duplicated(key) | duplicated(key, fromLast = TRUE))
@@ -3635,9 +3647,18 @@ pex_set_samples <- function(model, samples, set = "Samples",
     ifelse(!nzchar(b$strategy), "the strategy is missing",
            ifelse(b$strategy %in% strategies, NA_character_,
                   paste0(.pex_q(b$strategy), " is not a strategy of the model"))),
-    people(b$current, "current"),
-    people(b$new, "new"),
+    .pex_budget_people_problem(b$current, "current", "no one starts the strategy"),
+    .pex_budget_people_problem(b$new, "new", "no one starts the strategy"),
     ifelse(repeated, "there is another row for the same year and strategy", NA_character_))
+}
+
+# Why each number of people with one mix (`mix`, "current" or "new") cannot be
+# used, NA where it can; `none` says when 0 is the number to enter.
+.pex_budget_people_problem <- function(v, mix, none) {
+  what <- paste0("the number of people with the ", mix, " mix ")
+  ifelse(is.na(v), paste0(what, "is missing (enter 0 if ", none, ")"),
+         ifelse(v < 0, paste0(what, "cannot be negative"),
+                ifelse(is.finite(v), NA_character_, paste0(what, "is not a finite number"))))
 }
 
 # Each row's problems as one text, NA for a row without any.
@@ -3665,6 +3686,38 @@ pex_set_samples <- function(model, samples, set = "Samples",
              paste0("the year is after the last year of the budget table (", last, ")"),
            NA_character_))
   data.frame(bs, problem = .pex_join_problems(problems), stringsAsFactors = FALSE)
+}
+
+# The rows of the people already in a state at the start of the budget with
+# why each cannot be used (D222): only a Markov model can start its cohort in
+# any state, and no one is already in a state of death.
+.pex_budget_prevalent_rows <- function(model) {
+  bp <- model$budget_prevalent
+  st <- model$states
+  key <- ifelse(nzchar(bp$strategy) & nzchar(bp$state),
+                paste(bp$strategy, bp$state, sep = "\r"), NA)
+  repeated <- !is.na(key) & (duplicated(key) | duplicated(key, fromLast = TRUE))
+  type <- if (model$type != "markov") {
+    paste0("people already in a state are counted only in Markov models",
+           if (model$type == "psm") {
+             ", as the curves of a partitioned survival model start at the start of treatment"
+           })
+  } else NA_character_
+  problems <- cbind(
+    rep(type, nrow(bp)),
+    ifelse(!nzchar(bp$strategy), "the strategy is missing",
+           ifelse(bp$strategy %in% model$strategies$name, NA_character_,
+                  paste0(.pex_q(bp$strategy), " is not a strategy of the model"))),
+    ifelse(!nzchar(bp$state), "the state is missing",
+           ifelse(!bp$state %in% st$name,
+                  paste0(.pex_q(bp$state), " is not a health state of the model"),
+                  ifelse(bp$state %in% st$name[st$dead],
+                         paste0("no one is already in ", .pex_q(bp$state),
+                                ", a state of death"), NA_character_))),
+    .pex_budget_people_problem(bp$current, "current", "no one is in the state"),
+    .pex_budget_people_problem(bp$new, "new", "no one is in the state"),
+    ifelse(repeated, "there is another row for the same strategy and state", NA_character_))
+  data.frame(bp, problem = .pex_join_problems(problems), stringsAsFactors = FALSE)
 }
 
 # The rows of the price changes with why each cannot be used (D214).
@@ -3722,6 +3775,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("warning", "Budget table", "Time horizon", "The budget ", too_long,
             ": lengthen the time horizon to compute the budget impact.")
   }
+  .pex_warn_rows(log, "People already in a state", .pex_budget_prevalent_rows(model)$problem,
+                 ending = c("the budget impact cannot be computed until the row is fixed.",
+                            "the budget impact cannot be computed until these rows are fixed."))
   .pex_warn_rows(log, "Price changes", .pex_price_change_rows(model)$problem,
                  ending = c("the budget impact cannot be computed until the row is fixed.",
                             "the budget impact cannot be computed until these rows are fixed."))
@@ -4178,12 +4234,14 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Two models give the same results when they differ at most in their observed
-# survival, groups of parameters, budget table, price changes and budget
-# scenarios, calibration targets and parameters to calibrate, and analysis
-# settings, which no result of the model uses.
+# survival, groups of parameters, budget table, price changes, budget
+# scenarios and people already in a state at the start, calibration targets
+# and parameters to calibrate, and analysis settings, which no result of the
+# model uses.
 .pex_same_results <- function(a, b) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
-               "calibration_targets", "calibration_parameters", "analysis_settings")
+               "budget_prevalent", "calibration_targets", "calibration_parameters",
+               "analysis_settings")
   identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 

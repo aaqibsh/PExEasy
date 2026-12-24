@@ -2102,7 +2102,9 @@ pexeasy_app <- function(model = NULL) {
                "What adopting the new technology would cost the budget in each year. Enter the",
                "number of people who start each strategy in each year without it (current",
                "mix) and with it (new mix), counting people already treated as starting in",
-               "year 1.",
+               "year 1",
+               type_text("input.set_type == 'markov'",
+                         "or giving them in the state they are in, below"), ".",
                type_text(cycles, paste("Each year's people follow the model from its start, and",
                                        "costs are not discounted.")),
                type_text(tree, paste("A decision tree has no time, so its costs count in the",
@@ -2126,6 +2128,23 @@ pexeasy_app <- function(model = NULL) {
                    "multiplier (0.5 halves them), until a later year's row for the same",
                    "strategy and category. Only the budget impact uses them."),
           .pex_grid_div("grid_price_changes"))),
+      # People already in a state at the start (D222), only in Markov models.
+      shiny::conditionalPanel(
+        "input.set_type == 'markov'",
+        bslib::accordion(
+          open = FALSE, class = "mb-2",
+          bslib::accordion_panel(
+            "People already in a state at the start",
+            shiny::p(class = "text-muted",
+                     "The people already in each state when the budget starts, such as people",
+                     "already treated, in each strategy without the new technology (current",
+                     "mix) and with it (new mix), when some have moved to it. They follow the",
+                     "model from that state, from its first cycle and without the values",
+                     "counted at the start, and their costs count in every year of the budget.",
+                     "The budget table then gives only the people who start later. Only the",
+                     "budget impact of the base case counts them."),
+            .pex_grid_div("grid_budget_prevalent"),
+            .pex_table_div("res_budget_prevalent")))),
       shiny::conditionalPanel(
         "output.budget_several_categories",
         shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
@@ -2847,7 +2866,7 @@ pexeasy_app <- function(model = NULL) {
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
-                     "price_changes", "budget_scenarios",
+                     "price_changes", "budget_scenarios", "budget_prevalent",
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
                      "nodes", "node_probabilities", "node_payoffs")
@@ -2865,9 +2884,9 @@ pexeasy_app <- function(model = NULL) {
   # Renaming a strategy also renames it in the formulas of items and
   # reactions.
   dependents <- list(states = c(setdiff(.pex_matrix_sections, .pex_tree_grids), "observed",
-                                "calibration_targets"),
+                                "budget_prevalent", "calibration_targets"),
                      strategies = c(.pex_matrix_sections, "observed", "budget",
-                                    "price_changes", "budget_scenarios",
+                                    "price_changes", "budget_scenarios", "budget_prevalent",
                                     "calibration_targets", "items", "reactions"),
                      cost_categories = c("state_values", "entry_values", "start_values",
                                          "node_payoffs", "price_changes"),
@@ -3973,6 +3992,7 @@ pexeasy_app <- function(model = NULL) {
       push_grid("budget")
       push_grid("price_changes")
       push_grid("budget_scenarios")
+      push_grid("budget_prevalent")
       push_grid("calibration_targets")
       update_strategy_inputs()
       shiny::updateTextInput(session, "copy_name", value = "")
@@ -4553,6 +4573,13 @@ pexeasy_app <- function(model = NULL) {
         runs <- 1L + length(unique(model()$budget_scenarios$scenario))
         round(96 * min(8, 1.6 + 0.45 * runs))
       })
+    output$res_budget_prevalent <- shiny::renderTable({
+      bia <- budget_run()
+      shiny::validate(shiny::need(!is.null(bia$prevalent), paste(
+        "Give the people already in a state at the start to see the part of each year's costs",
+        "that is theirs.")))
+      .pex_budget_prevalent_table(bia)
+    }, align = "rrrr")
     output$res_budget_states <- shiny::renderTable({
       bia <- budget_run()
       shiny::validate(shiny::need(!is.null(bia$states), paste(

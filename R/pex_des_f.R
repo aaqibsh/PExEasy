@@ -2750,7 +2750,7 @@
 .pex_des_run_inputs <- function(model) {
   x <- unclass(model)
   x <- x[!names(x) %in% c("name", "description", "observed", "parameter_groups", "budget",
-                          "price_changes", "budget_scenarios",
+                          "price_changes", "budget_scenarios", "budget_prevalent",
                           "calibration_targets", "calibration_parameters",
                           "analysis_settings", "scenarios", "correlations")]
   x <- lapply(x, \(s) if (is.data.frame(s)) s[names(s) != "description"] else s)

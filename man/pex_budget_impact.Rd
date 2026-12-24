@@ -8,7 +8,8 @@ pex_budget_impact(
   results,
   budget = NULL,
   categories = NULL,
-  price_changes = NULL
+  price_changes = NULL,
+  prevalent = NULL
 )
 }
 \arguments{
@@ -30,6 +31,10 @@ patient-level simulation); defaults to all.}
 \item{price_changes}{A data frame with \code{strategy}, \code{category}, \code{year} and
 \code{multiplier}, as the \code{price_changes} argument of \code{\link[=pex_model]{pex_model()}}. Defaults
 to the model's price changes.}
+
+\item{prevalent}{A data frame with \code{strategy}, \code{state}, \code{current} and
+\code{new}: the people already in a state at the start, as the
+\code{budget_prevalent} argument of \code{\link[=pex_model]{pex_model()}}. Defaults to the model's.}
 }
 \value{
 An object of class \code{pex_budget_impact}, a list of data frames:
@@ -38,6 +43,10 @@ An object of class \code{pex_budget_impact}, a list of data frames:
 each mix), \code{impact} (new minus current) and \code{cumulative_impact};
 \item \code{by_strategy}: the same by year and strategy, with the people who start
 it that year (\code{people_current}, \code{people_new});
+\item \code{prevalent}: for a model with people already in a state at the start,
+the part of each year's costs that is theirs (\code{cost_current},
+\code{cost_new} and \code{impact}, by \code{year}), which the costs above, the
+outcomes and the states include (\code{NULL} otherwise);
 \item \code{by_category}: the costs by year and cost category;
 \item \code{per_person}: the cost per person of each strategy in each year after
 starting it (year 1 is the first), before price changes;
@@ -120,6 +129,17 @@ budget on, whichever year people started in, as when a price falls at the
 end of a patent. They change only the budget impact: the model follows
 each cohort from its start, so its own costs cannot change with the
 calendar. \code{per_person} gives the costs per person before them.
+
+In a Markov model, the people already in a state at the start, such as
+people already treated, can be given in the state they are in (the
+\code{budget_prevalent} argument of \code{\link[=pex_model]{pex_model()}}) rather than as people
+starting in year 1. They follow the model from that state, from its first
+cycle and without the values counted at the start: a run of the model in
+which every strategy's cohort starts in the state gives their costs, life
+years, QALYs and states in each year, which are added to those of the
+year with each mix. Only the budget impact of a base-case run counts
+them: that of a PSA or of a scenario analysis is refused while the model
+has some.
 
 The model's scenarios of the budget table (the \code{budget_scenarios} argument
 of \code{\link[=pex_model]{pex_model()}}) give the budget impact with other people starting each

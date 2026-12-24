@@ -320,6 +320,17 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' each cohort from its start, so its own costs cannot change with the
 #' calendar. `per_person` gives the costs per person before them.
 #'
+#' In a Markov model, the people already in a state at the start, such as
+#' people already treated, can be given in the state they are in (the
+#' `budget_prevalent` argument of [pex_model()]) rather than as people
+#' starting in year 1. They follow the model from that state, from its first
+#' cycle and without the values counted at the start: a run of the model in
+#' which every strategy's cohort starts in the state gives their costs, life
+#' years, QALYs and states in each year, which are added to those of the
+#' year with each mix. Only the budget impact of a base-case run counts
+#' them: that of a PSA or of a scenario analysis is refused while the model
+#' has some.
+#'
 #' The model's scenarios of the budget table (the `budget_scenarios` argument
 #' of [pex_model()]) give the budget impact with other people starting each
 #' strategy, such as a faster uptake of the new technology or more people
@@ -351,12 +362,19 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' @param price_changes A data frame with `strategy`, `category`, `year` and
 #'   `multiplier`, as the `price_changes` argument of [pex_model()]. Defaults
 #'   to the model's price changes.
+#' @param prevalent A data frame with `strategy`, `state`, `current` and
+#'   `new`: the people already in a state at the start, as the
+#'   `budget_prevalent` argument of [pex_model()]. Defaults to the model's.
 #'
 #' @return An object of class `pex_budget_impact`, a list of data frames:
 #'   * `years`: for each year, `cost_current` and `cost_new` (the costs with
 #'     each mix), `impact` (new minus current) and `cumulative_impact`;
 #'   * `by_strategy`: the same by year and strategy, with the people who start
 #'     it that year (`people_current`, `people_new`);
+#'   * `prevalent`: for a model with people already in a state at the start,
+#'     the part of each year's costs that is theirs (`cost_current`,
+#'     `cost_new` and `impact`, by `year`), which the costs above, the
+#'     outcomes and the states include (`NULL` otherwise);
 #'   * `by_category`: the costs by year and cost category;
 #'   * `per_person`: the cost per person of each strategy in each year after
 #'     starting it (year 1 is the first), before price changes;
@@ -424,7 +442,7 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' scenarios_bia
 #' pex_plot_budget_impact(scenarios_bia)
 pex_budget_impact <- function(results, budget = NULL, categories = NULL,
-                              price_changes = NULL) {
+                              price_changes = NULL, prevalent = NULL) {
   psa <- inherits(results, "pex_psa")
   scenarios <- inherits(results, "pex_scenarios")
   if (!inherits(results, "pex_results") && !psa && !scenarios) {
@@ -460,6 +478,10 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
   if (!is.null(price_changes)) {
     .pex_warn_unknown(list(price_changes = price_changes), "pex_budget_impact")
     model$price_changes <- .pex_norm_price_changes(price_changes)
+  }
+  if (!is.null(prevalent)) {
+    .pex_warn_unknown(list(budget_prevalent = prevalent), "pex_budget_impact")
+    model$budget_prevalent <- .pex_norm_budget_prevalent(prevalent)
   }
   b <- .pex_budget(model)
   if (nrow(b) == 0L) {
@@ -504,6 +526,28 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
          paste(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""), collapse = "; "),
          ".", call. = FALSE)
   }
+  # The people already in a state at the start (D222) need a run of the model
+  # for each state, which only a base case gives.
+  bp <- .pex_budget_prevalent_rows(model)
+  groups <- .pex_row_groups(bp$problem)
+  if (length(groups) > 0L) {
+    stop("pex_budget_impact(): the people already in a state at the start have rows that ",
+         "cannot be used: ",
+         paste(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""), collapse = "; "),
+         ".", call. = FALSE)
+  }
+  bp <- bp[bp$current > 0 | bp$new > 0, , drop = FALSE]
+  if (nrow(bp) > 0L && (psa || scenarios)) {
+    stop("pex_budget_impact(): the people already in a state at the start are counted only ",
+         "in the budget impact of a base case (pex_run()), not in that of ",
+         if (psa) "a PSA" else "a scenario analysis", ". ",
+         if (psa) {
+           "Remove them (the model's 'budget_prevalent' rows) to see that of the PSA's samples."
+         } else {
+           paste("For a scenario, use",
+                 "pex_budget_impact(pex_run(pex_apply_scenario(model, scenario))).")
+         }, call. = FALSE)
+  }
 
   strategies <- model$strategies$name
   K <- length(strategies)
@@ -539,21 +583,15 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
     pp <- array(0, c(Y, K, C))
     pp[1L, , ] <- cc$cost_undisc[match(key, paste(cc$strategy, cc$category, sep = "\r"))]
   } else {
-    N <- model$settings$n_cycles
-    cc <- results$cycles_by_category
-    per_cycle <- lapply(strategies, function(k) {
-      x <- cc[cc$strategy == k, , drop = FALSE]
-      matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)), nrow = N)
-    })
-    sv <- results$start_values
-    at_start <- if (!is.null(sv)) {
-      key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
-      matrix(sv$amount[match(key, paste(sv$strategy, sv$value, sep = "\r"))], K, C)
-    }
-    pp <- .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
-                                 at_start)
+    pp <- .pex_budget_cohort_costs(results, categories, Y)
   }
   cost <- lapply(people, \(p) .pex_budget_costs(p, pp) * mult)
+  prev <- if (nrow(bp) > 0L) .pex_budget_prevalent(model, bp, Y, categories)
+  prev_total <- NULL
+  if (!is.null(prev)) {
+    cost <- Map(\(a, p) a + p * mult, cost, prev$cost)
+    prev_total <- lapply(prev$cost, \(a) rowSums(a * mult))
+  }
   per_person <- rowSums(pp, dims = 2L)
   total <- lapply(cost, rowSums)
   by_strategy <- lapply(cost, rowSums, dims = 2L)
@@ -574,11 +612,17 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
       impact = by_year(by_category$new - by_category$current), stringsAsFactors = FALSE),
     per_person = data.frame(strategy = rep(strategies, each = Y), year = rep(years, K),
                             cost = as.vector(per_person), stringsAsFactors = FALSE))
+  if (!is.null(prev)) {
+    out$prevalent <- data.frame(year = years, cost_current = prev_total$current,
+                                cost_new = prev_total$new,
+                                impact = prev_total$new - prev_total$current)
+  }
   # The life years, QALYs and people in each state of each year (D206); a
   # PSA keeps no yearly outcomes.
   if (!psa) {
     po <- .pex_budget_outcomes_per_person(results, Y)
     oc <- lapply(people, \(p) apply(.pex_budget_costs(p, po), c(1L, 3L), sum))
+    if (!is.null(prev)) oc <- Map(\(a, p) a + apply(p, c(1L, 3L), sum), oc, prev$outcomes)
     out$outcomes <- data.frame(
       year = years, ly_current = oc$current[, 2L], ly_new = oc$new[, 2L],
       ly_difference = oc$new[, 2L] - oc$current[, 2L], qaly_current = oc$current[, 1L],
@@ -586,6 +630,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
     if (model$type %in% c("markov", "psm")) {
       occ <- .pex_budget_state_shares(results, Y)
       sc <- lapply(people, \(p) apply(.pex_budget_costs(p, occ), c(1L, 3L), sum))
+      if (!is.null(prev)) sc <- Map(\(a, p) a + apply(p, c(1L, 3L), sum), sc, prev$states)
       S <- dim(occ)[3L]
       out$states <- data.frame(
         year = rep(years, each = S), state = rep(model$states$name, Y),
@@ -593,7 +638,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
         difference = by_year(sc$new - sc$current), stringsAsFactors = FALSE)
     }
     if (nrow(model$budget_scenarios) > 0L) {
-      out$scenarios <- .pex_budget_table_scenarios(model, b, pp, mult, categories)
+      out$scenarios <- .pex_budget_table_scenarios(model, b, pp, mult, categories, prev_total)
     }
   }
   n_sim <- NULL
@@ -660,10 +705,11 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
 # of `model` (D214) as a pex_budget_scenarios, from the costs per person in
 # each year after starting (`pp`) and the price changes' multipliers
 # (`mult`), both for the years of the budget table `b` (from .pex_budget(),
-# without problems). A scenario's usable rows replace the table's rows of the
-# same year and strategy; a scenario with rows that cannot be used gets NA
-# and a note.
-.pex_budget_table_scenarios <- function(model, b, pp, mult, categories) {
+# without problems), and the yearly costs of the people already in a state at
+# the start with each mix (`prevalent`, NULL without any), the same in every
+# scenario. A scenario's usable rows replace the table's rows of the same year
+# and strategy; a scenario with rows that cannot be used gets NA and a note.
+.pex_budget_table_scenarios <- function(model, b, pp, mult, categories, prevalent = NULL) {
   strategies <- model$strategies$name
   Y <- dim(pp)[1L]
   bs <- .pex_budget_scenario_rows(model)
@@ -672,6 +718,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
   run <- function(table) {
     cost <- lapply(.pex_budget_people(table, Y, strategies),
                    \(p) rowSums(.pex_budget_costs(p, pp) * mult))
+    if (!is.null(prevalent)) cost <- Map(`+`, cost, prevalent)
     c(cost, note = NA_character_)
   }
   runs <- c(list(run(base)), lapply(names, function(name) {
@@ -710,6 +757,10 @@ print.pex_budget_impact <- function(x, ...) {
   if (is.null(n_sim)) {
     cat("\n")
     print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+    if (!is.null(x$prevalent)) {
+      cat("Each year includes the costs of the people already in a state at the start",
+          "(see $prevalent).\n")
+    }
     if (!is.null(x$outcomes)) {
       cat("Life years and QALYs, undiscounted\n")
       print(.pex_budget_outcomes_table(x), row.names = FALSE, right = TRUE)
@@ -790,6 +841,71 @@ print.pex_budget_impact <- function(x, ...) {
     }
   }
   cost
+}
+
+# A cohort model's undiscounted cost per person of each strategy and category
+# in each year after starting it (years x strategies x categories): the costs
+# of its cycles shared between the years, with those counted at the start in
+# the first year (D72, D98).
+.pex_budget_cohort_costs <- function(results, categories, Y) {
+  model <- results$model
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  C <- length(categories)
+  N <- model$settings$n_cycles
+  cc <- results$cycles_by_category
+  per_cycle <- lapply(strategies, function(k) {
+    x <- cc[cc$strategy == k, , drop = FALSE]
+    matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)), nrow = N)
+  })
+  sv <- results$start_values
+  at_start <- if (!is.null(sv)) {
+    key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
+    matrix(sv$amount[match(key, paste(sv$strategy, sv$value, sep = "\r"))], K, C)
+  }
+  .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
+                         at_start)
+}
+
+# The costs (years x strategies x categories), QALYs and life years (years x
+# strategies x 2) and people in each state at the end of each year (years x
+# strategies x states) of the people already in a state at the start of the
+# budget, with each mix (D222), from the usable rows `bp` with someone in
+# them. A run of the model for each state, in which every strategy's cohort
+# starts in it and no values are counted at the start, gives the results per
+# person, weighted by the people of each strategy in the state.
+.pex_budget_prevalent <- function(model, bp, Y, categories) {
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  zero <- function(n) list(current = array(0, c(Y, K, n)), new = array(0, c(Y, K, n)))
+  out <- list(cost = zero(length(categories)), outcomes = zero(2L),
+              states = zero(nrow(model$states)))
+  for (s in unique(bp$state)) {
+    m <- model
+    m$initial_shares <- .pex_df(list(strategy = strategies, state = rep(s, K),
+                                     expression = rep("1", K)), "initial_shares")
+    m$start_values <- m$start_values[0L, , drop = FALSE]
+    res <- pex_run(m)
+    per_person <- list(cost = .pex_budget_cohort_costs(res, categories, Y),
+                       outcomes = .pex_budget_outcomes_per_person(res, Y),
+                       states = .pex_budget_state_shares(res, Y))
+    rows <- bp[bp$state == s, , drop = FALSE]
+    for (w in c("current", "new")) {
+      n <- numeric(K)
+      n[match(rows$strategy, strategies)] <- rows[[w]]
+      # Each strategy's people, for every year and every category or state.
+      weight <- rep(n, each = Y)
+      for (part in names(out)) out[[part]][[w]] <- out[[part]][[w]] + per_person[[part]] * weight
+    }
+  }
+  out
+}
+
+# Whether the model has people in usable rows of the people already in a state
+# at the start of the budget (D222).
+.pex_budget_has_prevalent <- function(model) {
+  bp <- .pex_budget_prevalent_rows(model)
+  any(is.na(bp$problem) & (bp$current > 0 | bp$new > 0))
 }
 
 # The QALYs and life years per person of each strategy in each year after
@@ -1072,7 +1188,7 @@ print.pex_budget_scenarios <- function(x, ...) {
 # budget impact cannot be computed (D94).
 .pex_psa_budget_years <- function(model) {
   b <- .pex_budget(model)
-  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b, prices = FALSE))) return(0L)
+  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b, extras = FALSE))) return(0L)
   as.integer(max(b$year))
 }
 
