@@ -363,6 +363,10 @@
   a$curve_years <- c(suppressWarnings(as.numeric(a$curve_years)), NA, NA)[1:2]
   a$curves <- table(a$curves, c("state", "first", "second"), c("first", "second"))
   a$curve_effects <- table(a$curve_effects, c("strategy", "state", "hr"))
+  a$nodes <- .pex_wizard_tree_nodes(a$branches)
+  a$chances <- table(a$chances, c("strategy", "node", "number"))
+  a$branch_costs <- named(a$branch_costs)
+  a$leaf_qalys <- named(a$leaf_qalys)
   if (.pex_wizard_none(a$type)) a$type <- "markov"
   a$ranges <- if (is.null(a$ranges)) 0 else suppressWarnings(as.numeric(a$ranges))[1L]
   a
@@ -1090,7 +1094,9 @@
 
 # The problem with the answers of one step, as "Step k. ...", or NULL.
 .pex_wizard_check <- function(answers, step) {
-  problem <- .pex_wizard_checks[[step]](.pex_wizard_tidy(answers))
+  a <- .pex_wizard_tidy(answers)
+  checks <- if (identical(a$type, "decision_tree")) .pex_wizard_tree_checks else .pex_wizard_checks
+  problem <- checks[[step]](a)
   if (is.null(problem)) NULL else paste0("Step ", step, ". ", problem)
 }
 
@@ -1102,13 +1108,17 @@
 # the moves, effects, costs and qualities of life, and those of death from
 # other causes with the age at the start, are fixed parameters whose
 # descriptions hold their questions and answers; the model's description
-# names the age at the start.
+# names the age at the start. With `type = "decision_tree"`, a decision tree
+# (D202).
 .pex_wizard_model <- function(answers) {
   a <- .pex_wizard_tidy(answers)
-  for (step in seq_along(.pex_wizard_checks)) {
-    problem <- .pex_wizard_checks[[step]](a)
+  tree <- identical(a$type, "decision_tree")
+  checks <- if (tree) .pex_wizard_tree_checks else .pex_wizard_checks
+  for (step in seq_along(checks)) {
+    problem <- checks[[step]](a)
     if (!is.null(problem)) stop("Step ", step, ". ", problem, call. = FALSE)
   }
+  if (tree) return(.pex_wizard_tree(a))
   p <- .pex_wizard_parts(a)
   if (a$type == "des") .pex_wizard_simulation(a, p) else .pex_wizard_markov(a, p)
 }
@@ -1555,16 +1565,20 @@
 }
 
 # The sentence of a built model's description on the ranges of its numbers
-# for the sensitivity analyses (D200).
-.pex_wizard_ranges_note <- function(share) {
+# for the sensitivity analyses (D200); a decision tree (D202) has no numbers
+# that stay fixed.
+.pex_wizard_ranges_note <- function(share, tree = FALSE) {
   if (!(share > 0)) {
     return("Next: give each parameter's uncertainty (5) for the probabilistic analysis.")
   }
   paste0("Each parameter (5) varies up to ", .pex_wizard_num(100 * share), "% of its value ",
          "either way in the sensitivity analyses, within its limits, as a beta-PERT ",
          "distribution with its mode at the value: an assumption, to replace with ranges from ",
-         "studies where they exist. The ages, death from other causes, the time horizon, the ",
-         "times at which curves are read and how long effects, costs and drops last stay fixed.")
+         "studies where they exist.",
+         if (!tree) {
+           paste(" The ages, death from other causes, the time horizon, the times at which",
+                 "curves are read and how long effects, costs and drops last stay fixed.")
+         })
 }
 
 # The Markov model of checked answers and their parts, or the partitioned
@@ -3138,6 +3152,8 @@
         results <- pex_run(run)
       }
       .pex_wizard_review_sim(a, results, engine)
+    } else if (model$type == "decision_tree") {
+      .pex_wizard_tree_review(model, pex_run(model), a)
     } else {
       .pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(a$age)) NA else a$age, a)
     }
@@ -3199,6 +3215,12 @@
   # no death from other causes, which its curve of overall survival counts
   # (D195).
   psm <- identical(get("wz_type"), "psm")
+  # A decision tree has branches in place of states, and no time (D202): its
+  # boxes are the chances of the branches but the last of each point, the
+  # costs of the strategies and branches and the QALYs of the ends.
+  tree <- identical(get("wz_structure"), "tree")
+  nodes <- .pex_wizard_tree_nodes(if (tree) get("wz_branches"))
+  boxed <- .pex_wizard_tree_boxed(nodes)
   from <- rep(living, each = length(states))
   to <- rep(states, times = length(living))
   pairs <- data.frame(from = from[from != to], to = to[from != to])
@@ -3240,7 +3262,14 @@
     states = states,
     start = text(get("wz_start")),
     events = events,
-    type = if (sim) "des" else if (psm) "psm" else "markov",
+    type = if (tree) "decision_tree" else if (sim) "des" else if (psm) "psm" else "markov",
+    branches = if (tree) text(get("wz_branches")),
+    chances = if (tree) {
+      filled(data.frame(strategy = rep(strategies, each = length(boxed)),
+                        node = rep(boxed, times = length(strategies))), "wz_tp", "number")
+    },
+    branch_costs = if (tree) named("wz_tc", nodes$name),
+    leaf_qalys = if (tree) named("wz_tq", .pex_wizard_tree_leaves(nodes)),
     age = if (is.null(age)) NA else age,
     age_sd = if (is.null(age_sd)) NA else age_sd,
     other_death = if (other) required(get("wz_other_death")) else NA,
@@ -3338,6 +3367,7 @@
 # year differs (D165); and how many times a year each event of step 2
 # happens to a person in each living state (D164).
 .pex_wizard_moves_ui <- function(a, get) {
+  if (identical(a$type, "decision_tree")) return(.pex_wizard_tree_chances_ui(a, get))
   if (identical(a$type, "psm")) return(.pex_wizard_curves_ui(a, get))
   states <- a$states
   living <- .pex_wizard_living(a)
@@ -3437,6 +3467,10 @@
 # start they hold (D167); then, in a simulation, the characteristics of step
 # 3 (D166).
 .pex_wizard_effects_ui <- function(a, get) {
+  if (identical(a$type, "decision_tree")) {
+    return(shiny::p("Step 4 gave the chances of each strategy, so a decision tree has nothing to",
+                    "add here."))
+  }
   first <- a$strategies[1L]
   others <- a$strategies[-1L]
   mv <- .pex_wizard_up(a)
@@ -3583,6 +3617,7 @@
 # strategy's at the start, those of arriving in each state that people
 # arrive in (D163) and that of each event that happens (D164).
 .pex_wizard_costs_ui <- function(a, get) {
+  if (identical(a$type, "decision_tree")) return(.pex_wizard_tree_costs_ui(a, get))
   living <- .pex_wizard_living(a)
   strategies <- a$strategies
   n <- length(strategies)
@@ -3649,6 +3684,7 @@
 # in each living state that people arrive in (D163) and at each event that
 # happens (D164).
 .pex_wizard_utilities_ui <- function(a, get) {
+  if (identical(a$type, "decision_tree")) return(.pex_wizard_tree_qalys_ui(a, get))
   living <- .pex_wizard_living(a)
   strategies <- a$strategies
   n <- length(strategies)
@@ -3712,10 +3748,17 @@
     } else {
       shiny::p("None of the checks found anything unusual.")
     },
-    shiny::p(class = "text-muted",
-             "Every number is fixed: before the probabilistic analysis, give the uncertainty",
-             "of each one in 5. Parameters. Create opens the model, where you can see and",
-             "change every number and formula."))
+    if (any(r$model$parameters$dist != "fixed")) {
+      shiny::p(class = "text-muted",
+               "The sensitivity analyses vary the numbers within the ranges of step 7. Create",
+               "opens the model, where you can see and change every number, range and",
+               "formula.")
+    } else {
+      shiny::p(class = "text-muted",
+               "Every number is fixed: before the probabilistic analysis, give the uncertainty",
+               "of each one in 5. Parameters. Create opens the model, where you can see and",
+               "change every number and formula.")
+    })
 }
 
 # The dialog, its boxes holding the answers that `get(id)` gives, if any.
@@ -3744,20 +3787,28 @@
     "loaded"
   } else if (is.null(engine)) "none" else "offered"
   review_people <- if (web) .pex_wizard_web_review_people else .pex_wizard_review_people
-  # Parts shown for one kind of model: a Markov model, a partitioned survival
-  # model (D195), both of which have cycles, or a simulation.
+  # Parts shown for one kind of model: a decision tree (D202), which has no
+  # time, or a model of health states over time: a Markov model, a
+  # partitioned survival model (D195), both of which have cycles, or a
+  # simulation.
   panel <- \(condition) function(...) shiny::conditionalPanel(condition, ...)
-  cycles_only <- panel("input.wz_type !== 'des'")
-  markov_only <- panel("input.wz_type !== 'des' && input.wz_type !== 'psm'")
-  psm_only <- panel("input.wz_type === 'psm'")
-  not_psm <- panel("input.wz_type !== 'psm'")
-  sim_only <- panel("input.wz_type === 'des'")
-  # A step's title, or its titles in a partitioned survival model and in the
-  # others.
+  timed <- "input.wz_structure !== 'tree'"
+  tree_only <- panel("input.wz_structure === 'tree'")
+  timed_only <- panel(timed)
+  cycles_only <- panel(paste(timed, "&& input.wz_type !== 'des'"))
+  markov_only <- panel(paste(timed, "&& input.wz_type !== 'des' && input.wz_type !== 'psm'"))
+  psm_only <- panel(paste(timed, "&& input.wz_type === 'psm'"))
+  not_psm <- panel(paste(timed, "&& input.wz_type !== 'psm'"))
+  not_sim <- panel("input.wz_structure === 'tree' || input.wz_type !== 'des'")
+  sim_only <- panel(paste(timed, "&& input.wz_type === 'des'"))
+  # A step's title, or its titles in the models of states but a partitioned
+  # survival model, in a partitioned survival model and in a decision tree.
   step <- function(k, title, ...) {
     head <- \(x) shiny::h5(paste0(k, ". ", x))
-    shiny::tabPanelBody(as.character(k), if (length(title) == 1L) head(title) else
-      shiny::tagList(not_psm(head(title[[1L]])), psm_only(head(title[[2L]]))), ...)
+    title <- rep_len(title, 3L)
+    shiny::tabPanelBody(as.character(k), if (length(unique(title)) == 1L) head(title[[1L]]) else
+      shiny::tagList(not_psm(head(title[[1L]])), psm_only(head(title[[2L]])),
+                     tree_only(head(title[[3L]]))), ...)
   }
   intro <- function(...) shiny::p(class = "text-muted", ...)
   shiny::modalDialog(
@@ -3775,122 +3826,153 @@
                                   "Strategies, one per line (the first is what is done today)",
                                   text("wz_strategies", "Current care\nNew treatment"),
                                   rows = 3, width = "100%")),
-        step(2, "Health states",
-             intro("The states people go through, from the best health to the worst, and",
-                   "death last. Choose the shape closest to the disease, then rename, add or",
-                   "remove states in the list."),
+        step(2, c("Health states", "Health states", "What can happen"),
              shiny::radioButtons(
-               "wz_shape", "A common shape", width = "100%", selected = shape,
-               choiceNames = unname(vapply(.pex_wizard_shapes, \(x) x$label, character(1))),
-               choiceValues = names(.pex_wizard_shapes)),
-             shiny::textAreaInput("wz_states", paste("Health states, one per line, from the best",
-                                                     "to the worst (the last one is death)"),
-                                  states, rows = 4, width = "100%"),
-             shiny::selectInput("wz_start", "Where everyone starts", living,
-                                selected = if (start %in% living) start else living[1L]),
-             intro("Events that happen again and again while people stay in a state, such as",
-                   "an exacerbation, a fall or a stay in hospital: an event does not change the",
-                   "state, but it can cost something and lower the quality of life for some",
-                   "weeks."),
-             shiny::textAreaInput("wz_events",
-                                  "Events that can happen again and again, one per line (optional)",
-                                  text("wz_events", ""), rows = 2, width = "100%")),
-        step(3, "People and time",
-             intro("Who the people are, how the model follows them, and for how long."),
-             shiny::radioButtons(
-               "wz_type", "How should the model follow the people?", width = "100%",
+               "wz_structure", "What does the decision change?", width = "100%",
                choiceNames = c(
-                 "As one group, in cycles: a Markov model, quick to run",
-                 paste("As one group, by survival curves: a partitioned survival model, for",
-                       "trials that report curves such as progression-free and overall",
-                       "survival"),
-                 paste("One person at a time: a patient-level simulation, in which each person",
-                       "has an age of their own and moves at times drawn by chance")),
-               choiceValues = c("markov", "psm", "des"),
-               selected = if (isTRUE(get("wz_type") %in% c("psm", "des"))) get("wz_type") else
-                 "markov"),
-             switch(engine_state,
-                    none = sim_only(intro(
-                      "The website builds simulations but does not run them: after Create,",
-                      "Run simulation (in the Status panel) gives the files and the steps",
-                      "to run one in R on your computer.")),
-                    offered = sim_only(intro(
-                      "The website runs simulations in your browser: the first run of a",
-                      "visit downloads the simulation engine, about", paste0(engine$size, "."))),
-                    NULL),
-             .pex_wizard_field("wz_age", number("wz_age", NULL),
-                               "Age at the start, in years"),
-             sim_only(.pex_wizard_field("wz_age_sd", number("wz_age_sd", NULL),
-                                        paste("Standard deviation of the ages at the start, in",
-                                              "years (blank: everyone has the same age)"),
-                                        width = "100%"),
-                      intro("People can also differ in characteristics other than age, such as",
-                            "sex, smoking or another disease. Each person has a characteristic",
-                            "or not, by chance, and it changes their risks: step 5 asks how many",
-                            "people have it and how it changes each risk."),
-                      shiny::textAreaInput("wz_traits",
-                                           paste("Characteristics that change the risks, one per",
-                                                 "line (optional), such as Woman or Smoker"),
-                                           text("wz_traits", ""), rows = 2, width = "100%")),
-             psm_only(intro("The curve of overall survival (step 4) counts the deaths from",
-                            "every cause, so a partitioned survival model adds none.")),
-             not_psm(shiny::checkboxInput(
-               "wz_other", "People also die of other causes, more often as they age",
-               if (is.logical(other) && length(other) == 1L && !is.na(other)) other else TRUE,
-               width = "100%")),
-             shiny::conditionalPanel(
-               "input.wz_other && input.wz_type !== 'psm'",
-               .pex_wizard_field("wz_other_death", number("wz_other_death", NULL),
-                                 paste("Of 100 people of that age, how many die of other causes",
-                                       "within a year?"), width = "100%"),
-               .pex_wizard_field("wz_other_doubling", number("wz_other_doubling", NULL),
-                                 paste0("Years of age in which that risk doubles (blank: ",
-                                        .pex_wizard_doubling, ")"), width = "100%"),
-               intro("Take them from a life table of the country: the probability of death",
-                     "within a year at that age (qx), times 100, and the years in which it",
-                     "doubles, about", .pex_wizard_doubling, "in people. Or fill both in from",
-                     "a country's life table of 2023 (United Nations), fitted from the age at",
-                     "the start:"),
-               shiny::div(class = "pex-inline",
-                          shiny::selectizeInput("wz_lt_country", "Life table of",
-                                                .pex_life_table_choices(),
-                                                selected = text("wz_lt_country", ""),
-                                                width = "14rem"),
-                          shiny::selectInput("wz_lt_sex", "For",
-                                             c("Men and women" = "both", "Men" = "male",
-                                               "Women" = "female"),
-                                             selected = text("wz_lt_sex", "both"),
-                                             width = "10rem"),
-                          shiny::conditionalPanel(
-                            "input.wz_lt_sex == 'both'",
-                            .pex_wizard_field("wz_lt_share", number("wz_lt_share", 0.5),
-                                              "Share of men", width = "8rem")),
-                          shiny::actionButton("wz_lt_fill", "Fill in",
-                                              class = "pex-btn-inline")),
-               shiny::uiOutput("wz_lt_note")),
-             shiny::radioButtons("wz_horizon_kind", "For how long?", width = "100%",
-                                 choiceNames = c("Their lifetime, to age 100",
-                                                 "A number of years"),
-                                 choiceValues = c("lifetime", "years"),
-                                 selected = text("wz_horizon_kind", "lifetime")),
-             shiny::conditionalPanel(
-               "input.wz_horizon_kind === 'years'",
-               .pex_wizard_field("wz_horizon", number("wz_horizon", 20), "Number of years")),
-             cycles_only(
-               intro("The model counts time in cycles: in each cycle, people can move to",
-                     "another state."),
-               shiny::selectInput(
-                 "wz_cycle", "How often can people change state? (the cycle)",
-                 stats::setNames(names(.pex_wizard_cycles),
-                                 vapply(.pex_wizard_cycles, \(x) x$label, character(1))),
-                 selected = text("wz_cycle", "year"))),
-             sim_only(
-               .pex_wizard_field("wz_patients", number("wz_patients", 1000),
-                                 "Number of people to simulate"),
-               intro("1,000 people are quick for a first look; final results usually need many",
-                     "more, such as 10,000, so that they change little from one run to the",
-                     "next."))),
-        step(4, c("Moves between states", "Survival curves"),
+                 paste("What happens to people over time: they move between health states",
+                       "(a Markov model, a partitioned survival model or a simulation, chosen",
+                       "in step 3)"),
+                 paste("What happens once, such as the result of a test, an operation or a",
+                       "short treatment: a decision tree, which has no time")),
+               choiceValues = c("states", "tree"),
+               selected = if (identical(get("wz_structure"), "tree")) "tree" else "states"),
+             tree_only(
+               intro("What can happen to people with each strategy, one branch per line. A",
+                     "line indented under another, by two spaces, is a branch that follows",
+                     "it: the people who reach that branch take one of the branches that",
+                     "follow it. Step 4 asks how many people take each branch with each",
+                     "strategy."),
+               shiny::textAreaInput(
+                 "wz_branches", "Branches, one per line (indent the branches that follow one)",
+                 text("wz_branches", paste("Recovers", "Does not recover",
+                                           "  Admitted to hospital", "  Treated at home",
+                                           sep = "\n")),
+                 rows = 6, width = "100%")),
+             timed_only(
+               intro("The states people go through, from the best health to the worst, and",
+                     "death last. Choose the shape closest to the disease, then rename, add or",
+                     "remove states in the list."),
+               shiny::radioButtons(
+                 "wz_shape", "A common shape", width = "100%", selected = shape,
+                 choiceNames = unname(vapply(.pex_wizard_shapes, \(x) x$label, character(1))),
+                 choiceValues = names(.pex_wizard_shapes)),
+               shiny::textAreaInput("wz_states", paste("Health states, one per line, from the best",
+                                                       "to the worst (the last one is death)"),
+                                    states, rows = 4, width = "100%"),
+               shiny::selectInput("wz_start", "Where everyone starts", living,
+                                  selected = if (start %in% living) start else living[1L]),
+               intro("Events that happen again and again while people stay in a state, such as",
+                     "an exacerbation, a fall or a stay in hospital: an event does not change the",
+                     "state, but it can cost something and lower the quality of life for some",
+                     "weeks."),
+               shiny::textAreaInput("wz_events",
+                                    paste("Events that can happen again and again, one per",
+                                          "line (optional)"),
+                                    text("wz_events", ""), rows = 2, width = "100%"))),
+        step(3, "People and time",
+             tree_only(intro("A decision tree has no time: each strategy's costs and QALYs are",
+                             "counted once per person, over the time the decision affects,",
+                             "without discounting. There is nothing to answer here.")),
+             timed_only(
+               intro("Who the people are, how the model follows them, and for how long."),
+               shiny::radioButtons(
+                 "wz_type", "How should the model follow the people?", width = "100%",
+                 choiceNames = c(
+                   "As one group, in cycles: a Markov model, quick to run",
+                   paste("As one group, by survival curves: a partitioned survival model, for",
+                         "trials that report curves such as progression-free and overall",
+                         "survival"),
+                   paste("One person at a time: a patient-level simulation, in which each person",
+                         "has an age of their own and moves at times drawn by chance")),
+                 choiceValues = c("markov", "psm", "des"),
+                 selected = if (isTRUE(get("wz_type") %in% c("psm", "des"))) get("wz_type") else
+                   "markov"),
+               switch(engine_state,
+                      none = sim_only(intro(
+                        "The website builds simulations but does not run them: after Create,",
+                        "Run simulation (in the Status panel) gives the files and the steps",
+                        "to run one in R on your computer.")),
+                      offered = sim_only(intro(
+                        "The website runs simulations in your browser: the first run of a",
+                        "visit downloads the simulation engine, about", paste0(engine$size, "."))),
+                      NULL),
+               .pex_wizard_field("wz_age", number("wz_age", NULL),
+                                 "Age at the start, in years"),
+               sim_only(.pex_wizard_field("wz_age_sd", number("wz_age_sd", NULL),
+                                          paste("Standard deviation of the ages at the start, in",
+                                                "years (blank: everyone has the same age)"),
+                                          width = "100%"),
+                        intro("People can also differ in characteristics other than age, such as",
+                              "sex, smoking or another disease. Each person has a characteristic",
+                              "or not, by chance, and it changes their risks: step 5 asks how many",
+                              "people have it and how it changes each risk."),
+                        shiny::textAreaInput("wz_traits",
+                                             paste("Characteristics that change the risks, one per",
+                                                   "line (optional), such as Woman or Smoker"),
+                                             text("wz_traits", ""), rows = 2, width = "100%")),
+               psm_only(intro("The curve of overall survival (step 4) counts the deaths from",
+                              "every cause, so a partitioned survival model adds none.")),
+               not_psm(shiny::checkboxInput(
+                 "wz_other", "People also die of other causes, more often as they age",
+                 if (is.logical(other) && length(other) == 1L && !is.na(other)) other else TRUE,
+                 width = "100%")),
+               shiny::conditionalPanel(
+                 "input.wz_other && input.wz_type !== 'psm'",
+                 .pex_wizard_field("wz_other_death", number("wz_other_death", NULL),
+                                   paste("Of 100 people of that age, how many die of other causes",
+                                         "within a year?"), width = "100%"),
+                 .pex_wizard_field("wz_other_doubling", number("wz_other_doubling", NULL),
+                                   paste0("Years of age in which that risk doubles (blank: ",
+                                          .pex_wizard_doubling, ")"), width = "100%"),
+                 intro("Take them from a life table of the country: the probability of death",
+                       "within a year at that age (qx), times 100, and the years in which it",
+                       "doubles, about", .pex_wizard_doubling, "in people. Or fill both in from",
+                       "a country's life table of 2023 (United Nations), fitted from the age at",
+                       "the start:"),
+                 shiny::div(class = "pex-inline",
+                            shiny::selectizeInput("wz_lt_country", "Life table of",
+                                                  .pex_life_table_choices(),
+                                                  selected = text("wz_lt_country", ""),
+                                                  width = "14rem"),
+                            shiny::selectInput("wz_lt_sex", "For",
+                                               c("Men and women" = "both", "Men" = "male",
+                                                 "Women" = "female"),
+                                               selected = text("wz_lt_sex", "both"),
+                                               width = "10rem"),
+                            shiny::conditionalPanel(
+                              "input.wz_lt_sex == 'both'",
+                              .pex_wizard_field("wz_lt_share", number("wz_lt_share", 0.5),
+                                                "Share of men", width = "8rem")),
+                            shiny::actionButton("wz_lt_fill", "Fill in",
+                                                class = "pex-btn-inline")),
+                 shiny::uiOutput("wz_lt_note")),
+               shiny::radioButtons("wz_horizon_kind", "For how long?", width = "100%",
+                                   choiceNames = c("Their lifetime, to age 100",
+                                                   "A number of years"),
+                                   choiceValues = c("lifetime", "years"),
+                                   selected = text("wz_horizon_kind", "lifetime")),
+               shiny::conditionalPanel(
+                 "input.wz_horizon_kind === 'years'",
+                 .pex_wizard_field("wz_horizon", number("wz_horizon", 20), "Number of years")),
+               cycles_only(
+                 intro("The model counts time in cycles: in each cycle, people can move to",
+                       "another state."),
+                 shiny::selectInput(
+                   "wz_cycle", "How often can people change state? (the cycle)",
+                   stats::setNames(names(.pex_wizard_cycles),
+                                   vapply(.pex_wizard_cycles, \(x) x$label, character(1))),
+                   selected = text("wz_cycle", "year"))),
+               sim_only(
+                 .pex_wizard_field("wz_patients", number("wz_patients", 1000),
+                                   "Number of people to simulate"),
+                 intro("1,000 people are quick for a first look; final results usually need many",
+                       "more, such as 10,000, so that they change little from one run to the",
+                       "next.")))),
+        step(4, c("Moves between states", "Survival curves", "Chances"),
+             tree_only(intro("Of 100 people at each point of the tree, how many take each",
+                             "branch with each strategy, as studies report it. The last branch",
+                             "of a point takes the rest, so it has no box.")),
              markov_only(intro("How many people move between the states within a year, as",
                                "studies or registries report it, whatever the cycle: the model",
                                "converts the numbers to its cycle.")),
@@ -3917,19 +3999,26 @@
                             "change them.")),
              shiny::uiOutput("wz_effects")),
         step(6, "Costs",
-             intro("What care and each strategy cost in a year, what is paid once, and how",
-                   "much less future costs and health count: take the discount rate from the",
-                   "guidelines you report to."),
+             timed_only(intro("What care and each strategy cost in a year, what is paid once,",
+                              "and how much less future costs and health count: take the",
+                              "discount rate from the guidelines you report to.")),
+             tree_only(intro("What each strategy costs per person, and what reaching each",
+                             "branch costs. A decision tree counts each cost once, without",
+                             "discounting.")),
              shiny::uiOutput("wz_costs"),
              shiny::div(class = "pex-inline",
                         shiny::textInput("wz_currency", "Currency", text("wz_currency", "GBP"),
                                          width = "9rem"),
-                        .pex_wizard_field("wz_discount", number("wz_discount", 3.5),
-                                          "Discount rate, % a year"))),
-        step(7, "Quality of life",
-             intro("How good life is in each state, how much worse it is for some weeks",
-                   "after an event, and the threshold: the most the payer would pay for a",
-                   "year in full health (a QALY). Take it from the guidelines you report to."),
+                        timed_only(.pex_wizard_field("wz_discount", number("wz_discount", 3.5),
+                                                     "Discount rate, % a year")))),
+        step(7, c("Quality of life", "Quality of life", "Quality-adjusted life years"),
+             timed_only(intro("How good life is in each state, how much worse it is for some",
+                              "weeks after an event, and the threshold: the most the payer",
+                              "would pay for a year in full health (a QALY). Take it from the",
+                              "guidelines you report to.")),
+             tree_only(intro("The QALYs of a person at each end of the tree, and the threshold:",
+                             "the most the payer would pay for a year in full health (a QALY).",
+                             "Take it from the guidelines you report to.")),
              shiny::uiOutput("wz_utilities"),
              .pex_wizard_field("wz_wtp", number("wz_wtp", 20000),
                                "Threshold per year in full health (QALY)", width = "18rem"),
@@ -3943,8 +4032,8 @@
                  "Leave without ranges" = "0"),
                selected = text("wz_ranges", "0.2"))),
         step(8, "Is this sensible?",
-             cycles_only(intro("The model is built from your answers and run. Check what it",
-                               "implies, and go back to change an answer.")),
+             not_sim(intro("The model is built from your answers and run. Check what it",
+                           "implies, and go back to change an answer.")),
              sim_only(intro(if (engine_state == "none") {
                paste("The simulation is built from your answers; the website does not run it.",
                      "Check what the answers imply, and go back to change one.")

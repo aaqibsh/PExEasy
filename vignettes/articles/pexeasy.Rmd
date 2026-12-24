@@ -99,8 +99,9 @@ the downloads.
 
 *Build a model step by step*, in the *Start from* card of *1. Start*, is
 for those new to these models. It asks for what a researcher knows, in the
-words of their sources, and builds a Markov model or a patient-level
-simulation from the answers in eight steps:
+words of their sources, and builds a Markov model, a partitioned survival
+model, a patient-level simulation or a decision tree from the answers in
+eight steps:
 
 1. The name of the model and the strategies to compare, the first being
    what is done today.
@@ -163,9 +164,10 @@ the yearly numbers back; a hazard ratio multiplies the rate of its move with
 cycle. Death from other
 causes comes first, so the deaths of step 4 are those of the disease; its
 risk doubles every 8 years of age, as in people ([Finch, Pike and Witten
-1990](https://doi.org/10.1126/science.2392680)). Every number is fixed:
-give the uncertainty of each one in *5. Parameters* before a probabilistic
-analysis.
+1990](https://doi.org/10.1126/science.2392680)). Step 7 gives every
+number a range for the sensitivity analyses, 20% either way by default, as
+a beta-PERT distribution with its mode at the value: ranges from studies
+can replace it in *5. Parameters*.
 
 A one-off cost counts once for each person: at the start for the people
 of its strategy, or whenever a person arrives in its state, in every
@@ -282,6 +284,21 @@ a stay in each state lasts on average, and *Run it in your browser*
 downloads the engine, once per visit, and runs it. A copy of the website
 without the engine gives, after *Create*, the files to run the simulation
 in R.
+
+A decision tree, chosen in step 2 for what happens once, such as the
+result of a test or an operation, takes its branches as lines, a line
+indented under another being a branch that follows it. A tree has no
+time, so step 3 asks nothing; step 4 asks, at each point of the tree, how
+many of 100 people who reach it take each branch with each strategy, the
+last branch taking the rest; step 5 asks nothing; step 6 asks what each
+strategy costs per person and what reaching each branch costs, and step 7
+the QALYs of a person at each end of the tree and the threshold. Everyone
+starts at *Start* with their strategy's cost; each chance is a parameter
+`p_<strategy>_<branch>`, the last branch of a point being the rest (`C`),
+and the costs and QALYs of the branches are parameters `c_<branch>` and
+`qaly_<branch>`, the same with every strategy. The review gives each
+strategy's cost and QALYs per person and the share of its people at each
+end.
 
 ## Two views: guided and expert
 

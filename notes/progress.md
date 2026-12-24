@@ -27514,6 +27514,18 @@ The plane labels each quadrant's share and the legend the share below the
 threshold; `summary()` of a PSA, its print and the report give the
 shares. One new test, run once (passed); one plane looked at.
 
+## 11.72 A decision tree built step by step (D202)
+
+The builder's step 2 now asks whether the decision changes what happens
+over time or once; a tree takes its branches as indented lines and steps
+4, 6 and 7 give its chances, costs and QALYs (`R/pex_app_wizard_tree_f.R`,
+hooks in `R/pex_app_wizard_f.R`). Also fixed: the review's closing note
+said every number was fixed even with step 7's ranges (11.70); the guide's
+builder section names the four model types and the ranges. One new test,
+run once (12 of 13 passed; the failing check was the test's own, which
+counted the QALY row of an end as a chance; corrected before any rerun).
+Untried: the dialog in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

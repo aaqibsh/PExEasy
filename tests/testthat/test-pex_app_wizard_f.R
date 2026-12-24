@@ -2639,3 +2639,40 @@ test_that("the builder makes a partitioned survival model from curves read at tw
   a$start <- "Progressed"
   expect_match(.pex_wizard_check(a, 3), "everyone starts in the first state")
 })
+
+test_that("the builder makes a decision tree from branches typed as lines", {
+  a <- list(
+    name = "Test", strategies = c("Usual care", "New test"), type = "decision_tree",
+    branches = "Recovers\nRelapses\nDoes not recover\n  Admitted\n  At home",
+    chances = data.frame(strategy = c("Usual care", "Usual care", "Usual care", "New test",
+                                      "New test"),
+                         node = c("Recovers", "Relapses", "Admitted", "Recovers", "Relapses"),
+                         number = c(50, 40, 30, 60, 20)),
+    start_costs = c(`New test` = 100), branch_costs = c(Relapses = 500, Admitted = 2000),
+    leaf_qalys = c(Recovers = 0.9, Relapses = 0.6, Admitted = 0.5, `At home` = 0.7),
+    currency = "GBP", wtp = 20000, ranges = 0.2)
+  m <- .pex_wizard_model(a)
+  expect_equal(m$type, "decision_tree")
+  nv <- m$node_values[m$node_values$value == "probability", ]
+  expect_true(all(nv$expression[nv$node %in% c("Does not recover", "At home")] == "C"))
+  r <- pex_run(m)$summary
+  expect_equal(r$cost, c(0.4 * 500 + 0.1 * 0.3 * 2000, 100 + 0.2 * 500))
+  expect_equal(r$qaly, c(0.45 + 0.24 + 0.03 * 0.5 + 0.07 * 0.7, 0.54 + 0.12 + 0.2 * 0.7))
+  p <- m$parameters
+  expect_equal(sum(p$max[p$name %in% c("p_usual_care_recovers", "p_usual_care_relapses")]), 1)
+  expect_equal(p$dist[p$name == "p_new_test_admitted"], "fixed")
+  expect_no_error(pex_run_psa(m, n_sim = 50, seed = 1))
+  expect_match(.pex_wizard_try(a)$facts[1L],
+               "ends: Recovers 50%, Relapses 40%, Admitted 3%, At home 7%", fixed = TRUE)
+  html <- as.character(.pex_wizard_moves_ui(.pex_wizard_tidy(a), \(x) NULL))
+  expect_match(html, .pex_wizard_id("wz_tp", "New test", "Admitted"), fixed = TRUE)
+  expect_no_match(html, .pex_wizard_id("wz_tp", "New test", "At home"), fixed = TRUE)
+  inputs <- list(wz_strategies = "Usual care\nNew test", wz_structure = "tree",
+                 wz_branches = a$branches)
+  inputs[[.pex_wizard_id("wz_tp", "New test", "Recovers")]] <- 60
+  got <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(got$type, "decision_tree")
+  expect_equal(got$chances, data.frame(strategy = "New test", node = "Recovers", number = 60))
+  a$branches <- "Recovers\nDoes not recover\n  Admitted"
+  expect_match(.pex_wizard_check(a, 2), "Does not recover has only one branch after it")
+})

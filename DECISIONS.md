@@ -8090,3 +8090,29 @@ later), **Open** (needs your input before going further).
   (3) the app's table of PSA results does not repeat them (the plane
   shows them).
 - **Test:** the summary's shares match a direct count of the samples.
+
+
+### D202. A decision tree built step by step — Adopted **[discuss]**
+
+- **What:** *Build a model step by step* builds a decision tree (B4, the
+  builder for other model types): step 2 chooses between what happens over
+  time (states) and what happens once (a tree) and takes the branches as
+  lines, indentation giving the branches that follow a branch; step 4 asks
+  each strategy's chances at each point (of 100 who reach it), step 6 each
+  strategy's cost and each branch's cost of reaching it, step 7 the QALYs of
+  the ends, the threshold and the ranges; steps 3 and 5 ask nothing.
+- **Why:** the builder made every type but trees, the simplest one.
+- **How:** `R/pex_app_wizard_tree_f.R`: one root, *Start*, shared by the
+  strategies, with each strategy's cost; each chance a parameter
+  `p_<strategy>_<branch>`, the last branch of each point `C`; branch costs
+  `c_<branch>` and QALYs `qaly_<branch>` for every strategy; ranges as D200,
+  the siblings' tops pulled linearly so that they add up to 1 at most. The
+  dialog's other panels hide for a tree (`wz_structure`).
+- **[discuss]:** (1) one tree for every strategy, with each strategy's own
+  chances, rather than a tree per strategy; (2) the last branch of each
+  point takes the rest, so it has no box; (3) QALYs only at the ends and
+  costs at any branch, the same with every strategy; (4) no life years;
+  (5) a branch's place given by its indentation, so names are unique.
+- **Test:** a two-level tree's costs and QALYs match the hand calculation,
+  its siblings' tops add up to 1, its PSA runs, and step 2 refuses a point
+  with one branch.
