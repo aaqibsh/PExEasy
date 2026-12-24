@@ -12,6 +12,7 @@ pex_settings(
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
   correction = c("trapezoid", "start", "end"),
+  transitions = c("probabilities", "rates"),
   wtp = 20000,
   currency = "GBP",
   comparator = NA,
@@ -49,6 +50,16 @@ undiscounted. Cycles of a year or longer are discounted as with
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}
 (cohort at the start of each cycle) or \code{"end"} (cohort at the end).}
+
+\item{transitions}{What the transition formulas of a Markov model give:
+\code{"probabilities"} (the default), the probabilities of moving in a cycle;
+or \code{"rates"}, the yearly rates of moving to each other state, from which
+each cycle's probabilities are the matrix exponential
+\eqn{\exp(Q h)} of the rates \eqn{Q} times the cycle length \eqn{h}
+(years): a person can then move more than once in a cycle, such as from
+healthy to sick to dead. With rates, the move from a state to itself is
+\code{C} or absent, and no formula can use the time in a state. Other model
+types ignore it.}
 
 \item{wtp}{Willingness-to-pay threshold per QALY, used for net monetary
 benefit and in the app.}

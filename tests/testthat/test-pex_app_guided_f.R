@@ -46,7 +46,7 @@ test_that("the expert-only elements are the listed options and hold their inputs
   marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
   options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
   expect_setequal(options, c("correlations", "value_of_information", "r_script",
-                             "accumulate"))
+                             "accumulate", "transitions"))
   expect_setequal(.pex_expert_options$option, options)
   ids <- function(option) unlist(marked[options == option])
   expect_true(all(c("grid_correlations", "mx_open") %in% ids("correlations")))
@@ -54,6 +54,7 @@ test_that("the expert-only elements are the listed options and hold their inputs
                     "grid_parameter_groups") %in% ids("value_of_information")))
   expect_true("dl_r" %in% ids("r_script"))
   expect_true("set_accumulate" %in% ids("accumulate"))
+  expect_true("set_transitions" %in% ids("transitions"))
   for (id in c("set_correction", "set_discount_timing", "grid_tables", "grid_states",
                "psa_ce", "psa_ceac", "psa_conv", "run_tw", "grid_budget")) {
     expect_false(id %in% unlist(marked), label = id)

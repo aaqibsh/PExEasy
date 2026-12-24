@@ -50,6 +50,7 @@
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
+  transitions = "Transitions given as",
   discount_costs = "Discount rate for costs",
   discount_effects = "Discount rate for QALYs and life years",
   discount_timing = "Discounting of each cycle",

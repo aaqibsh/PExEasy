@@ -216,7 +216,9 @@
     # A category's costs per year count for the length of each cycle (D178).
     cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
     r_e = s$discount_effects, disc_times = .pex_discount_times(s),
-    correction = s$correction, sandbox = .pex_sandbox()
+    correction = s$correction, sandbox = .pex_sandbox(),
+    # Transitions given as yearly rates (D186), only in a Markov model.
+    rates = model$type == "markov" && identical(s$transitions, "rates")
   )
 }
 
@@ -255,6 +257,8 @@
   what <- if (start) "shares" else "probabilities"
   body <- switch(
     kind,
+    rate = paste0("the yearly rate to ", .pex_q(ctx$states[j]), " is ",
+                  format(value, digits = 6), ", which is below 0"),
     prob = paste0(if (start) "the share starting in " else if (tree) "the probability of " else
                     "the probability to ",
                   .pex_q(ctx$states[j]), " is ", format(value, digits = 6),
@@ -302,6 +306,59 @@
   pmax(1 - total, 0)
 }
 
+# Checks one row of yearly rates (runs x states, D186): none below 0, beyond
+# the tolerance of the cells of probabilities, below which they are 0 (set in
+# place by the caller).
+.pex_row_rates <- function(Qi, ctx) {
+  if (min(Qi) < -.pex_tol_cell) {
+    pos <- which(Qi < -.pex_tol_cell, arr.ind = TRUE)
+    first <- which.min(pos[, 1L])
+    .pex_row_error("rate", ctx, pos[first, 1L], pos[first, 2L],
+                   Qi[pos[first, 1L], pos[first, 2L]])
+  }
+}
+
+# The probabilities of a cycle of `h` years from the rows `Q` of yearly rates
+# of moving between states (runs x states each, D186): the matrix exponential
+# exp(A) of A = Q h with each diagonal cell minus the sum of the others of its
+# row, which lets moves follow one another within the cycle. Scaling and
+# squaring with a Taylor polynomial of degree 14, vectorized over the runs:
+# the scaled matrix has a norm of at most 1/2, where the polynomial's error is
+# below 1e-16. A product skips the cells of A that are 0 in every run, such as
+# the rows of absorbing states. The rows of the result are those of the
+# probabilities (runs x states each).
+.pex_rates_expm <- function(Q, h) {
+  S <- length(Q)
+  A <- lapply(seq_len(S), function(i) {
+    a <- Q[[i]] * h
+    a[, i] <- 0
+    a[, i] <- -rowSums(a)
+    a
+  })
+  norm <- max(vapply(A, \(a) max(rowSums(abs(a))), numeric(1)))
+  squarings <- if (norm > 0.5) ceiling(log2(norm / 0.5)) else 0
+  if (squarings > 0) A <- lapply(A, \(a) a / 2^squarings)
+  used <- lapply(A, \(a) which(colSums(a != 0) > 0))
+  times <- function(X, Y, cols) {
+    lapply(seq_len(S), function(i) {
+      out <- 0 * Y[[1L]]
+      for (k in cols[[i]]) out <- out + X[[i]][, k] * Y[[k]]
+      out
+    })
+  }
+  R <- nrow(A[[1L]])
+  eye <- lapply(seq_len(S), function(i) {
+    e <- matrix(0, R, S)
+    e[, i] <- 1
+    e
+  })
+  P <- eye
+  for (k in 14:1) P <- Map(\(e, ap) e + ap / k, eye, times(A, P, used))
+  every <- rep(list(seq_len(S)), S)
+  for (q in seq_len(squarings)) P <- times(P, P, every)
+  lapply(P, \(p) pmin(pmax(p, 0), 1))
+}
+
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         keep_trace = FALSE, max_cells = .pex_max_cells,
                         budget_years = 0L) {
@@ -320,6 +377,11 @@
   n_cat <- length(prep$cats)
   cat_h <- prep$cat_h
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
+  # Rates cannot follow the time in a state (D186); the checks refuse it.
+  rates <- isTRUE(prep$rates)
+  if (rates && any(L > 1L)) {
+    stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+  }
   label <- .pex_label_fun(run_labels)
 
   res_mat <- function() matrix(0, R, K, dimnames = list(NULL, prep$strategies))
@@ -524,12 +586,23 @@
     # The rows that do not depend on the cycle; their complement columns hold
     # 0, as the complement is not evaluated.
     for (i in which(!st$row_td & !psm)) {
+      if (rates) {
+        .pex_row_rates(Prow[[i]], row_ctx(i, "(all cycles)"))
+        if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
+        next
+      }
       comp_j <- st$comp_col[i]
       comp <- .pex_row_complement(Prow[[i]], comp_j,
                                   row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
       if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
       if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
       if (L[i] > 1L) t_row[[i]] <- split_row(i)
+    }
+    # With rates (D186), Qrow keeps the rates, which the cycles that change
+    # them update, and Prow the probabilities, from all the rows at once.
+    if (rates) {
+      Qrow <- Prow
+      if (!any(st$row_td)) Prow <- .pex_rates_expm(Qrow, h)
     }
 
     # An environment for the runs at the cycles `cyc` and the years `time`
@@ -792,18 +865,29 @@
         t <- tb[ti]
         if (st$any_td) {
           rows_t <- (ti - 1L) * R + seq_len(R)
-          for (q in seq_along(td_cells)) {
-            cl <- td_cells[[q]]
-            Prow[[cl$i]][, cl$j] <- if (L[cl$i] > 1L) tr_blk[[q]][rows_t, ] else tr_blk[[q]][, ti]
-          }
-          for (i in which(st$row_td)) {
-            # The complement column holds the last cycle's complement.
-            comp_j <- st$comp_col[i]
-            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- 0
-            comp <- .pex_row_complement(Prow[[i]], comp_j, row_ctx(i, paste("at cycle", t)))
-            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
-            if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
-            if (L[i] > 1L) t_row[[i]] <- split_row(i)
+          if (rates) {
+            for (q in seq_along(td_cells)) {
+              Qrow[[td_cells[[q]]$i]][, td_cells[[q]]$j] <- tr_blk[[q]][, ti]
+            }
+            for (i in which(st$row_td)) {
+              .pex_row_rates(Qrow[[i]], row_ctx(i, paste("at cycle", t)))
+              if (min(Qrow[[i]]) < 0) Qrow[[i]][Qrow[[i]] < 0] <- 0
+            }
+            if (any(st$row_td)) Prow <- .pex_rates_expm(Qrow, h)
+          } else {
+            for (q in seq_along(td_cells)) {
+              cl <- td_cells[[q]]
+              Prow[[cl$i]][, cl$j] <- if (L[cl$i] > 1L) tr_blk[[q]][rows_t, ] else tr_blk[[q]][, ti]
+            }
+            for (i in which(st$row_td)) {
+              # The complement column holds the last cycle's complement.
+              comp_j <- st$comp_col[i]
+              if (!is.na(comp_j)) Prow[[i]][, comp_j] <- 0
+              comp <- .pex_row_complement(Prow[[i]], comp_j, row_ctx(i, paste("at cycle", t)))
+              if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
+              if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
+              if (L[i] > 1L) t_row[[i]] <- split_row(i)
+            }
           }
           for (v in seq_along(sv)) {
             for (q in seq_along(sv[[v]]$td)) {

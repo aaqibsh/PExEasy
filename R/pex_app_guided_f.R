@@ -232,13 +232,15 @@
 
 # The options hidden in the guided view, and why (D85).
 .pex_expert_options <- data.frame(
-  option = c("correlations", "value_of_information", "r_script", "accumulate"),
+  option = c("correlations", "value_of_information", "r_script", "accumulate", "transitions"),
   reason = c(paste("they come from the covariance matrix of a regression or the samples",
                    "of a Bayesian analysis"),
              paste("they inform decisions about further research, after the standard",
                    "results of the PSA"),
              "for R users",
-             "a convention; the default, forward from each event, is the usual one"))
+             "a convention; the default, forward from each event, is the usual one",
+             paste("transitions are usually probabilities per cycle; yearly rates suit models",
+                   "with short-lived states that people pass through within a cycle")))
 
 # An expert-only element: hidden in the guided view, never removed, so its
 # inputs keep their values and work as in the expert view.
@@ -261,6 +263,7 @@
     if (des && identical(model$settings$accumulate, "backward")) {
       "values that accrue over time counted backward (Build > 2. Settings)"
     },
+    if (.pex_rates_model(model)) "transitions given as yearly rates (Build > 2. Settings)",
     if (nrow(model$correlations) > 0L) {
       "correlations between parameters (Build > 5. Parameters)"
     },

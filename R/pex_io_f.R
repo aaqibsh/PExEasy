@@ -578,6 +578,7 @@ pex_to_r_script <- function(model, path = NULL) {
   s <- model$settings
   optional <- c("patients", "simulation_seed", "accumulate", "patient_rows",
                 "patient_weight", "constrained", "state_item", "discount_steps",
+                "transitions",
                 if (model$type == "decision_tree") {
                   c("cycle_length", "cycle_unit", "n_cycles", "discount_timing", "correction")
                 })

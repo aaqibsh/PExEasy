@@ -226,6 +226,55 @@ test_that("three-state model matches a manual matrix calculation", {
   expect_true(res$summary$qaly[2] > res$summary$qaly[1])
 })
 
+pex_test_rates <- function(r_hd = "b") {
+  pex_model(
+    name = "Rates",
+    settings = pex_settings(n_cycles = 6, cycle_length = 0.5, transitions = "rates",
+                            correction = "start", discount_costs = 0, discount_effects = 0),
+    states = data.frame(name = c("Healthy", "Sick", "Dead"), initial = c(1, 0, 0),
+                        dead = c(FALSE, FALSE, TRUE)),
+    strategies = "Base",
+    parameters = data.frame(name = c("a", "b", "c"), value = c(0.3, 0.1, 0.5)),
+    transitions = data.frame(strategy = NA,
+                             from = c("Healthy", "Healthy", "Healthy", "Sick", "Sick", "Dead"),
+                             to = c("Healthy", "Sick", "Dead", "Sick", "Dead", "Dead"),
+                             expression = c("C", "a", r_hd, "C", "c", "C")),
+    state_values = data.frame(strategy = NA, state = c("Healthy", "Sick"),
+                              value = "utility", expression = c("1", "0.5"))
+  )
+}
+
+# Illness-death probabilities over h years from yearly rates a, b, c.
+pex_illness_death <- function(a, b, c, h) {
+  hs <- a / (a + b - c) * (exp(-c * h) - exp(-(a + b) * h))
+  matrix(c(exp(-(a + b) * h), hs, 1 - exp(-(a + b) * h) - hs,
+           0, exp(-c * h), 1 - exp(-c * h),
+           0, 0, 1), 3, byrow = TRUE)
+}
+
+test_that("yearly rates give each cycle's probabilities by the matrix exponential", {
+  rates <- rbind(c(0.3, 0.1, 0.5), c(3, 1, 0.2))
+  for (h in c(0.5, 5)) {
+    Q <- list(cbind(0, rates[, 1], rates[, 2]), cbind(0, 0, rates[, 3]), matrix(0, 2, 3))
+    P <- .pex_rates_expm(Q, h)
+    for (r in 1:2) {
+      expect_equal(t(vapply(P, \(p) p[r, ], numeric(3))),
+                   pex_illness_death(rates[r, 1], rates[r, 2], rates[r, 3], h),
+                   tolerance = 1e-12)
+    }
+  }
+  res <- pex_run(pex_test_rates())
+  P <- pex_illness_death(0.3, 0.1, 0.5, 0.5)
+  expect_equal(unname(res$trace$Base), pex_manual_trace(c(1, 0, 0), rep(list(P), 6)),
+               tolerance = 1e-12)
+  res_t <- pex_run(pex_test_rates("b * (1 + cycle / 10)"))
+  P_t <- lapply(1:6, \(t) pex_illness_death(0.3, 0.1 * (1 + t / 10), 0.5, 0.5))
+  expect_equal(unname(res_t$trace$Base), pex_manual_trace(c(1, 0, 0), P_t),
+               tolerance = 1e-12)
+  expect_error(pex_run(pex_test_rates("-b")),
+               "transitions from 'Healthy' \\(all cycles\\): the yearly rate to 'Dead' is -0.1")
+})
+
 test_that("a strategy with starting shares of its own starts with them", {
   m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
     strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))

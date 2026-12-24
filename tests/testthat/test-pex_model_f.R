@@ -736,6 +736,27 @@ test_that("pex_validate flags transition structure errors", {
   expect_true(has_check(m, "duplicate"))
 })
 
+test_that("pex_validate checks transitions given as yearly rates", {
+  expect_error(pex_settings(transitions = "odds"), "transitions")
+  m <- pex_test_three_state()
+  m$settings$transitions <- "rates"
+  expect_true(has_check(m, "itself must be C"))
+  m$transitions$expression[m$transitions$from == "Dead"] <- "C"
+  expect_false(has_check(m, "rates"))
+  expect_true(any(grepl('transitions = "rates"', .pex_model_script(m), fixed = TRUE)))
+  bad <- m
+  bad$transitions$expression[bad$transitions$from == "Sick" &
+                               bad$transitions$to == "Dead"] <- "C"
+  expect_true(has_check(bad, "C stands only for staying"))
+  bad <- m
+  bad$transitions$expression[bad$transitions$from == "Sick" &
+                               bad$transitions$to == "Dead"] <- "p_SD * cycle_in_state"
+  expect_true(has_check(bad, "'Sick': formulas use the time in the state"))
+  bad <- m
+  bad$transitions <- bad$transitions[bad$transitions$from != "Dead", ]
+  expect_true(has_check(bad, "to itself to C"))
+})
+
 test_that("pex_model keeps starting shares by strategy, filling strategies without their own", {
   m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
     strategy = c(NA, "New", "New", NA, "Old"),

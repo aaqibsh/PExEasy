@@ -578,6 +578,7 @@ img, svg { max-width: 100%; height: auto; }
   psm <- model$type == "psm"
   settings <- data.frame(
     Setting = c("Model type", "Cycle length", "Time horizon", "Within-cycle correction",
+                if (.pex_rates_model(model)) "Transitions",
                 "Discount rate for costs", "Discount rate for QALYs and life years",
                 "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
     Value = c(if (psm) "Partitioned survival" else "Markov",
@@ -587,6 +588,9 @@ img, svg { max-width: 100%; height: auto; }
               c(trapezoid = "Trapezoidal (half-cycle)",
                 start = "None: people are counted at the start of each cycle",
                 end = "None: people are counted at the end of each cycle")[[s$correction]],
+              if (.pex_rates_model(model)) {
+                "Yearly rates, made each cycle's probabilities by the matrix exponential"
+              },
               pct(s$discount_costs), pct(s$discount_effects),
               .pex_discount_text(s),
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))

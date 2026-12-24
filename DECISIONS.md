@@ -7719,3 +7719,33 @@ later), **Open** (needs your input before going further).
 - **Test:** the PSA of every scenario equals each scenario's PSA with the
   same seed, its curves and summary; refusals; one panel per scenario.
 
+### D186. Markov transitions given as yearly rates — Adopted **[discuss]**
+
+- **What:** `pex_settings(transitions = "rates")`: a Markov model's
+  transition formulas give yearly rates of moving to each other state;
+  each cycle's probabilities are exp(Q h), the matrix exponential of the
+  rates (diagonal: minus the row's sum) times the cycle length, by
+  scaling and squaring with a Taylor polynomial of degree 14, vectorized
+  over the PSA's runs (`.pex_rates_expm()`). The move to itself is `C`
+  (or absent), no other is; rates below 0 are refused as probabilities
+  outside 0 to 1 are; formulas cannot use the time in a state (refused by
+  `pex_validate()`). Rates that change with the cycle make the exponential
+  again in each cycle. An expert-only select on the Settings page; files,
+  R scripts, changes, report and methods include it (D141's
+  *[discuss]* point 1).
+- **Why:** with probabilities per cycle a person makes at most one move a
+  cycle, so successive moves (healthy, sick, dead) wait a cycle each, an
+  error of first order in the cycle length; the exponential is exact for
+  constant rates and second order otherwise, and is what multi-state
+  analyses report (rates, hazards).
+- **[discuss]:** (1) the cost: the exponential is S^3 work per run and
+  cycle when rates change over time, fine for tens of states, slower for
+  large models with big PSAs; (2) time in a state is refused rather than
+  approximated (tunnels cannot follow a person who moves twice in a
+  cycle); (3) the setting is not a scenario setting (a scenario changes
+  formulas, which would mean other things); (4) the guided view hides the
+  select and has no note on it.
+- **Test:** closed forms of illness-death probabilities (two runs, short
+  and long cycles), model traces with constant and changing rates, the
+  refusal of a negative rate; `pex_validate()`'s checks.
+

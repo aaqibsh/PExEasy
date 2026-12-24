@@ -1482,7 +1482,14 @@ pexeasy_app <- function(model = NULL) {
             shiny::selectInput("set_correction", "Within-cycle correction",
                                c("Trapezoidal (half-cycle)" = "trapezoid",
                                  "None: count people at the start of each cycle" = "start",
-                                 "None: count people at the end of each cycle" = "end")))),
+                                 "None: count people at the end of each cycle" = "end")),
+            shiny::conditionalPanel(
+              "input.set_type == 'markov'",
+              .pex_expert(shiny::selectInput(
+                "set_transitions", "The transition formulas give",
+                c("Probabilities of moving in a cycle" = "probabilities",
+                  "Yearly rates: people can move more than once in a cycle" = "rates"),
+                width = "100%"), "transitions")))),
           des_only(bslib::card(
             bslib::card_header("Simulation"),
             shiny::numericInput("set_patients", "Patients (each goes through every strategy)",
@@ -3001,6 +3008,7 @@ pexeasy_app <- function(model = NULL) {
         set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
         set_patients = s$patients, set_simulation_seed = s$simulation_seed)
       selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
+                      set_transitions = s$transitions,
                       set_discount_timing = s$discount_timing,
                       set_discount_steps = s$discount_steps, set_accumulate = s$accumulate,
                       set_patient_rows = s$patient_rows)
@@ -3335,6 +3343,10 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_correction, {
       if (is_echo("set_correction")) return()
       change_settings(correction = input$set_correction)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_transitions, {
+      if (is_echo("set_transitions")) return()
+      change_settings(transitions = input$set_transitions)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_wtp, {
       if (is_echo("set_wtp")) return()

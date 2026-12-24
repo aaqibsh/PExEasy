@@ -5,6 +5,7 @@
 .pex_choices <- list(
   type = c("markov", "psm", "des", "decision_tree"),
   correction = c("trapezoid", "start", "end"),
+  transitions = c("probabilities", "rates"),
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
@@ -111,6 +112,15 @@
 #' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
 #'   the average of the cohort at the start and end of each cycle), `"start"`
 #'   (cohort at the start of each cycle) or `"end"` (cohort at the end).
+#' @param transitions What the transition formulas of a Markov model give:
+#'   `"probabilities"` (the default), the probabilities of moving in a cycle;
+#'   or `"rates"`, the yearly rates of moving to each other state, from which
+#'   each cycle's probabilities are the matrix exponential
+#'   \eqn{\exp(Q h)} of the rates \eqn{Q} times the cycle length \eqn{h}
+#'   (years): a person can then move more than once in a cycle, such as from
+#'   healthy to sick to dead. With rates, the move from a state to itself is
+#'   `C` or absent, and no formula can use the time in a state. Other model
+#'   types ignore it.
 #' @param wtp Willingness-to-pay threshold per QALY, used for net monetary
 #'   benefit and in the app.
 #' @param currency Currency label used when displaying results.
@@ -168,6 +178,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_timing = c("start", "end", "middle"),
                          discount_steps = c("cycle", "year"),
                          correction = c("trapezoid", "start", "end"),
+                         transitions = c("probabilities", "rates"),
                          wtp = 20000, currency = "GBP", comparator = NA,
                          cycle_unit = c("years", "months", "weeks", "days"),
                          patients = 1000L, simulation_seed = 1L,
@@ -178,6 +189,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
+  transitions <- .pex_match_arg(transitions, "transitions")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
   accumulate <- .pex_match_arg(accumulate, "accumulate")
   patient_rows <- .pex_match_arg(patient_rows, "patient_rows")
@@ -222,6 +234,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     discount_timing = discount_timing,
     discount_steps = discount_steps,
     correction = correction,
+    transitions = transitions,
     wtp = as.numeric(wtp),
     currency = .pex_utf8(currency),
     comparator = if (is.na(comparator)) NA_character_ else .pex_utf8(as.character(comparator)),
@@ -2619,6 +2632,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
             "time_in_state, because it is counted on arrival.")
   }
   st <- model$states
+  # A person who may move more than once in a cycle has no time in a state.
+  for (s in if (.pex_rates_model(model)) st$name[use$states]) {
+    log$add("error", "States", s, "State ", .pex_q(s), ": formulas use the time in the ",
+            "state, which transitions given as yearly rates cannot follow, as a person may ",
+            "move more than once in a cycle. Give the transitions as probabilities per cycle.")
+  }
   for (k in which(!is.na(st$max_cycle_in_state) & !use$states)) {
     log$add("warning", "States", st$name[k], "State ", .pex_q(st$name[k]), ": the ",
             "limit on the time in the state has no effect, because no transition ",
@@ -2721,18 +2740,42 @@ pex_set_samples <- function(model, samples, set = "Samples",
             " has more than one complement ('C') in strategy ",
             .pex_q(parts[1L]), "; use it once per row.")
   }
+  rates <- .pex_rates_model(model)
   if (!bad_tr) {
     for (s in strategies) {
       for (st in states) {
         if (!any(tr$strategy == s & tr$from == st)) {
           log$add("error", "Transitions", st, "State ", .pex_q(st), " has no ",
                   "outgoing transitions in strategy ", .pex_q(s), ". If it is ",
-                  "absorbing, set its transition to itself to 1.")
+                  "absorbing, set its transition to itself to ", if (rates) "C." else "1.")
         }
       }
     }
   }
+  if (rates) .pex_check_rates(log, tr, comp)
   .pex_check_competing_ways(log, tr)
+}
+
+# A Markov model whose transitions are yearly rates (D186).
+.pex_rates_model <- function(model) {
+  model$type == "markov" && identical(model$settings$transitions, "rates")
+}
+
+# Transitions given as yearly rates (D186): the move from a state to itself
+# is the complement (`comp`, what the rates of the moves out leave), and no
+# other move is. .pex_check_state_time() refuses the time in a state.
+.pex_check_rates <- function(log, tr, comp) {
+  for (k in which(tr$from == tr$to & !comp)) {
+    log$add("error", "Transitions", tr$from[k], "Strategy ", .pex_q(tr$strategy[k]), ", ",
+            .pex_q(tr$from[k]), " -> ", .pex_q(tr$to[k]), ": with transitions given as ",
+            "yearly rates, the move from a state to itself must be C (what the rates of ",
+            "the moves out leave), or absent.")
+  }
+  for (k in which(tr$from != tr$to & comp)) {
+    log$add("error", "Transitions", tr$from[k], "Strategy ", .pex_q(tr$strategy[k]), ", ",
+            .pex_q(tr$from[k]), " -> ", .pex_q(tr$to[k]), ": with transitions given as ",
+            "yearly rates, C stands only for staying in a state; give the rate of this move.")
+  }
 }
 
 # The ways out that each competing_prob() call of a formula names: for each

@@ -27393,6 +27393,15 @@ and `print()`, `pex_ceac()` by scenario, `pex_plot_ceac()` in panels;
 (the PSA's settings now read by `psa_settings()`). Two new tests ran once
 (passed). Next: plan item 20 continues.
 
+## 11.56 Markov transitions as yearly rates (D186)
+
+Plan item 20 (D141's point 1). `pex_settings(transitions = "rates")`; the
+engine keeps the rates (`Qrow`) apart and makes each cycle's probabilities
+by `.pex_rates_expm()`; checks in `.pex_check_rates()` and
+`.pex_check_state_time()`; app select (expert view), files, R script,
+changes, report, methods. Two new tests ran once (passed). Next: plan item
+20 continues.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27433,3 +27442,6 @@ and `wizard_competing()` at the top of the file):
 12. (11.53, D183) "pex_validate checks the sets of samples and the parameters
    drawn from them" (test-pex_model_f.R): the expected list of distributions
    gains `dirichlet`.
+13. (11.56, D186) "the expert-only elements are the listed options and hold
+   their inputs" (test-pex_app_guided_f.R): the expected options gain
+   `transitions`, whose element holds `set_transitions`.
