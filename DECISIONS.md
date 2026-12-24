@@ -6349,6 +6349,13 @@ later), **Open** (needs your input before going further).
   chosen: B, a folder of the main site; C, a private repository. The
   name `pexeasy` was the one proposed; another is a change of the same
   lines.
+- **Update (24 December 2026, the developer):** the card on ipen.page
+  reads "Open PExEasy" and opens the home page, not the app, through
+  www.IPEN.Page/PExEasy (a temporary redirect, 302, to
+  https://pexeasy.ipen.page/), so that first visits see what the tool is
+  before the 65 MB app loads. That address goes on posters, papers and
+  emails; the package and the site keep https://pexeasy.ipen.page/,
+  the address of the pages themselves.
 
 ### D156. The website served by Cloudflare Pages — Adopted
 - **What:** Cloudflare Pages serves the website and the app at
@@ -6429,6 +6436,11 @@ later), **Open** (needs your input before going further).
   screenshots go with it only when they help.
 - **Decided:** the user's "3A (screenshots not always universally)",
   23 December 2026 (progress.md 11.19).
+- **Done (24 December 2026, the developer):** Cloudflare builds previews
+  for the branch `preview` alone, from its next push; Browser Cache TTL
+  is "Respect Existing Headers" for all of ipen.page, so scripts and
+  styles revalidate at each visit (`max-age=0, must-revalidate`; an
+  unchanged file answers 304) and an update shows at once.
 
 ### D159. Authors and credits — Adopted
 - **What:** DESCRIPTION's authors are the maintainer ("PExEasy
