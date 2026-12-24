@@ -16,7 +16,8 @@ rbeta_mse(n = 1, mean_v, se, seed = NULL)
 \item{seed}{An integer which will be used to set the seed for this draw.}
 }
 \value{
-A single estimate from the beta distribution based on given parameters
+A single estimate from the beta distribution based on given parameters.
+A standard error of 0 gives the mean (changed for PExEasy: WARDEN gives 0.5).
 }
 \description{
 Draw from a beta distribution based on mean and se

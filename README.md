@@ -143,8 +143,10 @@ PExEasy builds on the work of others:
   Lemyre and Valerie Aponte Ribero, and adapts it: each simulated
   patient draws random numbers from a stream of its own, so simulations
   give other numbers than WARDEN's; a simulation stops with an error
-  when a patient has more than 100,000 events in a strategy; and
-  WARDEN's article on a Markov model counts each cycle once. PExEasy's
+  when a patient has more than 100,000 events in a strategy; some of
+  WARDEN's distribution helpers are corrected where they gave NaN,
+  ignored a standard error of 0 or a seed; and WARDEN's article on a
+  Markov model counts each cycle once. PExEasy's
   simulation models also check their values before they reach WARDEN's
   compiled code. WARDEN's functions (`run_sim()` and the others) and
   articles otherwise work as in WARDEN. WARDEN's authors have not made

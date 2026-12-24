@@ -1,3 +1,7 @@
+// Changed for PExEasy (December 2026, see inst/COPYRIGHTS): the seed is set
+// before the rates of theta are drawn, so that a seed gives the same draws,
+// ind_rate without theta is the rate given, not NA, and the data.frame with
+// ind_rate stays a data.frame (D114).
 #include <Rcpp.h>
 using namespace Rcpp;
 
@@ -8,8 +12,12 @@ using namespace Rcpp;
 //' @param obs_time period over which events are observable
 //' @param theta Optional. If provided, Poisson-Gamma (NB). Represents gamma shape.
 //' @param t_reps Optional. Number of TBEs to be generated to capture events within the observation window.
-//' @param seed Optional integer seed for reproducibility.
-//' @param return_ind_rate Logical: include individual rate vector in output when theta provided.
+//' @param seed Optional integer seed for reproducibility, set before the rates
+//'   are drawn (changed for PExEasy: WARDEN sets it after drawing the rates of
+//'   theta, so the same seed gives other draws).
+//' @param return_ind_rate Logical: include individual rate vector in output.
+//'   Without theta, each one's rate is the rate given (changed for PExEasy:
+//'   WARDEN gives NA, or no column in the data.frame).
 //' @param return_df Logical: return a data.frame with event-level rows (if TRUE).
 //' 
 //' @return If return_df=TRUE: a data.frame (or NULL if no events). Else: list with tte and optionally ind_rate.
@@ -31,7 +39,7 @@ List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta = R_NilValue,
    RNGScope rng;  // attach to R's RNG (does NOT set seed)
    
    int trep = 0;
-   NumericVector rate_par;          // only used when theta is provided
+   NumericVector rate_par(n, rate);  // each one's rate; drawn when theta is provided
    const bool has_theta = !theta.isNull();
    
    // Decide t_reps (deterministic, no RNG)
@@ -49,17 +57,8 @@ List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta = R_NilValue,
    }
    if (trep < 0) stop("t_reps must be non-negative");
    
-   // NB/PG: draw individual rates *before* any seeding (this matches your R code)
-   if (has_theta) {
-     const double theta_val = as<double>(theta);
-     const double scale = rate / theta_val;  // Gamma scale
-     rate_par = NumericVector(n);
-     for (int i = 0; i < n; ++i) {
-       rate_par[i] = R::rgamma(theta_val, scale);
-     }
-   }
-   
-   // Seed ONCE immediately before drawing exponentials (matches your R code)
+   // Seed ONCE, before any draw (PExEasy, D114: WARDEN drew the rates of theta
+   // first, so a seed did not give the same draws)
    if (!seed.isNull()) {
      int sd = as<int>(seed);
      Environment base_env("package:base");
@@ -67,10 +66,19 @@ List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta = R_NilValue,
      set_seed(sd);
    }
    
+   // NB/PG: draw individual rates, after the seed (as rpoisgamma() does)
+   if (has_theta) {
+     const double theta_val = as<double>(theta);
+     const double scale = rate / theta_val;  // Gamma scale
+     for (int i = 0; i < n; ++i) {
+       rate_par[i] = R::rgamma(theta_val, scale);
+     }
+   }
+   
    // Generate event times
    std::vector<std::vector<double>> ds(n);
    for (int i = 0; i < n; ++i) {
-     const double individual_rate = has_theta ? rate_par[i] : rate;
+     const double individual_rate = rate_par[i];
      if (trep == 0) {
        ds[i] = std::vector<double>();
        continue;
@@ -107,7 +115,7 @@ List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta = R_NilValue,
          t_btw_evt.push_back(v[j] - prev);
          evt_num.push_back(j + 1);
          evt_count.push_back(m);
-         if (has_theta && return_ind_rate) {
+         if (return_ind_rate) {
            ind_rate_col.push_back(rate_par[i]);
          }
        }
@@ -118,28 +126,27 @@ List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta = R_NilValue,
        return List::create(Named("df") = R_NilValue);
      }
      
-     DataFrame df = DataFrame::create(
+     List cols = List::create(
        Named(".id")       = wrap(ids),
        Named("tte")       = wrap(ttes),
        Named("t_btw_evt") = wrap(t_btw_evt),
        Named("evt_num")   = wrap(evt_num),
        Named("evt_count") = wrap(evt_count)
      );
-     if (has_theta && return_ind_rate) {
-       df["ind_rate"] = wrap(ind_rate_col);
+     // PExEasy (D114): the rates join the columns before the data.frame is
+     // made, as a column added to a DataFrame left a plain list
+     if (return_ind_rate) {
+       cols.push_back(wrap(ind_rate_col), "ind_rate");
      }
-     return List::create(Named("df") = df);
+     return List::create(Named("df") = DataFrame(cols));
    }
    
    // list output (tte per id)
    List tte_list(n);
    for (int i = 0; i < n; ++i) tte_list[i] = wrap(ds[i]);
    
-   if (return_ind_rate && has_theta) {
+   if (return_ind_rate) {
      return List::create(Named("tte") = tte_list, Named("ind_rate") = rate_par);
-   } else if (return_ind_rate && !has_theta) {
-     // keep interface identical: return NA vector for ind_rate
-     return List::create(Named("tte") = tte_list, Named("ind_rate") = NumericVector(n, NA_REAL));
    } else {
      return List::create(Named("tte") = tte_list);
    }

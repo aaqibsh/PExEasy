@@ -26,9 +26,13 @@ rpoisgamma_rcpp(
 
 \item{t_reps}{Optional. Number of TBEs to be generated to capture events within the observation window.}
 
-\item{seed}{Optional integer seed for reproducibility.}
+\item{seed}{Optional integer seed for reproducibility, set before the rates
+are drawn (changed for PExEasy: WARDEN sets it after drawing the rates of
+theta, so the same seed gives other draws).}
 
-\item{return_ind_rate}{Logical: include individual rate vector in output when theta provided.}
+\item{return_ind_rate}{Logical: include individual rate vector in output.
+Without theta, each one's rate is the rate given (changed for PExEasy:
+WARDEN gives NA, or no column in the data.frame).}
 
 \item{return_df}{Logical: return a data.frame with event-level rows (if TRUE).}
 }

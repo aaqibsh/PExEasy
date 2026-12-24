@@ -49,10 +49,11 @@
 # The same for the functions that only simulation formulas have: the means
 # and locations of the normal, lognormal and logistic distributions, a
 # Gompertz shape and the generalized gamma's mu and Q (flexsurv's), and
-# mvrnorm()'s mu. WARDEN's conditional Gompertz helpers are left out: for a
-# shape of 0 or below they give NaN, or draw only among the patients who
-# have the event (D114). draw_tte()'s depend on its distribution, as do
-# qtimecov()'s (.pex_qtimecov_pars).
+# mvrnorm()'s mu. The conditional Gompertz helpers are left out, so that
+# pex_validate() still warns where their shape can be below 0, although
+# PExEasy's copies take such shapes since D114 (D170 [discuss]).
+# draw_tte()'s depend on its distribution, as do qtimecov()'s
+# (.pex_qtimecov_pars).
 .pex_des_signed_args <- list(
   qnorm = "mean", rnorm = "mean", qcond_norm = "mean", qlogis = "location",
   rlogis = "location", plnorm = "meanlog", qlnorm = "meanlog", rlnorm = "meanlog",

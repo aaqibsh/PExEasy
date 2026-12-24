@@ -1,3 +1,8 @@
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): the conditional
+# Gompertz helpers take a shape of 0 or below, a standard error of 0 gives the
+# mean in rbeta_mse(), qbeta_mse() and qgamma_mse(), rpoisgamma() sets its seed
+# before drawing the rates, and some help pages are corrected (D114).
+
 #The functions here are not worth to convert to C++ based on internal experiments
 #except for rpoisgamma, which was converted as rpoisgamma_rcpp, but given its complexity,
 #the R version is left as well (but it's 5-6x slower)
@@ -24,7 +29,15 @@ if(getRversion() >= "2.15.1") {
 #' @param coef1 First coefficient of the distribution, defined as in the coef() output on a flexsurvreg object (rate in "rpoisgamma")
 #' @param coef2 Second coefficient of the distribution, defined as in the coef() output on a flexsurvreg object (theta in "rpoisgamma")
 #' @param coef3 Third coefficient of the distribution, defined as in the coef() output on a flexsurvreg object (not used in "rpoisgamma")
-#' @param beta_tx Parameter in natural scale applied in addition to the scale/rate coefficient -e.g., a HR if used in an exponential- (not used in "rpoisgamma" nor "beta")
+#' @param beta_tx Parameter in natural scale applied in addition to the
+#'   scale/rate coefficient -e.g., a HR if used in an exponential- (not used in
+#'   "rpoisgamma" nor "beta"). What it does depends on the distribution
+#'   (PExEasy's note): it multiplies the hazard (a hazard ratio) with "exp",
+#'   "weibullPH" and "gompertz"; it divides the times with "lnorm" and
+#'   "gamma" (and "exp"); it multiplies the times with "weibull", "llogis" and
+#'   "gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean,
+#'   so that its default of 1 gives draws 1 lower than coef1 (give
+#'   beta_tx = 0 for draws around coef1).
 #' @param seed An integer which will be used to set the seed for this draw.
 #' @param ... Additional arguments to be used by the specific distribution (e.g., return_ind_rate if dist = "poisgamma")
 #'
@@ -134,16 +147,25 @@ rdirichlet <- function(n=1,alpha,seed=NULL) {
 #'
 #' @return A transition matrix. If n>1, it will return a list of matrices.
 #'
+#' @details Each cell is drawn from a gamma distribution with the mean and
+#'   standard error given (as by [rgamma_mse()]), and each row is then divided
+#'   by its sum. The standard errors are those of the gamma draws, before the
+#'   division: the probabilities drawn do not have the standard errors given,
+#'   and have the means given only approximately. A Dirichlet distribution has
+#'   one parameter for each cell, so it cannot match both a mean and a
+#'   standard error for every cell. (PExEasy's note; its examples give
+#'   matrices whose rows sum to 1.)
+#'
 #' @importFrom stats rgamma
 #'
 #' @export
 #'
 #' @examples
-#' rdirichlet_prob(n=1,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3),
-#' se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3))
+#' rdirichlet_prob(n=1,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3,byrow=TRUE),
+#' se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3,byrow=TRUE))
 #' 
-#' rdirichlet_prob(n=2,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3),
-#' se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3))
+#' rdirichlet_prob(n=2,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3,byrow=TRUE),
+#' se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3,byrow=TRUE))
 
 rdirichlet_prob <- function(n=1,alpha,se,seed=NULL) {
   out <- NULL
@@ -185,7 +207,8 @@ rdirichlet_prob <- function(n=1,alpha,se,seed=NULL) {
 #' @param se A vector of the standard errors of the means
 #' @param seed An integer which will be used to set the seed for this draw.
 #'
-#' @return A single estimate from the beta distribution based on given parameters
+#' @return A single estimate from the beta distribution based on given parameters.
+#'   A standard error of 0 gives the mean (changed for PExEasy: WARDEN gives 0.5).
 #'
 #' @importFrom stats rbeta
 #'
@@ -202,7 +225,16 @@ rbeta_mse <- function(n=1,mean_v,se,seed=NULL) {
 
     alpha <- ((1 - mean_v) / (se^2) - (1 / mean_v)) * mean_v ^ 2
     beta <- alpha * ((1 / mean_v) - 1)
+    # PExEasy (D114): a standard error of 0 gives the mean, not 0.5. Its
+    # shapes are Inf, for which rbeta() uses no random numbers, so the
+    # others' draws do not move, and gives no warning (a mean of 0 or 1 gave
+    # NaN shapes).
+    zero <- which(rep_len(se == 0, length(alpha)))
+    alpha[zero] <- Inf
+    beta[zero] <- Inf
     out <- rbeta(length(mean_v)*n,alpha,beta)
+    fixed <- which(rep_len(se == 0, length(out)))
+    out[fixed] <- rep_len(mean_v, length(out))[fixed]
 
   return(out)
 }
@@ -214,7 +246,8 @@ rbeta_mse <- function(n=1,mean_v,se,seed=NULL) {
 #' @param mean_v A vector of the mean values
 #' @param se A vector of the standard errors of the means
 #'
-#' @return A single estimate from the beta distribution based on given parameters
+#' @return A single estimate from the beta distribution based on given parameters.
+#'   A standard error of 0 gives the mean (changed for PExEasy: WARDEN gives 0.5).
 #'
 #' @importFrom stats qbeta
 #'
@@ -226,7 +259,14 @@ rbeta_mse <- function(n=1,mean_v,se,seed=NULL) {
 qbeta_mse <- function(q,mean_v,se) {
   alpha <- ((1 - mean_v) / (se^2) - (1 / mean_v)) * mean_v ^ 2
   beta <- alpha * ((1 / mean_v) - 1)
+  # PExEasy (D114): a standard error of 0 gives the mean, not 0.5. Its
+  # shapes are Inf, as in rbeta_mse().
+  zero <- which(rep_len(se == 0, length(alpha)))
+  alpha[zero] <- Inf
+  beta[zero] <- Inf
   out <- qbeta(q,alpha,beta)
+  fixed <- which(rep_len(se == 0, length(out)))
+  out[fixed] <- rep_len(mean_v, length(out))[fixed]
   
   return(out)
 }
@@ -289,9 +329,13 @@ qgamma_mse <- function(q=1, mean_v, se, seed=NULL) {
   len <- length(mean_v)
   scale <- se^2 / mean_v
   shape <- mean_v / scale
-  out <- stats::qgamma(q, shape, scale = scale)
   det <- (se == 0 | mean_v == 0)
   det[is.na(det)] <- FALSE
+  # PExEasy (D114): the values that are the mean alone go to qgamma() with a
+  # shape and scale it takes, as theirs make it warn "NaNs produced".
+  shape[det] <- 1
+  scale[det] <- 1
+  out <- stats::qgamma(q, shape, scale = scale)
   out[det] <- mean_v[det]
   out
 }
@@ -305,7 +349,10 @@ qgamma_mse <- function(q=1, mean_v, se, seed=NULL) {
 #' @param upper_bound The upper bound of the conditional distribution
 #' @param seed An integer which will be used to set the seed for this draw.
 #'
-#' @return Estimate(s) from the Conditional Gompertz distribution based on given parameters
+#' @return Estimate(s) from the Conditional Gompertz distribution based on given parameters.
+#'   Without an upper bound, a shape below 0 gives Inf to the share that never
+#'   has the event (changed for PExEasy: WARDEN draws only among those who
+#'   have it).
 #'
 #' @importFrom stats runif
 #'
@@ -321,6 +368,10 @@ rcond_gompertz_lu <- function(n, shape, rate , lower_bound = 0, upper_bound = In
   }
 
   surv_prob <- flexsurv::pgompertz(c(lower_bound, upper_bound),shape, rate)
+  # PExEasy (D114): without an upper bound, the draws go up to 1, where
+  # qgompertz() gives Inf to the share that never has the event (a shape below
+  # 0); pgompertz(Inf) is 1 for other shapes.
+  if (isTRUE(upper_bound == Inf)) surv_prob[2] <- 1
   uniform_random_numbers <- stats::runif(n, surv_prob[1], surv_prob[2])
   flexsurv::qgompertz(uniform_random_numbers, shape, rate ) - lower_bound
 }
@@ -333,7 +384,10 @@ rcond_gompertz_lu <- function(n, shape, rate , lower_bound = 0, upper_bound = In
 #' @param lower_bound The lower bound of the conditional distribution
 #' @param seed An integer which will be used to set the seed for this draw.
 #'
-#' @return Estimate(s) from the conditional Gompertz distribution based on given parameters
+#' @return Estimate(s) from the conditional Gompertz distribution based on given parameters.
+#'   A shape below 0 gives Inf to the share that never has the event, and a
+#'   shape of 0 is the exponential distribution (changed for PExEasy: WARDEN
+#'   gives NaN).
 #'
 #' @importFrom stats runif
 #'
@@ -346,21 +400,30 @@ rcond_gompertz <- function(n=1,shape,rate,lower_bound=0,seed=NULL){
   if(!is.null(seed)){
     set.seed(seed)
   }
-  out <- (1/shape)*log(1- ((shape/rate)*log(runif(n))/exp(shape*lower_bound)))
+  u <- runif(n)
+  # PExEasy (D114): with a shape below 0, the log of 0 gives Inf to those who
+  # never have the event, in place of the log of a negative number (NaN); a
+  # shape of 0 is the exponential distribution.
+  out <- (1/shape)*log(pmax(1- ((shape/rate)*log(u)/exp(shape*lower_bound)), 0))
+  zero <- which(rep_len(shape == 0, length(out)))
+  out[zero] <- rep_len(-log(u) / rate, length(out))[zero]
   
   return(out)
 }
 
 
 
-#' Survival Probaility function for conditional Gompertz distribution (lower bound only)
+#' Probability of the event for a conditional Gompertz distribution (lower bound only)
 #'
 #' @param time Vector of times
 #' @param shape The shape parameter of the Gompertz distribution, defined as in the coef() output on a flexsurvreg object
 #' @param rate The rate parameter of the Gompertz distribution, defined as in the coef() output on a flexsurvreg object
 #' @param lower_bound The lower bound of the conditional distribution
 #'
-#' @return Estimate(s) from the conditional Gompertz distribution based on given parameters
+#' @return The probability of the event within `time` of `lower_bound`,
+#'   given none before it. A shape of 0 is the exponential distribution
+#'   (changed for PExEasy: WARDEN's title names the survival probability, and
+#'   it gives NaN for a shape of 0).
 #'
 #'
 #' @export
@@ -371,6 +434,9 @@ rcond_gompertz <- function(n=1,shape,rate,lower_bound=0,seed=NULL){
 pcond_gompertz <- function(time=1,shape,rate,lower_bound=0){
   
   out <- 1- exp(-(rate/shape) * exp(shape*lower_bound)*(exp(shape * time)-1))
+  # PExEasy (D114): a shape of 0 is the exponential distribution (0/0 above).
+  zero <- which(rep_len(shape == 0, length(out)))
+  out[zero] <- rep_len(stats::pexp(time, rate), length(out))[zero]
     
   return(out)
 }
@@ -387,9 +453,13 @@ pcond_gompertz <- function(time=1,shape,rate,lower_bound=0){
 #'               When omitted, the function sets t_reps to the 99.99th quantile of the Poisson (if no theta is provided)
 #'               or negative binomial (if theta is provided). Thus, the risk of missing possible events in the observation window
 #'               is 0.01%.
-#' @param seed An integer which will be used to set the seed for this draw.
+#' @param seed An integer which will be used to set the seed for this draw,
+#'   before the rates are drawn (changed for PExEasy: WARDEN draws the rates of
+#'   theta before setting the seed, so the same seed gives other draws).
 #' @param return_ind_rate A boolean that indicates whether an additional vector with the rate parameters used per observation is used.
 #'          It will alter the structure of the results to two lists, one storing tte with name tte, and the other with name ind_rate
+#'          (without theta, each one's rate is the rate given; changed for
+#'          PExEasy: WARDEN stops with an error).
 #' @param return_df A boolean that indicates whether a data.table object should be returned
 #'
 #' @return Estimate(s) from the time to event based on poisson/Poisson-Gamma (PG) Mixture/Negative Binomial (NB) distribution based on given parameters
@@ -430,6 +500,8 @@ rpoisgamma <- function(n, rate, theta=NULL, obs_time=1, t_reps, seed=NULL,return
     }
     
     ds <- lapply(1:n, function(x) cumsum(rexp(t_reps, rate=rate))) 
+    # PExEasy (D114): each one's rate, for return_ind_rate.
+    rate_par <- rep_len(rate, n)
     
   } else{
     # Theta specified; produce event times for Poisson-gamma/NB
@@ -439,11 +511,13 @@ rpoisgamma <- function(n, rate, theta=NULL, obs_time=1, t_reps, seed=NULL,return
     # Based on 99.99th quantile of NB  distribution 
     
     # For Poisson-Gamma, individual rates are first sampled from a Gamma distribution
-      rate_par <- rgamma(n = n, shape = theta, scale = rate/theta)
-      
+      # PExEasy (D114): after the seed is set, so that a seed gives the same
+      # draws.
       if(!is.null(seed)){
         set.seed(seed)
       }
+      
+      rate_par <- rgamma(n = n, shape = theta, scale = rate/theta)
       
       ds <- lapply(1:n, function(x) 
         cumsum(
@@ -570,7 +644,10 @@ cond_mvn <- function(mu, Sigma, i, xi, full_output = FALSE) {
 #' @param xi known value of the i-th parameter (should be >0)
 #' @param full_output boolean indicating whether to return the full list of parameters
 #' 
-#' @return List of length 2, one with new mu and other with covariance parameters
+#' @return A vector of the conditional means of the other parameters: their
+#'   shares of what the known values leave, `1 - sum(xi)`. With
+#'   `full_output = TRUE`, a vector of all the parameters, the known values in
+#'   their places. (PExEasy's correction: WARDEN's page names a list of two.)
 #'
 #' @export
 #' 

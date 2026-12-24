@@ -72,6 +72,24 @@ Changes made to these files for PExEasy (December 2026):
   and run_engine_constrained.R): a reaction that schedules events again
   and again, or a model where no event ends the simulation, would
   otherwise run for ever.
+- The distribution helpers (calculator_f.R, condq.cpp and
+  rpoisgamma_rcpp.cpp, each with a notice at its top): rcond_gompertz(),
+  rcond_gompertz_lu(), pcond_gompertz() and qcond_gompertz() take a shape
+  of 0 (the exponential distribution) and, with a shape below 0, give Inf
+  to the share that never has the event, where WARDEN gave NaN or drew
+  only among those who have it; rbeta_mse() and qbeta_mse() give the mean
+  for a standard error of 0, where WARDEN gave 0.5, and qgamma_mse() gives
+  it without a warning; rpoisgamma() and rpoisgamma_rcpp() set the seed
+  before drawing the rates of theta, so that a seed gives the same draws,
+  and give the rate as each one's rate without theta, where WARDEN stopped
+  with an error or gave NA; rpoisgamma_rcpp()'s table with the rates is a
+  data frame, where WARDEN's was a plain list. The help of these functions
+  says what changed, and that of draw_tte() (what beta_tx does for each
+  distribution), rdirichlet_prob() (what its standard errors are, with
+  examples whose rows sum to 1) and cond_dirichlet() (what it returns) is
+  corrected. Other draws are WARDEN's: those of a positive Gompertz shape,
+  of standard errors above 0, and of rpoisgamma() without theta or without
+  a seed.
 - The tests and articles load PExEasy instead of WARDEN, and each article
   says that it comes from WARDEN and that its simulations' results differ
   from those of WARDEN's article; the article on constrained models has a

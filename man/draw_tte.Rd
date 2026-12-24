@@ -28,7 +28,15 @@ draw_tte(
 
 \item{...}{Additional arguments to be used by the specific distribution (e.g., return_ind_rate if dist = "poisgamma")}
 
-\item{beta_tx}{Parameter in natural scale applied in addition to the scale/rate coefficient -e.g., a HR if used in an exponential- (not used in "rpoisgamma" nor "beta")}
+\item{beta_tx}{Parameter in natural scale applied in addition to the
+scale/rate coefficient -e.g., a HR if used in an exponential- (not used in
+"rpoisgamma" nor "beta"). What it does depends on the distribution
+(PExEasy's note): it multiplies the hazard (a hazard ratio) with "exp",
+"weibullPH" and "gompertz"; it divides the times with "lnorm" and
+"gamma" (and "exp"); it multiplies the times with "weibull", "llogis" and
+"gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean,
+so that its default of 1 gives draws 1 lower than coef1 (give
+beta_tx = 0 for draws around coef1).}
 
 \item{seed}{An integer which will be used to set the seed for this draw.}
 }

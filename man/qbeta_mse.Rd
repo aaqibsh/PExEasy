@@ -14,7 +14,8 @@ qbeta_mse(q, mean_v, se)
 \item{se}{A vector of the standard errors of the means}
 }
 \value{
-A single estimate from the beta distribution based on given parameters
+A single estimate from the beta distribution based on given parameters.
+A standard error of 0 gives the mean (changed for PExEasy: WARDEN gives 0.5).
 }
 \description{
 Draw from a beta distribution based on mean and se (quantile)

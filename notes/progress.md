@@ -26251,3 +26251,154 @@ failures of 11.26's older test) and in C; one walk in Chromium of
 `warden_ssd` with 200 patients: the threshold of `cost.int` (932.496, with
 the note), the *Two-way* tab with an 11 x 11 grid (with the note), no
 console errors.
+
+## 11.28 WARDEN's distribution helpers corrected in PExEasy's copy (D114, D170)
+
+Asked by the user on 24 December 2026 ("Please continue building the
+due features of patient simulation ... and do not stop"); approved by
+D143 (A2): WARDEN's mistakes are corrected in PExEasy's copy, each change
+listed in `inst/COPYRIGHTS`, and reported to WARDEN's author. D114's
+"How" says that a fix is checked by removing the skips of its tests,
+which hold what is right.
+
+Design.
+
+- Each correction changes only what WARDEN got wrong: where WARDEN gave a
+  number, the corrected function gives the same number from the same
+  random numbers (bit for bit), so models that do not reach the wrong
+  cases keep their results.
+- Problem 3, the conditional Gompertz helpers: a shape below 0 gives Inf
+  to those who never have the event, as flexsurv does, in place of NaN;
+  `rcond_gompertz_lu()` without an upper bound draws up to 1, so that they
+  can draw Inf; a shape of 0 is the exponential distribution (it gave
+  NaN). The compiled `qcond_gompertz()` likewise. qtimecov()'s Gompertz
+  (D115) waits for D115's batch.
+- Problem 4, a standard error of 0: `rbeta_mse()` and `qbeta_mse()` give
+  the mean (they gave 0.5); `qgamma_mse()` gives the mean without R's
+  warning. Degenerate cells still go through R's draws, which use no
+  random numbers for them, so the other cells' draws do not move.
+- Problem 6, `rpoisgamma()`: the seed is set before the gamma rates are
+  drawn, so that a seed gives the same draws; without theta,
+  `return_ind_rate = TRUE` gives each one's rate, the rate given. WARDEN's
+  compiled copy, `rpoisgamma_rcpp()`, has the same order (its comment says
+  it matches the R code): corrected likewise, and its `ind_rate` without
+  theta is the rate rather than NA, as in the R version.
+- Problem 7 and 5, help pages: `pcond_gompertz()` gives the probability
+  of the event, not survival; `cond_dirichlet()` gives a vector, not a list
+  of two; `rdirichlet_prob()` says that its standard errors are those of
+  the gamma draws before each row is divided by its sum, and its examples
+  give rows that sum to 1 (`byrow = TRUE`).
+- Problem 2, `beta_tx`'s directions: kept, as what it means is WARDEN's
+  design and a change would silently change models that rely on it;
+  `draw_tte()`'s help says what it does for each distribution, as the
+  app's help row does.
+- Problem 1, `draw_tte()`'s normal draws 1 below coef1 by default: not in
+  this batch. Its correction makes `pex_validate()`'s warning about it
+  untrue, and the test of that warning (`test-pex_des_f.R`, "a normal draw
+  of draw_tte() without beta_tx warns that it is 1 lower than coef1") would
+  need to go: the user is asked first.
+- Not in this batch: the conditional Gompertz helpers' shapes could join
+  `.pex_des_signed_args` (a normal distribution for such a shape would no
+  longer draw the warning about values below 0), but the test "pex_validate
+  does not warn about normal parameters where simulations take any number"
+  expects that warning for `qcond_gompertz()`'s shape (`cg_sh`).
+- The example `exacerbations` draws its Poisson-gamma times with a seed per
+  patient: its rates now come from that seed, so its numbers change (its
+  tests compare with exact expected values within 3 standard errors, and
+  check that each patient has the same draws in both strategies). The
+  validation article's numbers of it come from `tools/pex_crossvalidate.R`,
+  run at the release's full cross-check (D157).
+
+Specification.
+
+1. `rcond_gompertz(n, shape, rate, lower_bound, seed)`: `u <- runif(n)`;
+   the time is `(1/shape) * log(pmax(1 - (shape/rate) * log(u) /
+   exp(shape * lower_bound), 0))` (Inf where the argument is 0 or below,
+   with a shape below 0); where the shape is 0, `-log(u) / rate`.
+2. `rcond_gompertz_lu()`: with `upper_bound` Inf, the uniform numbers go
+   up to 1 (WARDEN: `pgompertz(Inf)`, below 1 for a shape below 0).
+3. `pcond_gompertz()`: where the shape is 0, `pexp(time, rate)`; title
+   "Probability of the event for a conditional Gompertz distribution (lower
+   bound only)"; `@return` the probability of the event within `time` of
+   `lower_bound`, given none before it.
+4. `qcond_gompertz()` (src/condq.cpp): where the shape is 0,
+   `-log1p(-rnd) / rate`; otherwise `log1p(max(x, -1)) / shape`, which is
+   Inf where x reaches -1 (a shape below 0). `@return` and examples say so.
+   `Rcpp::compileAttributes()` regenerates R/RcppExports.R.
+5. `rbeta_mse()`, `qbeta_mse()`: the results whose standard error is 0
+   are the mean. `qgamma_mse()`: the cells of the mean alone (a standard
+   error or mean of 0) take shape and scale 1 for `qgamma()`, then the
+   mean.
+   Added while implementing (24 December 2026), with its test written and
+   run before its code: with a standard error of 0 and a mean of 0 or 1,
+   `rbeta()` gets NaN shapes and warns "NAs produced" before the mean
+   replaces the draw. The shapes of a standard error of 0 are set to Inf,
+   for which `rbeta()` and `qbeta()` give 0.5 without a warning and
+   `rbeta()` uses no random numbers, as WARDEN's Inf shapes of a mean
+   inside 0 to 1 did; the mean then replaces the 0.5. New test: "a
+   standard error of 0 gives a mean of 0 or 1 without warnings".
+6. `rpoisgamma()`: `set.seed(seed)` before `rgamma()`; without theta,
+   `rate_par <- rep_len(rate, n)`. `rpoisgamma_rcpp()`: the seed before the
+   rates; `ind_rate` (list and table) is each one's rate, with or without
+   theta.
+7. Help: `draw_tte()`'s `beta_tx` per distribution; `cond_dirichlet()`'s
+   `@return`; `rdirichlet_prob()`'s `@details` and examples; each changed
+   help names PExEasy's change.
+8. Notices "Changed for PExEasy" at the top of R/calculator_f.R,
+   src/condq.cpp and src/rpoisgamma_rcpp.cpp; `inst/COPYRIGHTS` lists the
+   changes; the comment of `.pex_des_signed_args` (R/pex_expr_f.R) and of
+   `.pex_check_des_calls()` stay true.
+9. Docs: NEWS (one bullet), D170 with its [discuss] points, D114's
+   status, CLAUDE.md (known bugs), the function index.
+
+Plan (tests first, then the code):
+1. `test-calculator_f.R`: remove the skips of D114's tests of problems 3,
+   4 and 6 (D114's "How"); new tests: the conditional Gompertz helpers
+   keep WARDEN's numbers for a positive shape (with the same seed, the
+   values of WARDEN's formula); `rcond_gompertz_lu()` with a finite upper
+   bound and a shape below 0 draws no Inf; `rbeta_mse()` with one standard
+   error of 0 among others leaves the others' draws as they were;
+   `rpoisgamma()` with return_df and return_ind_rate without theta; the
+   help's claim that `pcond_gompertz()` is the probability of the event.
+2. `test-RcppExports.R`: `rpoisgamma_rcpp()` gives the same draws for the
+   same seed with theta, the same draws as `rpoisgamma()`, and the rate as
+   `ind_rate` without theta; `qcond_gompertz()` agrees with
+   `rcond_gompertz()`'s draws through `pcond_gompertz()` for a negative
+   shape.
+3. Run them (failing where WARDEN is wrong), then the code, then
+   `test-calculator_f.R`, `test-RcppExports.R`, `test-pex_des_f.R` (the
+   example) and the regression tests, in both locales (D157).
+
+Plan review. Every specified change has a test, or a test of D114's
+whose skip is removed; no existing test changes, except removing the three
+skips that D114 planned. The numbers of models whose draws are numbers
+stay the same (the regression tests of WARDEN's articles check it with
+positive Gompertz shapes, and the web helpers keep `qbeta_mse()`'s and
+`qgamma_mse()`'s numbers for standard errors above 0). The risk is the
+example `exacerbations`, whose seeded rates change: its tests check
+expected values within 3 standard errors.
+
+Status (24 December 2026): done; problem 1 waits for the user. Items 1 to 9
+are implemented as specified, with three changes found on the way:
+- Item 5: a mean of 0 or 1 with a standard error of 0 made `rbeta()` warn;
+  the spec gained the change (Inf shapes for a standard error of 0) and its
+  test was written and run, failing, before the code.
+- Item 6: the new test of `rpoisgamma_rcpp()`'s table found that WARDEN's
+  table with the rates was a plain list, also with theta: an Rcpp
+  DataFrame loses its class when a column is added by name. The rates now
+  join the columns before the data frame is made (D170 point 3).
+- Code review: `rcond_gompertz_lu()` sets the top of its uniform draws to 1
+  only for an upper bound of exactly Inf (`isTRUE(upper_bound == Inf)`), so
+  that -Inf or a vector of bounds keeps WARDEN's behavior; the long lines
+  of the help and of `qcond_gompertz()` are wrapped. The credits (README,
+  the About article, `?PExEasy` and NEWS's first bullet, which still said
+  WARDEN was unchanged) name the corrected helpers.
+- The plan review's risk was unfounded: `draw_tte()` sets the seed itself
+  and calls `rpoisgamma()` without one, so the example `exacerbations`
+  draws the same numbers (D170 point 5).
+Checks (minimal, D157): in C.UTF-8, `test-calculator_f.R` and
+`test-RcppExports.R` (no failures; the skips of D114's problem 1 and
+D115), and `test-pex_des_f.R` (the example `exacerbations`),
+`test-pex_model_f.R`, `test-pex_analysis_f.R`, `test-input_f.R` and the
+five regression files of WARDEN's articles (no failures); in C, the
+helpers', simulations' and formulas' files. The help pages' examples run.

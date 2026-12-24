@@ -16,7 +16,10 @@ qcond_gompertz(rnd, shape, rate, lower_bound = as.numeric(c(0)))
 \item{lower_bound}{The lower bound of the conditional distribution}
 }
 \value{
-Estimate(s) from the conditional Gompertz distribution based on given parameters
+Estimate(s) from the conditional Gompertz distribution based on given parameters.
+A shape below 0 gives Inf to the share that never has the event, and a
+shape of 0 is the exponential distribution (changed for PExEasy: WARDEN
+gives NaN).
 }
 \description{
 Quantile function for conditional Gompertz distribution (lower bound only)

@@ -150,7 +150,10 @@ qcond_llogis <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) {
 #' @param rate The rate parameter of the Gompertz distribution, defined as in the coef() output on a flexsurvreg object
 #' @param lower_bound The lower bound of the conditional distribution
 #'
-#' @return Estimate(s) from the conditional Gompertz distribution based on given parameters
+#' @return Estimate(s) from the conditional Gompertz distribution based on given parameters.
+#'   A shape below 0 gives Inf to the share that never has the event, and a
+#'   shape of 0 is the exponential distribution (changed for PExEasy: WARDEN
+#'   gives NaN).
 #'
 #' @export
 #'
@@ -637,8 +640,12 @@ discrete_resource_clone_xptrs_cpp <- function(wrapper_env, n = 1L) {
 #' @param obs_time period over which events are observable
 #' @param theta Optional. If provided, Poisson-Gamma (NB). Represents gamma shape.
 #' @param t_reps Optional. Number of TBEs to be generated to capture events within the observation window.
-#' @param seed Optional integer seed for reproducibility.
-#' @param return_ind_rate Logical: include individual rate vector in output when theta provided.
+#' @param seed Optional integer seed for reproducibility, set before the rates
+#'   are drawn (changed for PExEasy: WARDEN sets it after drawing the rates of
+#'   theta, so the same seed gives other draws).
+#' @param return_ind_rate Logical: include individual rate vector in output.
+#'   Without theta, each one's rate is the rate given (changed for PExEasy:
+#'   WARDEN gives NA, or no column in the data.frame).
 #' @param return_df Logical: return a data.frame with event-level rows (if TRUE).
 #' 
 #' @return If return_df=TRUE: a data.frame (or NULL if no events). Else: list with tte and optionally ind_rate.

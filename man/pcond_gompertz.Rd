@@ -2,7 +2,7 @@
 % Please edit documentation in R/calculator_f.R
 \name{pcond_gompertz}
 \alias{pcond_gompertz}
-\title{Survival Probaility function for conditional Gompertz distribution (lower bound only)}
+\title{Probability of the event for a conditional Gompertz distribution (lower bound only)}
 \usage{
 pcond_gompertz(time = 1, shape, rate, lower_bound = 0)
 }
@@ -16,10 +16,13 @@ pcond_gompertz(time = 1, shape, rate, lower_bound = 0)
 \item{lower_bound}{The lower bound of the conditional distribution}
 }
 \value{
-Estimate(s) from the conditional Gompertz distribution based on given parameters
+The probability of the event within \code{time} of \code{lower_bound},
+given none before it. A shape of 0 is the exponential distribution
+(changed for PExEasy: WARDEN's title names the survival probability, and
+it gives NaN for a shape of 0).
 }
 \description{
-Survival Probaility function for conditional Gompertz distribution (lower bound only)
+Probability of the event for a conditional Gompertz distribution (lower bound only)
 }
 \examples{
 pcond_gompertz(time=1,shape=0.05,rate=0.01,lower_bound = 50)

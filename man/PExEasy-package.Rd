@@ -24,8 +24,11 @@ event simulation engine (\code{\link[=run_sim]{run_sim()}}), helpers and dataset
 is unchanged except that its compiled code is registered under PExEasy's
 name, that each simulated patient draws random numbers from a stream of
 its own (see \code{\link[=run_sim]{run_sim()}}), so simulations give other numbers than
-WARDEN's, and that a simulation stops with an error when a patient has
-more than 100,000 events in a strategy. The Markov models, partitioned
+WARDEN's, that a simulation stops with an error when a patient has
+more than 100,000 events in a strategy, and that some of its distribution
+helpers are corrected where they gave NaN, ignored a standard error of 0
+or a seed (such as \code{\link[=rcond_gompertz]{rcond_gompertz()}}, \code{\link[=rbeta_mse]{rbeta_mse()}} and \code{\link[=rpoisgamma]{rpoisgamma()}}).
+The Markov models, partitioned
 survival models, decision trees and their analyses are PExEasy's own code,
 built with shiny, bslib, jsonlite and Rcpp; it reimplements published
 methods (of flexsurv, mgcv, voi, heemod, and Guyot and colleagues) and is

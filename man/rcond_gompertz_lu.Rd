@@ -27,7 +27,10 @@ rcond_gompertz_lu(
 \item{seed}{An integer which will be used to set the seed for this draw.}
 }
 \value{
-Estimate(s) from the Conditional Gompertz distribution based on given parameters
+Estimate(s) from the Conditional Gompertz distribution based on given parameters.
+Without an upper bound, a shape below 0 gives Inf to the share that never
+has the event (changed for PExEasy: WARDEN draws only among those who
+have it).
 }
 \description{
 Draw from a conditional Gompertz distribution (lower and upper bound)

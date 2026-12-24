@@ -16,7 +16,10 @@ cond_dirichlet(alpha, i, xi, full_output = FALSE)
 \item{full_output}{boolean indicating whether to return the full list of parameters}
 }
 \value{
-List of length 2, one with new mu and other with covariance parameters
+A vector of the conditional means of the other parameters: their
+shares of what the known values leave, \code{1 - sum(xi)}. With
+\code{full_output = TRUE}, a vector of all the parameters, the known values in
+their places. (PExEasy's correction: WARDEN's page names a list of two.)
 }
 \description{
 Calculate conditional dirichlet values

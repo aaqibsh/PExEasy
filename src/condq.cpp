@@ -1,5 +1,9 @@
+// Changed for PExEasy (December 2026, see inst/COPYRIGHTS): qcond_gompertz()
+// takes a shape of 0 (the exponential distribution) and gives Inf, not NaN,
+// to the share that never has the event when the shape is below 0 (D114).
 // [[Rcpp::depends(Rcpp)]]
 #include <Rcpp.h>
+#include <algorithm>
 #include <cmath>
 
 using namespace Rcpp;
@@ -137,7 +141,10 @@ NumericVector qcond_llogis(NumericVector rnd, NumericVector shape, NumericVector
 //' @param rate The rate parameter of the Gompertz distribution, defined as in the coef() output on a flexsurvreg object
 //' @param lower_bound The lower bound of the conditional distribution
 //'
-//' @return Estimate(s) from the conditional Gompertz distribution based on given parameters
+//' @return Estimate(s) from the conditional Gompertz distribution based on given parameters.
+//'   A shape below 0 gives Inf to the share that never has the event, and a
+//'   shape of 0 is the exponential distribution (changed for PExEasy: WARDEN
+//'   gives NaN).
 //'
 //' @export
 //'
@@ -153,8 +160,15 @@ NumericVector qcond_gompertz(NumericVector rnd, NumericVector shape, NumericVect
   for (int i = 0; i < n; ++i) {
     if (rnd[i] < 0.0 || rnd[i] > 1.0) {
       out[i] = NA_REAL;
+    } else if (shape_[i] == 0.0) {
+      // PExEasy (D114): the exponential distribution, where WARDEN's 0/0 gives NaN.
+      out[i] = -std::log1p(-rnd[i]) / rate_[i];
     } else {
-      out[i] = (1.0 / shape_[i]) * std::log1p(-((shape_[i] / rate_[i]) * std::log1p(-rnd[i]) / (std::expm1(shape_[i] * lb_[i]) + 1)));
+      // PExEasy (D114): below -1, the quantile is past the share that ever has
+      // the event (a shape below 0), and log1p(-1) gives it Inf in place of NaN.
+      const double x = -((shape_[i] / rate_[i]) * std::log1p(-rnd[i]) /
+                         (std::expm1(shape_[i] * lb_[i]) + 1));
+      out[i] = (1.0 / shape_[i]) * std::log1p(std::max(x, -1.0));
     }
   }
   return out;

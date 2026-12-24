@@ -141,7 +141,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Update `"i"` iterator with `pat_i` (clearer)
 - Next: R-universe (D153); trial; names (F2), final checks; release; G3 code; a postponed item (user's pick)
 - `example_markov.Rmd` and example `warden_markov` count backward (11.13, 11.15; D45; report A3)
-- WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
+- WARDEN's distribution helpers (D114, D170): corrected (11.28) but `draw_tte()`'s normal 1 lower by default (`pex_validate()` warns; its test's removal awaits the user) and `beta_tx`'s directions (WARDEN's design)
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PExEasy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths
 - WARDEN's results summaries (D116; fix approved): `ceac_des()`, PSA ICERs (means of ratios), unclear errors, `summary_results_sens()`, `evpi_des()`; PExEasy does not call them
 - Post-v1: referenced definitions behind the "i" buttons

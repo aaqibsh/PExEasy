@@ -33,6 +33,26 @@ test_that("qcond_*() give NA for a quantile outside 0 to 1 and refuse parameters
   expect_error(qcond_norm(c(0.2, 0.5), 10, 3, 0, c(1, 1, 1)), "length 1 or equal to 'rnd'")
 })
 
+test_that("qcond_gompertz() gives Inf to the share that never has the event after the bound", {
+  cap <- pcond_gompertz(Inf, -0.5, 0.1, 2)
+  p <- c(0.2, 0.6) * cap
+  expect_equal(pcond_gompertz(qcond_gompertz(p, -0.5, 0.1, 2), -0.5, 0.1, 2), p)
+  expect_identical(qcond_gompertz(c(cap + 0.01, 1), -0.5, 0.1, 2), c(Inf, Inf))
+})
+
+test_that("rpoisgamma_rcpp() gives the same draws for the same seed, as rpoisgamma() does", {
+  a <- rpoisgamma_rcpp(5, rate = 1, theta = 1, obs_time = 5, seed = 7, return_ind_rate = TRUE)
+  expect_identical(a, rpoisgamma_rcpp(5, rate = 1, theta = 1, obs_time = 5, seed = 7,
+                                      return_ind_rate = TRUE))
+  expect_equal(a, rpoisgamma(5, rate = 1, theta = 1, obs_time = 5, seed = 7,
+                             return_ind_rate = TRUE))
+  expect_equal(rpoisgamma_rcpp(2, rate = 1, obs_time = 1, seed = 1,
+                               return_ind_rate = TRUE)$ind_rate, c(1, 1))
+  df <- rpoisgamma_rcpp(3, rate = 2, obs_time = 1, seed = 8, return_df = TRUE,
+                        return_ind_rate = TRUE)$df
+  expect_equal(df$ind_rate, rep(2, nrow(df)))
+})
+
 test_that("luck_adj() gives the luck of the time left after a curve changes", {
   expect_equal(luck_adj(0.8, 0.6, 0.9), 1 - 0.1 * 0.8 / 0.6)
   expect_equal(luck_adj(0.8, 0.6, 0.9, condq = FALSE), 1 - 0.1 * 0.6 / 0.8)

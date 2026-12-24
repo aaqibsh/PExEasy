@@ -31,10 +31,14 @@ When omitted, the function sets t_reps to the 99.99th quantile of the Poisson (i
 or negative binomial (if theta is provided). Thus, the risk of missing possible events in the observation window
 is 0.01\%.}
 
-\item{seed}{An integer which will be used to set the seed for this draw.}
+\item{seed}{An integer which will be used to set the seed for this draw,
+before the rates are drawn (changed for PExEasy: WARDEN draws the rates of
+theta before setting the seed, so the same seed gives other draws).}
 
 \item{return_ind_rate}{A boolean that indicates whether an additional vector with the rate parameters used per observation is used.
-It will alter the structure of the results to two lists, one storing tte with name tte, and the other with name ind_rate}
+It will alter the structure of the results to two lists, one storing tte with name tte, and the other with name ind_rate
+(without theta, each one's rate is the rate given; changed for
+PExEasy: WARDEN stops with an error).}
 
 \item{return_df}{A boolean that indicates whether a data.table object should be returned}
 }

@@ -21,10 +21,20 @@ A transition matrix. If n>1, it will return a list of matrices.
 \description{
 Draw from a dirichlet distribution based on mean transition probabilities and standard errors
 }
+\details{
+Each cell is drawn from a gamma distribution with the mean and
+standard error given (as by \code{\link[=rgamma_mse]{rgamma_mse()}}), and each row is then divided
+by its sum. The standard errors are those of the gamma draws, before the
+division: the probabilities drawn do not have the standard errors given,
+and have the means given only approximately. A Dirichlet distribution has
+one parameter for each cell, so it cannot match both a mean and a
+standard error for every cell. (PExEasy's note; its examples give
+matrices whose rows sum to 1.)
+}
 \examples{
-rdirichlet_prob(n=1,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3),
-se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3))
+rdirichlet_prob(n=1,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3,byrow=TRUE),
+se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3,byrow=TRUE))
 
-rdirichlet_prob(n=2,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3),
-se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3))
+rdirichlet_prob(n=2,alpha= matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7),3,3,byrow=TRUE),
+se=matrix(c(0.7,0.3,0,0.1,0.7,0.2,0.1,0.2,0.7)/10,3,3,byrow=TRUE))
 }

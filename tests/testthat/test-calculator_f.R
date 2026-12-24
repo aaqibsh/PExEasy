@@ -54,8 +54,28 @@ test_that("rgamma_mse and qgamma_mse follow the gamma distribution of the mean a
   expect_identical(rgamma_mse(2, c(2, 5, 0), c(0, 0, 0.1), seed = 1), c(2, 5, 0, 2, 5, 0))
 })
 
+test_that("a standard error of 0 in one cell leaves the beta draws of the others as they were", {
+  x <- rbeta_mse(4, c(0.3, 0.6), c(0, 0.1), seed = 2)
+  expect_equal(x[c(TRUE, FALSE)], rep(0.3, 4))
+  a <- ((1 - 0.6) / 0.1^2 - 1 / 0.6) * 0.6^2
+  set.seed(2)
+  expect_identical(x[c(FALSE, TRUE)], rbeta(4, a, a * (1 / 0.6 - 1)))
+  expect_equal(qbeta_mse(c(0.2, 0.8), c(0.3, 0.6), c(0, 0.1)),
+               c(0.3, qbeta(0.8, a, a * (1 / 0.6 - 1))))
+})
+
+test_that("a standard error of 0 gives a mean of 0 or 1 without warnings", {
+  expect_no_warning(x <- rbeta_mse(2, c(0, 1), 0, seed = 1))
+  expect_equal(x, c(0, 1, 0, 1))
+  expect_no_warning(expect_equal(qbeta_mse(0.4, c(0, 1), 0), c(0, 1)))
+  set.seed(3)
+  a <- runif(2)
+  set.seed(3)
+  rbeta_mse(1, 0, 0)
+  expect_identical(runif(2), a)
+})
+
 test_that("a standard error of 0 gives the mean, without warnings", {
-  skip("D114 [discuss]: WARDEN's rbeta_mse() and qbeta_mse() give 0.5, qgamma_mse() warns")
   expect_equal(rbeta_mse(3, 0.3, 0, seed = 1), rep(0.3, 3))
   expect_equal(qbeta_mse(0.6, 0.3, 0), 0.3)
   expect_no_warning(expect_equal(qgamma_mse(0.6, 2, 0), 2))
@@ -96,7 +116,6 @@ test_that("the conditional Gompertz functions follow the Gompertz distribution a
 })
 
 test_that("the conditional Gompertz functions give Inf to a share without the event, and shape 0", {
-  skip("D114 [discuss]: WARDEN's conditional Gompertz functions give NaN, or no Inf")
   never <- exp(0.1 / -0.5)
   x <- rcond_gompertz(1e4, -0.5, 0.1, seed = 1)
   expect_false(anyNA(x))
@@ -108,6 +127,17 @@ test_that("the conditional Gompertz functions give Inf to a share without the ev
   expect_equal(pcond_gompertz(2, 0, 0.1), pexp(2, 0.1))
   expect_equal(qcond_gompertz(0.5, 0, 0.1, 0), qexp(0.5, 0.1))
   expect_true(is.finite(rcond_gompertz(1, 0, 0.1, seed = 1)))
+})
+
+test_that("the conditional Gompertz draws keep WARDEN's values for a positive shape", {
+  x <- rcond_gompertz(5, 0.08, 0.01, 50, seed = 4)
+  set.seed(4)
+  expect_identical(x, (1 / 0.08) * log(1 - ((0.08 / 0.01) * log(runif(5)) / exp(0.08 * 50))))
+  y <- rcond_gompertz_lu(5, 0.08, 0.01, lower_bound = 50, seed = 5)
+  set.seed(5)
+  expect_identical(y, flexsurv::qgompertz(runif(5, flexsurv::pgompertz(50, 0.08, 0.01), 1),
+                                          0.08, 0.01) - 50)
+  expect_true(all(is.finite(rcond_gompertz_lu(1000, -0.5, 0.1, upper_bound = 3, seed = 1))))
 })
 
 test_that("rpoisgamma draws the events of a Poisson process, or a Poisson-gamma one with theta", {
@@ -125,13 +155,19 @@ test_that("rpoisgamma draws the events of a Poisson process, or a Poisson-gamma 
 })
 
 test_that("rpoisgamma gives the same draws for the same seed, and the rates without theta", {
-  skip(paste("D114 [discuss]: WARDEN's rpoisgamma() draws the rates before the seed is set,",
-             "and fails without theta"))
   a <- rpoisgamma(5, rate = 1, theta = 1, obs_time = 5, seed = 7, return_ind_rate = TRUE)
   b <- rpoisgamma(5, rate = 1, theta = 1, obs_time = 5, seed = 7, return_ind_rate = TRUE)
   expect_identical(a, b)
   expect_equal(rpoisgamma(2, rate = 1, obs_time = 1, seed = 1, return_ind_rate = TRUE)$ind_rate,
                c(1, 1))
+})
+
+test_that("rpoisgamma's table gives each one's rate without theta", {
+  df <- rpoisgamma(3, rate = 2, obs_time = 1, seed = 8, return_df = TRUE, return_ind_rate = TRUE)
+  plain <- rpoisgamma(3, rate = 2, obs_time = 1, seed = 8, return_df = TRUE)
+  expect_equal(df$ind_rate, rep(2, nrow(df)))
+  expect_equal(df$tte, plain$tte)
+  expect_equal(df$.id, plain$.id)
 })
 
 test_that("cond_mvn gives the conditional mean and covariance given one known value", {
