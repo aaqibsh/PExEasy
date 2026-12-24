@@ -27497,6 +27497,11 @@ for the app (box `res_state_shares`, a session input) and the report
 the app card under One-way (DSA), report and methods sections, the script
 line. Two new tests, each run once (passed); plots looked at once.
 
+## 11.69 Undiscounted life years by health state in the report (D199)
+
+`.pex_report_by_state()` adds the undiscounted life-year table (clinical
+outcomes). One new test, run once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -8030,3 +8030,17 @@ later), **Open** (needs your input before going further).
 - **Test:** the change point of the HIV example equals `pex_threshold()`'s;
   the app runs it and shows one parameter's sentence.
 
+### D199. Undiscounted life years by health state in the report — Adopted **[discuss]**
+
+- **What:** the report's results by health state end with a fourth table,
+  the life years without discounting (the mean time spent in each state)
+  with the increments against the comparator, captioned as clinical
+  outcomes; the discounted tables keep each state's share of the
+  increments (D197), this one has none.
+- **Why:** D59's second [discuss] question (postponed by D143): clinical
+  outcomes to compare with trials, as NICE's appendix "Clinical outcomes
+  and disaggregated results from the model" asks.
+- **[discuss]:** (1) only life years, not QALYs or costs, undiscounted;
+  (2) the app shows them with its own box (Discounted off), as before.
+- **Test:** the caption is in the report of the three-state model.
+

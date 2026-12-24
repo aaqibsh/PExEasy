@@ -261,6 +261,13 @@ test_that("the report shows the results by health state", {
   expect_match(html, paste0(">", .pex_fmt(bs$cost[sick_new], 0), "</td>"), fixed = TRUE)
 })
 
+test_that("the report gives the undiscounted life years by health state", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_test_three_state())
+  expect_match(html, "Life years by health state, undiscounted (clinical outcomes)",
+               fixed = TRUE)
+})
+
 test_that("the report gives small QALYs by health state enough decimals", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_test_two_state(utility = "0.001"))

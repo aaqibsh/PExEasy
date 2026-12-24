@@ -1101,25 +1101,33 @@ img, svg { max-width: 100%; height: auto; }
     .pex_report_budget(res))
 }
 
+# The discounted results by health state with each state's share of the
+# increments (D197), then the undiscounted life years, the mean time in each
+# state, as clinical outcomes (D199).
 .pex_report_by_state <- function(res) {
-  table_of <- function(outcome, caption) {
-    tab <- .pex_by_state_text(pex_by_state(res, outcome, shares = TRUE), outcome)
+  table_of <- function(outcome, caption, discounted = TRUE) {
+    tab <- .pex_by_state_text(pex_by_state(res, outcome, discounted = discounted,
+                                           shares = discounted), outcome)
     .pex_html_table(tab, paste0("l", strrep("r", ncol(tab) - 1L)), caption = caption)
   }
+  tables <- paste0("The first three tables are discounted; the last gives the life years ",
+                   "without discounting, the mean time spent in each state, to compare with ",
+                   "clinical studies.")
   note <- if (res$model$type == "des") {
-    paste0("<p>Discounted, per patient. The states are the values of the item ",
+    paste0("<p>Per patient. ", tables, " The states are the values of the item ",
            .pex_xml(res$model$settings$state_item), ": a time between two events counts for ",
            "the state the patient is in during it, and a value counted at an event for the ",
            "state after the event.</p>")
   } else {
-    paste0("<p>Discounted. Life years are the time spent in each state; QALYs and costs ",
+    paste0("<p>", tables, " Life years are the time spent in each state; QALYs and costs ",
            "on entry count for the state entered.</p>")
   }
   c("<h3>Results by health state</h3>",
     note,
     table_of("qaly", "QALYs by health state"),
     table_of("ly", "Life years by health state"),
-    table_of("cost", "Costs by health state"))
+    table_of("cost", "Costs by health state"),
+    table_of("ly", "Life years by health state, undiscounted (clinical outcomes)", FALSE))
 }
 
 # A table of pex_by_state() as text, as the app and the report show it:
