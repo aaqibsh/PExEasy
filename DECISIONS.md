@@ -8071,3 +8071,22 @@ later), **Open** (needs your input before going further).
 - **Test:** a model with two competing moves and a hazard ratio keeps
   their sums within 1 at the tops, and its PSA runs.
 
+
+### D201. Shares of the PSA samples in each quadrant — Adopted **[discuss]**
+
+- **What:** the cost-effectiveness plane gives the share of the samples in
+  each quadrant it shows, in that quadrant's outer corner, and the share
+  below the threshold line in the legend; `summary()` of a PSA adds the
+  shares to each comparison (`share_ne`, `share_se`, `share_sw`,
+  `share_nw`, `share_same_effect`), printed in words, and the report gives
+  them under each plane.
+- **Why:** D123's open point (4): the plane read only single samples.
+- **How:** `pex_compare()`'s rule: a sample of the same costs is dominant
+  or dominated, one of the same effect counts apart; whole percents by
+  `.pex_pct()`, exact only at 0 and 100%. The line under the plot still
+  reads single samples and the mean.
+- **[discuss]:** (1) the shares are in the plot itself rather than in the
+  line under it; (2) whole percents, "<1%" and ">99%" near the ends;
+  (3) the app's table of PSA results does not repeat them (the plane
+  shows them).
+- **Test:** the summary's shares match a direct count of the samples.

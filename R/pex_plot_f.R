@@ -339,7 +339,8 @@
 #'   column per curve.
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
 #' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
-#'   mean and the threshold line.
+#'   mean and the threshold line, the share of the samples in each quadrant
+#'   in its corner and the share below the line in the legend.
 #' * `pex_plot_frontier()`: the discounted costs and QALYs of each strategy,
 #'   with the efficiency frontier of [pex_icer()]: filled markers on the
 #'   frontier, open markers off it. With more than 8 strategies the points
@@ -699,7 +700,9 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
   ylim <- range(c(0, dc))
   if (diff(xlim) == 0) xlim <- c(-1, 1) * 0.01
   if (diff(ylim) == 0) ylim <- c(-1, 1)
-  keys <- c("PSA samples", "Mean", paste("Threshold", .pex_money(wtp, cur), "per QALY"))
+  below <- .pex_pct(mean(wtp * dq - dc > 0), TRUE)
+  keys <- c("PSA samples", "Mean", paste0("Threshold ", .pex_money(wtp, cur), " per QALY (",
+                                          below, " of samples below)"))
   lg <- .pex_legend_grid(keys)
   op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
   on.exit(graphics::par(op))
@@ -711,6 +714,26 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.35))
   graphics::points(mean(dq), mean(dc), pch = 21, cex = 1.6, lwd = 2, col = "white",
                    bg = .pex_ink[["primary"]])
+  # The share of samples in each quadrant that the plot shows, in its outer
+  # corner (D201); none when every sample has the same effect.
+  shares <- .pex_quadrant_shares(dq, dc)
+  if (shares[["share_same_effect"]] < 1) {
+    usr <- graphics::par("usr")
+    right <- c(share_ne = TRUE, share_se = TRUE, share_sw = FALSE, share_nw = FALSE)
+    top <- c(share_ne = TRUE, share_se = FALSE, share_sw = FALSE, share_nw = TRUE)
+    for (q in names(right)) {
+      shown <- (if (right[[q]]) xlim[2L] > 0 else xlim[1L] < 0) &&
+        (if (top[[q]]) ylim[2L] > 0 else ylim[1L] < 0)
+      if (!shown) next
+      graphics::text(if (right[[q]]) usr[2L] - 0.015 * diff(usr[1:2]) else
+                       usr[1L] + 0.015 * diff(usr[1:2]),
+                     if (top[[q]]) usr[4L] - 0.03 * diff(usr[3:4]) else
+                       usr[3L] + 0.03 * diff(usr[3:4]),
+                     paste(.pex_pct(shares[[q]], TRUE), "of samples"),
+                     adj = c(if (right[[q]]) 1 else 0, if (top[[q]]) 1 else 0), cex = 0.8,
+                     col = .pex_ink[["secondary"]])
+    }
+  }
   # Read near a point only (D123): a sample's dot has a radius of about 0.04
   # inch and the mean's disc, drawn over them and read first, about 0.1 inch.
   values <- function(q, c) {

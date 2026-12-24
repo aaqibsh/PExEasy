@@ -171,7 +171,8 @@ or in a simulation at 0 and at each time a simulation ends) and one
 column per curve.
 \item \code{pex_plot_tornado()}: a tornado diagram from \code{\link[=pex_tornado]{pex_tornado()}}.
 \item \code{pex_plot_ce_plane()}: the cost-effectiveness plane of a PSA, with the
-mean and the threshold line.
+mean and the threshold line, the share of the samples in each quadrant
+in its corner and the share below the line in the legend.
 \item \code{pex_plot_frontier()}: the discounted costs and QALYs of each strategy,
 with the efficiency frontier of \code{\link[=pex_icer]{pex_icer()}}: filled markers on the
 frontier, open markers off it. With more than 8 strategies the points

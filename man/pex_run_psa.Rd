@@ -90,7 +90,12 @@ cost per person of each strategy, by cost category, in each year after
 starting it up to the last year of the budget table (an array of samples
 x years x strategies x cost categories, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}), and
 \code{NULL} otherwise. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}},
-\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}} and \code{\link[=pex_budget_impact]{pex_budget_impact()}}. \code{\link[=pex_psa]{pex_psa()}} makes a
+\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}} and \code{\link[=pex_budget_impact]{pex_budget_impact()}}. \code{summary()} compares
+each strategy with the comparator in \code{pairwise}, with the shares of the
+samples in each quadrant of the cost-effectiveness plane: \code{share_ne}
+(more costly, more effective), \code{share_se} (dominant: more effective, not
+more costly), \code{share_sw} (less costly, less effective), \code{share_nw}
+(dominated) and \code{share_same_effect}. \code{\link[=pex_psa]{pex_psa()}} makes a
 \code{pex_psa} from the samples of a PSA made elsewhere. \code{as.data.frame()}
 gives a data frame with one row per sample: \code{sample} (its number;
 \verb{Sample number} when a parameter is called \code{sample}), the value of each

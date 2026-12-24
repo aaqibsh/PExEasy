@@ -1614,7 +1614,12 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL, sampling = c("rando
 #'   starting it up to the last year of the budget table (an array of samples
 #'   x years x strategies x cost categories, for [pex_budget_impact()]), and
 #'   `NULL` otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
-#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. [pex_psa()] makes a
+#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. `summary()` compares
+#'   each strategy with the comparator in `pairwise`, with the shares of the
+#'   samples in each quadrant of the cost-effectiveness plane: `share_ne`
+#'   (more costly, more effective), `share_se` (dominant: more effective, not
+#'   more costly), `share_sw` (less costly, less effective), `share_nw`
+#'   (dominated) and `share_same_effect`. [pex_psa()] makes a
 #'   `pex_psa` from the samples of a PSA made elsewhere. `as.data.frame()`
 #'   gives a data frame with one row per sample: `sample` (its number;
 #'   `Sample number` when a parameter is called `sample`), the value of each
@@ -1780,6 +1785,26 @@ as.data.frame.pex_psa <- function(x, row.names = NULL, optional = FALSE, ...) {
 
 .pex_nmb_best <- function(nmb) max.col(nmb, ties.method = "first")
 
+# The shares of samples in each quadrant of the cost-effectiveness plane, by
+# pex_compare()'s rule: a sample of the same costs is dominant or dominated,
+# and one of the same effect counts apart (D201).
+.pex_quadrant_shares <- function(dq, dc) {
+  c(share_ne = mean(dq > 0 & dc > 0), share_se = mean(dq > 0 & dc <= 0),
+    share_sw = mean(dq < 0 & dc < 0), share_nw = mean(dq < 0 & dc >= 0),
+    share_same_effect = mean(dq == 0))
+}
+
+# The shares of row `k` of a PSA summary's comparisons as words, the share of
+# the same effect only when there is one (D201).
+.pex_quadrant_words <- function(pairwise, k) {
+  words <- c(share_ne = "more costly, more effective", share_se = "dominant",
+             share_sw = "less costly, less effective", share_nw = "dominated",
+             share_same_effect = "same effect")
+  shares <- unlist(pairwise[k, names(words)])
+  keep <- shares > 0 | names(words) != "share_same_effect"
+  paste0(words[keep], " ", .pex_pct(shares[keep], TRUE), collapse = "; ")
+}
+
 #' @rdname pex_run_psa
 #' @param object A `pex_psa` object.
 #' @param comparator Comparator strategy; defaults to the model setting.
@@ -1817,7 +1842,7 @@ summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
                inc_qaly_mean = mean(dq), inc_qaly_lower = qq[1L], inc_qaly_upper = qq[2L],
                icer = if (mean(dq) != 0) mean(dc) / mean(dq) else NA_real_,
                inmb_mean = mean(wtp * dq - dc), prob_cost_effective = mean(wtp * dq - dc > 0),
-               stringsAsFactors = FALSE)
+               as.list(.pex_quadrant_shares(dq, dc)), stringsAsFactors = FALSE)
   })
   pairwise <- do.call(rbind, pair)
   best <- .pex_nmb_best(wtp * object$qaly - object$cost)
@@ -1854,6 +1879,10 @@ print.pex_psa_summary <- function(x, ...) {
                      ICER = .pex_fmt(p$icer, 0),
                      `P(cost-effective)` = .pex_fmt(p$prob_cost_effective, 3),
                      check.names = FALSE), row.names = FALSE, right = FALSE)
+    cat("\nShare of samples in each quadrant of the cost-effectiveness plane\n")
+    cat(paste0("  ", p$strategy, ": ",
+               vapply(seq_len(nrow(p)), \(k) .pex_quadrant_words(p, k), ""), collapse = "\n"),
+        "\n")
   }
   cat("\nProbability each strategy is optimal at ", .pex_money(x$wtp, x$currency),
       " per QALY:\n", sep = "")

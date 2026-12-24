@@ -1702,7 +1702,9 @@ img, svg { max-width: 100%; height: auto; }
              paste0("<h3>Cost-effectiveness plane: ", .pex_xml(k), " compared with ",
                     .pex_xml(sm$comparator), "</h3>"),
              .pex_html_plot(function() pex_plot_ce_plane(psa, k),
-                            paste("Cost-effectiveness plane for", k), height = 5))
+                            paste("Cost-effectiveness plane for", k), height = 5),
+             paste0("<p>Share of the samples in each quadrant: ",
+                    .pex_xml(.pex_quadrant_words(pw, match(k, pw$strategy))), ".</p>"))
   }
   targets <- .pex_evppi_targets(model, psa$n_sim)
   ev <- pex_evppi(psa, sm$wtp, parameters = targets$targets, population = population,

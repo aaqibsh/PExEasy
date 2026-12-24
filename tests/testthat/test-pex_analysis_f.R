@@ -1038,6 +1038,19 @@ test_that("PSA summary reports means and intervals", {
   expect_output(print(sm), "New")
 })
 
+test_that("PSA summary gives the share of samples in each quadrant of the plane", {
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 50, seed = 1)
+  sm <- summary(psa, wtp = 20000)
+  dq <- psa$qaly[, "New"] - psa$qaly[, "Old"]
+  dc <- psa$cost[, "New"] - psa$cost[, "Old"]
+  cols <- c("share_ne", "share_se", "share_sw", "share_nw", "share_same_effect")
+  expect_equal(unname(unlist(sm$pairwise[cols])),
+               c(mean(dq > 0 & dc > 0), mean(dq > 0 & dc <= 0), mean(dq < 0 & dc < 0),
+                 mean(dq < 0 & dc >= 0), 0))
+  expect_output(print(sm), "Share of samples in each quadrant of the cost-effectiveness plane",
+                fixed = TRUE)
+})
+
 test_that("PSA summary prints small QALYs with the decimals of their means and bounds", {
   sm <- summary(pex_run_psa(pex_example("migraine_tree"), n_sim = 100, seed = 1))
   r <- sm$results
