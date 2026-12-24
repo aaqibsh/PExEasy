@@ -8145,3 +8145,38 @@ later), **Open** (needs your input before going further).
 - **Test:** at one point the means and probabilities equal a PSA's samples
   run with x and y set by hand; each map draws; the probability map needs
   samples.
+
+### D204. Survival curves from other software's estimates — Adopted **[discuss]**
+
+- **What:** `pex_survival_curve(software = )` takes the estimates of
+  survival's `survreg()` (whose intercept and scale SAS's PROC LIFEREG also
+  reports) and of Stata's `streg` in its proportional hazards and
+  accelerated failure time metrics, with their covariance matrix or
+  standard errors, and converts them to flexsurv's parameters. The app's
+  curve card has a *Parametrization* box.
+- **Why:** D74's and D121's [discuss] (3): publications and submissions
+  give survreg's or Stata's estimates and covariance matrices, which users
+  converted by hand (the guide did so for survreg).
+- **How:** each conversion is a signed permutation of the estimates on
+  flexsurv's scale (survreg's Weibull: log shape = -log_scale, log scale =
+  intercept; Stata's PH Weibull is flexsurv's `weibull_ph` with log shape
+  = ln_p and log scale = cons; and so on), so values, variances and
+  covariances convert exactly. The checks run in the software's names, and
+  `cov` and `se` may use its own, such as `(Intercept)`, `Log(scale)`,
+  `_cons` and `/ln_p`.
+- **[discuss]:** (1) the estimates are given as the software estimates
+  them (the log of survreg's scale, Stata's ln_p, ln_sig and ln_gam), not
+  the derived values its tables also show (the scale, p, sigma, gamma), so
+  that one set of names serves the values and the covariance matrix; (2)
+  SAS is not a choice of its own: its covariance matrix may hold the scale
+  itself rather than its log, which the documentation asks users to
+  check; (3) Stata's PH Weibull becomes `weibull_ph`, an exact conversion,
+  rather than the AFT Weibull; (4) no cure models or splines from other
+  software (Stata's stpm2 orthogonalizes its splines by default, and its
+  cure models come from user-written commands); (5) a constant shown as a
+  hazard or time ratio must be logged by the user, as the documentation
+  says.
+- **Test:** survreg's Weibull fit to the lung data gives its curve and the
+  covariance it implies; Stata's PH Weibull, AFT log-logistic and AFT
+  exponential convert as written; refusals; the card makes a curve from
+  Stata's estimates.

@@ -673,6 +673,31 @@ test_that(".pex_curve_choices puts the curve made first, then the fitted curves 
   expect_identical(.pex_curve_choices(NULL, NULL), character(0))
 })
 
+test_that("the fit page makes a curve from Stata's estimates", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  html <- as.character(.pex_fit_ui())
+  for (id in c("pc_software", "pc_stata_ph_weibull_cons", "pc_stata_ph_weibull_ln_p",
+               "pc_survreg_lognormal_log_scale", "pc_stata_aft_gengamma_kappa")) {
+    expect_match(html, paste0("id=\"", id, "\""), fixed = TRUE)
+  }
+  expect_match(html, "S(t) = exp(-exp(cons) * t^exp(ln_p))", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    session$setInputs(pc_name = "os", pc_software = "stata_ph", pc_dist = "weibull",
+                      pc_unit = "months", pc_stata_ph_weibull_cons = "-3.9",
+                      pc_stata_ph_weibull_ln_p = "0.26", pc_cov = "", pc_se = "", pc_make = 1)
+    want <- pex_survival_curve("os", "weibull", cons = -3.9, ln_p = 0.26, unit = "months",
+                               software = "stata_ph")
+    expect_equal(fit_page$curve(), want)
+    expect_match(output$pc_note$html, paste("converted from Stata's streg, proportional hazards",
+                                            "metric to os_shape = 1.30 and os_scale = 0.0202."),
+                 fixed = TRUE)
+    session$setInputs(pc_dist = "gamma", pc_make = 2)
+    expect_match(output$pc_note$html, "Choose the distribution.", fixed = TRUE)
+  })
+})
 test_that("the fit page makes a curve from its parameters and puts it into a Markov model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

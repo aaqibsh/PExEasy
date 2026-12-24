@@ -14,7 +14,8 @@ pex_survival_curve(
   unit = "years",
   clock = "time",
   cov = NULL,
-  se = NULL
+  se = NULL,
+  software = "flexsurv"
 )
 }
 \arguments{
@@ -58,12 +59,18 @@ any order, or unnamed and in the order of the parameters, \code{theta} first.}
 \item{se}{\code{NULL}, or, without \code{cov}, the standard errors of the estimates
 on the scale of \code{cov}, one for each parameter, named after them in any
 order, or unnamed and in the order of the parameters, \code{theta} first.}
+
+\item{software}{\code{"flexsurv"}, the default, for flexsurv's parametrization,
+or the software whose estimates the parameters, \code{cov} and \code{se} are,
+converted to flexsurv's (see Details): \code{"survreg"} (also for SAS's PROC
+LIFEREG), \code{"stata_ph"} or \code{"stata_aft"}.}
 }
 \value{
 A \code{pex_survival_fit} object, as \code{\link[=pex_survival_fit]{pex_survival_fit()}} returns, with
-\code{statistics} \code{NULL} and \code{source = "parameters"} in \code{curve}. Without
-\code{cov}, the interval of a cure model's \code{cure_fraction} is the estimate
-itself.
+\code{statistics} \code{NULL} and \code{source = "parameters"} in \code{curve}, and, with
+another \code{software}, its name in \code{software} and the estimates given in
+\code{reported}. Without \code{cov}, the interval of a cure model's
+\code{cure_fraction} is the estimate itself.
 }
 \description{
 Makes a survival curve from a distribution and the values of its
@@ -86,12 +93,35 @@ The parameters are those of flexsurv and of PExEasy's survival helpers
 its \code{knots} on log time, as flexsurv's \code{flexsurvspline()} gives them. A
 cure model has a cure fraction \code{theta}, the share of people who never
 have the event, between 0 and 1 (0 and 1 themselves only with the
-identity link and without \code{cov}). Other software and publications may
-parametrize a distribution otherwise: a Weibull fitted with survival's
-\code{survreg()}, for example, has the flexsurv shape \code{1 / fit$scale} and
-scale \code{exp(coef(fit))}. Covariates are not part of the curve: write a
-treatment effect, such as a hazard ratio, in the model's formulas with
-the curve's parameters.
+identity link and without \code{cov}). Other software parametrizes some
+distributions otherwise: \code{software} takes their estimates (see below).
+Covariates are not part of the curve: write a treatment effect, such as a
+hazard ratio, in the model's formulas with the curve's parameters.
+
+With \code{software}, the parameters are another software's estimates, as it
+estimates them and its covariance matrix holds them, converted exactly to
+flexsurv's parameters (each is one of them, on its scale, or minus one):
+with \code{"survreg"}, those of survival's \code{survreg()} without covariates, its
+\code{intercept} (\code{coef(fit)}) and \code{log_scale} (\code{log(fit$scale)}, shown by
+\code{summary(fit)} as \code{Log(scale)}) of an \code{"exponential"} (intercept only),
+\code{"weibull"}, \code{"loglogistic"} or \code{"lognormal"} curve, with \code{vcov(fit)} as
+\code{cov}. SAS's PROC LIFEREG reports the same intercept and the scale itself,
+whose log is \code{log_scale} (check the scale of its covariance matrix: \code{cov}
+needs the log of the scale). With \code{"stata_ph"}, those of Stata's \code{streg}
+in its proportional hazards metric: the constant \code{cons} of an
+\code{"exponential"}, \code{"weibull"} (with \code{ln_p}) or \code{"gompertz"} (with \code{gamma})
+curve; with \code{"stata_aft"}, its accelerated failure time metric: the
+constant \code{cons} of an \code{"exponential"}, \code{"weibull"} (with \code{ln_p}),
+\code{"loglogistic"} (with \code{ln_gam}), \code{"lognormal"} (with \code{ln_sig}) or
+\code{"gengamma"} (with \code{ln_sig} and \code{kappa}) curve, with \code{e(V)} as \code{cov}.
+\code{cons} is the constant itself, as \code{e(b)} holds it: when Stata reports
+hazard ratios or time ratios, its table can show the exponential of the
+constant instead (the baseline hazard or time), whose log is \code{cons}. The
+rows and columns of \code{cov}, and the names in \code{se}, can be named after these
+estimates or as the software names them, such as \code{(Intercept)} and
+\code{Log(scale)}, or \verb{_cons} and \verb{/ln_p}. Stata's proportional hazards Weibull
+is flexsurv's \code{"weibull_ph"}. Cure models and splines are given in
+flexsurv's parametrization.
 
 \code{cov} is the covariance matrix of the estimates on the scale flexsurv
 estimates them on, as \code{vcov()} of a flexsurv or flexsurvcure fit gives
@@ -128,6 +158,16 @@ x$correlations
 # A mixture cure model in which 20\% of people are cured
 pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, theta = 0.2,
                    cure = "mixture", unit = "months")
+
+# The first curve from the estimates of survival's survreg(): its intercept
+# and the log of its scale
+pex_survival_curve("os", "weibull", intercept = log(18),
+                   log_scale = -log(1.2), unit = "months",
+                   software = "survreg")
+
+# A Weibull curve from Stata's streg in its proportional hazards metric
+pex_survival_curve("os", "weibull", cons = -3.9, ln_p = 0.26,
+                   unit = "months", software = "stata_ph")
 }
 \seealso{
 \link{pex_survival} for the formulas, \code{\link[=pex_survival_fit]{pex_survival_fit()}} for curves

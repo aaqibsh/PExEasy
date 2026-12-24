@@ -407,7 +407,13 @@
     }
     paste0("Its survival falls to 50% at ", median, " and is ", percent(at$end), " at ", end, ".")
   }
-  paste0("Made the curve ", cv$name, ": ", cv$label, ", parameters in ", cv$unit, ". ", where,
+  converted <- if (!is.null(cv$software)) {
+    p <- curve$parameters
+    paste0(", converted from ", .pex_software_labels[[cv$software]], " to ",
+           .pex_and(paste(p$name, "=", num(p$value))))
+  }
+  paste0("Made the curve ", cv$name, ": ", cv$label, ", parameters in ", cv$unit, converted, ". ",
+         where,
          if (all(curve$parameters$dist == "fixed")) {
            " Without a covariance matrix, its parameters are fixed in the probabilistic analysis."
          })
@@ -561,12 +567,18 @@
       bslib::card_header("A curve from its parameters"),
       shiny::p(class = "text-muted",
                "Make a curve from the parameters a publication gives, such as those of a",
-               "flexsurv fit. Check that the survival function written beside the boxes is the",
-               "publication's, and that the median in the note is the publication's: a curve",
-               "with its parameters in another unit of time, or in another software's",
-               "parametrization, looks like any other curve."),
+               "flexsurv, survreg() or Stata fit. Check that the survival function written",
+               "beside the boxes is the publication's, and that the median in the note is the",
+               "publication's: a curve with its parameters in another unit of time, or in",
+               "another parametrization than the one chosen, looks like any other curve."),
       shiny::div(class = "pex-inline",
                  shiny::textInput("pc_name", "Name of the parameters", "os", width = "12rem"),
+                 shiny::selectInput("pc_software", "Parametrization",
+                                    c("flexsurv" = "flexsurv",
+                                      "R's survreg() or SAS's LIFEREG" = "survreg",
+                                      "Stata's streg, proportional hazards" = "stata_ph",
+                                      "Stata's streg, accelerated failure time" = "stata_aft"),
+                                    width = "18rem"),
                  shiny::selectInput("pc_dist", "Distribution",
                                     stats::setNames(names(.pex_fit_labels), .pex_fit_labels),
                                     selected = "weibull", width = "16rem"),
@@ -579,54 +591,88 @@
                                       c("Since the start of the model" = "time",
                                         "Since entering the state" = "time_in_state"),
                                       width = "16rem"))),
-      # Spline curves have no cure model (D112).
+      # flexsurv's boxes, then another software's (D204), which has neither
+      # splines nor cure models. Spline curves have no cure model (D112).
       shiny::conditionalPanel(
-        paste(is_spline, "< 0"),
-        shiny::div(class = "pex-inline",
-                   shiny::selectInput("pc_cure", "Cure fraction",
-                                      c("None" = "none", "Mixture cure model" = "mixture",
-                                        "Non-mixture cure model" = "non_mixture"),
-                                      width = "14rem"),
-                   shiny::conditionalPanel(
-                     "input.pc_cure != 'none'",
-                     shiny::div(class = "pex-inline",
-                                shiny::selectInput("pc_link", "Link",
-                                                   c("Logistic" = "logistic",
-                                                     "Log(-log)" = "loglog", "Probit" = "probit",
-                                                     "Identity" = "identity"),
-                                                   width = "12rem"),
-                                shiny::textInput("pc_theta", "Cure fraction theta, from 0 to 1", "",
-                                                 width = "14rem")))),
-        lapply(setdiff(names(.pex_fit_labels), splines), function(d) {
-          pars <- names(formals(get(paste0("surv_", d), mode = "function")))[-1L]
-          shiny::conditionalPanel(
-            paste0("input.pc_dist == '", d, "'"),
-            shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]),
-            shiny::div(class = "pex-inline",
-                       lapply(pars, function(p) {
-                         shiny::textInput(paste0("pc_", d, "_", p), p, "", width = "10rem")
-                       })))
+        "input.pc_software == 'flexsurv'",
+        shiny::conditionalPanel(
+          paste(is_spline, "< 0"),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("pc_cure", "Cure fraction",
+                                        c("None" = "none", "Mixture cure model" = "mixture",
+                                          "Non-mixture cure model" = "non_mixture"),
+                                        width = "14rem"),
+                     shiny::conditionalPanel(
+                       "input.pc_cure != 'none'",
+                       shiny::div(class = "pex-inline",
+                                  shiny::selectInput("pc_link", "Link",
+                                                     c("Logistic" = "logistic",
+                                                       "Log(-log)" = "loglog", "Probit" = "probit",
+                                                       "Identity" = "identity"),
+                                                     width = "12rem"),
+                                  shiny::textInput("pc_theta",
+                                                   "Cure fraction theta, from 0 to 1", "",
+                                                   width = "14rem")))),
+          lapply(setdiff(names(.pex_fit_labels), splines), function(d) {
+            pars <- names(formals(get(paste0("surv_", d), mode = "function")))[-1L]
+            shiny::conditionalPanel(
+              paste0("input.pc_dist == '", d, "'"),
+              shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]),
+              shiny::div(class = "pex-inline",
+                         lapply(pars, function(p) {
+                           shiny::textInput(paste0("pc_", d, "_", p), p, "", width = "10rem")
+                         })))
+          })),
+        shiny::conditionalPanel(
+          paste(is_spline, ">= 0"),
+          lapply(splines, function(d) {
+            shiny::conditionalPanel(paste0("input.pc_dist == '", d, "'"),
+                                    shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]))
+          }),
+          shiny::div(class = "pex-inline",
+                     shiny::textInput("pc_spline_knots", "Knots, on log time", "", width = "20rem"),
+                     shiny::textInput("pc_spline_gammas", "Coefficients gamma0, gamma1, ...", "",
+                                      width = "20rem")))),
+      shiny::conditionalPanel(
+        "input.pc_software != 'flexsurv'",
+        lapply(names(.pex_curve_software), function(s) {
+          lapply(names(.pex_curve_software[[s]]), function(d) {
+            spec <- .pex_curve_software[[s]][[d]]
+            shiny::conditionalPanel(
+              paste0("input.pc_software == '", s, "' && input.pc_dist == '", d, "'"),
+              shiny::p(class = "text-muted",
+                       paste0(spec$survival, ", with t in the unit of the parameters and the ",
+                              "estimates as ", .pex_software_labels[[s]], " reports them.")),
+              shiny::div(class = "pex-inline",
+                         lapply(spec$pars, function(p) {
+                           shiny::textInput(paste0("pc_", s, "_", d, "_", p), p, "",
+                                            width = "10rem")
+                         })))
+          })
         })),
-      shiny::conditionalPanel(
-        paste(is_spline, ">= 0"),
-        lapply(splines, function(d) {
-          shiny::conditionalPanel(paste0("input.pc_dist == '", d, "'"),
-                                  shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]))
-        }),
-        shiny::div(class = "pex-inline",
-                   shiny::textInput("pc_spline_knots", "Knots, on log time", "", width = "20rem"),
-                   shiny::textInput("pc_spline_gammas", "Coefficients gamma0, gamma1, ...", "",
-                                    width = "20rem"))),
       shiny::textAreaInput("pc_cov", "Covariance matrix of the estimates (optional)", "",
                            rows = 4, width = "100%"),
-      shiny::p(class = "text-muted",
-               "Paste it with the names of the parameters in its first row and first column:",
-               "theta for the cure fraction, and gamma0, gamma1, ... for a spline's",
-               "coefficients. Its scale is flexsurv's, as vcov() of a flexsurv or flexsurvcure",
-               "fit gives it: the log of a positive parameter, such as a Weibull's shape and",
-               "scale, and a cure fraction on the scale of its link. Without it, the parameters",
-               "are fixed in the probabilistic analysis, unless their standard errors are given",
-               "below."),
+      shiny::conditionalPanel(
+        "input.pc_software == 'flexsurv'",
+        shiny::p(class = "text-muted",
+                 "Paste it with the names of the parameters in its first row and first column:",
+                 "theta for the cure fraction, and gamma0, gamma1, ... for a spline's",
+                 "coefficients. Its scale is flexsurv's, as vcov() of a flexsurv or flexsurvcure",
+                 "fit gives it: the log of a positive parameter, such as a Weibull's shape and",
+                 "scale, and a cure fraction on the scale of its link. Without it, the parameters",
+                 "are fixed in the probabilistic analysis, unless their standard errors are",
+                 "given below.")),
+      shiny::conditionalPanel(
+        "input.pc_software != 'flexsurv'",
+        shiny::p(class = "text-muted",
+                 "Paste it with the names of the estimates in its first row and first column,",
+                 "as the boxes or the software name them, such as (Intercept) and Log(scale),",
+                 "or _cons and /ln_p: vcov() of survreg(), or e(V) of Stata. Its scale is the",
+                 "estimates' own, which PExEasy converts to flexsurv's. With Stata, cons is",
+                 "the constant itself: when Stata reports hazard or time ratios, its table can",
+                 "show the exponential of the constant instead. SAS's LIFEREG reports the scale",
+                 "itself: log_scale is its log. Without the matrix, the parameters are fixed in",
+                 "the probabilistic analysis, unless their standard errors are given below.")),
       shiny::textInput("pc_se", "Or standard errors of the estimates, on the same scale (optional)",
                        "", width = "100%", placeholder = "shape 0.08, scale 0.05"),
       shiny::p(class = "text-muted",
@@ -974,14 +1020,18 @@
     fail <- \(msg) notes$curve <- .pex_fit_note(error = msg)
     name <- .pex_typed_text(input$pc_name)
     if (!nzchar(name)) return(fail("Name the parameters, for example os for overall survival."))
+    software <- if (chosen(input$pc_software)) input$pc_software else "flexsurv"
+    other <- software %in% names(.pex_curve_software)
     dist <- input$pc_dist
-    if (!chosen(dist) || !dist %in% names(.pex_fit_labels)) return(fail("Choose the distribution."))
+    offered <- if (other) names(.pex_curve_software[[software]]) else names(.pex_fit_labels)
+    if (!chosen(dist) || !dist %in% offered) return(fail("Choose the distribution."))
     if (!chosen(input$pc_unit)) return(fail("Choose the unit of time of the parameters."))
     horizon <- horizon_years()
     if (is.null(horizon)) return(fail(no_horizon))
     spline <- startsWith(dist, "spline")
-    # The page hides the cure fraction of a spline curve, which has none.
-    cure <- if (spline || !chosen(input$pc_cure)) "none" else input$pc_cure
+    # The page hides the cure fraction of a spline curve, which has none, and
+    # of another software's curve, given without one.
+    cure <- if (other || spline || !chosen(input$pc_cure)) "none" else input$pc_cure
     link <- if (chosen(input$pc_link)) input$pc_link else "logistic"
     clock <- if (model()$type == "psm" || !chosen(input$pc_clock)) "time" else input$pc_clock
     args <- tryCatch({
@@ -998,6 +1048,11 @@
                if (length(gammas) == 1L) " is" else " are", " given.", call. = FALSE)
         }
         values[paste0("gamma", seq_along(gammas) - 1L)] <- as.list(gammas)
+      } else if (other) {
+        for (p in .pex_curve_software[[software]][[dist]]$pars) {
+          values[[p]] <- .pex_read_number(input[[paste0("pc_", software, "_", dist, "_", p)]],
+                                          paste("the value of", p))
+        }
       } else {
         for (p in names(formals(get(paste0("surv_", dist), mode = "function")))[-1L]) {
           values[[p]] <- .pex_read_number(input[[paste0("pc_", dist, "_", p)]],
@@ -1019,7 +1074,8 @@
         do.call(pex_survival_curve,
                 c(list(name, dist), args$values,
                   list(knots = args$knots, cure = cure, link = link, unit = input$pc_unit,
-                       clock = clock, cov = args$cov, se = args$se))),
+                       clock = clock, cov = args$cov, se = args$se,
+                       software = if (other) software else "flexsurv"))),
         warning = function(w) {
           caught <<- c(caught, .pex_curve_message(conditionMessage(w)))
           invokeRestart("muffleWarning")
@@ -1043,6 +1099,15 @@
     shiny::updateSelectInput(session, "fit_use", choices = .pex_curve_choices(fits(), curve),
                              selected = "parameters")
   })
+  # Another software's distributions (D204), keeping the one chosen where it
+  # has it.
+  shiny::observeEvent(input$pc_software, {
+    soft <- .pex_curve_software[[input$pc_software]]
+    choices <- names(if (is.null(soft)) .pex_fit_labels else soft)
+    choices <- stats::setNames(choices, .pex_fit_labels[choices])
+    selected <- if (isTRUE(input$pc_dist %in% choices)) input$pc_dist else "weibull"
+    shiny::updateSelectInput(session, "pc_dist", choices = choices, selected = selected)
+  }, ignoreInit = TRUE)
   output$pc_note <- shiny::renderUI({
     if (!is.null(notes$curve)) return(notes$curve)
     curve <- typed()

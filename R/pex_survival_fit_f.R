@@ -16,6 +16,66 @@
                      gengamma = "generalized gamma", spline = "spline, hazard scale",
                      spline_odds = "spline, odds scale", spline_normal = "spline, normal scale")
 
+.pex_software_labels <- c(flexsurv = "flexsurv", survreg = "survival's survreg()",
+                          stata_ph = "Stata's streg, proportional hazards metric",
+                          stata_aft = "Stata's streg, accelerated failure time metric")
+
+# Other software's parametrizations of a curve (D204): for each software and
+# distribution, the curve's helper, the software's estimates as it reports
+# them and its covariance matrix holds them, the survival in their terms, and
+# for each of the helper's parameters, on flexsurv's scale (the log of a
+# positive parameter), the estimate it is (`from`) and its sign. Each is a
+# signed permutation, so values, standard errors and covariances convert
+# exactly.
+.pex_curve_software <- local({
+  spec <- function(helper, pars, from, sign, survival) {
+    list(helper = helper, pars = pars, from = from, sign = sign, survival = survival)
+  }
+  aft <- c("intercept", "log_scale")
+  list(
+    survreg = list(
+      exponential = spec("exponential", "intercept", 1L, -1, "S(t) = exp(-t / exp(intercept))"),
+      weibull = spec("weibull", aft, 2:1, c(-1, 1),
+                     "S(t) = exp(-(t / exp(intercept))^(1 / exp(log_scale)))"),
+      loglogistic = spec("loglogistic", aft, 2:1, c(-1, 1),
+                         "S(t) = 1 / (1 + (t / exp(intercept))^(1 / exp(log_scale)))"),
+      lognormal = spec("lognormal", aft, 1:2, c(1, 1),
+                       "S(t) = 1 - Phi((log(t) - intercept) / exp(log_scale))")),
+    stata_ph = list(
+      exponential = spec("exponential", "cons", 1L, 1, "S(t) = exp(-exp(cons) * t)"),
+      weibull = spec("weibull_ph", c("cons", "ln_p"), 2:1, c(1, 1),
+                     "S(t) = exp(-exp(cons) * t^exp(ln_p))"),
+      gompertz = spec("gompertz", c("cons", "gamma"), 2:1, c(1, 1),
+                      "S(t) = exp(-(exp(cons) / gamma) * (exp(gamma * t) - 1))")),
+    stata_aft = list(
+      exponential = spec("exponential", "cons", 1L, -1, "S(t) = exp(-exp(-cons) * t)"),
+      weibull = spec("weibull", c("cons", "ln_p"), 2:1, c(1, 1),
+                     "S(t) = exp(-(exp(-cons) * t)^exp(ln_p))"),
+      loglogistic = spec("loglogistic", c("cons", "ln_gam"), 2:1, c(-1, 1),
+                         "S(t) = 1 / (1 + (exp(-cons) * t)^(1 / exp(ln_gam)))"),
+      lognormal = spec("lognormal", c("cons", "ln_sig"), 1:2, c(1, 1),
+                       "S(t) = 1 - Phi((log(t) - cons) / exp(ln_sig))"),
+      gengamma = spec("gengamma", c("cons", "ln_sig", "kappa"), 1:3, c(1, 1, 1),
+                      paste("Stata's generalized gamma: flexsurv's with mu = cons,",
+                            "sigma = exp(ln_sig) and Q = kappa")))
+  )
+})
+
+# The names of other software's estimates as pex_survival_curve() names them
+# (D204): survreg's "(Intercept)" and "Log(scale)", and Stata's "_cons",
+# "_t:_cons", "/ln_p" and "ln_p:_cons".
+.pex_software_names <- function(x) {
+  if (is.null(x)) return(NULL)
+  x <- sub("^/", "", trimws(x))
+  eq <- ifelse(grepl(":", x, fixed = TRUE), sub(":.*$", "", x), "")
+  term <- sub("^.*:", "", x)
+  x <- ifelse(term == "_cons" & !eq %in% c("", "_t"), eq, term)
+  x[x == "_cons"] <- "cons"
+  x[x == "(Intercept)"] <- "intercept"
+  x[x == "Log(scale)"] <- "log_scale"
+  x
+}
+
 .pex_fit_supported <- paste0("flexsurvreg() fits with distribution \"exp\", \"weibull\", ",
                              "\"weibullPH\", \"gompertz\", \"llogis\", \"lnorm\", \"gamma\" ",
                              "or \"gengamma\", and flexsurvspline() fits")
@@ -381,12 +441,35 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' its `knots` on log time, as flexsurv's `flexsurvspline()` gives them. A
 #' cure model has a cure fraction `theta`, the share of people who never
 #' have the event, between 0 and 1 (0 and 1 themselves only with the
-#' identity link and without `cov`). Other software and publications may
-#' parametrize a distribution otherwise: a Weibull fitted with survival's
-#' `survreg()`, for example, has the flexsurv shape `1 / fit$scale` and
-#' scale `exp(coef(fit))`. Covariates are not part of the curve: write a
-#' treatment effect, such as a hazard ratio, in the model's formulas with
-#' the curve's parameters.
+#' identity link and without `cov`). Other software parametrizes some
+#' distributions otherwise: `software` takes their estimates (see below).
+#' Covariates are not part of the curve: write a treatment effect, such as a
+#' hazard ratio, in the model's formulas with the curve's parameters.
+#'
+#' With `software`, the parameters are another software's estimates, as it
+#' estimates them and its covariance matrix holds them, converted exactly to
+#' flexsurv's parameters (each is one of them, on its scale, or minus one):
+#' with `"survreg"`, those of survival's `survreg()` without covariates, its
+#' `intercept` (`coef(fit)`) and `log_scale` (`log(fit$scale)`, shown by
+#' `summary(fit)` as `Log(scale)`) of an `"exponential"` (intercept only),
+#' `"weibull"`, `"loglogistic"` or `"lognormal"` curve, with `vcov(fit)` as
+#' `cov`. SAS's PROC LIFEREG reports the same intercept and the scale itself,
+#' whose log is `log_scale` (check the scale of its covariance matrix: `cov`
+#' needs the log of the scale). With `"stata_ph"`, those of Stata's `streg`
+#' in its proportional hazards metric: the constant `cons` of an
+#' `"exponential"`, `"weibull"` (with `ln_p`) or `"gompertz"` (with `gamma`)
+#' curve; with `"stata_aft"`, its accelerated failure time metric: the
+#' constant `cons` of an `"exponential"`, `"weibull"` (with `ln_p`),
+#' `"loglogistic"` (with `ln_gam`), `"lognormal"` (with `ln_sig`) or
+#' `"gengamma"` (with `ln_sig` and `kappa`) curve, with `e(V)` as `cov`.
+#' `cons` is the constant itself, as `e(b)` holds it: when Stata reports
+#' hazard ratios or time ratios, its table can show the exponential of the
+#' constant instead (the baseline hazard or time), whose log is `cons`. The
+#' rows and columns of `cov`, and the names in `se`, can be named after these
+#' estimates or as the software names them, such as `(Intercept)` and
+#' `Log(scale)`, or `_cons` and `/ln_p`. Stata's proportional hazards Weibull
+#' is flexsurv's `"weibull_ph"`. Cure models and splines are given in
+#' flexsurv's parametrization.
 #'
 #' `cov` is the covariance matrix of the estimates on the scale flexsurv
 #' estimates them on, as `vcov()` of a flexsurv or flexsurvcure fit gives
@@ -434,11 +517,16 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' @param se `NULL`, or, without `cov`, the standard errors of the estimates
 #'   on the scale of `cov`, one for each parameter, named after them in any
 #'   order, or unnamed and in the order of the parameters, `theta` first.
+#' @param software `"flexsurv"`, the default, for flexsurv's parametrization,
+#'   or the software whose estimates the parameters, `cov` and `se` are,
+#'   converted to flexsurv's (see Details): `"survreg"` (also for SAS's PROC
+#'   LIFEREG), `"stata_ph"` or `"stata_aft"`.
 #'
 #' @return A `pex_survival_fit` object, as [pex_survival_fit()] returns, with
-#'   `statistics` `NULL` and `source = "parameters"` in `curve`. Without
-#'   `cov`, the interval of a cure model's `cure_fraction` is the estimate
-#'   itself.
+#'   `statistics` `NULL` and `source = "parameters"` in `curve`, and, with
+#'   another `software`, its name in `software` and the estimates given in
+#'   `reported`. Without `cov`, the interval of a cure model's
+#'   `cure_fraction` is the estimate itself.
 #' @seealso [pex_survival] for the formulas, [pex_survival_fit()] for curves
 #'   fitted with flexsurv, [pex_fit_survival()] to fit curves to data, and
 #'   [pex_add_survival_fit()].
@@ -462,9 +550,19 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' # A mixture cure model in which 20% of people are cured
 #' pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, theta = 0.2,
 #'                    cure = "mixture", unit = "months")
+#'
+#' # The first curve from the estimates of survival's survreg(): its intercept
+#' # and the log of its scale
+#' pex_survival_curve("os", "weibull", intercept = log(18),
+#'                    log_scale = -log(1.2), unit = "months",
+#'                    software = "survreg")
+#'
+#' # A Weibull curve from Stata's streg in its proportional hazards metric
+#' pex_survival_curve("os", "weibull", cons = -3.9, ln_p = 0.26,
+#'                    unit = "months", software = "stata_ph")
 pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "none",
                                link = "logistic", unit = "years", clock = "time", cov = NULL,
-                               se = NULL) {
+                               se = NULL, software = "flexsurv") {
   fn <- "pex_survival_curve"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   .pex_check_curve_args(name, unit, clock, fn)
@@ -485,7 +583,29 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   if (!is.character(link) || length(link) != 1L || !link %in% names(.pex_cure_links)) {
     refuse("'link' must be 'logistic', 'loglog', 'probit' or 'identity'.")
   }
+  if (!is.character(software) || length(software) != 1L ||
+      !software %in% names(.pex_software_labels)) {
+    refuse("'software' must be 'flexsurv', 'survreg', 'stata_ph' or 'stata_aft'.")
+  }
   helper <- if (distribution %in% helpers) distribution else .pex_fit_helpers[[distribution]]
+  # Another software's estimates (D204): its curve's helper, and its
+  # estimates checked by their own names, as numbers of any sign, then
+  # converted to flexsurv's after the checks of cov and se.
+  other <- software != "flexsurv"
+  if (other) {
+    soft <- .pex_curve_software[[software]]
+    family <- if (helper == "weibull_ph" && software == "stata_ph") "weibull" else helper
+    if (!family %in% names(soft)) {
+      refuse(.pex_software_labels[[software]], " gives no ", .pex_q(distribution),
+             " curve here: its curves are ", .pex_and(.pex_q(names(soft))), ".")
+    }
+    if (cure != "none") {
+      refuse("a cure model is given in flexsurvcure's parametrization, with software = ",
+             "\"flexsurv\".")
+    }
+    soft <- soft[[family]]
+    helper <- soft$helper
+  }
   spline <- startsWith(helper, "spline")
   if (spline && cure != "none") refuse("spline curves have no cure model.")
   if (!spline && !is.null(knots)) refuse("'knots' are given only for spline curves.")
@@ -513,6 +633,12 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   if (cure != "none") {
     pars <- c("theta", pars)
     log_scale <- c(FALSE, log_scale)
+  }
+  if (other) {
+    flexsurv_pars <- pars
+    flexsurv_log <- log_scale
+    pars <- soft$pars
+    log_scale <- rep(FALSE, length(pars))
   }
   values <- list(...)
   given <- names(values)
@@ -576,6 +702,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
                paste0(n_par, " standard errors above 0, one for each of the curve's "),
              if (n_par == 1L) "parameter." else "parameters.")
     }
+    if (other) names(se) <- .pex_software_names(names(se))
     if (!is.null(names(se))) {
       if (anyDuplicated(names(se)) || !setequal(names(se), pars)) {
         refuse("name the standard errors in 'se' after the curve's parameters (",
@@ -601,6 +728,11 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     }
     rows <- rownames(cov)
     cols <- colnames(cov)
+    if (other) {
+      rows <- .pex_software_names(rows)
+      cols <- .pex_software_names(cols)
+      dimnames(cov) <- list(rows, cols)
+    }
     named <- \(x) !is.null(x) && !anyDuplicated(x) && setequal(x, pars)
     if (!(is.null(rows) && is.null(cols)) && !(named(rows) && named(cols))) {
       refuse("name the rows and columns of 'cov' alike, after the curve's parameters (",
@@ -629,6 +761,22 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     }
     opt <- seq_len(n_par)
   }
+  reported <- NULL
+  if (other) {
+    reported <- stats::setNames(estimates, pars)
+    estimates <- soft$sign * estimates[soft$from]
+    if (length(opt) > 0L) {
+      cov <- cov[soft$from, soft$from, drop = FALSE] * outer(soft$sign, soft$sign)
+    }
+    pars <- flexsurv_pars
+    log_scale <- flexsurv_log
+    values <- ifelse(log_scale, exp(estimates), estimates)
+    j <- match(TRUE, !is.finite(values) | (log_scale & values <= 0))
+    if (!is.na(j)) {
+      refuse("the estimates give the curve a ", pars[j], " of ", format(values[j]),
+             " in flexsurv's parametrization: check them.")
+    }
+  }
 
   out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
                              estimates = estimates, opt = opt, cov = cov, coefs = character(0),
@@ -642,6 +790,10 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   # The values as given, rather than the exponential of their logarithm.
   out$parameters$value[log_scale] <- values[log_scale]
   out$curve$source <- "parameters"
+  if (other) {
+    out$curve$software <- software
+    out$curve$reported <- reported
+  }
   # A spline that falls between two knots gives a survival that rises there
   # (D112).
   rise <- if (spline) .pex_spline_rise(estimates, knots)
@@ -1055,6 +1207,7 @@ print.pex_survival_fit <- function(x, ...) {
   cv <- x$curve
   cat("Survival curve ", .pex_q(cv$name), ": ", cv$label,
       if (identical(cv$source, "parameters")) ", parameters in " else ", fitted in ", cv$unit,
+      if (!is.null(cv$software)) paste0(", converted from ", .pex_software_labels[[cv$software]]),
       "; formulas on the clock ", .pex_q(cv$clock), "\n", sep = "")
   if (isTRUE(cv$relative)) {
     cat("Relative survival: combine the curve with the population's survival.\n")

@@ -27535,6 +27535,15 @@ samples, map and strategy boxes; report and methods updated; guide
 paragraph. Two new tests, run once, passed (8 and 5 expectations); the
 report and methods were run once. Untried: the tab in a browser.
 
+## 11.74 Survival curves from other software's estimates (D204)
+
+`pex_survival_curve(software = "survreg" / "stata_ph" / "stata_aft")`
+converts survreg's and Stata's estimates, covariance and standard errors to
+flexsurv's (`.pex_curve_software`, `.pex_software_names()`); the curve card
+has a *Parametrization* box with each software's boxes; the guide's survreg
+example uses it. Two new tests, run once, passed (15 and 9 expectations).
+Untried: the card in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

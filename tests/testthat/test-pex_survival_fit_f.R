@@ -749,6 +749,43 @@ test_that("pex_survival_curve draws parameters independently from standard error
                "2 standard errors above 0")
 })
 
+test_that("pex_survival_curve converts survreg's and Stata's estimates to flexsurv's", {
+  skip_if_not_installed("survival")
+  fit <- survival::survreg(survival::Surv(time, status) ~ 1, data = survival::lung,
+                           dist = "weibull")
+  v <- vcov(fit)
+  x <- pex_survival_curve("os", "weibull", intercept = coef(fit)[[1]],
+                          log_scale = log(fit$scale), cov = v, unit = "days",
+                          software = "survreg")
+  expect_equal(x$parameters$value, c(1 / fit$scale, exp(coef(fit)[[1]])))
+  expect_equal(x$parameters$se, sqrt(c(v[2, 2], v[1, 1])))
+  expect_equal(x$correlations$correlation, -stats::cov2cor(v)[1, 2])
+  t <- c(100, 400)
+  expect_equal(.pex_fit_survival_values(x, 1L, t / 365.25),
+               stats::pweibull(t, 1 / fit$scale, exp(coef(fit)[[1]]), lower.tail = FALSE))
+  expect_match(paste(utils::capture.output(print(x)), collapse = " "),
+               "converted from survival's survreg()", fixed = TRUE)
+
+  expect_warning(
+    y <- pex_survival_curve("os", "weibull", cons = -3.9, ln_p = 0.26,
+                            se = c("/ln_p" = 0.05, "_t:_cons" = 0.2), software = "stata_ph"),
+    "drawn independently")
+  expect_equal(y$curve$distribution, "weibull_ph")
+  expect_equal(y$parameters$value, exp(c(0.26, -3.9)))
+  expect_equal(y$parameters$se, c(0.05, 0.2))
+  expect_equal(y$curve$reported, c(cons = -3.9, ln_p = 0.26))
+  z <- pex_survival_curve("os", "loglogistic", cons = 2, ln_gam = log(0.5), software = "stata_aft")
+  expect_equal(z$parameters$value, c(2, exp(2)))
+  w <- pex_survival_curve("os", "exponential", cons = 1, software = "stata_aft")
+  expect_equal(w$parameters$value, exp(-1))
+  expect_error(pex_survival_curve("os", "lognormal", cons = 1, ln_sig = 0, software = "stata_ph"),
+               "gives no 'lognormal' curve")
+  expect_error(pex_survival_curve("os", "weibull", theta = 0.2, intercept = 1, log_scale = 0,
+                                  cure = "mixture", software = "survreg"), "flexsurvcure")
+  expect_error(pex_survival_curve("os", "weibull", shape = 1, scale = 2, software = "survreg"),
+               "'shape' is not a parameter")
+})
+
 test_that("pex_survival_curve makes a spline curve from its coefficients and knots", {
   fit <- flexsurv::flexsurvspline(survival::Surv(recyrs, censrec) ~ 1, data = flexsurv::bc, k = 1)
   ref <- pex_survival_fit(fit, "rfs")

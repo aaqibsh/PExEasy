@@ -889,22 +889,21 @@ makes the same curve as `pex_survival_fit()` from the distribution, its
 parameters by the names of flexsurv and the survival helpers, their time unit
 and, for a probabilistic analysis, the covariance matrix of the estimates on
 the scale flexsurv estimates them on: the log of a positive parameter, such
-as a Weibull's shape and scale. The lung cancer data above, fitted in days
-with survival's `survreg()`, make an example of the conversions this needs.
-`survreg()` gives the log of the Weibull's scale as its intercept and the
-inverse of the shape as its scale, so the log of flexsurv's shape is minus
-the log of `survreg()`'s scale, with the same variance and the sign of its
-covariance with the intercept reversed:
+as a Weibull's shape and scale. Other software parametrizes some curves
+otherwise: with `software`, `pex_survival_curve()` takes the estimates of
+survival's `survreg()` (`"survreg"`) or of Stata's `streg` (`"stata_ph"` and
+`"stata_aft"`, for its two metrics), with their covariance matrix, and
+converts them exactly. The lung cancer data above, fitted in days with
+`survreg()`, make an example: its intercept and the log of its scale, with
+`vcov()` as it comes:
 
 ```{r}
 sr <- survival::survreg(survival::Surv(time, status == 2) ~ 1,
                         data = survival::lung, dist = "weibull")
-v <- vcov(sr)
-sr_cov <- matrix(c(v[2, 2], -v[1, 2], -v[1, 2], v[1, 1]), 2, 2,
-                 dimnames = list(c("shape", "scale"), c("shape", "scale")))
-published <- pex_survival_curve("os", "weibull", shape = 1 / sr$scale,
-                                scale = exp(coef(sr)[["(Intercept)"]]),
-                                unit = "days", cov = sr_cov)
+published <- pex_survival_curve("os", "weibull",
+                                intercept = coef(sr)[["(Intercept)"]],
+                                log_scale = log(sr$scale), cov = vcov(sr),
+                                unit = "days", software = "survreg")
 published
 ```
 
