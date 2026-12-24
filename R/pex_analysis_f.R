@@ -4212,6 +4212,56 @@ pex_apply_scenario <- function(model, scenario) {
   .pex_apply_changes(model, .pex_scenario_rows(model, scenario, "pex_apply_scenario"))
 }
 
+#' Add scenarios of other discount rates
+#'
+#' Adds to a model one scenario per rate, in which costs and health effects
+#' are both discounted at that rate. The default rates, 1.5% and 0%, are the
+#' scenarios HTA bodies often ask for: 1.5% for effects that last a long time
+#' (NICE), and no discounting, which shows how much discounting changes the
+#' results.
+#'
+#' A scenario is named "Discounting at 1.5%" ("No discounting" at 0%), and it
+#' replaces a scenario of the same name, so that adding the scenarios again
+#' changes nothing. A rate that the model already uses for both costs and
+#' effects is left out, as its scenario would be the base case.
+#'
+#' @param model A `pex_model` other than a decision tree, which has no time.
+#' @param rates Annual discount rates, each at least 0 and below 1 (0.015 for
+#'   1.5%).
+#'
+#' @return The model with the scenarios added.
+#' @seealso [pex_run_scenarios()], and the `scenarios` argument of
+#'   [pex_model()] for other scenarios.
+#' @export
+#'
+#' @examples
+#' m <- pex_add_discount_scenarios(pex_example("thr"))
+#' m$scenarios
+pex_add_discount_scenarios <- function(model, rates = c(0.015, 0)) {
+  model <- .pex_read_model(model, "pex_add_discount_scenarios")
+  if (model$type == "decision_tree") {
+    stop("pex_add_discount_scenarios(): a decision tree has no time, so nothing in it ",
+         "is discounted.", call. = FALSE)
+  }
+  if (!is.numeric(rates) || !length(rates) || anyNA(rates) || any(rates < 0 | rates >= 1)) {
+    stop("pex_add_discount_scenarios(): 'rates' must be annual rates of at least 0 and ",
+         "below 1, such as 0.015 for 1.5%.", call. = FALSE)
+  }
+  s <- model$settings
+  rates <- unique(rates)
+  rates <- rates[!(rates == s$discount_costs & rates == s$discount_effects)]
+  if (!length(rates)) return(model)
+  percent <- formatC(100 * rates, digits = 6, format = "fg", flag = "-")
+  name <- ifelse(rates == 0, "No discounting", paste0("Discounting at ", trimws(percent), "%"))
+  x <- unclass(model)
+  x$scenarios <- rbind(
+    x$scenarios[!x$scenarios$scenario %in% name, , drop = FALSE],
+    data.frame(scenario = rep(name, each = 2L),
+               input = rep(c("discount_costs", "discount_effects"), length(rates)),
+               value = rep(.pex_num_text(rates), each = 2L)))
+  .pex_as_model(x)
+}
+
 # The changes of one scenario of the model (rows of .pex_scenario_changes()),
 # for `fn`, named in the messages: stops when `scenario` is not the name of
 # one of the model's scenarios or the scenario has problems.

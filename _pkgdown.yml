@@ -85,6 +85,7 @@ reference:
       - pex_twoway
       - pex_run_scenarios
       - pex_apply_scenario
+      - pex_add_discount_scenarios
       - pex_compare_scenarios
       - pex_run_psa
       - pex_run_psa_scenarios

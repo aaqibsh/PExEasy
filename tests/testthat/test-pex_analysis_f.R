@@ -498,6 +498,28 @@ test_that("pex_budget_impact gives each scenario's budget impact from the scenar
                as.list(own("Three years", budget = two)))
 })
 
+test_that("pex_add_discount_scenarios adds a scenario per discount rate", {
+  m <- pex_example("thr")
+  out <- pex_add_discount_scenarios(m)
+  added <- out$scenarios[!out$scenarios$scenario %in% m$scenarios$scenario, ]
+  expect_equal(added$scenario, rep(c("Discounting at 1.5%", "No discounting"), each = 2))
+  expect_equal(added$input, rep(c("discount_costs", "discount_effects"), 2))
+  expect_equal(added$value, c("0.015", "0.015", "0", "0"))
+  expect_identical(pex_add_discount_scenarios(out), out)
+  undiscounted <- m
+  undiscounted$settings$discount_costs <- 0
+  undiscounted$settings$discount_effects <- 0
+  runs <- pex_run_scenarios(out)$runs
+  expect_equal(runs$cost[runs$scenario == "No discounting"],
+               summary(pex_run(undiscounted))$results$cost)
+  same <- pex_add_discount_scenarios(pex_example("sick_sicker"), c(0.03, 0.05))
+  expect_equal(unique(same$scenarios$scenario[same$scenarios$value == "0.05"]),
+               "Discounting at 5%")
+  expect_false("Discounting at 3%" %in% same$scenarios$scenario)
+  expect_error(pex_add_discount_scenarios(m, 1.5), "below 1")
+  expect_error(pex_add_discount_scenarios(pex_example("diet_tree")), "no time")
+})
+
 test_that("pex_run_scenarios keeps each run's costs per cycle", {
   m <- pex_add_scenarios(pex_test_budget(), data.frame(
     scenario = c("Short", "Riskier"), input = c("time_horizon", "p_A"), value = c("4", "0.3")))

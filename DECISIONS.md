@@ -7775,3 +7775,18 @@ later), **Open** (needs your input before going further).
   hand, the population is the weighted mean per sample, summary, curves,
   plot, refusal without subgroups.
 
+### D188. Scenarios of other discount rates added by one call or button — Adopted
+
+- **What:** `pex_add_discount_scenarios(model, rates = c(0.015, 0))` adds a
+  scenario per rate, costs and effects discounted alike, named "Discounting
+  at 1.5%" or "No discounting"; a scenario of that name is replaced, and a
+  rate the model already uses for both is left out. The app's Scenarios tab
+  has the button with a box of rates in percent ("1.5, 0"). Decision trees
+  are refused (no time).
+- **Why:** D47's postponed button (D143). Costs and effects at one rate
+  covers NICE's 1.5% scenario and the undiscounted results; other mixes
+  (such as the Dutch 4% and 1.5%) are rows of the scenarios table.
+- **Test:** the rows, a second call changes nothing, the undiscounted
+  scenario equals the model run at 0%, a base-case rate left out, refusals;
+  the app's button, a bad rate, undo.
+

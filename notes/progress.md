@@ -27412,6 +27412,12 @@ and `print()` in R/pex_subgroups_f.R; `.pex_psa_runs_summary()` and
 (`psa_runs_outputs()` serves both cards). One new test ran once (passed),
 and the two 11.55 tests rerun after the shared change (passed).
 
+## 11.58 Discounting scenarios added by one call or button (D188)
+
+`pex_add_discount_scenarios()` in R/pex_analysis_f.R; the Scenarios tab's
+button *Add discounting scenarios* with a box of rates. Two new tests ran
+once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

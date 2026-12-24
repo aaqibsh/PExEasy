@@ -2158,6 +2158,13 @@ pexeasy_app <- function(model = NULL) {
                "In a simulation, the settings a scenario can change are the discount rates."),
       .pex_guided("scenarios", "How to read this"),
       .pex_grid_div("grid_scenarios"),
+      shiny::conditionalPanel(
+        "input.set_type != 'decision_tree'",
+        shiny::div(class = "pex-inline",
+                   shiny::textInput("disc_rates", "Discount rates, % a year", "1.5, 0",
+                                    width = "12rem"),
+                   shiny::actionButton("add_disc_scen", "Add discounting scenarios",
+                                       class = "pex-btn-inline"))),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("scen_intervention", "Strategy", character(0),
                                     width = "16rem"),
@@ -4600,6 +4607,28 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Scenarios
+    # One scenario per rate, costs and effects discounted alike (D188).
+    shiny::observeEvent(input$add_disc_scen, {
+      text <- if (length(input$disc_rates) == 1L) input$disc_rates else ""
+      text <- strsplit(trimws(text), "[,; ]+")[[1L]]
+      rates <- .pex_as_number(text) / 100
+      if (!length(rates) || anyNA(rates) || any(rates < 0 | rates >= 1)) {
+        shiny::showNotification(paste("Give the discount rates in percent a year, from 0 to",
+                                      "below 100, separated by commas, such as 1.5, 0."),
+                                type = "warning")
+        return()
+      }
+      m <- model()
+      out <- pex_add_discount_scenarios(m, rates)
+      if (identical(out$scenarios, m$scenarios)) {
+        shiny::showNotification("The model has these scenarios already, or uses these rates.",
+                                type = "message")
+        return()
+      }
+      set_model(out)
+      push_grid("scenarios")
+    })
+
     shiny::observeEvent(input$run_scen, {
       m <- model()
       start_analysis(length(unique(m$scenarios$scenario)), function() {

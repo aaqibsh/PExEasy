@@ -1256,6 +1256,22 @@ test_that("server copies a strategy under a new name", {
   })
 })
 
+test_that("server adds the discounting scenarios of the rates typed", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    first <- model()
+    session$setInputs(disc_rates = "1.5, two", add_disc_scen = 1)
+    expect_identical(model(), first)
+    session$setInputs(disc_rates = "1.5; 0", add_disc_scen = 2)
+    expect_identical(model(), pex_add_discount_scenarios(first))
+    session$setInputs(undo = 1)
+    expect_identical(model(), first)
+  })
+})
+
 test_that(".pex_lines reads one name per line", {
   expect_equal(.pex_lines(" Healthy \r\n\nSick\nDead \n"), c("Healthy", "Sick", "Dead"))
   expect_equal(.pex_lines(""), character(0))
