@@ -622,6 +622,18 @@ test_that("pex_by_state tabulates an outcome by health state", {
   expect_error(pex_by_state(old), "again")
 })
 
+test_that("pex_by_state gives each state's share of the absolute increments", {
+  res <- pex_run(pex_example("sick_sicker"))
+  tab <- pex_by_state(res, shares = TRUE)
+  expect_named(tab[1:7], c("state", "SoC", "A", "B", "AB", "A vs SoC",
+                           "A vs SoC, % of absolute increment"))
+  d <- abs(tab$`A vs SoC`[-nrow(tab)])
+  expect_equal(tab$`A vs SoC, % of absolute increment`, c(100 * d / sum(d), 100))
+  expect_true(attr(tab, "shares"))
+  expect_identical(ncol(pex_by_state(pex_run(pex_test_two_state()), shares = TRUE)), 2L)
+  expect_error(pex_by_state(res, shares = NA), "'shares'")
+})
+
 test_that("pex_by_state keeps column names unique", {
   res <- pex_run(pex_test_three_state())
   res$model$strategies$name <- c("Old", "state")

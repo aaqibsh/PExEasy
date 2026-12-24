@@ -7989,3 +7989,19 @@ later), **Open** (needs your input before going further).
   the PSA keeps `sampling` and draws the samples of
   `pex_sample_parameters()`; a refused `psa_sampling`.
 
+### D197. Each state's share of the absolute increments — Adopted **[discuss]**
+
+- **What:** `pex_by_state(shares = TRUE)` adds after each increment
+  column `"<s> vs <c>, % of absolute increment"`: 100 |d_s| / sum |d_k|
+  over the states, 100 in the Total row, `NA` when nothing differs. The
+  report's three tables by health state always include it; the app shows
+  it with a box (off by default), kept in saved files.
+- **Why:** D59's [discuss] (postponed by D143): NICE's tables of results by
+  health state ("Summary of QALY gain by health state", and of costs) have
+  the columns "Absolute increment" and "% absolute increment".
+- **[discuss]:** (1) the absolute increment itself is not a column of its
+  own (it is the increment without its sign); (2) the report always shows
+  the shares, the app only on request; (3) one decimal.
+- **Test:** the shares of the sick_sicker example and their Total; no
+  column with one strategy; a refused `shares`.
+

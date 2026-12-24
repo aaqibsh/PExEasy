@@ -27485,6 +27485,12 @@ the R script, the change log, `pex_report()` and `pex_methods()`; the
 EVPPI's and EVSI's standard errors skip the PSA's draws by
 `.pex_psa_draws()`. One new test, run once (passed).
 
+## 11.67 Each state's share of the absolute increments (D197)
+
+`pex_by_state(shares = TRUE)`; `.pex_by_state_text()` formats the table
+for the app (box `res_state_shares`, a session input) and the report
+(always with shares). One new test, run once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

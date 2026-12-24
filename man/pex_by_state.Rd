@@ -8,7 +8,8 @@ pex_by_state(
   results,
   outcome = c("qaly", "ly", "cost"),
   comparator = NULL,
-  discounted = TRUE
+  discounted = TRUE,
+  shares = FALSE
 )
 }
 \arguments{
@@ -21,13 +22,22 @@ the first strategy).}
 
 \item{discounted}{\code{TRUE} (the default) for discounted values, \code{FALSE} for
 undiscounted ones.}
+
+\item{shares}{\code{TRUE} to add, after each increment, each state's share of
+the absolute increments: \eqn{100 |d_s| / \sum_k |d_k|}, where
+\eqn{d_s} is the increment in state \eqn{s}, as in NICE's tables of
+results by health state ("\% absolute increment"). The shares add up to
+100 in the Total row; they are \code{NA} when the two strategies do not
+differ in any state.}
 }
 \value{
 A data frame with one row per state and a last row \code{"Total"}
 (the totals of the results' summary): \code{state}, one column per strategy
 and, for each strategy other than the comparator, its increment against
-the comparator in a column named \code{"<strategy> vs <comparator>"}, with
-attributes \code{outcome}, \code{comparator} and \code{discounted}. All the values are
+the comparator in a column named \code{"<strategy> vs <comparator>"}, followed
+with \code{shares = TRUE} by its shares in a column named
+\code{"<strategy> vs <comparator>, \% of absolute increment"}, with attributes
+\code{outcome}, \code{comparator}, \code{discounted} and \code{shares}. All the values are
 in the \code{by_state} element of the results.
 }
 \description{
@@ -57,6 +67,7 @@ appears in the death state.
 res <- pex_run(pex_example("sick_sicker"))
 pex_by_state(res)
 pex_by_state(res, "cost", comparator = "B")
+pex_by_state(res, shares = TRUE)
 }
 \seealso{
 \code{\link[=pex_run]{pex_run()}}

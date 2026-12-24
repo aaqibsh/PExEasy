@@ -769,12 +769,20 @@ print.pex_budget_scenarios <- function(x, ...) {
 #'   the first strategy).
 #' @param discounted `TRUE` (the default) for discounted values, `FALSE` for
 #'   undiscounted ones.
+#' @param shares `TRUE` to add, after each increment, each state's share of
+#'   the absolute increments: \eqn{100 |d_s| / \sum_k |d_k|}, where
+#'   \eqn{d_s} is the increment in state \eqn{s}, as in NICE's tables of
+#'   results by health state ("% absolute increment"). The shares add up to
+#'   100 in the Total row; they are `NA` when the two strategies do not
+#'   differ in any state.
 #'
 #' @return A data frame with one row per state and a last row `"Total"`
 #'   (the totals of the results' summary): `state`, one column per strategy
 #'   and, for each strategy other than the comparator, its increment against
-#'   the comparator in a column named `"<strategy> vs <comparator>"`, with
-#'   attributes `outcome`, `comparator` and `discounted`. All the values are
+#'   the comparator in a column named `"<strategy> vs <comparator>"`, followed
+#'   with `shares = TRUE` by its shares in a column named
+#'   `"<strategy> vs <comparator>, % of absolute increment"`, with attributes
+#'   `outcome`, `comparator`, `discounted` and `shares`. All the values are
 #'   in the `by_state` element of the results.
 #' @seealso [pex_run()]
 #' @export
@@ -783,8 +791,9 @@ print.pex_budget_scenarios <- function(x, ...) {
 #' res <- pex_run(pex_example("sick_sicker"))
 #' pex_by_state(res)
 #' pex_by_state(res, "cost", comparator = "B")
+#' pex_by_state(res, shares = TRUE)
 pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator = NULL,
-                         discounted = TRUE) {
+                         discounted = TRUE, shares = FALSE) {
   outcome <- match.arg(outcome)
   if (!inherits(results, "pex_results")) {
     stop("pex_by_state(): 'results' must come from pex_run().", call. = FALSE)
@@ -805,6 +814,9 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   if (!isTRUE(discounted) && !isFALSE(discounted)) {
     stop("pex_by_state(): 'discounted' must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!isTRUE(shares) && !isFALSE(shares)) {
+    stop("pex_by_state(): 'shares' must be TRUE or FALSE.", call. = FALSE)
+  }
   model <- results$model
   strategies <- model$strategies$name
   states <- if (des) unique(results$by_state$state) else model$states$name
@@ -814,14 +826,28 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   values <- matrix(results$by_state[[column]], length(states), length(strategies))
   ic <- match(comparator, strategies)
   others <- setdiff(seq_along(strategies), ic)
-  values <- cbind(values, values[, others, drop = FALSE] - rep(values[, ic], length(others)))
-  values <- rbind(values, colSums(values))
+  inc <- values[, others, drop = FALSE] - rep(values[, ic], length(others))
+  values <- rbind(cbind(values, inc), colSums(cbind(values, inc)))
   out <- data.frame(state = c(states, "Total"), values, stringsAsFactors = FALSE)
   names(out) <- make.unique(c("state", strategies, sprintf("%s vs %s", strategies[others],
                                                            comparator)))
+  if (shares && length(others) > 0L) {
+    # Each state's share of the absolute increments (D197), after its
+    # increment; the Total row is 100, or NA where nothing differs.
+    at <- 1L + length(strategies) + seq_along(others)
+    pct <- lapply(seq_along(others), function(j) {
+      a <- abs(inc[, j])
+      if (sum(a) > 0) c(100 * a / sum(a), 100) else rep(NA_real_, length(a) + 1L)
+    })
+    names(pct) <- paste0(names(out)[at], ", % of absolute increment")
+    out <- cbind(out, as.data.frame(pct, check.names = FALSE))
+    out <- out[c(seq_len(1L + length(strategies)),
+                 rbind(at, ncol(out) - length(others) + seq_along(others)))]
+  }
   attr(out, "outcome") <- outcome
   attr(out, "comparator") <- comparator
   attr(out, "discounted") <- discounted
+  attr(out, "shares") <- shares
   out
 }
 

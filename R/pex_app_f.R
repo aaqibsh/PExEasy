@@ -671,6 +671,7 @@ pexeasy_app <- function(model = NULL) {
   res_years_strategy = "select", res_paths_strategy = "select",
   res_horizon_outcome = "select", res_state_outcome = "select",
   res_state_trace_strategy = "select", res_state_discounted = "checkbox",
+  res_state_shares = "checkbox",
   dsa_intervention = "select", dsa_outcome = "select", psa_intervention = "select",
   scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
   sg_outcome = "select", cv_strategy = "select", rep_strategy = "select",
@@ -2088,7 +2089,9 @@ pexeasy_app <- function(model = NULL) {
                    shiny::selectInput("res_state_outcome", "Outcome",
                                       c("QALYs" = "qaly", "Life years" = "ly", "Costs" = "cost"),
                                       width = "12rem"),
-                   shiny::checkboxInput("res_state_discounted", "Discounted", TRUE)),
+                   shiny::checkboxInput("res_state_discounted", "Discounted", TRUE),
+                   shiny::checkboxInput("res_state_shares",
+                                        "Each state's share of the absolute increment (%)")),
         .pex_table_div("res_by_state")))),
     cycles_only(bslib::accordion(
       open = FALSE,
@@ -4406,13 +4409,13 @@ pexeasy_app <- function(model = NULL) {
         paste("Choose the item that holds each patient's health state in Build > 2. Settings",
               "(Simulation), then run the simulation again. If it is chosen, Build > 8. Check",
               "says why there are no results by health state.")))
-      tab <- pex_by_state(res, outcome, discounted = !isFALSE(input$res_state_discounted))
-      cost_digits <- .pex_cost_digits(unlist(tab[-1L]))
-      tab[-1L] <- lapply(tab[-1L],
-                         if (outcome == "cost") \(v) .pex_fmt(v, cost_digits) else .pex_fmt_small)
-      names(tab)[1L] <- "Health state"
-      tab
-    }, align = function() paste0("l", strrep("r", 2L * nrow(model()$strategies) - 1L)))
+      tab <- pex_by_state(res, outcome, discounted = !isFALSE(input$res_state_discounted),
+                          shares = isTRUE(input$res_state_shares))
+      .pex_by_state_text(tab, outcome)
+    }, align = function() {
+      n <- nrow(model()$strategies)
+      paste0("l", strrep("r", 2L * n - 1L + if (isTRUE(input$res_state_shares)) n - 1L else 0L))
+    })
     output$res_cycles <- shiny::renderTable({
       res <- need_results()
       st <- input$res_cycles_strategy

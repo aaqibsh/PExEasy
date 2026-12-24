@@ -1099,11 +1099,7 @@ img, svg { max-width: 100%; height: auto; }
 
 .pex_report_by_state <- function(res) {
   table_of <- function(outcome, caption) {
-    tab <- pex_by_state(res, outcome)
-    cost_digits <- .pex_cost_digits(unlist(tab[-1L]))
-    tab[-1L] <- lapply(tab[-1L],
-                       if (outcome == "cost") \(v) .pex_fmt(v, cost_digits) else .pex_fmt_small)
-    names(tab)[1L] <- "Health state"
+    tab <- .pex_by_state_text(pex_by_state(res, outcome, shares = TRUE), outcome)
     .pex_html_table(tab, paste0("l", strrep("r", ncol(tab) - 1L)), caption = caption)
   }
   note <- if (res$model$type == "des") {
@@ -1120,6 +1116,21 @@ img, svg { max-width: 100%; height: auto; }
     table_of("qaly", "QALYs by health state"),
     table_of("ly", "Life years by health state"),
     table_of("cost", "Costs by health state"))
+}
+
+# A table of pex_by_state() as text, as the app and the report show it:
+# costs with the decimals of the table's values, QALYs and life years with
+# enough decimals for the smallest (D120), the shares of the absolute
+# increments (D197) to one decimal.
+.pex_by_state_text <- function(tab, outcome) {
+  share <- endsWith(names(tab), ", % of absolute increment")
+  values <- !share & seq_along(tab) > 1L
+  cost_digits <- .pex_cost_digits(unlist(tab[values]))
+  tab[values] <- lapply(tab[values],
+                        if (outcome == "cost") \(v) .pex_fmt(v, cost_digits) else .pex_fmt_small)
+  tab[share] <- lapply(tab[share], \(v) .pex_fmt(v, 1))
+  names(tab)[1L] <- "Health state"
+  tab
 }
 
 # The survival summary as shown in the app and the report. A simulation's
