@@ -7817,7 +7817,8 @@ later), **Open** (needs your input before going further).
   into the Scenarios tab's box (D188).
 - **Why:** plan 5.4's country presets for beginners. Only values found in
   the bodies' documents or recent reports in December 2026 are included:
-  NICE 3.5% and 25,000 to 35,000 GBP since April 2026; CDA-AMC 1.5% (2017);
+  NICE 3.5% (manual reviewed March 2026; 1.5% only in exceptional cases) and
+  25,000 to 35,000 GBP from 2026; CDA-AMC 1.5% (2017, with 0% and 3%);
   ICER 3% and 100,000 to 150,000 USD; PBAC 5% (still in November 2026, with
   3.5% and 0%); HAS 2.5% falling to 1.5% after 30 years (2020 guide,
   guideline 7, read in the PDF); TLV 3% (0% and 5%); C2H 2% (2019) and
