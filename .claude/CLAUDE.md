@@ -147,7 +147,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - WARDEN's changing curves (D115, D171): `qtimecov()` and `luck_adj()` corrected (11.29); awaiting the user: `pex_validate()`'s dt > 0.1 warning (now untrue) and Gompertz shapes of 0 or below; PExEasy's checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`
 - WARDEN's results summaries (D116, D172): corrected (11.30), PExEasy does not call them; [discuss] the ICER cell "7,167 (NA; NA)", NA at a missing net benefit, tidyr to Suggests; `ceac_des()`/`evpi_des()` still need dplyr (Suggests, WARDEN's)
 - Post-v1: referenced definitions behind the "i" buttons
-- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126, planned); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
+- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; draws' parameters are checked for the first patient only (D126, 11.34); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
 - Postponed (D143): notes/PLAN.md 5.4
 
 ### Test scenarios not yet completed

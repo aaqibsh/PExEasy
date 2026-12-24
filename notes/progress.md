@@ -27110,6 +27110,18 @@ example and `onc_rows <- grepl("oncology example of the paper on hesim",
 results$model)`, excluded from the multi-state table (`!onc_rows` next to
 `!ithr_rows`).
 
+## 11.34 Draws' parameters checked for the first patient (D126, D143)
+
+D126's [discuss], answered in D143: "each draw's parameters are checked
+for the first patient of a run". Built as D126's "Built (11.34)" says:
+`.pex_draws_checked()` (R/pex_des_f.R), the last step of the
+translation, with `.pex_des_draw_pars`; items of the run are checked
+each time (`always`), as WARDEN's patient `i` does not exist yet.
+Quick check (thr_sim, 200 patients): results identical to the run
+without the check; a rate of two values stops at patient 1 with the
+message. The test "the first patient's draws stop at parameters that are
+not one number for each draw" is written and waits for the testing pass.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

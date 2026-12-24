@@ -4921,6 +4921,21 @@ later), **Open** (needs your input before going further).
   parameters of draws of one number?
 - **Answered (D143):** each draw's parameters are checked for the first
   patient of a run (later).
+- **Built (11.34):** for the first patient of each run, a parameter given
+  to `rexp()`, `rweibull()`, `rgamma()`, `rlnorm()`, `rnorm()`,
+  `runif()`, `rbeta()`, `rbinom()`, `rpois()`, `rlogis()`, `rnbinom()` or
+  `draw_tte()` must be a number, one or one for each draw (R recycles
+  them over several draws), and the rate and theta of `rpoisgamma()`
+  and of `draw_tte()`'s "poisgamma" one number each (with one for each
+  patient, the times it draws mix the patients' rates); the run stops
+  with the draw, the parameter and its value. Items of the run, which
+  come before the patients, are checked once in each run. The draw is
+  called through a function with its arguments, evaluated once in its
+  order, so the random numbers are the same (`thr_sim`'s results are
+  identical); the other patients pay one comparison a draw. Not
+  checked: `draw_tte()`'s "mvnorm" (vectors), `sample()` and
+  `mvrnorm()` (R stops on wrong lengths) and flexsurv's draws (its
+  argument names are only known where it is installed).
 
 ### D127. Sets of samples for the PSA — Adopted **[discuss]**
 - **What:** (10.41a) a model holds sets of samples in a new section

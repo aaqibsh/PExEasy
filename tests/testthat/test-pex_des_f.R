@@ -2608,6 +2608,51 @@ test_that("a random stream's number, a shared value's amount and adj_val()'s val
   expect_false(grepl(".pex_", script, fixed = TRUE))
 })
 
+test_that("the first patient's draws stop at parameters that are not one number for each draw", {
+  m <- pex_test_des()
+  row <- function(k, f) {
+    m$reactions$expression[k] <- f
+    m
+  }
+  item <- function(f, level = "patient") {
+    m$items <- rbind(m$items, data.frame(name = "z1", description = "", level = level,
+                                         output = FALSE, expression = f))
+    m
+  }
+  at <- "Run The simulation stopped (base case, strategy 'A', patient 1, "
+  ch <- des_checks(row(3, "5 + rexp(1, c(0.1, 0.2))"))
+  expect_identical(paste(ch$section, ch$message),
+                   paste0(at, "at the start): rexp(): rate must be one number, not c(0.1, 0.2)."))
+  ch <- des_checks(row(4, "sum(rnorm(3, c(1, 2), 1))"))
+  expect_identical(paste(ch$section, ch$message), paste0(
+    at, "event 'check', time 1): rnorm(): mean must be one number, or one for each of the 3 ",
+    "draws, not c(1, 2)."))
+  stops <- c("5 + rexp(1, cost_check > 0)" = "rexp(): rate must be one number, not TRUE.",
+             "5 + draw_tte(1, \"exp\", -log(c(cost_check, cost_on)))" =
+               "draw_tte(): coef1 must be one number, not c(-3.9",
+             "5 + rgamma(1, 2, scale = paste0(cost_check))" =
+               "rgamma(): scale must be one number, not \"50\".")
+  for (f in names(stops)) expect_match(des_checks(row(3, f))$message, stops[[f]], fixed = TRUE)
+  stops <- c("draw_tte(2, \"poisgamma\", c(0.5, 1) * cost_check / 50, 2)" =
+               "draw_tte(): coef1 must be one number, not c(0.5, 1).",
+             "rpoisgamma(2, c(0.5, 1) * cost_check / 50, 2)" =
+               "rpoisgamma(): rate must be one number, not c(0.5, 1).")
+  for (f in names(stops)) expect_match(des_checks(item(f))$message, stops[[f]], fixed = TRUE)
+  expect_match(des_checks(item("runif(1, c(0, cost_check))", "run"))$message,
+               "runif(): min must be one number, not c(0, 50).", fixed = TRUE)
+  for (f in c("sum(rnorm(2, c(1, 2), 1)) + rexp(1, 2) + rbeta(1, 2, 3, ncp = 1)",
+              "sum(rgamma(2, c(1, 2))) + draw_tte(1, \"exp\", -1) + rnbinom(1, 2, mu = 3)")) {
+    expect_identical(nrow(des_checks(row(4, f))), 0L, info = f)
+  }
+  expect_identical(nrow(des_checks(item("draw_tte(1, \"mvnorm\", c(1, 2), diag(2))"))), 0L)
+  expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)))),
+               "^\\(if \\(i == 1L\\) function\\(n, rate = 1\\)")
+  expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)), always = TRUE)),
+               "^\\(function\\(n, rate = 1\\)")
+  expect_match(pex_to_r_script(row(3, "5 + rexp(1, c(0.1, 0.2))")),
+               "rexp(): rate must be one number", fixed = TRUE)
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")

@@ -1724,6 +1724,74 @@
   e
 }
 
+# The draws whose parameters are checked as the run goes (D126, D143): R's
+# draws of numbers and WARDEN's draw_tte() and rpoisgamma(), with their
+# parameters in the order the draws use them. They use the first of several
+# values of a parameter for one draw, or recycle them over several draws, and
+# take TRUE as 1, without a word. rpoisgamma() mixes the values of a rate or
+# theta given for each patient (its number of times to draw comes from all of
+# them), so it takes one number each, as draw_tte()'s "poisgamma" does;
+# draw_tte()'s "mvnorm" takes vectors.
+.pex_des_draw_pars <- list(
+  rexp = "rate", rweibull = c("shape", "scale"), rgamma = c("shape", "rate", "scale"),
+  rlnorm = c("meanlog", "sdlog"), rnorm = c("mean", "sd"), runif = c("min", "max"),
+  rbeta = c("shape1", "ncp", "shape2"), rbinom = c("size", "prob"), rpois = "lambda",
+  rlogis = c("location", "scale"), rnbinom = c("size", "prob", "mu"),
+  draw_tte = c("coef1", "coef2", "coef3", "beta_tx"), rpoisgamma = c("rate", "theta"))
+
+# The translated code `e` with each draw of .pex_des_draw_pars checked for the
+# first patient of each run (WARDEN's patient `i` is 1), or every time
+# (`always`, for the items of a run, which come before its patients): the
+# draw goes to a function with its arguments that stops at a parameter given
+# that is not a number, or not one number or one for each draw, and then
+# makes the draw. The arguments are evaluated once, in the draw's order, so
+# the draws take the same random numbers; the other patients' draws are
+# called as they are, after one comparison. The function assigns nothing, as
+# WARDEN reads the assignments of the reactions as the items they change.
+.pex_draws_checked <- function(e, always = FALSE) {
+  if (!is.call(e)) return(e)
+  for (j in seq_along(e)) {
+    if (is.call(e[[j]])) e[[j]] <- .pex_draws_checked(e[[j]], always)
+  }
+  fn <- e[[1L]]
+  # The translated code names R's draws with their package (stats::rexp).
+  fname <- if (is.symbol(fn)) as.character(fn) else if (is.call(fn) && length(fn) == 3L &&
+                                                         identical(fn[[1L]], as.name("::"))) {
+    as.character(fn[[3L]])
+  } else {
+    ""
+  }
+  if (!fname %in% names(.pex_des_draw_pars)) return(e)
+  args <- formals(if (fname %in% c("draw_tte", "rpoisgamma")) get(fname) else
+    get(fname, envir = asNamespace("stats")))
+  # The number of draws, as R counts them, for which a parameter may give one
+  # value each.
+  n <- as.name(if (fname == "draw_tte") "n_chosen" else "n")
+  k <- if (fname == "rpoisgamma") 1L else
+    bquote(if (length(.(n)) == 1L && is.numeric(.(n))) trunc(.(n)) else length(.(n)))
+  if (fname == "draw_tte") k <- bquote(if (isTRUE(dist == "poisgamma")) 1L else .(k))
+  checks <- lapply(.pex_des_draw_pars[[fname]], function(par) {
+    v <- as.name(par)
+    given <- if (is.null(args[[par]])) bquote(!missing(.(v)) && !is.null(.(v))) else
+      bquote(!missing(.(v)))
+    bquote(if (.(given) && !(is.numeric(.(v)) && length(.(v)) %in% c(1L, .(k)))) {
+      stop(.(paste0(fname, "(): ", par, " must be one number")),
+           if (isTRUE(.(k) > 1)) paste0(", or one for each of the ", .(k), " draws"), ", not ",
+           deparse(.(v), nlines = 1L, control = NULL), ".", call. = FALSE)
+    })
+  })
+  if (fname == "draw_tte") {
+    checks <- list(call("if", quote(!isTRUE(dist == "mvnorm")),
+                        as.call(c(list(as.name("{")), checks))))
+  }
+  pass <- lapply(names(args), as.name)
+  names(pass) <- ifelse(names(args) == "...", "", names(args))
+  draw <- call("function", as.pairlist(args),
+               as.call(c(list(as.name("{")), checks, list(as.call(c(list(fn), pass))))))
+  call_to <- call("(", if (always) draw else call("if", quote(i == 1L), draw, fn))
+  as.call(c(list(call_to), as.list(e)[-1L]))
+}
+
 # In a constrained model the patients of a strategy share one event queue,
 # whose next event can be another patient's, so next_event_time() reads the
 # patient's own with WARDEN's next_event_pt(): the translated code with
@@ -1754,14 +1822,16 @@
   strategies <- model$strategies$name
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
-  translate <- function(e) {
+  translate <- function(e, always = FALSE) {
     .pex_des_rename(e) |> .pex_qtimecov_checked() |> .pex_helpers_checked() |>
-      .pex_compiled_checked()
+      .pex_compiled_checked() |> .pex_draws_checked(always)
   }
   item_block <- function(level) {
     rows <- which(it$level == level)
     if (length(rows) == 0L) return(NULL)
-    block(lapply(rows, \(k) assign_to(it$name[k], translate(comp$item_expr[[k]]))))
+    block(lapply(rows, \(k) {
+      assign_to(it$name[k], translate(comp$item_expr[[k]], always = level == "run"))
+    }))
   }
   # A row of the reactions as code: its action, under its condition and, in
   # a reaction to an event, its strategy (the start has a block per strategy).
