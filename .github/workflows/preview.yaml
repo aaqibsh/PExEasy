@@ -67,7 +67,7 @@ jobs:
             if [ -n "$shown" ] && git merge-base --is-ancestor "$shown" HEAD; then
               site_files="$(git diff --name-only "$shown" HEAD |
                 grep -Ev '^(notes|tests|\.claude)/' |
-                grep -Ev '^(R/[^/]*\.R|src/.*|NAMESPACE|inst/pexeasy/.*|tools/build_pexeasy_(web|engine)\.R|\.github/actions/web-engine/.*)$' ||
+                grep -Ev '^(R/[^/]*\.R|src/.*|NAMESPACE|inst/pexeasy/.*|tools/build_pexeasy_(web|engine|wasm)\.R|\.github/actions/web-engine/.*)$' ||
                 true)"
               if [ -z "$site_files" ]; then part=app; fi
             fi

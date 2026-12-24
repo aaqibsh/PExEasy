@@ -27345,6 +27345,19 @@ the ICERs match R's (`check_pexeasy_web.R`, 200 patients, under the timed
 run's size); without it, the dialog's files as before. Not run (a release
 check). Item 18 done; next, item 19.
 
+## 11.52 The engine build in CI (D181)
+
+The preview of e84656c built the site but not the engine: r-wasm's action
+stopped in pkgdepends 0.9.1 ("`nrow(out)` must equal `1`"). Reproduced
+here: rwasm resolves the tarball's dependencies in a download proposal,
+which has no library, so pkgdepends has no record of installed packages
+yet takes MASS and lattice (recommended, in R's library) as installed.
+`tools/build_pexeasy_wasm.R` gives `make_installed_cache()` an empty
+library when it has none (resolution then OK here, MASS and lattice
+installed) and calls `rwasm::add_pkg()` as the action does; the action's
+step is now our `docker run --entrypoint Rscript` of webR's container.
+Next: the preview of this push shows whether the build completes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

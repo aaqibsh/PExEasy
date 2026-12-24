@@ -7581,8 +7581,11 @@ later), **Open** (needs your input before going further).
 
 - **What:** plan item 18's second step (B1). The site's workflows
   (`preview.yaml`, `pkgdown.yaml`) build PExEasy for the webR version of
-  the app's Shinylive files with r-wasm's build action
-  (`.github/actions/web-engine`), and `tools/build_pexeasy_engine.R`
+  the app's Shinylive files as r-wasm's build action does, in webR's
+  container (`.github/actions/web-engine`, `tools/build_pexeasy_wasm.R`,
+  which first gives pkgdepends 0.9.1 the record of R's recommended
+  packages that its download proposals lack, 11.52), and
+  `tools/build_pexeasy_engine.R`
   puts it with the packages it imports, from repo.r-wasm.org, in
   `<app>/wasm` (a webR repository) with `engine.dcf` (version, download
   size: the packages the app has not already loaded). The browser tells R

@@ -1,8 +1,10 @@
 # The simulation engine of the web app (D181): PExEasy built for the webR of
-# the app's Shinylive files, by r-wasm's build action in the webR container of
-# that version, then put with the packages it needs into <app>/wasm by
-# tools/build_pexeasy_engine.R. The app installs it from there at the first
-# simulation of a visit. Runs after tools/build_pexeasy_web.R, with R set up.
+# the app's Shinylive files in the webR container of that version, as r-wasm's
+# build action builds a package (tools/build_pexeasy_wasm.R, which corrects a
+# fault of pkgdepends first), then put with the packages it needs into
+# <app>/wasm by tools/build_pexeasy_engine.R. The app installs it from there at
+# the first simulation of a visit. Runs after tools/build_pexeasy_web.R, with R
+# set up.
 name: 'Simulation engine of the web app'
 description: 'Builds PExEasy for webR into the folder wasm of the built web app'
 inputs:
@@ -35,14 +37,17 @@ runs:
         echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
         echo "The app's webR: $webr; the source package: $tarball"
 
+    # As r-wasm's build action runs it: Rscript in the webR container, in the
+    # checkout. Only the repository is made, not a library image.
     - name: Build PExEasy for webR
-      uses: r-wasm/actions/build-rwasm@v2
-      with:
-        packages: local::${{ steps.prepare.outputs.tarball }}
-        repo-path: _engine/repo
-        image-path: _engine/library
-        webr-image: ghcr.io/r-wasm/webr:v${{ steps.prepare.outputs.webr }}
-        compress: true
+      shell: bash
+      env:
+        WEBR: ${{ steps.prepare.outputs.webr }}
+        TARBALL: ${{ steps.prepare.outputs.tarball }}
+      run: |
+        docker run --rm --entrypoint Rscript -v "$PWD":/github/workspace \
+          -w /github/workspace "ghcr.io/r-wasm/webr:v$WEBR" \
+          tools/build_pexeasy_wasm.R "$TARBALL" _engine/repo
 
     - name: Put the engine and the packages it needs into the app
       shell: bash
