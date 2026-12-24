@@ -114,6 +114,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
               .pex_methods_results(res),
+              .pex_methods_cheers(model, analyses),
               .pex_methods_references(model, analyses, population, calibration))
   # Sections leave out what does not apply as NULL.
   blocks <- Filter(Negate(is.null), blocks)
@@ -125,6 +126,211 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   if (is.null(file)) return(text)
   writeLines(enc2utf8(text), file, useBytes = TRUE)
   invisible(text)
+}
+
+#' The CHEERS 2022 checklist filled in from a model
+#'
+#' Lists the 28 items of the CHEERS 2022 reporting checklist for health
+#' economic evaluations (Husereau et al., 2022), each with what the model
+#' gives for it: the comparators, time horizon, discount rates, outcomes,
+#' structure, inputs and sensitivity analyses come from the model, and
+#' [pex_report()] and [pex_methods()] report them. What a model does not
+#' record, such as the perspective, the population, the price year of the
+#' costs, the reasons for the choices made or the funding, is left for the
+#' authors. [pex_methods()] ends with this checklist.
+#'
+#' @param model A `pex_model`.
+#'
+#' @return A data frame of class `pex_cheers`, one row per item: `item` (its
+#'   number), `section`, `topic`, `source` and `note`. `source` is `"model"`
+#'   where the model gives the item, `"partly"` where it gives part of it,
+#'   `"results"` where the results of the analyses do, and `"authors"` where
+#'   the authors give it; `note` says what the model gives and what to add.
+#' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
+#'   Health Economic Evaluation Reporting Standards 2022 (CHEERS 2022)
+#'   statement: updated reporting guidance for health economic evaluations.
+#'   Value Health. 2022;25(1):3-9. \doi{10.1016/j.jval.2021.11.1351}
+#' @seealso [pex_methods()], [pex_report()]
+#' @export
+#'
+#' @examples
+#' pex_cheers(pex_example("thr"))
+pex_cheers <- function(model) {
+  model <- .pex_read_model(model, "pex_cheers")
+  structure(.pex_cheers_rows(model), class = c("pex_cheers", "data.frame"))
+}
+
+#' @export
+print.pex_cheers <- function(x, ...) {
+  cat("CHEERS 2022 checklist (Husereau et al., 2022): what the model gives\n")
+  for (k in seq_len(nrow(x))) {
+    cat(strwrap(paste0(x$item[k], ". ", x$topic[k], " [", x$source[k], "]: ", x$note[k]),
+                width = 0.95 * getOption("width"), exdent = 4), sep = "\n")
+  }
+  invisible(x)
+}
+
+# The rows of pex_cheers(): what the model gives for each item of CHEERS 2022.
+# `analyses` (those of pex_methods()) name the sensitivity analyses run.
+.pex_cheers_rows <- function(model, analyses = list()) {
+  s <- model$settings
+  type <- model$type
+  tree <- type == "decision_tree"
+  des <- type == "des"
+  strategies <- model$strategies$name
+  p <- model$parameters
+  sc <- model$scenarios
+  costs <- if (des) model$outcomes$variable[model$outcomes$kind == "cost"] else
+    model$cost_categories$name
+  rate <- .pex_methods_rate
+  states <- paste0(nrow(model$states), " health states (", .pex_and(model$states$name), ")")
+  structure <- switch(type,
+                      markov = paste("A Markov cohort model with", states),
+                      psm = paste("A partitioned survival model with", states),
+                      decision_tree = paste0("A decision tree with ", nrow(model$nodes),
+                                             " nodes"),
+                      des = paste0("A patient-level discrete event simulation of ",
+                                   format(s$patients, big.mark = ","), " patients"))
+  horizon <- if (tree) {
+    "None: a decision tree has no time."
+  } else if (des) {
+    "Each patient is followed until the model's events end; give why this is long enough."
+  } else {
+    paste0(.pex_methods_cycles(s), "; give why this is long enough.")
+  }
+  discount <- if (tree) {
+    "None: nothing in a decision tree is discounted."
+  } else {
+    paste0(if (s$discount_costs == s$discount_effects) {
+      paste("Costs and effects at", rate(s$discount_costs))
+    } else {
+      paste0("Costs at ", rate(s$discount_costs), ", effects at ", rate(s$discount_effects))
+    }, " a year, ", .pex_discount_text(s, past = TRUE), "; give the reason for these rates.")
+  }
+  cap <- function(x) paste0(toupper(substr(x, 1L, 1L)), substring(x, 2L))
+  analytics <- c(
+    if (type %in% c("markov", "psm")) {
+      c(trapezoid = "half-cycle correction by the trapezoidal rule",
+        start = "people counted at the start of each cycle",
+        end = "people counted at the end of each cycle")[[s$correction]]
+    },
+    if (.pex_rates_model(model)) "transitions as yearly rates (the matrix exponential)",
+    if (type == "psm") "survival curves extrapolated by their formulas",
+    if (nrow(model$calibration_targets) > 0L) {
+      paste("calibrated to", nrow(model$calibration_targets), "targets")
+    },
+    if (nrow(model$observed) > 0L) "results compared with observed values",
+    "give how the data were analyzed and how the model was validated")
+  random <- sum(p$dist != "fixed")
+  ranged <- sum(is.finite(p$dsa_low) | is.finite(p$dsa_high))
+  uncertainty <- c(
+    paste0(random, " of ", nrow(p), " parameters have distributions for the probabilistic ",
+           "analysis", if (nrow(model$correlations) > 0L) {
+             paste0(", with ", nrow(model$correlations), " correlations")
+           }),
+    paste(ranged, "have ranges for the one-way analysis"),
+    if (nrow(sc) > 0L) paste0("scenarios: ", .pex_and(unique(sc$scenario))))
+  inputs <- unique(sc$input)
+  wanted <- c("discount rates", if (!des) "time horizon")
+  varied <- c(if (any(c("discount_costs", "discount_effects") %in% inputs)) "discount rates",
+              if (!des && "time_horizon" %in% inputs) "time horizon")
+  ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
+           scenarios = "scenario", psa = "probabilistic")
+  ran <- ran[lengths(analyses[names(ran)]) > 0L]
+  items <- list(
+    list("Title", "Title", "authors",
+         paste0("Name the study an economic evaluation of ", .pex_and(strategies), ".")),
+    list("Abstract", "Abstract", "authors", "Summarize the context, methods and results."),
+    list("Introduction", "Background and objectives", "authors",
+         if (nzchar(model$description)) {
+           paste0("The model's description: ", model$description)
+         } else {
+           "Give the decision problem and the study question."
+         }),
+    list("Methods", "Health economic analysis plan", "authors",
+         "Say whether a plan was written, and where it is."),
+    list("Methods", "Study population", "authors",
+         "Give the population's characteristics, such as age and sex."),
+    list("Methods", "Setting and location", "authors",
+         paste0("Give the setting and country (the currency is ", s$currency, ").")),
+    list("Methods", "Comparators", "partly",
+         paste0(.pex_and(strategies), ", against ", .pex_comparator(model),
+                "; give why they were chosen.")),
+    list("Methods", "Perspective", "authors",
+         paste0("Give the perspective and why",
+                if (length(costs)) paste0(" (the costs counted: ", .pex_and(costs), ")"), ".")),
+    list("Methods", "Time horizon", if (tree) "model" else "partly", horizon),
+    list("Methods", "Discount rate", if (tree) "model" else "partly", discount),
+    list("Methods", "Selection of outcomes", "model",
+         if (des) {
+           paste0("The outcomes ", .pex_and(model$outcomes$variable), ".")
+         } else {
+           "Costs, QALYs and life years."
+         }),
+    list("Methods", "Measurement of outcomes", "partly",
+         "The effects and utilities are the model's inputs; give their sources."),
+    list("Methods", "Valuation of outcomes", "authors",
+         "Give how the utilities were valued, such as EQ-5D with a country's value set."),
+    list("Methods", "Measurement and valuation of resources and costs", "partly",
+         paste0(if (length(costs)) {
+           paste0(if (des) "Cost outcomes: " else "Cost categories: ", .pex_and(costs), "; ")
+         } else {
+           ""
+         }, "give the resource use and the sources of the unit costs.")),
+    list("Methods", "Currency, price date, and conversion", "partly",
+         paste0("Currency: ", s$currency, "; give the price year and any conversion.")),
+    list("Methods", "Rationale and description of model", "partly",
+         paste0(structure, ", built in PExEasy ", .pex_version(), "; its model file holds ",
+                "the whole model and can be shared. Give why this structure was used.")),
+    list("Methods", "Analytics and assumptions", "partly",
+         paste0(cap(paste(analytics, collapse = "; ")), ".")),
+    list("Methods", "Characterizing heterogeneity",
+         if (nrow(model$subgroups) > 0L) "model" else "authors",
+         if (nrow(model$subgroups) > 0L) {
+           paste0("Subgroups: ", .pex_and(model$subgroups$subgroup), ".")
+         } else {
+           "The model has no subgroups."
+         }),
+    list("Methods", "Characterizing distributional effects", "authors",
+         "Give how effects are distributed across people, if studied."),
+    list("Methods", "Characterizing uncertainty", "model",
+         paste0(cap(paste(uncertainty, collapse = "; ")), ".")),
+    list("Methods", "Approach to engagement with patients and others affected by the study",
+         "authors", "Give how patients, the public or others took part, if they did."),
+    list("Results", "Study parameters", "model",
+         paste0(nrow(p), " parameters with their values, ranges and distributions, ",
+                "in the inputs of the report and the methods.")),
+    list("Results", "Summary of main results", "results",
+         paste("The report gives each strategy's mean costs, QALYs and life years,",
+               "with the incremental results.")),
+    list("Results", "Effect of uncertainty", "results",
+         paste0(if (length(ran)) {
+           paste0("The ", .pex_and(ran), " analyses were run. ")
+         } else {
+           "The report gives the sensitivity analyses run. "
+         },
+         if (tree) {
+           "A decision tree has no time horizon or discounting to vary."
+         } else if (setequal(varied, wanted)) {
+           paste0("The scenarios vary the ", .pex_and(wanted), ".")
+         } else {
+           paste0(if (length(varied)) paste0("The scenarios vary the ", varied, "; add ") else
+             "Add ", "scenarios of the ", .pex_and(setdiff(wanted, varied)), ".")
+         })),
+    list("Results", "Effect of engagement with patients and others affected by the study",
+         "authors", "Give what their taking part changed, if they did."),
+    list("Discussion",
+         "Study findings, limitations, generalizability, and current knowledge", "authors",
+         "Give the findings, limitations and their meaning for patients and policy."),
+    list("Other relevant information", "Source of funding", "authors",
+         "Give the funding and the funder's role."),
+    list("Other relevant information", "Conflicts of interest", "authors",
+         "Give the authors' conflicts of interest."))
+  data.frame(item = seq_along(items),
+             section = vapply(items, `[[`, "", 1L),
+             topic = vapply(items, `[[`, "", 2L),
+             source = vapply(items, `[[`, "", 3L),
+             note = vapply(items, `[[`, "", 4L))
 }
 
 # Documents -------------------------------------------------------------------------
@@ -2293,6 +2499,21 @@ li { margin: 0.2em 0; }"
         }
       }
     })
+}
+
+# The CHEERS 2022 checklist at the end of the methods (D189).
+.pex_methods_cheers <- function(model, analyses) {
+  rows <- .pex_cheers_rows(model, analyses)
+  label <- c(model = "Model", partly = "Partly", results = "Results", authors = "Authors")
+  list(.pex_doc_h(2, "CHEERS 2022 checklist"),
+       .pex_doc_p("What the model gives for each item of the CHEERS 2022 checklist ",
+                  "(Husereau et al., 2022): \"Model\" where the model gives the item, ",
+                  "\"Partly\" where the authors add to it, \"Results\" where the results ",
+                  "of the analyses give it and \"Authors\" where the authors give it."),
+       .pex_doc_table(data.frame(Item = rows$item, Topic = rows$topic,
+                                 Source = unname(label[rows$source]), Note = rows$note,
+                                 check.names = FALSE),
+                      align = "rlll"))
 }
 
 .pex_methods_results <- function(res) {

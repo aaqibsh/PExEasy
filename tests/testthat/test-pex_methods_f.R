@@ -22,6 +22,31 @@ test_that("pex_methods writes the methods of the HIV model in Markdown", {
                                         "Software and references")))
 })
 
+test_that("pex_cheers fills in the CHEERS 2022 checklist from the model", {
+  m <- pex_example("thr")
+  x <- pex_cheers(m)
+  expect_s3_class(x, "pex_cheers")
+  expect_equal(x$item, 1:28)
+  expect_true(all(x$source %in% c("model", "partly", "results", "authors")))
+  expect_equal(x$topic[c(8, 10, 28)], c("Perspective", "Discount rate", "Conflicts of interest"))
+  expect_match(x$note[7], "Standard and NP1, against Standard", fixed = TRUE)
+  expect_match(x$note[10], "Costs at 6%, effects at 1.5% a year", fixed = TRUE)
+  expect_equal(x$note[24], paste("The report gives the sensitivity analyses run. The scenarios",
+                                 "vary the discount rates and time horizon."))
+  m$scenarios <- m$scenarios[0, ]
+  expect_match(pex_cheers(m)$note[24], "Add scenarios of the discount rates and time horizon.",
+               fixed = TRUE)
+  expect_match(pex_cheers(pex_add_discount_scenarios(m))$note[24],
+               "vary the discount rates; add scenarios of the time horizon.", fixed = TRUE)
+  expect_equal(pex_cheers(pex_example("diet_tree"))$note[9], "None: a decision tree has no time.")
+  expect_match(pex_cheers(pex_example("cancer_sim"))$note[24],
+               "Add scenarios of the discount rates.", fixed = TRUE)
+  expect_output(print(x), "10. Discount rate [partly]: Costs at 6%", fixed = TRUE)
+  methods <- pex_methods(pex_example("thr"), dsa = pex_run_dsa(pex_example("thr")))
+  expect_match(methods, "## CHEERS 2022 checklist", fixed = TRUE)
+  expect_match(methods, "The one-way analyses were run.", fixed = TRUE)
+})
+
 test_that("pex_methods describes discounting from the middle and by whole years", {
   m <- pex_test_two_state(cycle_length = 1 / 12, n_cycles = 24, discount_timing = "middle")
   expect_match(pex_methods(m), "$$d_t = (1 + r)^{-(t - 1/2) h}$$", fixed = TRUE)

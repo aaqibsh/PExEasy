@@ -1256,6 +1256,18 @@ test_that("server copies a strategy under a new name", {
   })
 })
 
+test_that("server shows and downloads the CHEERS 2022 checklist", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    expect_match(output$cheers_table, "Give the perspective and why", fixed = TRUE)
+    rows <- utils::read.csv(output$dl_cheers)
+    expect_equal(rows$topic, pex_cheers(model())$topic)
+  })
+})
+
 test_that("server adds the discounting scenarios of the rates typed", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

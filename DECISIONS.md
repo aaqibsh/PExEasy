@@ -7790,3 +7790,20 @@ later), **Open** (needs your input before going further).
   scenario equals the model run at 0%, a base-case rate left out, refusals;
   the app's button, a bad rate, undo.
 
+### D189. The CHEERS 2022 checklist filled in from the model — Adopted **[discuss]**
+
+- **What:** `pex_cheers(model)` gives the 28 items of CHEERS 2022 (Husereau
+  et al., 2022), each with a source (`model`, `partly`, `results`,
+  `authors`) and a note of what the model gives and what to add; item 24
+  says which scenarios of the discount rates and time horizon are missing.
+  `pex_methods()` ends with it as a table; the app's Save tab has a card
+  with the table and a CSV.
+- **Why:** plan 5.4's "methods mapped to CHEERS 2022": submissions and
+  papers need the checklist, and half of it follows from the model.
+- **[discuss]:** (1) the notes are PExEasy's short wording, not the
+  checklist's text; (2) the report (`pex_report()`) does not include it;
+  (3) items 23 and 24 point to the report rather than to page numbers.
+- **Test:** sources, notes of comparators, discounting and item 24 with and
+  without scenarios, a tree and a simulation, print, the methods section;
+  the app's table and CSV.
+

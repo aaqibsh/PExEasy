@@ -27418,6 +27418,12 @@ and the two 11.55 tests rerun after the shared change (passed).
 button *Add discounting scenarios* with a box of rates. Two new tests ran
 once (passed).
 
+## 11.59 The CHEERS 2022 checklist filled in from the model (D189)
+
+`pex_cheers()`, `print.pex_cheers()`, `.pex_cheers_rows()` and the methods
+section `.pex_methods_cheers()` in R/pex_methods_f.R; the Save tab's card.
+Two new tests ran once (passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

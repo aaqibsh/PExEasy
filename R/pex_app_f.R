@@ -2518,6 +2518,13 @@ pexeasy_app <- function(model = NULL) {
                   shiny::div(class = "d-flex flex-wrap gap-2",
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    bslib::card(bslib::card_header("CHEERS 2022 checklist"),
+                shiny::p("The 28 items of the CHEERS 2022 reporting checklist (Husereau et al.,",
+                         "2022), each with what this model gives for it and what the authors",
+                         "add. The methods file ends with it."),
+                shiny::downloadButton("dl_cheers", "Download checklist (.csv)",
+                                      class = "mb-3 align-self-start"),
+                shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("cheers_table"))),
     bslib::card(bslib::card_header("Changes"),
                 shiny::p("What the current model changes from the model as it was opened",
                          "(the example, file or link you opened, or the model you started),",
@@ -5428,6 +5435,18 @@ pexeasy_app <- function(model = NULL) {
                    error = function(e) failed_download(file, "R script", e, html = FALSE))
         })
     }
+    # What the model gives for each item of CHEERS 2022 (D189).
+    cheers <- shiny::reactive(pex_cheers(model()))
+    output$cheers_table <- shiny::renderTable({
+      x <- cheers()
+      label <- c(model = "Model", partly = "Partly", results = "Results", authors = "Authors")
+      data.frame(Item = x$item, Topic = x$topic, Source = unname(label[x$source]),
+                 Note = x$note, check.names = FALSE)
+    }, align = "rlll")
+    output$dl_cheers <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_cheers.csv"),
+      content = function(file) .pex_write_csv(as.data.frame(unclass(cheers())), file))
+
     output$dl_results <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_results.csv"),
       content = function(file) {

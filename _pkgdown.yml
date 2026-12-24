@@ -118,6 +118,7 @@ reference:
       - pex_changes
       - pex_report
       - pex_methods
+      - pex_cheers
 
   - title: Write a simulation in R code
     desc: >
