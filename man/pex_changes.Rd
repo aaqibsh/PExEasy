@@ -37,7 +37,8 @@ transition; the strategy and state of a survival curve; the strategy,
 state and value of a value in a state or on entry; the scenario and input
 of a scenario row; the name of a subgroup, and the subgroup and input of
 its values; the pair of parameters of a correlation, in either
-order; the set, sample and parameter of a sample of a set; the strategy,
+order; the set, sample and parameter of a sample of a set; the
+parameter of a row of a Dirichlet group; the strategy,
 curve and time of an observed point; the group and
 parameter of a parameter group; the year and strategy of a budget row;
 the name of an item, an event or a resource; the event, strategy, action

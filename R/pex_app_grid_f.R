@@ -133,14 +133,19 @@
                                   unique(c(model$parameters$name, model$calculations$name))),
                          .pex_col("value", "Value in the subgroup", "formula")),
   # The parameters of sets of samples have the correlations of their samples
-  # (D127).
+  # (D127), and those of Dirichlet groups the correlations of their group
+  # (D183).
   correlations = {
     p <- model$parameters
-    uncertain <- p$name[!p$dist %in% c("fixed", "samples")]
+    uncertain <- p$name[!p$dist %in% c("fixed", "samples", "dirichlet")]
     list(.pex_col("parameter_1", "Parameter", "select", uncertain),
          .pex_col("parameter_2", "Correlated with", "select", uncertain),
          .pex_col("correlation", "Correlation", "number"))
   },
+  dirichlet = list(.pex_col("group", "Group"),
+                   .pex_col("parameter", "Parameter", "select",
+                            model$parameters$name[model$parameters$dist == "dirichlet"]),
+                   .pex_col("count", "Count", "number")),
   parameter_groups = list(.pex_col("group", "Group"),
                           .pex_col("parameter", "Parameter", "select",
                                    model$parameters$name)),
@@ -368,8 +373,8 @@
       .pex_grid_set_named(model, section, rows, ids)
     } else if (section == "subgroups") {
       .pex_grid_set_subgroups(model, rows, ids)
-    } else if (section %in% c("scenarios", "subgroup_values", "correlations", "observed",
-                              "parameter_groups", "budget", "calibration_targets",
+    } else if (section %in% c("scenarios", "subgroup_values", "correlations", "dirichlet",
+                              "observed", "parameter_groups", "budget", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
                               "patient_data")) {
       x <- unclass(model)
@@ -629,6 +634,12 @@
         x$correlations[[col]][hit] <- unname(map[cr[[col]][hit]])
       }
       changed <- c(changed, "correlations")
+    }
+    dg <- x$dirichlet
+    if (section == "parameters" && any(dg$parameter %in% names(map))) {
+      hit <- dg$parameter %in% names(map)
+      x$dirichlet$parameter[hit] <- unname(map[dg$parameter[hit]])
+      changed <- c(changed, "dirichlet")
     }
     pg <- x$parameter_groups
     if (section == "parameters" && any(pg$parameter %in% names(map))) {

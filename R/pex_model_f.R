@@ -9,7 +9,7 @@
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular", "samples"),
+           "triangular", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known")
@@ -52,6 +52,7 @@
   subgroup_values = list(subgroup = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
   samples = list(set = "", sample = NA_real_, parameter = "", value = NA_real_),
+  dirichlet = list(group = "", parameter = "", count = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
   budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
@@ -622,7 +623,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   costs at the start are counted once in either unit.
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
-#'   `"lognormal"`, `"uniform"`, `"triangular"` or `"samples"`, drawn from the
+#'   `"lognormal"`, `"uniform"`, `"triangular"`, `"dirichlet"`, drawn with its
+#'   group of the `dirichlet` table, or `"samples"`, drawn from the
 #'   `samples`), `se` (standard error for normal, beta and gamma; standard
 #'   error on the log scale for lognormal, whose `value` is the median), `min`
 #'   and `max` (uniform and triangular, whose mode is `value`), `dsa_low` and
@@ -670,6 +672,18 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   distribution and cannot be in `correlations`. Their `value` is the base
 #'   case. [pex_set_samples()] puts a table with a column per parameter into
 #'   the model.
+#' @param dirichlet For the probabilistic analysis, groups of probabilities
+#'   that add up to 1, such as those of all the ways out of a state, drawn
+#'   together from a Dirichlet distribution: one row per parameter of a
+#'   group, `group` (its name), `parameter` (a parameter whose `dist` is
+#'   `"dirichlet"`, in one group only) and `count` (a number above 0, such as
+#'   the number of people who made that move in a study). A group has two or
+#'   more parameters, whose values are strictly between 0 and 1 and add up to
+#'   1 (within 0.001). The values are the means of the draws and the total of
+#'   the counts their weight of evidence (see [pex_sample_parameters()]). An
+#'   analysis, scenario or subgroup that sets some parameters of a group
+#'   shares what they leave of its total among the others, in proportion to
+#'   their values in the base case.
 #' @param type Model type: `"markov"` (Markov cohort model, from
 #'   `transitions`), `"psm"` (partitioned survival model, from `curves`),
 #'   `"des"` (patient-level simulation, from `items`, `events`, `reactions`
@@ -978,14 +992,15 @@ pex_model <- function(name = "Untitled model", description = "",
                       patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
                       resources = NULL, initial_shares = NULL, start_values = NULL,
                       calibration_targets = NULL, calibration_parameters = NULL,
-                      nodes = NULL, node_values = NULL, samples = NULL) {
+                      nodes = NULL, node_values = NULL, samples = NULL,
+                      dirichlet = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
     analysis_settings = analysis_settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
     parameters = parameters, correlations = correlations, samples = samples,
-    calculations = calculations, tables = tables, transitions = transitions,
+    dirichlet = dirichlet, calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
     observed = observed, parameter_groups = parameter_groups, budget = budget, items = items,
@@ -1618,6 +1633,11 @@ pex_set_samples <- function(model, samples, set = "Samples",
               !is.na(out$value))
 }
 
+.pex_norm_dirichlet <- function(x) {
+  out <- .pex_df(x, "dirichlet")
+  .pex_rows(out, nzchar(out$group) | nzchar(out$parameter) | !is.na(out$count))
+}
+
 .pex_norm_parameter_groups <- function(x) {
   out <- .pex_df(x, "parameter_groups")
   .pex_rows(out, nzchar(out$group) | nzchar(out$parameter))
@@ -1743,6 +1763,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     parameters = .pex_norm_parameters(x[["parameters"]]),
     correlations = .pex_norm_correlations(x[["correlations"]]),
     samples = .pex_norm_samples(x[["samples"]]),
+    dirichlet = .pex_norm_dirichlet(x[["dirichlet"]]),
     calculations = .pex_df(x[["calculations"]], "calculations"),
     tables = .pex_norm_tables(x[["tables"]]),
     transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
@@ -2123,6 +2144,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
                   "triangular distribution) must be between min and max.")
         }
       },
+      dirichlet = {
+        if (v <= 0 || v >= 1) {
+          log$add("error", "Parameters", nm, lab, "a Dirichlet distribution needs a value ",
+                  "strictly between 0 and 1 (where an analysis, scenario or subgroup sets ",
+                  "other probabilities of its group, it takes what they leave of 1).")
+        }
+      },
       fixed = ,
       samples = NULL
     )
@@ -2138,6 +2166,105 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
   }
   .pex_check_samples(log, model)
+  .pex_check_dirichlet(log, model)
+}
+
+# The groups of probabilities drawn together from a Dirichlet distribution
+# (D183). Each parameter whose distribution is "dirichlet" is in one row of
+# the table, with a count above 0; a group has two or more such parameters,
+# whose values add up to 1. Rows of parameters with another distribution
+# are not used. While a row has a problem, the checks of the groups wait. A
+# value far from its count's share of the group's total is reported: the
+# draws keep the values as their means.
+.pex_check_dirichlet <- function(log, model) {
+  p <- model$parameters
+  dr <- model$dirichlet
+  members <- p$name[p$dist == "dirichlet"]
+  for (nm in setdiff(members, dr$parameter)) {
+    log$add("error", "Parameters", nm, "Parameter ", .pex_q(nm), ": a Dirichlet distribution ",
+            "needs the parameter in a group of the Dirichlet table, with its count.")
+  }
+  if (nrow(dr) == 0L) return(invisible(NULL))
+  usable <- TRUE
+  repeated <- duplicated(dr$parameter)
+  for (k in seq_len(nrow(dr))) {
+    nm <- dr$parameter[k]
+    problem <- if (!nzchar(dr$group[k])) {
+      "give the name of its group."
+    } else if (!nzchar(nm)) {
+      "choose a parameter."
+    } else if (!nm %in% p$name) {
+      paste0(.pex_q(nm), " is not a parameter of the model.")
+    } else if (repeated[k]) {
+      paste0(.pex_q(nm), " is in more than one row: a parameter can be in one group only.")
+    } else if (!is.finite(dr$count[k]) || dr$count[k] <= 0) {
+      "the count must be a number greater than 0."
+    }
+    if (!is.null(problem)) {
+      log$add("error", "Dirichlet", nm, "Dirichlet row ", k, ": ", problem)
+      usable <- FALSE
+    } else if (!nm %in% members) {
+      log$add("warning", "Dirichlet", nm, "Dirichlet row ", k, ": ", .pex_q(nm),
+              " has the distribution ", p$dist[match(nm, p$name)], ", so the PSA does not ",
+              "use this row.")
+    }
+  }
+  if (!usable) return(invisible(NULL))
+  for (g in .pex_dirichlet_groups(model)) {
+    lab <- paste0("Dirichlet group ", .pex_q(g$group), ": ")
+    if (length(g$parameter) < 2L) {
+      log$add("error", "Dirichlet", g$parameter, lab, "a group needs two or more parameters ",
+              "with the distribution dirichlet, such as the probabilities of all the ways ",
+              "out of a state.")
+      next
+    }
+    v <- g$value
+    if (any(!is.finite(v) | v <= 0 | v >= 1)) next
+    if (abs(sum(v) - 1) > 0.001) {
+      log$add("error", "Dirichlet", paste(g$parameter, collapse = ", "), lab, "the values of ",
+              .pex_and(.pex_q(g$parameter)), " add up to ", .pex_num_label(sum(v), 6),
+              ", not 1: a group holds probabilities that add up to 1, such as those of all ",
+              "the ways out of a state.")
+      next
+    }
+    share <- g$count / sum(g$count)
+    off <- which(abs(v - share) > 5e-4)
+    if (length(off) > 0L) {
+      k <- off[1L]
+      log$add("warning", "Dirichlet", g$parameter[k], lab, "the value of ",
+              .pex_q(g$parameter[k]), " (", .pex_num_label(v[k], 6), ") is not its count's ",
+              "share of the group's total (", .pex_num_label(g$count[k], 6), " of ",
+              .pex_num_label(sum(g$count), 6), ", ", .pex_num_label(share[k], 6), "). The PSA ",
+              "draws the group around the values, with the total of the counts as its weight ",
+              "of evidence.")
+    }
+  }
+  invisible(NULL)
+}
+
+# The groups of the Dirichlet table (D183), in the order of their first
+# rows: each with its name, its parameters with the distribution
+# "dirichlet" in the order of its rows, their columns in the parameters
+# table, values and counts, and the parameters of the Dirichlet
+# distribution, alpha: the values' shares of their sum times the total of
+# the counts, so that the draws have the values as their means and the
+# counts' total as their concentration. Rows whose parameter has another
+# distribution, or is repeated, are left out.
+.pex_dirichlet_groups <- function(model) {
+  dr <- model$dirichlet
+  if (is.null(dr) || nrow(dr) == 0L) return(list())
+  p <- model$parameters
+  col <- match(dr$parameter, p$name)
+  keep <- !is.na(col) & !duplicated(dr$parameter) & nzchar(dr$group)
+  keep[keep] <- p$dist[col[keep]] == "dirichlet"
+  dr <- dr[keep, , drop = FALSE]
+  col <- col[keep]
+  rows <- split(seq_len(nrow(dr)), factor(dr$group, unique(dr$group)))
+  unname(lapply(rows, function(r) {
+    value <- p$value[col[r]]
+    list(group = dr$group[r[1L]], parameter = dr$parameter[r], col = col[r], value = value,
+         count = dr$count[r], alpha = value / sum(value) * sum(dr$count[r]))
+  }))
 }
 
 # The sets of samples for the PSA (D127) and the parameters drawn from them.
@@ -2250,6 +2377,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   par <- model$parameters
   uncertain <- par$name[par$dist != "fixed"]
   drawn <- par$name[par$dist == "samples"]
+  grouped <- par$name[par$dist == "dirichlet"]
   a <- cr$parameter_1
   b <- cr$parameter_2
   repeated <- duplicated(paste(pmin(a, b), pmax(a, b), sep = "\r"))
@@ -2269,6 +2397,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
     } else if (any(c(a[k], b[k]) %in% drawn)) {
       paste0(lab, .pex_q(intersect(c(a[k], b[k]), drawn)[1L]), " is drawn from its samples, ",
              "which give its correlations, so it cannot be correlated here.")
+    } else if (any(c(a[k], b[k]) %in% grouped)) {
+      paste0(lab, .pex_q(intersect(c(a[k], b[k]), grouped)[1L]), " is drawn with its ",
+             "Dirichlet group, which gives its correlations, so it cannot be correlated here.")
     } else if (!is.finite(cr$correlation[k]) || abs(cr$correlation[k]) >= 1) {
       paste0(lab, "the correlation must be a number between -1 and 1, not -1 or 1 ",
              "themselves.")

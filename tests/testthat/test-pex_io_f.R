@@ -573,6 +573,18 @@ test_that("sets of samples survive JSON, links and the R script, and older files
   expect_equal(pex_from_json(old), pex_test_three_state())
 })
 
+test_that("Dirichlet groups survive JSON, links and the R script", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_dirichlet()
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("dirichlet = data.frame(", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_equal(env$model, m)
+})
+
 test_that("parameter groups survive JSON and the R script, and older files open", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(

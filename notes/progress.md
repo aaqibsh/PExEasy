@@ -27358,6 +27358,20 @@ installed) and calls `rwasm::add_pkg()` as the action does; the action's
 step is now our `docker run --entrypoint Rscript` of webR's container.
 Next: the preview of this push shows whether the build completes.
 
+## 11.53 Probabilities drawn together (Dirichlet, D183)
+
+Plan item 20. New `dist = "dirichlet"` and section `dirichlet` (group,
+parameter, count): checks (`.pex_check_dirichlet()`), groups
+(`.pex_dirichlet_groups()`), PSA draws in `pex_sample_parameters()`,
+beta ranges in `pex_dsa_fill_ranges()`, sharing of what an analysis
+leaves (`.pex_dirichlet_rescale()` at `.pex_engine()`'s entry; scenarios
+and subgroups in `.pex_apply_changes()`), files, changes, report,
+methods, calibration bounds, the app's table on the Parameters page.
+Tests written (model checks, PSA and ranges, sharing, files), not run;
+one smoke run: samples add up to 1, means as the values, DSA and
+scenario share the rest, PSA, report.
+Next: plan item 20 continues; the preview's engine step (11.52).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27395,3 +27409,6 @@ and `wizard_competing()` at the top of the file):
 11. (11.44, D75 answered in D143) "summary sorts the fits by AIC and print
    shows the data and the best fits" (test-pex_fit_survival_f.R): the
    summary's names gain `bic_events`.
+12. (11.53, D183) "pex_validate checks the sets of samples and the parameters
+   drawn from them" (test-pex_model_f.R): the expected list of distributions
+   gains `dirichlet`.

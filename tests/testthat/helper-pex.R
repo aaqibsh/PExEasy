@@ -57,6 +57,32 @@ pex_test_three_state <- function() {
   )
 }
 
+# A three-state model whose ways out of Healthy are a Dirichlet group (D183).
+pex_test_dirichlet <- function(values = c(0.7, 0.2, 0.1), counts = c(70, 20, 10)) {
+  pex_model(
+    name = "Dirichlet",
+    settings = pex_settings(n_cycles = 10, comparator = "Old"),
+    states = data.frame(name = c("Healthy", "Sick", "Dead"), initial = c(1, 0, 0),
+                        dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("Old", "New"),
+    parameters = data.frame(
+      name = c("p_HH", "p_HS", "p_HD", "p_SD", "c_new"), value = c(values, 0.3, 500),
+      dist = c("dirichlet", "dirichlet", "dirichlet", "beta", "fixed"),
+      se = c(NA, NA, NA, 0.05, NA), dsa_low = c(0.6, NA, NA, 0.2, NA),
+      dsa_high = c(0.8, NA, NA, 0.4, NA)),
+    dirichlet = data.frame(group = "from_healthy", parameter = c("p_HH", "p_HS", "p_HD"),
+                           count = counts),
+    transitions = data.frame(
+      strategy = NA, from = c("Healthy", "Healthy", "Healthy", "Sick", "Sick", "Dead"),
+      to = c("Healthy", "Sick", "Dead", "Sick", "Dead", "Dead"),
+      expression = c("p_HH", "p_HS", "p_HD", "C", "p_SD", "1")),
+    state_values = data.frame(
+      strategy = c(NA, NA, NA, "New"), state = c("Healthy", "Sick", "Sick", "Healthy"),
+      value = c("utility", "utility", "cost", "cost"),
+      expression = c("0.9", "0.6", "1000", "c_new"))
+  )
+}
+
 pex_add_scenarios <- function(model, scenarios) {
   x <- unclass(model)
   x$scenarios <- scenarios

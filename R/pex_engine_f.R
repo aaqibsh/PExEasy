@@ -22,6 +22,40 @@
   stats::setNames(model$parameters$value, model$parameters$name)
 }
 
+# Runs of an analysis that set some parameters of a Dirichlet group (D183),
+# such as a one-way analysis of one probability, and leave the others at
+# their base values: those others share what the set ones leave of the
+# group's total, in proportion to their base values, so that the group still
+# adds up to it. Runs that set all of a group (a PSA) or none are left as
+# they are; set parameters that add up to more than the total stop the run.
+.pex_dirichlet_rescale <- function(pm, groups, run_labels = NULL) {
+  for (g in groups) {
+    x <- pm[, g$col, drop = FALSE]
+    base <- matrix(g$value, nrow(x), ncol(x), byrow = TRUE)
+    set <- x != base
+    n_set <- rowSums(set)
+    rows <- which(n_set > 0L & n_set < ncol(x))
+    if (length(rows) == 0L) next
+    x <- x[rows, , drop = FALSE]
+    set <- set[rows, , drop = FALSE]
+    left <- sum(g$value) - rowSums(x * set)
+    over <- which(left < -1e-9)
+    if (length(over) > 0L) {
+      r <- over[1L]
+      stop(.pex_label_fun(run_labels)(rows[r]), ": the probabilities of Dirichlet group ",
+           .pex_q(g$group), " that it sets (",
+           paste0(g$parameter[set[r, ]], " = ", signif(x[r, set[r, ]], 6), collapse = ", "),
+           ") add up to more than ", signif(sum(g$value), 6), ", so the others of the ",
+           "group cannot make up the rest. Keep them within the group's total.", call. = FALSE)
+    }
+    free <- base[rows, , drop = FALSE] * !set
+    shared <- free * (pmax(left, 0) / rowSums(free))
+    x[!set] <- shared[!set]
+    pm[rows, g$col] <- x
+  }
+  pm
+}
+
 .pex_label_fun <- function(run_labels) {
   if (is.null(run_labels)) return(function(i) paste("run", i))
   if (is.function(run_labels)) return(run_labels)
@@ -173,7 +207,7 @@
     type = model$type,
     states = states, S = S, dead = model$states$dead, init = model$states$initial,
     strategies = strategies, K = length(strategies), cats = cats,
-    par_names = model$parameters$name,
+    par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
     calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_td = calc_td, calc_sd = calc_sd, L = unname(.pex_tracked_states(model, comp)),
     calc_where = paste0("Calculation ", .pex_q(calc_names)),
@@ -271,6 +305,7 @@
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         keep_trace = FALSE, max_cells = .pex_max_cells,
                         budget_years = 0L) {
+  pm <- .pex_dirichlet_rescale(pm, prep$dirichlet, run_labels)
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
   if (prep$type == "decision_tree") {

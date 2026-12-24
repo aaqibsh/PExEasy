@@ -2016,7 +2016,8 @@
   s <- model$settings
   list(
     type = "des", strategies = strategies, events = events,
-    par_names = model$parameters$name, calc_names = calc_names,
+    par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
+    calc_names = calc_names,
     calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     resource_names = model$resources$name, resource_kinds = model$resources$kind,

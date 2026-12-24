@@ -883,6 +883,47 @@ test_that("pex_dsa_fill_ranges takes the quantiles of a parameter's samples", {
   expect_equal(pex_dsa_fill_ranges(m)$parameters, m$parameters)
 })
 
+test_that("a Dirichlet group is drawn together around its values", {
+  m <- pex_test_dirichlet()
+  s <- pex_sample_parameters(m, 5000, seed = 1)
+  g <- s[, c("p_HH", "p_HS", "p_HD")]
+  expect_equal(unname(rowSums(g)), rep(1, 5000), tolerance = 1e-12)
+  expect_equal(unname(colMeans(g)), c(0.7, 0.2, 0.1), tolerance = 0.02)
+  a <- c(70, 20, 10)
+  expect_equal(unname(apply(g, 2, stats::var)), a * (100 - a) / (100^2 * 101), tolerance = 0.1)
+  b <- m
+  b$parameters$dist[1:3] <- "beta"
+  b$parameters$se[1:3] <- 0.01
+  b$dirichlet <- NULL
+  expect_identical(pex_sample_parameters(b, 5000, seed = 1)[, "p_SD"], s[, "p_SD"])
+  f <- pex_dsa_fill_ranges(m)$parameters
+  expect_equal(c(f$dsa_low[2], f$dsa_high[2]), stats::qbeta(c(0.025, 0.975), 20, 80))
+  expect_equal(c(f$dsa_low[1], f$dsa_high[1]), c(0.6, 0.8))
+})
+
+test_that("analyses that set probabilities of a Dirichlet group share the rest among the others", {
+  g <- list(list(group = "g", parameter = c("a", "b", "c"), col = 1:3, value = c(0.5, 0.3, 0.2)))
+  pm <- rbind(c(0.5, 0.3, 0.2, 9), c(0.6, 0.3, 0.2, 9), c(0.7, 0.2, 0.2, 9), c(0.4, 0.4, 0.2, 9))
+  out <- .pex_dirichlet_rescale(pm, g)
+  expect_equal(out[1, ], pm[1, ])
+  expect_equal(out[2, ], c(0.6, 0.24, 0.16, 9))
+  expect_equal(out[3, ], c(0.7, 0.2, 0.1, 9))
+  expect_equal(out[4, ], pm[4, ])
+  expect_error(.pex_dirichlet_rescale(rbind(c(1.2, 0.3, 0.2, 9)), g, "DSA run"),
+               paste0("DSA run: the probabilities of Dirichlet group 'g' that it sets (a = 1.2) ",
+                      "add up to more than 1"), fixed = TRUE)
+  m <- pex_test_dirichlet()
+  dsa <- pex_run_dsa(m)
+  low <- m
+  low$parameters$value[1:3] <- c(0.6, 0.2 * 0.4 / 0.3, 0.1 * 0.4 / 0.3)
+  r <- dsa$runs[dsa$runs$parameter == "p_HH" & dsa$runs$bound == "low", ]
+  expect_equal(r$cost, pex_run(low)$results$cost)
+  expect_equal(r$qaly, pex_run(low)$results$qaly)
+  sc <- pex_add_scenarios(m, data.frame(scenario = "More stay", input = "p_HH", value = "0.8"))
+  expect_equal(pex_apply_scenario(sc, "More stay")$parameters$value[1:3],
+               c(0.8, 0.2 * 0.2 / 0.3, 0.1 * 0.2 / 0.3))
+})
+
 test_that("the hip replacement coefficients have their published covariance", {
   m <- pex_example("thr")
   V <- pex_thr_vcov()

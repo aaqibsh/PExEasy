@@ -39,7 +39,8 @@ pex_model(
   calibration_parameters = NULL,
   nodes = NULL,
   node_values = NULL,
-  samples = NULL
+  samples = NULL,
+  dirichlet = NULL
 )
 }
 \arguments{
@@ -68,7 +69,8 @@ costs at the start are counted once in either unit.}
 
 \item{parameters}{Data frame of input parameters: \code{name}, \code{description},
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
-\code{"lognormal"}, \code{"uniform"}, \code{"triangular"} or \code{"samples"}, drawn from the
+\code{"lognormal"}, \code{"uniform"}, \code{"triangular"}, \code{"dirichlet"}, drawn with its
+group of the \code{dirichlet} table, or \code{"samples"}, drawn from the
 \code{samples}), \code{se} (standard error for normal, beta and gamma; standard
 error on the log scale for lognormal, whose \code{value} is the median), \code{min}
 and \code{max} (uniform and triangular, whose mode is \code{value}), \code{dsa_low} and
@@ -314,6 +316,19 @@ together (see \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}), so
 distribution and cannot be in \code{correlations}. Their \code{value} is the base
 case. \code{\link[=pex_set_samples]{pex_set_samples()}} puts a table with a column per parameter into
 the model.}
+
+\item{dirichlet}{For the probabilistic analysis, groups of probabilities
+that add up to 1, such as those of all the ways out of a state, drawn
+together from a Dirichlet distribution: one row per parameter of a
+group, \code{group} (its name), \code{parameter} (a parameter whose \code{dist} is
+\code{"dirichlet"}, in one group only) and \code{count} (a number above 0, such as
+the number of people who made that move in a study). A group has two or
+more parameters, whose values are strictly between 0 and 1 and add up to
+1 (within 0.001). The values are the means of the draws and the total of
+the counts their weight of evidence (see \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}). An
+analysis, scenario or subgroup that sets some parameters of a group
+shares what they leave of its total among the others, in proportion to
+their values in the base case.}
 }
 \value{
 An object of class \code{pex_model}.

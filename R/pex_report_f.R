@@ -507,16 +507,22 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 # The uncertainty of each parameter of `p` (the parameters table) in words;
-# `samples` is the model's sets of samples (D127).
-.pex_uncertainty_text <- function(p, samples) {
+# `samples` is the model's sets of samples (D127) and `dirichlet` its
+# Dirichlet groups (D183).
+.pex_uncertainty_text <- function(p, samples, dirichlet) {
   k <- match(p$name, samples$parameter)
   n <- tabulate(match(samples$parameter, p$name), nrow(p))
   sets <- paste(formatC(n, format = "d", big.mark = ","), "samples of set", samples$set[k])
+  j <- match(p$name, dirichlet$parameter)
+  total <- vapply(dirichlet$group[j], \(g) sum(dirichlet$count[dirichlet$group %in% g]), 0)
+  groups <- paste0("count ", .pex_report_num(dirichlet$count[j]), " of ",
+                   .pex_report_num(total), " in group ", dirichlet$group[j])
   ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
          ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
                 ifelse(p$dist %in% c("uniform", "triangular"),
                        paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)),
-                       ifelse(p$dist == "samples" & !is.na(k), sets, ""))))
+                       ifelse(p$dist == "samples" & !is.na(k), sets,
+                              ifelse(p$dist == "dirichlet" & !is.na(j), groups, "")))))
 }
 
 # Each parameter of each set of samples of a model (D127), in the order of
@@ -665,7 +671,8 @@ img, svg { max-width: 100%; height: auto; }
   c("<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
-                               Uncertainty = .pex_uncertainty_text(p, model$samples),
+                               Uncertainty = .pex_uncertainty_text(p, model$samples,
+                                                                   model$dirichlet),
                                `DSA low` = .pex_report_num(p$dsa_low),
                                `DSA high` = .pex_report_num(p$dsa_high),
                                check.names = FALSE),

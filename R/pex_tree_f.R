@@ -370,8 +370,8 @@
        path_text = vapply(paths, function(p) {
          if (length(p) == 1L) nodes[p] else paste(nodes[p[-1L]], collapse = " > ")
        }, character(1)),
-       par_names = model$parameters$name, calc_names = calc_names,
-       calc_expr = comp$calc_expr, calc_order = calc_order,
+       par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
+       calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
        calc_where = paste0("Calculation ", .pex_q(calc_names)), strat = strat,
        tables = tables, sandbox = .pex_sandbox())
 }

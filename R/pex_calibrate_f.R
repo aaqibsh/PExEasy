@@ -651,12 +651,15 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 
 # TRUE where a value can be its parameter's base value: the checks of
 # .pex_check_parameters() that depend on the value and stop the model (a beta
-# value strictly between 0 and 1 with SE^2 below v (1 - v), a gamma or
-# lognormal value above 0, a triangular mode from min to max).
+# value strictly between 0 and 1 with SE^2 below v (1 - v), a Dirichlet value
+# strictly between 0 and 1, a gamma or lognormal value above 0, a triangular
+# mode from min to max).
 .pex_value_fits <- function(p, x) {
   ok <- is.finite(x)
   beta <- p$dist == "beta"
   ok[beta] <- ok[beta] & x[beta] > 0 & x[beta] < 1 & p$se[beta]^2 < x[beta] * (1 - x[beta])
+  share <- p$dist == "dirichlet"
+  ok[share] <- ok[share] & x[share] > 0 & x[share] < 1
   positive <- p$dist %in% c("gamma", "lognormal")
   ok[positive] <- ok[positive] & x[positive] > 0
   tri <- p$dist == "triangular"

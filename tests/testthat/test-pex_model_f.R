@@ -1607,13 +1607,64 @@ test_that("pex_validate checks the sets of samples and the parameters drawn from
   t <- m
   t$parameters$dist[1] <- "weibull"
   expect_match(problems(t), paste0("Use one of: fixed, normal, beta, gamma, lognormal, ",
-                                   "uniform, triangular, samples."), fixed = TRUE)
+                                   "uniform, triangular, dirichlet, samples."), fixed = TRUE)
   for (ex in c("migraine_tree", "ssd_sim")) {
     t <- pex_example(ex)
     t$parameters$dist[1] <- "samples"
     expect_match(pex_validate(t)$message, "a samples distribution needs its samples",
                  all = FALSE, info = ex)
   }
+})
+
+test_that("Dirichlet groups are checked", {
+  m <- pex_test_dirichlet()
+  problems <- function(model, severity = "error") {
+    chk <- pex_validate(model)
+    chk$message[chk$severity == severity]
+  }
+  expect_length(problems(m), 0L)
+  expect_length(problems(m, "warning"), 0L)
+  has <- function(model, msg, severity = "error") {
+    expect_true(msg %in% problems(model, severity), info = msg)
+  }
+  t <- m
+  t$dirichlet <- t$dirichlet[1:2, ]
+  has(t, paste0("Parameter 'p_HD': a Dirichlet distribution needs the parameter in a group of ",
+                "the Dirichlet table, with its count."))
+  t <- m
+  t$dirichlet$parameter[3] <- "p_XX"
+  has(t, "Dirichlet row 3: 'p_XX' is not a parameter of the model.")
+  t <- m
+  t$dirichlet$parameter[3] <- "p_HH"
+  has(t, "Dirichlet row 3: 'p_HH' is in more than one row: a parameter can be in one group only.")
+  t <- m
+  t$dirichlet$count[1] <- 0
+  has(t, "Dirichlet row 1: the count must be a number greater than 0.")
+  t <- m
+  t$dirichlet$group[3] <- "other"
+  has(t, paste0("Dirichlet group 'other': a group needs two or more parameters with the ",
+                "distribution dirichlet, such as the probabilities of all the ways out of a ",
+                "state."))
+  t <- pex_test_dirichlet(values = c(0.7, 0.2, 0.2))
+  has(t, paste0("Dirichlet group 'from_healthy': the values of 'p_HH', 'p_HS' and 'p_HD' add up ",
+                "to 1.1, not 1: a group holds probabilities that add up to 1, such as those of ",
+                "all the ways out of a state."))
+  t <- pex_test_dirichlet(values = c(1, 0.2, 0.1))
+  has(t, paste0("Parameter 'p_HH': a Dirichlet distribution needs a value strictly between 0 ",
+                "and 1 (where an analysis, scenario or subgroup sets other probabilities of its ",
+                "group, it takes what they leave of 1)."))
+  has(pex_test_dirichlet(counts = c(60, 30, 10)),
+      paste0("Dirichlet group 'from_healthy': the value of 'p_HH' (0.7) is not its count's share ",
+             "of the group's total (60 of 100, 0.6). The PSA draws the group around the values, ",
+             "with the total of the counts as its weight of evidence."), "warning")
+  t <- m
+  t$dirichlet <- rbind(t$dirichlet, data.frame(group = "g", parameter = "p_SD", count = 5))
+  has(t, "Dirichlet row 4: 'p_SD' has the distribution beta, so the PSA does not use this row.",
+      "warning")
+  t <- pex_add_correlations(m, data.frame(parameter_1 = "p_HH", parameter_2 = "p_SD",
+                                          correlation = 0.2))
+  has(t, paste0("Correlation of 'p_HH' and 'p_SD': 'p_HH' is drawn with its Dirichlet group, ",
+                "which gives its correlations, so it cannot be correlated here."))
 })
 
 test_that("pex_validate reports scenario rows that cannot be used as warnings", {

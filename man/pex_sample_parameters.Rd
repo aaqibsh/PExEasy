@@ -51,6 +51,16 @@ gives sample i its sample i; a larger set, the first \code{n_sim} of its
 samples in a random order (\code{order(runif(n))}, without replacement); a
 smaller one, samples drawn with replacement (\code{ceiling(n * runif(n_sim))}
 for a set of \code{n} samples).
+
+The parameters of a group of the \code{dirichlet} table of \code{\link[=pex_model]{pex_model()}} are
+drawn together from a Dirichlet distribution with parameters
+\eqn{\alpha_i = n v_i / \sum_j v_j}, where \eqn{v_i} are their values and
+\eqn{n} the total of their counts: each takes its uniform number, in the
+order of the parameters table, through the quantile function of a gamma
+distribution of shape \eqn{\alpha_i} (\code{\link[stats:GammaDist]{stats::qgamma()}}), and is divided
+by the sum of its group's draws. Their means are then their values, each
+has a beta distribution with parameters \eqn{\alpha_i} and
+\eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
 }
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))

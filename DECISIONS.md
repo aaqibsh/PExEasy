@@ -7627,3 +7627,36 @@ later), **Open** (needs your input before going further).
   better place for them.
 - **[discuss]:** the sizes (500, 100) and a linear estimate.
 - **Test:** test-pex_app_engine_f.R (smoke run passed).
+
+### D183. Probabilities drawn together (Dirichlet) — Adopted **[discuss]**
+
+- **What:** plan item 20 (postponed features). A parameter's `dist` can
+  be `"dirichlet"`; the new section `dirichlet` (`group`, `parameter`,
+  `count`) puts such parameters in groups of probabilities that add up
+  to 1, such as all the ways out of a state. The PSA draws a group from
+  a Dirichlet distribution: alpha_i = value_i / sum(values) x
+  sum(counts), a gamma quantile of each parameter's own uniform,
+  divided by the group's sum, so every sample adds up to 1 and the other
+  parameters keep their draws. `pex_dsa_fill_ranges()` takes the beta
+  marginal. Analyses that set some members (one-way, threshold, two-way,
+  calibration: at the engine's entry, by values that differ from the
+  base case; scenarios and subgroups: when their values are applied)
+  share what is left among the others in proportion to their base-case
+  values, and stop with a message where it is less than 0. Checks:
+  two or more members, values in (0, 1) adding up to 1 within 0.001,
+  counts above 0, each parameter in one group, no correlations (the
+  group gives them); a warning where a value differs from its count's
+  share by more than 0.0005, and for rows of parameters of another
+  distribution. The app's Parameters page has the table, in both views.
+- **Why:** transition probabilities out of one state drawn as separate
+  betas do not add up to 1 in every sample; the Dirichlet distribution
+  is the usual answer (Briggs et al.) and the last missing standard PSA
+  distribution.
+- **[discuss]:** (1) the values are the means and the counts' total the
+  weight (counts alone would ignore a changed value in a scenario);
+  (2) proportional sharing of what an analysis leaves; (3) the
+  tolerances 0.001, 0.0005 and 1e-9; (4) the table in both views; (5)
+  no example uses it yet.
+- **Test:** test-pex_model_f.R, test-pex_analysis_f.R, test-pex_io_f.R
+  (one smoke run); the expected list of distributions in a model test
+  now includes `dirichlet` (changed test 12).

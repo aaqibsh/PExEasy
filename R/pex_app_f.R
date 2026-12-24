@@ -591,6 +591,8 @@ pexeasy_app <- function(model = NULL) {
                 "the table first",
                 if (d %in% c("uniform", "triangular")) {
                   ": a uniform or triangular one uses the minimum and maximum instead"
+                } else if (d == "dirichlet") {
+                  ": a Dirichlet one uses the counts of its group instead"
                 }, "."))
   }
   if (!(lower < upper)) return(none("The lower limit must be below the upper limit."))
@@ -1659,6 +1661,19 @@ pexeasy_app <- function(model = NULL) {
                    "fills them in."),
           .pex_grid_div("grid_correlations"),
           shiny::actionButton("mx_open", "Paste a matrix")), "correlations"),
+        bslib::accordion_panel(
+          "Probabilities drawn together (Dirichlet, probabilistic analysis)",
+          shiny::p(class = "text-muted",
+                   "Probabilities that add up to 1, such as those of all the ways out of a",
+                   "state, can be drawn together so that each PSA sample of them still adds",
+                   "up to 1. Give each the distribution dirichlet in the table above and list",
+                   "it here with its group and a count, such as the number of people who",
+                   "made that move in a study. The values are the means of the draws, and",
+                   "the total of a group's counts says how much evidence there is: the",
+                   "larger, the narrower the draws. A one-way analysis, scenario or subgroup",
+                   "that changes one probability of a group shares what it leaves of 1",
+                   "among the others, as in the base case."),
+          .pex_grid_div("grid_dirichlet")),
         .pex_samples_panel())),
     bslib::nav_panel(
       "6. Transitions", value = "transitions",
@@ -2603,7 +2618,7 @@ pexeasy_app <- function(model = NULL) {
   # computer (D146).
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
-                     "correlations", "calculations", "tables", "transitions",
+                     "correlations", "dirichlet", "calculations", "tables", "transitions",
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
@@ -2613,7 +2628,8 @@ pexeasy_app <- function(model = NULL) {
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
-  # parameter groups grid and the grid of the parameters to calibrate the
+  # Dirichlet grid those with the distribution dirichlet, the parameter
+  # groups grid and the grid of the parameters to calibrate the
   # parameters, the observed survival grid the strategies and curves, the
   # budget grid the strategies, the calibration targets grid the strategies
   # and states, the reactions grid the strategies, events, items and resources
@@ -2630,7 +2646,8 @@ pexeasy_app <- function(model = NULL) {
                                          "node_payoffs"),
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
-                                    "parameter_groups", "calibration_parameters"),
+                                    "dirichlet", "parameter_groups",
+                                    "calibration_parameters"),
                      calculations = c("scenarios", "subgroup_values"),
                      subgroups = "subgroup_values", events = "reactions",
                      resources = "reactions", items = c("reactions", "outcomes"))

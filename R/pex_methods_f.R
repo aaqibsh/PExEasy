@@ -1173,7 +1173,8 @@ li { margin: 0.2em 0; }"
          .pex_doc_p("Formulas are written in R notation."),
          .pex_doc_table(data.frame(Name = p$name, Description = p$description,
                                    Value = .pex_report_num(p$value), Distribution = p$dist,
-                                   Uncertainty = .pex_uncertainty_text(p, model$samples),
+                                   Uncertainty = .pex_uncertainty_text(p, model$samples,
+                                                                       model$dirichlet),
                                    `DSA low` = .pex_report_num(p$dsa_low),
                                    `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE),
                         "llrllrr", caption = "Parameters", code = 1L)),
@@ -1477,6 +1478,17 @@ li { margin: 0.2em 0; }"
         collapse = " "))))
     }
   }
+  # What a probability of a Dirichlet group set by an analysis leaves of the
+  # group goes to the others (D183).
+  set_values <- !is.null(analyses$dsa) || length(analyses$threshold) > 0L ||
+    length(analyses$twoway) > 0L || !is.null(analyses$scenarios)
+  if (set_values && length(.pex_dirichlet_groups(model)) > 0L) {
+    out <- c(out, list(.pex_doc_p(
+      "Where an analysis or scenario set some of the probabilities drawn together in a group ",
+      "(Probabilities drawn together, under Inputs), the others of the group took what they ",
+      "left of the group's total, shared in proportion to their base-case values, so that the ",
+      "group still added up to it.")))
+  }
   if (!is.null(analyses$psa)) {
     out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi,
                                    analyses$enbs, evppi_se))
@@ -1662,7 +1674,18 @@ li { margin: 0.2em 0; }"
                  " and scale ", math("b = \\sigma^2 / \\mu", "<i>b</i> = &sigma;<sup>2</sup>/&mu;"),
                  ", by the method of moments."),
     uniform = list("Uniform: from the minimum to the maximum (Uncertainty under Inputs)."),
-    triangular = list("Triangular: from the minimum to the maximum, with its mode at ", mu, "."))
+    triangular = list("Triangular: from the minimum to the maximum, with its mode at ", mu, "."),
+    dirichlet = list("Dirichlet (Probabilities drawn together, under Inputs): the ",
+                     "probabilities of a group were drawn together, with parameters ",
+                     math("\\alpha_p = n \\mu_p / \\textstyle\\sum_q \\mu_q",
+                          paste0("&alpha;<sub><i>p</i></sub> = <i>n</i> &mu;<sub><i>p</i></sub>",
+                                 " / &sum;<sub><i>q</i></sub> &mu;<sub><i>q</i></sub>")),
+                     " for the values ", mu, " of the group and ", math("n", "<i>n</i>"),
+                     " the total of its counts: each took the quantile function of a gamma ",
+                     "distribution of shape ", math("\\alpha_p", "&alpha;<sub><i>p</i></sub>"),
+                     ", and the draws of a sample were divided by their sum, so that each ",
+                     "sample of the group added up to 1 and each probability had mean ", mu,
+                     " and a beta distribution."))
   used <- names(dists)[names(dists) %in% p$dist]
   out <- c(
     list(.pex_doc_h(3, "Probabilistic sensitivity analysis")),

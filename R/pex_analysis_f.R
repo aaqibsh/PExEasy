@@ -1357,6 +1357,16 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' smaller one, samples drawn with replacement (`ceiling(n * runif(n_sim))`
 #' for a set of `n` samples).
 #'
+#' The parameters of a group of the `dirichlet` table of [pex_model()] are
+#' drawn together from a Dirichlet distribution with parameters
+#' \eqn{\alpha_i = n v_i / \sum_j v_j}, where \eqn{v_i} are their values and
+#' \eqn{n} the total of their counts: each takes its uniform number, in the
+#' order of the parameters table, through the quantile function of a gamma
+#' distribution of shape \eqn{\alpha_i} ([stats::qgamma()]), and is divided
+#' by the sum of its group's draws. Their means are then their values, each
+#' has a beta distribution with parameters \eqn{\alpha_i} and
+#' \eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
+#'
 #' @param model A `pex_model`.
 #' @param n_sim Number of samples.
 #' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
@@ -1379,6 +1389,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   out <- matrix(rep(p$value, each = n_sim), n_sim, nrow(p),
                 dimnames = list(NULL, p$name))
   unc <- which(!p$dist %in% c("fixed", "samples"))
+  groups <- .pex_dirichlet_groups(model)
+  alpha <- stats::setNames(unlist(lapply(groups, `[[`, "alpha")),
+                           unlist(lapply(groups, `[[`, "parameter")))
   if (!is.null(seed)) set.seed(seed)
   u <- matrix(stats::runif(n_sim * length(unc)), n_sim, length(unc))
   r <- .pex_correlation_matrix(model)
@@ -1393,7 +1406,19 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   }
   for (q in seq_along(unc)) {
     k <- unc[q]
-    out[, k] <- .pex_quantile(p[k, ], u[, q])
+    out[, k] <- if (p$dist[k] == "dirichlet") {
+      stats::qgamma(u[, q], alpha[[p$name[k]]])
+    } else {
+      .pex_quantile(p[k, ], u[, q])
+    }
+  }
+  for (g in groups) {
+    total <- rowSums(out[, g$col, drop = FALSE])
+    if (any(total == 0)) {
+      stop("Dirichlet group ", .pex_q(g$group), ": its counts are too small to draw from ",
+           "(every draw of a sample was 0). Use larger counts.", call. = FALSE)
+    }
+    out[, g$col] <- out[, g$col, drop = FALSE] / total
   }
   for (set in .pex_samples_sets(model)) {
     out[, colnames(set$values)] <- set$values[.pex_samples_rows(set$n, n_sim), , drop = FALSE]
@@ -3545,8 +3570,9 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
 #' Sets `dsa_low` and `dsa_high` to the lower and upper quantiles of each
 #' parameter's distribution (by default the 2.5% and 97.5% quantiles), or
 #' of its samples for a parameter drawn from a set of samples (R's default
-#' quantiles, [stats::quantile()] type 7). Parameters with a `"fixed"`
-#' distribution are left unchanged.
+#' quantiles, [stats::quantile()] type 7), or of its beta distribution in
+#' its Dirichlet group (see [pex_sample_parameters()]). Parameters with a
+#' `"fixed"` distribution are left unchanged.
 #'
 #' @param model A `pex_model`.
 #' @param level Width of the interval, between 0 and 1.
@@ -3567,10 +3593,18 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
   p <- model$parameters
   a <- (1 - level) / 2
   sm <- model$samples
+  alpha <- list()
+  for (g in .pex_dirichlet_groups(model)) {
+    for (j in seq_along(g$col)) alpha[[g$parameter[j]]] <- c(g$alpha[j], sum(g$count))
+  }
   for (k in which(p$dist != "fixed")) {
     q <- if (p$dist[k] == "samples") {
       v <- sm$value[sm$parameter == p$name[k] & is.finite(sm$value)]
       stats::quantile(v, c(a, 1 - a), names = FALSE)
+    } else if (p$dist[k] == "dirichlet") {
+      ab <- alpha[[p$name[k]]]
+      if (is.null(ab)) next
+      suppressWarnings(stats::qbeta(c(a, 1 - a), ab[1L], ab[2L] - ab[1L]))
     } else {
       suppressWarnings(.pex_quantile(p[k, ], c(a, 1 - a)))
     }
@@ -3927,7 +3961,10 @@ print.pex_twoway <- function(x, ...) {
 # The model with the changes in `ch` (rows of .pex_scenario_changes() without
 # problems) and without scenarios. In a calculation's scenario formula, the
 # calculation's own name stands for its base-case formula; the newlines keep
-# a comment at the end of that formula from hiding the closing bracket.
+# a comment at the end of that formula from hiding the closing bracket. The
+# parameters of a Dirichlet group that the changes leave as they are share
+# what the changed ones leave of the group's total, as in the base case
+# (D183); the model's checks refuse a share below 0.
 .pex_apply_changes <- function(model, ch) {
   x <- unclass(model)
   for (k in seq_len(nrow(ch))) {
@@ -3946,6 +3983,13 @@ print.pex_twoway <- function(x, ...) {
     } else {
       x$settings[[input]] <- ch$number[k]
     }
+  }
+  changed <- ch$input[ch$kind == "parameter"]
+  for (g in .pex_dirichlet_groups(model)) {
+    set <- g$parameter %in% changed
+    if (!any(set) || all(set)) next
+    left <- sum(g$value) - sum(x$parameters$value[g$col[set]])
+    x$parameters$value[g$col[!set]] <- g$value[!set] * left / sum(g$value[!set])
   }
   x$scenarios <- NULL
   .pex_as_model(x)
