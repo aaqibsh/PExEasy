@@ -27603,6 +27603,12 @@ validation check to the Parameters section).
 tests, run once (screening against a hand calculation, vaccination's
 gains, the dialog's template).
 
+## 11.81 Numbers at risk under the Kaplan-Meier curves (D211)
+
+`plot.pex_survival_fits()` gains `at_risk` (default `TRUE`): a line of
+numbers at risk under each group's panel. One new test and one line in an
+existing test, run once; the plot viewed once.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

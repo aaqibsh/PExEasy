@@ -8327,3 +8327,15 @@ later), **Open** (needs your input before going further).
   tree, without a Markov model after the test, so its QALYs over the rest
   of life are inputs; (3) the vaccine protects only those vaccinated (no
   herd effect); (4) no simulation template.
+
+### D211. Numbers at risk under the Kaplan-Meier curves — Adopted **[discuss]**
+
+- **What:** the survival plot of fitted curves writes, under each group's
+  panel, the number of people whose time is at least each time on the axis
+  (`at_risk = TRUE`, the default), with "At risk" before the first number.
+- **Why:** a survival figure in a submission shows them (D78's
+  survival extras, postponed by D143); they show how far the data reach.
+- **[discuss]:** (1) on by default, also in the app; (2) at the axis's
+  times only; (3) not under the hazard or log cumulative hazard plots, nor
+  under the observed survival of `pex_plot_survival()`, which holds no
+  patient data.

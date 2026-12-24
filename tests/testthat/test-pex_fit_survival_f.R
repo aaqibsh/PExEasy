@@ -218,6 +218,17 @@ test_that("plot draws the Kaplan-Meier curves with the fitted curves", {
   expect_invisible(plot(fits, distributions = "weibull", max_time = 20))
   expect_error(plot(fits, distributions = "gompertz"), "gompertz")
   expect_error(plot(fits, max_time = -1), "max_time")
+  expect_error(plot(fits, at_risk = "yes"), "'at_risk' must be TRUE or FALSE")
+})
+
+test_that("plot writes the number at risk under each group's Kaplan-Meier curve", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = "weibull")
+  text <- pex_drawn_text(function() plot(fits, max_time = 6))
+  expect_match(text, "At risk", fixed = TRUE)
+  good <- flexsurv::bc$recyrs[flexsurv::bc$group == "Good"]
+  for (n in c(length(good), sum(good >= 4))) expect_match(text, paste0("(", n, ")"), fixed = TRUE)
+  expect_no_match(pex_drawn_text(function() plot(fits, at_risk = FALSE)), "At risk", fixed = TRUE)
 })
 
 test_that("the hazards of the fitted curves are flexsurv's for each group", {

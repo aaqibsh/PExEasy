@@ -559,6 +559,9 @@
 #'   hazard plot runs to twice the data's largest hazard: a curve whose hazard
 #'   rises higher, or is infinite at time 0 (a shape below 1), leaves the top
 #'   of the plot.
+#' @param at_risk For `type = "survival"`, `TRUE` (the default) writes the
+#'   number of people at risk at each time on the axis under each group's
+#'   panel: those whose time is at least that time.
 #' @param ... Not used.
 #'
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
@@ -1038,12 +1041,13 @@ print.pex_survival_fits <- function(x, ...) {
 #' @rdname pex_fit_survival
 #' @export
 plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
-                                   type = "survival", ...) {
+                                   type = "survival", at_risk = TRUE, ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
   if (!is.character(type) || length(type) != 1L ||
       !type %in% c("survival", "hazard", "cloglog")) {
     refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
   }
+  if (!isTRUE(at_risk) && !isFALSE(at_risk)) refuse("'at_risk' must be TRUE or FALSE.")
   # The log(-log) plot draws the data alone.
   if (length(x) == 0L) {
     if (type != "cloglog") {
@@ -1086,7 +1090,10 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   G <- max(1L, length(dat$levels))
   nc <- min(G, 3L)
   lg <- .pex_legend_grid(labels)
-  op2 <- graphics::par(mfrow = c(ceiling(G / nc), nc), oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0))
+  # The numbers at risk take a line under the axis title.
+  risk <- at_risk && type == "survival"
+  op2 <- graphics::par(mfrow = c(ceiling(G / nc), nc), oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0),
+                       mar = graphics::par("mar") + c(if (risk) 1.3 else 0, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
   # Panels in one row are tall enough for text at full size, which mfrow
   # shrinks to 66% with three panels.
@@ -1120,6 +1127,18 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       data <- list(x = c(steps$start, steps$end[last]), y = c(steps$hazard, steps$hazard[last]))
     }
     graphics::lines(data$x, data$y, type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    if (risk) {
+      at <- pretty(c(0, max_time))
+      at <- at[at <= max_time]
+      n <- vapply(at, \(t) sum(dat$time[rows] >= t), 0L)
+      n <- prettyNum(n, big.mark = ",")
+      cex <- 0.85 * graphics::par("cex")
+      graphics::mtext(n, side = 1, line = 3.9, at = at, cex = cex, col = .pex_ink[["secondary"]])
+      # The label ends a space before the first number.
+      gap <- graphics::strwidth(paste0(n[1L], "  "), cex = cex) / 2
+      graphics::mtext("At risk", side = 1, line = 3.9, at = at[1L] - gap, adj = 1, cex = cex,
+                      col = .pex_ink[["secondary"]])
+    }
     .pex_readout_panel(c(list(list(name = labels[[1L]], x = data$x, y = data$y, step = TRUE)),
                          lapply(seq_along(curves), function(i) {
                            list(name = labels[[i + 1L]], x = times, y = curves[[i]])

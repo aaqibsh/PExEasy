@@ -20,7 +20,14 @@ pex_fit_survival(
 
 \method{summary}{pex_survival_fits}(object, ...)
 
-\method{plot}{pex_survival_fits}(x, distributions = names(x), max_time = NULL, type = "survival", ...)
+\method{plot}{pex_survival_fits}(
+  x,
+  distributions = names(x),
+  max_time = NULL,
+  type = "survival",
+  at_risk = TRUE,
+  ...
+)
 }
 \arguments{
 \item{data}{A data frame with one row per person.}
@@ -76,6 +83,10 @@ shows the data only, so \code{max_time} is not used. The vertical axis of the
 hazard plot runs to twice the data's largest hazard: a curve whose hazard
 rises higher, or is infinite at time 0 (a shape below 1), leaves the top
 of the plot.}
+
+\item{at_risk}{For \code{type = "survival"}, \code{TRUE} (the default) writes the
+number of people at risk at each time on the axis under each group's
+panel: those whose time is at least that time.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of
