@@ -25024,6 +25024,14 @@ that's enough. Please do not repeat such checks."
    starts `pkgdown.yaml`, which builds, checks the app once in
    Chromium and publishes to `gh-pages`; Cloudflare Pages serves it a
    minute later. A release adds the checks started by hand.
+9. **The developer's changes, checked from outside (24 December 2026,
+   05:56 UTC).** Change 4 (the name on ipen.page) is made; changes 1 to
+   3 are not: https://preview.pexeasy.pages.dev/ answers "Deployment Not
+   Found" (the branch `preview` holds 3559e21, built by `preview.yaml`),
+   the site's scripts still carry `max-age=14400`, and its pages still
+   carry Cloudflare's email protection in place of the address. Once
+   change 1 is made, Cloudflare builds the next push to `preview`; a run
+   of `preview.yaml` by hand (part auto: the app alone) gives one.
 
 ## 11.20 Simulations built step by step (D162)
 
