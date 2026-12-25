@@ -9302,3 +9302,7 @@ later), **Open** (needs your input before going further).
 ### D258. A converter of common numbers — Adopted
 - **What:** the app's card *Converter* (5. Parameters) runs the conversion helpers on numbers typed in and shows the result with the formula that gives it (to paste into a calculation, so that the PSA varies its inputs); `median_to_rate()` (exponential, log(2) / median) joins the helpers and the formulas' functions.
 - **Why:** the helpers existed for formulas but not as a calculator for published numbers.
+
+### D259. An input updated with new data — Adopted
+- **What:** `pex_distribution(dist, prior =, events =, n = / time =)`: the conjugate update of a beta prior with events out of n, or of a gamma prior with events in a time at risk, the prior's shapes from its mean and standard error (`.pex_dist_update()`); zero events allowed with a prior. The calculator's form *update* uses the chosen parameter's own distribution as the prior.
+- **Why:** the usual way to combine a published estimate with new local data, kept within the two conjugate cases that need no sampling.

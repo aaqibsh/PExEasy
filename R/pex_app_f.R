@@ -1863,7 +1863,8 @@ pexeasy_app <- function(model = NULL) {
                        "A median and quartiles" = "iqr",
                        "Events out of a number of people (beta)" = "events_n",
                        "Events in a time at risk (gamma)" = "events_time",
-                       "A minimum, most likely value and maximum" = "range"),
+                       "A minimum, most likely value and maximum" = "range",
+                       "The parameter's distribution updated with new data" = "update"),
                        width = "20rem")),
           shiny::div(class = "pex-inline",
                      shiny::conditionalPanel(
@@ -1899,6 +1900,11 @@ pexeasy_app <- function(model = NULL) {
                        shiny::numericInput("dc_min", "Minimum", NA, width = "8rem"),
                        shiny::numericInput("dc_mode", "Most likely", NA, width = "8rem"),
                        shiny::numericInput("dc_max", "Maximum", NA, width = "8rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'update'", class = "pex-inline",
+                       shiny::numericInput("dc_uevents", "New events", NA, width = "8rem"),
+                       shiny::numericInput("dc_un", "Out of (people; for a gamma, time at risk)",
+                                           NA, width = "16rem")),
                      shiny::conditionalPanel(
                        "input.dc_dist == 'truncnormal' && input.dc_from != 'range'",
                        class = "pex-inline",
@@ -4557,6 +4563,24 @@ pexeasy_app <- function(model = NULL) {
       }
       dist <- input$dc_dist %||% "normal"
       from <- input$dc_from %||% "se"
+      # The chosen parameter's own beta or gamma distribution updated (D259).
+      if (from == "update") {
+        p <- model()$parameters
+        j <- match(input$dc_param, p$name)
+        if (is.na(j) || !p$dist[j] %in% c("beta", "gamma")) {
+          return("Updating with new data needs a parameter with a beta or gamma distribution.")
+        }
+        prior <- tryCatch(pex_distribution(p$dist[j], value = p$value[j], se = p$se[j]),
+                          error = function(e) NULL)
+        if (is.null(prior)) return("Give the parameter its value and standard error first.")
+        size <- num("dc_un")
+        args <- list(prior = prior, events = num("dc_uevents"))
+        args[[if (prior$dist == "beta") "n" else "time"]] <- size
+        if (is.null(args$events) || is.null(size)) return("Enter the new data.")
+        return(tryCatch(do.call(pex_distribution, c(list(prior$dist), args)),
+                        error = function(e) sub("^pex_distribution\\(\\): ", "",
+                                                conditionMessage(e))))
+      }
       args <- switch(from,
         se = list(value = num("dc_value"), se = num("dc_se")),
         mean_sd = list(mean = num("dc_mean"), sd = num("dc_sd")),

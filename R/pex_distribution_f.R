@@ -27,7 +27,9 @@
 #'   distribution is fitted to the three by least squares);
 #' * `events` with `n` people (a beta distribution of the share, Beta(events,
 #'   n - events)) or with a `time` at risk (a gamma distribution of the rate,
-#'   Gamma(events, time));
+#'   Gamma(events, time)); with a `prior`, a beta or gamma distribution made
+#'   by this function, the prior updated with them (D259): Beta(a + events,
+#'   b + n - events) or Gamma(k + events, r + time);
 #' * for a uniform distribution `min` and `max`, and for a triangular or
 #'   beta-PERT distribution also `value`, its most likely value.
 #'
@@ -43,6 +45,7 @@
 #' @param median,q1,q3 The median and the first and third quartiles.
 #' @param events,n,time A number of events out of `n` people or in a `time`
 #'   at risk.
+#' @param prior A beta or gamma `pex_distribution` that the events update.
 #' @param min,max The smallest and largest values.
 #'
 #' @return An object of class `pex_distribution`: a list with `dist`,
@@ -62,7 +65,7 @@
 pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NULL,
                              lower = NULL, upper = NULL, level = 0.95, median = NULL,
                              q1 = NULL, q3 = NULL, events = NULL, n = NULL, time = NULL,
-                             min = NULL, max = NULL) {
+                             min = NULL, max = NULL, prior = NULL) {
   refuse <- function(...) stop("pex_distribution(): ", ..., call. = FALSE)
   if (!is.character(dist) || length(dist) != 1L || !dist %in% .pex_calc_dists) {
     refuse("'dist' must be one of ", paste(.pex_q(.pex_calc_dists), collapse = ", "), ".")
@@ -145,6 +148,11 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
         note <- fit$note
       }
       from <- "a median and quartiles"
+    } else if (!is.null(prior) && given(events) && (given(n) || given(time))) {
+      post <- .pex_dist_update(prior, dist, events, n, time)
+      value <- post$value
+      se <- post$se
+      from <- post$from
     } else if (given(events) && (given(n) || given(time))) {
       if (dist == "beta" && given(n)) {
         if (!(events > 0 && events < n)) refuse("'events' must be above 0 and below 'n'.")
@@ -208,6 +216,38 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
                         quantiles = stats::setNames(q, c("2.5%", "25%", "50%", "75%", "97.5%")),
                         note = note)),
             class = "pex_distribution")
+}
+
+# A beta prior updated with `events` out of `n` people, or a gamma prior with
+# `events` in a `time` at risk (D259): the conjugate posterior's mean and
+# standard error, from the prior's shapes by its mean and standard error.
+.pex_dist_update <- function(prior, dist, events, n, time) {
+  refuse <- function(...) stop("pex_distribution(): ", ..., call. = FALSE)
+  if (!inherits(prior, "pex_distribution") || !prior$dist %in% c("beta", "gamma") ||
+      prior$dist != dist) {
+    refuse("'prior' must be a ", dist, " distribution made by pex_distribution(), and ",
+           "only beta and gamma priors can be updated.")
+  }
+  v <- prior$value
+  s2 <- prior$se^2
+  if (dist == "beta") {
+    if (is.null(n) || !(events >= 0 && events <= n)) {
+      refuse("a beta prior is updated with 'events' out of 'n' people, from 0 to 'n'.")
+    }
+    k <- v * (1 - v) / s2 - 1
+    a <- v * k + events
+    b <- (1 - v) * k + n - events
+    list(value = a / (a + b), se = sqrt(a * b / ((a + b)^2 * (a + b + 1))),
+         from = "a prior updated with events out of a number of people")
+  } else {
+    if (is.null(time) || !(events >= 0 && time > 0)) {
+      refuse("a gamma prior is updated with 'events' (0 or more) in a 'time' above 0.")
+    }
+    shape <- v^2 / s2 + events
+    rate <- v / s2 + time
+    list(value = shape / rate, se = sqrt(shape) / rate,
+         from = "a prior updated with events in a time at risk")
+  }
 }
 
 # A beta or gamma distribution whose quartiles are closest to `q1`, `med` and

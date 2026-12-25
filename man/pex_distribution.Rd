@@ -22,7 +22,8 @@ pex_distribution(
   n = NULL,
   time = NULL,
   min = NULL,
-  max = NULL
+  max = NULL,
+  prior = NULL
 )
 
 \method{print}{pex_distribution}(x, ...)
@@ -46,6 +47,8 @@ level, 0.95 by default.}
 at risk.}
 
 \item{min, max}{The smallest and largest values.}
+
+\item{prior}{A beta or gamma \code{pex_distribution} that the events update.}
 
 \item{x}{A \code{pex_distribution} object.}
 
@@ -81,7 +84,9 @@ of the interval, on the log scale for a lognormal);
 distribution is fitted to the three by least squares);
 \item \code{events} with \code{n} people (a beta distribution of the share, Beta(events,
 n - events)) or with a \code{time} at risk (a gamma distribution of the rate,
-Gamma(events, time));
+Gamma(events, time)); with a \code{prior}, a beta or gamma distribution made
+by this function, the prior updated with them (D259): Beta(a + events,
+b + n - events) or Gamma(k + events, r + time);
 \item for a uniform distribution \code{min} and \code{max}, and for a triangular or
 beta-PERT distribution also \code{value}, its most likely value.
 }

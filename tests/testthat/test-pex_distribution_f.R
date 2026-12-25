@@ -23,3 +23,13 @@ test_that("pex_distribution makes a parameter's distribution from what is report
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_invisible(plot(d))
 })
+
+test_that("a beta or gamma prior is updated with new data (D259)", {
+  b <- pex_distribution("beta", value = 0.2, se = sqrt(2 * 8 / (100 * 11)))
+  post <- pex_distribution("beta", prior = b, events = 3, n = 10)
+  expect_equal(c(post$value, post$se), c(0.25, sqrt(5 * 15 / (400 * 21))))
+  g <- pex_distribution("gamma", value = 0.2, se = sqrt(4) / 20)
+  gp <- pex_distribution("gamma", prior = g, events = 6, time = 30)
+  expect_equal(c(gp$value, gp$se), c(10 / 50, sqrt(10) / 50))
+  expect_error(pex_distribution("gamma", prior = b, events = 1, time = 2), "only beta and gamma")
+})

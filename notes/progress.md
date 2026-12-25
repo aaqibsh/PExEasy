@@ -28080,6 +28080,10 @@ the outcomes card.
 
 `median_to_rate()` (R/pex_expr_f.R, `.pex_he_funs`, the sandbox, a help row); the app's card *Converter* (`cv_kind`, `cv_a` to `cv_c`, `cv_result`). One test (run once: 4 passed).
 
+## 11.127 An input updated with new data (D259)
+
+`.pex_dist_update()` and `pex_distribution(prior =)`; the calculator's form *update* (`dc_uevents`, `dc_un`). One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
