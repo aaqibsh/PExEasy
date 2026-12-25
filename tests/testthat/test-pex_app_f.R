@@ -3264,3 +3264,18 @@ test_that("a pasted matrix's names are guessed and mapped to the model's paramet
   expect_identical(.pex_matrix_map_id("log(scale)"), "mx_map_log_scale_")
 })
 
+
+test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
+  ui <- as.character(.pex_plot_output("cv_plot", 300, readout = TRUE))
+  expect_match(ui, "cv_plot_png", fixed = TRUE)
+  expect_match(ui, "cv_plot_pdf", fixed = TRUE)
+  draw <- function() plot(1:10)
+  for (ext in c("png", "pdf", if (capabilities("cairo")) "svg")) {
+    file <- tempfile(fileext = paste0(".", ext))
+    .pex_plot_file(draw, file, ext, 600, 400)
+    expect_gt(file.size(file), 500)
+  }
+  png_file <- tempfile(fileext = ".png")
+  .pex_plot_file(function() stop("Run the PSA first."), png_file, "png", 600, 400)
+  expect_gt(file.size(png_file), 500)
+})

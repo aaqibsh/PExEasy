@@ -279,6 +279,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The links that download a plot (D257). */
+.pex-plot-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.85rem;
+  color: #595959;
+}
+.pex-plot-downloads .pex-dl {
+  color: #1f6fcc;
+}
+
 .pex-table caption {
   caption-side: top;
   color: #666666;

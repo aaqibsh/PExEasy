@@ -330,8 +330,7 @@ plot.pex_distribution <- function(x, ...) {
   # Relative to its peak: the height of a density has no meaning of its own.
   dens <- dens[keep] / max(dens[keep])
   show_mean <- abs(x$mean - x$value) > 0.002 * diff(range(q))
-  labels <- c("Density", "Middle 95% of the draws", "Value (base case)",
-              if (show_mean) "Mean")
+  labels <- c("Density", "Middle 95% of draws", "Base case", if (show_mean) "Mean")
   lg <- .pex_legend_grid(labels)
   op <- .pex_par(c(4 + 1.2 * lg$nrow, 4.5, 2.5, 1))
   on.exit(graphics::par(op))

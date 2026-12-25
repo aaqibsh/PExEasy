@@ -4,14 +4,15 @@ Everything still open in PExEasy, in one place: what to build, what to test,
 check and release, and the gaps of the code as it stands. Claude keeps it.
 Numbers never change, so items can be picked by number.
 
-**Next to build (suggested):** 20; 47; 13 and 14; 8 and 9; 15; 1; 2; 21, 65
-and 66; 30, 28 and 29; 17 and 63. Then 11, 12, 55, 62 and 52.
+**Next to build (suggested):** 14; 8 and 9; 15; 1; 2; 21, 65 and 66; 30, 28
+and 29; 17 and 63. Then 11, 12, 55, 62 and 52. Done on 25 December: 20, 13
+and 47 (D255 to D257).
 
 **The release waits on:** the testing pass and the checks by hand (T1 to
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
 
-Updated 25 December 2026, after 11.122. The private page "PExEasy master list"
+Updated 25 December 2026, after 11.125. The private page "PExEasy master list"
 is built from this file by `notes/master/build.R` and republished after every
 change.
 
@@ -20,7 +21,8 @@ change.
 Every feature not built yet, from the plan and new. Value: how much users
 would gain. Size: S is about one batch of work, M two to four, L five or more.
 Status: New items were first listed on 25 December 2026 and wait for your
-choice. Every other status was in the plan before: Put off and After release
+choice; Done items stay listed with their numbers. Every other status was in
+the plan before: Put off and After release
 are your calls, Waiting is blocked, If asked and Later are Claude's calls on
 open points (`notes/calls.md`), Not now is Claude's advice, Upkeep is the
 engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
@@ -47,7 +49,7 @@ engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 | 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | New |
 | 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | New |
 | 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | New |
-| 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | New |
+| 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | Done |
 | 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | New |
 | 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | New |
 
@@ -67,7 +69,7 @@ engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | New |
+| 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | Done |
 | 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | New |
 | 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | New |
 | 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | New |
@@ -123,7 +125,7 @@ engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | New |
+| 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | Done |
 | 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | New |
 | 49 | PowerPoint slides of the key results | | Med | M | New |
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | New |
@@ -200,7 +202,7 @@ or both. Status: To do, Waiting on you, Optional, Not the goal.
 | T1 | The full test suite in both locales | Over 250 test blocks have not run together since 11.9; the new ones ran once each. | Claude | Before release | To do |
 | T2 | R CMD check | | Claude | Before release | To do |
 | T3 | The full cross-check against eleven other packages, with its large runs | 7,354 numbers agreed at the last full run. | Claude | Before release | To do |
-| T4 | The web check in Chromium, Firefox and WebKit | With the screens added since 11.9: EVSI designs, discount changes, calibration counts, curve averages and scenarios, languages, accessibility; and the site's simulation engine. | Claude | Before release | To do |
+| T4 | The web check in Chromium, Firefox and WebKit | With the screens added since 11.9: EVSI designs, discount changes, calibration counts, curve averages and scenarios, outcomes in their own units, the distribution calculator, plot downloads, languages, accessibility; and the site's simulation engine. | Claude | Before release | To do |
 | T5 | The macOS check | | Claude | Before release | To do |
 | T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
 | T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code. | Claude | Before release | To do |
@@ -274,6 +276,8 @@ Engine (WARDEN's code), Data, Code health.
 | L21 | Several cores only on a computer | The website runs simulations on one. | By design | Item 87 |
 | L22 | The website is built from the R sources, not the package | A new package dependency would break it; a test scans for them. | By design | Keep (D113) |
 | L23 | Languages cover menus, titles and buttons only | Notes, messages and reports are in English. | Not built yet | Item 74 |
+| L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
+| L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
 
 ### The simulation engine (WARDEN's code)
 

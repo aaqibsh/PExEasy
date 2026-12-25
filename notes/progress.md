@@ -28067,6 +28067,15 @@ New file `R/pex_distribution_f.R`: `pex_distribution()`, `print()`, `plot()`,
 Parameters; `dc_*` inputs, `dc_plot` with its alt text). New test file (run
 once: 14 passed); smoke: each form, the PSA's draws match the quantiles.
 
+## 11.125 Plots downloaded as PNG, SVG or PDF (D257)
+
+`.pex_plot_downloads()`, `.pex_plot_file()` and the handlers in
+`.pex_readout_plot()` (R/pex_app_f.R), `pex.css`. One test in
+test-pex_app_f.R (run once: 6 passed); one Chromium check of all three of
+11.123 to 11.125: the frontier's PNG, SVG and PDF downloaded (89, 63 and 12
+KB), the calculator filled from a parameter, redrawn on an edit and applied,
+the outcomes card.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

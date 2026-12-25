@@ -1279,7 +1279,45 @@ pexeasy_app <- function(model = NULL) {
   if (!readout) return(plot)
   shiny::tagList(plot, shiny::textOutput(paste0(id, "_readout"), container = function(...) {
     shiny::div(class = "pex-readout", ...)
-  }))
+  }), .pex_plot_downloads(id))
+}
+
+# The links that download a plot (D257): PNG, SVG where R can write it
+# (cairo), and PDF. .pex_readout_plot() serves them as `<id>_png` and so on.
+.pex_plot_downloads <- function(id) {
+  link <- function(ext, label) {
+    shiny::downloadLink(paste0(id, "_", ext), label, class = "pex-dl",
+                        `aria-label` = paste("Download the plot as", label))
+  }
+  shiny::div(class = "pex-plot-downloads", "Download the plot:", link("png", "PNG"),
+             if (isTRUE(capabilities("cairo"))) link("svg", "SVG"), link("pdf", "PDF"))
+}
+
+# Draws a plot (`draw`) into `file` as PNG at 300 dots per inch, SVG or PDF,
+# at `width` x `height` pixels of the screen (96 per inch), so that it looks as
+# it does in the app (D257). A plot that cannot be drawn gives its reason on
+# the page.
+.pex_plot_file <- function(draw, file, ext, width, height) {
+  run <- function() {
+    tryCatch(draw(), error = function(e) {
+      graphics::plot.new()
+      graphics::text(0.5, 0.5, paste(strwrap(conditionMessage(e), 60), collapse = "\n"))
+    })
+  }
+  if (ext == "png") {
+    return(shiny::plotPNG(run, filename = file, width = width * 300 / 96,
+                          height = height * 300 / 96, res = 300))
+  }
+  if (ext == "svg") {
+    grDevices::svg(file, width = width / 96, height = height / 96)
+  } else if (isTRUE(capabilities("cairo"))) {
+    grDevices::cairo_pdf(file, width = width / 96, height = height / 96)
+  } else {
+    grDevices::pdf(file, width = width / 96, height = height / 96)
+  }
+  on.exit(grDevices::dev.off())
+  run()
+  invisible(file)
 }
 
 # Draws a plot with a readout (D123) into output[[id]] with `draw`, keeping the
@@ -1300,6 +1338,21 @@ pexeasy_app <- function(model = NULL) {
                "gives its numbers in tables."), ...)
   output[[paste0(id, "_readout")]] <- shiny::renderText(
     .pex_readout_text(panels(), input[[paste0(id, "_hover")]]))
+  # Its downloads, at its size on the screen (720 x 450 when it is hidden).
+  for (ext in c("png", "svg", "pdf")) {
+    local({
+      kind <- ext
+      output[[paste0(id, "_", kind)]] <- shiny::downloadHandler(
+        filename = function() paste0("pexeasy-", gsub("_", "-", id), ".", kind),
+        content = function(file) {
+          cd <- shiny::getDefaultReactiveDomain()$clientData
+          size <- shiny::isolate(c(cd[[paste0("output_", id, "_width")]],
+                                   cd[[paste0("output_", id, "_height")]]))
+          if (length(size) != 2L || any(!is.finite(size) | size <= 0)) size <- c(720, 450)
+          shiny::isolate(.pex_plot_file(draw, file, kind, size[1L], size[2L]))
+        })
+    })
+  }
 }
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))

@@ -9287,3 +9287,15 @@ later), **Open** (needs your input before going further).
   of which distribution match the published numbers; seeing the draws
   before using them catches wrong standard errors and scales.
 
+### D257. Plots downloaded as PNG, SVG or PDF — Adopted
+- **What:** `.pex_plot_output()` puts links under each plot
+  (`<id>_png`, `_svg`, `_pdf`); `.pex_readout_plot()` serves them by drawing
+  the plot again (`.pex_plot_file()`) at its size on the screen
+  (`clientData`; 720 x 450 when hidden): PNG through `shiny::plotPNG()` at
+  300 dpi, SVG with `svg()` (offered only where `capabilities("cairo")`),
+  PDF with `cairo_pdf()` or else `pdf()`. A plot that cannot be drawn gives
+  its reason on the page. File names `pexeasy-<plot>.<ext>`.
+- **Why:** figures for slides and papers; drawing again at the screen's
+  size keeps text and layout as seen, and one place serves all 33 plots.
+- **Later:** sizes other than the screen's and restyling (item 48).
+
