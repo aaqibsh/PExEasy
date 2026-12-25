@@ -3656,6 +3656,16 @@ pexeasy_app <- function(model = NULL) {
                              shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    # A summary for patients and the public (D320).
+    bslib::card(bslib::card_header("A summary in plain words"),
+                shiny::p("What the model compared and found, in short sentences without",
+                         "technical terms, for patients and the public: a first draft to edit.",
+                         "It uses the PSA where one has run."),
+                shiny::div(class = "d-flex flex-wrap gap-2 mb-2",
+                           shiny::downloadButton("dl_lay_docx", "Download (.docx)"),
+                           shiny::downloadButton("dl_lay_html", "Download (.html)"),
+                           shiny::downloadButton("dl_lay_md", "Download (.md)")),
+                shiny::uiOutput("lay_preview")),
     bslib::card(bslib::card_header("Checklists"),
                 shiny::p("Each item of a checklist with what this model gives for it and what",
                          "the authors add: the CHEERS 2022 reporting checklist (Husereau et al.,",
@@ -8336,6 +8346,24 @@ pexeasy_app <- function(model = NULL) {
         })
     }
     # What the model gives for each item of CHEERS 2022 (D189).
+    # The summary in plain words (D320), from the base case and the PSA.
+    lay_blocks <- shiny::reactive({
+      Filter(Negate(is.null), .pex_lay_blocks(model(), need_results(), fresh(psa_res())))
+    })
+    output$lay_preview <- shiny::renderUI({
+      shiny::div(class = "pex-lay", shiny::HTML(.pex_doc_html_body(lay_blocks()[-1L])))
+    })
+    lay_download <- function(format, extension) {
+      shiny::downloadHandler(
+        filename = function() paste0(file_stub(), "_plain_summary.", extension),
+        content = function(file) {
+          pex_lay_summary(model(), results = base_run()$results, psa = fresh(psa_res()),
+                          file = file, format = format)
+        })
+    }
+    output$dl_lay_docx <- lay_download("docx", "docx")
+    output$dl_lay_html <- lay_download("html", "html")
+    output$dl_lay_md <- lay_download("markdown", "md")
     # The checklist chosen (D319): CHEERS 2022, Philips or AdViSHE.
     cheers <- shiny::reactive({
       switch(input$chk_which %||% "cheers", philips = pex_philips(model()),

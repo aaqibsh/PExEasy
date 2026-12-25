@@ -28316,6 +28316,10 @@ The builder's step 3 text points to the simulation's pages for gained characteri
 
 New R/pex_checklists_f.R and tests/testthat/test-pex_checklists_f.R (run once: 8 passed; both checklists run on Markov, PSM, tree and simulation examples); the app's checklist card. Sources checked in PubMed (Philips 2006, Vemer 2016). Also: British spellings added since D306 (colour, programme, licence, centred) are now US ones (color, program, license, centered), in code, docs, the app and the notes; `pex_unit_costs()`'s column is `license` (a `licence` column is still read). Changed tests (wording only): test-pex_plot_f.R's description says colors; test-pex_prices_f.R's table uses the column `license` (both run once: 6 passed each).
 
+## 11.186 A summary in plain words (D320)
+
+New R/pex_lay_f.R and tests/testthat/test-pex_lay_f.R (run once: 8 passed); the app's card. Read for a Markov model with a PSA, a decision tree and a Word file.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
