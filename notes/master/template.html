@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PExEasy master list</title>
+<meta name="claude:search" content="The master list of the PExEasy project: what is left to build, what to test, check and release, and the known gaps and limits of its code. Each item is a row of a ruled table with its value, size, status, owner or kind, under three numbered sections. A search box and filters narrow the lists. Also called a backlog, roadmap, release checklist or to-do list.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#eef1f4,#1f2428);--ink:light-dark(#191919,#e9ecef);--soft:light-dark(#59636d,#a7b0b9);--rule:light-dark(#d5dbe0,#343a40);--blue:light-dark(#1f6fcc,#6aa9f2);--red:light-dark(#c8302f,#ff8078);--top:light-dark(#1f6fcc,#0f3258)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px;margin:30px 0 8px}
+p{margin:0 0 12px}
+a{color:var(--blue)}
+code{font-size:.88em;background:var(--panel);padding:0 4px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--top);color:#fff}
+.top code{background:rgba(255,255,255,.16);color:#fff}
+.lead{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(20px,4vw,48px);margin-top:22px;align-items:start}
+.next p{max-width:62ch}
+.sums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.sum{display:block;background:rgba(255,255,255,.1);border-radius:12px;padding:14px 16px 16px;color:#fff;text-decoration:none}
+.sum:hover{background:rgba(255,255,255,.17)}
+.sum .n{display:block;font:600 44px/1 "Inter Tight",Inter,sans-serif}
+.sum .t{display:block;margin:4px 0 10px;font-size:15px}
+.r{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:13px;margin-top:5px}
+.r .b{height:8px;background:rgba(255,255,255,.22);border-radius:4px;overflow:hidden}
+.r .b i{display:block;height:100%;background:#fff}
+.r.hot .b i{background:#ffb3a7}
+.r .v{text-align:right;font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+.links{display:flex;gap:4px;overflow-x:auto}
+.links a{flex:none;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600}
+.links a:hover{background:var(--panel)}
+.find{display:flex;align-items:center;gap:8px;flex:1 1 280px}
+.find input{flex:1;width:100%}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer;font-weight:600}
+button:hover{background:var(--panel)}
+a:focus-visible,select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:14px}
+.count{margin:0;color:var(--soft);font-variant-numeric:tabular-nums}
+.sec p,.sec li{max-width:78ch}
+.sec + .sec{border-top:1px solid var(--rule)}
+.filters{display:flex;flex-wrap:wrap;gap:10px 18px;margin:4px 0 16px}
+.fl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:600;text-align:left;font-size:13px;color:var(--soft);border-bottom:1px solid var(--ink);padding:6px 10px;vertical-align:bottom}
+th:nth-child(2){width:27%}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+td.id{font-weight:600;white-space:nowrap;color:var(--blue);font-variant-numeric:tabular-nums}
+td.tag{white-space:nowrap}
+tbody tr:hover{background:var(--panel)}
+.pill{display:inline-block;padding:1px 9px;border:1px solid var(--rule);border-radius:999px;font-size:13px;white-space:nowrap}
+.pill.hot{border-color:var(--red);color:var(--red);font-weight:600}
+.empty{color:var(--soft)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+@media(max-width:820px){.lead{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sums{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="in">
+<h1>PExEasy master list</h1>
+<div class="lead"><div class="next" id="next"></div><div class="sums" id="sums"></div></div>
+</div></header>
+<nav aria-label="Sections and search">
+<div class="links" id="links"></div>
+<label class="find"><span>Search</span><input id="q" type="search" placeholder="Words in any item" autocomplete="off"></label>
+<button id="clear" type="button">Clear</button>
+</nav>
+<main id="main"></main>
+<script type="text/plain" id="md">
+@@MASTER@@
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const inline = s => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+// The master file, as the build put it in the page ("</" was written "<\/").
+const src = $('md').textContent.replace(/<\\\//g, '</');
+
+// Read the Markdown: the title, the intro, sections (##), groups (###),
+// paragraphs, lists and tables.
+const doc = {intro: [], sections: []};
+let sec = null, grp = null, para = [], list = null, table = null;
+const into = () => grp ? grp.blocks : sec ? sec.blocks : doc.intro;
+const endPara = () => { if (para.length) into().push({t: 'p', h: inline(para.join(' '))}); para = []; };
+for (const raw of src.split('\n')) {
+  const line = raw.replace(/\s+$/, '');
+  if (line.startsWith('|')) {
+    endPara(); list = null;
+    const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+    if (!table) { table = {t: 'table', head: cells, rows: []}; into().push(table); }
+    else if (!cells.every(c => /^:?-{2,}:?$/.test(c))) table.rows.push(cells);
+    continue;
+  }
+  table = null;
+  if (line.startsWith('# ')) { endPara(); list = null; continue; }
+  if (line.startsWith('## ')) { endPara(); list = null; sec = {title: line.slice(3), blocks: [], groups: []}; grp = null; doc.sections.push(sec); continue; }
+  if (line.startsWith('### ') && sec) { endPara(); list = null; grp = {title: line.slice(4), blocks: []}; sec.groups.push(grp); continue; }
+  if (line.startsWith('- ')) { endPara(); if (!list) { list = {t: 'ul', items: []}; into().push(list); } list.items.push(line.slice(2)); continue; }
+  if (/^\s+\S/.test(line) && list) { list.items[list.items.length - 1] += ' ' + line.trim(); continue; }
+  if (!line.trim()) { endPara(); list = null; continue; }
+  list = null; para.push(line.trim());
+}
+endPara();
+
+const SEC = [
+  {id: 'build', short: 'Build', label: 'to build', sum: 'Status', filters: ['Value', 'Size', 'Status']},
+  {id: 'checks', short: 'Check and release', label: 'checks and release tasks', sum: 'Status', filters: ['Who', 'When', 'Status']},
+  {id: 'gaps', short: 'Gaps', label: 'gaps and limits', sum: 'Kind', filters: ['Kind']}
+];
+const ORDER = {
+  Value: ['High', 'Med-High', 'Med', 'Low'],
+  Size: ['S', 'S each', 'S-M', 'M', 'M each', 'M and S', 'M-L', 'L'],
+  When: ['Before release', 'At release', 'Each publication', 'After release', 'If ever']
+};
+const rank = (col, v) => { const i = (ORDER[col] || []).indexOf(v); return i < 0 ? 99 : i; };
+const TAGS = ['Value', 'Size', 'Status', 'Who', 'When', 'Kind'];
+
+const rows = [];
+const groups = [];
+const cell = (h, v) => {
+  if (h === 'Status') return v ? `<span class="pill${v === 'Waiting on you' ? ' hot' : ''}">${esc(v)}</span>` : '';
+  if (h === 'Value' && v === 'High') return '<strong>High</strong>';
+  return inline(v);
+};
+const block = (b, si, gi) => {
+  if (b.t === 'p') return `<p>${b.h}</p>`;
+  if (b.t === 'ul') return `<ul>${b.items.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`;
+  const ths = b.head.map(h => `<th scope="col">${inline(h)}</th>`).join('');
+  const trs = b.rows.map(cells => {
+    const k = rows.length;
+    const vals = {};
+    b.head.forEach((h, j) => { vals[h] = cells[j] || ''; });
+    rows.push({sec: si, vals, text: cells.join(' ').toLowerCase(), el: null});
+    if (gi >= 0) groups[gi].rows.push(k);
+    const tds = b.head.map((h, j) => `<td class="${h === '#' ? 'id' : TAGS.includes(h) ? 'tag' : ''}">${cell(h, cells[j] || '')}</td>`).join('');
+    return `<tr data-k="${k}">${tds}</tr>`;
+  }).join('');
+  return `<div class="tw"><table class="stack"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+};
+const filters = si => {
+  const c = SEC[si] || {filters: []};
+  const sel = c.filters.map(col => {
+    const vals = [...new Set(rows.filter(r => r.sec === si).map(r => r.vals[col]).filter(Boolean))]
+      .sort((a, b) => rank(col, a) - rank(col, b) || a.localeCompare(b));
+    if (!vals.length) return '';
+    return `<label class="fl"><span>${esc(col)}</span><select id="f${si}-${col.toLowerCase()}" data-s="${si}" data-c="${esc(col)}"><option value="">All</option>${vals.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`;
+  }).join('');
+  return sel ? `<div class="filters">${sel}</div>` : '';
+};
+
+const main = doc.sections.map((s, si) => {
+  const c = SEC[si] || {id: 's' + si};
+  const intro = s.blocks.map(b => block(b, si, -1)).join('');
+  const body = s.groups.map(g => {
+    const gi = groups.length;
+    groups.push({rows: [], el: null});
+    return `<div class="grp" data-g="${gi}"><h3>${inline(g.title)}</h3>${g.blocks.map(b => block(b, si, gi)).join('')}</div>`;
+  }).join('');
+  return `<section id="${c.id}" class="band sec"><div class="in"><div class="sh"><h2>${inline(s.title)}</h2><p class="count" id="c${si}"></p></div>${filters(si)}${intro}${body}</div></section>`;
+}).join('');
+
+const sums = doc.sections.map((s, si) => {
+  const c = SEC[si];
+  if (!c) return '';
+  const rs = rows.filter(r => r.sec === si);
+  const counts = {};
+  rs.forEach(r => { const v = r.vals[c.sum] || 'Other'; counts[v] = (counts[v] || 0) + 1; });
+  const list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...list.map(e => e[1]));
+  return `<a class="sum" href="#${c.id}"><span class="n">${rs.length}</span><span class="t">${esc(c.label)}</span>${list.map(([k, n]) => `<span class="r${k === 'Waiting on you' ? ' hot' : ''}"><span>${esc(k)}</span><span class="b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><span class="v">${n}</span></span>`).join('')}</a>`;
+}).join('');
+
+$('next').innerHTML = doc.intro.map(b => block(b, -1, -1)).join('');
+$('sums').innerHTML = sums;
+$('links').innerHTML = doc.sections.map((s, si) => SEC[si] ? `<a href="#${SEC[si].id}">${esc(SEC[si].short)}</a>` : '').join('');
+$('main').innerHTML = main;
+document.querySelectorAll('tr[data-k]').forEach(tr => { rows[+tr.dataset.k].el = tr; });
+document.querySelectorAll('.grp').forEach(el => { groups[+el.dataset.g].el = el; });
+
+const sels = [...document.querySelectorAll('.filters select')];
+const totals = doc.sections.map((s, si) => rows.filter(r => r.sec === si).length);
+const KEY = 'pexeasy-master-filters';
+const state = () => ({q: $('q').value, f: Object.fromEntries(sels.map(s => [s.id, s.value]))});
+const setState = st => {
+  if (!st || typeof st !== 'object') return;
+  if (typeof st.q === 'string') $('q').value = st.q;
+  if (st.f) for (const s of sels) {
+    const v = st.f[s.id];
+    if (typeof v === 'string' && [...s.options].some(o => o.value === v)) s.value = v;
+  }
+};
+const save = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(state())); } catch (e) { /* no storage */ }
+  window.claude?.hot?.snapshot?.(() => state());
+};
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+
+const apply = () => {
+  const terms = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const active = terms.length > 0 || sels.some(s => s.value);
+  const shown = totals.map(() => 0);
+  for (const r of rows) {
+    let ok = terms.every(t => r.text.includes(t));
+    if (ok) for (const s of sels) {
+      if (+s.dataset.s === r.sec && s.value && r.vals[s.dataset.c] !== s.value) { ok = false; break; }
+    }
+    r.el.hidden = !ok;
+    if (ok) shown[r.sec]++;
+  }
+  for (const g of groups) g.el.hidden = g.rows.length ? g.rows.every(k => rows[k].el.hidden) : active;
+  totals.forEach((n, i) => { const el = $('c' + i); if (el) el.textContent = shown[i] === n ? `${n} items` : `${shown[i]} of ${n} shown`; });
+  save();
+};
+
+$('q').addEventListener('input', apply);
+sels.forEach(s => s.addEventListener('change', apply));
+$('clear').addEventListener('click', () => { $('q').value = ''; sels.forEach(s => { s.value = ''; }); apply(); });
+apply();
+const start = d => { setState(d && typeof d === 'object' && 'q' in d ? d : load()); apply(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
+</script>
+</body>
+</html>

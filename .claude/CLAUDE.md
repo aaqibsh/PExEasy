@@ -141,7 +141,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (`notes/PLAN.md` 8.6, D233): 8.6 and 8.4 done to 11.122 (log-normal study costs left out, D251; event limit fixed, D150) but HIQA's preset (site down); user (25 Dec): tool improvements, no testing; candidates IMIS for calibration, languages phase 2; testing passes later; pilot just before release; live Excel after it; no infectious-disease models ever; names (F2); marketing text (D174); release; R-universe (D153); G3
+- Next: `notes/MASTER.md`, the master list of everything open (1: build items 1-90 with the suggested order; 2: checks, tests and release T1-T28; 3: gaps and limits L1-L33; numbers fixed). After any change: `Rscript notes/master/build.R`, then republish the private artifact 911277d9-3015-450e-8ac9-9033326a3c01 (publish_files, `index.html` from `notes/master/index.html`, base_version from get_artifact). User (25 Dec): tool improvements, testing passes later; pilot just before release; live Excel after it; no infectious-disease models ever
 - Example `markov_sim` counts backward (11.13, 11.15; D45; report A3); WARDEN's articles left the site (D174)
 - WARDEN's distribution helpers (D114, D170): corrected (11.28); `draw_tte()`'s `beta_tx` has no effect when left out (11.102); `beta_tx`'s directions are WARDEN's design
 - WARDEN's changing curves (D115, D171): `qtimecov()` and `luck_adj()` corrected (11.29); no dt warning, any Gompertz shape (11.102); PExEasy's checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`

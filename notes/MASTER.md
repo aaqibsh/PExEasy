@@ -1,0 +1,301 @@
+# PExEasy master list
+
+Everything still open in PExEasy, in one place: what to build, what to test,
+check and release, and the gaps of the code as it stands. Claude keeps it.
+Numbers never change, so items can be picked by number.
+
+**Next to build (suggested):** 20; 47; 13 and 14; 8 and 9; 15; 1; 2; 21, 65
+and 66; 30, 28 and 29; 17 and 63. Then 11, 12, 55, 62 and 52.
+
+**The release waits on:** the testing pass and the checks by hand (T1 to
+T10), your checks and trial (T11 to T16), and the names and the description
+(T18).
+
+Updated 25 December 2026, after 11.122. The private page "PExEasy master list"
+is built from this file by `notes/master/build.R` and republished after every
+change.
+
+## 1. Build: features and tasks for the tool
+
+Every feature not built yet, from the plan and new. Value: how much users
+would gain. Size: S is about one batch of work, M two to four, L five or more.
+Status: New items were first listed on 25 December 2026 and wait for your
+choice. Every other status was in the plan before: Put off and After release
+are your calls, Waiting is blocked, If asked and Later are Claude's calls on
+open points (`notes/calls.md`), Not now is Claude's advice, Upkeep is the
+engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
+
+### New kinds of models
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 1 | A decision tree followed by a Markov model | The tree covers the first weeks, such as an acute event; its end branches start people in the Markov model's states. Today the tree's results are copied across by hand. | High | M | New |
+| 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | New |
+| 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | New |
+| 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | New |
+| 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | New |
+| 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Not now |
+| 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | New |
+| 76 | A rollback view of a tree | Each node of the tree's diagram shows its expected cost, outcome and probability. | Med | S | New |
+
+### Where the numbers come from
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 8 | Meta-analysis of an input | Several studies pooled (fixed or random effects); the pooled value and its distribution go straight into a parameter. | High | S-M | New |
+| 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | New |
+| 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | New |
+| 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | New |
+| 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | New |
+| 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | New |
+| 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | New |
+| 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | New |
+
+### Costs and discounting
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | New |
+| 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | New |
+| 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | New |
+| 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | New |
+| 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | New |
+| 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | New |
+| 79 | Discount rates in several steps | Schedules such as the UK Green Book's falling rates. One change after some years exists. | Low | S | New |
+
+### Outcomes beyond QALYs
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | New |
+| 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | New |
+| 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | New |
+| 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | New |
+| 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | New |
+| 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | New |
+| 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | New |
+| 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | New |
+| 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | New |
+
+### Survival curves
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 27 | Fits with patient characteristics | Age, sex and others as covariates, for adjusted curves and simulations' patients. Today a fit takes a treatment group only. | High | M-L | New |
+| 28 | A test of proportional hazards | A test and plot that justify a hazard ratio or separate fits. | Med | S | New |
+| 29 | Piecewise exponential fits | A constant hazard between chosen times. | Med | S | New |
+| 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | New |
+| 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | New |
+| 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | New |
+| 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | New |
+| 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Med | S | New |
+
+### Uncertainty and value of information
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 35 | The probability of being cost-effective at each price | From the probabilistic analysis, with the value-based price at each threshold. | Med | S | New |
+| 36 | Which inputs drive the uncertainty | A regression on the probabilistic analysis's samples. | Med | S | New |
+| 37 | The value of information per scenario and per subgroup | EVPI and EVPPI for each scenario and subgroup. | Med | S-M | If asked |
+| 38 | The value of a trial with a survival endpoint | The EVSI of a trial that follows people for a chosen time. | Med | M | New |
+| 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | New |
+| 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | New |
+| 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Later |
+| 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Not now |
+| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | New |
+
+### Budget impact
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 81 | An eligible population funnel | Population, prevalence, diagnosed and treated give the yearly numbers of people. | Med | S | New |
+| 82 | Market uptake curves | S-shaped or other uptake over the years gives the yearly market shares. | Low | S | New |
+
+### Patient-level simulations
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | New |
+| 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | New |
+| 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | New |
+
+### Results to take away
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | New |
+| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | New |
+| 49 | PowerPoint slides of the key results | | Med | M | New |
+| 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | New |
+| 51 | A plain-language summary | For patients and the public. | Med | S | New |
+| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | New |
+| 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | New |
+| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | After release |
+
+### Working in the app
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | New |
+| 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | New |
+| 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | New |
+| 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | New |
+| 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | New |
+| 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | New |
+| 60 | A phone and tablet layout; a dark mode | | Low | M and S | New |
+| 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | New |
+| 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | New |
+| 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Put off |
+| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Put off |
+
+### Built-in data
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | New |
+| 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | New |
+| 65 | Cost-effectiveness thresholds by country | | Med | S | New |
+| 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | New |
+| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | New |
+| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Waiting |
+| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | New |
+| 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | New |
+
+### New uses beyond decision models
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | New |
+| 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | New |
+| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | New |
+| 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | New |
+
+### Speed and the code
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 86 | A faster cohort engine for large probabilistic analyses | Compiled code, mainly for the website, where R runs slower. | Med | M-L | New |
+| 87 | Several browser workers for long simulations | The website runs one. | Low | L | New |
+| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | New |
+| 89 | The engine's parallel runs on the Mori package | | Low | M | Upkeep |
+| 90 | The engine's patient counter `i` named `pat_i` | | Low | S | Upkeep |
+
+### Not recommended
+
+- Infectious-disease and transmission models: never (your decision, 25
+  December 2026).
+- A hosted server, user accounts or live co-editing: they need servers, and
+  the point is a free website that runs in the browser.
+- Saving to cloud drives: it needs sign-in through a server.
+
+## 2. Check, test and release
+
+Work that checks the tool or puts it out, not new features. Who: Claude, you,
+or both. Status: To do, Waiting on you, Optional, Not the goal.
+
+### Testing pass
+
+| # | Task | Details | Who | When | Status |
+|---|---|---|---|---|---|
+| T1 | The full test suite in both locales | Over 250 test blocks have not run together since 11.9; the new ones ran once each. | Claude | Before release | To do |
+| T2 | R CMD check | | Claude | Before release | To do |
+| T3 | The full cross-check against eleven other packages, with its large runs | 7,354 numbers agreed at the last full run. | Claude | Before release | To do |
+| T4 | The web check in Chromium, Firefox and WebKit | With the screens added since 11.9: EVSI designs, discount changes, calibration counts, curve averages and scenarios, languages, accessibility; and the site's simulation engine. | Claude | Before release | To do |
+| T5 | The macOS check | | Claude | Before release | To do |
+| T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
+| T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code. | Claude | Before release | To do |
+
+### Checks by hand
+
+| # | Task | Details | Who | When | Status |
+|---|---|---|---|---|---|
+| T8 | The reference cases and NICE's severity values against the current documents | | Claude | Before release | To do |
+| T9 | The price index snapshot rebuilt | The inflation and currency data. | Claude | Before release | To do |
+| T10 | The workbook and the Word files opened in LibreOffice | | Claude | Before release | To do |
+| T11 | One workbook opened in Excel and one report in Word | Claude has neither. | You | Before release | Waiting on you |
+| T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
+| T13 | The changed tests and Claude's calls reviewed | `notes/progress.md` "Changed tests" (38) and `notes/calls.md`. | You | Before release | Waiting on you |
+| T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
+| T15 | A native reader for each language | Or the list of languages says "beta". | You | Before release | Waiting on you |
+| T16 | Pilot testing with other modelers | Just before the release. | You | Before release | Waiting on you |
+| T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
+
+### Release and hosting
+
+| # | Task | Details | Who | When | Status |
+|---|---|---|---|---|---|
+| T18 | The author's names (F2) and the marketing description (D174) | | You | Before release | Waiting on you |
+| T19 | One browser check, then the merge into main after your go | The public site still shows 23 December's version. | Both | At release | To do |
+| T20 | Release v1.0.0 on GitHub with a DOI from Zenodo | Through your account. | Both | At release | To do |
+| T21 | R-universe | You create its small registry repository; Claude gives the steps (D153). | Both | At release | To do |
+| T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3). Not drafted yet. | Both | At release | To do |
+| T23 | The check of the live site | `check_pexeasy_live.js docs` at each publication; every check by hand at a release (D157). | Claude | Each publication | To do |
+| T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
+| T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
+| T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
+| T27 | A tutorial and three short videos | After the pilot's feedback. | Both | After release | Optional |
+| T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Not the goal |
+
+## 3. Gaps and limits of the code
+
+What the code cannot do, or has not proved, as it stands after 11.122.
+Missing features are in section 1. Kind: Untested, By design, Not built yet,
+Engine (WARDEN's code), Data, Code health.
+
+### Not proved yet
+
+| # | Gap or limit | What it means | Kind | What we do |
+|---|---|---|---|---|
+| L1 | Over 250 test blocks have not run together since 11.9 | A change may have broken an older feature unseen. | Untested | T1 |
+| L2 | Screens added since 11.9 were checked in Chromium only, or not at all | A screen may fail in Firefox or Safari. | Untested | T4 |
+| L3 | No tests of the browser code | The grid, digitizer, language and website scripts are checked only by click-throughs. | Untested | T7 |
+| L4 | The workbook and Word files have not been opened in Excel or Word | They follow the file formats, unproved in the programs. | Untested | T10, T11 |
+| L5 | The translations have not been read by native readers | Wording may be wrong. | Untested | T15 |
+| L6 | Several cores' probabilistic analyses of simulations are untested at their edges | | Untested | T7 |
+
+### Limits by design
+
+| # | Gap or limit | What it means | Kind | What we do |
+|---|---|---|---|---|
+| L7 | At most 100,000 events per patient in a strategy | Guards the website against runaway files; no real model needs more. | By design | Keep (D150) |
+| L8 | Simulations keep one discount rate for the whole time horizon | Rates that change after some years apply to cohort models only. | By design | Keep (D249) |
+| L9 | Decision trees have no time | No discounting and no analyses over time; they are refused with a message. | By design | Item 1 adds a Markov model after a tree |
+| L10 | Formulas run in a sandbox | Listed functions only, no `$` or `[[`, at most 5,000 characters each. | By design | Keep (D21); D219 if the length limit bites |
+| L11 | Partitioned survival curves cannot use the time since entering a state | | By design | Keep |
+| L12 | The builder's Markov models take no yes/no characteristics | Its simulations do. | By design | Item 3 would allow them |
+| L13 | The builder's repeated events: at most 52 a year; its step 8 runs up to 10,000 people | | By design | Keep (D164) |
+| L14 | Calibration refuses patient-level simulations | Too slow as runs are now. | By design | Item 43 |
+| L15 | A Kaplan-Meier curve with a tail takes one fitted curve, not an average | | By design | Keep (D253) |
+| L16 | Random draws' parameters are checked on each run's first patient only | Faster; a value that goes wrong only for later patients is not checked by PExEasy. | By design | Keep (D126) |
+| L17 | A study's costs in the ENBS are normal, not log-normal | | By design | Keep (D251) |
+| L18 | Text in some simulation helpers' arguments gives R's own messages | `rpoisgamma()` and `draw_tte()`, not PExEasy's plain words. | By design | Keep (D126) |
+| L19 | Links leave out patient data | Model files keep it. | By design | Keep (D73) |
+| L20 | The website's first visit downloads 52 to 62 MB, and simulations download their engine at the first run | Long runs are better in R on a computer. | By design | Item 61; D182 |
+| L21 | Several cores only on a computer | The website runs simulations on one. | By design | Item 87 |
+| L22 | The website is built from the R sources, not the package | A new package dependency would break it; a test scans for them. | By design | Keep (D113) |
+| L23 | Languages cover menus, titles and buttons only | Notes, messages and reports are in English. | Not built yet | Item 74 |
+
+### The simulation engine (WARDEN's code)
+
+| # | Gap or limit | What it means | Kind | What we do |
+|---|---|---|---|---|
+| L24 | `draw_tte()`'s `beta_tx` follows WARDEN's directions | | Engine | Keep (D170) |
+| L25 | WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)` | The list of what each event changes may fail for such models. | Engine | Fix, or report (T22) |
+| L26 | WARDEN's own Markov article counts the starting cohort twice | PExEasy's copy is corrected; WARDEN's site still shows the original. | Engine | Report (T22) |
+| L27 | The engine's parallel runs need `library(PExEasy)` | | Engine | Keep, or item 89 |
+
+### Data
+
+| # | Gap or limit | What it means | Kind | What we do |
+|---|---|---|---|---|
+| L28 | Utility norms are the UK's only | | Data | Item 63 |
+| L29 | The distributional analysis and the severity weights use England's numbers | | Data | Items 83, 84 |
+| L30 | Ten reference cases; Ireland's is missing | | Data | Items 75, 77 |
+| L31 | The inflation and currency data are a snapshot | They age until rebuilt. | Data | T9 |
+
+### Code health
+
+| # | Gap or limit | What it means | Kind | What we do |
+|---|---|---|---|---|
+| L32 | Five files over 4,000 lines | `pex_app_f.R` 6,810, `pex_analysis_f.R` 6,073, `pex_des_f.R` 5,237, `pex_model_f.R` 4,671, `pex_app_wizard_f.R` 4,354: slow to review. | Code health | Item 88 |
+| L33 | The engine's build cache misses after most commits | Its key covers every R file, kept for correctness; previews take minutes longer. | Code health | Keep (D239) |

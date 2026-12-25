@@ -1651,3 +1651,7 @@ feature.
 **Claude's order:** 20; 47; 13 and 14; 8 and 9; 15; 1; 2; 21, 65 and 66; 30,
 28 and 29; 17 and 63. Then 11, 12, 55, 62, 52.
 
+The live list is now `notes/MASTER.md` (same numbers, items 76 to 90 added,
+with the checks and release tasks and the gaps of the code), shown as a
+private page built by `notes/master/build.R`.
+
