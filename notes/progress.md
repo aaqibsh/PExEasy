@@ -28374,6 +28374,10 @@ tools/build_pexeasy_web.R: the files are cached in the background after the app'
 
 At the user's request (25 December 2026) the app is in English only: removed R/pex_app_language_f.R, its test, inst/pexeasy/www/pex-i18n.js, the list in the navbar, its block in pex-app.js and its CSS; NEWS bullet removed; D231 marked Withdrawn; master items 74, T15, L3 and L23 updated. Checked: the desktop and web UIs build without the list or the script.
 
+## 11.201 Item 89 evaluated: Mori not used (D332)
+
+No code change. MASTER item 89 Not planned; CLAUDE.md's to-do updated.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -9605,3 +9605,8 @@ Item 87. On the website a simulation's PSA (the PSA button; not the PSA of every
 - A worker builds its own formula sandbox (`.pex_sandbox()`): the one sent holds functions that the website's R defines in its global environment, which a worker does not have.
 - Shinylive gives the app's frame a cross-origin embedder policy, which stops workers started from files served without one, as webR starts its own; for the one call that makes a webR, `Worker` starts it from a script in memory that imports webR's worker file, which takes the frame's policy.
 - The desktop keeps its cores (future, D88); nothing changes there.
+
+### D332. The Mori package is not used for the engine's parallel runs — Adopted
+- **What:** item 89 (WARDEN's own to-do) is not built. mori 0.3.0 (CRAN, 15 December 2026) keeps one copy of an R object in shared memory that other R processes on the machine read without copying.
+- **Why:** the engine's parallel runs (`run_sim_parallel()`) already send each worker its inputs once per chunk, two chunks per core, and those inputs are 0.1 to 0.3 MB for every simulation example (measured for D331), so shared memory would save milliseconds against seconds of simulation; PSA results come back as small summaries. mori needs R 4.3 or later (PExEasy needs 4.1) and compiled code, is three weeks old, and cannot run on the website, whose parallel PSA now uses browser workers (D331). The desktop's real overhead is starting the R sessions of future's multisession plan for each analysis, which mori does not change; keeping those sessions between analyses would, with future alone, if ever needed.
+- **Revisit:** if users run models whose patient data tables reach hundreds of megabytes on many cores.

@@ -182,7 +182,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After testing |
 | 87 | Several browser workers for long simulations | The website runs one. | Low | L | Done |
 | 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
-| 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
+| 89 | The engine's parallel runs on the Mori package | Evaluated on 25 Dec 2026 and not used (D332): it would save milliseconds, needs R 4.3 and compiled code, and cannot help the website. | Low | M | Not planned |
 | 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Done |
 | 91 | Truncated gamma and lognormal distributions | From the tools comparison: six surveyed tools truncate more than the normal distribution. | Med | S | Done |
 | 92 | An open population in simulations | From the tools comparison: patients who arrive over time, as in Simul8 and simmer; PExEasy's simulations start everyone at time 0. | Med | M | Done |
