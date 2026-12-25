@@ -814,6 +814,11 @@
     stats::qlnorm(c(0.025, 0.975), log(mean) - s^2 / 2, s)
   }
   hr_sd <- (0.868 - 0.186) / (2 * 1.96)
+  # The PSA's log-normal ratios (D251): the hazard ratio 0.402 (95% CI 0.186 to
+  # 0.868) is symmetric on the log scale, so it is the median, with this
+  # standard error of its log; the relative risk of dermatitis keeps the
+  # vignette's spread on the log scale about a median of 1.
+  hr_log_se <- (log(0.868) - log(0.186)) / (2 * 1.96)
   # The one-way ranges are the 95% intervals of the vignette's distributions.
   limits <- rbind(gamma_q(1.48, 0.12), gamma_q(0.14, 0.5), stats::qbeta(c(0.025, 0.975), 1, 475),
                   lnorm_q(0.402, hr_sd), lnorm_q(0.402, hr_sd), lnorm_q(1, 0.5),
@@ -840,9 +845,12 @@
       "catheters, for NICE: a catheter may cause a bloodstream infection (CRBSI), a local",
       "infection (LSI) and dermatitis, and Tegaderm lowers the rates of the infections.",
       "Costs only, in pounds. The one-way ranges are the 95% intervals of the",
-      "distributions of the paper's Table 4; no PSA distributions are set, as the",
-      "paper's log-normal ratios are fitted to a mean and PExEasy's log-normal value is",
-      "a median. We took this example from the rdecision package's vignette \"Decision",
+      "distributions of the paper's Table 4 as the vignette gives them, and the PSA",
+      "draws from those distributions, but for the ratios: the two hazard ratios are",
+      "log-normal with the paper's estimate, 0.402 (95% CI 0.186 to 0.868, symmetric on",
+      "the log scale), as their median, where the vignette takes 0.402 as a mean, and",
+      "the relative risk of dermatitis is log-normal about a median of 1 with the",
+      "vignette's spread. We took this example from the rdecision package's vignette \"Decision",
       "tree with PSA (Jenks 2016)\", with thanks to its authors; PExEasy gives the",
       "vignette's costs and tornado diagram (see the validation article)."),
     type = "decision_tree",
@@ -861,6 +869,10 @@
                       "Cost of an LSI", "Cost of dermatitis", "Number of dressings",
                       "Number of days with a catheter"),
       value = c(1.48, 0.14, 1 / 476, 0.402, 0.402, 1, 9900, 100, 6, 3, 10),
+      dist = c("gamma", "gamma", "beta", "lognormal", "lognormal", "lognormal", "gamma",
+               "gamma", "gamma", "gamma", "gamma"),
+      se = c(0.12, 0.5, sqrt(475 / (476^2 * 477)), hr_log_se, hr_log_se, sqrt(log(1.25)),
+             3000, 30, 3, 2, 5),
       dsa_low = limits[, 1L], dsa_high = limits[, 2L]),
     calculations = data.frame(
       name = c("p_crbsi", "p_lsi"),

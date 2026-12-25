@@ -523,6 +523,9 @@ test_that("the Tegaderm example gives the costs of rdecision's vignette", {
   m <- pex_example("tegaderm_tree")
   expect_identical(nrow(pex_validate(m)), 0L)
   expect_equal(pex_run(m)$summary$cost, c(151.292605042017, 77.7499250420168))
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  expect_identical(dim(psa$cost), c(200L, 2L))
+  expect_true(all(psa$params[, "r_derm"] > 0 & psa$params[, "r_derm"] < 1))
 })
 
 test_that("the migraine example reproduces Briggs et al.'s Box 2.3 and Evans et al.'s ICER", {

@@ -28024,6 +28024,12 @@ base case as R).
 in the search, SIR and the texts, `.pex_fit_words()`, report and methods. One
 test (run once: 6 passed); THR with counts calibrates by search and by SIR.
 
+## 11.119 The Tegaderm tree's PSA (D251)
+
+Distributions in `.pex_example_tegaderm_tree()`; the example's test gains a
+small PSA (run once: 4 passed); 5,000 samples: the hazard ratio's draws have
+median 0.404 and 95% 0.186 to 0.865. Log-normal study costs left out (D251).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

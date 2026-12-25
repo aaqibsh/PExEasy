@@ -9192,3 +9192,19 @@ later), **Open** (needs your input before going further).
   the measure "weighted sum of squared differences and binomial deviances"
   when a target is a count.
 
+### D251. The Tegaderm tree's PSA, and log-normal study costs left out — Adopted
+- **What:** PLAN.md 8.4 item 22. The example's parameters take the
+  vignette's gamma and beta distributions (as means and standard
+  deviations: beta(1, 475) by its moments) and log-normal ratios: hazard
+  ratios with median 0.402 and log standard error (log 0.868 − log
+  0.186) / 3.92, the paper's interval being symmetric on the log scale; the
+  relative risk of dermatitis with median 1 and the vignette's log spread,
+  sqrt(log 1.25). Base case and one-way ranges unchanged (the validation's
+  numbers stand).
+- **Why:** the vignette fits its log-normals to 0.402 as a mean; PExEasy's
+  log-normal value is a median, and the paper's estimate is one.
+- **Left out:** log-normal study costs for the ENBS (D109): the cost's
+  distribution would need simulation for the chance a study is worth it,
+  and its point value would become a median; voi's normal approximation is
+  kept.
+
