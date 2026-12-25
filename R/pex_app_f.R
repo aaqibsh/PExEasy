@@ -1788,7 +1788,23 @@ pexeasy_app <- function(model = NULL) {
         "horizon or up to the number of cycles in the last column, after which the",
         "values of that last cycle continue. Fewer cycles run faster.")),
       .pex_guided("states"),
-      .pex_grid_div("grid_states")),
+      .pex_grid_div("grid_states"),
+      # A decision tree before the Markov model (D288).
+      shiny::conditionalPanel(
+        "input.set_type == 'markov'",
+        bslib::accordion(
+          open = FALSE, class = "mt-3",
+          bslib::accordion_panel(
+            "Start from a decision tree",
+            shiny::p(class = "text-muted",
+                     "A tree saved from PExEasy with the same strategies covers the first",
+                     "weeks; each of its end nodes starts people in a state. Its parameters",
+                     "join this model's, and its costs and QALYs count at the start."),
+            shiny::fileInput("jt_file", "The tree's model file (.json)", accept = ".json"),
+            shiny::textAreaInput("jt_ends", "One line per end node: end node; state", "",
+                                 rows = 4, width = "100%"),
+            shiny::actionButton("jt_apply", "Start from the tree"),
+            shiny::uiOutput("jt_note"))))),
     bslib::nav_panel(
       "3. Events", value = "events",
       .pex_intro(shiny::p(
@@ -4866,6 +4882,51 @@ pexeasy_app <- function(model = NULL) {
     })
     output$eqg_note <- shiny::renderUI({
       n <- eqg_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
+    })
+    # A decision tree before the Markov model (D288).
+    jt_tree <- shiny::reactive({
+      f <- input$jt_file
+      if (is.null(f)) return(NULL)
+      tryCatch(pex_read_json(f$datapath), error = function(e) conditionMessage(e))
+    })
+    shiny::observeEvent(jt_tree(), {
+      tr <- jt_tree()
+      if (!inherits(tr, "pex_model") || tr$type != "decision_tree") return()
+      parts <- .pex_tree(tr$nodes)
+      if (is.null(parts)) return()
+      leaf <- tr$nodes$name[lengths(parts$children) == 0L]
+      shiny::updateTextAreaInput(session, "jt_ends", value = paste0(leaf, "; ", collapse = "\n"))
+    })
+    jt_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$jt_apply, {
+      tr <- jt_tree()
+      if (!inherits(tr, "pex_model")) {
+        jt_note(if (is.character(tr)) tr else "Choose the tree's model file first.")
+        return()
+      }
+      lines <- trimws(strsplit(input$jt_ends %||% "", "\n")[[1L]])
+      parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+      if (length(parts) == 0L || any(lengths(parts) != 2L)) {
+        jt_note("Write each line as end node; state.")
+        return()
+      }
+      ends <- stats::setNames(vapply(parts, `[`, "", 2L), vapply(parts, `[`, "", 1L))
+      m <- tryCatch(pex_join_tree(tr, model(), ends),
+                    error = function(e) sub("^pex_join_tree\\(\\): ", "", conditionMessage(e)))
+      if (is.character(m)) {
+        jt_note(m)
+        return()
+      }
+      set_model(m)
+      for (sec in c("parameters", "calculations", "tables", "cost_categories",
+                    "initial_shares", "start_values")) {
+        push_grid(sec)
+      }
+      jt_note("Done: see the starting shares and the values at the start.")
+    })
+    output$jt_note <- shiny::renderUI({
+      n <- jt_note()
       if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # DALYs (D279).

@@ -689,3 +689,35 @@ test_that("pex_tree_rollback gives each node's expected values (D270)", {
   expect_equal(first$qaly, s$qaly[match(first$strategy, s$strategy)])
   expect_match(pex_diagram_svg(m, values = TRUE), "QALYs</text>")
 })
+
+test_that("pex_join_tree starts a Markov model from a tree's end nodes (D288)", {
+  tree <- pex_model(
+    name = "T", type = "decision_tree", strategies = c("A", "B"),
+    cost_categories = data.frame(name = "acute"),
+    parameters = data.frame(name = c("p_surv", "c_acute"), value = c(0.9, 1000)),
+    nodes = data.frame(name = c("Event", "Survive", "Die"), parent = c("", "Event", "Event")),
+    node_values = data.frame(
+      strategy = c("A", "B", "", "A", "B", ""),
+      node = c("Survive", "Survive", "Die", "Event", "Event", "Survive"),
+      value = c("probability", "probability", "probability", "acute", "acute", "qaly"),
+      expression = c("p_surv", "p_surv + 0.05", "C", "c_acute", "2 * c_acute", "0.02")))
+  mk <- pex_model(
+    name = "M", strategies = c("A", "B"),
+    states = data.frame(name = c("Well", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE)),
+    cost_categories = data.frame(name = "care"),
+    transitions = data.frame(strategy = "", from = c("Well", "Well", "Dead"),
+                             to = c("Well", "Dead", "Dead"), expression = c("C", "0.1", "1")),
+    state_values = data.frame(strategy = "", state = c("Well", "Well"),
+                              value = c("utility", "care"), expression = c("0.8", "500")))
+  j <- pex_join_tree(tree, mk, c(Survive = "Well", Die = "Dead"))
+  rj <- pex_run(j)
+  rt <- pex_run(tree)
+  manual <- mk
+  manual$initial_shares <- data.frame(strategy = c("A", "A", "B", "B"),
+                                      state = c("Well", "Dead", "Well", "Dead"),
+                                      expression = c("0.9", "0.1", "0.95", "0.05"))
+  rm <- pex_run(manual)
+  expect_equal(rj$summary$cost, rm$summary$cost + rt$summary$cost)
+  expect_equal(rj$summary$qaly, rm$summary$qaly + rt$summary$qaly)
+  expect_error(pex_join_tree(tree, mk, c(Survive = "Well")), "every end node")
+})

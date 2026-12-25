@@ -976,3 +976,134 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     node_values = data.frame(strategy = values[, 1L], node = values[, 2L],
                              value = values[, 3L], expression = values[, 4L]))
 }
+
+# A decision tree followed by a Markov model (D288) ------------------------------
+
+#' Start a Markov model from a decision tree
+#'
+#' Joins a decision tree that covers the first weeks, such as an acute event,
+#' to a Markov model of what follows (D288): each end node of the tree starts
+#' people in a state of the model. Each strategy's starting shares become the
+#' sums of the reach probabilities of its end nodes, and the tree's costs and
+#' QALYs become values counted at the start, both written as formulas of the
+#' tree's parameters, which join the model's, so that one-way and
+#' probabilistic analyses vary the tree too. The tree's life years are not
+#' carried over, and the tree is not discounted.
+#'
+#' @param tree A decision tree with the same strategies as `model`.
+#' @param model A Markov model.
+#' @param ends Named text: each end node of the tree (names) and the state of
+#'   the model where its people start (values).
+#'
+#' @return The Markov model with the tree's parameters, calculations and
+#'   tables, the starting shares and the values at the start.
+#' @seealso [pex_tree_rollback()], [pex_model()]
+#' @export
+pex_join_tree <- function(tree, model, ends) {
+  fn <- "pex_join_tree"
+  tree <- .pex_read_model(tree, fn)
+  model <- .pex_read_model(model, fn)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (tree$type != "decision_tree") refuse("'tree' must be a decision tree.")
+  if (model$type != "markov") refuse("'model' must be a Markov model.")
+  strategies <- model$strategies$name
+  if (!setequal(tree$strategies$name, strategies)) {
+    refuse("the tree and the model must have the same strategies.")
+  }
+  tr <- .pex_tree(tree$nodes)
+  if (is.null(tr)) refuse("the tree's nodes do not make one tree.")
+  nodes <- tree$nodes$name
+  leaf <- which(lengths(tr$children) == 0L)
+  if (!is.character(ends) || is.null(names(ends)) || !setequal(names(ends), nodes[leaf])) {
+    refuse("'ends' must name every end node of the tree: ",
+           paste(.pex_q(nodes[leaf]), collapse = ", "), ".")
+  }
+  bad <- setdiff(ends, model$states$name)
+  if (length(bad)) refuse(.pex_q(bad[1L]), " is not a state of the model.")
+  # Parameters, calculations and tables of the tree join the model's; one of
+  # the same name must be the same.
+  x <- unclass(model)
+  for (sec in c("parameters", "calculations")) {
+    a <- x[[sec]]
+    b <- tree[[sec]]
+    same <- intersect(a$name, b$name)
+    for (nm in same) {
+      ra <- a[a$name == nm, intersect(names(a), names(b)), drop = FALSE]
+      rb <- b[b$name == nm, intersect(names(a), names(b)), drop = FALSE]
+      rownames(ra) <- rownames(rb) <- NULL
+      if (!isTRUE(all.equal(ra, rb, check.attributes = FALSE))) {
+        refuse("the tree and the model both have ", .pex_q(nm), " in ", sec,
+               ", with different values: rename it in one of them.")
+      }
+    }
+    x[[sec]] <- rbind(a, .pex_df(b[!b$name %in% same, , drop = FALSE], sec))
+  }
+  if (length(intersect(unique(x$tables$name), unique(tree$tables$name)))) {
+    refuse("the tree and the model have lookup tables of the same name.")
+  }
+  x$tables <- rbind(x$tables, tree$tables)
+  nv <- tree$node_values
+  pick <- function(s, node, value) {
+    r <- nv$expression[nv$node == node & nv$value == value & nv$strategy == s]
+    if (!length(r)) r <- nv$expression[nv$node == node & nv$value == value & !nzchar(nv$strategy)]
+    if (length(r)) r[1L] else NA_character_
+  }
+  wrap <- \(e) if (grepl("^[A-Za-z0-9_.]+$", e)) e else paste0("(", e, ")")
+  cats <- tree$cost_categories$name
+  new_cats <- setdiff(cats, x$cost_categories$name)
+  if (length(new_cats)) {
+    x$cost_categories <- rbind(x$cost_categories, .pex_df(
+      tree$cost_categories[tree$cost_categories$name %in% new_cats, , drop = FALSE],
+      "cost_categories"))
+  }
+  shares <- list()
+  starts <- list()
+  for (s in strategies) {
+    reach <- character(length(nodes))
+    for (j in tr$walk) {
+      p <- tr$parent[j]
+      if (p == 0L) {
+        reach[j] <- "1"
+        next
+      }
+      e <- pick(s, nodes[j], "probability")
+      if (is.na(e)) refuse("node ", .pex_q(nodes[j]), " has no probability in ", .pex_q(s), ".")
+      if (e %in% c("C", "#")) {
+        sib <- setdiff(tr$children[[p]], j)
+        others <- vapply(sib, \(k) wrap(pick(s, nodes[k], "probability")), "")
+        e <- paste0("1 - ", paste(others, collapse = " - "))
+      }
+      reach[j] <- if (reach[p] == "1") wrap(e) else paste0(reach[p], " * ", wrap(e))
+    }
+    for (st in unique(ends)) {
+      shares[[length(shares) + 1L]] <- data.frame(
+        strategy = s, state = st,
+        expression = paste(reach[match(names(ends)[ends == st], nodes)], collapse = " + "))
+    }
+    for (v in c(cats, "qaly")) {
+      terms <- vapply(seq_along(nodes), function(j) {
+        e <- pick(s, nodes[j], v)
+        if (is.na(e) || !nzchar(e)) "" else paste0(reach[j], " * ", wrap(e))
+      }, "")
+      terms <- terms[nzchar(terms)]
+      if (!length(terms)) next
+      total <- paste(terms, collapse = " + ")
+      starts[[length(starts) + 1L]] <- data.frame(strategy = s, state = unique(ends),
+                                                  value = v, expression = total)
+    }
+  }
+  x$initial_shares <- rbind(x$initial_shares[!x$initial_shares$strategy %in% strategies, ,
+                                             drop = FALSE],
+                            .pex_df(do.call(rbind, shares), "initial_shares"))
+  if (length(starts)) {
+    add <- .pex_df(do.call(rbind, starts), "start_values")
+    old <- x$start_values
+    key <- \(d) paste(d$strategy, d$state, d$value, sep = "\r")
+    hit <- match(key(add), key(old))
+    for (i in which(!is.na(hit))) {
+      add$expression[i] <- paste0(wrap(old$expression[hit[i]]), " + ", wrap(add$expression[i]))
+    }
+    x$start_values <- rbind(old[!key(old) %in% key(add), , drop = FALSE], add)
+  }
+  .pex_as_model(x)
+}

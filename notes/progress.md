@@ -28196,6 +28196,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `.pex_eq5d_sets`, `pex_eq5d()` (R/pex_utility_norms_f.R); the parameters page's panel (`eq_states`, `eq_set`, `eq_result`). One test (run once: 3 passed). England's 5L set added afterwards from Devlin et al. (2018), Table 2, read from PubMed Central by a helper and checked against the paper's worked values; the test's new line was run once (4 passed).
 
+## 11.156 A decision tree followed by a Markov model (D288)
+
+`pex_join_tree()` (R/pex_tree_f.R); the states page's panel (`jt_file`, `jt_ends`, `jt_apply`, `jt_note`). One test (run once: 3 passed; the joined totals equal the Markov model from the tree's shares plus the tree's totals).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
