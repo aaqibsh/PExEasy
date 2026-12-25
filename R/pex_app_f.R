@@ -1958,7 +1958,30 @@ pexeasy_app <- function(model = NULL) {
       shiny::p(class = "text-muted",
                "What the model needs before its results are used. Tasks to do change the",
                "results or their use; tasks to check may be intended."),
-      shiny::uiOutput("checklist")))
+      shiny::uiOutput("checklist"),
+      shiny::h5(class = "mt-4", "Verification checks"),
+      shiny::p(class = "text-muted",
+               "Black-box checks that reviewers make by hand: the model is run again with",
+               "every utility set to 1, every cost set to 0 and no discounting, and its",
+               "results are checked for likely mistakes. A check may be intended."),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "More checks (optional)",
+          shiny::p(class = "small text-muted",
+                   "The life expectancy of the general population, from a country's life",
+                   "table, and the treatment effects at their null values, after which the",
+                   "strategies should give the same life years and QALYs."),
+          shiny::selectInput("vf_country", "Country", .pex_life_table_choices(),
+                             width = "20rem"),
+          shiny::numericInput("vf_age", "Age at the start", NA, min = 0, max = 100,
+                              step = 1, width = "20rem"),
+          shiny::numericInput("vf_male", "Share of men", 0.5, min = 0, max = 1,
+                              step = 0.05, width = "20rem"),
+          shiny::textInput("vf_effects", "Treatment effects at their null values",
+                           placeholder = "hr = 1, rr = 1", width = "20rem"))),
+      shiny::actionButton("vf_run", "Run the checks", class = "mt-2"),
+      shiny::uiOutput("verify")))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
@@ -4347,6 +4370,44 @@ pexeasy_app <- function(model = NULL) {
       }))
     })
 
+    # The black-box checks, kept with the version of the results they are of
+    # (D224).
+    verify_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$vf_run, {
+      v <- results_version()
+      r <- tryCatch({
+        effects <- .pex_parse_effects(input$vf_effects)
+        country <- input$vf_country
+        age <- input$vf_age
+        compare <- length(country) == 1L && nzchar(country) && isTRUE(is.finite(age))
+        p <- fresh(psa_res())
+        shiny::withProgress(
+          pex_verify(full_model(), effects = effects, country = if (compare) country,
+                     age = if (compare) age, male_share = input$vf_male %||% 0.5,
+                     psa = if (!is.null(p) && is.null(p$scenario)) p),
+          message = "Running the checks")
+      }, error = function(e) {
+        msg <- sub("^[a-z_]+\\(\\): ", "", conditionMessage(e))
+        list(error = paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+      })
+      verify_res(if (inherits(r, "pex_verify")) list(version = v, res = r) else
+        list(version = v, error = r$error))
+    })
+    output$verify <- shiny::renderUI({
+      v <- verify_res()
+      if (is.null(v) || !isTRUE(v$version == results_version())) return(NULL)
+      if (!is.null(v$error)) return(shiny::div(class = "alert alert-danger mt-2", v$error))
+      x <- v$res
+      cls <- c(pass = "done", check = "check", fail = "todo", "not run" = "check")
+      shiny::tags$ul(class = "pex-checks mt-2", lapply(seq_len(nrow(x)), function(k) {
+        shiny::tags$li(class = paste0("pex-check pex-task-", cls[[x$status[k]]]),
+                       shiny::tags$span(class = "pex-check-tag",
+                                        .pex_verify_status[[x$status[k]]]),
+                       shiny::tags$span(class = "pex-check-section", x$check[k]),
+                       x$message[k])
+      }))
+    })
+
     output$diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
     })
@@ -6146,7 +6207,8 @@ pexeasy_app <- function(model = NULL) {
                          population = voi_population(), replicate = fresh(rep_res()),
                          subgroups = fresh(sg_res()), calibration = current_calibration(),
                          evsi = current_evsi(), enbs = current_enbs(),
-                         evppi_se = isTRUE(input$evppi_se), short = short, format = format),
+                         evppi_se = isTRUE(input$evppi_se), short = short, format = format,
+                         verify = if (!short) fresh(verify_res())),
               message = paste("Writing the", what)),
             error = function(e) failed_download(file, what, e, format))
         })

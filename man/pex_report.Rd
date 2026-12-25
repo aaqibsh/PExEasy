@@ -22,7 +22,8 @@ pex_report(
   evppi_se = FALSE,
   short = FALSE,
   oneway = NULL,
-  format = NULL
+  format = NULL,
+  verify = NULL
 )
 }
 \arguments{
@@ -96,6 +97,9 @@ result or a list of them.}
 
 \item{format}{\code{"html"} for a web page or \code{"docx"} for a Word document. By
 default \code{"docx"} when \code{file} ends in \code{.docx}, and \code{"html"} otherwise.}
+
+\item{verify}{Optional results of \code{\link[=pex_verify]{pex_verify()}} for this model, shown
+after the checklist (not in the short summary).}
 }
 \value{
 The HTML text, invisibly; for a Word document, its bytes (a raw

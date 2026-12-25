@@ -47,6 +47,7 @@ reference:
       - pex_analysis_settings
       - pex_validate
       - pex_checklist
+      - pex_verify
       - pex_event_effects
       - pex_set_covariance
       - pex_set_samples

@@ -27717,6 +27717,15 @@ line, change label, `_pkgdown.yml`. New tests: test-pex_analysis_f.R (14
 checks), test-pex_life_table_f.R (7), test-pex_app_f.R (4), run once and
 passing. Not tried: the card in a browser (testing pass).
 
+## 11.94 Black-box checks of a model (D224)
+
+`pex_verify()`, `print.pex_verify()`, `.pex_verify_status`,
+`.pex_verify_table()`, `.pex_report_verify()` and `.pex_parse_effects()` in
+the new R/pex_verify_f.R; `pex_report()`'s `verify`; the app's
+*Verification checks* on page 8 (inputs `vf_*`, `verify_res`, the report);
+`_pkgdown.yml`. Test written in test-pex_verify_f.R, not run (the user: no
+tests); one call on the HIV example ran (7 pass, 2 to check).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

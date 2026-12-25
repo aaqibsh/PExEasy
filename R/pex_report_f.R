@@ -31,6 +31,8 @@
 #'   `dsa`, results of another version of the model are refused).
 #' @param oneway Optional results of [pex_oneway()] for this model, one
 #'   result or a list of them.
+#' @param verify Optional results of [pex_verify()] for this model, shown
+#'   after the checklist (not in the short summary).
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
@@ -89,7 +91,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
                        evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
-                       oneway = NULL, format = NULL) {
+                       oneway = NULL, format = NULL, verify = NULL) {
   model <- .pex_read_model(model, "pex_report")
   format <- .pex_doc_format(format, file, c("html", "docx"), "html", "pex_report")
   .pex_need("jsonlite", "pex_report")
@@ -103,6 +105,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_report")
+  verify_html <- if (!is.null(verify)) .pex_report_verify(verify, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -162,6 +165,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       Status = unname(c("to do" = "To do", check = "Check", done = "Done")[checklist$status]),
       Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
       check.names = FALSE)),
+    verify_html,
     .pex_report_results(res),
     analyses_html)
   .pex_report_write(body, model$name, "report", format, file)

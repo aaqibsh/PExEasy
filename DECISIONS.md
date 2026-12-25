@@ -8629,3 +8629,30 @@ later), **Open** (needs your input before going further).
   calculator for England uses its own data, so values can differ slightly;
   (4) no utility norms are built in (no verified source at hand), so the
   user gives them; (5) subgroups and scenarios get no severity of their own.
+
+### D224. Black-box checks of a model — Adopted **[discuss]**
+
+- **What:** `pex_verify(model, effects, country, age, male_share, psa)`
+  returns a row per check with status pass, check, fail or not run: three
+  engine checks (every utility 1 gives QALYs equal to life years; every cost
+  0 gives costs of 0; discount rates of 0 give discounted results equal to
+  undiscounted ones), and checks of likely mistakes (undiscounted QALYs above
+  life years; more than 1% of a cohort alive at the end of the horizon;
+  undiscounted life years above the general population's life expectancy
+  from the life tables; two strategies with the same costs and QALYs;
+  strategies that still differ in life years or QALYs with the effects at
+  their null values; parameters whose 4,000 PSA draws have a mean more than
+  1% and 4 Monte Carlo errors away from the value; a PSA whose mean costs or
+  QALYs are more than 5% from the base case). App: *Verification checks* on
+  page 8 with an optional country, age, share of men and effects typed as
+  `hr = 1, rr = 1`; report section after the checklist (`verify`).
+- **Why:** reviewers spend days on these checks by hand (TECH-VER's
+  black-box tests); a model built in PExEasy can show them at once.
+- **[discuss]:** (1) the engine checks always pass when the engine is right:
+  they document it rather than test the user's model; (2) the cut-offs (1%
+  alive, 1% and 4 errors for draws, 5% for the PSA) are judgment calls; (3)
+  with the effects at their null values the effect parameters become fixed
+  and their correlations are dropped, so a model whose other inputs depend
+  on them may still differ; (4) a simulation is not run again (only the
+  draws are checked), a tree gets no checks of time; (5) the checks are not
+  kept in saved files and the methods do not describe them.
