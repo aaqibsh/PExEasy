@@ -191,7 +191,9 @@ pexeasy_app <- function(model = NULL) {
   "Screening: a test that finds a disease early (decision tree)" = "screening_tree",
   "Vaccination: protection that wanes (Markov)" = "vaccination",
   "Cancer drug: progression-free and overall survival (partitioned survival)" = "cancer_psm",
-  "Treatment sequences: lines of treatment in different orders (Markov)" = "sequences")
+  "Treatment sequences: lines of treatment in different orders (Markov)" = "sequences",
+  "Chronic disease, person by person: age, smoking and hospital stays (simulation)" =
+    "chronic_sim")
 
 .pex_new_model <- function() {
   pex_model(
@@ -1461,6 +1463,7 @@ pexeasy_app <- function(model = NULL) {
       "Hip replacement: NP1 versus standard, patient by patient" = "thr_sim",
       "Cancer: stable disease, progression and death (Incerti and Jansen 2021)" = "cancer_sim",
       "Exacerbations: recurring events (illustrative)" = "exacerbations",
+      "Chronic disease, person by person (illustrative)" = "chronic_sim",
       "Early breast cancer" = "ebc_sim",
       "Patients drawn from trial data" = "ipd_sim",
       "Colon cancer (Degeling et al. 2025)" = "colon_sim",

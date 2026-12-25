@@ -9077,3 +9077,13 @@ later), **Open** (needs your input before going further).
   means of 2,000 samples near the values. The cross-check builds its own
   model from rdecision's and is unchanged.
 
+### D243. A template of a patient-level simulation — Adopted
+- **What:** D210 in calls.md. `pex_example("chronic_sim")`, made by
+  `.pex_wizard_model()` from illustrative answers (Healthy, Sick, Dead;
+  age 60, SD 8; one smoker in five with a hazard ratio of 1.8 for falling
+  sick; a stay in hospital at 0.02 and 0.3 a year; a new treatment with a
+  hazard ratio of 0.7; ranges of 20%), listed among *Start a new model*'s
+  templates and the app's simulations; no sources, as the other templates.
+- **Why:** every other model type had a template; building it with the
+  builder keeps it a model the builder can make and the checks accept.
+

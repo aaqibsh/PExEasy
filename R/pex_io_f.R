@@ -1023,6 +1023,12 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   `had_to_queue` is named `queued`. The tests reproduce the article's
 #'   results constrained and not, its one-way analysis and its repeated runs
 #'   exactly with its own code.
+#' * `"chronic_sim"`: a template of a patient-level simulation with
+#'   illustrative numbers (D243), built as *Build a model step by step* builds
+#'   one: people aged 60 on average, one in five smokers, who may fall sick,
+#'   stay in hospital again and again and die of other causes as they age; a
+#'   new treatment lowers the risk of falling sick; each number varies 20%
+#'   either way in the PSA.
 #'
 #' The simulations' earlier names, such as `"warden_ssd"` for `"ssd_sim"`,
 #' still open them.
@@ -1122,7 +1128,7 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                                  "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
                                  "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
                                  "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
-                                 "ebc_psa_sim", "beds_sim")) {
+                                 "ebc_psa_sim", "beds_sim", "chronic_sim")) {
   if (length(name) == 1L && name %in% names(.pex_example_aliases)) {
     name <- .pex_example_aliases[[name]]
   }
@@ -1156,13 +1162,50 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   ranges_sim = .pex_example_ranges_sim(),
                   ssd_streams_sim = .pex_example_ssd_streams_sim(),
                   ebc_psa_sim = .pex_example_ebc_sim(uncertainty = TRUE),
-                  beds_sim = .pex_example_beds_sim())
+                  beds_sim = .pex_example_beds_sim(),
+                  chronic_sim = .pex_example_chronic_sim())
   pex_dsa_fill_ranges(.pex_example_with_sources(model, name))
+}
+
+# A template of a patient-level simulation (D243), built step by step as the
+# app's builder builds it from illustrative answers: people aged 60 on
+# average, some of them smokers, who may fall sick, stay in hospital again
+# and again and die of other causes as they age; a new treatment lowers the
+# risk of falling sick. Each number varies 20% either way (D200).
+.pex_example_chronic_sim <- function() {
+  m <- .pex_wizard_model(list(
+    name = "Chronic disease, person by person (template)",
+    strategies = c("Current care", "New treatment"), states = c("Healthy", "Sick", "Dead"),
+    start = "Healthy", type = "des", patients = 1000, age = 60, age_sd = 8,
+    other_death = 1, other_doubling = 8, horizon = "lifetime", cycle = "year",
+    moves = data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"), number = c(5, 10)),
+    effects = data.frame(strategy = "New treatment", from = "Healthy", to = "Sick", hr = 0.7),
+    state_costs = c(Healthy = 200, Sick = 3000),
+    strategy_costs = data.frame(strategy = "New treatment", state = c("Healthy", "Sick"),
+                                cost = c(800, 800)),
+    utilities = c(Healthy = 0.85, Sick = 0.6),
+    events = "Stay in hospital",
+    event_rates = data.frame(event = "Stay in hospital", state = c("Healthy", "Sick"),
+                             rate = c(0.02, 0.3)),
+    event_costs = c("Stay in hospital" = 4000),
+    event_drops = data.frame(event = "Stay in hospital", drop = 0.2, weeks = 6),
+    traits = "Smoker", trait_shares = c(Smoker = 20),
+    trait_effects = data.frame(trait = "Smoker", from = "Healthy", to = "Sick", hr = 1.8),
+    currency = "GBP", discount = 3.5, wtp = 20000, ranges = 0.2))
+  m$description <- paste(
+    "A template of a patient-level simulation with illustrative numbers: replace them with",
+    "those of your own question. People aged 60 on average (some older, some younger), one",
+    "in five of them smokers, who are more likely to fall sick, may fall sick, stay in",
+    "hospital again and again, and die of the disease or of other causes as they age; a new",
+    "treatment lowers the risk of falling sick. Build such a model from your own answers",
+    "with Build a model step by step.", m$description)
+  m
 }
 
 # The source of each example's values, which its parameters without one take
 # (D234). The templates' made-up values (vaccination, cancer_psm,
-# screening_tree) have none, so that the checklist asks for the user's own.
+# screening_tree, chronic_sim) have none, so that the checklist asks for the
+# user's own.
 .pex_example_sources <- c(
   hiv = paste("Chancellor et al. (1997), as in Briggs, Claxton and Sculpher (2006); the",
               "standard errors of the costs are illustrative"),

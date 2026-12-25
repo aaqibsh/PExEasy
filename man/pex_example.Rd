@@ -10,7 +10,7 @@ pex_example(
     "screening_tree", "ssd_sim", "sick_sicker_microsim", "markov_sim", "thr_sim",
     "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim",
     "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
-    "ebc_psa_sim", "beds_sim")
+    "ebc_psa_sim", "beds_sim", "chronic_sim")
 )
 }
 \arguments{
@@ -273,6 +273,12 @@ bed, when one is freed. We took it from the WARDEN package's article
 \code{had_to_queue} is named \code{queued}. The tests reproduce the article's
 results constrained and not, its one-way analysis and its repeated runs
 exactly with its own code.
+\item \code{"chronic_sim"}: a template of a patient-level simulation with
+illustrative numbers (D243), built as \emph{Build a model step by step} builds
+one: people aged 60 on average, one in five smokers, who may fall sick,
+stay in hospital again and again and die of other causes as they age; a
+new treatment lowers the risk of falling sick; each number varies 20\%
+either way in the PSA.
 }
 
 The simulations' earlier names, such as \code{"warden_ssd"} for \code{"ssd_sim"},

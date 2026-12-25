@@ -897,6 +897,15 @@ test_that("the knee replacement example draws each row of its moves from a Diric
   expect_equal(unname(rowSums(s[, row_b])), rep(1, 50))
 })
 
+test_that("the simulation template is a builder's simulation with ranges and no sources", {
+  m <- pex_example("chronic_sim")
+  expect_identical(m$type, "des")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_true(any(m$parameters$dist == "pert"))
+  expect_false(any(nzchar(m$parameters$source)))
+  expect_true("chronic_sim" %in% .pex_templates)
+})
+
 test_that("the vaccination template prevents illness, deaths and long-term effects", {
   m <- pex_example("vaccination")
   expect_false(any(pex_validate(m)$severity == "error"))

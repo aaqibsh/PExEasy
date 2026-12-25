@@ -27965,6 +27965,13 @@ A check after the life expectancy check; one new test (run once: 5 passed).
 `.pex_example_tkr()` with a `dirichlet` table; `.pex_check_unused()` exempts
 the members of used groups. One new test (not run); smoke as D242's Check.
 
+## 11.111 A simulation template (D243)
+
+`.pex_example_chronic_sim()` (by `.pex_wizard_model()`), `pex_example()`'s
+list and help, `.pex_templates`, the app's list of simulations. One new
+test (not run); smoke: no errors or warnings, 15 PERT ranges, a 300-person
+run.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
