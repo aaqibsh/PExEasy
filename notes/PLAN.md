@@ -8,7 +8,9 @@ answers are also recorded in `DECISIONS.md` (D143, and a line "Answered
 (D143)" at the end of each decision concerned); nothing is implemented
 until building resumes. The detailed log stays in `progress.md`.
 Section 6, added on 22 December 2026, sorts everything still due by how
-urgent it is before version 1, with questions E1 to E5.
+urgent it is before version 1, with questions E1 to E5. Section 8, added on
+25 December 2026, sorts what is still due by stratum and gives Claude's
+view of what to add.
 
 ## 1. What is done
 
@@ -1423,3 +1425,102 @@ the website to this (he will work on my laptop) / It's cloud flare".
 - **Then, as before:** R-universe; your trial; the names (F2), which I
   ask you for after your trial; the final checks (D144); the release;
   the announcement.
+
+## 8. What is due, by stratum, and what to add (25 December 2026)
+
+Written after 11.101, when items 3 and 4 of the last list were done
+(except infectious-disease models and the definitions, which the user
+left out). `notes/calls.md` holds a call on every open point; its "Later"
+items are gathered here.
+
+### 8.1 Before the public release (these block it)
+
+1. **Me: the testing pass.** Its first batch applies the calls
+   (`notes/calls.md`). Then the full suite in both locales, `R CMD
+   check`, the full cross-check with its large runs, the web check in
+   three browsers (with the cards added since 11.9) and a review of
+   everything changed since 11.9; then I fix what fails. 2 to 4 batches.
+2. **Me: the checks by hand.** The reference cases and NICE's severity
+   values against the current documents; the price snapshot rebuilt; the
+   workbook and the Word files opened in LibreOffice.
+3. **You: one workbook opened in Excel and one report in Word** (I have
+   neither).
+4. **You: the trial on the preview**, after the pass.
+5. **You: the names (F2) and the marketing description** (D174).
+6. **The merge into main**, after your go: the public site still shows
+   23 December's version.
+7. **A native reader for each language** (D231), or the list says "beta"
+   until then.
+
+### 8.2 At the release (small)
+
+8. The release v1.0.0 on GitHub, with a DOI from Zenodo (your account).
+9. R-universe (D153): you create its small registry repository; I give
+   the steps.
+10. The reports to WARDEN's author and to the other packages' authors (A2,
+    A3): I draft, you send. Not drafted yet.
+11. Phones: you try the site on a phone; the About page then says whether
+    a computer works better (a first visit downloads 52 to 62 MB).
+12. Optional: visitor counts (G3, which waits for GoatCounter's code), and
+    GitHub's "forked from WARDEN" label, which GitHub's support removes on
+    request.
+
+### 8.3 The first updates after the release
+
+13. Everything the app computes in the report, methods and R script: the
+    PSA of every scenario and subgroup (D185, D187), the CHEERS checklist
+    as an appendix (D189), the verification checks (D224), the
+    distributional analysis (D229).
+14. The builder: a life table in its formulas, with times from rates that
+    change at given ages (D149, D192); its partitioned survival model held
+    at the general population's risk of death (D195, D225).
+15. A Kaplan-Meier curve with a tail fitted to the later data only (D184).
+16. Speed and messages: `qtimecov()`'s own messages, then PExEasy's
+    duplicate checks dropped (D171); the engine's build cached in the
+    workflows (D181).
+17. The test gaps: `run_sim_parallel()`'s PSA edge cases, the DSA and PSA
+    buttons in `testServer()`, tests of the browser code.
+18. Small items: the Dirichlet in an example (D183), a simulation template
+    (D210), names of pasted matrices (D208), a `pex_verify()` check of
+    utilities above the norms (D226), other EVSI designs and the EVSI
+    card's choices saved (D106), the EVPPI over a range of thresholds
+    (D50), analyses in a simulation's R script (test question 6), four
+    more reference cases (D190).
+
+### 8.4 After version 1 (bigger, on request)
+
+19. Left out for now by the user: infectious-disease (transmission)
+    models; the "i" buttons with referenced definitions.
+20. Languages, phase 2: labels, notes, messages and reports (D231).
+21. WARDEN's own to-dos: the Mori package for the parallel engine, `i`
+    renamed `pat_i`.
+22. CRAN (not the goal); the event limit as a setting (D150); Sobol
+    points; IMIS; a binomial likelihood for calibration; log-normal study
+    costs; the Tegaderm tree's PSA; the cancer example's coefficients in
+    its PSA; HAS's falling discount rate.
+
+### 8.5 What to add: Claude's opinion
+
+1. **Nothing new before the testing pass and your trial.** A wrong number
+   found by a reviewer costs a free HTA tool more than any missing
+   feature, and about 250 test blocks have never run together.
+2. **A source for each parameter.** One column ("Source"), carried into
+   the report, the methods, the Word files, the workbook and the CHEERS
+   checklist. Reviewers ask first where each number comes from. Small.
+3. **A live Excel model.** Cohort models and trees written as Excel
+   formulas, with the PSA's samples and results as values. Many HTA
+   bodies and reviewers expect a model they can open in Excel, and the
+   sandboxed formulas make the translation possible. Large: the main
+   project after version 1.
+4. **Outside users before the announcement.** Five modelers try it, then a
+   10-minute tutorial and three short videos. Their feedback should steer
+   the next features more than this list.
+5. **The report holds everything the app computes** (8.3 item 13).
+6. **A Kaplan-Meier curve with a tail fitted to the later data** (8.3 item
+   15), as appraisals often do.
+7. **Accessibility basics:** keyboard use of the grids, labels for screen
+   readers, contrast. Public bodies may require them.
+8. **Not now:** languages phase 2, a check of a partitioned survival model
+   against a state transition model (TSD 19), transmission models, model
+   averaging of curves, more distributions or samplers, more cross-checks
+   of niche packages, CRAN, a hosted server.

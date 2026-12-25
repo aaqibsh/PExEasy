@@ -3,7 +3,8 @@
 This file records every significant build decision where a reasonable team could
 have gone another way. Each entry gives the choice made, the main alternatives,
 why, and what would make us revisit it. Items marked **[discuss]** are the ones
-most worth talking through.
+most worth talking through. Claude's calls on the open ones, made on 25 December
+2026 under the user's delegation, are in `notes/calls.md` (D232).
 
 Status key: **Adopted** (built this way), **Deferred** (consciously left for
 later), **Open** (needs your input before going further).
@@ -8859,3 +8860,21 @@ later), **Open** (needs your input before going further).
   match the untranslated results; (5) English by default rather than the
   browser's language; (6) the dictionary keyed by the English text, so one
   text has one translation wherever it appears (Fit: ajustar, ajuster).
+
+### D232. Calls on every open point, under the user's delegation — Adopted
+- **What:** `notes/calls.md` gives a call on each of the 11 test questions
+  of 24 December 2026, on the calls of D158, D173 and D174, and on the open
+  points of every decision still marked **[discuss]** (D50 to D231). Most
+  points stay as built. Those that need code or test changes are made in the
+  first batch of the next testing pass, each test change listed in
+  `progress.md`'s "Changed tests". Checks by hand wait for the release, and
+  the rest is a backlog, gathered in `PLAN.md` section 8.
+- **Why:** the user asked on 25 December 2026: "can you not just take a
+  practical approach to call and all of them and just list them for my
+  reference later? If there's anything which is very, what do you say,
+  direction changing or something like that, do let me know."
+- **Status:** the calls are Claude's, made under the standing delegation
+  ("you take decisions"), not the user's approvals, and the **[discuss]**
+  marks stay until the user has read the page. One point changes direction
+  and was asked rather than called: starting the testing pass now, before
+  more features.

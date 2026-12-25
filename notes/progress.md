@@ -27819,6 +27819,16 @@ after a reload, English restored, Shiny's `main_nav` still "Sensitivity",
 no errors. No existing test changed. Release checks: the web version, and a
 reader of each language for the wording.
 
+## Calls on the open points (25 December 2026, D232)
+
+Asked by the user on 25 December 2026 (planning): a practical call on every
+open point, listed for later reference. `notes/calls.md` calls the 11 test
+questions of 24 December, D158, D173 and D174's calls and the open points of
+D50 to D231. `PLAN.md` section 8 sorts what is still due by stratum and gives
+Claude's view of what to add. No code changed and no tests ran. The first
+batch of the next testing pass applies the calls that change code or tests
+(`notes/calls.md`, last section), and its test changes join the list below.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
