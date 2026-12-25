@@ -28330,6 +28330,11 @@ recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
 
+11.188 (rename; test-pex_lay_f.R): the summary's money helper is
+`.pex_lay_money()`, as `.pex_money()` was already the analysis's helper,
+which the new one had replaced (summary() of results failed). Run once: 8
+passed.
+
 11.39 (D37; test-pex_app_grid_f.R):
 1. "a blank share is zero, text is missing, and optional numbers refuse
    text" is now "a blank share is zero, and every number cell refuses
@@ -28445,3 +28450,13 @@ and `wizard_competing()` at the top of the file):
 38. 11.116 (D248; test-pex_model_f.R) "pex_apply_preset gives a model an HTA body's reference
     case": the unknown preset of the refusal is "aifa", as "zin" is now a preset.
 
+### 11.188 A clash of helpers fixed (after D320)
+
+D320 defined `.pex_money()` in R/pex_lay_f.R, a name R/pex_analysis_f.R
+already used with another signature; the later file won, so `summary()` of
+results, and with it the report and the workbook, failed from D320's commit
+until this fix. The summary's helper is now `.pex_lay_money()`; a test in
+test-PExEasy-package.R fails when a name is defined twice in R/ (the only
+other one, `.pex_join_problems()`, defined the same way in two files since
+D214, is now defined once). Run once: test-pex_lay_f.R, test-PExEasy-package.R
+and test-pex_xlsx_f.R pass.

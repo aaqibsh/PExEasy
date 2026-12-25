@@ -50,7 +50,7 @@ pex_lay_summary <- function(model, results = NULL, psa = NULL, file = NULL, form
 
 # An amount of money as a reader expects it: the currency's sign where it has
 # a common one, else its code after the number.
-.pex_money <- function(x, currency) {
+.pex_lay_money <- function(x, currency) {
   sign <- c(GBP = "\u00a3", USD = "$", EUR = "\u20ac", AUD = "A$", CAD = "C$")[currency]
   n <- format(round(abs(x)), big.mark = ",", scientific = FALSE, trim = TRUE)
   if (is.na(sign)) paste(n, currency) else paste0(sign, n)
@@ -102,17 +102,17 @@ pex_lay_summary <- function(model, results = NULL, psa = NULL, file = NULL, form
              if (d_q > 0) "the same as " else "less: the same as losing ", .pex_lay_time(d_q),
              " in full health", if (d_q > 0) " more", ".")
     }
-    money <- paste0(x, " costs the health service ", .pex_money(d_c, cur), " ",
+    money <- paste0(x, " costs the health service ", .pex_lay_money(d_c, cur), " ",
                     if (d_c >= 0) "more" else "less", " per person than ", comp, ".")
     dc <- pick("cost", x) - pick("cost", comp)
     dq <- pick("qaly", x) - pick("qaly", comp)
-    worth <- paste0("The health service usually pays up to ", .pex_money(wtp, cur), " for each ",
+    worth <- paste0("The health service usually pays up to ", .pex_lay_money(wtp, cur), " for each ",
                     "year of full health. ")
     value <- if (dq > 0 && dc <= 0) {
       paste0("Because ", x, " improves health and saves money, it is good value for money.")
     } else if (dq > 0) {
       icer <- dc / dq
-      paste0(worth, x, " costs about ", .pex_money(icer, cur), " for each extra year of full ",
+      paste0(worth, x, " costs about ", .pex_lay_money(icer, cur), " for each extra year of full ",
              "health, so it is ", if (icer <= wtp) "good value for money" else
                "not good value for money at that price", ".")
     } else if (dc < 0) {

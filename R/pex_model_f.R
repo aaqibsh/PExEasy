@@ -4068,14 +4068,6 @@ pex_set_samples <- function(model, samples, set = "Samples",
                 ifelse(is.finite(v), NA_character_, paste0(what, "is not a finite number"))))
 }
 
-# Each row's problems as one text, NA for a row without any.
-.pex_join_problems <- function(problems) {
-  vapply(seq_len(nrow(problems)), function(k) {
-    p <- problems[k, ]
-    if (all(is.na(p))) NA_character_ else paste(p[!is.na(p)], collapse = "; ")
-  }, "")
-}
-
 # The rows of the scenarios of the budget table with why each cannot be used
 # (D214): a scenario changes the people of the years of the budget table, so
 # its years go no further than the table's last usable year.

@@ -30,3 +30,13 @@ test_that("the code's text has no byte above 127 without the UTF-8 mark", {
   for (name in ls(ns, all.names = TRUE)) walk(get(name, envir = ns), name)
   expect_identical(unique(bad), character(0))
 })
+
+test_that("no name is defined twice in the package's R files", {
+  dir <- test_path("..", "..", "R")
+  skip_if_not(dir.exists(dir))
+  defs <- unlist(lapply(list.files(dir, "[.]R$", full.names = TRUE), function(f) {
+    lines <- readLines(f, warn = FALSE)
+    sub(" <- $", "", regmatches(lines, regexpr("^[.A-Za-z_][A-Za-z0-9._]* <- ", lines)))
+  }))
+  expect_identical(unique(defs[duplicated(defs)]), character(0))
+})
