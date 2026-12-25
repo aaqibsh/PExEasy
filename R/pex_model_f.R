@@ -15,7 +15,7 @@
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
-             "gamma_known"),
+             "gamma_known", "survival", "trial_survival"),
   sampling = c("random", "latin")
 )
 

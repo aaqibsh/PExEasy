@@ -28228,6 +28228,10 @@ New R/pex_microsim_f.R (`pex_microsim()`, print method) and test file; the resul
 
 `pex_voi_by()` (R/pex_analysis_f.R); the app's `psa_all_voi` and `psa_sub_voi`. One test (run once: 3 passed).
 
+## 11.164 The value of a trial with a survival endpoint (D296)
+
+`pex_evsi()`'s designs `survival` and `trial_survival` (R/pex_analysis_f.R), report, methods, the app's card (`evsi_rate`). One test (run once: 6 passed; HIV's rr_comb at 6,000: a trial's EVSI 0.9, 58.8, 122.4 for 20, 200, 2,000 per group).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -2499,6 +2499,7 @@ li { margin: 0.2em 0; }"
   means <- any(designs %in% c("normal_known", "trial_normal"))
   events <- any(designs == "poisson")
   gammas <- any(designs == "gamma_known")
+  times <- any(designs %in% c("survival", "trial_survival"))
   trial <- any(designs %in% c("trial_binary", "trial_normal"))
   seeds <- lapply(evsi, attr, "seed")
   sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
@@ -2512,9 +2513,13 @@ li { margin: 0.2em 0; }"
     People = vapply(evsi, function(e) {
       paste0(paste(format(e$n, scientific = FALSE, trim = TRUE), collapse = ", "),
              if (.pex_study_groups(e) == 2) " per group",
-             if (attr(e, "design") == "poisson") {
+             if (attr(e, "design") %in% .pex_evsi_followup_designs) {
                paste0(", each followed for ", .pex_num_label(attr(e, "followup"), 6),
                       if (attr(e, "followup") == 1) " year" else " years")
+             },
+             if (attr(e, "design") == "trial_survival") {
+               paste0(", comparator's event rate ", .pex_num_label(attr(e, "rate"), 6),
+                      " per year")
              })
     }, ""),
     `Standard deviation` = vapply(evsi, function(e) {
@@ -2593,6 +2598,24 @@ li { margin: 0.2em 0; }"
                   math("m \\, \\theta^{(i)} / \\sigma^2",
                        "<i>m</i> &theta;<sup>(<i>i</i>)</sup> / &sigma;<sup>2</sup>"),
                   " by its quantile function")
+           },
+           if ((counts || means || events || gammas) && times) "; ",
+           if (times) {
+             list("for a time to an event, the estimated logarithm of the rate ",
+                  math("\\lambda^{(i)}", "&lambda;<sup>(<i>i</i>)</sup>"),
+                  " (or, in a trial of two groups, of the hazard ratio) among ", m,
+                  " people followed for ", math("f", "<i>f</i>"), " years, ",
+                  math("\\log \\lambda^{(i)} + \\Phi^{-1}\\left(u^{(i)}\\right) / \\sqrt{d}",
+                       paste0("log &lambda;<sup>(<i>i</i>)</sup> + &Phi;<sup>&minus;1</sup>",
+                              "(<i>u</i><sup>(<i>i</i>)</sup>) / &radic;<i>d</i>")),
+                  ", with ", math("d = m \\left(1 - e^{-\\lambda^{(i)} f}\\right)",
+                                  paste0("<i>d</i> = <i>m</i> (1 &minus; <i>e</i><sup>&minus;",
+                                         "&lambda;<sup>(<i>i</i>)</sup> <i>f</i></sup>)")),
+                  " the events expected (in a trial, the variance ",
+                  math("1/d_0 + 1/d_1", "1/<i>d</i><sub>0</sub> + 1/<i>d</i><sub>1</sub>"),
+                  " of the two groups' expected events in place of ",
+                  math("1/d", "1/<i>d</i>"), "), the large-sample distribution of the ",
+                  "exponential model's estimate")
            }),
       list(math("\\hat g_j", "<i>g&#770;</i><sub><i>j</i></sub>"), " = the fitted incremental ",
            "net monetary benefit of strategy ", j, " given the statistic, with ",

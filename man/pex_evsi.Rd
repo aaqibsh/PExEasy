@@ -8,14 +8,15 @@ pex_evsi(
   psa,
   parameters,
   design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
-    "gamma_known"),
+    "gamma_known", "survival", "trial_survival"),
   n = c(10, 25, 50, 100, 250, 500, 1000),
   sd = NULL,
   wtp = NULL,
   population = 1,
   seed = psa$seed,
   se = FALSE,
-  followup = NULL
+  followup = NULL,
+  rate = NULL
 )
 }
 \arguments{
@@ -25,7 +26,8 @@ pex_evsi(
 \code{"trial_binary"} and \code{"trial_normal"}, else one.}
 
 \item{design}{The study: \code{"binary"}, \code{"trial_binary"}, \code{"normal_known"},
-\code{"trial_normal"}, \code{"poisson"} or \code{"gamma_known"}.}
+\code{"trial_normal"}, \code{"poisson"}, \code{"gamma_known"}, \code{"survival"} or
+\code{"trial_survival"}.}
 
 \item{n}{Numbers of people in the study (in each group for the two
 trials), whole numbers of at least 1.}
@@ -45,8 +47,11 @@ random numbers.}
 \item{se}{Whether to estimate the standard error of each size's EVSI:
 \code{TRUE} or \code{FALSE}.}
 
-\item{followup}{For \code{"poisson"} only: the years each person is followed,
-a number above 0; 1 by default.}
+\item{followup}{For \code{"poisson"}, \code{"survival"} and \code{"trial_survival"}
+only: the years each person is followed, a number above 0; 1 by default.}
+
+\item{rate}{For \code{"trial_survival"} only: the event rate per year in the
+comparator's group, a number above 0.}
 }
 \value{
 A data frame with \code{n} (the distinct numbers of people, in
@@ -55,7 +60,8 @@ increasing order), \code{evsi} (per person times \code{population}) and, with
 attributes \code{wtp}, \code{evpi} and \code{evppi} (the EVPI and the EVPPI of
 \code{parameters} together, at the same threshold, times \code{population}),
 \code{population}, \code{design}, \code{parameters}, \code{sd} (\code{NULL} for the designs
-without one), \code{followup} (\code{NULL} but for \code{"poisson"}) and \code{seed}.
+without one), \code{followup} (\code{NULL} but for the designs with one), \code{rate}
+(\code{NULL} but for \code{"trial_survival"}) and \code{seed}.
 }
 \description{
 Estimates the expected value of sample information (EVSI) per person: how
@@ -104,6 +110,21 @@ by having it (D247).
 parameter whose PSA values are above 0) and standard deviation \code{sd}, such
 as costs; the statistic is their mean, gamma with shape
 \code{n * theta^2 / sd^2} and rate \code{n * theta / sd^2} (D247).
+\item \code{"survival"}: the time to an event of \code{n} people followed for
+\code{followup} years each, at a constant rate \code{lambda} per year (one
+parameter whose PSA values are above 0); the statistic is the estimated
+log rate, normal with mean \code{log(lambda)} and variance \code{1 / d}, where
+\code{d = n * (1 - exp(-lambda * followup))} is the number of events expected
+(the large-sample distribution of the exponential model's estimate)
+(D296).
+\item \code{"trial_survival"}: a trial of two groups of \code{n} people followed for
+\code{followup} years, the comparator's group with an event rate \code{rate} per
+year and the other with a hazard ratio \code{hr} against it (one parameter
+whose PSA values are above 0); the statistic is the estimated log hazard
+ratio, normal with mean \code{log(hr)} and variance \code{1 / d0 + 1 / d1}, with
+\code{d0} and \code{d1} the events expected in each group (D296). Both survival
+designs need some events in each group: with fewer than about ten
+expected, the normal approximation is rough.
 }
 
 The statistics come from uniform random numbers by inverse CDF,

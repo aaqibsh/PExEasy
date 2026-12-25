@@ -3074,3 +3074,16 @@ test_that("pex_voi_by gives the EVPI and EVPPI of each scenario (D295)", {
   expect_equal(v$evpi[1L], pex_evpi(x$runs[[1L]], 20000)$evpi)
   expect_true(all(v$rr_comb <= v$evpi + 1e-8))
 })
+
+test_that("pex_evsi values a study of a survival endpoint (D296)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 6)
+  big <- pex_evsi(psa, "rr_comb", "survival", n = 1e6, wtp = 6000, followup = 2)
+  expect_equal(big$evsi, attr(big, "evppi"), tolerance = 0.1)
+  tr <- pex_evsi(psa, "rr_comb", "trial_survival", n = c(20, 2000), wtp = 6000,
+                 followup = 2, rate = 0.3)
+  expect_identical(attr(tr, "rate"), 0.3)
+  expect_identical(.pex_study_groups(tr), 2L)
+  expect_true(tr$evsi[2L] >= tr$evsi[1L] && tr$evsi[2L] <= attr(tr, "evppi") * 1.1)
+  expect_error(pex_evsi(psa, "rr_comb", "trial_survival"), "needs 'rate'")
+  expect_error(pex_evsi(psa, "rr_comb", "survival", rate = 1), "only for the design")
+})

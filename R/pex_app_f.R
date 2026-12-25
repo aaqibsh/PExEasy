@@ -735,7 +735,7 @@ pexeasy_app <- function(model = NULL) {
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
-  evsi_followup = "numeric",
+  evsi_followup = "numeric", evsi_rate = "numeric",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
   enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
   enbs_setup_high = "numeric", enbs_smooth = "checkbox")
@@ -1513,7 +1513,7 @@ pexeasy_app <- function(model = NULL) {
   fits <- switch(design,
     binary = , trial_binary = \(v) all(v >= 0 & v <= 1),
     poisson = \(v) all(v >= 0),
-    gamma_known = \(v) all(v > 0),
+    gamma_known = , survival = , trial_survival = \(v) all(v > 0),
     \(v) TRUE)
   colnames(x)[varies & apply(x, 2L, fits)]
 }
@@ -3244,7 +3244,9 @@ pexeasy_app <- function(model = NULL) {
                                shiny::selectInput("evsi_parameter", "Parameter", character(0),
                                                   width = "14rem"),
                                shiny::conditionalPanel(
-                                 "(input.evsi_design || '').indexOf('trial_') === 0",
+                                 paste0("['", paste(names(.pex_evsi_groups)[.pex_evsi_groups == 2L],
+                                                    collapse = "','"),
+                                        "'].indexOf(input.evsi_design) >= 0"),
                                  shiny::selectInput("evsi_parameter2",
                                                     "Parameter of the second group",
                                                     character(0), width = "14rem")),
@@ -3256,10 +3258,18 @@ pexeasy_app <- function(model = NULL) {
                                                      NULL, min = 0, width = "16rem",
                                                      updateOn = "blur")),
                                shiny::conditionalPanel(
-                                 "input.evsi_design == 'poisson'",
+                                 paste0("['", paste(.pex_evsi_followup_designs, collapse = "','"),
+                                        "'].indexOf(input.evsi_design) >= 0"),
                                  shiny::numericInput("evsi_followup",
                                                      "Years each person is followed", 1,
                                                      min = 0, width = "14rem",
+                                                     updateOn = "blur")),
+                               # The comparator's event rate of a survival trial (D296).
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'trial_survival'",
+                                 shiny::numericInput("evsi_rate",
+                                                     "Comparator's event rate per year", NULL,
+                                                     min = 0, width = "16rem",
                                                      updateOn = "blur")),
                                shiny::textInput("evsi_n",
                                                 "Numbers of people (per group for two groups)",
@@ -7677,13 +7687,16 @@ pexeasy_app <- function(model = NULL) {
       n <- tryCatch(.pex_parse_patients(input$evsi_n, eval(formals(pex_evsi)$n), "people", 1e6),
                     error = \(e) conditionMessage(e))
       sd <- if (design %in% .pex_evsi_sd_designs) input$evsi_sd
-      followup <- if (design == "poisson") input$evsi_followup
+      followup <- if (design %in% .pex_evsi_followup_designs) input$evsi_followup
+      rate <- if (design == "trial_survival") input$evsi_rate
       problem <- if (!all(vapply(pars, one, logical(1))) || length(pars) != groups) {
         "Choose the parameters of the study."
       } else if (design %in% .pex_evsi_sd_designs && !isTRUE(sd > 0)) {
         "Give the standard deviation of one measurement, a number above 0."
-      } else if (design == "poisson" && !isTRUE(followup > 0)) {
+      } else if (design %in% .pex_evsi_followup_designs && !isTRUE(followup > 0)) {
         "Give the years each person is followed, a number above 0."
+      } else if (design == "trial_survival" && !isTRUE(rate > 0)) {
+        "Give the comparator group's event rate per year, a number above 0."
       } else if (is.character(n)) {
         n
       } else if (length(n) > 20L) {
@@ -7695,7 +7708,8 @@ pexeasy_app <- function(model = NULL) {
       }
       out <- tryCatch(
         shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd,
-                                     se = isTRUE(input$evsi_se), followup = followup),
+                                     se = isTRUE(input$evsi_se), followup = followup,
+                                     rate = rate),
                             message = "Estimating the value of the study"),
         error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)

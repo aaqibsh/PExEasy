@@ -2368,6 +2368,15 @@ img, svg { max-width: 100%; height: auto; }
          gamma_known = paste0("the mean of gamma-distributed measurements, such as costs, ",
                               "of ", p, ", each with a standard deviation of ",
                               .pex_num_label(attr(evsi, "sd"), 6)),
+         survival = paste0("the time to an event of rate ", p, " per year among people ",
+                           "followed for ", .pex_num_label(attr(evsi, "followup"), 6),
+                           if (attr(evsi, "followup") == 1) " year" else " years", " each"),
+         trial_survival = paste0("the hazard ratio ", p, " in a trial of two groups of the ",
+                                 "same size followed for ",
+                                 .pex_num_label(attr(evsi, "followup"), 6),
+                                 if (attr(evsi, "followup") == 1) " year" else " years",
+                                 ", the comparator's group with an event rate of ",
+                                 .pex_num_label(attr(evsi, "rate"), 6), " per year"),
          given = "one whose EVSI was estimated outside PExEasy")
 }
 
