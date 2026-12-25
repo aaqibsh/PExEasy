@@ -29,7 +29,8 @@ pex_settings(
   state_item = NA,
   mortality_table = NA,
   start_age = NA,
-  utility_norms = NA
+  utility_norms = NA,
+  perspective = c("payer", "societal")
 )
 }
 \arguments{
@@ -169,6 +170,13 @@ are multiplied by the table's mean over the cohort's ages in the cycle,
 divided by its value at the age at the start (\code{start_age}); the table's
 values hold from their ages to the next. Values counted on entering a
 state or at the start are not changed.}
+
+\item{perspective}{\code{"payer"} (the default) or \code{"societal"} (D278): the
+costs counted in the results and analyses of a cohort model or a tree.
+The payer's perspective leaves out the cost categories whose
+\code{perspective} is \code{"societal"}, such as lost productivity and informal
+care; \code{\link[=pex_perspectives]{pex_perspectives()}} shows both. A simulation counts every
+category.}
 }
 \value{
 A list of settings.

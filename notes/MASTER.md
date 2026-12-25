@@ -57,7 +57,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | Done |
 | 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | Done |
-| 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Chosen |
+| 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Done |
 | 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Done |
 | 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | Done |
 | 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | Done |
@@ -278,6 +278,7 @@ Engine (WARDEN's code), Data, Code health.
 | L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
 | L36 | Prices, headroom and the value of implementation are not in the report, methods or R script | They are computed on a button in the app and in R; the report shows the NNT, the health displaced and the rollback, but not these three. | Missing | Add to the report and methods (11.104's rule) |
 | L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check at the testing pass (D273) |
+| L38 | Simulations count every cost category | The payer's and society's perspectives (D278) weight cohort models and trees; a simulation's costs are its outcomes, all counted. | Missing | Mark outcomes by perspective in simulations |
 
 ### The simulation engine (WARDEN's code)
 

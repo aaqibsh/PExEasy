@@ -1770,6 +1770,10 @@ pexeasy_app <- function(model = NULL) {
                        width = "24rem"),
                      shiny::actionButton("apply_threshold", "Use", class = "mt-4")),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
+          # The payer's or society's costs (D278).
+          shiny::selectInput("set_perspective", "Perspective",
+                             c("Payer (leaves out categories of society only)" = "payer",
+                               "Societal (every cost category)" = "societal")),
           shiny::selectInput("set_comparator", "Comparator", character(0))))),
     bslib::nav_panel(
       "3. Health states", value = "states",
@@ -2457,6 +2461,8 @@ pexeasy_app <- function(model = NULL) {
                                               "At years (empty: 1, 5, 10, 20, the end)", "",
                                               width = "18rem")),
                   shiny::uiOutput("res_nnt"))),
+    # Both perspectives (D278), when a cost category is society's.
+    shiny::uiOutput("res_perspectives"),
     bslib::card(
       bslib::card_header("Severity of the condition"),
       shiny::p(class = "text-muted",
@@ -3863,7 +3869,8 @@ pexeasy_app <- function(model = NULL) {
                       set_transitions = s$transitions,
                       set_discount_timing = s$discount_timing,
                       set_discount_steps = s$discount_steps, set_accumulate = s$accumulate,
-                      set_patient_rows = s$patient_rows)
+                      set_patient_rows = s$patient_rows,
+                      set_perspective = s$perspective %||% "payer")
       # A text box drops line breaks and a text area writes them as "\n": each
       # is given the text the browser will report.
       # The changes of the discount rates (D249, D261): numbers separated by
@@ -4252,6 +4259,10 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_correction, {
       if (is_echo("set_correction")) return()
       change_settings(correction = input$set_correction)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_perspective, {
+      if (is_echo("set_perspective")) return()
+      change_settings(perspective = input$set_perspective)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_transitions, {
       if (is_echo("set_transitions")) return()
@@ -5542,6 +5553,24 @@ pexeasy_app <- function(model = NULL) {
                    stats::setNames(paste0("outcome:", unique(outs)), unique(outs)))
       shiny::updateSelectInput(session, "nnt_what", choices = choices,
                                selected = shiny::isolate(input$nnt_what) %||% choices[1L])
+    })
+    output$res_perspectives <- shiny::renderUI({
+      r <- base_run()$results
+      if (is.null(r) || r$model$type == "des" ||
+          !any(r$model$cost_categories$perspective %in% "societal")) {
+        return(NULL)
+      }
+      tab <- pex_perspectives(r)
+      cur <- r$model$settings$currency
+      bslib::card(bslib::card_header("Costs from the payer's and society's perspectives"),
+                  shiny::renderTable(data.frame(
+                    Strategy = tab$strategy, `Payer's costs` = .pex_fmt_cost(tab$cost_payer),
+                    `Society's costs` = .pex_fmt_cost(tab$cost_societal),
+                    `ICER (payer)` = ifelse(is.na(tab$icer_payer), "",
+                                            .pex_money(tab$icer_payer, cur)),
+                    `ICER (society)` = ifelse(is.na(tab$icer_societal), "",
+                                              .pex_money(tab$icer_societal, cur)),
+                    check.names = FALSE), align = "lrrrr"))
     })
     output$res_nnt <- shiny::renderUI({
       res <- need_results()

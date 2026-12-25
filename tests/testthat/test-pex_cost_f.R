@@ -45,3 +45,21 @@ test_that("pex_set_price_terms writes discounts, caps, refunds and generic price
   expect_equal(c1[1L], c0[1L])
   expect_error(pex_set_price_terms(m2, "c_lami", discount = 0.1), "already set")
 })
+
+test_that("payer and societal perspectives count society's categories or not (D278)", {
+  m <- pex_example("hiv")
+  m$cost_categories <- rbind(m$cost_categories, data.frame(
+    name = "productivity", description = "", unit = "cycle", perspective = "societal"))
+  m$state_values <- rbind(m$state_values, data.frame(
+    strategy = rep(m$strategies$name, each = 3), state = rep(m$states$name[1:3], 2),
+    value = "productivity", expression = rep(c("1000", "3000", "8000"), 2)))
+  r0 <- pex_run(pex_example("hiv"))
+  r1 <- pex_run(m)
+  expect_equal(r1$summary$cost, r0$summary$cost)
+  p <- pex_perspectives(r1)
+  prod <- r1$costs_by_category$cost[r1$costs_by_category$category == "productivity"]
+  expect_equal(p$cost_societal, p$cost_payer + prod)
+  m$settings$perspective <- "societal"
+  expect_equal(pex_run(m)$summary$cost, p$cost_societal)
+  expect_equal(pex_productivity_cost(c(30, 200), 250, "friction", 85, 0.8), c(6000, 17000))
+})

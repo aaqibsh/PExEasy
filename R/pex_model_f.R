@@ -6,6 +6,7 @@
   type = c("markov", "psm", "des", "decision_tree"),
   correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
+  perspective = c("payer", "societal"),
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
@@ -38,7 +39,7 @@
   states = list(name = "", description = "", initial = NA_real_, dead = FALSE,
                 max_cycle_in_state = NA_real_),
   strategies = list(name = "", description = ""),
-  cost_categories = list(name = "", description = "", unit = "cycle"),
+  cost_categories = list(name = "", description = "", unit = "cycle", perspective = "payer"),
   natural_outcomes = list(name = "", description = "", unit = "cycle", discount = TRUE,
                           better = "fewer"),
   parameters = list(name = "", description = "", value = NA_real_,
@@ -236,6 +237,12 @@
 #'   divided by its value at the age at the start (`start_age`); the table's
 #'   values hold from their ages to the next. Values counted on entering a
 #'   state or at the start are not changed.
+#' @param perspective `"payer"` (the default) or `"societal"` (D278): the
+#'   costs counted in the results and analyses of a cohort model or a tree.
+#'   The payer's perspective leaves out the cost categories whose
+#'   `perspective` is `"societal"`, such as lost productivity and informal
+#'   care; [pex_perspectives()] shows both. A simulation counts every
+#'   category.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -258,7 +265,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
                          patient_weight = NA, constrained = FALSE, state_item = NA,
-                         mortality_table = NA, start_age = NA, utility_norms = NA) {
+                         mortality_table = NA, start_age = NA, utility_norms = NA,
+                         perspective = c("payer", "societal")) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -266,6 +274,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
   accumulate <- .pex_match_arg(accumulate, "accumulate")
   patient_rows <- .pex_match_arg(patient_rows, "patient_rows")
+  perspective <- .pex_match_arg(perspective, "perspective")
   if (length(patient_weight) != 1L || !is.atomic(patient_weight) ||
       !(is.na(patient_weight) || is.character(patient_weight))) {
     stop("pex_settings(): 'patient_weight' must be NA or the name of a variable of the ",
@@ -359,7 +368,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     state_item = .pex_utf8(state_item),
     mortality_table = .pex_utf8(trimws(mortality_table)),
     start_age = .pex_utf8(start_age),
-    utility_norms = .pex_utf8(trimws(utility_norms))
+    utility_norms = .pex_utf8(trimws(utility_norms)),
+    perspective = perspective
   )
 }
 
@@ -683,6 +693,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 
 # The units of the costs in the states (D178): a cost per cycle, or a cost per
 # year that models with cycles multiply by the cycle length.
+# The weight of each cost category in the costs counted (D278): 1, or 0 for
+# a category of society's perspective when the model takes the payer's.
+.pex_cat_weights <- function(model) {
+  persp <- model$cost_categories$perspective %||% rep("payer", nrow(model$cost_categories))
+  if (identical(model$settings$perspective, "societal")) return(rep(1, length(persp)))
+  as.numeric(!persp %in% "societal")
+}
+
 .pex_cost_unit_names <- c("cycle", "year")
 
 # Each cost category's unit: "year", or "cycle", which a blank or a missing
@@ -2109,6 +2127,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
   # A blank unit is per cycle, as in the files written before units (D178).
   cost_categories$unit <- tolower(cost_categories$unit)
   cost_categories$unit[!nzchar(cost_categories$unit)] <- "cycle"
+  # A blank perspective is the payer's, as in files written before (D278).
+  cost_categories$perspective <- tolower(cost_categories$perspective)
+  cost_categories$perspective[!nzchar(cost_categories$perspective)] <- "payer"
   natural_outcomes <- .pex_norm_natural_outcomes(x[["natural_outcomes"]])
   value_order <- c("utility", "qaly", cost_categories$name, natural_outcomes$name)
   nodes <- .pex_norm_nodes(x[["nodes"]])

@@ -260,6 +260,8 @@
     h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
     # A category's costs per year count for the length of each cycle (D178).
     cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
+    # Categories counted in the costs of the perspective chosen (D278).
+    cat_w = .pex_cat_weights(model),
     r_e = s$discount_effects, disc_times = .pex_discount_times(s),
     # Rates that change after some years (D249).
     disc_after = s$discount_after %||% NA_real_,
@@ -463,6 +465,7 @@
   L <- prep$L
   n_cat <- length(prep$cats)
   cat_h <- prep$cat_h
+  cat_w <- prep$cat_w
   n_out <- length(prep$outs)
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   # Rates cannot follow the time in a state (D186); the checks refuse it.
@@ -983,7 +986,7 @@
       if (st$has_bv) {
         by_state[, c(2L, 5L)] <- m_prev[1L, ] * V0[[1L]][1L, ]
         c0_s <- numeric(S)
-        for (c in seq_len(n_cat)) c0_s <- c0_s + m_prev[1L, ] * V0[[c + 1L]][1L, ]
+        for (c in seq_len(n_cat)) c0_s <- c0_s + m_prev[1L, ] * V0[[c + 1L]][1L, ] * cat_w[c]
         by_state[, c(3L, 6L)] <- c0_s
       }
       util_max <- rep(-Inf, S)
@@ -1198,7 +1201,7 @@
           if (st$has_entry && ev_used[c + 1L]) c_t <- c_t + rowSums(inflow * Ve[[c + 1L]])
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
-          c_tot <- c_tot + c_t
+          c_tot <- c_tot + c_t * cat_w[c]
           if (keep_cycles) {
             cyc_cat[t, c] <- c_t[1L]
             cyc_cat_d[t, c] <- c_t[1L] * dfc
@@ -1229,10 +1232,12 @@
           q_s <- value_by_state(1L, occ, occ_t) * h
           if (normed) q_s <- q_s * u_fac[1L]
           c_s <- 0
-          for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_h[c]
+          for (c in seq_len(n_cat)) {
+            c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_h[c] * cat_w[c]
+          }
           if (st$has_entry) {
             q_s <- q_s + inflow[1L, ] * Ve[[1L]][1L, ]
-            for (c in seq_len(n_cat)) c_s <- c_s + inflow[1L, ] * Ve[[c + 1L]][1L, ]
+            for (c in seq_len(n_cat)) c_s <- c_s + inflow[1L, ] * Ve[[c + 1L]][1L, ] * cat_w[c]
           }
           by_state <- by_state + cbind(l_s * dfe, q_s * dfe, c_s * dfc, l_s, q_s, c_s)
           util_max <- pmax(util_max, Vs[[1L]][1L, ])
@@ -1258,8 +1263,8 @@
       }
     }
 
-    out$cost[, s] <- rowSums(cat_d)
-    out$cost_undisc[, s] <- rowSums(cat_u)
+    out$cost[, s] <- drop(cat_d %*% cat_w)
+    out$cost_undisc[, s] <- drop(cat_u %*% cat_w)
     out$qaly[, s] <- qaly_d
     out$qaly_undisc[, s] <- qaly_u
     out$ly[, s] <- ly_d
@@ -1273,7 +1278,7 @@
     if (keep_cycles) {
       nm <- st$name
       # The values at the start count in the first cycle, undiscounted.
-      c0 <- sum(v0[1L, cat_cols])
+      c0 <- sum(v0[1L, cat_cols] * cat_w)
       cyc[1L, ] <- cyc[1L, ] + c(c0, v0[1L, 1L], 0, c0, v0[1L, 1L], 0)
       cyc_cat[1L, ] <- cyc_cat[1L, ] + v0[1L, cat_cols]
       cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, cat_cols]

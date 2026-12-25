@@ -28156,6 +28156,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `confidential` in `.pex_cols$parameters` and the grid; `pex_redact()` (R/pex_io_f.R); masking in `.pex_parameter_table()` and `pex_write_xlsx()`; the app's links always redacted, saved files and scripts on request (`hide_confidential`, `shared_model()`). One test (run once: 6 passed, after its first run found that `pex_redact()` failed without public values; fixed before committing).
 
+## 11.146 Payer and societal perspectives (D278)
+
+`perspective` in `.pex_cols$cost_categories`, `.pex_choices` and `pex_settings()`; `.pex_cat_weights()`; weights in `.pex_engine()` and the tree engine; `pex_perspectives()`, `.pex_report_perspectives()`, `pex_productivity_cost()` (R/pex_cost_f.R); the budget's default categories; the app's grid column, setting and card (`set_perspective`, `res_perspectives`). One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -506,7 +506,11 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
     stop("pex_budget_impact(): ", if (des) "the simulation has no cost outcomes" else
            "the model has no cost categories", ", so all its costs are zero.", call. = FALSE)
   }
-  if (is.null(categories)) categories <- cats
+  # The budget is the payer's: categories of society's perspective, such as
+  # lost productivity, are left out unless named (D278).
+  if (is.null(categories)) {
+    categories <- if (des) cats else cats[!model$cost_categories$perspective %in% "societal"]
+  }
   if (!is.character(categories) || length(categories) == 0L) {
     stop("pex_budget_impact(): 'categories' must name ", if (des)
            "cost outcomes of the simulation" else "cost categories of the model", ".",

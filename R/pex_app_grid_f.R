@@ -78,10 +78,17 @@
     cols <- list(.pex_col("name", "Cost category"),
                  .pex_col("description", "Description"),
                  .pex_col("unit", "Costs in the states", "select", .pex_cost_unit_names,
-                          labels = c("Per cycle", "Per year"), initial = "cycle"))
+                          labels = c("Per cycle", "Per year"), initial = "cycle"),
+                 # Society's costs, such as lost work, leave the payer's (D278).
+                 .pex_col("perspective", "Perspective", "select", c("payer", "societal"),
+                          labels = c("Payer", "Society only"), initial = "payer"))
     # A cost per year is multiplied by the cycle length (D178): a tree has no
     # cycles, and a simulation counts its costs in its outcomes.
-    if (isTRUE(model$type %in% c("decision_tree", "des"))) cols[1:2] else cols
+    if (isTRUE(model$type == "des")) cols[1:2] else if (isTRUE(model$type == "decision_tree")) {
+      cols[c(1:2, 4L)]
+    } else {
+      cols
+    }
   },
   # Outcomes counted in their own units (D255): a tree counts each once at a
   # node, so it has no unit or discounting.

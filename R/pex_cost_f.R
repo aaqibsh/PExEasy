@@ -329,3 +329,129 @@ pex_set_price_terms <- function(model, parameter, discount = 0, free_first = 0, 
   x$parameters <- rbind(x$parameters, .pex_df(rows, "parameters"))
   .pex_as_model(x)
 }
+
+# Payer and societal perspectives (D278) ----------------------------------------
+
+#' Costs from the payer's and society's perspectives
+#'
+#' Each strategy's costs from the payer's perspective (without the cost
+#' categories whose `perspective` is `"societal"`, such as lost productivity,
+#' informal care and travel) and from society's (all categories), with the
+#' QALYs and each perspective's ICER against the comparator (D278), from one
+#' base-case run. The model's setting `perspective` chooses which of the two
+#' the other results and analyses count.
+#'
+#' @param results The results of [pex_run()] for a cohort model or a tree.
+#' @param comparator The strategy compared with; by default the model's
+#'   comparator, else the first strategy.
+#'
+#' @return A data frame with `strategy`, `cost_payer`, `cost_societal`,
+#'   `qaly`, `icer_payer` and `icer_societal` (`NA` for the comparator).
+#' @seealso [pex_productivity_cost()], [pex_settings()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$cost_categories <- rbind(m$cost_categories, data.frame(
+#'   name = "productivity", description = "Work lost", unit = "cycle",
+#'   perspective = "societal"))
+#' m$state_values <- rbind(m$state_values, data.frame(
+#'   strategy = rep(m$strategies$name, each = 3),
+#'   state = rep(m$states$name[1:3], 2), value = "productivity",
+#'   expression = rep(c("1000", "3000", "8000"), 2)))
+#' pex_perspectives(pex_run(m))
+pex_perspectives <- function(results, comparator = NULL) {
+  fn <- "pex_perspectives"
+  if (!inherits(results, "pex_results")) {
+    stop(fn, "(): 'results' must be the results of pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  if (model$type == "des") {
+    stop(fn, "(): a simulation counts every cost category; the perspectives are for cohort ",
+         "models and trees.", call. = FALSE)
+  }
+  strategies <- results$summary$strategy
+  k <- match(comparator %||% .pex_comparator(model), strategies)
+  if (is.na(k)) stop(fn, "(): 'comparator' must be a strategy of the model.", call. = FALSE)
+  cc <- results$costs_by_category
+  soc <- model$cost_categories$name[model$cost_categories$perspective %in% "societal"]
+  total <- \(keep) vapply(strategies, \(s) sum(cc$cost[cc$strategy == s & keep]), 0)
+  payer <- total(!cc$category %in% soc)
+  society <- total(rep(TRUE, nrow(cc)))
+  qaly <- results$summary$qaly
+  icer <- function(cost) {
+    out <- (cost - cost[k]) / (qaly - qaly[k])
+    out[k] <- NA_real_
+    out
+  }
+  data.frame(strategy = strategies, cost_payer = unname(payer), cost_societal = unname(society),
+             qaly = qaly, icer_payer = unname(icer(payer)), icer_societal = unname(icer(society)),
+             stringsAsFactors = FALSE)
+}
+
+# The report's table of both perspectives, when a category is society's.
+.pex_report_perspectives <- function(res) {
+  m <- res$model
+  if (m$type == "des" || !any(m$cost_categories$perspective %in% "societal")) return(NULL)
+  tab <- pex_perspectives(res)
+  cur <- m$settings$currency
+  c("<h3>Costs from the payer's and society's perspectives</h3>",
+    paste0("<p>The payer's costs leave out the categories of society's perspective (",
+           paste(.pex_q(m$cost_categories$name[m$cost_categories$perspective %in% "societal"]),
+                 collapse = ", "), "). The results above count the ",
+           if (identical(m$settings$perspective, "societal")) "societal" else "payer's",
+           " perspective.</p>"),
+    .pex_html_table(data.frame(
+      Strategy = tab$strategy, `Payer's costs` = .pex_fmt_cost(tab$cost_payer),
+      `Society's costs` = .pex_fmt_cost(tab$cost_societal), QALYs = .pex_report_num(tab$qaly),
+      `ICER (payer)` = ifelse(is.na(tab$icer_payer), "", .pex_money(tab$icer_payer, cur)),
+      `ICER (society)` = ifelse(is.na(tab$icer_societal), "",
+                                .pex_money(tab$icer_societal, cur)),
+      check.names = FALSE), "lrrrrr", caption = "Both perspectives"))
+}
+
+#' Productivity costs by the human capital or friction cost method
+#'
+#' The cost of work lost to illness (D278): by the human capital method, every
+#' day lost times the cost of a day's work; by the friction cost method, only
+#' the days until the worker is replaced (the friction period), times the
+#' elasticity of the work lost (the share not made up by others). The friction
+#' period, elasticity and wages are set by each country's costing guidance,
+#' such as the Dutch costing manual: give the current values. The result can
+#' be the cost of a state per cycle in a category whose perspective is
+#' `"societal"`.
+#'
+#' @param days_lost Days of work lost.
+#' @param cost_per_day The cost of a day's work, such as the mean wage with the
+#'   employer's costs.
+#' @param method `"human_capital"` or `"friction"`.
+#' @param friction_days The friction period in days, for the friction method.
+#' @param elasticity The share of the work lost that is not made up, for the
+#'   friction method.
+#'
+#' @return The productivity costs, one for each value of `days_lost`.
+#' @seealso [pex_perspectives()]
+#' @export
+#'
+#' @examples
+#' pex_productivity_cost(c(30, 200), 250)
+#' pex_productivity_cost(c(30, 200), 250, "friction", friction_days = 85,
+#'                       elasticity = 0.8)
+pex_productivity_cost <- function(days_lost, cost_per_day, method = c("human_capital", "friction"),
+                                  friction_days = NULL, elasticity = 1) {
+  fn <- "pex_productivity_cost"
+  method <- match.arg(method)
+  ok <- \(v) is.numeric(v) && length(v) >= 1L && all(is.finite(v)) && all(v >= 0)
+  if (!ok(days_lost)) stop(fn, "(): 'days_lost' must be numbers of 0 or more.", call. = FALSE)
+  if (!ok(cost_per_day) || length(cost_per_day) != 1L) {
+    stop(fn, "(): 'cost_per_day' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (method == "human_capital") return(days_lost * cost_per_day)
+  if (is.null(friction_days) || !ok(friction_days) || length(friction_days) != 1L) {
+    stop(fn, "(): the friction method needs 'friction_days', a number of days.", call. = FALSE)
+  }
+  if (!ok(elasticity) || length(elasticity) != 1L || elasticity > 1) {
+    stop(fn, "(): 'elasticity' must be a share from 0 to 1.", call. = FALSE)
+  }
+  pmin(days_lost, friction_days) * elasticity * cost_per_day
+}

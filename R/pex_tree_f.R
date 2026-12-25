@@ -368,7 +368,8 @@
     tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
   }
   list(type = model$type, strategies = strategies, K = length(strategies), cats = cats,
-       outs = outs, out_disc = rep(FALSE, length(outs)), kinds = kinds, nodes = nodes,
+       cat_w = .pex_cat_weights(model), outs = outs, out_disc = rep(FALSE, length(outs)),
+       kinds = kinds, nodes = nodes,
        root = tr$root, children = tr$children,
        chance = tr$walk[has_children], ends = ends, paths = paths,
        path_text = vapply(paths, function(p) {
@@ -447,7 +448,7 @@
       }
     }
     out$cat_disc[, , s] <- totals[, cats, drop = FALSE]
-    out$cost[, s] <- rowSums(totals[, cats, drop = FALSE])
+    out$cost[, s] <- drop(totals[, cats, drop = FALSE] %*% prep$cat_w)
     out$qaly[, s] <- totals[, n_cat + 1L]
     out$ly[, s] <- totals[, n_cat + 2L]
     out$oc_disc[, , s] <- totals[, n_cat + 2L + seq_len(n_out), drop = FALSE]
@@ -459,7 +460,7 @@
       out$paths[[st$name]] <- data.frame(
         strategy = rep(st$name, length(prep$ends)), node = prep$nodes[prep$ends],
         path = prep$path_text, probability = reach[1L, prep$ends],
-        cost = rowSums(on_path[, cats, drop = FALSE]), qaly = on_path[, n_cat + 1L],
+        cost = drop(on_path[, cats, drop = FALSE] %*% prep$cat_w), qaly = on_path[, n_cat + 1L],
         ly = on_path[, n_cat + 2L], stringsAsFactors = FALSE)
       cost_min <- if (n_cat > 0L) apply(node_values[, cats, drop = FALSE], 1L, min) else
         numeric(n)
@@ -547,7 +548,8 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     prob <- ifelse(parent > 0, reach / reach[pmax(parent, 1L)], 1)
     prob[parent > 0 & reach[pmax(parent, 1L)] == 0] <- NA_real_
     data.frame(strategy = s, node = prep$nodes, probability = prob, reach = reach,
-               cost = rowSums(v[, seq_len(n_cat), drop = FALSE]), qaly = v[, n_cat + 1L],
+               cost = drop(v[, seq_len(n_cat), drop = FALSE] %*% prep$cat_w),
+               qaly = v[, n_cat + 1L],
                ly = v[, n_cat + 2L], stringsAsFactors = FALSE)
   }))
 }

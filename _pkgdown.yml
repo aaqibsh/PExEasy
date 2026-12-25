@@ -67,6 +67,8 @@ reference:
       - pex_drug_cost
       - pex_set_resource_costs
       - pex_set_price_terms
+      - pex_perspectives
+      - pex_productivity_cost
   - title: Survival curves
     contents:
       - pex_survival

@@ -1323,6 +1323,7 @@ img, svg { max-width: 100%; height: auto; }
                                check.names = FALSE),
                     "llrr", caption = "Costs by category"),
     .pex_report_outcomes(res),
+    .pex_report_perspectives(res),
     .pex_report_nnt(res),
     .pex_report_by_state(res),
     "<h3>Cohort trace</h3>",
