@@ -28336,6 +28336,10 @@ New R/pex_slides_f.R and tests/testthat/test-pex_slides_f.R (run once: 6 passed)
 
 Engines, forbidden names, translation; a test in test-model_runs.R (pat_i and i give the same patients; run once: 2 passed). Changed tests (rename): test-pex_des_f.R lines 1159 and 2743 (run once, pass). The patient-data example runs and its R script uses `pat_i`.
 
+## 11.192 Reviewers' notes kept in the model (D325)
+
+Section, normalizer, grid, Check-page panel, report section and `pex_add_note()`; a test in test-pex_changes_f.R (run once: 6 passed: open by default, results unchanged, kept by JSON, listed by the report, refusals). Read: notes survive the workbook and the R script, `pex_changes()` lists an added note; in the browser the panel and its grid show with no errors.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

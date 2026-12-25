@@ -8,7 +8,7 @@
                    "parameter_groups", "budget", "price_changes", "budget_scenarios",
                    "budget_prevalent", "calibration_targets",
                    "calibration_parameters", "items", "events", "resources", "reactions",
-                   "outcomes", "patient_data", "nodes", "node_values")
+                   "outcomes", "patient_data", "nodes", "node_values", "review_notes")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {

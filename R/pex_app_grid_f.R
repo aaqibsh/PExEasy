@@ -202,6 +202,16 @@
                                 "select", if (!is.null(model)) .pex_cost_names(model)),
                        .pex_col("year", "From year", "number"),
                        .pex_col("multiplier", "Multiplier", "number")),
+  # Reviewers' notes (D325): the part of the model, the row, the note and its
+  # answer.
+  review_notes = list(.pex_col("section", "Part of the model", "select",
+                               setdiff(.pex_sections, "review_notes"),
+                               labels = unname(.pex_change_sections[setdiff(.pex_sections,
+                                                                            "review_notes")])),
+                      .pex_col("row", "Row (its name)"), .pex_col("note", "Note"),
+                      .pex_col("reply", "Reply"),
+                      .pex_col("status", "Status", "select", c("open", "resolved")),
+                      .pex_col("author", "Author")),
   budget_scenarios = list(.pex_col("scenario", "Scenario"),
                           .pex_col("year", "Year", "number"),
                           .pex_col("strategy", "Strategy", "select", model$strategies$name),
@@ -431,7 +441,7 @@
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
-                              "patient_data")) {
+                              "patient_data", "review_notes")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

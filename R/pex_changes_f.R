@@ -22,7 +22,7 @@
   calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
   patient_data = c("patient", "variable"), nodes = "name",
-  node_values = c("strategy", "node", "value"))
+  node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"))
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
@@ -40,7 +40,8 @@
   calibration_targets = "Calibration targets",
   calibration_parameters = "Parameters to calibrate", items = "Items",
   events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
-  patient_data = "Patient data", nodes = "Tree", node_values = "Tree values")
+  patient_data = "Patient data", nodes = "Tree", node_values = "Tree values",
+  review_notes = "Review notes")
 
 # The app's names of the columns that are not keys (the value of a scenario
 # or subgroup is named apart, see pex_changes()), and of the settings.
@@ -53,7 +54,8 @@
   current = "People, current mix", new = "People, new mix", level = "Level",
   output = "Kept for each patient", condition = "Condition", kind = "Kind",
   accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent",
-  unit = "Costs in the states", group = "Group", count = "Count", multiplier = "Multiplier")
+  unit = "Costs in the states", group = "Group", count = "Count", multiplier = "Multiplier",
+  reply = "Reply", status = "Status", author = "Author")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
@@ -275,6 +277,7 @@ pex_changes <- function(old, new) {
              budget = paste0("Year ", num(df$year), ", ", df$strategy),
              price_changes = paste0(df$strategy, ", ", df$category, ", from year ",
                                     num(df$year)),
+             review_notes = paste0(df$section, ", ", df$row, ": ", substr(df$note, 1L, 40L)),
              budget_scenarios = paste0(df$scenario, ": year ", num(df$year), ", ",
                                        df$strategy),
              calibration_targets = paste0(df$strategy, ", ", df$state, ", ", num(df$time)),
@@ -414,3 +417,55 @@ pex_compare_versions <- function(old, new, labels = c("Before", "After"), wtp = 
   }
   structure(out, wtp = wtp, labels = labels)
 }
+
+#' Add a reviewer's note to a row of a model
+#'
+#' Adds a note on a row of the model to its `review_notes` (D325): a
+#' reviewer's question or a point to check, and its answer once given. Notes
+#' are kept in the model file; the app shows them on Build > 8. Check, where
+#' they can be answered and resolved, and the report lists them. They change
+#' no result.
+#'
+#' @param model A `pex_model`.
+#' @param section The part of the model: one of its sections, such as
+#'   `"parameters"` or `"transitions"`.
+#' @param row The row's name or key, such as a parameter's name.
+#' @param note The note.
+#' @param author Who wrote it.
+#' @param reply An answer, if there is one.
+#' @param status `"open"` (the default) or `"resolved"`.
+#' @return The model with the note added.
+#' @seealso [pex_changes()] and [pex_compare_versions()] for what changed
+#'   between versions.
+#' @examples
+#' m <- pex_add_note(pex_example("hiv"), "parameters", "rr",
+#'                   "Which trial gives the relative risk?")
+#' m$review_notes
+#' @export
+pex_add_note <- function(model, section, row, note, author = "", reply = "",
+                         status = c("open", "resolved")) {
+  fn <- "pex_add_note"
+  model <- .pex_read_model(model, fn)
+  parts <- setdiff(.pex_sections, "review_notes")
+  if (!is.character(section) || length(section) != 1L || !section %in% parts) {
+    stop(fn, "(): 'section' must be one of the model's parts, such as \"parameters\".",
+         call. = FALSE)
+  }
+  for (a in c("row", "note", "author", "reply")) {
+    v <- get(a)
+    if (!is.character(v) || length(v) != 1L || is.na(v)) {
+      stop(fn, "(): '", a, "' must be one piece of text.", call. = FALSE)
+    }
+  }
+  if (!nzchar(trimws(note))) stop(fn, "(): 'note' is empty.", call. = FALSE)
+  if (identical(status, c("open", "resolved"))) status <- "open"
+  if (!is.character(status) || length(status) != 1L || !status %in% c("open", "resolved")) {
+    stop(fn, "(): 'status' must be \"open\" or \"resolved\".", call. = FALSE)
+  }
+  x <- unclass(model)
+  x$review_notes <- rbind(model$review_notes,
+                          data.frame(section = section, row = row, note = note, reply = reply,
+                                     status = status, author = author))
+  .pex_as_model(x)
+}
+

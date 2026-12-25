@@ -9567,3 +9567,7 @@ later), **Open** (needs your input before going further).
 ### D324. The patient's number is pat_i — Adopted
 - **What:** both engines (R/run_engine.R, R/run_engine_constrained.R) set `pat_i` in each patient's environment beside `i`; `run_sim()`'s and `run_sim_parallel()`'s forbidden names and PExEasy's `.pex_warden_names` add `pat_i`; the translation maps the formulas' `patient` to `pat_i`, and the generated look-ups of patient data and first-patient checks use it. The engine's own loop variable stays `i`.
 - **Why:** item 90 (the user's earlier to-do). `i` stays so that simulation code written for WARDEN keeps working.
+
+### D325. Reviewers' notes kept in the model — Adopted
+- **What:** a section `review_notes` (`section`, `row`, `note`, `reply`, `status`, `author`): rows without a note dropped, a status other than resolved is open (`.pex_norm_review_notes()`); in `.pex_sections` (files, links, workbooks, scripts), `pex_model()`, the change list (keys section, row and note; labels Reply, Status, Author) and the results-neutral sections (`.pex_same_results()`), so editing notes keeps the analyses. `pex_add_note()` in R/pex_changes_f.R. App: an accordion on Build > 8. Check with the notes' grid (part of the model as a select of the sections' labels, status as a select) and a title counting open notes. Report: a Review notes section, open notes first.
+- **Why:** item 57. Notes are text the reviewers write; the app does not mark the rows in other grids (a later step if wanted).

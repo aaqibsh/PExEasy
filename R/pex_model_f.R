@@ -65,6 +65,9 @@
   parameter_groups = list(group = "", parameter = ""),
   budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
   price_changes = list(strategy = "", category = "", year = NA_real_, multiplier = NA_real_),
+  # Reviewers' notes on rows of the model, with the answers (D325).
+  review_notes = list(section = "", row = "", note = "", reply = "", status = "open",
+                      author = ""),
   budget_scenarios = list(scenario = "", year = NA_real_, strategy = "", current = NA_real_,
                           new = NA_real_),
   budget_prevalent = list(strategy = "", state = "", current = NA_real_, new = NA_real_),
@@ -1038,6 +1041,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param review_notes Reviewers' notes on the model, kept in its file: one row
+#'   per note, `section` (the part of the model, as [pex_add_note()] names it),
+#'   `row` (the row's name or key), `note`, `reply`, `status` (`"open"`, the
+#'   default, or `"resolved"`) and `author`. They change no result.
 #' @param price_changes Data frame of changes in costs with the calendar year,
 #'   for [pex_budget_impact()] only, such as a price that falls when a patent
 #'   ends: `strategy`, `category` (a cost category, or a cost outcome of a
@@ -1335,7 +1342,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       calibration_targets = NULL, calibration_parameters = NULL,
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
-                      budget_prevalent = NULL, natural_outcomes = NULL) {
+                      budget_prevalent = NULL, natural_outcomes = NULL,
+                      review_notes = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1353,7 +1361,8 @@ pex_model <- function(name = "Untitled model", description = "",
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
     calibration_targets = calibration_targets,
-    calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values
+    calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values,
+    review_notes = review_notes
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -2011,6 +2020,15 @@ pex_set_samples <- function(model, samples, set = "Samples",
               !is.na(out$new))
 }
 
+# Reviewers' notes (D325): rows without a note dropped; a status that is not
+# "resolved" is open.
+.pex_norm_review_notes <- function(x) {
+  out <- .pex_df(x, "review_notes")
+  out <- .pex_rows(out, nzchar(trimws(out$note)))
+  out$status <- ifelse(tolower(trimws(out$status)) == "resolved", "resolved", "open")
+  out
+}
+
 .pex_norm_price_changes <- function(x) {
   out <- .pex_df(x, "price_changes")
   .pex_rows(out, nzchar(out$strategy) | nzchar(out$category) | !is.na(out$year) |
@@ -2174,6 +2192,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
     budget = .pex_norm_budget(x[["budget"]]),
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
+    review_notes = .pex_norm_review_notes(x[["review_notes"]]),
     budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
     budget_prevalent = .pex_norm_budget_prevalent(x[["budget_prevalent"]]),
     calibration_targets = .pex_norm_calibration_targets(x[["calibration_targets"]]),
@@ -4641,7 +4660,7 @@ pex_checklist <- function(model, checks = NULL) {
 .pex_same_results <- function(a, b) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
-               "analysis_settings")
+               "analysis_settings", "review_notes")
   # A parameter's source changes no result (D234).
   strip <- function(m) {
     m <- m[!names(m) %in% neutral]

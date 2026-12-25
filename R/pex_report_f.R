@@ -179,6 +179,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       Status = unname(c("to do" = "To do", check = "Check", done = "Done")[checklist$status]),
       Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
       check.names = FALSE)),
+    .pex_report_notes(model),
     verify_html,
     .pex_report_results(res),
     analyses_html,
@@ -587,6 +588,18 @@ img, svg { max-width: 100%; height: auto; }
                fixed = TRUE)
   paste0("<img src=\"data:image/png;base64,", data, "\" alt=\"", .pex_xml(alt),
          "\" width=\"", round(96 * width), "\">")
+}
+
+# The reviewers' notes (D325), open ones first; nothing without notes.
+.pex_report_notes <- function(model) {
+  n <- model$review_notes
+  if (nrow(n) == 0L) return(NULL)
+  n <- n[order(n$status != "open"), , drop = FALSE]
+  c("<h2>Review notes</h2>",
+    paste0("<p>", sum(n$status == "open"), " of ", nrow(n), " notes are open.</p>"),
+    .pex_html_table(data.frame(
+      Status = n$status, Part = unname(.pex_change_sections[n$section]), Row = n$row,
+      Note = n$note, Reply = n$reply, Author = n$author, check.names = FALSE)))
 }
 
 # Numbers as entered, to 7 significant digits; missing numbers are blank.

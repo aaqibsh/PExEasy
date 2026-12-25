@@ -2584,6 +2584,16 @@ pexeasy_app <- function(model = NULL) {
         "model valid but change its results, such as a parameter that no formula uses.")),
       .pex_guided("check"),
       shiny::uiOutput("checks"),
+      # Reviewers' notes on any row, kept in the model file (D325).
+      bslib::accordion(
+        open = FALSE, class = "mt-3",
+        bslib::accordion_panel(
+          shiny::textOutput("review_title", inline = TRUE), value = "review_notes",
+          shiny::p(class = "text-muted",
+                   "A reviewer's points on any row of the model, and their answers: one row",
+                   "a note, with the part of the model and the row's name. They are kept in",
+                   "the model file and change no result."),
+          .pex_grid_div("grid_review_notes"))),
       shiny::h5(class = "mt-4", "Checklist"),
       shiny::p(class = "text-muted",
                "What the model needs before its results are used. Tasks to do change the",
@@ -3898,7 +3908,7 @@ pexeasy_app <- function(model = NULL) {
                      "price_changes", "budget_scenarios", "budget_prevalent",
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
-                     "nodes", "node_probabilities", "node_payoffs")
+                     "nodes", "node_probabilities", "node_payoffs", "review_notes")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
@@ -8436,6 +8446,11 @@ pexeasy_app <- function(model = NULL) {
     output$dl_sub_docx <- sub_download("docx", "docx")
     output$dl_sub_html <- sub_download("html", "html")
     output$dl_sub_md <- sub_download("markdown", "md")
+    output$review_title <- shiny::renderText({
+      n <- model()$review_notes
+      open <- sum(n$status == "open")
+      paste0("Review notes (", nrow(n), if (nrow(n)) paste0(", ", open, " open"), ")")
+    })
     output$dl_slides <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_slides.pptx"),
       content = function(file) {

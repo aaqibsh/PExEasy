@@ -248,3 +248,15 @@ test_that("pex_compare_versions puts two versions' results side by side (D307)",
   expect_equal(x$nmb_B, attr(x, "wtp") * rb$summary$qaly - rb$summary$cost)
   expect_error(pex_compare_versions(a, b, c("A", "A")), "two different names")
 })
+
+test_that("pex_add_note keeps reviewers' notes in the model, changing no result (D325)", {
+  m <- pex_example("hiv")
+  n <- pex_add_note(m, "parameters", "rr", "Which trial gives this?", author = "Reviewer")
+  expect_identical(n$review_notes$status, "open")
+  expect_true(.pex_same_results(m, n))
+  back <- pex_from_json(pex_to_json(n))
+  expect_identical(back$review_notes, n$review_notes)
+  expect_match(paste(pex_report(n), collapse = "\n"), "Which trial gives this?", fixed = TRUE)
+  expect_error(pex_add_note(m, "nowhere", "x", "y"), "parts")
+  expect_error(pex_add_note(m, "parameters", "rr", " "), "empty")
+})

@@ -44,7 +44,8 @@ pex_model(
   price_changes = NULL,
   budget_scenarios = NULL,
   budget_prevalent = NULL,
-  natural_outcomes = NULL
+  natural_outcomes = NULL,
+  review_notes = NULL
 )
 }
 \arguments{
@@ -379,6 +380,11 @@ are) and \code{better} (\code{"fewer"}, the default, or \code{"more"}). Their na
 in the \code{value} column of \code{state_values}, \code{entry_values} and
 \code{start_values}, and of a tree's \code{node_values}. \code{\link[=pex_outcomes]{pex_outcomes()}} gives
 each strategy's total and the cost of each one avoided or gained.}
+
+\item{review_notes}{Reviewers' notes on the model, kept in its file: one row
+per note, \code{section} (the part of the model, as \code{\link[=pex_add_note]{pex_add_note()}} names it),
+\code{row} (the row's name or key), \code{note}, \code{reply}, \code{status} (\code{"open"}, the
+default, or \code{"resolved"}) and \code{author}. They change no result.}
 }
 \value{
 An object of class \code{pex_model}.

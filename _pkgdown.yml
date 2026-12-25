@@ -186,6 +186,7 @@ reference:
       - pex_read_heemod
       - pex_changes
       - pex_compare_versions
+      - pex_add_note
       - pex_exercises
       - pex_report
       - pex_methods
