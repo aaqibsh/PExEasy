@@ -234,6 +234,9 @@ test_that("pex_add_survival_fit adds a curve's parameters and correlations and r
   expect_equal(m3$parameters$name, m2$parameters$name)
   expect_equal(m3$parameters[n + 1:4, ], y$parameters, ignore_attr = TRUE)
   expect_equal(nrow(m3$correlations), nrow(m$correlations) + 3)
+  m2$parameters$source[n + 1L] <- "Trial Z, fitted in 2026"
+  expect_identical(pex_add_survival_fit(m2, y)$parameters$source[n + 1L],
+                   "Trial Z, fitted in 2026")
   m$calculations <- rbind(m$calculations,
                           data.frame(name = "rfs_scale", description = "", expression = "1"))
   expect_error(pex_add_survival_fit(m, x), "'rfs_scale'")

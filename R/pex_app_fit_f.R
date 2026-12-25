@@ -277,7 +277,7 @@
   x <- unclass(model)
   k <- match(name, x$parameters$name)
   if (is.na(k)) {
-    x$parameters <- rbind(x$parameters, row)
+    x$parameters <- rbind(x$parameters, .pex_df(row, "parameters"))
   } else {
     x$parameters[k, names(row)] <- row
   }

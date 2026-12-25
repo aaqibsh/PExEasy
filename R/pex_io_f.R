@@ -603,6 +603,8 @@ pex_to_r_script <- function(model, path = NULL) {
   for (sec in .pex_sections) {
     df <- model[[sec]]
     if (nrow(df) == 0L && sec != "cost_categories") next
+    # The parameters' sources only where one is given (D234).
+    if (sec == "parameters" && !any(nzchar(df$source))) df$source <- NULL
     args <- c(args, paste0("  ", sec, " = ", .pex_r_df(df, "  ")))
   }
   script <- c(
@@ -1142,7 +1144,59 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   ssd_streams_sim = .pex_example_ssd_streams_sim(),
                   ebc_psa_sim = .pex_example_ebc_sim(uncertainty = TRUE),
                   beds_sim = .pex_example_beds_sim())
-  pex_dsa_fill_ranges(model)
+  pex_dsa_fill_ranges(.pex_example_with_sources(model, name))
+}
+
+# The source of each example's values, which its parameters without one take
+# (D234). The templates' made-up values (vaccination, cancer_psm,
+# screening_tree) have none, so that the checklist asks for the user's own.
+.pex_example_sources <- c(
+  hiv = paste("Chancellor et al. (1997), as in Briggs, Claxton and Sculpher (2006); the",
+              "standard errors of the costs are illustrative"),
+  heart_valve = paste("Sonnenberg and Beck (1993), as in rdecision's vignette \"Introduction",
+                      "to the construction of Markov models\""),
+  thr = paste("Briggs, Claxton and Sculpher (2006); the PSA distributions of hesim's version",
+              "of the model"),
+  tkr = paste("Dong and Buxton (2006), as in rdecision's vignette \"Markov model with",
+              "probabilistic sensitivity analysis\""),
+  sick_sicker = paste("Alarid-Escudero et al. (2023), the time-independent Sick-Sicker",
+                      "tutorial; PSA distributions approximate the tutorial's"),
+  sick_sicker_time = paste("Alarid-Escudero et al. (2023), the time-dependent Sick-Sicker",
+                           "tutorial; the costs of events and the PSA distributions are",
+                           "illustrative"),
+  diet_tree = paste("rdecision's vignette \"Introduction to the construction of decision",
+                    "trees\" (made-up numbers)"),
+  migraine_tree = "Evans et al. (1997), as in Briggs, Claxton and Sculpher (2006), Box 2.3",
+  tegaderm_tree = paste("Jenks et al. (2016), Table 4, as in rdecision's vignette \"Decision",
+                        "tree with PSA (Jenks 2016)\""),
+  ssd_sim = "WARDEN's vignette \"Example for a Sick-Sicker-Dead model\"",
+  sick_sicker_microsim = "Krijkamp et al. (2018), the simple microsimulation tutorial",
+  markov_sim = "WARDEN's article \"Example for a Markov Model\"",
+  thr_sim = paste("Briggs, Claxton and Sculpher (2006), as in hesim's vignette \"Time",
+                  "inhomogeneous Markov individual-level models\""),
+  cancer_sim = "Incerti and Jansen (2021), the oncology example of the hesim paper",
+  exacerbations = "Made up for this illustration",
+  ebc_sim = "WARDEN's article \"Example in Early Breast Cancer\"",
+  ipd_sim = "WARDEN's article \"Example with IPD trial data\"",
+  colon_sim = "Degeling et al. (2025), as in WARDEN's article that rebuilds the model",
+  colon_cycles_sim = "Degeling et al. (2025), as in WARDEN's article that rebuilds the model",
+  scotcvd_sim = "Lin and Briggs (2026)",
+  cycles_sim = "WARDEN's article \"How to Avoid Using Cycles to Speed Up Model\"",
+  no_cycles_sim = "WARDEN's article \"How to Avoid Using Cycles to Speed Up Model\"",
+  ranges_sim = "WARDEN's article \"Selecting inputs\"",
+  ssd_streams_sim = paste("WARDEN's article \"Example for a Sick-Sicker-Dead model with random",
+                          "streams\""),
+  beds_sim = paste("WARDEN's article \"Example for a Resource Constrained Sick-Sicker-Dead",
+                   "model\"")
+)
+
+.pex_example_with_sources <- function(model, name) {
+  src <- .pex_example_sources[name]
+  if (is.na(src) || nrow(model$parameters) == 0L) return(model)
+  x <- unclass(model)
+  blank <- !nzchar(trimws(x$parameters$source))
+  x$parameters$source[blank] <- unname(src)
+  .pex_as_model(x)
 }
 
 # The names of the simulation examples before D174, which still open them.

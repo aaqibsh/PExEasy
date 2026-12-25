@@ -81,7 +81,9 @@ cut; standard error on the log scale for lognormal, whose \code{value} is the
 median), \code{min} and \code{max} (uniform, triangular and PERT, the last two with
 their mode at \code{value}; a truncated normal's bounds, either left blank for
 none), \code{dsa_low} and \code{dsa_high} (bounds for deterministic sensitivity
-analysis).}
+analysis), and \code{source}, where the value comes from (a study, a database,
+an assumption), which the report, the methods and the CHEERS checklist
+show.}
 
 \item{calculations}{Data frame of calculated parameters: \code{name},
 \code{description}, \code{expression}. They may be listed in any order.}

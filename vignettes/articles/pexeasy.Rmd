@@ -432,6 +432,10 @@ A few conventions to keep in mind:
 - `C` in a transition means "everyone who does not move elsewhere": one minus
   the other probabilities in the row.
 - A row with `strategy = NA` applies to every strategy without its own row.
+- Each parameter can say where its value comes from in a column `source`
+  (a study, a database or an assumption), as in the app's column *Source*:
+  the report, the methods and the CHEERS checklist show the sources, and the
+  checklist lists the parameters without one.
 - Utilities are annual weights and are multiplied by the cycle length; costs
   are per cycle, or per year in a cost category whose `unit` is `"year"`,
   and then multiplied by the cycle length too.

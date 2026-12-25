@@ -1068,7 +1068,8 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     name = par_names, description = description,
     value = ifelse(on_log, exp(estimates), estimates),
     dist = ifelse(fixed, "fixed", ifelse(on_log, "lognormal", "normal")),
-    se = se, min = NA_real_, max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_
+    se = se, min = NA_real_, max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_,
+    source = ""
   )
   correlations <- data.frame(parameter_1 = character(0), parameter_2 = character(0),
                              correlation = numeric(0))
@@ -1638,8 +1639,10 @@ pex_add_survival_fit <- function(model, x) {
   }
   out <- unclass(model)
   k <- match(p$name, out$parameters$name)
-  out$parameters[k[!is.na(k)], names(p)] <- p[!is.na(k), , drop = FALSE]
-  out$parameters <- rbind(out$parameters, p[is.na(k), , drop = FALSE])
+  # A parameter the model has keeps its source (D234).
+  again <- setdiff(names(p), "source")
+  out$parameters[k[!is.na(k)], again] <- p[!is.na(k), again, drop = FALSE]
+  out$parameters <- rbind(out$parameters, .pex_df(p[is.na(k), , drop = FALSE], "parameters"))
   cr <- out$correlations
   among <- cr$parameter_1 %in% p$name & cr$parameter_2 %in% p$name
   out$correlations <- rbind(cr[!among, , drop = FALSE], .pex_df(x$correlations, "correlations"))

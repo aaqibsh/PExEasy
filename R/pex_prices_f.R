@@ -262,18 +262,19 @@ pex_price_index_countries <- function() .pex_price_indices()$countries
 }
 
 # The parameters with row `j` converted by `factor`: its value, limits and
-# DSA range, and its standard error unless lognormal; `note` joins its
-# description.
+# DSA range, and its standard error unless lognormal; `note` joins its source
+# (D234).
 .pex_convert_parameter <- function(parameters, j, factor, note) {
   for (col in c("value", "min", "max", "dsa_low", "dsa_high")) {
     parameters[[col]][j] <- parameters[[col]][j] * factor
   }
   if (!identical(parameters$dist[j], "lognormal")) parameters$se[j] <- parameters$se[j] * factor
-  d <- parameters$description[j]
-  parameters$description[j] <- if (is.na(d) || !nzchar(d)) {
+  if (is.null(parameters$source)) parameters$source <- rep("", nrow(parameters))
+  d <- parameters$source[j]
+  parameters$source[j] <- if (is.na(d) || !nzchar(d)) {
     paste0(toupper(substr(note, 1L, 1L)), substring(note, 2L))
   } else {
-    paste0(d, " (", note, ")")
+    paste0(d, "; ", note)
   }
   parameters
 }

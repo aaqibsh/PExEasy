@@ -784,6 +784,22 @@ test_that("the R script runs its commented analyses with the saved choices", {
   }
 })
 
+test_that("parameter sources are saved, and the R script writes them only when given", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  expect_false(any(grepl("source = ", strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]],
+                         fixed = TRUE)))
+  m$parameters$source[1] <- "Trial X (2021)"
+  f <- tempfile(fileext = ".json")
+  on.exit(unlink(f))
+  pex_write_json(m, f)
+  expect_identical(pex_read_json(f)$parameters$source, m$parameters$source)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("source = c(\"Trial X (2021)\"", lines, fixed = TRUE)))
+  old <- as.data.frame(m$parameters)[setdiff(names(m$parameters), "source")]
+  expect_identical(.pex_df(old, "parameters")$source, rep("", nrow(old)))
+})
+
 test_that("the R script gives the budget impact of the PSA samples", {
   script_lines <- function(m) strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
   b <- pex_test_budget()

@@ -42,6 +42,13 @@ test_that("pex_cheers fills in the CHEERS 2022 checklist from the model", {
   expect_match(pex_cheers(pex_example("cancer_sim"))$note[24],
                "Add scenarios of the discount rates.", fixed = TRUE)
   expect_output(print(x), "10. Discount rate [partly]: Costs at 6%", fixed = TRUE)
+  expect_match(x$note[22], "ranges, distributions and sources, in the inputs", fixed = TRUE)
+  m <- pex_test_three_state()
+  expect_match(pex_cheers(m)$note[22], "give each parameter's source in its Source column",
+               fixed = TRUE)
+  m$parameters$source[1] <- "Trial X (2021)"
+  expect_match(pex_cheers(m)$note[22], "; 1 of them has a source, and the others need one.",
+               fixed = TRUE)
   methods <- pex_methods(pex_example("thr"), dsa = pex_run_dsa(pex_example("thr")))
   expect_match(methods, "## CHEERS 2022 checklist", fixed = TRUE)
   expect_match(methods, "The one-way analyses were run.", fixed = TRUE)

@@ -1947,14 +1947,14 @@ test_that("pex_checklist lists what a model has and what it still needs", {
   expect_equal(cl$message[c(1, 2, 6)], c("The model is called 'Three-state'.",
                                          "The model compares 2 strategies.",
                                          "2 states have costs."))
-  expect_match(cl$message[3], paste("6 parameters have no description: 'base_rate', 'hr_new',",
+  expect_match(cl$message[3], paste("6 parameters have no source: 'base_rate', 'hr_new',",
                                     "'p_SD', 'c_new', 'u_H' and 1 more."), fixed = TRUE)
   expect_match(cl$message[4], "1 parameter is fixed in the PSA: 'c_new'.", fixed = TRUE)
   expect_match(cl$message[8], "2 warnings", fixed = TRUE)
   expect_output(print(cl), "Checklist: 1 to do, 2 to check, 5 done")
 
   m$name <- "Untitled model"
-  m$parameters$description <- paste("Source of", m$parameters$name)
+  m$parameters$source <- paste("Source of", m$parameters$name)
   m$parameters$dist[m$parameters$name == "c_new"] <- "gamma"
   m$parameters$se[m$parameters$name == "c_new"] <- 50
   sv <- m$state_values
@@ -1965,6 +1965,21 @@ test_that("pex_checklist lists what a model has and what it still needs", {
                "Alive states without a utility, which counts as 0: 'Sick' (in 'New').")
   m$state_values <- sv[sv$value != "utility", ]
   expect_match(pex_checklist(m)$message[5], ": 'Healthy' and 'Sick'.", fixed = TRUE)
+})
+
+test_that("parameters keep a source, and a source changes no result", {
+  m <- pex_test_three_state()
+  expect_identical(m$parameters$source, rep("", nrow(m$parameters)))
+  x <- m
+  x$parameters$source[1] <- "Smith et al. (2020), Table 2"
+  expect_identical(x$parameters$source[1], "Smith et al. (2020), Table 2")
+  expect_true(.pex_same_results(m, x))
+  y <- x
+  y$parameters$value[1] <- 2 * y$parameters$value[1]
+  expect_false(.pex_same_results(x, y))
+  expect_identical(pex_example("hiv")$parameters$source[1],
+                   unname(.pex_example_sources["hiv"]))
+  expect_true(all(!nzchar(pex_example("vaccination")$parameters$source)))
 })
 
 test_that("pex_checklist flags one strategy, no costs and errors, and leaves out the rest", {

@@ -704,23 +704,29 @@ img, svg { max-width: 100%; height: auto; }
     })))
 }
 
+# The table of parameters of the report and the methods, with a column of
+# sources when any parameter has one (D234).
+.pex_parameter_table <- function(model) {
+  p <- model$parameters
+  tb <- data.frame(Name = p$name, Description = p$description,
+                   Value = .pex_report_num(p$value), Distribution = p$dist,
+                   Uncertainty = .pex_uncertainty_text(p, model$samples, model$dirichlet),
+                   `DSA low` = .pex_report_num(p$dsa_low),
+                   `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE)
+  if (any(nzchar(p$source))) tb$Source <- p$source
+  tb
+}
+
 # The parameters, correlations, groups of parameters, calculations and lookup
 # tables; the budget table, but for a simulation; and, for a cohort model, the
 # observed survival and the calibration.
 .pex_report_inputs <- function(model) {
-  p <- model$parameters
   calcs <- model$calculations
   tables <- model$tables
   cohort <- !model$type %in% c("des", "decision_tree")
+  tb <- .pex_parameter_table(model)
   c("<h2>Inputs</h2>",
-    .pex_html_table(data.frame(Name = p$name, Description = p$description,
-                               Value = .pex_report_num(p$value), Distribution = p$dist,
-                               Uncertainty = .pex_uncertainty_text(p, model$samples,
-                                                                   model$dirichlet),
-                               `DSA low` = .pex_report_num(p$dsa_low),
-                               `DSA high` = .pex_report_num(p$dsa_high),
-                               check.names = FALSE),
-                    "llrllrr", caption = "Parameters"),
+    .pex_html_table(tb, substr("llrllrrl", 1L, ncol(tb)), caption = "Parameters"),
     if (nrow(model$correlations) > 0L) {
       cr <- model$correlations
       tb <- data.frame(Parameter = cr$parameter_1, `Correlated with` = cr$parameter_2,

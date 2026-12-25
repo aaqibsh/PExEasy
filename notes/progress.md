@@ -27873,6 +27873,28 @@ have mean 9.9978 for `coef1` 10; a builder simulation of 500 people has no
 errors or warnings and gives results by state (Healthy, Sick, Dead) that add
 up to its total. NEWS, the function index and CLAUDE.md follow.
 
+## 11.103 A source for each parameter (D234)
+
+Asked by the user on 25 December 2026 ("work on sources for parameters").
+Design and specification in D234: a free-text column `source` in the
+parameters table (`.pex_cols`), blank by default; the grid's last column
+*Source*; the report's and the methods' parameter tables (one helper,
+`.pex_parameter_table()`) add the column when any parameter has one; CHEERS
+item 22 counts them; `pex_checklist()`'s source task reads them; the R
+script writes the column only when a source is given; `.pex_same_results()`
+ignores it; a price conversion (D228) notes itself in the source; refitting
+a curve keeps its parameters' sources; the examples get sources from their
+descriptions (`.pex_example_sources`), the templates none. Plan review: every
+place that builds parameter rows by hand was found by search (the curve
+card's hazard ratio and `pex_add_survival_fit()` now go through `.pex_df()`,
+and the fitted curve's table has the column, as a test already required).
+Tests written, not run. One quick check: the HIV example's sources reach the
+saved file, the report's column, the methods and CHEERS item 22 ("values,
+ranges, distributions and sources"); the vaccination template's checklist
+lists 14 parameters without a source; a source edit keeps the results; a
+conversion appends its note; a model without sources writes no column in its
+R script.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27976,4 +27998,11 @@ and `wizard_competing()` at the top of the file):
     expressions and outputs say so; the first also checks `settings$state_item`), and the full
     lists of reactions gain the rows that set it on arriving in a state and at death (the
     11.20 test, the 11.21 test's deaths and both 11.23 tests).
+33. 11.103 (D234; test-pex_model_f.R) "pex_checklist lists what a model has and what it still
+    needs": the source task's message reads "6 parameters have no source: ..." where it read
+    "no description", and the second model sets `source` rather than `description` to have
+    the task done.
+34. 11.103 (D234; test-pex_prices_f.R) "a cost parameter is converted with its ranges": the
+    conversion's note is expected in `source` ("Converted from 100"; "Study A; converted from
+    100"), with the descriptions unchanged, where it was expected in `description`.
 

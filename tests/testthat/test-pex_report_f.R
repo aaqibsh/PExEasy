@@ -31,6 +31,17 @@ test_that("pex_report writes one self-contained page about the model", {
   expect_match(html, "rate_to_prob(base_rate * hr_new)", fixed = TRUE)
 })
 
+test_that("the report's and the methods' parameter tables show the sources when given", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  expect_false(grepl("<th>Source</th>", pex_report(m), fixed = TRUE))
+  m$parameters$source[1] <- "Trial X (2021)"
+  html <- pex_report(m)
+  expect_match(html, "<th>Source</th>", fixed = TRUE)
+  expect_match(html, "Trial X (2021)", fixed = TRUE)
+  expect_match(paste(pex_methods(m), collapse = "\n"), "Trial X (2021)", fixed = TRUE)
+})
+
 test_that("the report lists the checklist after the checks", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_test_three_state())

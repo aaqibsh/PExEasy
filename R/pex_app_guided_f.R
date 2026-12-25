@@ -60,8 +60,10 @@
     "differs: its transitions or survival curves, costs and utilities (in a decision tree,",
     "its probabilities, costs and effects). Choose the comparator in 2. Settings."),
   parameters = c(
-    paste("Enter every number the model uses as a parameter, with a short name, and give",
-          "its source in the description; formulas then use the names. A probability must",
+    paste("Enter every number the model uses as a parameter, with a short name, and say",
+          "in the Source column where it comes from (a study, a database or an assumption):",
+          "the report, the methods and the CHEERS checklist show it. Formulas then use the",
+          "names. A probability must",
           "cover one cycle, or, in a decision tree, the episode the tree covers: convert a",
           "rate, or a probability over another period, with a calculation (see Help)."),
     paste("For the probabilistic analysis, give each uncertain parameter a distribution",

@@ -186,6 +186,7 @@ print.pex_cheers <- function(x, ...) {
   des <- type == "des"
   strategies <- model$strategies$name
   p <- model$parameters
+  n_sourced <- sum(nzchar(trimws(p$source)))
   sc <- model$scenarios
   costs <- if (des) model$outcomes$variable[model$outcomes$kind == "cost"] else
     model$cost_categories$name
@@ -308,8 +309,15 @@ print.pex_cheers <- function(x, ...) {
     list("Methods", "Approach to engagement with patients and others affected by the study",
          "authors", "Give how patients, the public or others took part, if they did."),
     list("Results", "Study parameters", "model",
-         paste0(nrow(p), " parameters with their values, ranges and distributions, ",
-                "in the inputs of the report and the methods.")),
+         paste0(nrow(p), " parameters with their values, ranges, distributions",
+                if (n_sourced == nrow(p) && n_sourced > 0L) " and sources",
+                ", in the inputs of the report and the methods",
+                if (n_sourced > 0L && n_sourced < nrow(p)) {
+                  paste0("; ", n_sourced, " of them ", if (n_sourced == 1L) "has" else "have",
+                         " a source, and the others need one")
+                } else if (n_sourced == 0L && nrow(p) > 0L) {
+                  "; give each parameter's source in its Source column"
+                }, ".")),
     list("Results", "Summary of main results", "results",
          paste("The report gives each strategy's mean costs, QALYs and life years,",
                "with the incremental results.")),
@@ -1420,15 +1428,10 @@ li { margin: 0.2em 0; }"
   calcs <- model$calculations
   tables <- model$tables
   lookup <- unique(tables$name)
+  tb <- .pex_parameter_table(model)
   c(list(.pex_doc_h(2, "Inputs"),
          .pex_doc_p("Formulas are written in R notation."),
-         .pex_doc_table(data.frame(Name = p$name, Description = p$description,
-                                   Value = .pex_report_num(p$value), Distribution = p$dist,
-                                   Uncertainty = .pex_uncertainty_text(p, model$samples,
-                                                                       model$dirichlet),
-                                   `DSA low` = .pex_report_num(p$dsa_low),
-                                   `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE),
-                        "llrllrr", caption = "Parameters", code = 1L)),
+         .pex_doc_table(tb, substr("llrllrrl", 1L, ncol(tb)), caption = "Parameters", code = 1L)),
     if (nrow(cr) > 0L) {
       tb <- data.frame(Parameter = cr$parameter_1, `Correlated with` = cr$parameter_2,
                        Correlation = .pex_report_num(cr$correlation), check.names = FALSE)

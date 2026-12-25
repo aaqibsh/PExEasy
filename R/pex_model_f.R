@@ -40,7 +40,7 @@
   cost_categories = list(name = "", description = "", unit = "cycle"),
   parameters = list(name = "", description = "", value = NA_real_,
                     dist = "fixed", se = NA_real_, min = NA_real_,
-                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_),
+                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = ""),
   calculations = list(name = "", description = "", expression = ""),
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
@@ -809,7 +809,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   median), `min` and `max` (uniform, triangular and PERT, the last two with
 #'   their mode at `value`; a truncated normal's bounds, either left blank for
 #'   none), `dsa_low` and `dsa_high` (bounds for deterministic sensitivity
-#'   analysis).
+#'   analysis), and `source`, where the value comes from (a study, a database,
+#'   an assumption), which the report, the methods and the CHEERS checklist
+#'   show.
 #' @param calculations Data frame of calculated parameters: `name`,
 #'   `description`, `expression`. They may be listed in any order.
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
@@ -4168,7 +4170,7 @@ pex_validate <- function(model) {
 #'
 #' A task is `"to do"` when what was found changes the results or their use:
 #' the model has no name of its own (it is called "Untitled model"), one
-#' strategy, parameters without a description of their source, an alive state
+#' strategy, parameters without a source (their column `source`), an alive state
 #' without a utility in a strategy (a missing utility counts as 0), no costs,
 #' or errors. It is `"check"` when what was found may be intended: warnings,
 #' parameters fixed in the PSA (a list price is certain), or survival curves
@@ -4221,7 +4223,7 @@ pex_checklist <- function(model, checks = NULL) {
   outcome_kinds <- model$outcomes$kind[nzchar(model$outcomes$variable)]
 
   p <- model$parameters
-  no_source <- p$name[!given(p$description)]
+  no_source <- p$name[!given(p$source)]
   fixed <- p$name[p$dist == "fixed"]
 
   strategies <- model$strategies$name
@@ -4268,10 +4270,11 @@ pex_checklist <- function(model, checks = NULL) {
     if (nrow(p) > 0L) {
       task("Give the source of each parameter", "Build > 5. Parameters",
            length(no_source) == 0L,
-           if (length(no_source) == 0L) "Every parameter has a description." else
+           if (length(no_source) == 0L) "Every parameter has a source." else
              paste0(count(length(no_source), "parameter has", "parameters have"),
-                    " no description: ", listing(.pex_q(no_source)),
-                    ". Say in each description where the value comes from."))
+                    " no source: ", listing(.pex_q(no_source)),
+                    ". Say in the Source column where each value comes from: a study, a ",
+                    "database or an assumption."))
     },
     if (nrow(p) > 0L) {
       task("Give uncertain parameters a distribution", "Build > 5. Parameters",
@@ -4417,13 +4420,19 @@ pex_checklist <- function(model, checks = NULL) {
 # Two models give the same results when they differ at most in their observed
 # survival, groups of parameters, budget table, price changes, budget
 # scenarios and people already in a state at the start, calibration targets
-# and parameters to calibrate, and analysis settings, which no result of the
-# model uses.
+# and parameters to calibrate, analysis settings and the parameters' sources,
+# which no result of the model uses.
 .pex_same_results <- function(a, b) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
                "analysis_settings")
-  identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
+  # A parameter's source changes no result (D234).
+  strip <- function(m) {
+    m <- m[!names(m) %in% neutral]
+    if (is.data.frame(m$parameters)) m$parameters$source <- NULL
+    m
+  }
+  identical(strip(a), strip(b))
 }
 
 .pex_stop_on_errors <- function(checks) {

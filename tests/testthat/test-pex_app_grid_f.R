@@ -852,6 +852,8 @@ test_that("simulation grids have their columns, with labels for the stored choic
   expect_equal(grid_col(.pex_grid_get(m, "scenarios"), "input")$options,
                c(m$parameters$name, "discount_costs", "discount_effects"))
   expect_null(grid_col(.pex_grid_get(pex_example("hiv"), "parameters"), "dist")$labels)
+  expect_identical(grid_col(.pex_grid_get(pex_example("hiv"), "parameters"), "source")$label,
+                   "Source")
 })
 
 test_that("simulation grids apply edits, and a reaction to end the simulation is kept", {

@@ -28,7 +28,7 @@ and \code{\link[=pex_report]{pex_report()}} lists them.
 \details{
 A task is \code{"to do"} when what was found changes the results or their use:
 the model has no name of its own (it is called "Untitled model"), one
-strategy, parameters without a description of their source, an alive state
+strategy, parameters without a source (their column \code{source}), an alive state
 without a utility in a strategy (a missing utility counts as 0), no costs,
 or errors. It is \code{"check"} when what was found may be intended: warnings,
 parameters fixed in the PSA (a list price is certain), or survival curves

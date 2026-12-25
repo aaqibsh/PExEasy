@@ -8898,3 +8898,30 @@ later), **Open** (needs your input before going further).
   release, live Excel comes after first release, work on sources for
   parameters".
 
+### D234. A source for each parameter — Adopted **[discuss]**
+- **What:** the parameters table gains a column `source`, text, blank by
+  default (older files read as blank), where each value comes from. The app
+  shows it as *Source*, the last column of the parameter grid, in both
+  views. The report's and the methods' tables of parameters show it when any
+  parameter has one; CHEERS item 22 counts the parameters with a source;
+  `pex_checklist()`'s task "Give the source of each parameter" reads it
+  (it read the descriptions); the R script writes it only when one is
+  given; the workbook and the saved files keep it. A source is
+  results-neutral: `.pex_same_results()` leaves it out, so typing sources
+  keeps the app's analyses. A converted cost (D228) notes its conversion in
+  the source. Adding a fitted curve again keeps its parameters' sources.
+  The examples give their sources, from their descriptions.
+- **Why:** the user asked for it on 25 December 2026 ("work on sources for
+  parameters"); reviewers ask first where each number comes from (PLAN.md
+  8.5).
+- **[discuss]:** (1) one free-text column, not a structured reference
+  (authors, year, DOI) nor a link to a list of references: free text takes
+  any citation, page or table; (2) only parameters, not lookup tables, whose
+  descriptions already say where they come from (the life tables of D191
+  name the UN's), nor correlations; (3) the templates (vaccination,
+  cancer_psm, screening_tree, the new model and the sequences) leave their
+  made-up values without a source, so that the checklist asks for the
+  user's own; (4) the conversion note of D228 moved from the description to
+  the source, which changes that test; (5) the builder's answers have no
+  source either, for the same reason as the templates.
+
