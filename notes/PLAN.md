@@ -1655,3 +1655,15 @@ The live list is now `notes/MASTER.md` (same numbers, items 76 to 90 added,
 with the checks and release tasks and the gaps of the code), shown as a
 private page built by `notes/master/build.R`.
 
+### 8.8 Your choice of what to build (25 December 2026)
+
+"I decided you may work on 1-6,76,12-42,78-84,44-48,54-56,58-60,62-71,73,85-90;
+and you may keep Deferred (for now)- 7-11,43,49-53,72,57,61,74,75,77. Opine"
+
+Recorded in `notes/MASTER.md` as Chosen (70), Deferred (17) and Done (13, 20,
+47). Claude's opinion, asked for: bring back 8 and 9 (small, the parameters'
+sources); defer 87, 89 and 90; re-scope 86 to speeding up the R engine; do 88
+after the testing pass; and an order in groups (quick wins, costs, outcomes
+and equity, model structures, uncertainty, survival, simulations, the app, new
+uses). Waiting for the user's answer on these.
+

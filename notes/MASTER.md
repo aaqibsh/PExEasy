@@ -4,15 +4,15 @@ Everything still open in PExEasy, in one place: what to build, what to test,
 check and release, and the gaps of the code as it stands. Claude keeps it.
 Numbers never change, so items can be picked by number.
 
-**Next to build (suggested):** 14; 8 and 9; 15; 1; 2; 21, 65 and 66; 30, 28
-and 29; 17 and 63. Then 11, 12, 55, 62 and 52. Done on 25 December: 20, 13
-and 47 (D255 to D257).
+**Your choice (25 December 2026):** build 1 to 6, 76, 12 to 42, 78 to 84, 44 to 48,
+54 to 56, 58 to 60, 62 to 71, 73 and 85 to 90; defer 7 to 11, 43, 49 to 53,
+72, 57, 61, 74, 75 and 77. Done: 13, 20 and 47.
 
 **The release waits on:** the testing pass and the checks by hand (T1 to
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
 
-Updated 25 December 2026, after 11.125. The private page "PExEasy master list"
+Updated 25 December 2026, after 11.125 and your choice of what to build. The private page "PExEasy master list"
 is built from this file by `notes/master/build.R` and republished after every
 change.
 
@@ -20,167 +20,163 @@ change.
 
 Every feature not built yet, from the plan and new. Value: how much users
 would gain. Size: S is about one batch of work, M two to four, L five or more.
-Status: New items were first listed on 25 December 2026 and wait for your
-choice; Done items stay listed with their numbers. Every other status was in
-the plan before: Put off and After release
-are your calls, Waiting is blocked, If asked and Later are Claude's calls on
-open points (`notes/calls.md`), Not now is Claude's advice, Upkeep is the
-engine's own to-dos. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
+Status: Chosen and Deferred are your choice of 25 December 2026; Done items
+stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 
 ### New kinds of models
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 1 | A decision tree followed by a Markov model | The tree covers the first weeks, such as an acute event; its end branches start people in the Markov model's states. Today the tree's results are copied across by hand. | High | M | New |
-| 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | New |
-| 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | New |
-| 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | New |
-| 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | New |
-| 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Not now |
-| 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | New |
-| 76 | A rollback view of a tree | Each node of the tree's diagram shows its expected cost, outcome and probability. | Med | S | New |
+| 1 | A decision tree followed by a Markov model | The tree covers the first weeks, such as an acute event; its end branches start people in the Markov model's states. Today the tree's results are copied across by hand. | High | M | Chosen |
+| 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | Chosen |
+| 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | Chosen |
+| 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Chosen |
+| 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Chosen |
+| 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Chosen |
+| 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | Deferred |
+| 76 | A rollback view of a tree | Each node of the tree's diagram shows its expected cost, outcome and probability. | Med | S | Chosen |
 
 ### Where the numbers come from
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 8 | Meta-analysis of an input | Several studies pooled (fixed or random effects); the pooled value and its distribution go straight into a parameter. | High | S-M | New |
-| 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | New |
-| 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | New |
-| 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | New |
-| 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | New |
+| 8 | Meta-analysis of an input | Several studies pooled (fixed or random effects); the pooled value and its distribution go straight into a parameter. | High | S-M | Deferred |
+| 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | Deferred |
+| 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | Deferred |
+| 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | Deferred |
+| 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | Chosen |
 | 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | Done |
-| 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | New |
-| 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | New |
+| 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | Chosen |
+| 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | Chosen |
 
 ### Costs and discounting
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | New |
-| 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | New |
-| 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | New |
-| 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | New |
-| 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | New |
-| 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | New |
-| 79 | Discount rates in several steps | Schedules such as the UK Green Book's falling rates. One change after some years exists. | Low | S | New |
+| 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | Chosen |
+| 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | Chosen |
+| 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Chosen |
+| 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Chosen |
+| 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | Chosen |
+| 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | Chosen |
+| 79 | Discount rates in several steps | Schedules such as the UK Green Book's falling rates. One change after some years exists. | Low | S | Chosen |
 
 ### Outcomes beyond QALYs
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | Done |
-| 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | New |
-| 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | New |
-| 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | New |
-| 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | New |
-| 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | New |
-| 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | New |
-| 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | New |
-| 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | New |
+| 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | Chosen |
+| 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Chosen |
+| 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | Chosen |
+| 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Chosen |
+| 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Chosen |
+| 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | Chosen |
+| 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | Chosen |
+| 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | Chosen |
 
 ### Survival curves
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 27 | Fits with patient characteristics | Age, sex and others as covariates, for adjusted curves and simulations' patients. Today a fit takes a treatment group only. | High | M-L | New |
-| 28 | A test of proportional hazards | A test and plot that justify a hazard ratio or separate fits. | Med | S | New |
-| 29 | Piecewise exponential fits | A constant hazard between chosen times. | Med | S | New |
-| 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | New |
-| 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | New |
-| 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | New |
-| 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | New |
-| 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Med | S | New |
+| 27 | Fits with patient characteristics | Age, sex and others as covariates, for adjusted curves and simulations' patients. Today a fit takes a treatment group only. | High | M-L | Chosen |
+| 28 | A test of proportional hazards | A test and plot that justify a hazard ratio or separate fits. | Med | S | Chosen |
+| 29 | Piecewise exponential fits | A constant hazard between chosen times. | Med | S | Chosen |
+| 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | Chosen |
+| 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | Chosen |
+| 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | Chosen |
+| 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | Chosen |
+| 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Med | S | Chosen |
 
 ### Uncertainty and value of information
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 35 | The probability of being cost-effective at each price | From the probabilistic analysis, with the value-based price at each threshold. | Med | S | New |
-| 36 | Which inputs drive the uncertainty | A regression on the probabilistic analysis's samples. | Med | S | New |
-| 37 | The value of information per scenario and per subgroup | EVPI and EVPPI for each scenario and subgroup. | Med | S-M | If asked |
-| 38 | The value of a trial with a survival endpoint | The EVSI of a trial that follows people for a chosen time. | Med | M | New |
-| 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | New |
-| 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | New |
-| 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Later |
-| 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Not now |
-| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | New |
+| 35 | The probability of being cost-effective at each price | From the probabilistic analysis, with the value-based price at each threshold. | Med | S | Chosen |
+| 36 | Which inputs drive the uncertainty | A regression on the probabilistic analysis's samples. | Med | S | Chosen |
+| 37 | The value of information per scenario and per subgroup | EVPI and EVPPI for each scenario and subgroup. | Med | S-M | Chosen |
+| 38 | The value of a trial with a survival endpoint | The EVSI of a trial that follows people for a chosen time. | Med | M | Chosen |
+| 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | Chosen |
+| 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | Chosen |
+| 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Chosen |
+| 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Chosen |
+| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Deferred |
 
 ### Budget impact
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 81 | An eligible population funnel | Population, prevalence, diagnosed and treated give the yearly numbers of people. | Med | S | New |
-| 82 | Market uptake curves | S-shaped or other uptake over the years gives the yearly market shares. | Low | S | New |
+| 81 | An eligible population funnel | Population, prevalence, diagnosed and treated give the yearly numbers of people. | Med | S | Chosen |
+| 82 | Market uptake curves | S-shaped or other uptake over the years gives the yearly market shares. | Low | S | Chosen |
 
 ### Patient-level simulations
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | New |
-| 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | New |
-| 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | New |
+| 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | Chosen |
+| 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | Chosen |
+| 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | Chosen |
 
 ### Results to take away
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | Done |
-| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | New |
-| 49 | PowerPoint slides of the key results | | Med | M | New |
-| 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | New |
-| 51 | A plain-language summary | For patients and the public. | Med | S | New |
-| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | New |
-| 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | New |
-| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | After release |
+| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | Chosen |
+| 49 | PowerPoint slides of the key results | | Med | M | Deferred |
+| 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | Deferred |
+| 51 | A plain-language summary | For patients and the public. | Med | S | Deferred |
+| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Deferred |
+| 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Deferred |
+| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Deferred |
 
 ### Working in the app
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | New |
-| 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | New |
-| 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | New |
-| 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | New |
-| 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | New |
-| 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | New |
-| 60 | A phone and tablet layout; a dark mode | | Low | M and S | New |
-| 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | New |
-| 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | New |
-| 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Put off |
-| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Put off |
+| 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | Chosen |
+| 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | Chosen |
+| 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Chosen |
+| 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Deferred |
+| 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | Chosen |
+| 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | Chosen |
+| 60 | A phone and tablet layout; a dark mode | | Low | M and S | Chosen |
+| 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Deferred |
+| 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | Chosen |
+| 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Chosen |
+| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Deferred |
 
 ### Built-in data
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | New |
-| 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | New |
-| 65 | Cost-effectiveness thresholds by country | | Med | S | New |
-| 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | New |
-| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | New |
-| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Waiting |
-| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | New |
-| 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | New |
+| 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | Chosen |
+| 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Chosen |
+| 65 | Cost-effectiveness thresholds by country | | Med | S | Chosen |
+| 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Chosen |
+| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
+| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
+| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |
+| 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Chosen |
 
 ### New uses beyond decision models
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | New |
-| 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | New |
-| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | New |
-| 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | New |
+| 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | Chosen |
+| 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | Chosen |
+| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Chosen |
+| 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | Chosen |
 
 ### Speed and the code
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 86 | A faster cohort engine for large probabilistic analyses | Compiled code, mainly for the website, where R runs slower. | Med | M-L | New |
-| 87 | Several browser workers for long simulations | The website runs one. | Low | L | New |
-| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | New |
-| 89 | The engine's parallel runs on the Mori package | | Low | M | Upkeep |
-| 90 | The engine's patient counter `i` named `pat_i` | | Low | S | Upkeep |
+| 86 | A faster cohort engine for large probabilistic analyses | Compiled code, mainly for the website, where R runs slower. | Med | M-L | Chosen |
+| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Chosen |
+| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | Chosen |
+| 89 | The engine's parallel runs on the Mori package | | Low | M | Chosen |
+| 90 | The engine's patient counter `i` named `pat_i` | | Low | S | Chosen |
 
 ### Not recommended
 
