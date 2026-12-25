@@ -107,4 +107,69 @@ shinylive::export(
       "<noscript>PExEasy runs in your browser and needs JavaScript.</noscript>")
   )
 )
+
+# Offline after the first visit (item 61, D327). Shinylive's service worker
+# caches the files it serves when its `useCaching` is on: it is turned on,
+# and widened from Shinylive's own files to every file of the app (the page,
+# the app's code, the packages, the simulation engine), keeping only
+# successful answers. The cache is named after this build, so the worker of a
+# new build, which the browser installs at the next visit, deletes the old
+# cache; until then, the old files answer, also offline.
+sw <- file.path(destdir, "shinylive-sw.js")
+if (file.exists(sw)) {
+  js <- readLines(sw, warn = FALSE)
+  build <- paste0("pexeasy-", version, "-", format(Sys.time(), "%Y%m%d%H%M%S", tz = "UTC"))
+  set_line <- function(pattern, replacement) {
+    hit <- grep(pattern, js, perl = TRUE)
+    if (length(hit) != 1L) {
+      stop("This Shinylive version's service worker has changed, so the offline cache ",
+           "could not be set up (no single line matches ", pattern, ").", call. = FALSE)
+    }
+    js[hit] <<- sub(pattern, replacement, js[hit], perl = TRUE)
+  }
+  set_line("^var useCaching = false;$", "var useCaching = true;")
+  set_line("^var version = \"[^\"]*\";$", paste0("var version = \"", build, "\";"))
+  set_line(paste0("^(\\s*)if \\(request\\.url\\.startsWith\\(baseUrl \\+ \"/shinylive/\"\\) \\|\\| ",
+                  "request\\.url === baseUrl \\+ \"/favicon\\.ico\"\\) \\{$"),
+           "\\1if (request.url.startsWith(baseUrl + \"/\") && networkResponse.ok) {")
+  # On the first visit the page, and webR's worker with the files it reads
+  # as it starts, load before this worker controls them, so nothing they
+  # fetch is cached: at install, the worker fetches every file of the build
+  # (but the editor page and backups), eight at a time. A file that cannot be
+  # fetched is left to the cache of a later visit. Files added after the
+  # build (the simulation engine of the site's workflow) are cached when used.
+  files <- list.files(destdir, recursive = TRUE)
+  files <- files[!grepl("^edit/|[.]bak$|pyodide|^shinylive-sw[.]js$", files)]
+  js <- c(js, "",
+          "// PExEasy (D327): every file of the build, cached at install.",
+          paste0("const pexPrecache = [\"./\", ",
+                 paste0("\"./", utils::URLencode(files), "\"", collapse = ", "), "];"),
+          "self.addEventListener(\"install\", (event) => {",
+          "  event.waitUntil((async () => {",
+          "    const cache = await caches.open(version + cacheName);",
+          "    for (let i = 0; i < pexPrecache.length; i += 8) {",
+          "      await Promise.all(pexPrecache.slice(i, i + 8).map(",
+          "        (u) => cache.add(u).catch(() => undefined)));",
+          "    }",
+          "  })());",
+          "});",
+          "// webR's file system asks the size of a file (HEAD) before reading it:",
+          "// answered from the cached copy, so it also works offline.",
+          "self.addEventListener(\"fetch\", (event) => {",
+          "  const request = event.request;",
+          "  if (request.method !== \"HEAD\") return;",
+          "  const url = new URL(request.url);",
+          "  if (self.location.origin !== url.origin || /\\/app_[^/]+\\//.test(url.pathname)) return;",
+          "  event.respondWith((async () => {",
+          "    const cached = await caches.match(request.url);",
+          "    if (!cached) return fetch(request);",
+          "    const size = (await cached.clone().blob()).size;",
+          "    const headers = new Headers(cached.headers);",
+          "    headers.delete(\"Content-Encoding\");",
+          "    headers.set(\"Content-Length\", String(size));",
+          "    return new Response(null, { status: cached.status, headers: headers });",
+          "  })());",
+          "});")
+  writeLines(js, sw)
+}
 message("PExEasy web app written to ", normalizePath(destdir))

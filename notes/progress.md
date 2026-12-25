@@ -28344,6 +28344,10 @@ Section, normalizer, grid, Check-page panel, report section and `pex_add_note()`
 
 `pex_calibrate()`, `pex_compare_targets()`, `pex_plot_calibration()`, the targets grid and the app's card; a test in test-pex_calibrate_f.R (run once: 7 passed in 16 seconds, one short Brent run). Read: Sick-Sicker microsimulation's p_HS1 recovered from its own targets; the plot draws the step-shaped shares.
 
+## 11.194 The website offline after the first visit (D327)
+
+tools/build_pexeasy_web.R; checked with a local build and Playwright: online visit, then offline reload: the app starts and responds. No unit test (the build is a tool).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
