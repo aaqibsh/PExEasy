@@ -16,21 +16,24 @@ this page; D232 records the page itself.
 What the calls mean:
 
 - **Keep**: the decision stands as built. Nothing to do.
-- **Testing pass**: a change to code or tests, made in the first batch of
-  the next testing pass so that it runs with everything else. Each test
-  change also goes into `progress.md`'s "Changed tests".
+- **Testing pass**: a change to code or tests. The user deferred testing
+  passes (25 December 2026), so these changes are made while building, in
+  11.102, and run at the next testing pass. Each test change also goes
+  into `progress.md`'s "Changed tests".
 - **Release check**: a check by hand before the release.
 - **Later**: a backlog item. `PLAN.md` section 8 lists it with the other
   due items.
 
-## The one point that changes direction (asked, not called)
+## The one point that changes direction (answered)
 
 Start the testing pass now, before any more features. The suite last ran
 whole at 11.9 (41 files, 1,318 blocks). There are now 53 files and 1,572
 blocks. About 250 blocks and 12 files have never run in a full suite.
 Since 11.9 each batch ran at most its own test files, and the latest ones
 (11.94 to 11.101, among others) ran none. This goes against the standing
-"test later", so the user decides. The reply of 25 December asks.
+"test later", so the user decides. The user's answer (25 December 2026):
+"no testing passes now, we have to keep developing now, test passes come
+later" (`PLAN.md` 8.6).
 
 ## The test questions of 24 December
 
@@ -128,13 +131,13 @@ bullet.
 | D230 Treatment sequences | Keep all. |
 | D231 Other languages | Keep (1) and (3) to (6). (2) Release check: a native reader in the field reads each language before the announcement. |
 
-## The first batch of the testing pass
+## The calls applied while building (11.102)
 
 1. Test questions 4 to 11 (code and tests as above).
 2. D176 (5): the builder's simulations set the state item.
 3. D221 (3) and `PLAN.md` 7.3 item 16a, in the cross-check script.
 4. `CLAUDE.md`'s lines on WARDEN's corrections that "await the user".
 
-Then the suite runs in both locales, followed by `R CMD check`, the full
-cross-check, the web check in three browsers and a review of everything
-changed since 11.9.
+The next testing pass then runs the suite in both locales, `R CMD
+check`, the full cross-check, the web check in three browsers and a review
+of everything changed since 11.9.

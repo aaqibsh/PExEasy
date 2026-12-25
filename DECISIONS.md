@@ -8878,3 +8878,22 @@ later), **Open** (needs your input before going further).
   marks stay until the user has read the page. One point changes direction
   and was asked rather than called: starting the testing pass now, before
   more features.
+
+### D233. Building before testing, without infectious-disease models — Adopted
+- **What:** the user's answers of 25 December 2026 to the planning reply.
+  No testing pass now: building continues, and testing passes come later,
+  in iterations. Infectious-disease and transmission models are never part
+  of PExEasy's plan. Pilot testing with other modelers waits until just
+  before the release, and a live Excel model until after the first
+  release. Next come sources for parameters and the other improvements of
+  `PLAN.md` section 8, in the order of 8.6. The calls of `notes/calls.md`
+  that change code or tests are applied while building (11.102).
+- **Why:** "Not at all, no testing passes now, we have to keep developing
+  now, test passes come later, it is an iterative thing not getting all
+  ready now even before a formal release / Infectious model and disease
+  transmission is out of question, never in our plan remove it. / Work on
+  all the other tool-improving things you've mentioned / And amongst future
+  things, we will defer doing pilot testing with others just before
+  release, live Excel comes after first release, work on sources for
+  parameters".
+

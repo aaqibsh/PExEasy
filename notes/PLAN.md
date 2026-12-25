@@ -1429,9 +1429,9 @@ the website to this (he will work on my laptop) / It's cloud flare".
 ## 8. What is due, by stratum, and what to add (25 December 2026)
 
 Written after 11.101, when items 3 and 4 of the last list were done
-(except infectious-disease models and the definitions, which the user
-left out). `notes/calls.md` holds a call on every open point; its "Later"
-items are gathered here.
+(except the definitions, which the user left out for now). `notes/calls.md`
+holds a call on every open point; its "Later" items are gathered here.
+The user's answers (8.6) changed the order: building comes first.
 
 ### 8.1 Before the public release (these block it)
 
@@ -1489,8 +1489,8 @@ items are gathered here.
 
 ### 8.4 After version 1 (bigger, on request)
 
-19. Left out for now by the user: infectious-disease (transmission)
-    models; the "i" buttons with referenced definitions.
+19. Left out for now by the user: the "i" buttons with referenced
+    definitions.
 20. Languages, phase 2: labels, notes, messages and reports (D231).
 21. WARDEN's own to-dos: the Mori package for the parallel engine, `i`
     renamed `pat_i`.
@@ -1521,6 +1521,39 @@ items are gathered here.
 7. **Accessibility basics:** keyboard use of the grids, labels for screen
    readers, contrast. Public bodies may require them.
 8. **Not now:** languages phase 2, a check of a partitioned survival model
-   against a state transition model (TSD 19), transmission models, model
-   averaging of curves, more distributions or samplers, more cross-checks
+   against a state transition model (TSD 19), model averaging of curves, more distributions or samplers, more cross-checks
    of niche packages, CRAN, a hosted server.
+
+### 8.6 Your answers (25 December 2026)
+
+"Not at all, no testing passes now, we have to keep developing now, test
+passes come later, it is an iterative thing not getting all ready now even
+before a formal release / Infectious model and disease transmission is out
+of question, never in our plan remove it. / Work on all the other
+tool-improving things you've mentioned / And amongst future things, we will
+defer doing pilot testing with others just before release, live Excel comes
+after first release, work on sources for parameters"
+
+- **Testing passes:** later, in iterations, not now. The calls of
+  `notes/calls.md` that change code or tests are applied while building
+  (11.102), without running the tests.
+- **Infectious-disease and transmission models:** never; removed from the
+  plan.
+- **Pilot testing with other modelers:** just before the release.
+- **A live Excel model:** after the first release.
+- **The order of work now:**
+  1. the calls that change code or tests (11.102);
+  2. a source for each parameter;
+  3. everything the app computes in the report, methods and R script (8.3
+     item 13);
+  4. a Kaplan-Meier curve with a tail fitted to the later data (item 15);
+  5. the builder's life tables and death floor (item 14);
+  6. faster changing-curve simulations and the engine's build cache
+     (item 16);
+  7. accessibility basics (8.5 item 7);
+  8. the small items (item 18);
+  9. then 8.4's smaller items. Languages phase 2 comes last, as I advised
+     against it for now.
+- **Moved to the testing pass:** the test gaps (item 17), which are testing
+  work rather than improvements to the tool.
+

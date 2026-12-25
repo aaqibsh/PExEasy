@@ -141,7 +141,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (`notes/PLAN.md` 8): the testing pass, its first batch applying `notes/calls.md`; trial; names (F2); marketing description (D174); merge; release; R-universe (D153); G3 code
+- Next (`notes/PLAN.md` 8.6, D233): build in order (calls 11.102, parameter sources, ...); testing passes later; pilot just before release; live Excel after it; no infectious-disease models ever; names (F2); marketing text (D174); release; R-universe (D153); G3
 - Example `markov_sim` counts backward (11.13, 11.15; D45; report A3); WARDEN's articles left the site (D174)
 - WARDEN's distribution helpers (D114, D170): corrected (11.28); `draw_tte()`'s normal default is fixed in the testing pass (calls.md 7); `beta_tx`'s directions are WARDEN's design
 - WARDEN's changing curves (D115, D171): `qtimecov()` and `luck_adj()` corrected (11.29); the untrue dt > 0.1 warning goes and Gompertz shapes of 0 or below are taken in the testing pass (calls.md 9, 10); PExEasy's checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`
