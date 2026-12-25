@@ -29,3 +29,19 @@ test_that("pex_set_resource_costs writes state costs from resource use (D275)", 
   expect_false(any(pex_validate(m2)$severity == "error"))
   expect_error(pex_set_resource_costs(m, use, "travel"), "cost categories")
 })
+
+test_that("pex_set_price_terms writes discounts, caps, refunds and generic prices (D276)", {
+  m <- pex_example("hiv")
+  m2 <- pex_set_price_terms(m, "c_lami", discount = 0.2, free_after = 2, generic_year = 5,
+                            generic_drop = 0.5)
+  e <- m2$calculations$expression[m2$calculations$name == "c_lami_t"]
+  expect_match(e, "(c_lami * (1 - c_lami_discount) * ifelse(time < c_lami_free_after, 1, 0)",
+               fixed = TRUE)
+  expect_true(all(c("c_lami_discount", "c_lami_generic_year") %in% m2$parameters$name))
+  cost <- \(d) pex_run(pex_set_price_terms(m, "c_lami", discount = d))$summary$cost
+  c0 <- pex_run(m)$summary$cost
+  c1 <- cost(1)
+  expect_equal(cost(0.2), c0 - 0.2 * (c0 - c1))
+  expect_equal(c1[1L], c0[1L])
+  expect_error(pex_set_price_terms(m2, "c_lami", discount = 0.1), "already set")
+})

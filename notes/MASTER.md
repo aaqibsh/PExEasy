@@ -58,8 +58,8 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | Done |
 | 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | Done |
 | 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Chosen |
-| 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Chosen |
-| 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | Chosen |
+| 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Done |
+| 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | Done |
 | 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | Chosen |
 | 79 | Discount rates in several steps | Schedules such as the UK Green Book's falling rates. One change after some years exists. | Low | S | Done |
 

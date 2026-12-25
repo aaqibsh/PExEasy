@@ -2283,6 +2283,31 @@ pexeasy_app <- function(model = NULL) {
                                                       "AIDS; Admission; 0.5; 2500")),
             shiny::actionButton("ru_apply", "Set the costs"),
             shiny::uiOutput("ru_note")),
+          # A drug's price terms: agreements and generic prices (D276).
+          bslib::accordion_panel(
+            "Price agreements and generic prices",
+            shiny::p(class = "text-muted",
+                     "Each term becomes a parameter that the analyses can vary, and the",
+                     "formulas that use the cost are rewritten. Times are years from the start."),
+            shiny::selectInput("pt_param", "Cost parameter", character(0), width = "14rem"),
+            shiny::div(class = "pex-inline",
+                       shiny::numericInput("pt_discount", "Discount (%)", 0, min = 0, max = 100,
+                                           width = "8rem"),
+                       shiny::numericInput("pt_free_first", "Free in the first (years)", 0,
+                                           min = 0, width = "11rem"),
+                       shiny::numericInput("pt_free_after", "Free after (years)", NA, min = 0,
+                                           width = "10rem")),
+            shiny::div(class = "pex-inline",
+                       shiny::numericInput("pt_refund", "Refunded (%)", 0, min = 0, max = 100,
+                                           width = "8rem"),
+                       shiny::numericInput("pt_refund_years", "in the first (years)", 0, min = 0,
+                                           width = "10rem"),
+                       shiny::numericInput("pt_generic_drop", "Generic price drop (%)", 0,
+                                           min = 0, max = 100, width = "11rem"),
+                       shiny::numericInput("pt_generic_year", "from year", NA, min = 0,
+                                           width = "8rem")),
+            shiny::actionButton("pt_apply", "Set the terms"),
+            shiny::uiOutput("pt_note")),
           bslib::accordion_panel(
             "One-off costs and QALYs when people enter a state",
             shiny::p(class = "text-muted",
@@ -3740,7 +3765,8 @@ pexeasy_app <- function(model = NULL) {
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
                        cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L),
-                       pr_param = utils::head(p, 1L), hr_param = utils::head(p, 1L))
+                       pr_param = utils::head(p, 1L), hr_param = utils::head(p, 1L),
+                       pt_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
@@ -4709,6 +4735,35 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # Price agreements and generic prices (D276).
+    pt_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$pt_apply, {
+      v <- function(id, default, scale = 1) {
+        x <- input[[id]]
+        if (is.numeric(x) && length(x) == 1L && is.finite(x)) x / scale else default
+      }
+      m <- tryCatch(
+        pex_set_price_terms(model(), input$pt_param %||% "",
+                            discount = v("pt_discount", 0, 100),
+                            free_first = v("pt_free_first", 0),
+                            free_after = v("pt_free_after", Inf),
+                            refund = v("pt_refund", 0, 100),
+                            refund_years = v("pt_refund_years", 0),
+                            generic_year = v("pt_generic_year", Inf),
+                            generic_drop = v("pt_generic_drop", 0, 100)),
+        error = function(e) sub("^pex_set_price_terms\\(\\): ", "", conditionMessage(e)))
+      if (is.character(m)) {
+        pt_note(m)
+        return()
+      }
+      set_model(m)
+      for (sec in c("parameters", "calculations", "state_values")) push_grid(sec)
+      pt_note("Set: see the new parameters and the rewritten formulas.")
+    })
+    output$pt_note <- shiny::renderUI({
+      n <- pt_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # Costs from resource use (D275).
     shiny::observe({

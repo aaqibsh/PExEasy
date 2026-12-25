@@ -202,3 +202,130 @@ pex_set_resource_costs <- function(model, resources, category) {
   attr(out, "breakdown") <- r[c("strategy", "state", "item", "term")]
   out
 }
+
+# Price agreements and generic prices (D276) -----------------------------------
+
+#' Set a drug's price terms: discounts, agreements and generic prices
+#'
+#' Writes the terms of a price agreement and a later generic price into the
+#' formulas that use a cost parameter (D276): a confidential discount, free
+#' doses in the first years or after some years (a dose cap), a refund for the
+#' patients who do not respond, and a price drop when the patent ends. Each
+#' term becomes a parameter, such as `c_drug_discount`, so that the one-way,
+#' threshold and probabilistic analyses can vary it, and each use of the cost
+#' in the state values (and in values at the start or on arriving) becomes
+#' `(c_drug * (1 - c_drug_discount) * ...)`. Calculations that use it are
+#' rewritten too.
+#'
+#' Time is the model's time from the start, in years, at the start of each
+#' cycle. For a drug given from the start this is the time on treatment and,
+#' for the generic price, the calendar time; a drug started later, such as a
+#' second line, needs the time in its state instead (`time_in_state`).
+#'
+#' @param model A Markov or partitioned survival model.
+#' @param parameter The cost parameter, such as `"c_drug"`.
+#' @param discount The share taken off the price, such as 0.25.
+#' @param free_first Years from the start in which the drug is free.
+#' @param free_after Years after which the drug is free (a dose cap).
+#' @param refund,refund_years The share of the cost refunded in the first
+#'   `refund_years`, such as the share of patients who do not respond when
+#'   their response is assessed.
+#' @param generic_year,generic_drop The year from which the generic price
+#'   applies and the share by which the price falls then.
+#' @param strategy The strategies whose values are rewritten; by default all.
+#'   Calculations are rewritten only when every strategy is.
+#'
+#' @return The model with the new parameters and rewritten formulas.
+#' @seealso [pex_drug_cost()], [pex_threshold()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m2 <- pex_set_price_terms(m, "c_lami", discount = 0.2, free_after = 2)
+#' m2$state_values[m2$state_values$value == "drug", ][1:2, ]
+pex_set_price_terms <- function(model, parameter, discount = 0, free_first = 0, free_after = Inf,
+                                refund = 0, refund_years = 0, generic_year = Inf,
+                                generic_drop = 0, strategy = NULL) {
+  fn <- "pex_set_price_terms"
+  model <- .pex_read_model(model, fn)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!model$type %in% c("markov", "psm")) {
+    refuse("the model must be Markov or partitioned survival.")
+  }
+  if (!is.character(parameter) || length(parameter) != 1L ||
+      !parameter %in% model$parameters$name) {
+    refuse("'parameter' must be one of the model's parameters.")
+  }
+  one <- \(v, lo, hi) is.numeric(v) && length(v) == 1L && !is.na(v) && v >= lo && v <= hi
+  for (a in c("discount", "refund", "generic_drop")) {
+    if (!one(get(a), 0, 1)) refuse("'", a, "' must be a share from 0 to 1.")
+  }
+  for (a in c("free_first", "free_after", "refund_years", "generic_year")) {
+    if (!one(get(a), 0, Inf)) refuse("'", a, "' must be a number of years, 0 or more.")
+  }
+  if (!is.null(strategy) && (!is.character(strategy) ||
+                             !all(strategy %in% model$strategies$name))) {
+    refuse("'strategy' must name strategies of the model.")
+  }
+  p <- parameter
+  # Each term used: its parameter, value, description and factor.
+  terms <- list(
+    discount = list(discount > 0, discount, "Discount on the price of %s (share)",
+                    "(1 - %s)"),
+    free_first = list(free_first > 0, free_first, "Years from the start in which %s is free",
+                      "ifelse(time < %s, 0, 1)"),
+    free_after = list(is.finite(free_after), free_after, "Years after which %s is free",
+                      "ifelse(time < %s, 1, 0)"),
+    refund = list(refund > 0 && refund_years > 0, refund,
+                  "Share of %s refunded in the first years", NULL),
+    refund_years = list(refund > 0 && refund_years > 0, refund_years,
+                        "Years in which %s is refunded", NULL),
+    generic_drop = list(is.finite(generic_year) && generic_drop > 0, generic_drop,
+                        "Share by which the price of %s falls when generic", NULL),
+    generic_year = list(is.finite(generic_year) && generic_drop > 0, generic_year,
+                        "Year from which %s is generic", NULL))
+  used <- names(terms)[vapply(terms, `[[`, TRUE, 1L)]
+  if (length(used) == 0L) refuse("give at least one term.")
+  nm <- stats::setNames(paste0(p, "_", used), used)
+  clash <- intersect(nm, c(model$parameters$name, model$calculations$name))
+  if (length(clash)) {
+    refuse("price terms of ", .pex_q(p), " are already set (", .pex_q(clash[1L]),
+           "): edit their parameters.")
+  }
+  factors <- character()
+  for (u in intersect(used, c("discount", "free_first", "free_after"))) {
+    factors <- c(factors, sprintf(terms[[u]][[4L]], nm[[u]]))
+  }
+  if ("refund" %in% used) {
+    factors <- c(factors, sprintf("ifelse(time < %s, 1 - %s, 1)", nm[["refund_years"]],
+                                  nm[["refund"]]))
+  }
+  if ("generic_drop" %in% used) {
+    factors <- c(factors, sprintf("ifelse(time < %s, 1, 1 - %s)", nm[["generic_year"]],
+                                  nm[["generic_drop"]]))
+  }
+  new_text <- paste0("(", paste(c(p, factors), collapse = " * "), ")")
+  map <- stats::setNames(new_text, p)
+  x <- unclass(model)
+  found <- FALSE
+  for (sec in c("state_values", "entry_values", "start_values")) {
+    d <- x[[sec]]
+    if (is.null(d) || nrow(d) == 0L) next
+    rows <- if (is.null(strategy)) seq_len(nrow(d)) else which(d$strategy %in% strategy)
+    old <- d$expression[rows]
+    d$expression[rows] <- .pex_rename_symbols(old, map)
+    found <- found || any(d$expression[rows] != old)
+    x[[sec]] <- d
+  }
+  if (is.null(strategy) && nrow(x$calculations)) {
+    old <- x$calculations$expression
+    x$calculations$expression <- .pex_rename_symbols(old, map)
+    found <- found || any(x$calculations$expression != old)
+  }
+  if (!found) refuse("no formula of the chosen strategies uses ", .pex_q(p), ".")
+  rows <- data.frame(name = unname(nm), value = vapply(terms[used], `[[`, 0, 2L),
+                     description = sprintf(vapply(terms[used], `[[`, "", 3L), p),
+                     stringsAsFactors = FALSE)
+  x$parameters <- rbind(x$parameters, .pex_df(rows, "parameters"))
+  .pex_as_model(x)
+}

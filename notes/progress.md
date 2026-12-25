@@ -28148,6 +28148,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_set_resource_costs()` (R/pex_cost_f.R); the costs page's panel (`ru_category`, `ru_rows`, `ru_apply`, `ru_note`). One test (run once: 4 passed).
 
+## 11.144 Price agreements and generic prices (D276)
+
+`pex_set_price_terms()` (R/pex_cost_f.R); the costs page's panel (`pt_*`). One test (run once: 5 passed; the HIV example's cost is linear in the discount).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
