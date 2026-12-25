@@ -9208,3 +9208,16 @@ later), **Open** (needs your input before going further).
   and its point value would become a median; voi's normal approximation is
   kept.
 
+### D252. The cancer simulation's coefficients in its PSA — Adopted
+- **What:** PLAN.md 8.4 item 22. The three Weibull curves of
+  `cancer_sim` take flexsurv's covariance matrices of the paper's fits to
+  hesim's onc3 (refitted from hesim 0.5.8's data with the paper's code,
+  7 significant digits; positive definite): shapes and scales log-normal
+  (medians = the example's values), effects normal, and
+  `pex_set_covariance()` for the 15 + 15 + 6 correlations. A Gaussian copula
+  with normal margins on the log scale is the multivariate normal of the
+  estimates, as hesim's `uncertainty = "normal"` draws them.
+- **Check:** 20,000 draws: means and covariance of the first curve as the
+  fit's (within 3% of the correlation scale); the base case and the
+  cross-check's values are unchanged.
+

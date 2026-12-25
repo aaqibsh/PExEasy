@@ -5064,7 +5064,41 @@ pex_event_effects <- function(model) {
                       ifelse(pars$name %in% c("c_med_stable", "c_med_prog"), "gamma", "fixed"))
   pars$se <- unname(c(u_stable = 0.02, u_prog = 0.05, c_med_stable = 2000,
                       c_med_prog = 9500)[pars$name])
-  pex_model(
+  # The PSA draws each curve's log shape, log scale and effects together
+  # from the normal distribution of the paper's estimates (D252): the
+  # covariance matrices of flexsurv's fits to onc3, by their lower triangles
+  # column by column. The shapes and scales are log-normal (their values are
+  # medians), so the Gaussian copula of their correlations gives exactly that
+  # distribution.
+  cov_of <- function(low, k) {
+    v <- matrix(0, k, k)
+    v[lower.tri(v, diag = TRUE)] <- low
+    v + t(v) - diag(diag(v))
+  }
+  covs <- list(
+    sp = cov_of(c(
+      3.894484e-04, -1.687644e-04, -8.739964e-06, -1.060091e-05, 2.106038e-05, 2.201867e-06,
+      2.049028e-02, -5.500572e-04, -6.140910e-04, -2.724670e-04, -3.277319e-04, 9.791454e-04,
+      4.932782e-04, 1.459687e-05, 8.402927e-07, 9.797365e-04, 4.577394e-05, 1.615512e-06,
+      6.549582e-04, -1.497522e-06, 5.425771e-06), 6L),
+    sd = cov_of(c(
+      9.738397e-04, 2.139821e-05, 1.649672e-05, 4.879581e-06, -3.404622e-05, -6.991550e-06,
+      3.601257e-02, -1.018262e-03, -1.115903e-03, -3.438991e-04, -5.850157e-04, 1.843637e-03,
+      9.724618e-04, 2.821475e-05, 4.532685e-07, 1.854602e-03, 9.137496e-05, 1.641343e-06,
+      1.219035e-03, -4.261525e-06, 9.897947e-06), 6L),
+    pd = cov_of(c(
+      8.324665e-04, -1.667109e-04, 3.037894e-05, 2.055863e-06, 1.545551e-02, -2.546222e-04,
+      -2.503924e-04, 5.093209e-04, -5.565359e-07, 4.133847e-06), 4L))
+  curve_names <- lapply(c(sp = TRUE, sd = TRUE, pd = FALSE), function(strategies) {
+    c("shape_", "scale_", if (strategies) c("b_new1_", "b_new2_"), "b_female_", "b_age_")
+  })
+  curve_names <- Map(paste0, curve_names, names(curve_names))
+  for (curve in names(covs)) {
+    i <- match(curve_names[[curve]], pars$name)
+    pars$dist[i] <- c("lognormal", "lognormal", rep("normal", length(i) - 2L))
+    pars$se[i] <- sqrt(diag(covs[[curve]]))
+  }
+  model <- pex_model(
     type = "des",
     name = "Cancer: stable disease, progression and death, patient by patient",
     description = paste(
@@ -5080,8 +5114,10 @@ pex_event_effects <- function(model) {
       "2,000 and 9,500 a year. First-line drugs cost 2,000 (SOC), 12,000 (New 1) and 15,000",
       "(New 2) a year; after progression, every patient takes the same second line, at",
       "1,500 a year for 3 months and 1,200 after. Costs and QALYs are discounted",
-      "continuously at 3%. A PSA varies the utilities and medical costs only; the paper's",
-      "also draws the curves' coefficients. We took this example from the paper on the",
+      "continuously at 3%. A PSA draws the utilities, the medical costs and, as the",
+      "paper's does, each curve's coefficients together from the normal distribution of",
+      "the fit's estimates (with flexsurv's covariance matrices). We took this example",
+      "from the paper on the",
       "hesim package, with its data and with thanks to its authors; the tests compare",
       "PExEasy's results with hesim's."),
     settings = pex_settings(discount_costs = exp(0.03) - 1, discount_effects = exp(0.03) - 1,
@@ -5125,6 +5161,10 @@ pex_event_effects <- function(model) {
       row("old_age", "", "end", "")),
     outcomes = data.frame(variable = c("u", "c_drug", "c_med"), kind = c("qaly", "cost", "cost"),
                           accrual = "ongoing"))
+  for (curve in names(covs)) {
+    model <- pex_set_covariance(model, covs[[curve]], curve_names[[curve]])
+  }
+  model
 }
 
 # Krijkamp et al.'s (2018) simple Sick-Sicker microsimulation: each year's

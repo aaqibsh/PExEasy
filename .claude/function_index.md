@@ -336,8 +336,8 @@
 - `.pex_example_scotcvd_sim()` [L4432–4825]: WARDEN's Scottish CVD article (Lin and Briggs): the workbook's coefficients as run items (`%.15g`, calibration in formulas), tables of each sex as patient items, splines as segment matrices picked by `findInterval()` in `adj_val(vectorized = TRUE)`
 - `.pex_example_exacerbations()` [L4839–4917]: illustrative recurring exacerbations (D131): each patient's rate from a gamma ("poisgamma" times by `unlist()`), fatal ones, deaths from other causes; run items for the shared draws (seed, death, first fatal), `p_fatal` fixed with a one-way range
 - `.pex_example_thr_sim()` [L4921–5008]: hesim's hip replacement model patient by patient in continuous time (the cross-check's model, 1,000 patients; D174)
-- `.pex_example_cancer_sim()` [L5015–5128]: the oncology example of Incerti and Jansen (2021): Weibull curves per transition fitted to hesim's onc3, clock reset at progression, death at 100, second line's cost by time since progression; each strategy's effect in its own reactions (D175)
-- `.pex_example_sick_sicker_microsim()` [L5134–5197]: The Sick-Sicker microsimulation of Krijkamp et al. (2018): each year's state drawn with `sample.int()` from a row of the transition matrix, instant yearly costs and QALYs (D174)
+- `.pex_example_cancer_sim()` [L5015–5168]: the oncology example of Incerti and Jansen (2021): Weibull curves per transition fitted to hesim's onc3, clock reset at progression, death at 100, second line's cost by time since progression; each strategy's effect in its own reactions (D175)
+- `.pex_example_sick_sicker_microsim()` [L5174–5237]: The Sick-Sicker microsimulation of Krijkamp et al. (2018): each year's state drawn with `sample.int()` from a row of the transition matrix, instant yearly costs and QALYs (D174)
 - `.pex_check_des_patient_data()` [L566–626]: Patient data: whole patients from 1 with no gaps or repeats for every variable, numbers, at least as many patients as the setting in order or without replacement; the weights of a draw (finite, at least 0, enough above 0)
 
 **`R/pex_tree_f.R`** — Decision trees (D119)

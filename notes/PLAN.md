@@ -1498,9 +1498,10 @@ The user's answers (8.6) changed the order: building comes first.
     renamed `pat_i`.
 22. CRAN (not the goal); the event limit as a setting (D150; kept fixed:
     it guards the website against runaway files, and no real model needs
-    more); Sobol points; IMIS; a binomial likelihood for calibration;
-    log-normal study costs; the Tegaderm tree's PSA; the cancer example's
-    coefficients in its PSA; HAS's falling discount rate (done, 11.117,
+    more); Sobol points; IMIS; a binomial likelihood for calibration (done,
+    11.118, D250); log-normal study costs (left out, D251); the Tegaderm
+    tree's PSA (done, 11.119, D251); the cancer example's coefficients in
+    its PSA (done, 11.120, D252); HAS's falling discount rate (done, 11.117,
     D249).
 
 ### 8.5 What to add: Claude's opinion

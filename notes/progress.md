@@ -28030,6 +28030,11 @@ Distributions in `.pex_example_tegaderm_tree()`; the example's test gains a
 small PSA (run once: 4 passed); 5,000 samples: the hazard ratio's draws have
 median 0.404 and 95% 0.186 to 0.865. Log-normal study costs left out (D251).
 
+## 11.120 The cancer simulation's coefficients in its PSA (D252)
+
+Covariances in `.pex_example_cancer_sim()`; draws checked against the fits;
+no validation problems. No new test (the example's tests stand).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
