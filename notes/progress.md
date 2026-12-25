@@ -27791,6 +27791,19 @@ QALY to the most deprived fifth weighs 6.02 times one to the least deprived;
 the card ran once in a test server. No existing test changed. Release check:
 the card in a browser.
 
+## 11.100 Treatment sequences (D230)
+
+New R/pex_sequence_f.R (`pex_sequence_model()`, `pex_all_sequences()`, the
+dialog and its readers); the Start page's button *Build treatment
+sequences* and the template *Treatment sequences* in *Start a new model*.
+Tests written in test-pex_sequence_f.R and one block in test-pex_app_f.R,
+not run; one script ran: two sequences (one with start costs on later lines)
+equal a hand calculation with the matrix exponential (58,477.47 and
+61,168.36; QALYs 5.989565 and 6.404902); the dialog built the model, every
+order of two of three treatments, and refused a probability of death of 1;
+the template opened. No existing test changed. Release check: the dialog in
+a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

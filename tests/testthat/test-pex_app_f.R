@@ -3231,3 +3231,23 @@ test_that("the card of who gains and who loses shares the net health benefit", {
     expect_match(as.character(output$dcea_text$html), "five cells", fixed = TRUE)
   })
 })
+
+test_that("the dialog Build treatment sequences opens the model it builds", {
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    d <- .pex_sequence_defaults
+    session$setInputs(seq_open = 1)
+    session$setInputs(seq_name = "Sequences", seq_treatments = d$treatments,
+                      seq_orders = d$sequences, seq_all = FALSE, seq_lines = 2, seq_death = 0.02,
+                      seq_death_after = 0.1, seq_cost_after = 3000, seq_utility_after = 0.6,
+                      seq_cycle = "3 months", seq_horizon = 30)
+    session$setInputs(seq_create = 1)
+    expect_identical(model()$name, "Sequences")
+    expect_identical(model()$settings$n_cycles, 120L)
+    session$setInputs(seq_all = TRUE, seq_create = 2)
+    expect_identical(nrow(model()$strategies), 6L)
+    session$setInputs(seq_death = 1, seq_create = 3)
+    expect_match(as.character(output$seq_error$html), "probability of death on treatment",
+                 fixed = TRUE)
+  })
+})

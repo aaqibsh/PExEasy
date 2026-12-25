@@ -190,7 +190,8 @@ pexeasy_app <- function(model = NULL) {
   "Chronic disease: a treatment that prevents it (Markov)" = "chronic",
   "Screening: a test that finds a disease early (decision tree)" = "screening_tree",
   "Vaccination: protection that wanes (Markov)" = "vaccination",
-  "Cancer drug: progression-free and overall survival (partitioned survival)" = "cancer_psm")
+  "Cancer drug: progression-free and overall survival (partitioned survival)" = "cancer_psm",
+  "Treatment sequences: lines of treatment in different orders (Markov)" = "sequences")
 
 .pex_new_model <- function() {
   pex_model(
@@ -1493,6 +1494,8 @@ pexeasy_app <- function(model = NULL) {
           shiny::actionButton("new_model", "Start a new model"),
           shiny::actionButton("wz_open", "Build a model step by step",
                               title = "Questions in plain words, for those new to these models"),
+          shiny::actionButton("seq_open", "Build treatment sequences",
+                              title = "Lines of treatment one after another, in different orders"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
                            width = "100%")))),
@@ -4066,7 +4069,30 @@ pexeasy_app <- function(model = NULL) {
     })
     shiny::observeEvent(input$nm_template, {
       kind <- input$nm_template_kind
-      replace_model(if (is.null(kind) || kind == "chronic") .pex_new_model() else pex_example(kind))
+      replace_model(if (is.null(kind) || kind == "chronic") {
+        .pex_new_model()
+      } else if (kind == "sequences") {
+        .pex_sequence_example()
+      } else {
+        pex_example(kind)
+      })
+    })
+    # Build treatment sequences (D230): lines of treatment one after another.
+    seq_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$seq_open, {
+      seq_error(NULL)
+      shiny::showModal(.pex_sequence_dialog())
+    })
+    output$seq_error <- shiny::renderUI({
+      if (!is.null(seq_error())) shiny::div(class = "alert alert-danger py-2", seq_error())
+    })
+    shiny::observeEvent(input$seq_create, {
+      m <- tryCatch(.pex_sequence_from_dialog(input), error = function(e) {
+        msg <- sub("^[a-z_]+\\(\\): ", "", conditionMessage(e))
+        seq_error(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+        NULL
+      })
+      if (!is.null(m)) replace_model(m)
     })
     # Build a model step by step: a Markov model or a patient-level simulation
     # from questions in plain words (D124, D162).

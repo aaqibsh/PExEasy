@@ -41,6 +41,7 @@ reference:
   - title: Build and check a model
     contents:
       - pex_model
+      - pex_sequence_model
       - pex_settings
       - pex_hta_presets
       - pex_life_table

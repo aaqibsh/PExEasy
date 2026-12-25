@@ -8795,3 +8795,37 @@ later), **Open** (needs your input before going further).
   their row order, so the rows must go from the worst off to the best off;
   (6) the QALE figures are facts from a CC BY-NC article, cited, not its
   text; (7) no PSA of it yet.
+
+### D230. Treatment sequences — Adopted **[discuss]**
+
+- **What:** `pex_sequence_model(treatments, sequences, ...)`
+  (R/pex_sequence_f.R) builds a Markov model with states Line 1 to Line L
+  (L the longest sequence), No further treatment and Dead, a strategy per
+  sequence (the first the comparator) and yearly rate transitions (D186):
+  a treatment is stopped at log(2) / its median years on it (exponential
+  time on treatment), leading to the next line or to no further treatment;
+  death at -log(1 - p) on treatment and after the last line. Yearly costs
+  (unit year) and utilities per line; a treatment's one-off cost at its
+  start counts at the start for line 1 (start values) and, for a later
+  line, as the line before's rate of stopping times the cost (a yearly
+  cost of the line before), which counts every start, also of people who
+  go through a line within one cycle, as arrivals at the cycles' ends would
+  not. Parameters (tot_, c_, u_, sc_, p_death, p_death_after, c_after,
+  u_after) with beta-PERT distributions and DSA ranges of 20% either way
+  (probabilities of death at most halfway to 1). `pex_all_sequences()`:
+  every order of `lines` treatments (at most 1,000). The app: *Build
+  treatment sequences* on the Start page (at most 120 sequences) and a
+  template in *Start a new model*. Smoke run: two sequences equal a hand
+  calculation with the matrix exponential to the cent.
+- **Why:** sequences of treatments (rheumatoid arthritis, multiple
+  sclerosis, cancers) are common in HTA and tedious to build by hand: each
+  order needs its own transitions and values.
+- **[discuss]:** (1) exponential time on treatment from the median (a
+  constant rate); curves of time on treatment, or rates that change with
+  the time on a line, need the model edited (tunnel states); (2) one
+  probability of death on treatment for every line, and one after; (3) a
+  treatment's time on it, cost and utility are the same on every line (no
+  loss of effect in later lines unless edited); (4) start costs of later
+  lines as rate times cost (exact in continuous time) rather than entry
+  values; (5) 20% ranges as placeholders for the evidence's; (6) at most
+  120 sequences in the app and 1,000 in `pex_all_sequences()`.
