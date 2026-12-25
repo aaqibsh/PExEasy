@@ -28208,6 +28208,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_diagnostic_tree()`, `.pex_diagnostic_dialog()`, `.pex_diagnostic_from_dialog()` (R/pex_tree_f.R); the start card's button `dx_open` and the server (`dx_create`, `dx_error`). One test (run once: 5 passed; costs worked by hand for no test, one test and both rules).
 
+## 11.159 Short cycles with yearly results (D291)
+
+`pex_by_year()` (R/pex_outcomes_f.R); the app's `res_cycles_by_year`. One test (run once: 3 passed; the yearly sums equal the totals and the trace matches at year ends). Gap L40 for cycles of varying length.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

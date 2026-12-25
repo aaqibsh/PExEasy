@@ -2879,6 +2879,8 @@ pexeasy_app <- function(model = NULL) {
         shiny::p(class = "text-muted",
                  "Cycle 1 also holds the one-off costs and QALYs counted at the start."),
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
+        # Shorter cycles added up by year (D291).
+        shiny::checkboxInput("res_cycles_by_year", "Add up by year", FALSE),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))),
     des_only(bslib::accordion(
       open = FALSE,
@@ -6539,6 +6541,18 @@ pexeasy_app <- function(model = NULL) {
       res <- need_results()
       st <- input$res_cycles_strategy
       shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
+      if (isTRUE(input$res_cycles_by_year)) {
+        y <- pex_by_year(res)
+        y <- y[y$strategy == st, , drop = FALSE]
+        states <- colnames(res$trace[[st]])
+        out <- data.frame(Year = y$year, Cost = .pex_fmt(y$cost, 2),
+                          QALYs = .pex_fmt_small(y$qaly, 4),
+                          `Discounted cost` = .pex_fmt(y$cost_disc, 2),
+                          `Discounted QALYs` = .pex_fmt_small(y$qaly_disc, 4),
+                          check.names = FALSE)
+        return(cbind(out, as.data.frame(lapply(y[states], function(v) .pex_fmt(v, 4)),
+                                        check.names = FALSE)))
+      }
       d <- res$cycles[[st]]
       tr <- res$trace[[st]][-1L, , drop = FALSE]
       out <- data.frame(Cycle = d$cycle, `Start (years)` = signif(d$time, 6),

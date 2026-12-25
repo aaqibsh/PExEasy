@@ -32,7 +32,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 1 | A decision tree followed by a Markov model | The tree covers the first weeks, such as an acute event; its end branches start people in the Markov model's states. Today the tree's results are copied across by hand. | High | M | Done |
 | 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | Done |
 | 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | Chosen |
-| 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Chosen |
+| 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Done |
 | 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Done |
 | 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Chosen |
 | 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | Deferred |
@@ -280,6 +280,7 @@ Engine (WARDEN's code), Data, Code health.
 | L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check at the testing pass (D273) |
 | L38 | Simulations count every cost category | The payer's and society's perspectives (D278) weight cohort models and trees; a simulation's costs are its outcomes, all counted. | Missing | Mark outcomes by perspective in simulations |
 | L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Missing | Add verified value sets and the mapping |
+| L40 | Cycles of different lengths in one run | Item 4 is met by short cycles and yearly sums (`pex_by_year()`); one run with weekly then yearly cycles is not built, as the cycle length enters the engine in about 25 places. | Missing | Build after the testing pass |
 
 ### The simulation engine (WARDEN's code)
 

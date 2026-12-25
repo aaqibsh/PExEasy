@@ -722,3 +722,52 @@ pex_cost_benefit <- function(results, investment, value_per_qaly = 0, comparator
   })
   do.call(rbind, rows)
 }
+
+#' Results by year from shorter cycles
+#'
+#' Adds up each strategy's results by year of the time horizon (D291): costs,
+#' QALYs and life years, without and with discounting, from a model whose
+#' cycles are shorter than a year, such as weekly cycles that capture early
+#' events. Each cycle counts in the year in which it starts, so a cycle that
+#' runs over the end of a year counts in the year it began. The share of the
+#' cohort in each state is the trace at the end of each year.
+#'
+#' @param results The results of [pex_run()] for a Markov or partitioned
+#'   survival model.
+#'
+#' @return A data frame with `strategy`, `year`, `cost`, `qaly`, `ly`,
+#'   `cost_disc`, `qaly_disc`, `ly_disc` and a column per state.
+#' @seealso [pex_run()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$settings$cycle_length <- 1 / 12
+#' m$settings$n_cycles <- 240
+#' head(pex_by_year(pex_run(m)))
+pex_by_year <- function(results) {
+  if (!inherits(results, "pex_results") || is.null(results$cycles) ||
+      !results$model$type %in% c("markov", "psm")) {
+    stop("pex_by_year(): 'results' must be the results of pex_run() for a Markov or ",
+         "partitioned survival model.", call. = FALSE)
+  }
+  h <- results$model$settings$cycle_length
+  rows <- lapply(names(results$cycles), function(s) {
+    d <- results$cycles[[s]]
+    year <- floor(d$time + 1e-9) + 1L
+    sums <- vapply(c("cost", "qaly", "ly", "cost_disc", "qaly_disc", "ly_disc"),
+                   \(v) tapply(d[[v]], year, sum), numeric(length(unique(year))))
+    sums <- matrix(sums, ncol = 6L, dimnames = list(NULL, colnames(sums) %||%
+      c("cost", "qaly", "ly", "cost_disc", "qaly_disc", "ly_disc")))
+    years <- sort(unique(year))
+    tr <- results$trace[[s]]
+    # The trace at the end of each year: after the year's last cycle.
+    last <- vapply(years, \(y) max(which(year == y)), 1L)
+    out <- data.frame(strategy = s, year = years, sums, check.names = FALSE)
+    cbind(out, as.data.frame(tr[last + 1L, , drop = FALSE], check.names = FALSE))
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  attr(out, "cycle_length") <- h
+  out
+}

@@ -119,3 +119,17 @@ test_that("pex_cost_benefit gives the net benefit, ratio, return and payback (D2
   expect_lt(pex_cost_benefit(r, "drug")$roi, 0)
   expect_error(pex_cost_benefit(r, "travel"), "cost categories")
 })
+
+test_that("pex_by_year adds up shorter cycles by year (D291)", {
+  m <- pex_example("hiv")
+  m$settings$cycle_length <- 1 / 12
+  m$settings$n_cycles <- 60
+  r <- pex_run(m)
+  y <- pex_by_year(r)
+  expect_equal(sort(unique(y$year)), 1:5)
+  expect_equal(sum(y$cost_disc[y$strategy == "Monotherapy"]),
+               r$summary$cost[r$summary$strategy == "Monotherapy"])
+  tr <- r$trace[["Combination"]]
+  expect_equal(unlist(y[y$strategy == "Combination" & y$year == 2, colnames(tr)]),
+               tr[25L, ], ignore_attr = TRUE)
+})
