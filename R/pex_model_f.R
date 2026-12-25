@@ -11,7 +11,8 @@
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular", "pert", "truncnormal", "dirichlet", "samples"),
+           "triangular", "pert", "truncnormal", "truncgamma", "trunclognormal", "dirichlet",
+           "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
@@ -999,14 +1000,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
 #'   `"lognormal"`, `"uniform"`, `"triangular"`, `"pert"` (beta-PERT),
-#'   `"truncnormal"` (a normal distribution cut at `min` and `max`),
-#'   `"dirichlet"`, drawn with its group of the `dirichlet` table, or
-#'   `"samples"`, drawn from the `samples`), `se` (standard error for normal,
-#'   beta and gamma, the standard deviation of a truncated normal before it is
-#'   cut; standard error on the log scale for lognormal, whose `value` is the
-#'   median), `min` and `max` (uniform, triangular and PERT, the last two with
-#'   their mode at `value`; a truncated normal's bounds, either left blank for
-#'   none), `dsa_low` and `dsa_high` (bounds for deterministic sensitivity
+#'   `"truncnormal"`, `"truncgamma"` and `"trunclognormal"` (a normal, gamma
+#'   or lognormal distribution cut at `min` and `max`), `"dirichlet"`, drawn
+#'   with its group of the `dirichlet` table, or `"samples"`, drawn from the
+#'   `samples`), `se` (standard error for normal, beta and gamma, and for a
+#'   truncated normal or gamma before it is cut; standard error on the log
+#'   scale for lognormal, whose `value` is the median, truncated or not),
+#'   `min` and `max` (uniform, triangular and PERT, the last two with their
+#'   mode at `value`; a truncated distribution's bounds, either left blank
+#'   for none), `dsa_low` and `dsa_high` (bounds for deterministic sensitivity
 #'   analysis), and `source`, where the value comes from (a study, a database,
 #'   an assumption), which the report, the methods and the CHEERS checklist
 #'   show.
@@ -2756,18 +2758,30 @@ pex_set_samples <- function(model, samples, set = "Samples",
                   "distribution) must be between min and max.")
         }
       },
-      truncnormal = {
-        if (!need_se("truncated normal")) {
+      truncnormal = ,
+      truncgamma = ,
+      trunclognormal = {
+        # A normal, gamma or lognormal distribution cut at min and max (D209,
+        # D329): its value is the mean (the lognormal's median) before the cut.
+        kind <- c(truncnormal = "normal", truncgamma = "gamma", trunclognormal = "lognormal")[[d]]
+        if (kind != "normal" && v <= 0) {
+          log$add("error", "Parameters", nm, lab, "a truncated ", kind, " distribution ",
+                  "needs a value greater than 0.")
+        } else if (!need_se(paste("truncated", kind))) {
           NULL
         } else if (is.finite(lo) && is.finite(hi) && lo >= hi) {
-          log$add("error", "Parameters", nm, lab, "a truncated normal distribution needs ",
+          log$add("error", "Parameters", nm, lab, "a truncated ", kind, " distribution needs ",
                   "min below max.")
+        } else if (kind != "normal" && is.finite(hi) && hi <= 0) {
+          log$add("error", "Parameters", nm, lab, "a truncated ", kind, " distribution needs ",
+                  "a max above 0.")
         } else if ((is.finite(lo) && v < lo) || (is.finite(hi) && v > hi)) {
-          log$add("error", "Parameters", nm, lab, "the value (the mean of the normal ",
-                  "distribution before it is cut) must be between min and max.")
+          log$add("error", "Parameters", nm, lab, "the value (the ",
+                  if (kind == "lognormal") "median" else "mean", " of the ", kind,
+                  " distribution before it is cut) must be between min and max.")
         } else if (!is.finite(lo) && !is.finite(hi)) {
-          log$add("warning", "Parameters", nm, lab, "a truncated normal distribution ",
-                  "without a min or a max is a normal distribution: give the bounds that ",
+          log$add("warning", "Parameters", nm, lab, "a truncated ", kind, " distribution ",
+                  "without a min or a max is a ", kind, " distribution: give the bounds that ",
                   "cut it.")
         }
       },

@@ -28352,6 +28352,10 @@ tools/build_pexeasy_web.R; checked with a local build and Playwright: online vis
 
 R/pex_model_f.R (`.pex_hta_presets` in `local()`, help text), a test in test-pex_model_f.R (passes). That file's run also shows 7 failures that predate this batch: expectations written before D209 (truncnormal in the distribution list), D223 (`general_qalys` in the analysis settings), D250 (`n` in calibration targets), the warning that the cohort is still alive at the end of the horizon (the Dirichlet test), and two `rbind()` calls of sections that have gained columns (lines 834, 909). Left for the testing pass, where recorded decisions allow the test changes.
 
+## 11.196 Truncated gamma and lognormal distributions (D329)
+
+R/pex_model_f.R, pex_analysis_f.R, pex_calibrate_f.R, pex_distribution_f.R, pex_app_f.R, pex_report_f.R, pex_methods_f.R; a test in test-pex_analysis_f.R (passes, with the truncated normal's). Also the tools comparison: notes/tools-comparison.md and .csv (25 tools, 88 features), PExEasy's column (notes/tools/pexeasy_column.py) and a private comparison page (artifact d121d3b5-3a79-4db2-b03a-d5ad82d51a9b); items 91 and 92 come from it.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -972,6 +972,32 @@ test_that("a truncated normal parameter stays within its bounds", {
   expect_match(pex_validate(bad)$message, "without a min or a max", all = FALSE)
 })
 
+test_that("truncated gamma and lognormal parameters stay within their bounds (D329)", {
+  par <- data.frame(name = c("cost", "hr"), value = c(1000, 0.8),
+                    dist = c("truncgamma", "trunclognormal"), se = c(400, 0.3),
+                    min = c(500, NA), max = c(2000, 1))
+  m <- pex_model(states = c("A", "B"), strategies = "s", parameters = par)
+  expect_false(any(pex_validate(m)$section == "Parameters"))
+  s <- pex_sample_parameters(m, n_sim = 5000, seed = 1)
+  expect_true(all(s[, "cost"] >= 500 & s[, "cost"] <= 2000) && all(s[, "hr"] <= 1))
+  shape <- 1000^2 / 400^2
+  scale <- 400^2 / 1000
+  pa <- pgamma(500, shape, scale = scale)
+  expect_equal(.pex_qtruncgamma(0.5, 1000, 400, 500, 2000),
+               qgamma(pa + 0.5 * (pgamma(2000, shape, scale = scale) - pa), shape, scale = scale))
+  expect_equal(.pex_qtrunclnorm(0.5, 0.8, 0.3, NA, 1), qlnorm(0.5 * plnorm(1, log(0.8), 0.3),
+                                                               log(0.8), 0.3))
+  bad <- m
+  bad$parameters$value[2] <- 1.2
+  expect_match(pex_validate(bad)$message, "the median of the lognormal", all = FALSE)
+  bad$parameters$value[1] <- 0
+  expect_match(pex_validate(bad)$message, "truncated gamma distribution needs a value",
+               all = FALSE)
+  d <- pex_distribution("truncgamma", lower = 600, upper = 1500, value = 1000, max = 1400)
+  expect_identical(c(d$dist, d$max), c("truncgamma", "1400"))
+  expect_lte(d$quantiles[["97.5%"]], 1400)
+})
+
 test_that("a Latin hypercube puts one sample in each equal part of every distribution", {
   u <- .pex_psa_uniforms(40, 3, "latin")
   for (j in 1:3) expect_identical(sort(ceiling(40 * u[, j])), as.numeric(1:40))

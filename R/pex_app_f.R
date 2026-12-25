@@ -640,8 +640,9 @@ pexeasy_app <- function(model = NULL) {
 # "fit" takes the standard error fitted to both limits and "width" the normal
 # approximation, and the sentence gives the other too (D60).
 .pex_ci_note <- function(par, lower, upper, level, method = "width") {
-  # A truncated normal's standard error is the normal's before it is cut.
-  d <- if (identical(par$dist, "truncnormal")) "normal" else par$dist
+  # A truncated distribution's standard error is the one before it is cut.
+  d <- c(truncnormal = "normal", truncgamma = "gamma", trunclognormal = "lognormal",
+         stats::setNames(par$dist, par$dist))[[par$dist]]
   none <- function(...) list(se = NA_real_, text = paste0(...))
   if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
     return(none("Give ", par$name, " a normal, beta, gamma or lognormal distribution in ",
@@ -2112,7 +2113,8 @@ pexeasy_app <- function(model = NULL) {
                        shiny::numericInput("dc_un", "Out of (people; for a gamma, time at risk)",
                                            NA, width = "16rem")),
                      shiny::conditionalPanel(
-                       "input.dc_dist == 'truncnormal' && input.dc_from != 'range'",
+                       paste("['truncnormal', 'truncgamma', 'trunclognormal']",
+                             ".indexOf(input.dc_dist) >= 0 && input.dc_from != 'range'"),
                        class = "pex-inline",
                        shiny::numericInput("dc_tmin", "Cut below (optional)", NA, width = "10rem"),
                        shiny::numericInput("dc_tmax", "Cut above (optional)", NA,
@@ -5637,7 +5639,7 @@ pexeasy_app <- function(model = NULL) {
         events_n = list(events = num("dc_events"), n = num("dc_n")),
         events_time = list(events = num("dc_events2"), time = num("dc_time")),
         list(min = num("dc_min"), value = num("dc_mode"), max = num("dc_max")))
-      if (dist == "truncnormal" && from != "range") {
+      if (dist %in% c("truncnormal", "truncgamma", "trunclognormal") && from != "range") {
         args <- c(args, list(min = num("dc_tmin"), max = num("dc_tmax")))
       }
       args <- args[!vapply(args, is.null, TRUE)]

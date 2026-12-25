@@ -2,8 +2,8 @@
 
 # The distributions the calculator makes: those of the PSA but the fixed and
 # Dirichlet ones.
-.pex_calc_dists <- c("normal", "lognormal", "beta", "gamma", "truncnormal", "uniform",
-                     "triangular", "pert")
+.pex_calc_dists <- c("normal", "lognormal", "beta", "gamma", "truncnormal", "truncgamma",
+                     "trunclognormal", "uniform", "triangular", "pert")
 
 #' A parameter's distribution from what is known about it
 #'
@@ -33,11 +33,13 @@
 #' * for a uniform distribution `min` and `max`, and for a triangular or
 #'   beta-PERT distribution also `value`, its most likely value.
 #'
-#' A truncated normal distribution takes any of the first four and is cut at
-#' `min`, `max` or both.
+#' A truncated normal, gamma or lognormal distribution takes any of the first
+#' four, as the distribution it cuts does, and is cut at `min`, `max` or both
+#' (D329).
 #'
 #' @param dist The distribution: `"normal"`, `"lognormal"`, `"beta"`,
-#'   `"gamma"`, `"truncnormal"`, `"uniform"`, `"triangular"` or `"pert"`.
+#'   `"gamma"`, `"truncnormal"`, `"truncgamma"`, `"trunclognormal"`,
+#'   `"uniform"`, `"triangular"` or `"pert"`.
 #' @param value,se The value (the base case) and the standard error.
 #' @param mean,sd The mean and the standard deviation.
 #' @param lower,upper,level The limits of a confidence interval and its
@@ -95,6 +97,10 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
   given <- function(...) !any(vapply(list(...), is.null, TRUE))
   note <- ""
   lo <- hi <- NA_real_
+  # A truncated distribution's value and standard error are those of the one
+  # it cuts (D209, D329).
+  cut <- dist %in% c("truncnormal", "truncgamma", "trunclognormal")
+  kind <- if (cut) sub("^trunc", "", dist) else dist
   if (dist %in% c("uniform", "triangular", "pert")) {
     if (!given(min, max)) refuse("a ", dist, " distribution needs 'min' and 'max'.")
     if (!(min < max)) refuse("'min' must be below 'max'.")
@@ -114,18 +120,18 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
     if (given(lower, upper)) {
       if (!(level > 0 && level < 1)) refuse("'level' must be between 0 and 1, such as 0.95.")
       if (!(lower < upper)) refuse("'lower' must be below 'upper'.")
-      if (dist == "lognormal" && lower <= 0) refuse("a lognormal interval needs limits above 0.")
+      if (kind == "lognormal" && lower <= 0) refuse("a lognormal interval needs limits above 0.")
       if (is.null(value)) {
-        if (dist %in% c("beta", "gamma")) {
-          refuse("a ", dist, " distribution from an interval needs 'value', the estimate ",
+        if (kind %in% c("beta", "gamma")) {
+          refuse("a ", kind, " distribution from an interval needs 'value', the estimate ",
                  "the interval is around.")
         }
-        value <- if (dist == "lognormal") sqrt(lower * upper) else (lower + upper) / 2
+        value <- if (kind == "lognormal") sqrt(lower * upper) else (lower + upper) / 2
       }
       if (value <= lower || value >= upper) refuse("'value' must be inside the interval.")
-      fitted <- dist %in% c("beta", "gamma")
+      fitted <- kind %in% c("beta", "gamma")
       se <- tryCatch(
-        pex_se_from_ci(lower, upper, if (dist == "truncnormal") "normal" else dist, level,
+        pex_se_from_ci(lower, upper, kind, level,
                        value = if (fitted) value),
         error = function(e) refuse(sub("^pex_se_from_ci\\(\\): ", "", conditionMessage(e))))
       from <- paste0("a ", format(100 * level), "% interval")
@@ -134,32 +140,32 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
         refuse("'q1', 'median' and 'q3' must be in increasing order.")
       }
       z <- 2 * stats::qnorm(0.75)
-      if (dist %in% c("normal", "truncnormal")) {
+      if (kind == "normal") {
         value <- median
         se <- (q3 - q1) / z
-      } else if (dist == "lognormal") {
+      } else if (kind == "lognormal") {
         if (q1 <= 0) refuse("a lognormal distribution needs quartiles above 0.")
         value <- median
         se <- (log(q3) - log(q1)) / z
       } else {
-        fit <- .pex_dist_fit_quartiles(dist, q1, median, q3)
+        fit <- .pex_dist_fit_quartiles(kind, q1, median, q3)
         value <- fit$value
         se <- fit$se
         note <- fit$note
       }
       from <- "a median and quartiles"
     } else if (!is.null(prior) && given(events) && (given(n) || given(time))) {
-      post <- .pex_dist_update(prior, dist, events, n, time)
+      post <- .pex_dist_update(prior, kind, events, n, time)
       value <- post$value
       se <- post$se
       from <- post$from
     } else if (given(events) && (given(n) || given(time))) {
-      if (dist == "beta" && given(n)) {
+      if (kind == "beta" && given(n)) {
         if (!(events > 0 && events < n)) refuse("'events' must be above 0 and below 'n'.")
         value <- events / n
         se <- sqrt(value * (1 - value) / (n + 1))
         from <- "events out of a number of people"
-      } else if (dist == "gamma" && given(time)) {
+      } else if (kind == "gamma" && given(time)) {
         if (!(events > 0 && time > 0)) refuse("'events' and 'time' must be above 0.")
         value <- events / time
         se <- sqrt(events) / time
@@ -169,7 +175,7 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
                "(in a 'time' at risk).")
       }
     } else if (given(mean, sd)) {
-      if (dist == "lognormal") {
+      if (kind == "lognormal") {
         if (mean <= 0) refuse("a lognormal distribution needs a mean above 0.")
         cv2 <- (sd / mean)^2
         value <- mean / sqrt(1 + cv2)
@@ -189,10 +195,10 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
              "quartiles ('median', 'q1' and 'q3'), or 'events' with 'n' or 'time'.")
     }
     if (!(se > 0)) refuse("the standard error must be above 0.")
-    if (dist %in% c("lognormal", "gamma") && !(value > 0)) {
-      refuse("a ", dist, " distribution needs a value above 0.")
+    if (kind %in% c("lognormal", "gamma") && !(value > 0)) {
+      refuse("a ", kind, " distribution needs a value above 0.")
     }
-    if (dist == "beta") {
+    if (kind == "beta") {
       if (!(value > 0 && value < 1)) refuse("a beta distribution needs a value between 0 and 1.")
       if (se^2 >= value * (1 - value)) {
         refuse("a beta distribution with mean ", format(signif(value, 4)),
@@ -200,7 +206,7 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
                ".")
       }
     }
-    if (dist == "truncnormal") {
+    if (cut) {
       lo <- if (is.null(min)) NA_real_ else min
       hi <- if (is.null(max)) NA_real_ else max
       if (!is.na(lo) && !is.na(hi) && !(lo < hi)) refuse("'min' must be below 'max'.")
@@ -330,8 +336,9 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
 }
 
 .pex_dist_labels <- c(normal = "Normal", lognormal = "Lognormal", beta = "Beta",
-                      gamma = "Gamma", truncnormal = "Truncated normal", uniform = "Uniform",
-                      triangular = "Triangular", pert = "Beta-PERT")
+                      gamma = "Gamma", truncnormal = "Truncated normal",
+                      truncgamma = "Truncated gamma", trunclognormal = "Truncated lognormal",
+                      uniform = "Uniform", triangular = "Triangular", pert = "Beta-PERT")
 
 # One sentence on a distribution: what it is, its value and mean, and the
 # range of the middle 95% of its draws.

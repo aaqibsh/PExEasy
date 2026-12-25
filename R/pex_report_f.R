@@ -703,12 +703,15 @@ img, svg { max-width: 100%; height: auto; }
                 paste0(", from ", .pex_report_num(p$min),
                        ifelse(is.na(p$max), "", paste(" to", .pex_report_num(p$max)))))
   ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
-         ifelse(p$dist == "truncnormal", paste0("SE ", .pex_report_num(p$se), cut),
+         ifelse(p$dist %in% c("truncnormal", "truncgamma"),
+                paste0("SE ", .pex_report_num(p$se), cut),
+         ifelse(p$dist == "trunclognormal",
+                paste0("SE ", .pex_report_num(p$se), " (log scale)", cut),
          ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
                 ifelse(p$dist %in% c("uniform", "triangular", "pert"),
                        paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)),
                        ifelse(p$dist == "samples" & !is.na(k), sets,
-                              ifelse(p$dist == "dirichlet" & !is.na(j), groups, ""))))))
+                              ifelse(p$dist == "dirichlet" & !is.na(j), groups, "")))))))
 }
 
 # Each parameter of each set of samples of a model (D127), in the order of

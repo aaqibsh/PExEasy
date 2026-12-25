@@ -32,7 +32,8 @@ pex_distribution(
 }
 \arguments{
 \item{dist}{The distribution: \code{"normal"}, \code{"lognormal"}, \code{"beta"},
-\code{"gamma"}, \code{"truncnormal"}, \code{"uniform"}, \code{"triangular"} or \code{"pert"}.}
+\code{"gamma"}, \code{"truncnormal"}, \code{"truncgamma"}, \code{"trunclognormal"},
+\code{"uniform"}, \code{"triangular"} or \code{"pert"}.}
 
 \item{value, se}{The value (the base case) and the standard error.}
 
@@ -91,8 +92,9 @@ b + n - events) or Gamma(k + events, r + time);
 beta-PERT distribution also \code{value}, its most likely value.
 }
 
-A truncated normal distribution takes any of the first four and is cut at
-\code{min}, \code{max} or both.
+A truncated normal, gamma or lognormal distribution takes any of the first
+four, as the distribution it cuts does, and is cut at \code{min}, \code{max} or both
+(D329).
 }
 \examples{
 d <- pex_distribution("beta", events = 12, n = 100)

@@ -75,14 +75,15 @@ costs at the start are counted once in either unit.}
 \item{parameters}{Data frame of input parameters: \code{name}, \code{description},
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
 \code{"lognormal"}, \code{"uniform"}, \code{"triangular"}, \code{"pert"} (beta-PERT),
-\code{"truncnormal"} (a normal distribution cut at \code{min} and \code{max}),
-\code{"dirichlet"}, drawn with its group of the \code{dirichlet} table, or
-\code{"samples"}, drawn from the \code{samples}), \code{se} (standard error for normal,
-beta and gamma, the standard deviation of a truncated normal before it is
-cut; standard error on the log scale for lognormal, whose \code{value} is the
-median), \code{min} and \code{max} (uniform, triangular and PERT, the last two with
-their mode at \code{value}; a truncated normal's bounds, either left blank for
-none), \code{dsa_low} and \code{dsa_high} (bounds for deterministic sensitivity
+\code{"truncnormal"}, \code{"truncgamma"} and \code{"trunclognormal"} (a normal, gamma
+or lognormal distribution cut at \code{min} and \code{max}), \code{"dirichlet"}, drawn
+with its group of the \code{dirichlet} table, or \code{"samples"}, drawn from the
+\code{samples}), \code{se} (standard error for normal, beta and gamma, and for a
+truncated normal or gamma before it is cut; standard error on the log
+scale for lognormal, whose \code{value} is the median, truncated or not),
+\code{min} and \code{max} (uniform, triangular and PERT, the last two with their
+mode at \code{value}; a truncated distribution's bounds, either left blank
+for none), \code{dsa_low} and \code{dsa_high} (bounds for deterministic sensitivity
 analysis), and \code{source}, where the value comes from (a study, a database,
 an assumption), which the report, the methods and the CHEERS checklist
 show.}

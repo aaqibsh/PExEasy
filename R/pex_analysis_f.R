@@ -1700,22 +1700,42 @@ print.pex_summary <- function(x, ...) {
   a + r * stats::qbeta(u, 1 + 4 * (mode - a) / r, 1 + 4 * (b - mode) / r)
 }
 
-# Quantiles of a normal distribution with mean `mu` and standard deviation
-# `sigma` cut at `a` and `b`, either missing for none (D209). Above the mean,
-# the upper tail's probabilities keep their digits.
-.pex_qtruncnorm <- function(u, mu, sigma, a, b) {
+# Quantiles of a distribution cut at `a` and `b`, either missing for none
+# (D209, D329): `p` and `q` are its distribution and quantile functions, with
+# their parameters set. Where the lower bound is above `mid`, the upper
+# tail's probabilities keep their digits.
+.pex_qtrunc <- function(u, p, q, a, b, mid) {
   a <- if (length(a) == 0L || is.na(a)) -Inf else a
   b <- if (length(b) == 0L || is.na(b)) Inf else b
-  x <- if (a > mu) {
-    qa <- stats::pnorm(a, mu, sigma, lower.tail = FALSE)
-    qb <- stats::pnorm(b, mu, sigma, lower.tail = FALSE)
-    stats::qnorm(qa - u * (qa - qb), mu, sigma, lower.tail = FALSE)
+  x <- if (a > mid) {
+    qa <- p(a, lower.tail = FALSE)
+    qb <- p(b, lower.tail = FALSE)
+    q(qa - u * (qa - qb), lower.tail = FALSE)
   } else {
-    pa <- stats::pnorm(a, mu, sigma)
-    pb <- stats::pnorm(b, mu, sigma)
-    stats::qnorm(pa + u * (pb - pa), mu, sigma)
+    pa <- p(a)
+    pb <- p(b)
+    q(pa + u * (pb - pa))
   }
   pmin(pmax(x, a), b)
+}
+
+# A normal distribution with mean `mu` and standard deviation `sigma`, a
+# gamma with mean `mu` and standard error `sigma` (shape mu^2 / sigma^2), and
+# a lognormal with median `mu` and log-scale standard error `sigma`, each cut
+# at `a` and `b`.
+.pex_qtruncnorm <- function(u, mu, sigma, a, b) {
+  .pex_qtrunc(u, function(x, ...) stats::pnorm(x, mu, sigma, ...),
+              function(p, ...) stats::qnorm(p, mu, sigma, ...), a, b, mu)
+}
+.pex_qtruncgamma <- function(u, mu, sigma, a, b) {
+  shape <- mu^2 / sigma^2
+  scale <- sigma^2 / mu
+  .pex_qtrunc(u, function(x, ...) stats::pgamma(x, shape, scale = scale, ...),
+              function(p, ...) stats::qgamma(p, shape, scale = scale, ...), a, b, mu)
+}
+.pex_qtrunclnorm <- function(u, mu, sigma, a, b) {
+  .pex_qtrunc(u, function(x, ...) stats::plnorm(x, log(mu), sigma, ...),
+              function(p, ...) stats::qlnorm(p, log(mu), sigma, ...), a, b, mu)
 }
 
 .pex_quantile <- function(par, u) {
@@ -1729,6 +1749,8 @@ print.pex_summary <- function(x, ...) {
          triangular = .pex_qtriangle(u, par$min, v, par$max),
          pert = .pex_qpert(u, par$min, v, par$max),
          truncnormal = .pex_qtruncnorm(u, v, par$se, par$min, par$max),
+         truncgamma = .pex_qtruncgamma(u, v, par$se, par$min, par$max),
+         trunclognormal = .pex_qtrunclnorm(u, v, par$se, par$min, par$max),
          rep(v, length(u)))
 }
 

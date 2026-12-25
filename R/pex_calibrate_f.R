@@ -904,13 +904,25 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
       r <- par$max - par$min
       stats::pbeta((x - par$min) / r, 1 + 4 * (v - par$min) / r, 1 + 4 * (par$max - v) / r)
     },
-    truncnormal = {
+    truncnormal = ,
+    truncgamma = ,
+    trunclognormal = {
       a <- if (is.na(par$min)) -Inf else par$min
       b <- if (is.na(par$max)) Inf else par$max
-      pa <- stats::pnorm(a, v, se)
-      pmin(pmax((stats::pnorm(x, v, se) - pa) / (stats::pnorm(b, v, se) - pa), 0), 1)
+      p <- .pex_trunc_cdf(par$dist, v, se)
+      pa <- p(a)
+      pmin(pmax((p(x) - pa) / (p(b) - pa), 0), 1)
     },
     rep(NA_real_, length(x)))
+}
+
+# The distribution function of a truncated distribution before it is cut
+# (D209, D329), as .pex_quantile() parametrizes it.
+.pex_trunc_cdf <- function(dist, v, se) {
+  switch(dist,
+         truncnormal = function(x) stats::pnorm(x, v, se),
+         truncgamma = function(x) stats::pgamma(x, shape = v^2 / se^2, scale = se^2 / v),
+         trunclognormal = function(x) stats::plnorm(x, log(v), se))
 }
 
 # The log density of a parameter's distribution at x (D298), as
@@ -940,11 +952,18 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
       stats::dbeta((x - par$min) / r, 1 + 4 * (v - par$min) / r, 1 + 4 * (par$max - v) / r,
                    log = TRUE) - log(r)
     },
-    truncnormal = {
+    truncnormal = ,
+    truncgamma = ,
+    trunclognormal = {
       a <- if (is.na(par$min)) -Inf else par$min
       b <- if (is.na(par$max)) Inf else par$max
-      mass <- stats::pnorm(b, v, se) - stats::pnorm(a, v, se)
-      ifelse(x < a | x > b, -Inf, stats::dnorm(x, v, se, log = TRUE) - log(mass))
+      p <- .pex_trunc_cdf(par$dist, v, se)
+      dens <- switch(par$dist,
+                     truncnormal = stats::dnorm(x, v, se, log = TRUE),
+                     truncgamma = stats::dgamma(x, shape = v^2 / se^2, scale = se^2 / v,
+                                                log = TRUE),
+                     trunclognormal = stats::dlnorm(x, log(v), se, log = TRUE))
+      ifelse(x < a | x > b, -Inf, dens - log(p(b) - p(a)))
     },
     rep(-Inf, length(x)))
   out[is.na(out)] <- -Inf
@@ -1318,11 +1337,11 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   ok[beta] <- ok[beta] & x[beta] > 0 & x[beta] < 1 & p$se[beta]^2 < x[beta] * (1 - x[beta])
   share <- p$dist == "dirichlet"
   ok[share] <- ok[share] & x[share] > 0 & x[share] < 1
-  positive <- p$dist %in% c("gamma", "lognormal")
+  positive <- p$dist %in% c("gamma", "lognormal", "truncgamma", "trunclognormal")
   ok[positive] <- ok[positive] & x[positive] > 0
   tri <- p$dist %in% c("triangular", "pert")
   ok[tri] <- ok[tri] & x[tri] >= p$min[tri] & x[tri] <= p$max[tri]
-  cut <- p$dist == "truncnormal"
+  cut <- p$dist %in% c("truncnormal", "truncgamma", "trunclognormal")
   ok[cut] <- ok[cut] & (is.na(p$min[cut]) | x[cut] >= p$min[cut]) &
     (is.na(p$max[cut]) | x[cut] <= p$max[cut])
   ok
