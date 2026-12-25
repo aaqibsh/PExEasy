@@ -1,0 +1,327 @@
+# PExEasy Excel workbooks (D227) ------------------------------------------------------
+
+#' Write a PExEasy model and its results to an Excel workbook
+#'
+#' Writes the model's inputs and results to an Excel workbook (.xlsx), for
+#' review, for the tables of a dossier or for further work in a spreadsheet.
+#' The first sheet, About, lists the others: the settings; one sheet for each
+#' part of the inputs that has rows, named as the model's sections
+#' (`states`, `parameters`, ...); the base case (each strategy's results, the
+#' comparison with the comparator, the full incremental analysis, the costs by
+#' category, the results by state, the cohort trace and each cycle's results,
+#' or a decision tree's paths, or a simulation's patients); its checks; and
+#' the DSA, the scenarios and the PSA samples when they are given.
+#'
+#' Numbers are written in full; missing values are left blank, and values
+#' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
+#' The file is written in base R. A table with more rows or columns than a
+#' sheet holds (1,048,575 rows below its header, 16,384 columns) is left out,
+#' with a warning and a note on the About sheet, and text longer than a cell
+#' holds (32,767 characters) is cut, with a warning.
+#'
+#' @param model A PExEasy model (see [pex_model()]).
+#' @param file Path of the workbook to write, usually ending in `.xlsx`.
+#' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
+#'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
+#' @return `file`, invisibly.
+#' @seealso [pex_report()] for a report of the model and its analyses,
+#'   [pex_write_json()] for the model file that PExEasy opens again.
+#' @examples
+#' file <- tempfile(fileext = ".xlsx")
+#' pex_write_xlsx(pex_example("hiv"), file)
+#' @export
+pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL) {
+  model <- .pex_read_model(model, "pex_write_xlsx")
+  if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
+    stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
+         call. = FALSE)
+  }
+  .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL)
+  res <- pex_run(model)
+  writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa), file)
+  invisible(file)
+}
+
+# The bytes of the workbook of `model`, with its base-case results `res`
+# (NULL when there are none, and `note` says why) and the analyses given.
+.pex_xlsx_workbook <- function(model, res, dsa = NULL, scenarios = NULL, psa = NULL,
+                               note = NULL) {
+  .pex_xlsx(.pex_xlsx_sheets(model, res, dsa, scenarios, psa, note))
+}
+
+# The sheets of the workbook, a named list of data frames: About first, which
+# says what each other sheet holds and which were left out for their size.
+.pex_xlsx_sheets <- function(model, res, dsa, scenarios, psa, note) {
+  sheets <- list()
+  about <- character()
+  add <- function(name, df, what) {
+    if (is.null(df) || nrow(df) == 0L) return()
+    if (!.pex_xlsx_fits(df)) {
+      left <- paste0("Left out: its ", nrow(df), " rows and ", length(df), " columns are ",
+                     "more than a sheet holds (1,048,575 rows below the header, 16,384 ",
+                     "columns). The app's CSV downloads and R hold it.")
+      warning("pex_write_xlsx(): the sheet '", name, "' was left out: it has more rows or ",
+              "columns than a sheet holds.", call. = FALSE)
+      about[[name]] <<- left
+      return()
+    }
+    sheets[[name]] <<- df
+    about[[name]] <<- what
+  }
+  add("Settings", .pex_xlsx_settings(model), "The model's settings and those of its analyses.")
+  for (s in .pex_sections) {
+    add(s, model[[s]], paste("Inputs:", .pex_change_sections[[s]]))
+  }
+  type <- model$type
+  if (!is.null(res)) {
+    sm <- summary(res)
+    add("Results", res$summary, paste0("Each strategy's results (costs in ",
+                                       model$settings$currency, ")."))
+    add("Compared", sm$pairwise, paste0("Each strategy compared with ", sm$comparator,
+                                        ", at a threshold of ", .pex_money(sm$wtp, sm$currency),
+                                        " per QALY."))
+    add("Incremental", sm$incremental, "The full incremental analysis.")
+    add("Costs by category", res$costs_by_category, "Each strategy's costs by category.")
+    if (is.data.frame(res$by_state)) {
+      add("By state", res$by_state, "Each strategy's results by health state.")
+    }
+    if (type %in% c("markov", "psm")) {
+      h <- model$settings$cycle_length
+      trace <- do.call(rbind, lapply(names(res$trace), function(s) {
+        tr <- res$trace[[s]]
+        data.frame(strategy = s, cycle = seq_len(nrow(tr)) - 1L,
+                   time = (seq_len(nrow(tr)) - 1L) * h, tr, check.names = FALSE)
+      }))
+      add("Trace", trace, paste("The share of the cohort in each state at the start of each",
+                                "cycle (time in years); cycle 0 is the start."))
+      cycles <- do.call(rbind, lapply(names(res$cycles), function(s) {
+        data.frame(strategy = s, res$cycles[[s]], check.names = FALSE)
+      }))
+      add("Cycles", cycles, paste("Each strategy's results in each cycle, without and with",
+                                  "discounting (time in years at the start of the cycle)."))
+    }
+    if (is.data.frame(res$paths)) add("Paths", res$paths, "The paths of the decision tree.")
+    if (is.data.frame(res$patients)) {
+      add("Patients", res$patients, "Each simulated patient's outcomes.")
+    }
+    if (nrow(res$checks) > 0L) {
+      add("Checks", as.data.frame(unclass(res$checks)),
+          "The warnings and notes of the checks of the model and its results.")
+    }
+  }
+  if (!is.null(dsa)) {
+    add("DSA", dsa$runs,
+        "The one-way sensitivity analysis: each parameter at its low and high value.")
+  }
+  if (!is.null(scenarios)) add("Scenario results", scenarios$runs, "The results of each scenario.")
+  if (!is.null(psa)) {
+    # A PSA made elsewhere may have a parameter with the name of another
+    # column, which as.data.frame() refuses: its sheet is left out with the
+    # reason.
+    samples <- tryCatch(as.data.frame(psa), error = conditionMessage)
+    if (is.character(samples)) {
+      about[["PSA samples"]] <- paste("Left out:", samples)
+    } else {
+      add("PSA samples", samples, "Each PSA sample's parameters and results.")
+    }
+  }
+  labels <- c(markov = "Markov cohort model", psm = "Partitioned survival model",
+              decision_tree = "Decision tree", des = "Patient-level simulation")
+  items <- data.frame(
+    Item = c("Model", "Description", "Type", "Written", "Results", names(about)),
+    Value = c(model$name, model$description, unname(labels[type]),
+              paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ", .pex_version()),
+              if (is.null(res)) note else "The base case, with the analyses below.",
+              unname(about)))
+  c(list(About = items), sheets)
+}
+
+# The model's settings, then those of its analyses: a value is a number when
+# it is one, else text, with the values of a list joined by commas.
+.pex_xlsx_settings <- function(model) {
+  value_of <- function(v) {
+    if (length(v) == 0L) return(NA)
+    if (is.numeric(v) && length(v) == 1L) return(v)
+    paste(as.character(v), collapse = ", ")
+  }
+  groups <- list(model = model$settings, analyses = model$analysis_settings)
+  out <- lapply(names(groups), function(g) {
+    s <- groups[[g]]
+    if (length(s) == 0L) return(NULL)
+    data.frame(group = g, setting = names(s), value = I(lapply(s, value_of)),
+               row.names = NULL)
+  })
+  do.call(rbind, out)
+}
+
+# Whether a sheet holds the data frame `df` below a header row.
+.pex_xlsx_fits <- function(df) nrow(df) <= 1048575L && length(df) <= 16384L
+
+# The letters of spreadsheet columns 1, 2, ...: A to Z, then AA to ZZ, then
+# AAA onwards.
+.pex_xlsx_columns <- function(k) {
+  out <- character(length(k))
+  k <- as.integer(k)
+  while (any(k > 0L)) {
+    left <- k > 0L
+    r <- (k[left] - 1L) %% 26L
+    out[left] <- paste0(LETTERS[r + 1L], out[left])
+    k[left] <- (k[left] - 1L) %/% 26L
+  }
+  out
+}
+
+# Text for a cell: UTF-8, at most the 32,767 characters a cell holds, escaped
+# for XML without the control characters that XML 1.0 cannot hold.
+.pex_xlsx_text <- function(x) {
+  x <- .pex_utf8(as.character(x))
+  long <- !is.na(x) & nchar(x, type = "chars", allowNA = TRUE) > 32767L
+  if (any(long, na.rm = TRUE)) {
+    long[is.na(long)] <- FALSE
+    x[long] <- substr(x[long], 1L, 32767L)
+    warning("pex_write_xlsx(): text longer than the 32,767 characters a cell holds was cut.",
+            call. = FALSE)
+  }
+  .pex_docx_text(x)
+}
+
+# The cells of one column, `refs` their references (such as "B2"): numbers
+# in full, TRUE and FALSE as such, text inline (a cell of text is never read
+# as a formula), Inf, -Inf and NaN as text, and NA as no cell. A list column
+# holds a number or text in each row.
+.pex_xlsx_cells <- function(v, refs) {
+  text_cell <- function(ref, text) {
+    paste0("<c r=\"", ref, "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">", text,
+           "</t></is></c>")
+  }
+  if (is.factor(v)) v <- as.character(v)
+  if (is.list(v)) {
+    one_number <- vapply(v, \(e) is.numeric(e) && length(e) == 1L, logical(1))
+    num <- rep(NA_real_, length(v))
+    num[one_number] <- as.double(unlist(v[one_number]))
+    txt <- rep(NA_character_, length(v))
+    other <- !one_number & lengths(v) > 0L
+    txt[other] <- vapply(v[other], \(e) paste(as.character(e), collapse = ", "), character(1))
+    out <- .pex_xlsx_cells(num, refs)
+    out[!is.na(txt)] <- .pex_xlsx_cells(txt[!is.na(txt)], refs[!is.na(txt)])
+    return(out)
+  }
+  if (is.logical(v)) {
+    out <- paste0("<c r=\"", refs, "\" t=\"b\"><v>", as.integer(v), "</v></c>")
+    out[is.na(v)] <- ""
+    return(out)
+  }
+  if (is.numeric(v)) {
+    v <- as.double(v)
+    out <- paste0("<c r=\"", refs, "\"><v>", sprintf("%.17g", v), "</v></c>")
+    out[is.na(v)] <- ""
+    special <- is.nan(v) | is.infinite(v)
+    out[special] <- text_cell(refs[special], ifelse(is.nan(v[special]), "NaN",
+                                                    ifelse(v[special] > 0, "Inf", "-Inf")))
+    return(out)
+  }
+  v <- as.character(v)
+  out <- text_cell(refs, .pex_xlsx_text(v))
+  out[is.na(v)] <- ""
+  out
+}
+
+# The XML of a sheet of the data frame `df`, as a list of raw vectors (rows
+# are written 5,000 at a time to hold memory down): a bold header row that
+# stays in view, and columns about as wide as their first values.
+.pex_xlsx_sheet <- function(df) {
+  k <- length(df)
+  n <- nrow(df)
+  cols <- .pex_xlsx_columns(seq_len(k))
+  width <- vapply(seq_len(k), function(j) {
+    v <- utils::head(df[[j]], 100L)
+    v <- if (is.numeric(v)) format(signif(v, 7), trim = TRUE) else as.character(unlist(v))
+    w <- c(nchar(names(df)[j], type = "chars", allowNA = TRUE),
+           nchar(v, type = "chars", allowNA = TRUE))
+    min(60, max(8, max(w, na.rm = TRUE) + 2))
+  }, numeric(1))
+  header <- paste0("<c r=\"", cols, "1\" t=\"inlineStr\" s=\"1\"><is><t xml:space=\"preserve\">",
+                   .pex_xlsx_text(names(df)), "</t></is></c>", collapse = "")
+  head <- paste0(
+    .pex_xml_head,
+    "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ",
+    "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+    "<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" ",
+    "activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>",
+    "<cols>", paste0("<col min=\"", seq_len(k), "\" max=\"", seq_len(k), "\" width=\"", width,
+                     "\" customWidth=\"1\"/>", collapse = ""), "</cols>",
+    "<sheetData><row r=\"1\">", header, "</row>")
+  chunks <- list(charToRaw(enc2utf8(head)))
+  for (first in seq(1L, n, by = 5000L)[n > 0L]) {
+    rows <- first:min(n, first + 4999L)
+    r <- rows + 1L
+    cells <- lapply(seq_len(k), function(j) .pex_xlsx_cells(df[[j]][rows], paste0(cols[j], r)))
+    text <- paste0("<row r=\"", r, "\">", do.call(paste0, cells), "</row>", collapse = "")
+    chunks[[length(chunks) + 1L]] <- charToRaw(enc2utf8(text))
+  }
+  c(chunks, list(charToRaw("</sheetData></worksheet>")))
+}
+
+# The bytes of a workbook of `sheets`, a named list of data frames: each
+# name 1 to 31 characters, without []:*?/\, and unique whatever its case, as
+# Excel asks.
+.pex_xlsx <- function(sheets) {
+  names <- names(sheets)
+  if (is.null(names) || any(!nzchar(names) | nchar(names) > 31L) ||
+      any(grepl("[]*?:/\\\\[]", names)) || anyDuplicated(tolower(names))) {
+    stop("A workbook's sheets need names of 1 to 31 characters, without []:*?/\\, ",
+         "unique whatever their case.", call. = FALSE)
+  }
+  k <- seq_along(sheets)
+  ns <- "http://schemas.openxmlformats.org/"
+  rel <- paste0(ns, "officeDocument/2006/relationships/")
+  types <- paste0(
+    .pex_xml_head, "<Types xmlns=\"", ns, "package/2006/content-types\">",
+    "<Default Extension=\"rels\" ",
+    "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>",
+    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>",
+    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/",
+    "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>",
+    "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/",
+    "vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>",
+    paste0("<Override PartName=\"/xl/worksheets/sheet", k, ".xml\" ContentType=\"application/",
+           "vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>", collapse = ""),
+    "</Types>")
+  package_rels <- paste0(
+    .pex_xml_head, "<Relationships xmlns=\"", ns, "package/2006/relationships\">",
+    "<Relationship Id=\"rId1\" Type=\"", rel, "officeDocument\" Target=\"xl/workbook.xml\"/>",
+    "</Relationships>")
+  workbook <- paste0(
+    .pex_xml_head, "<workbook xmlns=\"", ns, "spreadsheetml/2006/main\" xmlns:r=\"", ns,
+    "officeDocument/2006/relationships\"><sheets>",
+    paste0("<sheet name=\"", .pex_xlsx_text(names), "\" sheetId=\"", k, "\" r:id=\"rId", k,
+           "\"/>", collapse = ""),
+    "</sheets></workbook>")
+  workbook_rels <- paste0(
+    .pex_xml_head, "<Relationships xmlns=\"", ns, "package/2006/relationships\">",
+    paste0("<Relationship Id=\"rId", k, "\" Type=\"", rel, "worksheet\" ",
+           "Target=\"worksheets/sheet", k, ".xml\"/>", collapse = ""),
+    "<Relationship Id=\"rId", length(k) + 1L, "\" Type=\"", rel, "styles\" ",
+    "Target=\"styles.xml\"/></Relationships>")
+  # Style 0 is the default; style 1 is bold, for the headers.
+  styles <- paste0(
+    .pex_xml_head, "<styleSheet xmlns=\"", ns, "spreadsheetml/2006/main\">",
+    "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font>",
+    "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>",
+    "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>",
+    "<fill><patternFill patternType=\"gray125\"/></fill></fills>",
+    "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border>",
+    "</borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" ",
+    "borderId=\"0\"/></cellStyleXfs><cellXfs count=\"2\">",
+    "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>",
+    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>",
+    "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/>",
+    "</cellStyles></styleSheet>")
+  parts <- list(`[Content_Types].xml` = types, `_rels/.rels` = package_rels,
+                `xl/workbook.xml` = workbook, `xl/_rels/workbook.xml.rels` = workbook_rels,
+                `xl/styles.xml` = styles)
+  parts <- lapply(parts, \(x) charToRaw(enc2utf8(x)))
+  sheet_parts <- lapply(sheets, .pex_xlsx_sheet)
+  names(sheet_parts) <- paste0("xl/worksheets/sheet", k, ".xml")
+  .pex_zip_raw(c(parts, sheet_parts))
+}

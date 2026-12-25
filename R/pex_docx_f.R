@@ -445,10 +445,12 @@
   "<w:pPr><w:ind w:left=\"360\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>",
   "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>")
 
-# The files `parts` (a named list of raw vectors, named by their paths) as
-# the bytes of a zip archive. R's gzip connection deflates each one: its
-# stream (RFC 1952) holds the deflate data and the CRC-32 that a zip entry
-# needs, after a header of 10 bytes when it has no optional fields.
+# The files `parts` (a named list of raw vectors, or of lists of raw vectors
+# that are written one after the other, named by their paths) as the bytes of
+# a zip archive. R's gzip connection deflates each one: its stream (RFC 1952)
+# holds the deflate data and the CRC-32 that a zip entry needs, after a header
+# of 10 bytes when it has no optional fields. Sizes and offsets of 2 GB or
+# more, which need the zip64 format, are refused.
 .pex_zip_raw <- function(parts) {
   int <- function(x, size) writeBin(as.integer(x), raw(), size = size, endian = "little")
   tmp <- tempfile(fileext = ".gz")
@@ -457,20 +459,24 @@
   central <- vector("list", length(parts))
   offset <- 0
   for (k in seq_along(parts)) {
-    data <- parts[[k]]
+    chunks <- if (is.list(parts[[k]])) parts[[k]] else list(parts[[k]])
+    size <- sum(as.numeric(lengths(chunks)))
     con <- gzfile(tmp, "wb", compression = 6)
-    tryCatch(writeBin(data, con), finally = close(con))
+    tryCatch(for (chunk in chunks) writeBin(chunk, con), finally = close(con))
     gz <- readBin(tmp, "raw", file.size(tmp))
     n <- length(gz)
     if (n < 18L || !identical(gz[1:4], as.raw(c(0x1f, 0x8b, 0x08, 0x00)))) {
       stop("R's gzip connection wrote an unexpected header.", call. = FALSE)
     }
     deflated <- gz[11:(n - 8L)]
+    if (max(size, offset + length(deflated)) >= 2^31 - 1024) {
+      stop("The file is too large: its parts must add up to less than 2 GB.", call. = FALSE)
+    }
     path <- charToRaw(enc2utf8(names(parts)[k]))
     # Version 2.0, no flags, deflated, dated 1 January 1980, then the CRC-32
     # (stored little-endian in the gzip trailer too) and the sizes.
     head <- c(int(20L, 2L), int(0L, 2L), int(8L, 2L), int(0L, 2L), int(33L, 2L),
-              gz[(n - 7L):(n - 4L)], int(length(deflated), 4L), int(length(data), 4L),
+              gz[(n - 7L):(n - 4L)], int(length(deflated), 4L), int(size, 4L),
               int(length(path), 2L), int(0L, 2L))
     entries[[k]] <- c(as.raw(c(0x50, 0x4b, 0x03, 0x04)), head, path, deflated)
     central[[k]] <- c(as.raw(c(0x50, 0x4b, 0x01, 0x02)), int(20L, 2L), head,

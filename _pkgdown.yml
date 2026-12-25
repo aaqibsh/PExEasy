@@ -122,6 +122,7 @@ reference:
       - pex_to_json
       - pex_to_link
       - pex_to_r_script
+      - pex_write_xlsx
       - pex_changes
       - pex_report
       - pex_methods

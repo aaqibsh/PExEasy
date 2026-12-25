@@ -27754,6 +27754,18 @@ written in test-pex_utility_norms_f.R, not run; one script ran (exact
 factors on a small model; HIV QALYs fall; 11.965 and 12.693 against the
 DSU's 11.96 and 12.689).
 
+## 11.97 An Excel workbook (D227)
+
+New R/pex_xlsx_f.R (`pex_write_xlsx()`, `.pex_xlsx_workbook()`,
+`.pex_xlsx_sheets()`, `.pex_xlsx_settings()`, `.pex_xlsx_fits()`,
+`.pex_xlsx_columns()`, `.pex_xlsx_text()`, `.pex_xlsx_cells()`,
+`.pex_xlsx_sheet()`, `.pex_xlsx()`); `.pex_zip_raw()` takes a part as a
+list of pieces and refuses 2 GB; the app's Workbook card and `dl_xlsx`.
+Test written in test-pex_xlsx_f.R, not run; one script ran (four example
+models and odd values written, read back by openpyxl and LibreOffice,
+values exact; 20,000 rows in 0.2 seconds). No existing test changed. Release
+check: open a workbook in Excel.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

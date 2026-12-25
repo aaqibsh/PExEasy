@@ -2783,6 +2783,13 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(bslib::card_header("Results"),
                   shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
                   shiny::downloadButton("dl_results", "Download results (.csv)")),
+      bslib::card(bslib::card_header("Workbook"),
+                  shiny::p("The inputs and results in one Excel workbook: the settings, a",
+                           "sheet for each part of the inputs, the base case (results,",
+                           "costs by category, results by state, the cohort trace and each",
+                           "cycle) and the DSA, scenarios and PSA samples while they are up",
+                           "to date."),
+                  shiny::downloadButton("dl_xlsx", "Download workbook (.xlsx)")),
       bslib::card(bslib::card_header("Report"),
                   shiny::p("A web page that describes the model, its inputs, checks and results,",
                            "with the sensitivity analyses that are up to date. Open it in a",
@@ -6279,6 +6286,28 @@ pexeasy_app <- function(model = NULL) {
     current_enbs <- \() if (!is.null(fresh(psa_res()))) enbs_state()$res
     # A calibration goes in while it is current (cal_current()).
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
+    # The workbook (D227) holds the inputs whatever their state; the results
+    # when the model has them, and else says why on its About sheet.
+    output$dl_xlsx <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), ".xlsx"),
+      content = function(file) {
+        tryCatch({
+          note <- web_note()
+          res <- NULL
+          if (is.null(note)) {
+            if (is_des()) simulate()
+            res <- base_run()$results
+            if (is.null(res)) note <- "The model has errors; fix them to export results."
+          }
+          writeBin(.pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
+                                      scenarios = fresh(scen_res()), psa = fresh(psa_res()),
+                                      note = note), file)
+        }, error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          writeBin(.pex_xlsx(list(About = data.frame(
+            Item = "Not written", Value = conditionMessage(e)))), file)
+        })
+      })
     # When a report or the methods cannot be written, the file says why, as
     # the notification does.
     # What could not be written, in a file of the format asked for ("html",

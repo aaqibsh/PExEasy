@@ -8714,3 +8714,24 @@ later), **Open** (needs your input before going further).
   and no cap), and values counted on entering a state or at the start,
   simulations and trees are left out; (6) no `pex_verify()` check of
   utilities above the norms yet.
+
+### D227. An Excel workbook of the model and its results — Adopted **[discuss]**
+
+- **What:** `pex_write_xlsx(model, file, dsa, scenarios, psa)` and the app's
+  *Workbook* card write an .xlsx in base R (R/pex_xlsx_f.R, with the zip
+  writer of D212, which now takes a part in pieces and refuses 2 GB or
+  more): About (what each sheet holds), Settings, one sheet per section of
+  the inputs with rows, named as the section, then Results, Compared,
+  Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients,
+  Checks, DSA, Scenario results and PSA samples. Text cells are inline
+  strings, so text such as "=1+1" is never a formula; numbers in 17
+  significant digits; NA blank; Inf and NaN as text; a bold header row that
+  stays in view. Read by openpyxl and LibreOffice in the smoke run.
+- **Why:** HTA submissions and reviewers work in Excel; the CSV downloads
+  gave one table each.
+- **[discuss]:** (1) values, not formulas: the workbook does not recompute
+  the model (a live Excel model is a much larger piece of work); (2) a table
+  too large for a sheet (over 1,048,575 rows or 16,384 columns) is left out
+  with a note, not cut; text over 32,767 characters is cut with a warning;
+  (3) not yet opened in Excel itself (release check); (4) the workbook of a
+  simulation runs it again in R, as the report does.
