@@ -85,5 +85,5 @@ PExEasy,E. Interface and practicalities,Published cross-validation against other
 PExEasy,E. Interface and practicalities,Documentation and tutorials,Yes,"help pages, articles, the app's guide",
 PExEasy,E. Interface and practicalities,Teaching features or materials,Yes,pex_exercises() (D310),"Exercises that check each step, a guided view and 30 examples."
 PExEasy,E. Interface and practicalities,Interface languages other than English,Partial,the app's menus (D231),"Menus, titles and buttons in Spanish, French and Portuguese; full translations are not planned."
-PExEasy,E. Interface and practicalities,Parallel computing,Yes,run_sim_parallel(),Several cores for simulations on the desktop; the website runs one worker.
+PExEasy,E. Interface and practicalities,Parallel computing,Yes,"run_sim_parallel() (D88, D331)","Several cores for simulations on the desktop; on the website, a simulation's PSA runs in up to four browser workers."
 PExEasy,E. Interface and practicalities,Known acceptance by HTA agencies,No,,A new tool: no known use in an HTA submission yet.

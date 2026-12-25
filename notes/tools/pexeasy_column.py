@@ -106,7 +106,7 @@ R = {
     "E11": (Y, "help pages, articles, the app's guide", ""),
     "E12": (Y, "pex_exercises() (D310)", "Exercises that check each step, a guided view and 30 examples."),
     "E13": (P, "the app's menus (D231)", "Menus, titles and buttons in Spanish, French and Portuguese; full translations are not planned."),
-    "E14": (Y, "run_sim_parallel()", "Several cores for simulations on the desktop; the website runs one worker."),
+    "E14": (Y, "run_sim_parallel() (D88, D331)", "Several cores for simulations on the desktop; on the website, a simulation's PSA runs in up to four browser workers."),
     "E15": (N, "", "A new tool: no known use in an HTA submission yet."),
 }
 
