@@ -28018,6 +28018,12 @@ script, app card. One test (run once: 9 passed); the app's card checked in
 Chromium (HAS preset fills the boxes; a change at 10 years gives the same
 base case as R).
 
+## 11.118 Calibration targets given as counts (D250)
+
+`n` in `calibration_targets` (model, grid, changes), `.pex_calibration_fit()`
+in the search, SIR and the texts, `.pex_fit_words()`, report and methods. One
+test (run once: 6 passed); THR with counts calibrates by search and by SIR.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

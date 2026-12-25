@@ -234,7 +234,8 @@ pex_changes <- function(old, new) {
     fields <- setdiff(names(.pex_cols[[sec]]), keys)
     labels <- switch(sec, scenarios = c(value = "Value in the scenario"),
                      subgroup_values = c(value = "Value in the subgroup"),
-                     calibration_targets = c(share = "Share (0 to 1)", weight = "Weight"),
+                     calibration_targets = c(share = "Share (0 to 1)", weight = "Weight",
+                                             n = "People observed"),
                      calibration_parameters = c(lower = "Lower bound", upper = "Upper bound",
                                                 start = "Starting values"),
                      .pex_change_fields[fields])

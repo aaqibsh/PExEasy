@@ -9177,3 +9177,18 @@ later), **Open** (needs your input before going further).
   first rate; it is meant for NICE's constant 3.5%. (4) One change only
   (the UK Green Book's several steps are not a reference case).
 
+### D250. Calibration targets given as counts — Adopted
+- **What:** PLAN.md 8.4 item 22. `calibration_targets` gains `n`, the
+  people a share was observed in (blank: none). Such a target adds its
+  weighted binomial deviance, 2[x log(x/(n m)) + (n − x) log((n − x)/(n(1 −
+  m)))] with x = n × share, to the measure of fit instead of its squared
+  difference (`.pex_calibration_fit()`), in the search and in SIR's
+  likelihood (exp of minus half the measure). A share of 0 or 1 that the
+  counts rule out is infeasible.
+- **Why:** targets often come as "112 of 140 alive"; their standard error
+  follows from the count, and a binomial likelihood is right near 0 and 1,
+  where the normal one is not.
+- **Note:** the result column keeps its name `sum_of_squares`; texts call
+  the measure "weighted sum of squared differences and binomial deviances"
+  when a target is a count.
+

@@ -19,6 +19,19 @@
 #' weight: a weight of 1 / SE^2 gives a chi-squared measure of fit,
 #' 1 / target^2 compares relative differences, and 0 leaves a target out.
 #'
+#' A target that gives the number of people its share was observed in (`n`),
+#' such as 112 alive of 140, is a count: it is fitted by its binomial deviance
+#' instead of its squared difference (D250),
+#' \deqn{D_i = 2\left[x_i \log\frac{x_i}{n_i m_i} + (n_i - x_i)
+#'   \log\frac{n_i - x_i}{n_i (1 - m_i)}\right], \quad x_i = n_i y_i,}{%
+#' D = 2 [x log(x / (n m)) + (n - x) log((n - x) / (n (1 - m)))], x = n y,}
+#' times its weight (1 when missing). The deviance is minus twice the
+#' binomial log-likelihood, less its largest value, so the sum of the
+#' deviances and of the other targets' squared differences weighted 1 / SE^2
+#' is minus twice the log-likelihood of all the targets, up to a constant. A
+#' model's share of 0 or 1 where people were observed with the other outcome
+#' is infeasible.
+#'
 #' The search uses [stats::optim()] with its default settings, as heemod's
 #' `calibrate_model()` does: Nelder-Mead (the default with two or more
 #' parameters), BFGS, L-BFGS-B (which keeps within the bounds) or, for one
@@ -46,7 +59,7 @@
 #' [pex_sample_parameters()] and the seed `control$seed` (1 by default),
 #' every other input at its base-case value. Each sample weighs as much as
 #' the likelihood of the targets, each normal around the model's share with a
-#' variance of 1 / weight:
+#' variance of 1 / weight (a count, binomial, as above):
 #' \deqn{L \propto \exp(-\frac{1}{2} \sum_i w_i (m_i - y_i)^2)}{%
 #' L ~ exp(-sum of w * (m - y)^2 / 2)}
 #' so the weight of each target must be 1 / SE^2, with SE the standard error
@@ -67,8 +80,9 @@
 #'   and starts are then the defaults of `lower`, `upper` and `start`.
 #' @param targets A data frame with a row per target: `strategy`, `state`,
 #'   `time` (years, within the time horizon), `share` (from 0 to 1) and
-#'   optionally `weight` (at least 0; 1 when missing); by default the model's
-#'   `calibration_targets`.
+#'   optionally `weight` (at least 0; 1 when missing) and `n` (the people the
+#'   share was observed in, at least 1; missing for a share without a count);
+#'   by default the model's `calibration_targets`.
 #' @param start Where each search starts: by default the base-case values (or
 #'   the starts of the model's parameters to calibrate); a numeric vector
 #'   named by the parameters or in their order; or a data frame or matrix
@@ -336,7 +350,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
         infeasible <<- infeasible + 1L
         return(infinite)
       }
-      sum(tg$weight * (m - tg$share)^2)
+      .pex_calibration_fit(m, tg)
     }
     res <- tryCatch({
       if (brent || method == "L-BFGS-B") {
@@ -489,7 +503,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     warnings_given <<- c(warnings_given, msg)
     warning(fn, msg, call. = FALSE)
   }
-  if (all(tg$weight[tg$weight > 0] == 1)) {
+  shares_only <- is.na(tg$n) & tg$weight > 0
+  if (any(shares_only) && all(tg$weight[shares_only] == 1)) {
     warn("every target has the weight 1, which the likelihood takes as a standard error of 1, ",
          "as wide as a share can be, so the posterior is close to the prior: give each target ",
          "the weight 1 / SE^2, with SE the standard error of its share.")
@@ -552,8 +567,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   # Weights in proportion to the likelihoods, scaled by the largest so that
   # they do not all round to 0.
   log_lik <- rep(-Inf, n_sim)
-  d <- shares[feasible, , drop = FALSE] - rep(tg$share, each = sum(feasible))
-  log_lik[feasible] <- -0.5 * drop(d^2 %*% tg$weight)
+  log_lik[feasible] <- -0.5 * .pex_calibration_fit(shares[feasible, , drop = FALSE], tg)
   w <- exp(log_lik - max(log_lik))
   w <- w / sum(w)
   ess <- 1 / sum(w^2)
@@ -597,7 +611,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                          stringsAsFactors = FALSE),
     start_values = matrix(base[parameters], 1L, dimnames = list(NULL, parameters)),
     values = matrix(means, 1L, dimnames = list(NULL, parameters)),
-    searches = data.frame(sum_of_squares = sum(tg$weight * (calibrated_shares - tg$share)^2),
+    searches = data.frame(sum_of_squares = .pex_calibration_fit(calibrated_shares, tg),
                           convergence = NA_integer_, message = NA_character_,
                           evaluations = n_sim, infeasible = infeasible,
                           stringsAsFactors = FALSE),
@@ -715,6 +729,35 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   start
 }
 
+# The measure of fit of the model's shares `m` to the targets `tg` (D101,
+# D250): the weighted sum of squared differences, a target with a count of
+# people (`n`) counted by its weighted binomial deviance instead, so that
+# both are minus twice a log-likelihood, up to a constant (for weights of
+# 1 / SE^2 on the shares). `m` is a vector of the targets' shares or a matrix
+# with a row per sample; one value per row. Targets weighing 0 are left out,
+# and a share of 0 or 1 that the counts rule out gives Inf.
+.pex_calibration_fit <- function(m, tg) {
+  m <- if (is.matrix(m)) m else matrix(m, 1L)
+  used <- which(tg$weight > 0)
+  counted <- used[!is.na(tg$n[used])]
+  plain <- setdiff(used, counted)
+  fit <- numeric(nrow(m))
+  if (length(plain) > 0L) {
+    d <- m[, plain, drop = FALSE] - rep(tg$share[plain], each = nrow(m))
+    fit <- fit + drop(d^2 %*% tg$weight[plain])
+  }
+  if (length(counted) > 0L) {
+    n <- rep(tg$n[counted], each = nrow(m))
+    x <- n * rep(tg$share[counted], each = nrow(m))
+    p <- m[, counted, drop = FALSE]
+    # a log(a / b), 0 when a is 0.
+    xlog <- function(a, b) ifelse(a > 0, a * log(a / b), 0)
+    deviance <- 2 * (xlog(x, n * p) + xlog(n - x, n * (1 - p)))
+    fit <- fit + drop(matrix(deviance, nrow(m)) %*% tg$weight[counted])
+  }
+  fit
+}
+
 # The targets given to pex_calibrate(), with a weight for each (1 when
 # missing), or an error that names the rows that cannot be used.
 .pex_calibration_targets <- function(targets, model) {
@@ -733,6 +776,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                    share = number(targets$share, "share"),
                    weight = if (is.null(targets$weight)) rep(1, nrow(targets)) else
                      number(targets$weight, "weight"),
+                   n = if (is.null(targets$n)) rep(NA_real_, nrow(targets)) else
+                     number(targets$n, "n"),
                    stringsAsFactors = FALSE)
   .pex_usable_targets(tg, model)
 }
@@ -740,6 +785,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 # The model's calibration targets, for pex_calibrate().
 .pex_model_targets <- function(model) {
   tg <- model$calibration_targets
+  if (is.null(tg$n)) tg$n <- rep(NA_real_, nrow(tg))
   if (nrow(tg) == 0L) {
     stop("pex_calibrate(): the model has no calibration targets: give 'targets', or list ",
          "them in the model's calibration_targets.", call. = FALSE)
@@ -766,7 +812,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 
 # Why each target cannot be used (NA when it can): it needs a strategy and a
 # state of the model, a time within the time horizon, a share from 0 to 1 and
-# a weight of at least 0 (a missing weight counts as 1).
+# a weight of at least 0 (a missing weight counts as 1), and a count of people
+# of at least 1, or none (D250).
 .pex_target_problems <- function(tg, model) {
   s <- model$settings
   horizon <- s$n_cycles * s$cycle_length
@@ -774,6 +821,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   time <- tg$time
   share <- tg$share
   weight <- tg$weight
+  people <- tg$n %||% rep(NA_real_, nrow(tg))
   problems <- cbind(
     ifelse(missing_text(tg$strategy), "the strategy is missing",
            ifelse(tg$strategy %in% model$strategies$name, NA_character_,
@@ -792,7 +840,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                   paste0("the share must be between 0 and 1",
                          ifelse(share > 1 & share <= 100, " (0.85 for 85%)", "")))),
     ifelse(is.na(weight) | (is.finite(weight) & weight >= 0), NA_character_,
-           "the weight must be a number of at least 0"))
+           "the weight must be a number of at least 0"),
+    ifelse(is.na(people) | (is.finite(people) & people >= 1), NA_character_,
+           "the people observed must be a number of at least 1, or blank for a share"))
   .pex_join_problems(problems)
 }
 
@@ -1004,6 +1054,7 @@ print.pex_calibration <- function(x, ...) {
     targets[["97.5%"]] <- num(tg$high)
   }
   if (any(tg$weight != 1)) targets$Weight <- num(tg$weight)
+  if (any(!is.na(tg$n %||% NA))) targets$People <- ifelse(is.na(tg$n), "-", num(tg$n))
   searches <- NULL
   if (nrow(x$searches) > 1L) {
     searches <- data.frame(Search = seq_len(nrow(x$searches)), check.names = FALSE)
@@ -1044,8 +1095,8 @@ print.pex_calibration <- function(x, ...) {
       ". The posterior is ", big(x$control$n_post), " samples drawn from them with ",
       "replacement in proportion to the weights (", big(s$unique), " distinct; an effective ",
       "sample size of ", format(round(s$ess, 1), big.mark = ","), "), and the calibrated ",
-      "values are its means: the weighted sum of squared differences from the targets was ",
-      fit(sum(tg$weight * (tg$start - tg$share)^2)), " at the start and ",
+      "values are its means: the ", .pex_fit_words(tg, TRUE), " was ",
+      fit(.pex_calibration_fit(tg$start, tg)), " at the start and ",
       fit(x$searches$sum_of_squares), " at the calibrated values."))
   }
   method <- c("Nelder-Mead" = "the Nelder-Mead method", BFGS = "the BFGS method",
@@ -1060,9 +1111,8 @@ print.pex_calibration <- function(x, ...) {
          if (n > 1L) paste0("The best search (", x$best, ") ") else "The search ", status,
          " after ", plural(sr$evaluations, "evaluation"),
          if (sr$infeasible > 0L) paste0(" (", sr$infeasible, " infeasible)"),
-         ": the ", if (any(tg$weight != 1)) "weighted ", "sum of squared differences from the ",
-         "targets was ", fit(sum(tg$weight * (tg$start - tg$share)^2)), " at the start and ",
-         fit(sr$sum_of_squares), " at the calibrated values.")
+         ": the ", .pex_fit_words(tg), " was ", fit(.pex_calibration_fit(tg$start, tg)),
+         " at the start and ", fit(sr$sum_of_squares), " at the calibrated values.")
 }
 
 # Whether a calibration ran on this version of the model, whose calibrated
@@ -1120,12 +1170,23 @@ print.pex_calibration <- function(x, ...) {
                     Model = num(cmp$model), Difference = num(cmp$difference),
                     check.names = FALSE)
   if (any(cmp$weight != 1)) out$Weight <- .pex_report_num(cmp$weight)
+  if (any(!is.na(cmp$n %||% NA))) out$People <- ifelse(is.na(cmp$n), "-", .pex_report_num(cmp$n))
   out
 }
 
 .pex_targets_sum <- function(cmp) {
-  paste0("Sum of squared differences", if (any(cmp$weight != 1)) " (weighted)", ": ",
-         format(signif(sum(cmp$weight * cmp$difference^2), 3)), ".")
+  words <- .pex_fit_words(cmp)
+  paste0(toupper(substr(words, 1L, 1L)), substring(words, 2L), ": ",
+         format(signif(.pex_calibration_fit(cmp$model, cmp), 3)), ".")
+}
+
+# The name of the measure of fit (D250), for the targets `tg`: "sum of squared
+# differences", weighted when a weight is not 1, with "and binomial
+# deviances" when a target has a count; `from` adds "from the targets".
+.pex_fit_words <- function(tg, from = FALSE) {
+  counts <- any(!is.na(tg$n %||% NA))
+  paste0(if (counts || any(tg$weight != 1)) "weighted ", "sum of squared differences",
+         if (counts) " and binomial deviances", if (from) " from the targets")
 }
 
 .pex_targets_note <- paste(
@@ -1145,9 +1206,10 @@ print.pex_calibration <- function(x, ...) {
 #'   survival model.
 #'
 #' @return A data frame with a row per target: `strategy`, `state`, `time`,
-#'   `share` (the target), `weight` (1 when blank), `model` (the model's
-#'   share) and `difference` (the model's share minus the target). The
-#'   weighted sum of squared differences that [pex_calibrate()] minimizes is
+#'   `share` (the target), `weight` (1 when blank), `n` (the people observed
+#'   for a count, else `NA`), `model` (the model's share) and `difference`
+#'   (the model's share minus the target). Without counts, the weighted sum
+#'   of squared differences that [pex_calibrate()] minimizes is
 #'   `sum(weight * difference^2)`.
 #' @seealso [pex_calibrate()], [pex_plot_calibration()]
 #' @export
@@ -1177,8 +1239,8 @@ pex_compare_targets <- function(results) {
       cells$w1[i] * tr[cells$k1[i] + 1L, tg$state[i]]
   }, numeric(1))
   data.frame(strategy = tg$strategy, state = tg$state, time = tg$time, share = tg$share,
-             weight = weight, model = share, difference = share - tg$share,
-             stringsAsFactors = FALSE)
+             weight = weight, n = tg$n %||% rep(NA_real_, nrow(tg)), model = share,
+             difference = share - tg$share, stringsAsFactors = FALSE)
 }
 
 #' Plot the calibration targets over the model's shares

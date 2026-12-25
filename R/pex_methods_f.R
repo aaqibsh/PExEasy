@@ -1637,6 +1637,28 @@ li { margin: 0.2em 0; }"
         list(math("w_i", "<i>w</i><sub><i>i</i></sub>"), " = the weight of target ", i)
       },
       list(math("n", "<i>n</i>"), " = the number of targets (", n_tg, ")")),
+    # Targets given as counts of people (D250).
+    if (any(!is.na(tg$n %||% NA))) {
+      list(.pex_doc_p("The targets observed in a known number of people (People in the ",
+                      "table) were counts: in the sum, their squared difference was replaced ",
+                      "by their binomial deviance, minus twice the binomial log-likelihood less ",
+                      "its largest value, times their weight:"),
+           .pex_doc_eq(paste0("D_i = 2\\left[x_i \\log\\frac{x_i}{n_i m_i} + (n_i - x_i) ",
+                              "\\log\\frac{n_i - x_i}{n_i (1 - m_i)}\\right], \\qquad ",
+                              "x_i = n_i t_i"),
+                       paste0("<i>D</i><sub><i>i</i></sub> = 2 [<i>x</i><sub><i>i</i></sub> ",
+                              "log(<i>x</i><sub><i>i</i></sub> / (<i>n</i><sub><i>i</i></sub> ",
+                              "<i>m</i><sub><i>i</i></sub>)) + (<i>n</i><sub><i>i</i></sub> ",
+                              "&minus; <i>x</i><sub><i>i</i></sub>) log((<i>n</i><sub><i>i</i>",
+                              "</sub> &minus; <i>x</i><sub><i>i</i></sub>) / (<i>n</i><sub><i>i",
+                              "</i></sub> (1 &minus; <i>m</i><sub><i>i</i></sub>)))], &emsp; ",
+                              "<i>x</i><sub><i>i</i></sub> = <i>n</i><sub><i>i</i></sub> ",
+                              "<i>t</i><sub><i>i</i></sub>")),
+           .pex_doc_p("with ", math("n_i", "<i>n</i><sub><i>i</i></sub>"), " the people ",
+                      "observed; with weights of 1 / SE", math("^2", "<sup>2</sup>"), " on the ",
+                      "other targets, the sum is minus twice the log-likelihood of all the ",
+                      "targets, up to a constant."))
+    },
     list(
       .pex_doc_p("The search used ", method, ", of R's ", code("optim()"), " function, with ",
                  settings, ". ",

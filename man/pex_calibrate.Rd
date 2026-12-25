@@ -24,8 +24,9 @@ and starts are then the defaults of \code{lower}, \code{upper} and \code{start}.
 
 \item{targets}{A data frame with a row per target: \code{strategy}, \code{state},
 \code{time} (years, within the time horizon), \code{share} (from 0 to 1) and
-optionally \code{weight} (at least 0; 1 when missing); by default the model's
-\code{calibration_targets}.}
+optionally \code{weight} (at least 0; 1 when missing) and \code{n} (the people the
+share was observed in, at least 1; missing for a share without a count);
+by default the model's \code{calibration_targets}.}
 
 \item{start}{Where each search starts: by default the base-case values (or
 the starts of the model's parameters to calibrate); a numeric vector
@@ -102,6 +103,19 @@ with \eqn{m_i} the model's share, \eqn{y_i} the target and \eqn{w_i} its
 weight: a weight of 1 / SE^2 gives a chi-squared measure of fit,
 1 / target^2 compares relative differences, and 0 leaves a target out.
 
+A target that gives the number of people its share was observed in (\code{n}),
+such as 112 alive of 140, is a count: it is fitted by its binomial deviance
+instead of its squared difference (D250),
+\deqn{D_i = 2\left[x_i \log\frac{x_i}{n_i m_i} + (n_i - x_i)
+  \log\frac{n_i - x_i}{n_i (1 - m_i)}\right], \quad x_i = n_i y_i,}{%
+D = 2 [x log(x / (n m)) + (n - x) log((n - x) / (n (1 - m)))], x = n y,}
+times its weight (1 when missing). The deviance is minus twice the
+binomial log-likelihood, less its largest value, so the sum of the
+deviances and of the other targets' squared differences weighted 1 / SE^2
+is minus twice the log-likelihood of all the targets, up to a constant. A
+model's share of 0 or 1 where people were observed with the other outcome
+is infeasible.
+
 The search uses \code{\link[stats:optim]{stats::optim()}} with its default settings, as heemod's
 \code{calibrate_model()} does: Nelder-Mead (the default with two or more
 parameters), BFGS, L-BFGS-B (which keeps within the bounds) or, for one
@@ -129,7 +143,7 @@ include that uncertainty. The parameters' distributions are the priors:
 \code{\link[=pex_sample_parameters]{pex_sample_parameters()}} and the seed \code{control$seed} (1 by default),
 every other input at its base-case value. Each sample weighs as much as
 the likelihood of the targets, each normal around the model's share with a
-variance of 1 / weight:
+variance of 1 / weight (a count, binomial, as above):
 \deqn{L \propto \exp(-\frac{1}{2} \sum_i w_i (m_i - y_i)^2)}{%
 L ~ exp(-sum of w * (m - y)^2 / 2)}
 so the weight of each target must be 1 / SE^2, with SE the standard error

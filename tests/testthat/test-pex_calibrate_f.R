@@ -363,3 +363,21 @@ test_that("the calibration plot is read at the model's times and at its targets'
                                          "[0-9.]+%; Target for A 50.0%; B [0-9.]+%; B at the ",
                                          "start [0-9.]+%$"))
 })
+
+test_that("calibration targets can be counts of people (D250)", {
+  tg <- data.frame(share = c(0.2, 0.5), weight = c(1, 2), n = c(NA, 40))
+  dev <- 2 * (20 * log(20 / (40 * 0.4)) + 20 * log(20 / (40 * 0.6)))
+  expect_equal(.pex_calibration_fit(c(0.25, 0.4), tg), 0.05^2 + 2 * dev)
+  expect_equal(.pex_calibration_fit(rbind(c(0.25, 0.4), c(0.25, 0.4)), tg),
+               rep(0.05^2 + 2 * dev, 2))
+  expect_identical(.pex_calibration_fit(c(0.25, 0), tg), Inf)
+  m <- pex_example("thr")
+  m$calibration_targets$n <- 500
+  m <- .pex_as_model(unclass(m))
+  cal <- pex_calibrate(m)
+  expect_match(.pex_calibration_sentence(cal), "binomial deviances")
+  expect_true("People" %in% names(.pex_calibration_tables(cal)$targets))
+  m$calibration_targets$n[1] <- 0.5
+  expect_match(paste(pex_validate(.pex_as_model(unclass(m)))$message, collapse = " "),
+               "people observed must be a number of at least 1")
+})

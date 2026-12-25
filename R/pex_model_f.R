@@ -65,7 +65,7 @@
                           new = NA_real_),
   budget_prevalent = list(strategy = "", state = "", current = NA_real_, new = NA_real_),
   calibration_targets = list(strategy = "", state = "", time = NA_real_, share = NA_real_,
-                             weight = NA_real_),
+                             weight = NA_real_, n = NA_real_),
   calibration_parameters = list(parameter = "", lower = NA_real_, upper = NA_real_,
                                 start = ""),
   items = list(name = "", description = "", level = "patient_strategy", expression = "",

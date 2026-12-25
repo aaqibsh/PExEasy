@@ -933,11 +933,14 @@ img, svg { max-width: 100%; height: auto; }
     },
     if (nrow(model$calibration_targets) > 0L && cohort) {
       ct <- model$calibration_targets
-      .pex_html_table(data.frame(Strategy = ct$strategy, State = ct$state,
-                                 `Time (years)` = .pex_report_num(ct$time),
-                                 `Share (0 to 1)` = .pex_report_num(ct$share),
-                                 Weight = .pex_report_num(ct$weight), check.names = FALSE),
-                      "llrrr", caption = "Calibration targets (they change no result)")
+      counts <- any(!is.na(ct$n %||% NA))
+      tbl <- data.frame(Strategy = ct$strategy, State = ct$state,
+                        `Time (years)` = .pex_report_num(ct$time),
+                        `Share (0 to 1)` = .pex_report_num(ct$share),
+                        Weight = .pex_report_num(ct$weight), check.names = FALSE)
+      if (counts) tbl[["People observed"]] <- .pex_report_num(ct$n)
+      .pex_html_table(tbl, if (counts) "llrrrr" else "llrrr",
+                      caption = "Calibration targets (they change no result)")
     },
     if (nrow(model$calibration_parameters) > 0L && cohort) {
       cp <- model$calibration_parameters
