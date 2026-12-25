@@ -1911,7 +1911,8 @@ li { margin: 0.2em 0; }"
                n <- length(tw$x_values)
                # A two-way PSA (D203): the same samples at every combination.
                psa <- isTRUE(tw$n_sim > 0L)
-               how <- c(if (identical(tw$sampling, "latin")) "a Latin hypercube",
+               how <- c(switch(tw$sampling %||% "random", latin = "a Latin hypercube",
+                               sobol = "randomly shifted Sobol points"),
                         if (!is.null(tw$seed)) paste("random seed", tw$seed))
                .pex_doc_p(code(tw$x), " (from ", num(tw$x_values[1L]), " to ",
                           num(tw$x_values[n]), ") and ", code(tw$y), " (from ",
@@ -2283,6 +2284,14 @@ li { margin: 0.2em 0; }"
                       list("with seed ", format(psa$seed, scientific = FALSE), " (",
                            code("set.seed()"), " in R)"),
                     ", and ran the model once with each sample.",
+                    if (identical(psa$sampling, "sobol")) {
+                      paste0(" The uniform numbers behind the samples were Sobol points ",
+                             "with the direction numbers of Joe and Kuo (2008), each ",
+                             "parameter's shifted by a random 31-bit number (a random ",
+                             "digital shift), so that the samples spread evenly over every ",
+                             "parameter and pair of parameters and their means were ",
+                             "unbiased.")
+                    },
                     if (identical(psa$sampling, "latin")) {
                       paste0(" The samples formed a Latin hypercube (McKay, Beckman and ",
                              "Conover, 1979): for each parameter, the interval from 0 to 1 ",
@@ -3156,6 +3165,9 @@ li { margin: 0.2em 0; }"
                          "Analysis Emerging Good Practices Task Force. Value Health.",
                          "2020;23(3):277-286. "),
                    url("https://doi.org/10.1016/j.jval.2020.01.004")),
+    joe_kuo = list(paste("Joe S, Kuo FY. Constructing Sobol sequences with better",
+                         "two-dimensional projections. SIAM J Sci Comput. 2008;30(5):2635-2654. "),
+                   url("https://doi.org/10.1137/070709359")),
     strong = list(paste("Strong M, Oakley JE, Brennan A. Estimating multiparameter partial",
                         "expected value of perfect information from a probabilistic sensitivity",
                         "analysis sample: a nonparametric regression approach. Med Decis",
@@ -3196,6 +3208,7 @@ li { margin: 0.2em 0; }"
             love_koh = !is.null(dcea),
             menzies = !is.null(calibration) && isTRUE(calibration$method %in% .pex_bayes_methods),
             raftery = !is.null(calibration) && identical(calibration$method, "IMIS"),
+            joe_kuo = identical(analyses$psa$sampling, "sobol"),
             haario = !is.null(calibration) && identical(calibration$method, "MCMC"),
             nice = isTRUE(is.finite(model$analysis_settings$general_qalys)),
             robson = !is.null(dcea),

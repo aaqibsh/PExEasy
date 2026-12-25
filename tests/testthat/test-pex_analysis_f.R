@@ -3102,3 +3102,18 @@ test_that("pex_structural_psa mixes the scenarios' samples by their weights (D29
   expect_s3_class(s, "pex_psa")
   expect_true(is.data.frame(pex_ceac(s, wtp = c(0, 6000))))
 })
+
+test_that("sampling = 'sobol' gives randomly shifted Sobol points for the PSA (D299)", {
+  set.seed(3)
+  u <- .pex_sobol(256, 4)
+  expect_true(all(apply(u, 2, \(v) identical(sort(floor(v * 256)), 0:255 + 0))))
+  expect_true(all(table(floor(u[, 1] * 16), floor(u[, 2] * 16)) == 1))
+  expect_error(.pex_sobol(4, 501), "up to 500")
+  m <- pex_example("hiv")
+  a <- pex_sample_parameters(m, 64, seed = 2, sampling = "sobol")
+  expect_identical(a, pex_sample_parameters(m, 64, seed = 2, sampling = "sobol"))
+  expect_false(identical(a, pex_sample_parameters(m, 64, seed = 3, sampling = "sobol")))
+  psa <- pex_run_psa(m, n_sim = 64, seed = 2, sampling = "sobol")
+  expect_identical(psa$sampling, "sobol")
+  expect_equal(psa$params, a)
+})

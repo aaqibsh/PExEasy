@@ -101,7 +101,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | Done |
 | 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | Done |
 | 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Done |
-| 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Chosen |
+| 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Done |
 | 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Deferred |
 
 ### Budget impact

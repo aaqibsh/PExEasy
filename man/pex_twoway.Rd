@@ -14,7 +14,7 @@ pex_twoway(
   n = 31L,
   n_sim = 0L,
   seed = 12345L,
-  sampling = c("random", "latin"),
+  sampling = c("random", "latin", "sobol"),
   progress = NULL
 )
 }

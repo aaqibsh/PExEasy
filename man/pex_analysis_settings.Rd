@@ -80,8 +80,8 @@ impact (\code{\link[=pex_budget_impact]{pex_budget_impact()}}); \code{NULL} incl
 app runs (\code{\link[=pex_run_psa]{pex_run_psa()}}); \code{NA} runs that of the base case.}
 
 \item{psa_sampling}{How the probabilistic analysis draws its samples:
-\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin hypercube, see
-\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
+\code{"random"} (simple Monte Carlo), \code{"latin"} (a Latin hypercube) or
+\code{"sobol"} (randomly shifted Sobol points); see \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}.}
 
 \item{general_qalys}{The expected QALYs of the general population of the
 same age and sex over the rest of their lives, discounted as the model's,

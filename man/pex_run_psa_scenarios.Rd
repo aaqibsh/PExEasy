@@ -13,7 +13,7 @@ pex_run_psa_scenarios(
   chunk_size = 5000L,
   progress = NULL,
   cores = 1L,
-  sampling = c("random", "latin")
+  sampling = c("random", "latin", "sobol")
 )
 
 \method{summary}{pex_psa_scenarios}(object, comparator = NULL, wtp = NULL, ...)
@@ -42,9 +42,10 @@ the installed PExEasy, so more than one core needs PExEasy loaded with
 samples are evaluated together as vectors, so it does not use them. Not
 available in the web version.}
 
-\item{sampling}{\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin
-hypercube, which covers each distribution evenly; see
-\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
+\item{sampling}{\code{"random"} (simple Monte Carlo), \code{"latin"} (a Latin
+hypercube, which covers each distribution evenly) or \code{"sobol"} (randomly
+shifted Sobol points, even in every pair of parameters too); see
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}.}
 
 \item{object}{A \code{pex_psa_scenarios} object.}
 

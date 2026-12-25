@@ -234,7 +234,7 @@ pex_run_subgroups <- function(model) {
 #' pex_plot_ceac(pex_ceac(all, wtp = seq(0, 10000, 500)))
 pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                                   progress = NULL, cores = 1L,
-                                  sampling = c("random", "latin")) {
+                                  sampling = c("random", "latin", "sobol")) {
   fn <- "pex_run_psa_subgroups"
   model <- .pex_read_model(model, fn)
   sampling <- .pex_match_arg(sampling, "sampling", fn)

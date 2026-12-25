@@ -28240,6 +28240,10 @@ New R/pex_microsim_f.R (`pex_microsim()`, print method) and test file; the resul
 
 R/pex_calibrate_f.R (`.pex_calibrate_sir()` rewritten for three methods, `.pex_log_density()`, `.pex_cdf()`, `.pex_bayes_methods`), methods, report, app choices. One test (run once: 8 passed in 18 s; THR's posterior means by SIR, IMIS and MCMC within 0.01 and 0.02). Item 42's Sobol points follow.
 
+## 11.167 Sobol points for the PSA (D299)
+
+`.pex_sobol()`, `.pex_sobol_table` (R/pex_analysis_f.R); every `sampling` choice, the app's select, R script, report, methods (Joe and Kuo 2008 cited); inst/COPYRIGHTS. One test (run once: 7 passed). Item 42 done with 11.166.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

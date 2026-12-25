@@ -8,7 +8,7 @@ pex_sample_parameters(
   model,
   n_sim,
   seed = NULL,
-  sampling = c("random", "latin")
+  sampling = c("random", "latin", "sobol")
 )
 }
 \arguments{
@@ -20,7 +20,8 @@ pex_sample_parameters(
 the same seed always gives the same samples.}
 
 \item{sampling}{How the uniform numbers are drawn: \code{"random"} (independent
-draws, simple Monte Carlo) or \code{"latin"} (a Latin hypercube).}
+draws, simple Monte Carlo), \code{"latin"} (a Latin hypercube) or \code{"sobol"}
+(randomly shifted Sobol points).}
 }
 \value{
 A numeric matrix with one row per sample and one column per
@@ -85,6 +86,14 @@ twice as many random numbers. The Gaussian copula and the Dirichlet
 division come after: the first parameter of a correlated group keeps
 exactly one sample in each part, and the others, and the parameters of a
 Dirichlet group, keep it only approximately.
+
+With \code{sampling = "sobol"}, the uniform numbers are Sobol points (Sobol,
+1967) with the direction numbers of Joe and Kuo (2008), for up to 500
+uncertain parameters, each parameter's coordinates shifted by a random
+31-bit number (a random digital shift, drawn with the seed), so that the
+samples are random and their means unbiased, yet spread more evenly than
+random ones, in every pair of parameters too; a number of samples that is a
+power of 2 keeps that balance best (D299).
 }
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))

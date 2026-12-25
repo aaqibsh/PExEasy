@@ -724,7 +724,9 @@ pex_to_r_script <- function(model, path = NULL) {
   # The PSA of the saved scenario when the app offers it, as the app runs it.
   psa <- c(if (is.finite(a$psa_samples)) paste0("n_sim = ", num(a$psa_samples)),
            paste0("seed = ", if (is.finite(a$psa_seed)) num(a$psa_seed) else "NULL"),
-           if (identical(a$psa_sampling, "latin")) 'sampling = "latin"',
+           if (isTRUE(a$psa_sampling %in% c("latin", "sobol"))) {
+             paste0('sampling = "', a$psa_sampling, '"')
+           },
            if (isTRUE(a$psa_scenario %in% .pex_psa_scenario_choices(model))) {
              paste0("scenario = ", .pex_r_str(a$psa_scenario))
            })

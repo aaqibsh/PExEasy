@@ -2052,6 +2052,7 @@ img, svg { max-width: 100%; height: auto; }
            paste0("<p>", format(psa$n_sim, big.mark = ","), " samples of the parameters ",
                   "with a distribution, drawn ", seed,
                   if (identical(psa$sampling, "latin")) " as a Latin hypercube",
+                  if (identical(psa$sampling, "sobol")) " as randomly shifted Sobol points",
                   ". Intervals are the 2.5th and ",
                   "97.5th percentiles of the samples.</p>"),
            .pex_report_psa_sets(psa),

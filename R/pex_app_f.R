@@ -3123,7 +3123,8 @@ pexeasy_app <- function(model = NULL) {
                                      width = "10rem", updateOn = "blur"),
                  shiny::selectInput("psa_sampling", "Sampling",
                                     c("Random (Monte Carlo)" = "random",
-                                      "Latin hypercube" = "latin"), width = "13rem"),
+                                      "Latin hypercube" = "latin",
+                                      "Sobol points" = "sobol"), width = "13rem"),
                  if (!web) des_only(.pex_cores_input("psa_cores")),
                  shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
                                      min = 0, step = 10000, width = "16rem",
@@ -6918,7 +6919,11 @@ pexeasy_app <- function(model = NULL) {
         })
       }
       if (isFALSE(seed)) return()
-      sampling <- if (identical(input$psa_sampling, "latin")) "latin" else "random"
+      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol"))) {
+        input$psa_sampling
+      } else {
+        "random"
+      }
       # A simulation runs at the n^2 combinations and the base case twice.
       start_analysis(n * n + 2L, function() {
         out <- tryCatch(shiny::withProgress(
@@ -7245,7 +7250,11 @@ pexeasy_app <- function(model = NULL) {
         FALSE
       })
       if (isFALSE(seed)) return(NULL)
-      sampling <- if (identical(input$psa_sampling, "latin")) "latin" else "random"
+      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol"))) {
+        input$psa_sampling
+      } else {
+        "random"
+      }
       list(n = round(n), cores = cores, seed = seed, sampling = sampling)
     }
     shiny::observeEvent(input$run_psa, {

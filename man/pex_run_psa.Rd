@@ -14,7 +14,7 @@ pex_run_psa(
   progress = NULL,
   cores = 1L,
   scenario = NULL,
-  sampling = c("random", "latin")
+  sampling = c("random", "latin", "sobol")
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -55,9 +55,10 @@ samples, whatever the value. With the same seed, the other
 parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}
 
-\item{sampling}{\code{"random"} (simple Monte Carlo) or \code{"latin"} (a Latin
-hypercube, which covers each distribution evenly; see
-\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}).}
+\item{sampling}{\code{"random"} (simple Monte Carlo), \code{"latin"} (a Latin
+hypercube, which covers each distribution evenly) or \code{"sobol"} (randomly
+shifted Sobol points, even in every pair of parameters too); see
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}.}
 
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 
