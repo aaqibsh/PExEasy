@@ -33,7 +33,8 @@ run_sim(
   debug = FALSE,
   accum_backwards = FALSE,
   continue_on_error = FALSE,
-  seed = NULL
+  seed = NULL,
+  simulations = NULL
 )
 }
 \arguments{
@@ -95,6 +96,11 @@ run_sim(
 
 \item{seed}{Starting seed of the random numbers of the whole analysis: any
 integer that \code{\link[=set.seed]{set.seed()}} takes. If NULL, it is 1.}
+
+\item{simulations}{NULL (every simulation) or the numbers of the
+simulations to run, from 1 to \code{n_sim}. Each keeps its own random numbers,
+so its results are those it has when all are run; the results of the
+others are left out.}
 }
 \value{
 A list of data frames with the simulation results

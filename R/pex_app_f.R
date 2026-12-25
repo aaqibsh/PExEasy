@@ -7719,6 +7719,88 @@ pexeasy_app <- function(model = NULL) {
       }
       list(n = round(n), cores = cores, seed = seed, sampling = sampling)
     }
+    run_psa_here <- function(m, s, scenario) {
+      out <- tryCatch(
+        shiny::withProgress(message = "Running the PSA", value = 0, {
+          pex_run_psa(m, n_sim = s$n, seed = s$seed,
+                      chunk_size = max(100L, ceiling(s$n / 20)),
+                      progress = function(done, total) shiny::setProgress(done / total),
+                      cores = s$cores, scenario = scenario, sampling = s$sampling)
+        }),
+        error = analysis_error)
+      if (!is.null(out)) psa_res(list(res = out, version = results_version()))
+    }
+    # A simulation's PSA on the website in several browser workers (D331):
+    # each a webR of its own with the engine, given some of the samples, which
+    # keep their random numbers, so the results are those of one run. As many
+    # as pex-web.js offers (the browser's cores less one, at most 4, and one
+    # on a device of little memory), with 10 samples each at least, and one
+    # for a PSA that would take less than 15 seconds at the base case's speed
+    # (`seconds`, when known), as starting the workers takes a few, or once a
+    # run of them has failed in this visit.
+    pool_failed <- shiny::reactiveVal(FALSE)
+    psa_pool_job <- shiny::reactiveVal(NULL)
+    pool_workers <- function(n, seconds = NULL) {
+      size <- input$pex_pool_size
+      if (!web || pool_failed() || !isTRUE(engine_loaded()) || is.null(engine_info()) ||
+          !is.numeric(size) || length(size) != 1L || !is.finite(size) ||
+          (is.numeric(seconds) && length(seconds) == 1L && n * seconds < 15)) {
+        return(1L)
+      }
+      as.integer(max(1, min(size, 4, n %/% 10L)))
+    }
+    run_psa_pool <- function(m, s, scenario, workers) {
+      start <- tryCatch(shiny::withProgress(
+        message = "Preparing the PSA", value = 0,
+        .pex_psa_start(m, .pex_psa_begin(m, scenario), s$n, s$seed, s$sampling)),
+        error = analysis_error)
+      if (is.null(start)) return()
+      n <- start$n_sim
+      rows <- unname(split(seq_len(n), cut(seq_len(n), workers, labels = FALSE)))
+      id <- paste0("psa-", format(as.numeric(Sys.time()) * 1000, scientific = FALSE))
+      psa_pool_job(list(id = id, start = start, version = results_version(), m = m, s = s,
+                        scenario = scenario))
+      session$sendCustomMessage("pex-pool-run", list(
+        id = id, repo = engine_info()$repo, rows = rows,
+        job = jsonlite::base64_enc(serialize(list(prep = start$prep, pm = start$pm), NULL))))
+      shiny::showNotification(
+        paste0("The PSA runs in ", workers, " browser workers; its results appear when ",
+               "they end. Starting them takes a few seconds."),
+        id = "pex_pool_note", duration = NULL)
+    }
+    shiny::observeEvent(input$pex_pool_result, {
+      job <- psa_pool_job()
+      r <- input$pex_pool_result
+      if (is.null(job) || !identical(r$id, job$id)) return()
+      psa_pool_job(NULL)
+      shiny::removeNotification("pex_pool_note")
+      failed <- function(e) {
+        r$error <<- conditionMessage(e)
+        NULL
+      }
+      results <- if (is.null(r$error)) {
+        tryCatch(lapply(r$results, \(b) unserialize(jsonlite::base64_dec(b))), error = failed)
+      }
+      # The simulation's own error, as a run in one worker would give it.
+      stopped <- Find(\(x) !is.null(x$error), results)
+      if (!is.null(stopped)) return(invisible(analysis_error(simpleError(stopped$error))))
+      out <- if (!is.null(results)) {
+        tryCatch({
+          st <- job$start
+          .pex_psa_end(st, list(.pex_des_merge_jobs(results, st$n_sim, st$prep$strategies)))
+        }, error = failed)
+      }
+      if (!is.null(out)) {
+        psa_res(list(res = out, version = job$version))
+        return()
+      }
+      # Run it here instead, and in one worker for the rest of the visit.
+      pool_failed(TRUE)
+      why <- sub("^Error in `[^`]*`: ", "", r$error)
+      shiny::showNotification(paste0("The browser's workers could not run the PSA (", why,
+                                     "), so it runs in one."), type = "warning", duration = 10)
+      run_psa_here(job$m, job$s, job$scenario)
+    })
     shiny::observeEvent(input$run_psa, {
       m <- model()
       s <- psa_settings(m)
@@ -7726,17 +7808,13 @@ pexeasy_app <- function(model = NULL) {
       # The base case is the empty choice (D92).
       scenario <- input$psa_scenario
       if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
+      des <- m$type == "des"
+      # The workers are counted once the base case has run, whose speed says
+      # whether they are worth starting.
       start_analysis(s$n, function() {
-        out <- tryCatch(
-          shiny::withProgress(message = "Running the PSA", value = 0, {
-            pex_run_psa(m, n_sim = s$n, seed = s$seed,
-                        chunk_size = max(100L, ceiling(s$n / 20)),
-                        progress = function(done, total) shiny::setProgress(done / total),
-                        cores = s$cores, scenario = scenario, sampling = s$sampling)
-          }),
-          error = analysis_error)
-        if (!is.null(out)) psa_res(list(res = out, version = results_version()))
-      }, cores = s$cores)
+        workers <- if (des) pool_workers(s$n, shiny::isolate(sim_res())$seconds) else 1L
+        if (workers > 1L) run_psa_pool(m, s, scenario, workers) else run_psa_here(m, s, scenario)
+      }, cores = if (des && web) pool_workers(s$n) else s$cores)
     })
     # The PSA of every scenario (D185), with the PSA's settings: one PSA for
     # the base case and one for each scenario.

@@ -114,6 +114,108 @@
     window.Shiny.setInputValue("pex_engine_repo", new URL("wasm", base).href);
   });
 
+  // Several browser workers for a simulation's PSA (D331): each is a webR of
+  // its own that installs the simulation engine from the site's wasm folder
+  // and runs the samples R gives it; they close when the PSA ends, as each
+  // holds an R in memory. The job (the prepared model and its samples'
+  // values) travels as base64 text of R's serialize(), and so do the
+  // results. R hears how many workers to use: the browser's cores less one,
+  // at most 4, or one on a device of little memory.
+  jQuery(document).on("shiny:connected", function () {
+    var cores = navigator.hardwareConcurrency || 2;
+    var most = navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 4;
+    window.Shiny.setInputValue("pex_pool_size", Math.max(1, Math.min(most, cores - 1)));
+  });
+  function webrBase() {
+    var page = hostLocation();
+    var base = page ? page.href : new URL("..", window.location.href).href;
+    return new URL("shinylive/webr/", base).href;
+  }
+  // Shinylive gives the app's frame a cross-origin embedder policy, which
+  // stops a worker started from a file that is served without one, as webR
+  // starts its own when it is made. A worker started from a script in memory
+  // takes the frame's policy, so webR's is started from one that imports
+  // webR's file.
+  function newWebR(mod, base) {
+    var NativeWorker = window.Worker;
+    window.Worker = function (url, options) {
+      var source = "importScripts(" +
+        JSON.stringify(new URL(String(url), window.location.href).href) + ");";
+      return new NativeWorker(
+        URL.createObjectURL(new Blob([source], { type: "text/javascript" })), options);
+    };
+    try {
+      return new mod.WebR({ baseUrl: base });
+    } finally {
+      window.Worker = NativeWorker;
+    }
+  }
+  async function startWorker(base, repo) {
+    var mod = await import(base + "webr.js");
+    var w = newWebR(mod, base);
+    try {
+      await w.init();
+      await w.evalRVoid(
+        "suppressWarnings(webr::install('PExEasy', repos = repo, quiet = TRUE)); " +
+        "loadNamespace('PExEasy')", { env: { repo: repo } });
+    } catch (e) {
+      w.close();
+      throw e;
+    }
+    return w;
+  }
+  async function runJob(w, job, rows) {
+    var shelter = await new w.Shelter();
+    try {
+      var raw = await new shelter.RRaw(job);
+      var res = await shelter.evalR(
+        "serialize(PExEasy:::.pex_des_worker_job(" +
+        "c(unserialize(job), list(rows = as.integer(rows)))), NULL)",
+        { env: { job: raw, rows: [].concat(rows) } });
+      return toBase64(await res.toTypedArray());
+    } finally {
+      shelter.purge();
+    }
+  }
+  function fromBase64(text) {
+    var s = atob(text);
+    var bytes = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+    return bytes;
+  }
+  function toBase64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(s);
+  }
+  window.Shiny.addCustomMessageHandler("pex-pool-run", function (msg) {
+    var base = webrBase();
+    var job = fromBase64(msg.job);
+    var workers = [];
+    var over = false;
+    function finish(value) {
+      if (over) return;
+      over = true;
+      workers.forEach(function (w) { w.close(); });
+      window.Shiny.setInputValue("pex_pool_result", value, { priority: "event" });
+    }
+    Promise.all(msg.rows.map(async function (rows) {
+      var w = await startWorker(base, msg.repo);
+      if (over) {
+        w.close();
+        throw new Error("stopped");
+      }
+      workers.push(w);
+      return runJob(w, job, rows);
+    })).then(function (results) {
+      finish({ id: msg.id, results: results });
+    }, function (e) {
+      finish({ id: msg.id, error: String((e && e.message) || e) });
+    });
+  });
+
   // R sends the part of a new link after "#model=", or "" when the model
   // has changed since the link was made.
   window.Shiny.addCustomMessageHandler("pex-share-link", function (payload) {

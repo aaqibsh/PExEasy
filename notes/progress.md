@@ -28360,6 +28360,12 @@ R/pex_model_f.R, pex_analysis_f.R, pex_calibrate_f.R, pex_distribution_f.R, pex_
 
 R/pex_model_f.R (setting, help), pex_io_f.R (files), pex_des_f.R (checks, compile, translation with .pex_des_since_arrival(), results), pex_app_f.R (box), pex_methods_f.R, pex_report_f.R, pex_changes_f.R; a test in test-pex_des_f.R (passes).
 
+## 11.198 Several browser workers for a simulation's PSA (D331)
+
+R/run_sim.R (`simulations`), R/pex_des_f.R (`.pex_des_engine(simulations)`, `.pex_des_worker_job()`, `.pex_des_merge_jobs()`), R/pex_analysis_f.R (`.pex_psa_begin()`, `.pex_psa_start()`, `.pex_psa_end()` split out of `pex_run_psa()`), R/pex_app_f.R (`pool_workers()`, `run_psa_pool()`, `run_psa_here()`, observer of `pex_pool_result`), inst/pexeasy/www/pex-web.js (the pool); tests in test-pex_des_f.R (pass natively). Checks: two jobs merged give the PSA's samples, costs, QALYs and life years identically (ssd_sim, 12 and 6 samples); a missing sample is refused; locally in Chromium, three workers start in the app's frame, install the preview's engine and run R (the preview's engine has no worker function yet, so they fall back, which works); the whole path waits for the preview's engine built from this commit.
+
+Also fixed (found testing this): since 11.34, every simulation whose formulas draw with `draw_tte()` or `rpoisgamma()` failed on the website with "object 'draw_tte' not found", as `.pex_draws_checked()` looked the functions up on the search path, which on the website does not hold the engine. It now takes their arguments from `.pex_des_seeded`, which holds them with their defaults (a test checks that they match the engine's). All 18 simulation examples run with the app's sources loaded as the website loads them, and the base case runs in the local build with the engine.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

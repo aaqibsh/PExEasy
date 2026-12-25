@@ -180,7 +180,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After testing |
-| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Chosen |
+| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Done |
 | 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
 | 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
 | 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Done |

@@ -41,14 +41,16 @@
                           "rbinom", "rpois", "rlogis", "rnbinom", "rgengamma", "rgompertz",
                           "rllogis", "rweibullPH", "mvrnorm", "sample", "sample.int")
 .pex_des_seeded <- list(
-  draw_tte = \(n_chosen, dist, coef1, coef2, coef3, ..., beta_tx, seed) NULL,
+  draw_tte = \(n_chosen, dist, coef1 = NULL, coef2 = NULL, coef3 = NULL, ..., beta_tx = NULL,
+              seed = NULL) NULL,
   rcond_gompertz = \(n, shape, rate, lower_bound, seed) NULL,
   rcond_gompertz_lu = \(n, shape, rate, lower_bound, upper_bound, seed) NULL,
   rgamma_mse = \(n, mean_v, se, seed) NULL,
   rbeta_mse = \(n, mean_v, se, seed) NULL,
   rdirichlet = \(n, alpha, seed) NULL,
   rdirichlet_prob = \(n, alpha, se, seed) NULL,
-  rpoisgamma = \(n, rate, theta, obs_time, t_reps, seed, return_ind_rate, return_df) NULL
+  rpoisgamma = \(n, rate, theta = NULL, obs_time = 1, t_reps, seed = NULL,
+                return_ind_rate = FALSE, return_df = FALSE) NULL
 )
 
 # PExEasy's built-in names and WARDEN's names for them. `psa` is TRUE in
@@ -1789,7 +1791,9 @@
     ""
   }
   if (!fname %in% names(.pex_des_draw_pars)) return(e)
-  args <- formals(if (fname %in% c("draw_tte", "rpoisgamma")) get(fname) else
+  # The engine's draws by the copies of their arguments above, as the web
+  # version's engine is not on the search path.
+  args <- formals(if (fname %in% c("draw_tte", "rpoisgamma")) .pex_des_seeded[[fname]] else
     get(fname, envir = asNamespace("stats")))
   # The number of draws, as R counts them, for which a parameter may give one
   # value each.
@@ -2396,12 +2400,20 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
 # A PSA's samples and repeated runs run on `cores` cores (checked by
 # .pex_check_cores()).
 .pex_des_engine <- function(prep, pm, run_labels = NULL, psa = FALSE,
-                            keep_patients = FALSE, replicate = FALSE, cores = 1L) {
+                            keep_patients = FALSE, replicate = FALSE, cores = 1L,
+                            simulations = NULL) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
   index <- if (psa || replicate) "simulation" else "sens"
   args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
                         psa_bool = psa)
+  # Some of a PSA's samples (D331): each keeps its random numbers and row of
+  # values, so the rows run are those of the whole run; the others stay 0.
+  rows <- seq_len(R)
+  if (!is.null(simulations) && index == "simulation") {
+    args$simulations <- simulations
+    rows <- as.integer(simulations)
+  }
   called <- .pex_des_call(args, run_labels, index, if (index == "simulation") cores else 1L)
   sims <- if (index == "simulation") called$result[[1L]] else lapply(called$result, `[[`, 1L)
   strategies <- prep$strategies
@@ -2416,7 +2428,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   fields <- c(cost = "total_costs", qaly = "total_qalys", ly = "total_lys",
               cost_undisc = "total_costs_undisc", qaly_undisc = "total_qalys_undisc",
               ly_undisc = "total_lys_undisc")
-  for (r in seq_len(R)) {
+  for (r in rows) {
     sim <- sims[[r]]
     for (nm in names(fields)) {
       v <- unname(sim[[fields[[nm]]]][strategies])
@@ -2433,6 +2445,36 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   }
   if (keep_patients) out <- c(out, .pex_des_patients(prep, sims[[1L]]))
   out
+}
+
+# Some samples of a simulation's PSA, run in a browser worker of its own
+# (D331): `job` holds the run's prepared model (`prep`), its matrix of values
+# (`pm`) and the samples to run (`rows`); the result holds those rows of the
+# outcomes that a PSA keeps, or the simulation's error.
+.pex_des_worker_job <- function(job) {
+  rows <- job$rows
+  out <- tryCatch(.pex_des_engine(job$prep, job$pm, \(i) paste("PSA sample", i), psa = TRUE,
+                                  simulations = rows),
+                  error = identity)
+  if (inherits(out, "error")) return(list(rows = rows, error = conditionMessage(out)))
+  c(list(rows = rows), lapply(stats::setNames(nm = .pex_psa_outcomes),
+                              \(f) out[[f]][rows, , drop = FALSE]))
+}
+.pex_psa_outcomes <- c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")
+
+# The results of the jobs of .pex_des_worker_job() put together as the run of
+# all `R` samples would give them, or an error if a sample is missing or run
+# twice.
+.pex_des_merge_jobs <- function(results, R, strategies) {
+  rows <- unlist(lapply(results, `[[`, "rows"))
+  if (length(rows) != R || !setequal(rows, seq_len(R))) {
+    stop("The browser's workers did not run each sample of the PSA once.", call. = FALSE)
+  }
+  lapply(stats::setNames(nm = .pex_psa_outcomes), function(f) {
+    m <- matrix(0, R, length(strategies), dimnames = list(NULL, strategies))
+    for (res in results) m[res$rows, ] <- res[[f]]
+    m
+  })
 }
 
 # The patients' totals, the events per patient and the outcomes of a run

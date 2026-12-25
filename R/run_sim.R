@@ -1,5 +1,6 @@
 # Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each simulation and
-# each patient draws from a random number stream of its own (rng_states()).
+# each patient draws from a random number stream of its own (rng_states()), and
+# `simulations` runs some of the simulations alone, with the same results.
 
 #' Run the simulation
 #'
@@ -33,6 +34,10 @@
 #' @param continue_on_error If TRUE, on error it will attempt to continue by skipping the current simulation 
 #' @param seed Starting seed of the random numbers of the whole analysis: any
 #'   integer that [set.seed()] takes. If NULL, it is 1.
+#' @param simulations NULL (every simulation) or the numbers of the
+#'   simulations to run, from 1 to `n_sim`. Each keeps its own random numbers,
+#'   so its results are those it has when all are run; the results of the
+#'   others are left out.
 #'
 #' @return A list of data frames with the simulation results
 #' @importFrom progressr with_progress
@@ -187,7 +192,7 @@ run_sim <- function(arm_list=c("int","noint"),
                    debug = FALSE,
                    accum_backwards = FALSE,
                    continue_on_error = FALSE,
-                   seed = NULL){
+                   seed = NULL, simulations = NULL){
 
 
   # # ---- Error-context beacon (for clean messages; keeps base traceback) ----
@@ -358,6 +363,16 @@ run_sim <- function(arm_list=c("int","noint"),
     seed <- 1
   }
   .rng <- rng_states(seed, n_sim, npats)
+  # The simulations to run: all, or some, each with its own random numbers.
+  .run_simulations <- seq_len(n_sim)
+  if (!is.null(simulations)) {
+    if (!is.numeric(simulations) || length(simulations) == 0L || anyNA(simulations) ||
+        any(simulations != round(simulations)) || any(simulations < 1 | simulations > n_sim) ||
+        anyDuplicated(simulations)) {
+      stop("simulations must be distinct whole numbers from 1 to n_sim (", n_sim, ").")
+    }
+    .run_simulations <- as.integer(simulations)
+  }
 
     progressr::handlers(progressr::handler_txtprogressbar(width=100))
     #Progress is forced here, because otherwise the user could not see this evolve properly.
@@ -496,7 +511,7 @@ run_sim <- function(arm_list=c("int","noint"),
 # Simulation loop ---------------------------------------------------------
   
       
-    for (simulation in 1:n_sim) {
+    for (simulation in .run_simulations) {
       .skip_to_next <- FALSE
       message(paste0("Simulation number: ",simulation))
       .set_last_ctx(stage="Error in setup:simulation_start", sens=sens, simulation=simulation, .warden_ctx = .warden_ctx)

@@ -2954,6 +2954,26 @@ test_that("every random draw of simulation formulas is known to the constrained 
   expect_true(all(known %in% .pex_des_funs))
 })
 
+test_that("a simulation's PSA run in parts, as the website's workers run it, is the PSA (D331)", {
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 20L
+  st <- .pex_psa_start(m, .pex_psa_begin(m), 6, 7)
+  jobs <- lapply(list(4:6, 1:3), \(rows) {
+    .pex_des_worker_job(list(prep = st$prep, pm = st$pm, rows = rows))
+  })
+  merged <- .pex_psa_end(st, list(.pex_des_merge_jobs(jobs, 6, st$prep$strategies)))
+  psa <- pex_run_psa(m, n_sim = 6, seed = 7)
+  for (f in c("params", "cost", "qaly", "ly", "cost_undisc")) {
+    expect_identical(merged[[f]], psa[[f]])
+  }
+  expect_error(.pex_des_merge_jobs(jobs[1], 6, st$prep$strategies), "did not run each sample")
+})
+
+test_that("the checks of draws carry the engine's arguments, as the web build needs", {
+  expect_identical(formals(.pex_des_seeded$draw_tte), formals(draw_tte))
+  expect_identical(formals(.pex_des_seeded$rpoisgamma), formals(rpoisgamma))
+})
+
 test_that("a constrained model without resources warns about draws in reactions and says so", {
   m <- pex_example("ssd_sim")
   m$settings$constrained <- TRUE

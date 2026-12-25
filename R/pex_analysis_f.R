@@ -2499,11 +2499,17 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   sampling <- .pex_match_arg(sampling, "sampling", "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
-  rows <- if (!is.null(scenario)) .pex_scenario_rows(model, scenario, "pex_run_psa")
+  .pex_psa_samples(model, .pex_psa_begin(model, scenario), n_sim, seed, chunk_size, progress,
+                   cores, sampling)
+}
+
+# The model a PSA runs (.pex_psa_model()) after the checks and the base case's
+# run, which stops on errors; the app's browser workers start from it (D331).
+.pex_psa_begin <- function(model, scenario = NULL, fn = "pex_run_psa") {
+  rows <- if (!is.null(scenario)) .pex_scenario_rows(model, scenario, fn)
   base <- .pex_check_and_run(model)
   .pex_stop_on_errors(base$checks)
-  .pex_psa_samples(model, .pex_psa_model(model, base$checks, scenario, rows), n_sim, seed,
-                   chunk_size, progress, cores, sampling)
+  .pex_psa_model(model, base$checks, scenario, rows)
 }
 
 # The model a PSA runs and its warnings (D92): the model given for the base
@@ -2553,29 +2559,15 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 # .pex_psa_model()) in each: a pex_psa object of `model`, the model given.
 .pex_psa_samples <- function(model, run, n_sim, seed, chunk_size, progress, cores,
                              sampling = "random") {
-  run_model <- run$model
-  scenario <- run$scenario
-  checks <- run$checks
-  pm <- pex_sample_parameters(run_model, n_sim, seed, sampling)
-  n_sim <- nrow(pm)
-  sizes <- .pex_samples_sizes(run_model)
-  few <- sizes[sizes < n_sim]
-  if (length(few) > 0L) {
-    checks <- rbind(checks, data.frame(
-      section = "Samples", item = names(few),
-      message = paste0("Set ", .pex_q(names(few)), " has ",
-                       formatC(unname(few), format = "d", big.mark = ","),
-                       " samples, fewer than the PSA's ",
-                       formatC(n_sim, format = "d", big.mark = ","),
-                       ", so they are drawn with replacement and some are used more than ",
-                       "once."),
-      stringsAsFactors = FALSE))
-  }
-  prep <- .pex_prepare(run_model)
+  start <- .pex_psa_start(model, run, n_sim, seed, sampling)
+  prep <- start$prep
+  pm <- start$pm
+  n_sim <- start$n_sim
+  run_model <- start$run_model
   costs_by_year <- natural_outcomes <- NULL
   if (model$type == "des") {
     # A simulation's samples are one run_sim(), which seeds each sample by
-    # its number, so they cannot be split into chunks.
+    # its number; the website's workers run some of them each (D331).
     parts <- list(.pex_des_engine(prep, pm, \(i) paste("PSA sample", i), psa = TRUE,
                                   cores = cores))
     if (is.function(progress)) progress(n_sim, n_sim)
@@ -2611,10 +2603,41 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
       if (is.function(progress)) progress(done, n_sim)
     }
   }
+  .pex_psa_end(start, parts, costs_by_year, natural_outcomes)
+}
+
+# The first part of a PSA (D331): its samples, the notes on sets with fewer
+# samples than the PSA, and the prepared model of `run` (.pex_psa_model()).
+.pex_psa_start <- function(model, run, n_sim, seed, sampling = "random") {
+  run_model <- run$model
+  checks <- run$checks
+  pm <- pex_sample_parameters(run_model, n_sim, seed, sampling)
+  n_sim <- nrow(pm)
+  sizes <- .pex_samples_sizes(run_model)
+  few <- sizes[sizes < n_sim]
+  if (length(few) > 0L) {
+    checks <- rbind(checks, data.frame(
+      section = "Samples", item = names(few),
+      message = paste0("Set ", .pex_q(names(few)), " has ",
+                       formatC(unname(few), format = "d", big.mark = ","),
+                       " samples, fewer than the PSA's ",
+                       formatC(n_sim, format = "d", big.mark = ","),
+                       ", so they are drawn with replacement and some are used more than ",
+                       "once."),
+      stringsAsFactors = FALSE))
+  }
+  list(model = model, run_model = run_model, scenario = run$scenario, checks = checks,
+       pm = pm, n_sim = n_sim, seed = seed, sampling = sampling,
+       prep = .pex_prepare(run_model))
+}
+
+# The PSA from its start (.pex_psa_start()) and the engine's results of its
+# samples, in parts of consecutive samples.
+.pex_psa_end <- function(start, parts, costs_by_year = NULL, natural_outcomes = NULL) {
   stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
-  structure(list(model = model, scenario = scenario, checks = checks, n_sim = n_sim,
-                 seed = seed, sampling = sampling, strategies = model$strategies$name,
-                 params = pm,
+  structure(list(model = start$model, scenario = start$scenario, checks = start$checks,
+                 n_sim = start$n_sim, seed = start$seed, sampling = start$sampling,
+                 strategies = start$model$strategies$name, params = start$pm,
                  cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
                  cost_undisc = stack("cost_undisc"),
                  qaly_undisc = stack("qaly_undisc"),
