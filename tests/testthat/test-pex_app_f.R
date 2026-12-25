@@ -3251,3 +3251,9 @@ test_that("the dialog Build treatment sequences opens the model it builds", {
                  fixed = TRUE)
   })
 })
+
+test_that("every plot of the app has a text for screen readers", {
+  expect_true(all(nzchar(unlist(.pex_plot_alt))))
+  expect_true(all(c("psa_ceac", "res_trace", "dsa_plot", "fit_plot") %in% names(.pex_plot_alt)))
+})
+

@@ -1266,19 +1266,56 @@ pexeasy_app <- function(model = NULL) {
 # Draws a plot with a readout (D123) into output[[id]] with `draw`, keeping the
 # panels its plot functions record for the line under it, which reads them at
 # each report of the pointer's position. A resized plot is drawn again rather
-# than replayed, so that its panels match the image. Other arguments (`...`,
-# such as a height) go to renderPlot().
+# than replayed, so that its panels match the image. Its image has the text of
+# .pex_plot_alt (D240) for screen readers. Other arguments (`...`, such as a
+# height) go to renderPlot().
 .pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
   panels <- shiny::reactiveVal(NULL)
+  alt <- .pex_plot_alt[[id]]
+  if (is.null(alt)) alt <- "A plot of the results"
   output[[id]] <- shiny::renderPlot({
     panels(NULL)
     panels(.pex_record_readout(draw))
-  }, res = res, execOnResize = TRUE, ...)
+  }, res = res, execOnResize = TRUE,
+  alt = paste0(alt, ". Point at it to read its values in the line under it; the report ",
+               "gives its numbers in tables."), ...)
   output[[paste0(id, "_readout")]] <- shiny::renderText(
     .pex_readout_text(panels(), input[[paste0(id, "_hover")]]))
 }
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
+
+# What each of the app's plots shows, for screen readers (D240).
+.pex_plot_alt <- list(
+  cv_plot = "The PSA's mean results against the number of samples (convergence)",
+  dcea_plane = "The equity-efficiency impact plane of the distributional analysis",
+  dsa_plot = "Tornado diagram of the one-way sensitivity analysis",
+  fit_plot = "Fitted survival curves over the Kaplan-Meier curve",
+  ow_plot = "Each strategy's net benefit over one parameter's range",
+  pc_plot = "The parameters' values in the PSA's samples",
+  psa_budget_plot = "The budget impact of each year in the PSA's samples",
+  psa_ce = "Cost-effectiveness plane of the PSA's samples",
+  psa_ceac = "Cost-effectiveness acceptability curves",
+  psa_conv = "The PSA's mean results against the number of samples (convergence)",
+  psa_enbs = "Expected net benefit of sampling against the study's size",
+  psa_evpi = "Expected value of perfect information against the threshold",
+  psa_evppi = "Expected value of partial perfect information of each parameter group",
+  psa_evsi = "Expected value of sample information against the study's size",
+  psa_loss = "Expected loss curves of the strategies",
+  res_budget_plot = "The budget impact of each year",
+  res_cal_plot = "The calibrated model's outputs against the targets",
+  res_cal_posteriors = "The calibrated parameters' prior and posterior distributions",
+  res_frontier = "Cost-effectiveness frontier of the strategies",
+  res_horizon = "The results by time horizon",
+  res_rep_plot = "The results of repeated runs against the number of patients",
+  res_state_trace = "The share of the people in each health state over time",
+  res_survival = "Survival over time",
+  res_trace = "The cohort trace: the share of the cohort in each health state over time",
+  scen_plot = "The results of each scenario",
+  sg_plot = "The results of each subgroup",
+  th_plot = "The threshold analysis: the net benefit over a parameter's range",
+  tw_plot = "The two-way sensitivity analysis"
+)
 
 # A diagram between 80% and 125% of its natural size, the `width` of its SVG
 # (D96): a narrower card scrolls sideways rather than shrink its text more.

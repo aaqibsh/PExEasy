@@ -373,4 +373,18 @@
     event.preventDefault();
     event.returnValue = "";
   });
+
+  // Shiny's notifications, such as the app's errors and what an action did,
+  // are read by screen readers as they appear (D240): Shiny adds their panel
+  // to the page with the first one, and removes it with the last, so each new
+  // panel becomes a polite live region.
+  document.addEventListener("DOMContentLoaded", function () {
+    new MutationObserver(function () {
+      var panel = document.getElementById("shiny-notification-panel");
+      if (panel && !panel.hasAttribute("aria-live")) {
+        panel.setAttribute("role", "status");
+        panel.setAttribute("aria-live", "polite");
+      }
+    }).observe(document.body, { childList: true });
+  });
 })();

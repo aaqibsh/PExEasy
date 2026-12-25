@@ -209,6 +209,8 @@
     var t = trimR(raw);
     var bad = t !== "" && !(NUMBER.test(t) && isFinite(Number(t)));
     node.classList.toggle("pex-invalid", bad);
+    // Screen readers say that the cell is invalid, and read its title.
+    if (bad) node.setAttribute("aria-invalid", "true"); else node.removeAttribute("aria-invalid");
     node.title = bad ? NUMBER_HELP : node.value !== raw ? "Exact value: " + raw : "";
   }
 
@@ -260,6 +262,24 @@
 
   function onKey(el, ev, i, j, col) {
     var target = null;
+    // Left and right move to the cell beside from the start or the end of a
+    // cell's text (or always from a check box), as in a spreadsheet; a list
+    // keeps them, as some browsers change its choice with them.
+    var node = ev.target;
+    var text = node.tagName === "INPUT" && node.type === "text";
+    var atStart = text && node.selectionStart === 0 && node.selectionEnd === 0;
+    var atEnd = text && node.selectionStart === node.value.length &&
+      node.selectionEnd === node.value.length;
+    if (!ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && col.type !== "select" &&
+        ((ev.key === "ArrowLeft" && (atStart || col.type === "check")) ||
+         (ev.key === "ArrowRight" && (atEnd || col.type === "check")))) {
+      var k = j + (ev.key === "ArrowLeft" ? -1 : 1);
+      if (k >= 0 && k < el._pex.columns.length) {
+        ev.preventDefault();
+        focusCell(el, i, k);
+      }
+      return;
+    }
     if (ev.key === "Enter" && col.type !== "check") target = i + 1;
     else if (ev.key === "ArrowDown" && col.type !== "select") target = i + 1;
     else if (ev.key === "ArrowUp" && col.type !== "select") target = i - 1;
@@ -437,9 +457,14 @@
     el._pexDraw = (el._pexDraw || 0) + 1;
     var table = document.createElement("table");
     table.className = "pex-grid-table";
+    // The table's name for screen readers: the section it edits, such as
+    // "State values".
+    var name = String((g.context && g.context.section) || "").replace(/_/g, " ");
+    if (name) table.setAttribute("aria-label", name.charAt(0).toUpperCase() + name.slice(1));
     var head = table.createTHead().insertRow();
     g.columns.forEach(function (c) {
       var th = document.createElement("th");
+      th.scope = "col";
       th.className = "pex-col-" + c.type;
       th.textContent = c.label;
       head.appendChild(th);

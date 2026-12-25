@@ -9026,3 +9026,24 @@ later), **Open** (needs your input before going further).
   engine is the whole package; caching the compiled code apart from the R
   code was left out as fragile.
 
+### D240. Accessibility basics of the app — Adopted **[discuss]**
+- **What:** PLAN.md 8.6 item 7. Tables of inputs: `aria-label` the
+  section in sentence case, `th scope="col"`, `aria-invalid` on number
+  cells that R cannot read (their title already says why); left and right
+  arrows move between cells from the start or end of a cell's text (always
+  from a check box; never from a list, which some browsers change with
+  them). Plots: `renderPlot(alt = )` from `.pex_plot_alt`, with a note on
+  the line under the plot and the report's tables. Notifications: Shiny's
+  panel gets `role="status"` and `aria-live="polite"` when it appears.
+  Contrast: the delete button's hover colour #c62828 (5.2:1).
+- **Why:** basics that cost little, before a wider audience (calls.md,
+  PLAN.md 8.3).
+- **Check:** Chromium: the parameters table is named "Parameters", its
+  headers are scoped, ArrowRight at the end of a name moves to its
+  description and ArrowLeft back, "abc" in a number cell is marked
+  invalid, and the plots of Results have their texts; no page errors.
+- **[discuss]:** (1) the plots' texts say what a plot shows, not its
+  numbers, which the report's tables give; (2) no full audit (screen
+  readers on each page, focus order of dialogs, the diagrams' SVG); (3) the
+  cells keep borders only on hover, as before.
+

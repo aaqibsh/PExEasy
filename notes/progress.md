@@ -27949,6 +27949,13 @@ once after recompiling (22, 32 and 6 passed); changed tests 35 to 37.
 files; the source package and the container build only on a miss, then
 `actions/cache/save@v4`. Checked by the preview run of this commit.
 
+## 11.108 Accessibility basics (D240)
+
+`pex-grid.js` (table label, header scope, `aria-invalid`, left/right keys),
+`pex-app.js` (notifications as a live region), `pex.css` (contrast of the
+delete button), `.pex_plot_alt` and `alt =` in `.pex_readout_plot()`. One
+test (the alt texts); one Chromium check passed (D240's Check).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

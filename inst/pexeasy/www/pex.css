@@ -223,7 +223,8 @@
 
 .pex-grid-del:hover,
 .pex-grid-del:focus {
-  color: #ec4647;
+  /* 5.2:1 on its background, for the contrast of text (WCAG AA). */
+  color: #c62828;
   background: #fff3f3;
 }
 
