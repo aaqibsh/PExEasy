@@ -11,7 +11,7 @@ PExEasy,A. Model structures,"Resource-constrained DES (queues, capacity)",Yes,re
 PExEasy,A. Model structures,Dynamic transmission / infectious disease model,Out of scope,,Infectious disease and transmission models are left out on purpose.
 PExEasy,A. Model structures,Budget impact model,Yes,"pex_budget_impact() (D72, D94, D206, D214, D222)",
 PExEasy,A. Model structures,Treatment sequences (lines of therapy),Yes,pex_sequence_model() (D230),
-PExEasy,A. Model structures,Multiple cohorts / open population,Partial,"pex_budget_impact(), pex_cohort_mix()","New patients each year and people already in a state in the budget impact (D72, D222), and a cohort of mixed ages and sexes; the cost-effectiveness model follows one cohort."
+PExEasy,A. Model structures,Multiple cohorts / open population,Yes,"settings$arrival (D330); pex_budget_impact() (D72, D222)","Patients who arrive over time in a simulation, discounted and counted on the analysis's clock and meeting at shared resources; new cohorts each year in the budget impact."
 PExEasy,B. Inputs and evidence,Parameter table with probability distributions,Yes,parameters table,"Base value, distribution, SE, DSA range and source of each parameter (D234)."
 PExEasy,B. Inputs and evidence,Distribution: normal,Yes,pex_set_distribution() (D256),
 PExEasy,B. Inputs and evidence,Distribution: beta,Yes,pex_set_distribution() (D256),

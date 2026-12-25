@@ -32,7 +32,7 @@ R = {
     "A10": (OUT, "", "Infectious disease and transmission models are left out on purpose."),
     "A11": (Y, "pex_budget_impact() (D72, D94, D206, D214, D222)", ""),
     "A12": (Y, "pex_sequence_model() (D230)", ""),
-    "A13": (P, "pex_budget_impact(), pex_cohort_mix()", "New patients each year and people already in a state in the budget impact (D72, D222), and a cohort of mixed ages and sexes; the cost-effectiveness model follows one cohort."),
+    "A13": (Y, "settings$arrival (D330); pex_budget_impact() (D72, D222)", "Patients who arrive over time in a simulation, discounted and counted on the analysis's clock and meeting at shared resources; new cohorts each year in the budget impact."),
     "B01": (Y, "parameters table", "Base value, distribution, SE, DSA range and source of each parameter (D234)."),
     "B02": (Y, "pex_set_distribution() (D256)", ""),
     "B03": (Y, "pex_set_distribution() (D256)", ""),
