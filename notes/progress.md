@@ -28308,6 +28308,10 @@ New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_
 
 `pex_unit_costs()`, `pex_add_unit_costs()` (R/pex_prices_f.R); one test (run once: 6 passed). Gap L46 recorded. Group 9 (69, 68, 70, 25, 67) is done; next, item 45's remaining builder parts, then the testing pass and items 88 and 86.
 
+## 11.184 Item 45 settled (D318)
+
+The builder's step 3 text points to the simulation's pages for gained characteristics and capacity limits; gap L47. The chosen build items (groups 3 to 9) are done; group 10 (88, the re-scoped 86) follows the testing pass.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

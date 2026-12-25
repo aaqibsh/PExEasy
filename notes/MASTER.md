@@ -116,7 +116,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | Done |
-| 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | Chosen |
+| 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | Done |
 | 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | Done |
 
 ### Results to take away
@@ -287,6 +287,7 @@ Engine (WARDEN's code), Data, Code health.
 | L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` gives the rank-preserving model's acceleration factor and adjusted times; inverse probability of censoring weights, two-stage estimation and a bootstrap of the adjusted hazard ratio (TSD 16's other methods) are not built. | Partial | Add IPCW and two-stage estimation |
 | L45 | Plots restyled by colour only | `pex_plot_style()` and *Plot colours* set every plot's palette; a plot's own title and axis ranges cannot be set (strategy names come from the model). | Partial | Title and axis options on the downloads |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
+| L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialog; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
 
 ### The simulation engine (WARDEN's code)
 
