@@ -66,6 +66,7 @@ reference:
       - pex_set_distribution
       - pex_elicit
       - pex_inflate
+      - pex_unit_costs
       - pex_drug_cost
       - pex_set_resource_costs
       - pex_set_price_terms

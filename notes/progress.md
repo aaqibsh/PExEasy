@@ -28304,6 +28304,10 @@ New R/pex_trial_f.R (`pex_qaly_auc()`, `.pex_adjusted_means()`, `pex_trial_cea()
 
 New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_f.R (panel, server, `.pex_read_table_text()`), the Results page's *Priorities across programmes*; tests/testthat/test-pex_priority_f.R (run once: 12 passed after a fix: the first comparison subtracted Inf from Inf); the panel's server checked with `testServer()`; the page builds. Source checked in PubMed: Thokala 2016 (10.1016/j.jval.2015.12.003).
 
+## 11.183 Unit costs in one price year (D317); group 9 done
+
+`pex_unit_costs()`, `pex_add_unit_costs()` (R/pex_prices_f.R); one test (run once: 6 passed). Gap L46 recorded. Group 9 (69, 68, 70, 25, 67) is done; next, item 45's remaining builder parts, then the testing pass and items 88 and 86.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

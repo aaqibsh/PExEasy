@@ -156,7 +156,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Done |
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
-| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
+| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Done |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
 | 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |
 | 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Done |
@@ -286,6 +286,7 @@ Engine (WARDEN's code), Data, Code health.
 | L43 | Relative survival curves are combined by hand | `pex_fit_survival(background =)` and flexsurv fits with `bhazard` give relative survival; the model's formulas must multiply it by the population's survival (PSM) or add the background risk of death (Markov) themselves. | Partial | Combine with the model's life table automatically |
 | L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` gives the rank-preserving model's acceleration factor and adjusted times; inverse probability of censoring weights, two-stage estimation and a bootstrap of the adjusted hazard ratio (TSD 16's other methods) are not built. | Partial | Add IPCW and two-stage estimation |
 | L45 | Plots restyled by colour only | `pex_plot_style()` and *Plot colours* set every plot's palette; a plot's own title and axis ranges cannot be set (strategy names come from the model). | Partial | Title and axis options on the downloads |
+| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
 
 ### The simulation engine (WARDEN's code)
 

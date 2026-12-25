@@ -52,3 +52,18 @@ test_that("a cost parameter is converted with its ranges", {
   expect_match(.pex_price_conversion(p[3L, ], "USA", "GBR", 2015, 2020, "ppp",
                                      "deflator")$error, "not for costs")
 })
+
+test_that("pex_unit_costs brings a table to one price year and pex_add_unit_costs adds it (D317)", {
+  u <- data.frame(item = c("Clinic visit", "Bed day"), cost = c(100, 400), year = c(2015, 2018),
+                  country = "GBR", unit = c("per visit", "per day"), source = "My list",
+                  licence = "OGL v3")
+  x <- pex_unit_costs(u, to_year = 2020)
+  expect_equal(x$value[1], pex_inflate(100, 2015, 2020, country = "GBR"))
+  expect_match(x$note[2], "2018, inflated to 2020", fixed = TRUE)
+  m <- pex_add_unit_costs(pex_example("hiv"), u, to_year = 2020)
+  p <- m$parameters[m$parameters$name == "c_clinic_visit", ]
+  expect_equal(p$value, x$value[1])
+  expect_match(p$source, "My list; GBR prices of 2015", fixed = TRUE)
+  expect_match(p$source, "licence: OGL v3", fixed = TRUE)
+  expect_error(pex_add_unit_costs(m, u, to_year = 2020), "already has")
+})

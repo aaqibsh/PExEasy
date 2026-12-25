@@ -278,3 +278,119 @@ pex_price_index_countries <- function() .pex_price_indices()$countries
   }
   parameters
 }
+
+#' Unit costs in one price year and currency
+#'
+#' Brings a table of unit costs, each with its price year, country and source,
+#' to one price year and, by purchasing power parities, to one country's
+#' currency, with the World Bank's indices that [pex_inflate()] uses (D317).
+#' `pex_add_unit_costs()` adds them to a model as parameters whose source
+#' says where each came from and how it was brought to the price year.
+#' PExEasy itself ships no unit costs: national lists change every year and
+#' have their own licences, so the table is yours, its source and licence in
+#' its columns.
+#'
+#' @param table A data frame, or the path of a CSV file, with the columns
+#'   `item`, `cost`, `year` (the price year) and `country` (a name or ISO3
+#'   code), and optionally `unit`, `source` and `licence`.
+#' @param to_year The price year to bring the costs to.
+#' @param to_country The country whose currency to give the costs in; `NULL`
+#'   keeps each in its own country's currency, only inflated.
+#' @param measure The World Bank's index, as in [pex_inflate()].
+#' @return `pex_unit_costs()`: the table with `value`, the cost brought to
+#'   `to_year` (and `to_country`), and `note`, how it was. 
+#'   `pex_add_unit_costs()`: the model with a parameter per item.
+#' @seealso [pex_inflate()], [pex_convert_currency()]
+#' @export
+#' @examples
+#' costs <- data.frame(item = "Clinic visit", cost = 100, year = 2015,
+#'                     country = "GBR", source = "Your source")
+#' pex_unit_costs(costs, to_year = 2022)
+pex_unit_costs <- function(table, to_year, to_country = NULL,
+                           measure = c("deflator", "cpi")) {
+  fn <- "pex_unit_costs"
+  measure <- match.arg(measure)
+  if (is.character(table) && length(table) == 1L) {
+    if (!file.exists(table)) stop(fn, "(): there is no file ", .pex_q(table), ".", call. = FALSE)
+    table <- utils::read.csv(table, stringsAsFactors = FALSE, strip.white = TRUE,
+                             encoding = "UTF-8")
+  }
+  if (!is.data.frame(table) || nrow(table) == 0L) {
+    stop(fn, "(): 'table' must be a data frame or CSV file of unit costs.", call. = FALSE)
+  }
+  missing <- setdiff(c("item", "cost", "year", "country"), names(table))
+  if (length(missing) > 0L) {
+    stop(fn, "(): 'table' has no column ", .pex_q(missing[1L]), ".", call. = FALSE)
+  }
+  if (anyNA(table$item) || any(!nzchar(trimws(table$item))) || anyDuplicated(table$item)) {
+    stop(fn, "(): each unit cost needs an item name of its own.", call. = FALSE)
+  }
+  to_year <- .pex_check_years(to_year, 1L, fn, "to_year")
+  value <- numeric(nrow(table))
+  note <- character(nrow(table))
+  for (k in seq_len(nrow(table))) {
+    where <- function(e) {
+      stop(fn, "(): ", .pex_q(table$item[k]), ": ", sub("^[a-z_]+\\(\\): ", "",
+                                                       conditionMessage(e)), call. = FALSE)
+    }
+    from <- table$country[k]
+    if (is.null(to_country)) {
+      value[k] <- tryCatch(pex_inflate(table$cost[k], table$year[k], to_year, country = from,
+                                       measure = measure), error = where)
+      note[k] <- sprintf("%s prices of %s, inflated to %s (World Bank %s)", from,
+                         table$year[k], to_year, measure)
+    } else {
+      value[k] <- tryCatch(pex_convert_currency(table$cost[k], from, to_country, table$year[k],
+                                                to_year, measure = measure), error = where)
+      note[k] <- sprintf("%s prices of %s, in %s prices of %s by PPP (World Bank %s)", from,
+                         table$year[k], to_country, to_year, measure)
+    }
+  }
+  table$value <- value
+  table$note <- note
+  table
+}
+
+#' @rdname pex_unit_costs
+#' @param model A model.
+#' @param items The items to add; all by default.
+#' @param names The parameters' names; by default made from the items
+#'   (letters, digits and underscores, starting with `c_`).
+#' @export
+pex_add_unit_costs <- function(model, table, to_year, items = NULL, names = NULL,
+                               to_country = NULL, measure = c("deflator", "cpi")) {
+  fn <- "pex_add_unit_costs"
+  model <- .pex_read_model(model, fn)
+  u <- pex_unit_costs(table, to_year, to_country, measure)
+  if (!is.null(items)) {
+    unknown <- setdiff(items, u$item)
+    if (length(unknown) > 0L) {
+      stop(fn, "(): the table has no item ", .pex_q(unknown[1L]), ".", call. = FALSE)
+    }
+    u <- u[match(items, u$item), , drop = FALSE]
+  }
+  if (is.null(names)) {
+    names <- paste0("c_", gsub("^_+|_+$", "", gsub("[^a-z0-9]+", "_", tolower(u$item))))
+  }
+  if (length(names) != nrow(u) || anyDuplicated(names) ||
+      any(!grepl("^[A-Za-z][A-Za-z0-9_.]*$", names))) {
+    stop(fn, "(): 'names' must be one valid, different name per item.", call. = FALSE)
+  }
+  taken <- intersect(names, c(model$parameters$name, model$calculations$name))
+  if (length(taken) > 0L) {
+    stop(fn, "(): the model already has ", .pex_q(taken[1L]), "; give other 'names'.",
+         call. = FALSE)
+  }
+  src <- if (is.null(u$source)) rep("", nrow(u)) else ifelse(is.na(u$source), "", u$source)
+  lic <- if (is.null(u$licence)) rep("", nrow(u)) else ifelse(is.na(u$licence), "", u$licence)
+  unit <- if (is.null(u$unit)) rep("", nrow(u)) else ifelse(is.na(u$unit), "", u$unit)
+  rows <- data.frame(
+    name = names, value = u$value,
+    description = paste0(u$item, ifelse(nzchar(unit), paste0(" (", unit, ")"), "")),
+    source = paste0(ifelse(nzchar(src), paste0(src, "; "), ""), u$note,
+                    ifelse(nzchar(lic), paste0("; licence: ", lic), "")),
+    stringsAsFactors = FALSE)
+  x <- unclass(model)
+  x$parameters <- rbind(x$parameters, .pex_df(rows, "parameters"))
+  .pex_as_model(x)
+}

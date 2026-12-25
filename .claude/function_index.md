@@ -564,6 +564,7 @@
 - `.pex_price_indices()` [L5]: `.pex_data("price_indices.rds", ...)`: countries, years, updated, matrices `cpi`, `deflator`, `ppp`, `exchange` (years × iso3)
 - `.pex_price_labels` [L7]: the measures in words
 - `pex_inflate()` [L65–89] *(exported)*: `x` times the index of `to_year` over that of `from_year` (World Bank deflator or CPI of `country`, or the user's `index`)
+- `pex_unit_costs()` [L309–352] / `pex_add_unit_costs()` [L360–396] *(exported)*: a user's unit-cost table in one price year and currency, added as parameters with sources and licences (D317)
 - `pex_convert_currency()` [L93–110] *(exported)*: inflated by the source country's index to `to_year`, then times the target's over the source's PPP (or exchange rate) of `to_year` (CCEMG-EPPI-Centre)
 - `pex_price_index()` [L114–120] *(exported)*: `year`, `value` of one country's measure
 - `pex_price_index_countries()` [L124] *(exported)*: `iso3`, `country`
