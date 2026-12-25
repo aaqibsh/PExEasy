@@ -1,0 +1,27 @@
+tool,group
+PExEasy,PExEasy
+TreeAge Pro Healthcare,Commercial desktop
+Microsoft Excel (with VBA),Commercial desktop
+"@RISK and DecisionTools Suite (Lumivero, formerly Palisade)",Excel add-in
+Oracle Crystal Ball,Excel add-in
+Simul8 (Minitab),General-purpose simulation
+AnyLogic,General-purpose simulation
+Arena (Rockwell Automation),General-purpose simulation
+Amua,Free desktop GUI
+OpenMarkov,Free desktop GUI
+SilverDecisions,Free web GUI
+hēRo3 (with the hēRomod engine),Commercial web platform
+BaseCase (Certara),Commercial web platform
+heemod (R),R package
+hesim (R),R package
+dampack (R),R package
+BCEA and BCEAweb (R),R package and web app
+voi (R),R package
+survHE (R),R package
+flexsurv with flexsurvcure (R),R package
+rdecision (R),R package
+WARDEN (R),R package
+simmer (R),R package
+SAVI (Sheffield Accelerated Value of Information),Free web app
+"DARTH tools (darthtools, darthpack and tutorials)",R packages and tutorials
+IPDfromKM (R package and Shiny app),R package and web app

@@ -1,0 +1,89 @@
+tool,area,feature,status,source,note
+PExEasy,A. Model structures,Decision tree,Yes,"pex_model(type = ""decision_tree"") (D119)",Built by hand or step by step in the app (D202).
+PExEasy,A. Model structures,Markov cohort (state transition) model,Yes,"pex_model(), pex_run()",
+PExEasy,A. Model structures,Time-dependent transitions (model time or age),Yes,formulas of cycle and age,"Probabilities can depend on the cycle, the age or a lookup table such as a life table."
+PExEasy,A. Model structures,Tunnel states or time in state (semi-Markov),Yes,cycle_in_state (D54),Time in state tracked by tunnel states made for you.
+PExEasy,A. Model structures,Continuous-time rates / matrix exponential,Yes,"pex_settings(transitions = ""rates"") (D186)",Yearly rates turned into probabilities by the matrix exponential.
+PExEasy,A. Model structures,Partitioned survival model,Yes,"pex_model(type = ""psm"") (D62)",
+PExEasy,A. Model structures,Individual-level state-transition microsimulation,Yes,pex_microsim(),A Markov model run person by person; patient-level simulations also run on the simulation engine.
+PExEasy,A. Model structures,Discrete event simulation,Yes,"pex_model(type = ""des"") (D86)","PExEasy's simulation engine, adapted from WARDEN; it also runs in the browser (D181)."
+PExEasy,A. Model structures,"Resource-constrained DES (queues, capacity)",Yes,resources of a simulation (D90),"Resources the patients share, with queues."
+PExEasy,A. Model structures,Dynamic transmission / infectious disease model,Out of scope,,Infectious disease and transmission models are left out on purpose.
+PExEasy,A. Model structures,Budget impact model,Yes,"pex_budget_impact() (D72, D94, D206, D214, D222)",
+PExEasy,A. Model structures,Treatment sequences (lines of therapy),Yes,pex_sequence_model() (D230),
+PExEasy,A. Model structures,Multiple cohorts / open population,Partial,"pex_budget_impact(), pex_cohort_mix()","New patients each year and people already in a state in the budget impact (D72, D222), and a cohort of mixed ages and sexes; the cost-effectiveness model follows one cohort."
+PExEasy,B. Inputs and evidence,Parameter table with probability distributions,Yes,parameters table,"Base value, distribution, SE, DSA range and source of each parameter (D234)."
+PExEasy,B. Inputs and evidence,Distribution: normal,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: beta,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: gamma,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: lognormal,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: uniform,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: triangular,Yes,pex_set_distribution() (D256),
+PExEasy,B. Inputs and evidence,Distribution: PERT (beta-PERT),Yes,beta-PERT (D194),
+PExEasy,B. Inputs and evidence,Distribution: Dirichlet,Yes,Dirichlet groups (D183),
+PExEasy,B. Inputs and evidence,Truncated distributions,Partial,truncated normal (D209),Only the normal distribution can be truncated.
+PExEasy,B. Inputs and evidence,Correlated parameter sampling,Yes,"correlations (D53, D65, D208); pex_set_covariance()","Gaussian copula with Pearson or rank correlations, or a covariance matrix."
+PExEasy,B. Inputs and evidence,External sample sets (e.g. MCMC or NMA output),Yes,pex_set_samples() (D127); pex_psa() (D137),"Sets of samples from files, such as MCMC or NMA output, drawn by rows."
+PExEasy,B. Inputs and evidence,Lookup tables,Yes,lookup tables,
+PExEasy,B. Inputs and evidence,Built-in life tables / background mortality,Yes,"pex_add_life_table() (D191, D225)",Life tables of 237 countries (UN WPP 2024); risk of death held at least the general population's.
+PExEasy,B. Inputs and evidence,Age-adjusted utility norms,Yes,pex_add_utility_norms() (D226),UK EQ-5D population norms by age and sex.
+PExEasy,B. Inputs and evidence,Parametric survival fitting,Yes,pex_fit_survival() (D75); pex_survival_fit() (D74),"Seven distributions fitted in base R, or flexsurv fits read in; app page 6a (D77)."
+PExEasy,B. Inputs and evidence,Royston-Parmar spline survival models,Yes,pex_fit_survival() (D112),
+PExEasy,B. Inputs and evidence,Cure models,Yes,pex_fit_survival() (D111); flexsurvcure fits (D110),
+PExEasy,B. Inputs and evidence,Survival model averaging,Yes,pex_average_curves() (D253),"Weights from AIC or BIC, or the best fit; curve scenarios with pex_add_curve_scenarios() (D254)."
+PExEasy,B. Inputs and evidence,Kaplan-Meier curve digitization (from an image),Yes,the app's digitizer (D128),Axes and points clicked or traced by color; the image stays in the browser.
+PExEasy,B. Inputs and evidence,IPD reconstruction from K-M curves (Guyot-type),Yes,pex_reconstruct_ipd() (D76),"Guyot's algorithm, cross-checked against its published code."
+PExEasy,B. Inputs and evidence,Treatment-effect waning,Yes,waning_hr(),Also in the step-by-step builder.
+PExEasy,B. Inputs and evidence,Calibration (optimization or Bayesian),Yes,"pex_calibrate() (D101, D205, D250, D326)","Nelder-Mead or Brent, and Bayesian by sampling-importance-resampling; patient-level simulations too."
+PExEasy,B. Inputs and evidence,Cost inflation / currency conversion,Yes,"pex_inflate(), pex_convert_currency() (D228)",
+PExEasy,B. Inputs and evidence,Half-cycle / within-cycle correction options,Yes,pex_settings(correction) (D193),"Trapezoid, start, end or Simpson's rule."
+PExEasy,B. Inputs and evidence,Different discount rates for costs and effects,Yes,"pex_settings(); pex_apply_preset() (D190, D328)",Reference cases of 20 HTA bodies.
+PExEasy,B. Inputs and evidence,Discount rates that change over time,Yes,pex_settings(discount_after) (D249),"Rates that change after some years, as in France, Norway and the UK Green Book."
+PExEasy,C. Analyses,"ICERs with dominance, extended dominance and efficiency frontier",Yes,"pex_icer(), pex_plot_frontier() (D51)",
+PExEasy,C. Analyses,Net monetary / net health benefit,Yes,summary(); pex_submission_tables() (D321),Incremental net monetary and net health benefit.
+PExEasy,C. Analyses,One-way DSA and tornado diagram,Yes,"pex_run_dsa(), pex_plot_tornado()",
+PExEasy,C. Analyses,Threshold analysis,Yes,"pex_threshold(), pex_thresholds() (D49)",
+PExEasy,C. Analyses,Two-way sensitivity analysis,Yes,"pex_twoway() (D52, D203)",
+PExEasy,C. Analyses,Scenario analysis,Yes,pex_run_scenarios() (D47),
+PExEasy,C. Analyses,PSA with cost-effectiveness plane,Yes,"pex_run_psa(), pex_plot_ce_plane() (D53)",
+PExEasy,C. Analyses,Cost-effectiveness acceptability curve (CEAC),Yes,"pex_ceac(), pex_plot_ceac()",
+PExEasy,C. Analyses,Cost-effectiveness acceptability frontier (CEAF),Yes,pex_plot_ceac(),The acceptability frontier on the acceptability curves.
+PExEasy,C. Analyses,Expected loss curves,Yes,pex_expected_loss() (D66),
+PExEasy,C. Analyses,EVPI,Yes,pex_evpi(),
+PExEasy,C. Analyses,EVPPI,Yes,"pex_evppi() (D50, D69, D93, D246)","Regression for single parameters and groups, over thresholds too."
+PExEasy,C. Analyses,EVSI,Yes,"pex_evsi() (D106, D247)",
+PExEasy,C. Analyses,Expected net benefit of sampling / research prioritization,Yes,"pex_enbs() (D107, D109, D213)",
+PExEasy,C. Analyses,Latin hypercube sampling,Yes,Latin hypercube sampling (D196),
+PExEasy,C. Analyses,Subgroup / heterogeneity analysis,Yes,"pex_run_subgroups() (D87, D187, D220)",
+PExEasy,C. Analyses,Distributional cost-effectiveness analysis (equity),Yes,pex_dcea() (D229),
+PExEasy,C. Analyses,NICE severity modifier / QALY shortfall,Yes,pex_severity() (D223),
+PExEasy,C. Analyses,Budget impact with market shares and uptake,Yes,"pex_budget_impact(), pex_uptake() (D206)",
+PExEasy,C. Analyses,Value-based pricing / price threshold (headroom),Yes,"pex_headroom(), pex_price_curve()","The highest price that could be cost-effective, and the probability of being cost-effective at each price."
+PExEasy,C. Analyses,Multi-criteria decision analysis,Yes,pex_mcda() (D316),"Linear value functions and weights, the simplest form."
+PExEasy,C. Analyses,Trial-based CEA (bootstrapping or regression),Yes,"pex_trial_cea(), pex_qaly_auc() (D313, D314)",Bootstrap within arms and regression on baseline utility.
+PExEasy,C. Analyses,PSA convergence checks,Yes,pex_convergence() (D57),
+PExEasy,C. Analyses,Built-in model verification / validation checks,Yes,"pex_verify() (D224), pex_validate() (D67)",
+PExEasy,D. Outputs and reporting,"Standard plots (trace, tornado, CE plane, CEAC, EVPPI)",Yes,pex_plot_*(),"PNG, SVG or PDF downloads under every plot in the app (D257)."
+PExEasy,D. Outputs and reporting,"Automatic reports (HTML, Word or PDF)",Yes,"pex_report(), pex_methods() (D48, D84, D212)",HTML and Word.
+PExEasy,D. Outputs and reporting,Export to Excel,Yes,pex_write_xlsx() (D227),"Inputs, results and PSA samples as values; a live Excel model is planned."
+PExEasy,D. Outputs and reporting,Export to PowerPoint,Yes,pex_slides() (D323),
+PExEasy,D. Outputs and reporting,Export of reproducible code or a stand-alone model,Yes,"pex_to_r_script(), pex_write_json(), pex_to_link() (D73)",
+PExEasy,D. Outputs and reporting,"Reporting checklists (CHEERS 2022, Philips, AdViSHE)",Yes,"pex_cheers(), pex_philips(), pex_advishe() (D189, D319)",
+PExEasy,D. Outputs and reporting,Submission-style results tables (e.g. NICE template),Yes,pex_submission_tables() (D321),
+PExEasy,D. Outputs and reporting,Plain-language summaries,Yes,pex_lay_summary() (D320),
+PExEasy,D. Outputs and reporting,Model diagrams,Yes,pex_diagram_svg(),"State-transition, event and tree diagrams; a model can be drawn with the mouse (D312)."
+PExEasy,E. Interface and practicalities,Graphical no-code interface,Yes,run_pexeasy(); the website,A guided view and a step-by-step builder.
+PExEasy,E. Interface and practicalities,Scripting / programming interface,Yes,the R package,
+PExEasy,E. Interface and practicalities,Runs in a web browser,Yes,"the website (D43, D181, D327)","webR in the browser, simulations included; works offline after the first visit."
+PExEasy,E. Interface and practicalities,"Runs on Windows, macOS and Linux",Yes,R and any modern browser,
+PExEasy,E. Interface and practicalities,Open source,Yes,GPL (>= 3),
+PExEasy,E. Interface and practicalities,Free of charge (license and price in note),Yes,free,
+PExEasy,E. Interface and practicalities,Collaboration / cloud sharing,Partial,"pex_to_link() (D73), pex_add_note() (D325)",Models shared as files or links; reviewers' notes kept in the model; no shared online workspace.
+PExEasy,E. Interface and practicalities,"Undo, version history or model comparison",Yes,"undo and redo; pex_changes(), pex_compare_versions() (D80)",
+PExEasy,E. Interface and practicalities,Import of models or inputs from other tools or files,Yes,"pex_read_xlsx(), pex_read_csv(), pex_read_heemod() (D322)",
+PExEasy,E. Interface and practicalities,Published cross-validation against other tools,Partial,the validation article,"7,354 numbers agree with WARDEN, heemod, hesim, flexsurv, dampack, BCEA, voi, rdecision and others; not yet in a peer-reviewed paper."
+PExEasy,E. Interface and practicalities,Documentation and tutorials,Yes,"help pages, articles, the app's guide",
+PExEasy,E. Interface and practicalities,Teaching features or materials,Yes,pex_exercises() (D310),"Exercises that check each step, a guided view and 30 examples."
+PExEasy,E. Interface and practicalities,Interface languages other than English,Partial,the app's menus (D231),"Menus, titles and buttons in Spanish, French and Portuguese; full translations are not planned."
+PExEasy,E. Interface and practicalities,Parallel computing,Yes,run_sim_parallel(),Several cores for simulations on the desktop; the website runs one worker.
+PExEasy,E. Interface and practicalities,Known acceptance by HTA agencies,No,,A new tool: no known use in an HTA submission yet.

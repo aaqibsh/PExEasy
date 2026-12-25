@@ -1,0 +1,89 @@
+id,code,area,feature
+A01,DT,A. Model structures,Decision tree
+A02,Mkv,A. Model structures,Markov cohort (state transition) model
+A03,TDep,A. Model structures,Time-dependent transitions (model time or age)
+A04,Tun,A. Model structures,Tunnel states or time in state (semi-Markov)
+A05,Rate,A. Model structures,Continuous-time rates / matrix exponential
+A06,PSM,A. Model structures,Partitioned survival model
+A07,Micro,A. Model structures,Individual-level state-transition microsimulation
+A08,DES,A. Model structures,Discrete event simulation
+A09,RDES,A. Model structures,"Resource-constrained DES (queues, capacity)"
+A10,Dyn,A. Model structures,Dynamic transmission / infectious disease model
+A11,BIM,A. Model structures,Budget impact model
+A12,Seq,A. Model structures,Treatment sequences (lines of therapy)
+A13,Open,A. Model structures,Multiple cohorts / open population
+B01,PTab,B. Inputs and evidence,Parameter table with probability distributions
+B02,Nor,B. Inputs and evidence,Distribution: normal
+B03,Bet,B. Inputs and evidence,Distribution: beta
+B04,Gam,B. Inputs and evidence,Distribution: gamma
+B05,LN,B. Inputs and evidence,Distribution: lognormal
+B06,Uni,B. Inputs and evidence,Distribution: uniform
+B07,Tri,B. Inputs and evidence,Distribution: triangular
+B08,PERT,B. Inputs and evidence,Distribution: PERT (beta-PERT)
+B09,Dir,B. Inputs and evidence,Distribution: Dirichlet
+B10,Trc,B. Inputs and evidence,Truncated distributions
+B11,Cor,B. Inputs and evidence,Correlated parameter sampling
+B12,Ext,B. Inputs and evidence,External sample sets (e.g. MCMC or NMA output)
+B13,Look,B. Inputs and evidence,Lookup tables
+B14,Life,B. Inputs and evidence,Built-in life tables / background mortality
+B15,UNrm,B. Inputs and evidence,Age-adjusted utility norms
+B16,SFit,B. Inputs and evidence,Parametric survival fitting
+B17,Spl,B. Inputs and evidence,Royston-Parmar spline survival models
+B18,Cure,B. Inputs and evidence,Cure models
+B19,SAvg,B. Inputs and evidence,Survival model averaging
+B20,Dig,B. Inputs and evidence,Kaplan-Meier curve digitization (from an image)
+B21,IPD,B. Inputs and evidence,IPD reconstruction from K-M curves (Guyot-type)
+B22,Wane,B. Inputs and evidence,Treatment-effect waning
+B23,Cal,B. Inputs and evidence,Calibration (optimization or Bayesian)
+B24,Infl,B. Inputs and evidence,Cost inflation / currency conversion
+B25,HCC,B. Inputs and evidence,Half-cycle / within-cycle correction options
+B26,Disc,B. Inputs and evidence,Different discount rates for costs and effects
+B27,DVar,B. Inputs and evidence,Discount rates that change over time
+C01,ICER,C. Analyses,"ICERs with dominance, extended dominance and efficiency frontier"
+C02,NMB,C. Analyses,Net monetary / net health benefit
+C03,DSA,C. Analyses,One-way DSA and tornado diagram
+C04,Thr,C. Analyses,Threshold analysis
+C05,2W,C. Analyses,Two-way sensitivity analysis
+C06,Scn,C. Analyses,Scenario analysis
+C07,PSA,C. Analyses,PSA with cost-effectiveness plane
+C08,CEAC,C. Analyses,Cost-effectiveness acceptability curve (CEAC)
+C09,CEAF,C. Analyses,Cost-effectiveness acceptability frontier (CEAF)
+C10,ELC,C. Analyses,Expected loss curves
+C11,EVPI,C. Analyses,EVPI
+C12,EVPPI,C. Analyses,EVPPI
+C13,EVSI,C. Analyses,EVSI
+C14,ENBS,C. Analyses,Expected net benefit of sampling / research prioritization
+C15,LHS,C. Analyses,Latin hypercube sampling
+C16,Sub,C. Analyses,Subgroup / heterogeneity analysis
+C17,DCEA,C. Analyses,Distributional cost-effectiveness analysis (equity)
+C18,Sev,C. Analyses,NICE severity modifier / QALY shortfall
+C19,Shr,C. Analyses,Budget impact with market shares and uptake
+C20,VBP,C. Analyses,Value-based pricing / price threshold (headroom)
+C21,MCDA,C. Analyses,Multi-criteria decision analysis
+C22,Trial,C. Analyses,Trial-based CEA (bootstrapping or regression)
+C23,Conv,C. Analyses,PSA convergence checks
+C24,Verif,C. Analyses,Built-in model verification / validation checks
+D01,Plot,D. Outputs and reporting,"Standard plots (trace, tornado, CE plane, CEAC, EVPPI)"
+D02,Rep,D. Outputs and reporting,"Automatic reports (HTML, Word or PDF)"
+D03,XLS,D. Outputs and reporting,Export to Excel
+D04,PPT,D. Outputs and reporting,Export to PowerPoint
+D05,Code,D. Outputs and reporting,Export of reproducible code or a stand-alone model
+D06,Chk,D. Outputs and reporting,"Reporting checklists (CHEERS 2022, Philips, AdViSHE)"
+D07,STab,D. Outputs and reporting,Submission-style results tables (e.g. NICE template)
+D08,Plain,D. Outputs and reporting,Plain-language summaries
+D09,Diag,D. Outputs and reporting,Model diagrams
+E01,GUI,E. Interface and practicalities,Graphical no-code interface
+E02,Scr,E. Interface and practicalities,Scripting / programming interface
+E03,Web,E. Interface and practicalities,Runs in a web browser
+E04,OS,E. Interface and practicalities,"Runs on Windows, macOS and Linux"
+E05,OSS,E. Interface and practicalities,Open source
+E06,Free,E. Interface and practicalities,Free of charge (license and price in note)
+E07,Shar,E. Interface and practicalities,Collaboration / cloud sharing
+E08,Undo,E. Interface and practicalities,"Undo, version history or model comparison"
+E09,Imp,E. Interface and practicalities,Import of models or inputs from other tools or files
+E10,XVal,E. Interface and practicalities,Published cross-validation against other tools
+E11,Docs,E. Interface and practicalities,Documentation and tutorials
+E12,Tch,E. Interface and practicalities,Teaching features or materials
+E13,Lang,E. Interface and practicalities,Interface languages other than English
+E14,Par,E. Interface and practicalities,Parallel computing
+E15,HTA,E. Interface and practicalities,Known acceptance by HTA agencies

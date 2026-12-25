@@ -1,0 +1,668 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .cmp { color: var(--color-fg); font-family: var(--font-anthropic-sans); }
+  .cmp-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-sm); }
+  .cmp-lede { font-size: var(--cds-font-size-body); margin: 0 0 var(--cds-gap-lg); max-width: 72ch; line-height: 1.5; }
+  .cmp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); margin: 0 0 var(--cds-gap-lg); }
+  .cmp-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+  .cmp-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); max-width: 80ch; line-height: 1.45; }
+  .cmp-tabs { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: 0 0 var(--cds-gap-lg); }
+  .cmp-tab { font: inherit; font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); background: transparent; color: var(--color-fg); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .cmp-tab[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
+  .cmp-tab:focus-visible, .cmp-check input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .cmp-check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); cursor: pointer; }
+  .cmp-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); list-style: none; margin: 0 0 var(--cds-gap-sm); padding: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .cmp-legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .cmp-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 3px; text-align: center; line-height: 18px; font-size: 10px; }
+  .cmp-bars { position: relative; min-height: 560px; }
+  .cmp-bars svg { display: block; overflow: visible; }
+  .cmp-bars text { font-size: var(--cds-font-size-caption); fill: var(--color-fg); }
+  .cmp-bars .cmp-muted { fill: var(--cds-text-secondary); }
+  .cmp-matrix { position: relative; min-height: 480px; }
+  .cmp-scroll { overflow: auto; max-height: 78vh; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+  .cmp-table { border-collapse: separate; border-spacing: 2px; font-size: 10px; }
+  .cmp-table th, .cmp-table td { padding: 0; }
+  .cmp-table thead th { position: sticky; z-index: 2; background: var(--color-panel); font-weight: 400; color: var(--cds-text-secondary); }
+  .cmp-table thead tr:first-child th { top: 0; height: 20px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; border-bottom: 1px solid var(--color-border-line); }
+  .cmp-table thead tr:nth-child(2) th { top: 22px; }
+  .cmp-code { writing-mode: vertical-rl; transform: rotate(180deg); height: 46px; line-height: 20px; text-align: left; white-space: nowrap; padding: 2px 0; cursor: default; }
+  .cmp-table th.cmp-tool { position: sticky; left: 0; z-index: 1; background: var(--color-panel); text-align: left; font-weight: 400; font-size: var(--cds-font-size-caption); color: var(--color-fg); width: 168px; min-width: 168px; max-width: 168px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; cursor: default; }
+  .cmp-table thead th.cmp-corner { left: 0; z-index: 3; }
+  .cmp-table tr.cmp-pex th.cmp-tool { font-weight: var(--cds-font-weight-medium); }
+  .cmp-table tr.cmp-grp th { color: var(--cds-text-secondary); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 8px; }
+  .cmp-cell { width: 20px; min-width: 20px; height: 20px; text-align: center; vertical-align: middle; border-radius: 3px; line-height: 20px; cursor: pointer; user-select: none; }
+  .st-yes { background: var(--cmp-c); color: var(--color-bg); font-weight: 600; }
+  .st-partial { background: color-mix(in srgb, var(--cmp-c) 32%, transparent); color: var(--color-fg); }
+  .st-no { box-shadow: inset 0 0 0 1px var(--color-border-line); color: var(--color-fg-muted); }
+  .st-unverified { color: var(--color-fg-muted); }
+  .st-out { background: repeating-linear-gradient(135deg, var(--color-border-line) 0 2px, transparent 2px 5px); color: var(--color-fg-muted); }
+  .cmp-cell.is-pinned { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+  .cmp-tip { position: absolute; z-index: 5; max-width: 320px; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); line-height: 1.45; pointer-events: auto; }
+  .cmp-tip b { font-weight: var(--cds-font-weight-medium); }
+  .cmp-tip .cmp-tip-muted { color: var(--cds-text-secondary); }
+  .cmp-tip a { color: inherit; text-decoration: underline; word-break: break-all; }
+  .cmp-key { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; line-height: 1.6; }
+  .cmp-key b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .cmp-list { margin: 0; padding: 0 0 0 1.1em; min-height: 120px; font-size: var(--cds-font-size-body); line-height: 1.5; }
+  .cmp-list li { margin: 0 0 var(--cds-gap-sm); }
+  .cmp-list .cmp-tip-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .cmp-notes { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.55; max-width: 85ch; }
+  .cmp-notes summary { cursor: pointer; color: var(--color-fg); font-size: var(--cds-font-size-body); }
+  .cmp-error { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+</style>
+
+<div class="cmp">
+  <h1 class="cmp-title" id="top">Health economic modelling tools: what each one does</h1>
+  <p class="cmp-lede" id="lede">PExEasy has <b data-draw="pex-yes" class="dash-skeleton" data-source="tool_counts" data-field="yes" data-where="tool=PExEasy&amp;area=All areas">—</b> of the <span data-draw="pex-total" class="dash-skeleton" data-source="tool_counts" data-field="total" data-where="tool=PExEasy&amp;area=All areas">—</span> features in full and <b data-draw="pex-partial" class="dash-skeleton" data-source="tool_counts" data-field="partial" data-where="tool=PExEasy&amp;area=All areas">—</b> in part. Of the other tools in the survey, <span data-draw="top-tool" class="dash-skeleton" data-source="top_other" data-field="tool" data-row="0">—</span> has the most marked Yes, <b data-draw="top-yes" class="dash-skeleton" data-source="top_other" data-field="yes" data-row="0">—</b>, though many of the survey's cells could not be verified.</p>
+
+  <div class="cmp-tabs" role="group" aria-label="Area of features" id="areas">
+    <button type="button" class="cmp-tab" data-area="All areas" aria-pressed="true">All areas</button>
+    <button type="button" class="cmp-tab" data-area="A. Model structures" aria-pressed="false">Model structures</button>
+    <button type="button" class="cmp-tab" data-area="B. Inputs and evidence" aria-pressed="false">Inputs and evidence</button>
+    <button type="button" class="cmp-tab" data-area="C. Analyses" aria-pressed="false">Analyses</button>
+    <button type="button" class="cmp-tab" data-area="D. Outputs and reporting" aria-pressed="false">Outputs and reporting</button>
+    <button type="button" class="cmp-tab" data-area="E. Interface and practicalities" aria-pressed="false">Interface and practicalities</button>
+  </div>
+
+  <section class="cmp-card" id="counts" data-embeddable>
+    <h2>Features each tool has</h2>
+    <p class="cmp-sub">Bars count the features of the chosen area that each tool has in full and in part; the gray part is features the survey could not verify either way, so a tool's true count may be higher. Many tools leave features out by design: an R package for value of information builds no model.</p>
+    <ul class="cmp-legend" aria-hidden="true">
+      <li><span class="cmp-swatch st-yes"></span>Yes</li>
+      <li><span class="cmp-swatch st-partial"></span>Partial</li>
+      <li><span class="cmp-swatch" style="background: var(--cds-chart-muted)"></span>Not verified</li>
+    </ul>
+    <div class="cmp-bars dash-skeleton" data-draw="bars" data-source="tool_counts"></div>
+  </section>
+
+  <section class="cmp-card" id="matrix-card" data-embeddable>
+    <h2>Every tool against every feature</h2>
+    <p class="cmp-sub">Point at a cell for the evidence; click it to keep the note open and follow its source. PExEasy's row is its own rating from its functions; every other row comes from the survey of 25 December 2026.</p>
+    <label class="cmp-check"><input type="checkbox" id="gaps-only"> Only the features PExEasy lacks or has in part</label>
+    <ul class="cmp-legend" aria-hidden="true">
+      <li><span class="cmp-swatch st-yes">Y</span>Yes</li>
+      <li><span class="cmp-swatch st-partial">P</span>Partial</li>
+      <li><span class="cmp-swatch st-no">N</span>No</li>
+      <li><span class="cmp-swatch st-unverified">?</span>Not verified</li>
+      <li><span class="cmp-swatch st-out">×</span>Left out on purpose</li>
+    </ul>
+    <div class="cmp-matrix dash-skeleton" data-draw="matrix" data-source="survey pexeasy features tools"></div>
+    <p class="cmp-key" data-draw="key" data-source="features"></p>
+  </section>
+
+  <section class="cmp-card" id="gaps" data-embeddable>
+    <h2>Where PExEasy falls short</h2>
+    <p class="cmp-sub">The features PExEasy lacks or has only in part, with the tools that have each in full.</p>
+    <ul class="cmp-list dash-skeleton" data-draw="gaps" data-source="feature_counts pexeasy survey"></ul>
+  </section>
+
+  <section class="cmp-card" id="rare" data-embeddable>
+    <h2>What few other tools have</h2>
+    <p class="cmp-sub">Features PExEasy has in full that at most two of the 25 surveyed tools have in full.</p>
+    <ul class="cmp-list dash-skeleton" data-draw="rare" data-source="feature_counts survey"></ul>
+  </section>
+
+  <details class="cmp-notes" id="method">
+    <summary>How the survey was made, and its limits</summary>
+    <p>Each surveyed tool was checked against 88 features in five areas on 25 December 2026, from the tool's own documentation, manual, reference pages or official website, or a peer-reviewed paper about it. A cell is Yes or Partial only with such a source, and No only with evidence (the documentation says so, or the tool's design leaves the feature out); everything else is Not verified, which means the feature was not found, not that it is missing.</p>
+    <p>Partial means possible only with substantial manual work, an add-on or a companion package, or in a limited form. For Excel, its add-ins and the general simulation tools, documented support is Yes and "can be programmed by the user" is Partial. In R packages, Yes means a documented function, so the user still writes code.</p>
+    <p>Limits: Arena's site refused automated access, so most of its cells are Not verified. hēRo3's guide is behind a login, and BaseCase's evidence is mostly marketing material. TreeAge's help is large: features not found there (such as the acceptability frontier and EVSI) are Not verified, not absent; its 2026 releases added survival fitting, calibration, Latin hypercube sampling and correlated inputs. Prices are list prices of 25 December 2026.</p>
+    <p>PExEasy's row was filled from its own functions and decisions, not by the survey. It has one feature left out on purpose: infectious disease and transmission models.</p>
+  </details>
+</div>
+
+<script>
+  window.cmpState = window.cmpState || { area: 'All areas', gapsOnly: false };
+  window.cmpAll = 'All areas';
+  // The series color for the legends and cells.
+  for (const root of document.querySelectorAll('.cmp')) root.style.setProperty('--cmp-c', dash.colors[0]);
+
+  dash.calc('tool_counts', {
+    title: 'Features per tool and area',
+    description: 'How many features each tool has in full, in part, not, or not verified, in each area and in all areas.',
+    inputs: ['survey', 'pexeasy'],
+    fn: (survey, pexeasy) => {
+      const out = new Map();
+      for (const r of [...pexeasy, ...survey]) {
+        for (const area of [r.area, 'All areas']) {
+          const key = r.tool + '|' + area;
+          if (!out.has(key)) {
+            out.set(key, { tool: r.tool, area, yes: 0, partial: 0, no: 0, not_verified: 0, out_of_scope: 0, total: 0 });
+          }
+          const o = out.get(key);
+          o.total += 1;
+          if (r.status === 'Yes') o.yes += 1;
+          else if (r.status === 'Partial') o.partial += 1;
+          else if (r.status === 'No') o.no += 1;
+          else if (r.status === 'Out of scope') o.out_of_scope += 1;
+          else o.not_verified += 1;
+        }
+      }
+      return [...out.values()];
+    }
+  });
+
+  dash.calc('top_other', {
+    title: 'Surveyed tool with the most features',
+    description: 'The tool other than PExEasy with the most features marked Yes.',
+    inputs: ['tool_counts'],
+    fn: (toolCounts) => toolCounts
+      .filter((r) => r.area === 'All areas' && r.tool !== 'PExEasy')
+      .sort((a, b) => b.yes - a.yes)
+      .slice(0, 1)
+  });
+
+  dash.calc('feature_counts', {
+    title: 'Surveyed tools with each feature',
+    description: 'For each feature, PExEasy\u2019s rating and how many surveyed tools have it in full or in part.',
+    inputs: ['survey', 'pexeasy'],
+    fn: (survey, pexeasy) => pexeasy.map((p) => {
+      const others = survey.filter((r) => r.feature === p.feature);
+      return {
+        feature: p.feature,
+        area: p.area,
+        pexeasy: p.status,
+        others_yes: others.filter((r) => r.status === 'Yes').length,
+        others_partial: others.filter((r) => r.status === 'Partial').length
+      };
+    })
+  });
+
+  window.cmpStatus = {
+    'Yes': { cls: 'st-yes', glyph: 'Y' },
+    'Partial': { cls: 'st-partial', glyph: 'P' },
+    'No': { cls: 'st-no', glyph: 'N' },
+    'Not verified': { cls: 'st-unverified', glyph: '?' },
+    'Out of scope': { cls: 'st-out', glyph: '\u00d7' }
+  };
+  // A short name for the row labels: the part before a parenthesis, unless
+  // the parenthesis says the tool is an R package.
+  window.cmpShort = (name) => (/\(R\)$/.test(name) ? name : name.replace(/\s*\(.*$/, ''));
+  window.cmpWhere = (pairs) => pairs
+    .map(([k, v]) => k + '=' + String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D'))
+    .join('&');
+  window.cmpSafeUrl = (u) => (typeof u === 'string' && /^https?:\/\//.test(u) ? u : null);
+  window.cmpStatusOf = (ids) => {
+    const all = ids.map((id) => dash.data(id));
+    if (all.some((d) => d.status === 'error')) return 'error';
+    if (all.every((d) => d.status === 'ok')) return 'ok';
+    return 'wait';
+  };
+
+  // The area buttons and the checkbox only set state and redraw.
+  for (const btn of document.querySelectorAll('.cmp-tab[data-area]')) {
+    btn.addEventListener('click', () => {
+      window.cmpState.area = btn.dataset.area;
+      for (const b of document.querySelectorAll('.cmp-tab[data-area]')) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      }
+      dash.draw('bars');
+      dash.draw('matrix');
+      dash.draw('key');
+    });
+  }
+  for (const box of document.querySelectorAll('#gaps-only')) {
+    box.addEventListener('change', () => {
+      window.cmpState.gapsOnly = box.checked;
+      dash.draw('matrix');
+      dash.draw('key');
+    });
+  }
+</script>
+
+<script>
+  // The sentence under the title.
+  const cmpLede = (name, pick) => {
+    dash.draw(name, (el) => {
+      const st = cmpStatusOf([name.startsWith('top') ? 'top_other' : 'tool_counts']);
+      if (st === 'wait') { el.textContent = '\u2014'; return; }
+      el.classList.remove('dash-skeleton');
+      if (st === 'error') { el.textContent = '\u2014'; return; }
+      const v = pick();
+      el.textContent = v == null ? '\u2014' : String(v);
+    });
+  };
+  const cmpPex = () => (dash.data('tool_counts').data || []).find((r) => r.tool === 'PExEasy' && r.area === 'All areas');
+  cmpLede('pex-yes', () => cmpPex()?.yes);
+  cmpLede('pex-total', () => cmpPex()?.total);
+  cmpLede('pex-partial', () => cmpPex()?.partial);
+  cmpLede('top-tool', () => {
+    const t = (dash.data('top_other').data || [])[0];
+    return t ? t.tool : null;
+  });
+  cmpLede('top-yes', () => (dash.data('top_other').data || [])[0]?.yes);
+</script>
+
+<script>
+  // Bars: features of the chosen area that each tool has.
+  dash.draw('bars', {
+    mount(el) {
+      const tip = document.createElement('div');
+      tip.className = 'cmp-tip';
+      tip.hidden = true;
+      tip.setAttribute('role', 'tooltip');
+      const svg = d3.create('svg').attr('role', 'img').node();
+      el.append(svg, tip);
+      return { svg, tip };
+    },
+    update(el, made) {
+      const st = cmpStatusOf(['tool_counts']);
+      const svg = d3.select(made.svg);
+      if (st !== 'ok') {
+        svg.selectAll('*').remove();
+        made.tip.hidden = true;
+        if (st === 'error') {
+          el.classList.remove('dash-skeleton');
+          svg.attr('height', 24).append('text').attr('y', 16).attr('class', 'cmp-muted').text('The counts could not be loaded.');
+        }
+        return;
+      }
+      el.classList.remove('dash-skeleton');
+      const area = window.cmpState.area;
+      const rows = dash.data('tool_counts').data
+        .filter((r) => r.area === area)
+        .sort((a, b) => b.yes - a.yes || b.partial - a.partial || a.tool.localeCompare(b.tool));
+      const width = Math.max(260, el.clientWidth);
+      const rowH = 22;
+      const top = 4;
+      const height = top + rows.length * rowH;
+      svg.attr('width', width).attr('height', height).attr('viewBox', [0, 0, width, height])
+        .attr('aria-label', 'Bar chart of the features each tool has in full and in part, ' + (area === 'All areas' ? 'in all areas' : 'in ' + area.slice(3)));
+      svg.selectAll('*').remove();
+      // Labels first, to size the left margin from the widest.
+      const labels = svg.append('g');
+      labels.selectAll('text').data(rows).join('text')
+        .attr('x', 0).attr('y', (d, i) => top + i * rowH + rowH / 2).attr('dy', '0.35em')
+        .attr('font-weight', (d) => (d.tool === 'PExEasy' ? 600 : null))
+        .text((d) => cmpShort(d.tool));
+      const maxLabel = Math.min(width * 0.42, d3.max(labels.selectAll('text').nodes(), (n) => n.getComputedTextLength()) || 120);
+      labels.selectAll('text').each(function (d) {
+        // Shorten a label that is wider than the margin.
+        let s = cmpShort(d.tool);
+        while (this.getComputedTextLength() > maxLabel && s.length > 4) {
+          s = s.slice(0, -2);
+          this.textContent = s + '\u2026';
+        }
+      });
+      const left = maxLabel + 10;
+      const right = 64;
+      const total = d3.max(rows, (d) => d.total) || 1;
+      const x = d3.scaleLinear().domain([0, total]).range([left, Math.max(left + 40, width - right)]);
+      const gap = 2;
+      const bar = svg.append('g').selectAll('g').data(rows).join('g')
+        .attr('transform', (d, i) => 'translate(0,' + (top + i * rowH + 4) + ')');
+      const h = rowH - 8;
+      const seg = (start, len) => ({ x: x(start), w: Math.max(0, x(start + len) - x(start) - (len > 0 ? gap : 0)) });
+      bar.append('rect').attr('class', 'cmp-bg')
+        .attr('x', x(0)).attr('width', (d) => x(d.total) - x(0)).attr('height', h).attr('rx', 3)
+        .style('fill', 'none').style('stroke', 'var(--cds-chart-grid)');
+      bar.append('rect')
+        .attr('x', (d) => seg(0, d.yes).x).attr('width', (d) => seg(0, d.yes).w).attr('height', h).attr('rx', 3)
+        .style('fill', dash.colors[0]);
+      bar.append('rect')
+        .attr('x', (d) => seg(d.yes, d.partial).x).attr('width', (d) => seg(d.yes, d.partial).w).attr('height', h).attr('rx', 3)
+        .style('fill', dash.colors[0]).style('fill-opacity', 0.32);
+      bar.append('rect')
+        .attr('x', (d) => seg(d.yes + d.partial, d.not_verified).x).attr('width', (d) => seg(d.yes + d.partial, d.not_verified).w)
+        .attr('height', h).attr('rx', 3)
+        .style('fill', 'var(--cds-chart-muted)');
+      const val = bar.append('text')
+        .attr('x', (d) => x(d.total) + 6).attr('y', h / 2).attr('dy', '0.35em');
+      val.append('tspan')
+        .attr('font-weight', 600)
+        .attr('data-source', 'tool_counts').attr('data-field', 'yes')
+        .attr('data-where', (d) => cmpWhere([['tool', d.tool], ['area', d.area]]))
+        .text((d) => d.yes);
+      val.append('tspan').attr('class', 'cmp-muted').text((d) => (d.partial ? ' + ' : ''));
+      val.append('tspan').attr('class', 'cmp-muted')
+        .attr('data-source', 'tool_counts').attr('data-field', 'partial')
+        .attr('data-where', (d) => cmpWhere([['tool', d.tool], ['area', d.area]]))
+        .text((d) => (d.partial ? d.partial : ''));
+      // A wide transparent band per row for the pointer.
+      bar.append('rect').attr('x', 0).attr('y', -4).attr('width', width).attr('height', rowH)
+        .style('fill', 'transparent')
+        .on('pointerenter', function (event, d) {
+          const t = made.tip;
+          t.replaceChildren();
+          const b = document.createElement('b');
+          b.textContent = d.tool;
+          const p = document.createElement('div');
+          p.textContent = d.yes + ' in full, ' + d.partial + ' in part, ' + d.no + ' not, ' +
+            d.not_verified + ' not verified' + (d.out_of_scope ? ', ' + d.out_of_scope + ' left out on purpose' : '') +
+            ' (of ' + d.total + ')';
+          t.append(b, p);
+          t.hidden = false;
+          const box = el.getBoundingClientRect();
+          const r = this.getBoundingClientRect();
+          const w = t.offsetWidth;
+          t.style.left = Math.max(0, Math.min(el.clientWidth - w, x(d.yes + d.partial) - w / 2)) + 'px';
+          t.style.top = (r.bottom - box.top + 2) + 'px';
+        })
+        .on('pointerleave', () => { made.tip.hidden = true; });
+    }
+  });
+</script>
+
+<script>
+  // The matrix of tools and features.
+  dash.draw('matrix', {
+    mount(el) {
+      el.style.setProperty('--cmp-c', dash.colors[0]);
+      const scroll = document.createElement('div');
+      scroll.className = 'cmp-scroll';
+      const table = document.createElement('table');
+      table.className = 'cmp-table';
+      scroll.append(table);
+      const tip = document.createElement('div');
+      tip.className = 'cmp-tip';
+      tip.hidden = true;
+      tip.setAttribute('role', 'tooltip');
+      el.append(scroll, tip);
+      const made = { scroll, table, tip, pinned: null, rows: [], feats: [], sig: '' };
+
+      const line = (text, cls) => {
+        const d = document.createElement('div');
+        if (cls) d.className = cls;
+        d.textContent = text;
+        return d;
+      };
+      const place = (target) => {
+        const t = made.tip;
+        t.hidden = false;
+        const box = el.getBoundingClientRect();
+        const r = target.getBoundingClientRect();
+        const w = t.offsetWidth;
+        const leftPx = r.left - box.left + r.width / 2 - w / 2;
+        t.style.left = Math.max(0, Math.min(el.clientWidth - w, leftPx)) + 'px';
+        t.style.top = (r.bottom - box.top + 6) + 'px';
+      };
+      const show = (target) => {
+        const t = made.tip;
+        t.replaceChildren();
+        const i = target.dataset.i == null ? -1 : Number(target.dataset.i);
+        const j = target.dataset.j == null ? -1 : Number(target.dataset.j);
+        if (i >= 0 && j >= 0) {
+          const row = made.rows[i];
+          const rec = row.cells[j];
+          const f = made.feats[j];
+          const head = document.createElement('b');
+          head.textContent = row.tool;
+          t.append(head, line(f.feature + ' (' + f.area.slice(3) + ')', 'cmp-tip-muted'));
+          t.append(line(rec ? (rec.status === 'Out of scope' ? 'Left out on purpose' : rec.status) : 'No record'));
+          if (rec && rec.note) t.append(line(rec.note));
+          if (rec && rec.source) {
+            const url = cmpSafeUrl(rec.source);
+            if (url) {
+              const d = document.createElement('div');
+              const a = document.createElement('a');
+              a.href = url;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = url.replace(/^https?:\/\//, '').slice(0, 70) + (url.length > 78 ? '\u2026' : '');
+              d.append('Source: ', a);
+              t.append(d);
+            } else {
+              t.append(line('In PExEasy: ' + rec.source, 'cmp-tip-muted'));
+            }
+          }
+        } else if (j >= 0) {
+          const f = made.feats[j];
+          const head = document.createElement('b');
+          head.textContent = f.feature;
+          t.append(head, line(f.code + ' \u00b7 ' + f.area.slice(3), 'cmp-tip-muted'));
+        } else if (i >= 0) {
+          const row = made.rows[i];
+          const head = document.createElement('b');
+          head.textContent = row.tool;
+          t.append(head, line(row.group, 'cmp-tip-muted'));
+        } else {
+          t.hidden = true;
+          return;
+        }
+        place(target);
+      };
+      const unpin = () => {
+        if (made.pinned) made.pinned.classList.remove('is-pinned');
+        made.pinned = null;
+        made.tip.hidden = true;
+      };
+      scroll.addEventListener('pointerover', (e) => {
+        if (made.pinned) return;
+        const c = e.target.closest('[data-i],[data-j]');
+        if (c) show(c);
+      });
+      scroll.addEventListener('pointerleave', () => { if (!made.pinned) made.tip.hidden = true; });
+      scroll.addEventListener('scroll', () => { if (!made.pinned) made.tip.hidden = true; else place(made.pinned); });
+      scroll.addEventListener('click', (e) => {
+        const c = e.target.closest('td[data-i][data-j]');
+        if (!c) return;
+        if (made.pinned === c) { unpin(); return; }
+        if (made.pinned) made.pinned.classList.remove('is-pinned');
+        made.pinned = c;
+        c.classList.add('is-pinned');
+        show(c);
+      });
+      made.onKey = (e) => { if (e.key === 'Escape') unpin(); };
+      made.onDoc = (e) => { if (made.pinned && !el.contains(e.target)) unpin(); };
+      document.addEventListener('keydown', made.onKey);
+      document.addEventListener('pointerdown', made.onDoc);
+      made.unpin = unpin;
+      return made;
+    },
+    update(el, made) {
+      const st = cmpStatusOf(['survey', 'pexeasy', 'features', 'tools']);
+      if (st !== 'ok') {
+        made.table.replaceChildren();
+        made.tip.hidden = true;
+        if (st === 'error') {
+          el.classList.remove('dash-skeleton');
+          const p = document.createElement('caption');
+          p.className = 'cmp-error';
+          p.textContent = 'The survey could not be loaded.';
+          made.table.append(p);
+        }
+        return;
+      }
+      el.classList.remove('dash-skeleton');
+      const { area, gapsOnly } = window.cmpState;
+      const survey = dash.data('survey').data;
+      const pex = dash.data('pexeasy').data;
+      const sig = [area, gapsOnly, survey.length, pex.length].join('|');
+      if (sig === made.sig && made.table.rows.length) return;
+      made.sig = sig;
+      made.unpin();
+      const pexByFeature = new Map(pex.map((r) => [r.feature, r]));
+      let feats = dash.data('features').data.filter((f) => area === cmpAll || f.area === area);
+      if (gapsOnly) feats = feats.filter((f) => (pexByFeature.get(f.feature) || {}).status !== 'Yes');
+      const groupOf = new Map(dash.data('tools').data.map((t) => [t.tool, t.group]));
+      const byTool = new Map();
+      for (const r of [...pex, ...survey]) {
+        if (!byTool.has(r.tool)) byTool.set(r.tool, new Map());
+        byTool.get(r.tool).set(r.feature, r);
+      }
+      const rows = [...byTool.keys()].map((tool) => ({
+        tool,
+        group: groupOf.get(tool) || '',
+        cells: feats.map((f) => byTool.get(tool).get(f.feature) || null)
+      }));
+      made.rows = rows;
+      made.feats = feats;
+
+      const table = made.table;
+      table.replaceChildren();
+      if (!feats.length) {
+        const cap = document.createElement('caption');
+        cap.className = 'cmp-sub';
+        cap.textContent = 'PExEasy has every feature of this area in full.';
+        table.append(cap);
+        return;
+      }
+      const thead = document.createElement('thead');
+      const r1 = document.createElement('tr');
+      const r2 = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.className = 'cmp-tool cmp-corner';
+      corner.textContent = feats.length + ' features';
+      corner.rowSpan = 2;
+      r1.append(corner);
+      let k = 0;
+      while (k < feats.length) {
+        let n = 1;
+        while (k + n < feats.length && feats[k + n].area === feats[k].area) n += 1;
+        const th = document.createElement('th');
+        th.colSpan = n;
+        th.scope = 'colgroup';
+        th.textContent = feats[k].area.slice(3);
+        th.style.maxWidth = (n * 22) + 'px';
+        r1.append(th);
+        k += n;
+      }
+      feats.forEach((f, j) => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.dataset.j = j;
+        th.setAttribute('aria-label', f.feature);
+        const s = document.createElement('div');
+        s.className = 'cmp-code';
+        s.textContent = f.code;
+        th.append(s);
+        r2.append(th);
+      });
+      thead.append(r1, r2);
+      const tbody = document.createElement('tbody');
+      let lastGroup = null;
+      rows.forEach((row, i) => {
+        if (row.group !== lastGroup) {
+          lastGroup = row.group;
+          if (row.tool !== 'PExEasy') {
+            const g = document.createElement('tr');
+            g.className = 'cmp-grp';
+            const th = document.createElement('th');
+            th.className = 'cmp-tool';
+            th.scope = 'rowgroup';
+            th.textContent = row.group;
+            g.append(th);
+            const td = document.createElement('td');
+            td.colSpan = Math.max(1, feats.length);
+            g.append(td);
+            tbody.append(g);
+          }
+        }
+        const tr = document.createElement('tr');
+        if (row.tool === 'PExEasy') tr.className = 'cmp-pex';
+        const th = document.createElement('th');
+        th.className = 'cmp-tool';
+        th.scope = 'row';
+        th.dataset.i = i;
+        th.textContent = cmpShort(row.tool);
+        tr.append(th);
+        row.cells.forEach((rec, j) => {
+          const td = document.createElement('td');
+          const s = (rec && cmpStatus[rec.status]) || cmpStatus['Not verified'];
+          td.className = 'cmp-cell ' + s.cls;
+          td.textContent = s.glyph;
+          td.dataset.i = i;
+          td.dataset.j = j;
+          td.setAttribute('aria-label', feats[j].feature + ': ' + (rec ? rec.status : 'no record'));
+          if (rec) {
+            td.setAttribute('data-source', row.tool === 'PExEasy' ? 'pexeasy' : 'survey');
+            td.setAttribute('data-field', 'status');
+            td.setAttribute('data-where', row.tool === 'PExEasy'
+              ? cmpWhere([['feature', rec.feature]])
+              : cmpWhere([['tool', rec.tool], ['feature', rec.feature]]));
+          }
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+      table.append(thead, tbody);
+    },
+    unmount(el, made) {
+      document.removeEventListener('keydown', made.onKey);
+      document.removeEventListener('pointerdown', made.onDoc);
+    }
+  });
+
+  // The codes of the features in view.
+  dash.draw('key', (el) => {
+    const st = cmpStatusOf(['features', 'pexeasy']);
+    if (st !== 'ok') { el.replaceChildren(); return; }
+    const { area, gapsOnly } = window.cmpState;
+    const pexByFeature = new Map(dash.data('pexeasy').data.map((r) => [r.feature, r.status]));
+    let feats = dash.data('features').data.filter((f) => area === cmpAll || f.area === area);
+    if (gapsOnly) feats = feats.filter((f) => pexByFeature.get(f.feature) !== 'Yes');
+    el.replaceChildren();
+    feats.forEach((f, j) => {
+      if (j) el.append(' \u00b7 ');
+      const b = document.createElement('b');
+      b.textContent = f.code;
+      el.append(b, ' ' + f.feature);
+    });
+  });
+</script>
+
+<script>
+  // Lists of PExEasy's gaps and of its rarer features.
+  const cmpToolsWith = (feature, status) => dash.data('survey').data
+    .filter((r) => r.feature === feature && r.status === status)
+    .map((r) => cmpShort(r.tool));
+  const cmpList = (name, pick, describe) => {
+    dash.draw(name, (el) => {
+      const st = cmpStatusOf(['feature_counts', 'pexeasy', 'survey']);
+      if (st === 'wait') { el.replaceChildren(); return; }
+      el.classList.remove('dash-skeleton');
+      el.replaceChildren();
+      if (st === 'error') {
+        const li = document.createElement('li');
+        li.className = 'cmp-error';
+        li.textContent = 'The survey could not be loaded.';
+        el.append(li);
+        return;
+      }
+      const pex = new Map(dash.data('pexeasy').data.map((r) => [r.feature, r]));
+      for (const fc of pick(dash.data('feature_counts').data)) el.append(describe(fc, pex.get(fc.feature)));
+    });
+  };
+  const cmpSpan = (text, attrs) => {
+    const s = document.createElement('span');
+    s.textContent = text;
+    for (const [k, v] of Object.entries(attrs || {})) s.setAttribute(k, v);
+    return s;
+  };
+  cmpList('gaps',
+    (rows) => rows.filter((r) => r.pexeasy !== 'Yes'),
+    (fc, p) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = fc.feature;
+      const status = p.status === 'Out of scope' ? 'left out on purpose' : p.status.toLowerCase();
+      li.append(b, ': PExEasy ',
+        cmpSpan(status, { 'data-source': 'pexeasy', 'data-field': 'status', 'data-where': cmpWhere([['feature', fc.feature]]) }),
+        p.note ? '. ' + p.note : '.');
+      const names = cmpToolsWith(fc.feature, 'Yes');
+      const d = document.createElement('div');
+      d.className = 'cmp-tip-muted';
+      d.append('In full in ',
+        cmpSpan(String(fc.others_yes), { 'data-source': 'feature_counts', 'data-field': 'others_yes', 'data-where': cmpWhere([['feature', fc.feature]]) }),
+        ' surveyed tools' + (names.length ? ': ' + names.join(', ') : '') + '.');
+      li.append(d);
+      return li;
+    });
+  cmpList('rare',
+    (rows) => rows.filter((r) => r.pexeasy === 'Yes' && r.others_yes <= 2)
+      .sort((a, b) => a.others_yes - b.others_yes || a.area.localeCompare(b.area)),
+    (fc) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = fc.feature;
+      const names = cmpToolsWith(fc.feature, 'Yes');
+      li.append(b, ': in full in ',
+        cmpSpan(String(fc.others_yes), { 'data-source': 'feature_counts', 'data-field': 'others_yes', 'data-where': cmpWhere([['feature', fc.feature]]) }),
+        names.length ? ' (' + names.join(', ') + ')' : '',
+        ', in part in ',
+        cmpSpan(String(fc.others_partial), { 'data-source': 'feature_counts', 'data-field': 'others_partial', 'data-where': cmpWhere([['feature', fc.feature]]) }),
+        '.');
+      return li;
+    });
+</script>
