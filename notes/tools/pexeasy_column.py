@@ -42,7 +42,7 @@ R = {
     "B07": (Y, "pex_set_distribution() (D256)", ""),
     "B08": (Y, "beta-PERT (D194)", ""),
     "B09": (Y, "Dirichlet groups (D183)", ""),
-    "B10": (P, "truncated normal (D209)", "Only the normal distribution can be truncated."),
+    "B10": (Y, "truncated normal, gamma and lognormal (D209, D329)", "Beta, uniform, triangular and PERT are bounded already."),
     "B11": (Y, "correlations (D53, D65, D208); pex_set_covariance()", "Gaussian copula with Pearson or rank correlations, or a covariance matrix."),
     "B12": (Y, "pex_set_samples() (D127); pex_psa() (D137)", "Sets of samples from files, such as MCMC or NMA output, drawn by rows."),
     "B13": (Y, "lookup tables", ""),

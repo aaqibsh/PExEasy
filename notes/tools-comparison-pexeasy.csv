@@ -21,7 +21,7 @@ PExEasy,B. Inputs and evidence,Distribution: uniform,Yes,pex_set_distribution() 
 PExEasy,B. Inputs and evidence,Distribution: triangular,Yes,pex_set_distribution() (D256),
 PExEasy,B. Inputs and evidence,Distribution: PERT (beta-PERT),Yes,beta-PERT (D194),
 PExEasy,B. Inputs and evidence,Distribution: Dirichlet,Yes,Dirichlet groups (D183),
-PExEasy,B. Inputs and evidence,Truncated distributions,Partial,truncated normal (D209),Only the normal distribution can be truncated.
+PExEasy,B. Inputs and evidence,Truncated distributions,Yes,"truncated normal, gamma and lognormal (D209, D329)","Beta, uniform, triangular and PERT are bounded already."
 PExEasy,B. Inputs and evidence,Correlated parameter sampling,Yes,"correlations (D53, D65, D208); pex_set_covariance()","Gaussian copula with Pearson or rank correlations, or a covariance matrix."
 PExEasy,B. Inputs and evidence,External sample sets (e.g. MCMC or NMA output),Yes,pex_set_samples() (D127); pex_psa() (D137),"Sets of samples from files, such as MCMC or NMA output, drawn by rows."
 PExEasy,B. Inputs and evidence,Lookup tables,Yes,lookup tables,
