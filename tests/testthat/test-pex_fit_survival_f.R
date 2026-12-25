@@ -983,3 +983,20 @@ test_that("pex_fit_survival fits relative survival as flexsurv's bhazard (D302)"
                                    dist = "weibull", mixture = TRUE, bhazard = bh)
   expect_equal(attr(cure, "table")$log_likelihood, fc$loglik, tolerance = 1e-4)
 })
+
+test_that("pex_bootstrap_fit resamples patients for a curve's parameters (D303)", {
+  set.seed(33)
+  tt <- rweibull(300, 1.2, 4)
+  df <- data.frame(time = pmin(tt, 5), event = as.numeric(tt <= 5),
+                   arm = rep(c("A", "B"), 150))
+  boot <- pex_bootstrap_fit(df, "time", "event", "os", "weibull", group = "arm", n_boot = 60)
+  expect_equal(dim(boot$samples), c(60L, nrow(boot$curve$parameters)))
+  ratio <- boot$table$sd_bootstrap / boot$table$se_normal
+  expect_true(all(ratio > 0.6 & ratio < 1.6))
+  m <- pex_add_survival_fit(pex_model(states = c("Alive", "Dead")), boot$curve)
+  m <- pex_set_samples(m, boot$samples, "Bootstrap")
+  drawn <- pex_sample_parameters(m, 20, seed = 1)
+  expect_true(all(drawn[, "os_shape"] %in% boot$samples[, "os_shape"]))
+  expect_identical(boot$samples, pex_bootstrap_fit(df, "time", "event", "os", "weibull",
+                                                   group = "arm", n_boot = 60)$samples)
+})

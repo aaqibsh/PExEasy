@@ -2330,3 +2330,107 @@ pex_compare_psm <- function(psm, stm) {
   rownames(out) <- NULL
   out
 }
+
+#' Curve uncertainty by resampling patients
+#'
+#' The bootstrap of a fitted survival curve (D303): the patients are resampled
+#' with replacement, within each group so that the groups keep their sizes,
+#' and the curve is fitted again to each resample, beside the normal
+#' approximation that [pex_fit_survival()] gives each curve's parameters. The
+#' parameters' values over the resamples are a set of samples that a PSA can
+#' draw the curve's parameters from together, with whatever shape their joint
+#' distribution has: [pex_set_samples()] adds them to a model that holds the
+#' curve (from [pex_add_survival_fit()]).
+#'
+#' @inheritParams pex_fit_survival
+#' @param distribution The distribution (or spline) to fit, one of those of
+#'   [pex_fit_survival()].
+#' @param n_boot The number of resamples.
+#' @param seed The seed of the resampling; the session's random numbers are
+#'   restored afterwards.
+#' @param progress Optional function of the resamples done and their number.
+#' @param ... Other arguments of [pex_fit_survival()], such as `unit`, `clock`,
+#'   `cure`, `covariates` or `background`.
+#'
+#' @return A list of class `pex_bootstrap`: `curve`, the curve fitted to the
+#'   data; `samples`, a matrix of the parameters' values (named as the curve's
+#'   parameters), a row per resample whose fit converged; `failed`, the number
+#'   of resamples whose fit did not; and `table`, each parameter's estimate,
+#'   its standard error by the normal approximation and its standard deviation
+#'   over the resamples, both on the scale of its estimation (log for positive
+#'   parameters), with the resamples' 2.5% and 97.5% percentiles.
+#' @seealso [pex_fit_survival()], [pex_set_samples()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' t <- rweibull(150, 1.2, 4)
+#' d <- data.frame(time = pmin(t, 5), event = as.numeric(t <= 5))
+#' boot <- pex_bootstrap_fit(d, "time", "event", "os", "weibull", n_boot = 50)
+#' boot$table
+pex_bootstrap_fit <- function(data, time, event, name, distribution, group = NULL,
+                              n_boot = 500L, seed = 1L, progress = NULL, ...) {
+  fn <- "pex_bootstrap_fit"
+  if (!is.character(distribution) || length(distribution) != 1L) {
+    stop(fn, "(): 'distribution' must be one distribution's name.", call. = FALSE)
+  }
+  n_boot <- .pex_check_n(n_boot, "n_boot", 1e5)
+  .pex_check_seed(seed, fn)
+  fit <- pex_fit_survival(data, time, event, name, group = group,
+                          distributions = distribution, ...)
+  curve <- fit[[distribution]]
+  if (is.null(curve)) {
+    stop(fn, "(): the ", distribution, " curve does not converge on the data, so it cannot ",
+         "be resampled.", call. = FALSE)
+  }
+  par <- curve$parameters
+  strata <- if (is.null(group)) rep(1L, nrow(data)) else as.integer(factor(data[[group]]))
+  rows_of <- split(seq_len(nrow(data)), strata)
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+  }
+  values <- matrix(NA_real_, n_boot, nrow(par), dimnames = list(NULL, par$name))
+  for (b in seq_len(n_boot)) {
+    rows <- unlist(lapply(rows_of, \(r) r[sample.int(length(r), length(r), replace = TRUE)]),
+                   use.names = FALSE)
+    refit <- tryCatch(suppressWarnings(
+      pex_fit_survival(data[rows, , drop = FALSE], time, event, name, group = group,
+                       distributions = distribution, ...)[[distribution]]),
+      error = \(e) NULL)
+    if (!is.null(refit)) {
+      values[b, ] <- refit$parameters$value[match(par$name, refit$parameters$name)]
+    }
+    if (is.function(progress)) progress(b, n_boot)
+  }
+  ok <- rowSums(!is.finite(values)) == 0L
+  if (!any(ok)) {
+    stop(fn, "(): the curve did not converge on any resample.", call. = FALSE)
+  }
+  samples <- values[ok, , drop = FALSE]
+  logged <- par$dist == "lognormal"
+  on_scale <- samples
+  on_scale[, logged] <- log(samples[, logged])
+  pct <- apply(samples, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
+  table <- data.frame(parameter = par$name, estimate = par$value,
+                      scale = ifelse(logged, "log", "natural"), se_normal = par$se,
+                      sd_bootstrap = apply(on_scale, 2L, stats::sd),
+                      lower = pct[1L, ], upper = pct[2L, ], stringsAsFactors = FALSE)
+  if (sum(!ok) > 0.05 * n_boot) {
+    warning(fn, "(): the curve did not converge on ", sum(!ok), " of ", n_boot,
+            " resamples, which are left out: the samples may understate the uncertainty.",
+            call. = FALSE)
+  }
+  structure(list(curve = curve, samples = samples, failed = sum(!ok), table = table),
+            class = "pex_bootstrap")
+}
+
+#' @export
+print.pex_bootstrap <- function(x, ...) {
+  cat("Bootstrap of the curve ", .pex_q(x$curve$curve$name), " (", x$curve$curve$label, "): ",
+      nrow(x$samples), " resamples", if (x$failed > 0L) paste0(" (", x$failed, " failed)"),
+      "\n", sep = "")
+  print(x$table, row.names = FALSE, digits = 4)
+  invisible(x)
+}

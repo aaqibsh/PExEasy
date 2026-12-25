@@ -865,6 +865,23 @@
                  shiny::actionButton("fit_add", "Add the parameters to the model"),
                  # The evidence for choosing a curve (D272).
                  shiny::downloadButton("fit_report", "Report to choose a curve (Word)")),
+      # The bootstrap of the chosen curve (D303).
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Uncertainty by resampling patients (bootstrap)",
+          shiny::p(class = "text-muted",
+                   "Fits the chosen curve again to resamples of the patients and compares the",
+                   "spread of its parameters with the normal approximation. Using the",
+                   "resamples adds the curve and a set of samples from which the PSA draws",
+                   "its parameters together."),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("boot_n", "Resamples", 200, min = 10, max = 5000,
+                                         step = 50, width = "9rem"),
+                     shiny::actionButton("boot_run", "Resample", class = "pex-btn-inline"),
+                     shiny::actionButton("boot_use", "Use the resamples in the PSA",
+                                         class = "pex-btn-inline")),
+          shiny::uiOutput("boot_result"))),
       # A piecewise exponential curve and the test of proportional hazards
       # (D269), from the same file, columns, groups, name and unit.
       bslib::accordion(
@@ -927,6 +944,9 @@
   file_name <- NULL
   rebuilt <- shiny::reactiveVal(list())
   fits <- shiny::reactiveVal(NULL)
+  # The arguments of the last fit, for its bootstrap (D303), and the bootstrap.
+  fit_args <- shiny::reactiveVal(NULL)
+  boot <- shiny::reactiveVal(NULL)
   typed <- shiny::reactiveVal(NULL)
   typed_warnings <- shiny::reactiveVal(character(0))
   notes <- shiny::reactiveValues(file = NULL, rebuild = NULL, fit = NULL, curve = NULL, add = NULL)
@@ -1194,16 +1214,14 @@
     if (length(distributions) == 0L) return(fail("Choose at least one distribution."))
     clock <- value("fit_clock")
     if (model()$type == "psm" || !chosen(clock)) clock <- "time"
+    args <- list(data = d, time = time, event = event, name = name, group = group,
+                 unit = value("fit_unit"), clock = clock, cure = cure,
+                 covariates = if (length(input$fit_covariates) > 0L) input$fit_covariates,
+                 background = if (chosen(value("fit_background"))) value("fit_background"))
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
-        pex_fit_survival(d, time, event, name, group = group, distributions = distributions,
-                         unit = value("fit_unit"), clock = clock, cure = cure,
-                         covariates = if (length(input$fit_covariates) > 0L) {
-                           input$fit_covariates
-                         }, external = .pex_parse_external(input$fit_external),
-                         background = if (chosen(value("fit_background"))) {
-                           value("fit_background")
-                         })
+        args$external <- .pex_parse_external(input$fit_external)
+        do.call(pex_fit_survival, c(args, list(distributions = distributions)))
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -1211,6 +1229,8 @@
       })
     if (is.null(f)) return()
     fits(f)
+    fit_args(c(args, list(external = attr(f, "data")$external)))
+    boot(NULL)
     notes$add <- NULL
     tab <- attr(f, "table")
     failed <- tab[!tab$converged, , drop = FALSE]
@@ -1516,6 +1536,59 @@
     set_model(m)
     show_model()
     notes$add <- .pex_fit_note(added_text(curve))
+  })
+  # The bootstrap of the chosen curve (D303): the last fit's arguments, its
+  # distribution.
+  shiny::observeEvent(input$boot_run, {
+    curve <- chosen_curve()
+    args <- fit_args()
+    if (is.null(curve) || is.null(args)) return()
+    same <- vapply(fits(), \(cv) identical(cv$curve$label, curve$curve$label), logical(1))
+    dist <- names(fits())[same][1L]
+    n <- input$boot_n
+    if (is.na(dist)) {
+      boot("Choose one of the curves fitted on this page, not an average or a joined curve.")
+      return()
+    }
+    if (!isTRUE(n >= 10 && n <= 5000)) {
+      boot("Give from 10 to 5,000 resamples.")
+      return()
+    }
+    out <- tryCatch(shiny::withProgress(message = "Resampling the patients", value = 0, {
+      do.call(pex_bootstrap_fit, c(args, list(distribution = dist, n_boot = round(n),
+                                              progress = \(b, k) shiny::setProgress(b / k))))
+    }), error = \(e) sub("^pex_bootstrap_fit\\(\\): ", "", conditionMessage(e)))
+    boot(out)
+  })
+  output$boot_result <- shiny::renderUI({
+    b <- boot()
+    if (is.null(b)) return(NULL)
+    if (is.character(b)) return(shiny::p(class = "text-danger", b))
+    tab <- b$table
+    shiny::tagList(
+      shiny::p(paste0(nrow(b$samples), " resamples",
+                      if (b$failed > 0L) paste0(" (", b$failed, " did not converge)"), ".")),
+      shiny::renderTable(data.frame(
+        Parameter = tab$parameter, Estimate = .pex_num_label(tab$estimate, 4),
+        Scale = tab$scale, `SE, normal` = .pex_num_label(tab$se_normal, 3),
+        `SD, bootstrap` = .pex_num_label(tab$sd_bootstrap, 3),
+        `2.5%` = .pex_num_label(tab$lower, 4), `97.5%` = .pex_num_label(tab$upper, 4),
+        check.names = FALSE), align = "llrrrrr"))
+  })
+  shiny::observeEvent(input$boot_use, {
+    b <- boot()
+    if (!inherits(b, "pex_bootstrap")) {
+      shiny::showNotification("Resample a curve first.", type = "warning")
+      return()
+    }
+    m <- tryCatch(pex_set_samples(pex_add_survival_fit(model(), b$curve), b$samples,
+                                  paste("Bootstrap", b$curve$curve$name)),
+                  error = function(e) conditionMessage(e))
+    if (is.character(m)) return(shiny::showNotification(m, type = "error"))
+    set_model(m)
+    show_model()
+    shiny::showNotification("Added the curve and its resamples, which the PSA draws from.",
+                            type = "message")
   })
   shiny::observeEvent(input$fit_place, {
     curve <- chosen_curve()

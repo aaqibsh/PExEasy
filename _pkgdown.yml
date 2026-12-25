@@ -76,6 +76,7 @@ reference:
       - pex_survival
       - surv_blend
       - pex_fit_survival
+      - pex_bootstrap_fit
       - pex_fit_piecewise
       - pex_ph_test
       - pex_survival_report

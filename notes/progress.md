@@ -28256,6 +28256,10 @@ R/pex_fit_survival_f.R (`external`, `.pex_external_survival()`), R/pex_expr_f.R 
 
 R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_background`. One test (run once: 4 passed, log-likelihood and estimates equal flexsurv's and the mixture cure fit's flexsurvcure's, with the scratch library). The covariate count renamed `n_cov`: D300's commit had broken every cure fit (the likelihood's list `p` hid it); D111's flexsurvcure test run once after the fix: 14 passed, and the other cure, covariate and external tests passed.
 
+## 11.171 Curve uncertainty by resampling patients (D303)
+
+`pex_bootstrap_fit()` and its print (R/pex_fit_survival_f.R); page 6a's bootstrap panel. One test (run once: 4 passed; 60 resamples of a grouped Weibull in 3 s, bootstrap SDs within 4% of the normal SEs, the PSA drawing the resamples' values).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

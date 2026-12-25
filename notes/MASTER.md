@@ -87,7 +87,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | Done |
 | 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | Done |
 | 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | Chosen |
-| 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | Chosen |
+| 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | Done |
 | 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Med | S | Done |
 
 ### Uncertainty and value of information
