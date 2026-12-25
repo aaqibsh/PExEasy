@@ -2348,6 +2348,19 @@ pexeasy_app <- function(model = NULL) {
                                               width = "12rem"),
                              shiny::actionButton("hr_run", "Show", class = "mt-4")),
                   shiny::uiOutput("hr_result"))),
+    # The value of implementation (D266): today's shares of the strategies.
+    bslib::card(bslib::card_header("Value of implementation"),
+                shiny::p(class = "text-muted",
+                         "What getting everyone onto the strategy best on average is worth,",
+                         "against the strategies as they are used now; after a PSA, beside the",
+                         "value of perfect information."),
+                shiny::div(class = "pex-inline",
+                           shiny::textInput("vi_shares",
+                                            "Shares now (such as A = 0.7, B = 0.3)", "",
+                                            width = "18rem"),
+                           shiny::numericInput("vi_population", "People", 1, min = 0,
+                                               width = "9rem")),
+                shiny::uiOutput("vi_result")),
     # The number needed to treat (D263): states at chosen years, or an outcome.
     shiny::conditionalPanel(
       "input.set_type != 'des'",
@@ -5295,6 +5308,37 @@ pexeasy_app <- function(model = NULL) {
       if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
       shiny::HTML(.pex_html_table(.pex_nnt_table(tab), "lrrrrr",
                                   caption = paste("Against", .pex_comparator(res$model))))
+    })
+    # The value of implementation (D266): the PSA's means and EVPI once a PSA
+    # has run, else the base case.
+    output$vi_result <- shiny::renderUI({
+      res <- need_results()
+      pairs <- trimws(strsplit(input$vi_shares %||% "", ",", fixed = TRUE)[[1L]])
+      pairs <- pairs[nzchar(pairs)]
+      if (length(pairs) == 0L) {
+        return(shiny::p(class = "text-muted", "Enter the shares of the strategies in use now."))
+      }
+      kv <- strsplit(pairs, "=", fixed = TRUE)
+      if (any(lengths(kv) != 2L)) {
+        return(shiny::p(class = "text-danger", "Write the shares as name = share."))
+      }
+      shares <- stats::setNames(.pex_as_number(trimws(vapply(kv, `[`, "", 2L))),
+                                trimws(vapply(kv, `[`, "", 1L)))
+      p <- psa_res()
+      x <- if (!is.null(p) && inherits(p$res, "pex_psa")) p$res else res
+      pop <- input$vi_population
+      v <- tryCatch(pex_implementation(x, shares, population = if (is.numeric(pop) &&
+                                                                   is.finite(pop)) pop else 1),
+                    error = function(e) sub("^pex_implementation\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(v)) return(shiny::p(class = "text-danger", v))
+      f <- \(z) ifelse(is.na(z), "", format(round(z), big.mark = ",", trim = TRUE))
+      shiny::HTML(.pex_html_table(
+        data.frame(`Per QALY` = f(v$wtp), `Best on average` = v$optimal,
+                   `Its share now` = paste0(round(100 * v$share_optimal, 1), "%"),
+                   `Value of perfect implementation` = f(v$implementation),
+                   `Value of perfect information` = f(v$evpi), check.names = FALSE),
+        "rlrrr"))
     })
     # Headroom (D265): best values written as "name = value" pairs.
     headroom <- shiny::eventReactive(input$hr_run, {

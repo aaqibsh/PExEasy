@@ -58,3 +58,16 @@ test_that("pex_nnt gives the absolute risk reduction and number needed to treat 
   expect_equal(pex_nnt(tree, outcome = "crbsi")$arr, 0.0148 - 0.0059496, tolerance = 1e-3)
   expect_error(pex_nnt(tree), "no cohort trace")
 })
+
+test_that("pex_implementation gives the value of perfect implementation (D266)", {
+  r <- pex_run(pex_example("hiv"))
+  v <- pex_implementation(r, c(Monotherapy = 0.6, Combination = 0.4), wtp = 30000,
+                          population = 100)
+  nmb <- 30000 * r$summary$qaly - r$summary$cost
+  expect_equal(v$implementation, 100 * (max(nmb) - sum(c(0.6, 0.4) * nmb)))
+  expect_true(is.na(v$evpi))
+  psa <- pex_run_psa(r$model, n_sim = 50, seed = 3)
+  vp <- pex_implementation(psa, c(Combination = 1), wtp = 30000)
+  expect_equal(vp$evpi, pex_evpi(psa, 30000)$evpi)
+  expect_error(pex_implementation(r, c(Monotherapy = 0.5)), "adding up")
+})

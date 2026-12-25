@@ -28108,6 +28108,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_headroom()` and the helpers shared with `pex_price_curve()` (refactored to use them); the app's card *Headroom* (`hr_param`, `hr_best`, `hr_wtp`, `hr_run`, `hr_result`). One test (run once with the price test: 3 and 4 passed), the net benefits checked equal at both prices with `pex_run()`.
 
+## 11.134 The value of implementation (D266)
+
+`pex_implementation()` (R/pex_outcomes_f.R); the app's card (`vi_shares`, `vi_population`, `vi_result`). One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

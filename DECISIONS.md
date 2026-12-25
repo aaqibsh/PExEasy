@@ -9330,3 +9330,7 @@ later), **Open** (needs your input before going further).
 ### D265. Headroom for early HTA — Adopted
 - **What:** `pex_headroom(model, parameter, best, strategy, wtp)`: from the base case at the price's base value and twice it (checked as in D264), the value-based price at each threshold; with `best`, the same with those parameters at their best values, the headroom (Cosh et al. 2007). Returns the QALYs gained as the model has it and at best. The prices, the line's checks and the value-based price are shared with `pex_price_curve()` (`.pex_price_line()`, `.pex_priced_strategy()`, `.pex_vbp()`). The app's card reads best values written as name = value.
 - **Why:** early HTA asks whether a technology could ever be worth its likely price before evidence exists.
+
+### D266. The value of implementation — Adopted
+- **What:** `pex_implementation(x, shares, wtp, population)`: from a base case or a PSA's mean costs and QALYs, at each threshold, the strategy best on average, its share now, the net benefit per person of it and of today's mix (shares named by strategies, adding up to 1), their difference times the population (Fenwick, Claxton and Sculpher 2008), and the EVPI times the population for a PSA. The app's card reads the shares as name = share and uses the PSA once one has run.
+- **Why:** a decision maker weighs acting on what is known against learning more; the two values side by side show which pays.

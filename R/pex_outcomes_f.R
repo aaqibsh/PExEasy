@@ -302,3 +302,79 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
            .pex_q(.pex_comparator(m)), ", rounded up.</p>"),
     .pex_html_table(.pex_nnt_table(tab), "lrrrrr", caption = "Number needed to treat"))
 }
+
+#' The value of implementation
+#'
+#' What getting everyone onto the best strategy is worth (D266): the expected
+#' value of perfect implementation, the net monetary benefit of the strategy
+#' that is best on average minus that of the strategies as they are used now,
+#' in the shares `shares` (Fenwick, Claxton and Sculpher 2008). Given a
+#' probabilistic analysis, the expected value of perfect information is
+#' beside it, so that the value of acting on what is known can be weighed
+#' against the value of learning more.
+#'
+#' @param x Results of a base case ([pex_run()]) or a probabilistic analysis
+#'   ([pex_run_psa()]), whose mean costs and QALYs are used.
+#' @param shares The shares of the strategies in use now, named by the
+#'   strategies and adding up to 1; strategies left out have none.
+#' @param wtp One or more thresholds per QALY; by default the model's.
+#' @param population The number of people, such as from [pex_population()];
+#'   the default 1 gives values per person.
+#'
+#' @return A data frame with `wtp`, `optimal` (the strategy best on average),
+#'   `share_optimal` (its share now), `nmb_optimal` and `nmb_current` (per
+#'   person), `implementation` (their difference times the population) and
+#'   `evpi` (times the population, `NA` without a probabilistic analysis).
+#' @references Fenwick E, Claxton K, Sculpher M (2008). The value of
+#'   implementation and the value of information: combined and uneven
+#'   development. *Medical Decision Making* 28(1): 21-32.
+#' @seealso [pex_evpi()], [pex_population()]
+#' @export
+#'
+#' @examples
+#' r <- pex_run(pex_example("hiv"))
+#' pex_implementation(r, c(Monotherapy = 0.6, Combination = 0.4), wtp = 30000)
+pex_implementation <- function(x, shares, wtp = NULL, population = 1) {
+  fn <- "pex_implementation"
+  if (!inherits(x, c("pex_results", "pex_psa"))) {
+    stop(fn, "(): 'x' must be results from pex_run() or pex_run_psa().", call. = FALSE)
+  }
+  model <- x$model
+  strategies <- model$strategies$name
+  if (!is.numeric(shares) || is.null(names(shares)) || !all(names(shares) %in% strategies) ||
+      anyDuplicated(names(shares)) || any(!is.finite(shares) | shares < 0) ||
+      abs(sum(shares) - 1) > 1e-6) {
+    stop(fn, "(): 'shares' must be shares of at least 0 named by the strategies, adding up ",
+         "to 1.", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) == 0L || any(!is.finite(wtp) | wtp < 0)) {
+    stop(fn, "(): 'wtp' must be one or more thresholds of at least 0.", call. = FALSE)
+  }
+  .pex_check_population(population, fn)
+  share <- stats::setNames(numeric(length(strategies)), strategies)
+  share[names(shares)] <- shares
+  psa <- inherits(x, "pex_psa")
+  if (psa) {
+    cost <- colMeans(x$cost)
+    qaly <- colMeans(x$qaly)
+    names(cost) <- names(qaly) <- x$strategies
+  } else {
+    s <- x$summary
+    cost <- stats::setNames(s$cost, s$strategy)
+    qaly <- stats::setNames(s$qaly, s$strategy)
+  }
+  cost <- cost[strategies]
+  qaly <- qaly[strategies]
+  rows <- lapply(wtp, function(l) {
+    nmb <- l * qaly - cost
+    k <- which.max(nmb)
+    data.frame(wtp = l, optimal = strategies[k], share_optimal = unname(share[k]),
+               nmb_optimal = unname(nmb[k]), nmb_current = sum(share * nmb),
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  out$implementation <- (out$nmb_optimal - out$nmb_current) * population
+  out$evpi <- if (psa) pex_evpi(x, wtp, population)$evpi else NA_real_
+  out
+}
