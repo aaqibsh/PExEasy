@@ -27913,6 +27913,16 @@ sections in order (0.9 s); the methods have the three sections and both
 references; the workbook the three sheets; the subgroups' report its
 section; the Word report 431 KB.
 
+## 11.105 A Kaplan-Meier curve with a tail fitted to the later data (D236)
+
+PLAN.md 8.6 item 4 (D184 (1)). `pex_km_tail(fit = "after")` refits the
+distribution to the people at risk at `at`, in the time since `at`
+(parameters `<name>_tail_...`), and joins it to the Kaplan-Meier curve;
+page 6a's checkbox `fit_km_after`. One new test (run once: 9 passed);
+smoke check: parameters equal flexsurv's on the shifted later data, the
+joined curve and Markov probabilities as by hand, the exponential rate as
+events over time at risk.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

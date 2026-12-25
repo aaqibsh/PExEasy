@@ -8944,3 +8944,29 @@ later), **Open** (needs your input before going further).
   and not in the short summary; (4) the value of information by scenario or
   subgroup is still not offered (D185 (2)).
 
+### D236. A Kaplan-Meier curve with a tail fitted to the later data only — Adopted **[discuss]**
+- **What:** `pex_km_tail(fit = "after")` (D184 (1)): the chosen
+  distribution is fitted again by `pex_fit_survival()`, with the same
+  groups (in their order), unit, clock and cure model, to the times after
+  `at` of the people still at risk at `at`, measured from `at`; the joined
+  curve is KM(t) before `at` and KM(at) S_after(t - at) after, with
+  `pmax(t - at, 0)` in the tail's formulas (both branches of `ifelse()` are
+  evaluated over vectors of times). Parameters `<name>_tail_...`, so that
+  a model can hold both fits; each group needs an event after `at`. Only
+  for curves from `pex_fit_survival()`. Page 6a: a box under the
+  Kaplan-Meier time.
+- **Why:** calls.md (D184): "a tail fitted only to the data after a chosen
+  time, as appraisals often do"; PLAN.md 8.6.
+- **Check:** the refit's parameters equal flexsurv's `flexsurvreg()` on
+  the shifted later data (shape, scale, arm effect to 7 digits); the
+  joined curve equals KM(2) S_after(t - 2), and the Markov probabilities
+  1 - S(t + h)/S(t) to 2e-16; the exponential tail's rate is the events
+  over the time at risk after `at`.
+- **[discuss]:** (1) the tail's clock restarts at `at` (time since `at`),
+  the usual piecewise approach; a fit that keeps the time since the start
+  with left truncation (as `Surv(at, t, d)` in flexsurv) is not offered;
+  with an exponential tail they agree; (2) the refit's goodness of fit
+  (AIC) is not compared across distributions on page 6a, which still
+  ranks the fits to all the data; (3) the Kaplan-Meier tables stay fixed
+  in the PSA (D184 (2)).
+

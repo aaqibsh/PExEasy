@@ -1414,7 +1414,10 @@ print.pex_survival_fit <- function(x, ...) {
 #' The Kaplan-Meier curve becomes a lookup table of the model, and the
 #' formulas follow it before `at` and the fitted curve, scaled to meet it,
 #' from `at` on: S(t) = KM(t) for t < `at`, and KM(`at`) S_fit(t) /
-#' S_fit(`at`) after.
+#' S_fit(`at`) after. With `fit = "after"`, the tail is instead fitted again
+#' to the data after `at` only, as many appraisals do: to the people still at
+#' risk at `at`, in the time since `at`, so that S(t) = KM(`at`) S_after(t -
+#' `at`) after `at`.
 #'
 #' @param x The curve to follow from `at` on: curves from
 #'   [pex_fit_survival()], which keep their data, with `distribution` naming
@@ -1431,6 +1434,14 @@ print.pex_survival_fit <- function(x, ...) {
 #'   event, 0 or `FALSE` for censoring) in the column `event` and, for a curve
 #'   with a formula per group, the groups in the column of the curve's
 #'   formulas that names them.
+#' @param fit `"all"` (the default) for the curve as fitted to all the data,
+#'   scaled to meet the Kaplan-Meier curve at `at`, or `"after"` for the same
+#'   distribution fitted again, by [pex_fit_survival()] with the same groups,
+#'   unit, clock and cure model, to the times after `at` of the people still
+#'   at risk at `at`, measured from `at`. Its parameters are named
+#'   `<name>_tail_...`, so that they differ from those of the curve fitted to
+#'   all the data; each group needs an event after `at`. Only for curves from
+#'   [pex_fit_survival()], which keep their data.
 #'
 #' @details A Markov model's probability of the transition in the cycle from
 #'   t to t + h is 1 - S(t + h) / S(t) of the joined curve: from the
@@ -1438,13 +1449,18 @@ print.pex_survival_fit <- function(x, ...) {
 #'   formula once t is at least `at`, and both in the cycle that crosses
 #'   `at`. The Kaplan-Meier tables are fixed in the probabilistic analysis,
 #'   where the fitted curve's parameters vary as they do without them, and
-#'   the curve meets the table at `at` in every sample.
+#'   the curve meets the table at `at` in every sample. With `fit = "after"`,
+#'   the tail's formulas take the time since `at`, `pmax(t - at, 0)`, so that
+#'   the tail starts at 1 and needs no scaling.
 #'
 #' @return A `pex_survival_fit` object, as [pex_survival_fit()] returns, with
 #'   the fitted curve's parameters and correlations, its `formulas` joined to
 #'   the Kaplan-Meier tables, `tables` (rows of a model's `tables`: `name`,
 #'   `x`, `y`, a table per group named `<name>_km` or `<name>_km_<group>`,
-#'   from 0 to the last event time at or before `at`) and `km_at` in `curve`.
+#'   from 0 to the last event time at or before `at`), and `km_at` and
+#'   `km_fit` (`fit`) in `curve`; with `fit = "after"`, the parameters,
+#'   correlations and `statistics` are those of the curve fitted to the later
+#'   data.
 #'   [pex_add_survival_fit()] adds the parameters, correlations and tables to
 #'   a model.
 #' @seealso [pex_fit_survival()], [pex_add_survival_fit()]
@@ -1465,12 +1481,21 @@ print.pex_survival_fit <- function(x, ...) {
 #' x <- pex_km_tail(fits, at = 3, distribution = "weibull")
 #' x$formulas$survival
 #' head(x$tables)
-pex_km_tail <- function(x, at, distribution = NULL, data = NULL) {
+#' # The Kaplan-Meier curve for 2 years, then a Weibull curve fitted to the
+#' # people still alive at 2 years, in the time since then
+#' later <- pex_km_tail(fits, at = 2, distribution = "weibull", fit = "after")
+#' later$parameters[, c("name", "value", "se")]
+pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all") {
   fn <- "pex_km_tail"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.numeric(at) || length(at) != 1L || !is.finite(at) || at <= 0) {
     refuse("'at' must be a time above 0, in the curve's unit.")
   }
+  if (!is.character(fit) || length(fit) != 1L || is.na(fit) || !fit %in% c("all", "after")) {
+    refuse("'fit' must be \"all\", for the curve fitted to all the data, or \"after\", for ",
+           "the curve fitted again to the data after 'at'.")
+  }
+  after <- fit == "after"
   if (inherits(x, "pex_survival_fits")) {
     fitted <- names(x)
     if (length(fitted) == 0L) refuse("no curve of 'x' converged, so there is none to follow.")
@@ -1487,6 +1512,10 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL) {
     group_name <- dat$group_name
     g <- if (is.null(group_name)) NULL else dat$levels[dat$group]
   } else if (inherits(x, "pex_survival_fit")) {
+    if (after) {
+      refuse("fit = \"after\" fits the curve again, which needs curves from ",
+             "pex_fit_survival(): they keep their data and how they were fitted.")
+    }
     if (!is.data.frame(data) || !all(c("time", "event") %in% names(data))) {
       refuse("'data' must be the patient data the curve was fitted to: a data frame with the ",
              "columns 'time' and 'event'.")
@@ -1547,6 +1576,8 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL) {
     e <- parse(text = s, keep.source = FALSE)[[1L]]
     if (!is.call(e) || grepl("^[A-Za-z.(]", as.character(e[[1L]]))) s else paste0("(", s, ")")
   }
+  # `at` in the model's years, the unit of the formulas' clock.
+  at_years <- .pex_num_text(at / .pex_unit_per_year[[cv$unit]])
   tables <- vector("list", nrow(fm))
   for (k in seq_len(nrow(fm))) {
     of_group <- if (is.null(group_name)) "" else paste0(" of the group ", .pex_q(groups[k]))
@@ -1564,27 +1595,66 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL) {
              format(km$time[match(TRUE, km$survival <= 0)]), ", before 'at' (", format(at),
              "): join the curves at an earlier time.")
     }
+    if (after && !any(d[rows & t > at] == 1)) {
+      refuse("the data", of_group, " have no events after 'at' (", format(at), "), so no ",
+             "curve can be fitted to them: join the curves at an earlier time.")
+    }
     tables[[k]] <- data.frame(name = km_names[k], x = c(0, km$time), y = c(1, km$survival))
+  }
+  if (after) {
+    # The same distribution fitted again to the people still at risk at `at`,
+    # in the time since `at`, with the groups in their order (D236).
+    later <- t > at
+    cols <- make.unique(c(group_name, "time", "event"))
+    n_cols <- length(cols)
+    tail_data <- stats::setNames(data.frame(t[later] - at, d[later]), cols[n_cols - 1:0])
+    if (!is.null(group_name)) tail_data[[group_name]] <- factor(g[later], levels = dat$levels)
+    refit <- pex_fit_survival(tail_data, cols[n_cols - 1L], cols[n_cols],
+                              paste0(cv$name, "_tail"), group = group_name,
+                              distributions = distribution, unit = cv$unit, clock = clock,
+                              cure = dat$cure)
+    if (!distribution %in% names(refit)) {
+      note <- attr(refit, "table")$note[1L]
+      if (is.na(note) || !nzchar(note)) note <- "did not converge"
+      refuse("the curve ", .pex_q(distribution), " fitted to the data after 'at' (", format(at),
+             ") ", note, ": choose another distribution or time.")
+    }
+    x <- refit[[distribution]]
+    fm <- x$formulas
+  }
+  shift <- function(s, plus = "") {
+    .pex_rename_symbols(s, stats::setNames(paste0("pmax(", clock, plus, " - ", at_years, ", 0)"),
+                                           clock))
+  }
+  for (k in seq_len(nrow(fm))) {
     lookup <- function(time) paste0("lookup(", km_names[k], ", ", time, ")")
     s <- fm$survival[k]
-    s_at <- wrap(.pex_rename_symbols(s, stats::setNames(.pex_num_text(at /
-      .pex_unit_per_year[[cv$unit]]), clock)))
-    s_then <- wrap(.pex_rename_symbols(s, stats::setNames(paste0("(", clock, " + cycle_length)"),
-                                                          clock)))
+    if (after) {
+      # The tail is a curve of the time since `at`, which starts at 1.
+      tail_now <- wrap(shift(s))
+      tail_prob <- shift(fm$probability[k])
+      tail_then <- wrap(shift(s, " + cycle_length"))
+    } else {
+      s_at <- wrap(.pex_rename_symbols(s, stats::setNames(at_years, clock)))
+      tail_now <- paste0(wrap(s), " / ", s_at)
+      tail_prob <- fm$probability[k]
+      tail_then <- paste0(wrap(.pex_rename_symbols(
+        s, stats::setNames(paste0("(", clock, " + cycle_length)"), clock))), " / ", s_at)
+    }
     fm$survival[k] <- paste0("ifelse(", now, " < ", a, ", ", lookup(now), ", ", lookup(a), " * ",
-                             wrap(s), " / ", s_at, ")")
+                             tail_now, ")")
     fm$probability[k] <- paste0("ifelse(", then, " <= ", a, ", 1 - ", lookup(then), " / ",
-                                lookup(now), ", ifelse(", now, " >= ", a, ", ",
-                                fm$probability[k], ", 1 - ", lookup(a), " * ", s_then, " / ",
-                                s_at, " / ", lookup(now), "))")
+                                lookup(now), ", ifelse(", now, " >= ", a, ", ", tail_prob,
+                                ", 1 - ", lookup(a), " * ", tail_then, " / ", lookup(now), "))")
   }
   fm$cure_fraction <- NULL
   x$formulas <- fm
   x$cure_fraction <- NULL
   x$tables <- do.call(rbind, tables)
   x$curve$label <- paste0("Kaplan-Meier curve up to ", format(at), " ", cv$unit, ", then ",
-                          cv$label)
+                          x$curve$label, if (after) " fitted to the data after it")
   x$curve$km_at <- at
+  x$curve$km_fit <- fit
   x
 }
 

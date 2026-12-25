@@ -4,7 +4,7 @@
 \alias{pex_km_tail}
 \title{A Kaplan-Meier curve with a parametric tail}
 \usage{
-pex_km_tail(x, at, distribution = NULL, data = NULL)
+pex_km_tail(x, at, distribution = NULL, data = NULL, fit = "all")
 }
 \arguments{
 \item{x}{The curve to follow from \code{at} on: curves from
@@ -25,13 +25,25 @@ in the curve's unit, in the column \code{time}, the events (1 or \code{TRUE} for
 event, 0 or \code{FALSE} for censoring) in the column \code{event} and, for a curve
 with a formula per group, the groups in the column of the curve's
 formulas that names them.}
+
+\item{fit}{\code{"all"} (the default) for the curve as fitted to all the data,
+scaled to meet the Kaplan-Meier curve at \code{at}, or \code{"after"} for the same
+distribution fitted again, by \code{\link[=pex_fit_survival]{pex_fit_survival()}} with the same groups,
+unit, clock and cure model, to the times after \code{at} of the people still
+at risk at \code{at}, measured from \code{at}. Its parameters are named
+\verb{<name>_tail_...}, so that they differ from those of the curve fitted to
+all the data; each group needs an event after \code{at}. Only for curves from
+\code{\link[=pex_fit_survival]{pex_fit_survival()}}, which keep their data.}
 }
 \value{
 A \code{pex_survival_fit} object, as \code{\link[=pex_survival_fit]{pex_survival_fit()}} returns, with
 the fitted curve's parameters and correlations, its \code{formulas} joined to
 the Kaplan-Meier tables, \code{tables} (rows of a model's \code{tables}: \code{name},
 \code{x}, \code{y}, a table per group named \verb{<name>_km} or \verb{<name>_km_<group>},
-from 0 to the last event time at or before \code{at}) and \code{km_at} in \code{curve}.
+from 0 to the last event time at or before \code{at}), and \code{km_at} and
+\code{km_fit} (\code{fit}) in \code{curve}; with \code{fit = "after"}, the parameters,
+correlations and \code{statistics} are those of the curve fitted to the later
+data.
 \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}} adds the parameters, correlations and tables to
 a model.
 }
@@ -42,7 +54,10 @@ fitted curve after it, as many submissions to NICE do (NICE DSU TSD 14).
 The Kaplan-Meier curve becomes a lookup table of the model, and the
 formulas follow it before \code{at} and the fitted curve, scaled to meet it,
 from \code{at} on: S(t) = KM(t) for t < \code{at}, and KM(\code{at}) S_fit(t) /
-S_fit(\code{at}) after.
+S_fit(\code{at}) after. With \code{fit = "after"}, the tail is instead fitted again
+to the data after \code{at} only, as many appraisals do: to the people still at
+risk at \code{at}, in the time since \code{at}, so that S(t) = KM(\code{at}) S_after(t -
+\code{at}) after \code{at}.
 }
 \details{
 A Markov model's probability of the transition in the cycle from
@@ -51,7 +66,9 @@ Kaplan-Meier curve while t + h is at most \code{at}, the fitted curve's own
 formula once t is at least \code{at}, and both in the cycle that crosses
 \code{at}. The Kaplan-Meier tables are fixed in the probabilistic analysis,
 where the fitted curve's parameters vary as they do without them, and
-the curve meets the table at \code{at} in every sample.
+the curve meets the table at \code{at} in every sample. With \code{fit = "after"},
+the tail's formulas take the time since \code{at}, \code{pmax(t - at, 0)}, so that
+the tail starts at 1 and needs no scaling.
 }
 \examples{
 # Times to death of 200 people followed for up to 4 years, simulated here
@@ -64,6 +81,10 @@ fits <- pex_fit_survival(trial, "years", "died", "os",
 x <- pex_km_tail(fits, at = 3, distribution = "weibull")
 x$formulas$survival
 head(x$tables)
+# The Kaplan-Meier curve for 2 years, then a Weibull curve fitted to the
+# people still alive at 2 years, in the time since then
+later <- pex_km_tail(fits, at = 2, distribution = "weibull", fit = "after")
+later$parameters[, c("name", "value", "se")]
 }
 \references{
 Latimer N. \emph{NICE DSU Technical Support Document 14: survival analysis for

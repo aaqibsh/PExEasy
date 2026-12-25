@@ -281,6 +281,41 @@ test_that("pex_km_tail follows the Kaplan-Meier curve up to a time and the fitte
   expect_error(pex_km_tail(fits, 0, "weibull"), "'at' must be a time above 0", fixed = TRUE)
 })
 
+test_that("pex_km_tail fits the tail again to the data after the time, in the time since it", {
+  set.seed(5)
+  t <- rweibull(300, shape = 1.4, scale = 4)
+  dat <- data.frame(years = pmin(t, runif(300, 3, 6)), arm = rep(c("A", "B"), 150))
+  dat$died <- as.numeric(dat$years == t)
+  fits <- pex_fit_survival(dat, "years", "died", "os", group = "arm",
+                           distributions = c("exponential", "weibull"))
+  x <- pex_km_tail(fits, 2, "weibull", fit = "after")
+  later <- transform(dat[dat$years > 2, ], years = years - 2)
+  refit <- pex_fit_survival(later, "years", "died", "os_tail", group = "arm",
+                            distributions = "weibull")$weibull
+  expect_identical(x$parameters, refit$parameters)
+  expect_equal(x$curve$km_fit, "after")
+  expect_match(x$curve$label, "fitted to the data after it$")
+  times <- c(0.5, 1.99, 2, 2.5, 4, 7)
+  km <- .pex_kaplan_meier(dat$years[dat$arm == "B"], dat$died[dat$arm == "B"])
+  step <- c(1, km$survival)[findInterval(times, c(0, km$time))]
+  at_2 <- km$survival[max(which(km$time <= 2))]
+  expect_equal(fit_curve(x, 2L, times),
+               ifelse(times < 2, step, at_2 * fit_curve(refit, 2L, pmax(times - 2, 0))))
+  tt <- c(0, 1.5, 1.75, 2, 3)
+  expect_equal(fit_curve(x, 1L, tt, "probability", 0.5),
+               1 - fit_curve(x, 1L, tt + 0.5) / fit_curve(x, 1L, tt), tolerance = 1e-10)
+  e <- pex_km_tail(fits, 2, "exponential", fit = "after")
+  rate <- tapply(later$died, later$arm, sum) / tapply(later$years, later$arm, sum)
+  expect_equal(e$parameters$value[1], rate[["A"]], tolerance = 1e-6)
+  expect_error(pex_km_tail(fits$weibull, 2, data = transform(dat, time = years, event = died),
+                           fit = "after"), "needs curves from pex_fit_survival()", fixed = TRUE)
+  expect_error(pex_km_tail(fits, 2, "weibull", fit = "later"), "'fit' must be", fixed = TRUE)
+  dat$died[dat$arm == "A" & dat$years > 2.5] <- 0
+  expect_error(pex_km_tail(pex_fit_survival(dat, "years", "died", "os", group = "arm",
+                                            distributions = "weibull"), 2.6, fit = "after"),
+               "of the group 'A' have no events after 'at' (2.6)", fixed = TRUE)
+})
+
 test_that("pex_add_survival_fit adds the Kaplan-Meier tables of pex_km_tail()", {
   set.seed(4)
   t <- rweibull(200, shape = 1.2, scale = 8)

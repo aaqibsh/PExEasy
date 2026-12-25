@@ -783,6 +783,12 @@
                  "fitted curve after it, scaled to meet it (a Kaplan-Meier curve with a parametric",
                  "tail). The Kaplan-Meier curve of each group becomes a table of the model, fixed",
                  "in the probabilistic analysis. Leave it blank for the fitted curve alone."),
+        shiny::checkboxInput("fit_km_after",
+                             "Fit the tail again to the data after that time only", FALSE),
+        shiny::p(class = "text-muted",
+                 "Ticked, the chosen distribution is fitted again to the people still at risk",
+                 "at that time, in the time since then, as many appraisals do; its parameters",
+                 "are named ..._tail_..."),
         shiny::uiOutput("fit_km_note")),
       .pex_table_div("fit_params"),
       .pex_table_div("fit_formulas"),
@@ -1245,7 +1251,8 @@
     if (!nzchar(.pex_typed_text(input$fit_km_at))) return(list(curve = f[[input$fit_use]]))
     tryCatch({
       at <- .pex_read_number(input$fit_km_at, "the time up to which the curve follows the data")
-      list(curve = pex_km_tail(f, at, distribution = input$fit_use))
+      list(curve = pex_km_tail(f, at, distribution = input$fit_use,
+                               fit = if (isTRUE(input$fit_km_after)) "after" else "all"))
     }, error = function(e) list(error = .pex_fit_message(conditionMessage(e))))
   })
   # The curve chosen under Add to the model: the one made from its parameters
