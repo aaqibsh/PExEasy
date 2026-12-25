@@ -3656,6 +3656,17 @@ pexeasy_app <- function(model = NULL) {
                              shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    # Results laid out as in NICE's template for company submissions (D321).
+    bslib::card(bslib::card_header("Submission tables"),
+                shiny::p("The base-case, pairwise and net health benefit tables, the PSA's,",
+                         "the one-way analysis's and the scenarios' where they have run, and",
+                         "the summary of the variables, laid out as in NICE's template for",
+                         "company submissions. Check them against the template's current",
+                         "version."),
+                shiny::div(class = "d-flex flex-wrap gap-2",
+                           shiny::downloadButton("dl_sub_docx", "Download (.docx)"),
+                           shiny::downloadButton("dl_sub_html", "Download (.html)"),
+                           shiny::downloadButton("dl_sub_md", "Download (.md)"))),
     # A summary for patients and the public (D320).
     bslib::card(bslib::card_header("A summary in plain words"),
                 shiny::p("What the model compared and found, in short sentences without",
@@ -8364,6 +8375,19 @@ pexeasy_app <- function(model = NULL) {
     output$dl_lay_docx <- lay_download("docx", "docx")
     output$dl_lay_html <- lay_download("html", "html")
     output$dl_lay_md <- lay_download("markdown", "md")
+    # The submission tables (D321), with the analyses that have run.
+    sub_download <- function(format, extension) {
+      shiny::downloadHandler(
+        filename = function() paste0(file_stub(), "_submission_tables.", extension),
+        content = function(file) {
+          pex_submission_tables(model(), results = base_run()$results, psa = fresh(psa_res()),
+                                dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                                file = file, format = format)
+        })
+    }
+    output$dl_sub_docx <- sub_download("docx", "docx")
+    output$dl_sub_html <- sub_download("html", "html")
+    output$dl_sub_md <- sub_download("markdown", "md")
     # The checklist chosen (D319): CHEERS 2022, Philips or AdViSHE.
     cheers <- shiny::reactive({
       switch(input$chk_which %||% "cheers", philips = pex_philips(model()),

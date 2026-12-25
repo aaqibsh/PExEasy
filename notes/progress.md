@@ -28320,6 +28320,10 @@ New R/pex_checklists_f.R and tests/testthat/test-pex_checklists_f.R (run once: 8
 
 New R/pex_lay_f.R and tests/testthat/test-pex_lay_f.R (run once: 8 passed); the app's card. Read for a Markov model with a PSA, a decision tree and a Word file.
 
+## 11.187 Submission tables in NICE's layout (D321)
+
+New R/pex_submission_f.R and tests/testthat/test-pex_submission_f.R (run once: 8 passed; the incremental ICER equals the summary's); the app's card. Read for THR (with PSA, DSA and scenarios) and Sick-Sicker (a dominated strategy).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

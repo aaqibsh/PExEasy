@@ -188,6 +188,7 @@ reference:
       - pex_report
       - pex_methods
       - pex_lay_summary
+      - pex_submission_tables
       - pex_cheers
       - pex_philips
 
