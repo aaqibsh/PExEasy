@@ -244,7 +244,7 @@
 - `.pex_life_table_choices()` [L33–37]: the app's select (codes named by country; none if missing)
 - `.pex_life_table_column()` [L40–53]: column of a country given by code or name, any case
 - `pex_life_table()` [L108–132] *(exported)*: data frame `age`, `q` (yearly probability of death) from `start_age` to 100 for men, women or both (survivors' mix from `male_share` at `start_age`)
-- `pex_general_qalys()` [L190–221] *(exported)*: the general population's expected QALYs from `age` (men and women followed to 150 with the table's q, years lived per year of age times the utility, discounted at the start, middle or end of each year; D223); `.pex_general_utility()` [L225–271]: the utilities by age for men and women (a source of `pex_utility_norms()` (D226), one number, one column or one per sex; steps from each row's age)
+- `pex_general_qalys()` [L190–221] *(exported)*: the general population's expected QALYs from `age` (men and women followed to 150 with the table's q, years lived per year of age times the utility, discounted at the start, middle or end of each year; D223); `.pex_general_utility()` [L225–272]: the utilities by age for men and women (a source of `pex_utility_norms()` (D226), one number, one column or one per sex; steps from each row's age)
 - `pex_life_table_countries()` [L136–136] *(exported)*: `iso3`, `country`
 - `pex_add_life_table()` [L140–154] *(exported)*: adds or replaces the model's lookup table `name`
 - `.pex_gompertz_from_life_table()` [L164–186]: Gompertz curve fitted to a life table (shape by survivor-weighted least squares on log hazards, level keeping the years lived to 100; NULL if the hazard does not grow), with shares alive by table and curve (D192)
@@ -532,9 +532,9 @@
 - `.pex_convert_parameter()` [L267–280]: a parameter's value, limits, DSA range and SE (not a lognormal's) times the factor, the note added to its description
 
 **`R/pex_utility_norms_f.R`** — Utilities of the general population by age and sex (D226)
-- `pex_utility_norms()` [L62–91] *(exported)*: data frame `age` (from `start_age` to 100), `utility`: `"uk_5l"` (HSE 2017-18, UK 5L value set of 2026), `"uk_3l"` (HSE 2014), `"ara_brazier"` (formula); ages below 16 at 16's value; `"both"` weighted by a constant `male_share`
-- `pex_add_utility_norms()` [L95–110] *(exported)*: adds or replaces the model's lookup table `name`
-- `.pex_norms_choices` [L113]: the app's choices of sources; `.pex_ara_brazier` [L121]: Ara and Brazier's model 1 coefficients; `.pex_norms_uk` [L128]: each year of age's mean EQ-5D, 16 to 100, by source and sex
+- `pex_utility_norms()` [L76–117] *(exported)*: data frame `age` (from `start_age` to 100), `utility`: `"uk_5l"` (HSE 2017-18, UK 5L value set of 2026), `"uk_3l"` (HSE 2014), `"ara_brazier"` (formula); ages below 16 at 16's value; `"both"` weighted by a constant `male_share`
+- `pex_add_utility_norms()` [L121–138] *(exported)*: adds or replaces the model's lookup table `name`
+- `.pex_norms_choices` [L141]: the app's choices of sources; `.pex_ara_brazier` [L171]: Ara and Brazier's model 1 coefficients; `.pex_norms_uk` [L178]: each year of age's mean EQ-5D, 16 to 100, by source and sex
 
 **`R/pex_verify_f.R`** — Black-box checks of a model (D224)
 - `pex_verify()` [L60–403] *(exported)* / `print.pex_verify()` [L408–418]: the model run again with utilities 1, costs 0 and no discounting (fail if QALYs differ from life years, costs from 0, discounted from undiscounted), then QALYs above life years, cohort alive at the end (> 1%), life expectancy above the life table's, identical strategies, effects at their null values (`effects`), PSA draws' means vs values, a PSA's means vs the base case; pass / check / fail / not run; trees skip the checks of time, simulations get only the draws

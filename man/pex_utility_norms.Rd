@@ -6,7 +6,8 @@
 \title{Utilities of the general population by age}
 \usage{
 pex_utility_norms(
-  source = c("uk_5l", "uk_3l", "ara_brazier"),
+  source = c("uk_5l", "uk_3l", "ara_brazier", "argentina_3l", "denmark_3l", "france_3l",
+    "germany_3l", "italy_3l", "netherlands_3l", "spain_3l", "us_3l"),
   sex = c("both", "male", "female"),
   male_share = 0.5,
   start_age = 0
@@ -14,7 +15,8 @@ pex_utility_norms(
 
 pex_add_utility_norms(
   model,
-  source = c("uk_5l", "uk_3l", "ara_brazier"),
+  source = c("uk_5l", "uk_3l", "ara_brazier", "argentina_3l", "denmark_3l", "france_3l",
+    "germany_3l", "italy_3l", "netherlands_3l", "spain_3l", "us_3l"),
   sex = c("both", "male", "female"),
   male_share = 0.5,
   start_age = 0,
@@ -22,7 +24,8 @@ pex_add_utility_norms(
 )
 }
 \arguments{
-\item{source}{\code{"uk_5l"}, \code{"uk_3l"} or \code{"ara_brazier"} (see Details).}
+\item{source}{\code{"uk_5l"}, \code{"uk_3l"}, \code{"ara_brazier"} or another country's
+norms (see Details).}
 
 \item{sex}{\code{"both"} (men and women in the share \code{male_share}), \code{"male"} or
 \code{"female"}.}
@@ -61,6 +64,15 @@ England of 2003 and 2006, 0.9508566 + 0.0212126 male - 0.0002587 age -
 0.0000332 age^2, at each whole age. As the Decision Support Unit does,
 every source takes the value at 16 for younger ages.
 
+Other countries (D281): \code{"argentina_3l"}, \code{"denmark_3l"}, \code{"france_3l"},
+\code{"germany_3l"}, \code{"italy_3l"}, \code{"netherlands_3l"}, \code{"spain_3l"} and
+\code{"us_3l"} are the EQ-5D-3L norms of Janssen et al. (2019), valued with each
+country's time trade-off value set, for men and women together in the age
+groups 18-24, 25-34, ..., 65-74 and 75 and over: each age takes its group's
+value, and younger ages the value at 18. Their surveys date from 2000 to
+2005 (Argentina 2005, the United States 2000-2002), so newer national norms
+may be better where they exist.
+
 With \code{sex = "both"}, each age's utility is the mean of men's and women's
 weighted by \code{male_share}, the same at every age.
 
@@ -75,7 +87,11 @@ utility values: moving toward better practice. Value in Health 13(5),
 509-518 (\doi{10.1111/j.1524-4733.2010.00700.x}). Wailoo A (2024, updated
 2026). A guide to calculating severity shortfall for NICE evaluations. NICE
 Decision Support Unit Technical Support Document 23
-(\doi{10.15131/shef.data.33850720}).
+(\doi{10.15131/shef.data.33850720}). Janssen MF, Szende A, Cabases J,
+Ramos-Goni JM, Vilagut G, Konig HH (2019). Population norms for the
+EQ-5D-3L: a cross-country analysis of population surveys for 20 countries.
+European Journal of Health Economics 20(2), 205-216
+(\doi{10.1007/s10198-018-0955-5}), Table 6.
 }
 \examples{
 pex_utility_norms("uk_3l", "both", male_share = 0.6, start_age = 60)[1:3, ]

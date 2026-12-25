@@ -23,6 +23,15 @@
 #' 0.0000332 age^2, at each whole age. As the Decision Support Unit does,
 #' every source takes the value at 16 for younger ages.
 #'
+#' Other countries (D281): `"argentina_3l"`, `"denmark_3l"`, `"france_3l"`,
+#' `"germany_3l"`, `"italy_3l"`, `"netherlands_3l"`, `"spain_3l"` and
+#' `"us_3l"` are the EQ-5D-3L norms of Janssen et al. (2019), valued with each
+#' country's time trade-off value set, for men and women together in the age
+#' groups 18-24, 25-34, ..., 65-74 and 75 and over: each age takes its group's
+#' value, and younger ages the value at 18. Their surveys date from 2000 to
+#' 2005 (Argentina 2005, the United States 2000-2002), so newer national norms
+#' may be better where they exist.
+#'
 #' With `sex = "both"`, each age's utility is the mean of men's and women's
 #' weighted by `male_share`, the same at every age.
 #'
@@ -37,9 +46,14 @@
 #' 509-518 (\doi{10.1111/j.1524-4733.2010.00700.x}). Wailoo A (2024, updated
 #' 2026). A guide to calculating severity shortfall for NICE evaluations. NICE
 #' Decision Support Unit Technical Support Document 23
-#' (\doi{10.15131/shef.data.33850720}).
+#' (\doi{10.15131/shef.data.33850720}). Janssen MF, Szende A, Cabases J,
+#' Ramos-Goni JM, Vilagut G, Konig HH (2019). Population norms for the
+#' EQ-5D-3L: a cross-country analysis of population surveys for 20 countries.
+#' European Journal of Health Economics 20(2), 205-216
+#' (\doi{10.1007/s10198-018-0955-5}), Table 6.
 #'
-#' @param source `"uk_5l"`, `"uk_3l"` or `"ara_brazier"` (see Details).
+#' @param source `"uk_5l"`, `"uk_3l"`, `"ara_brazier"` or another country's
+#'   norms (see Details).
 #' @param sex `"both"` (men and women in the share `male_share`), `"male"` or
 #'   `"female"`.
 #' @param male_share With `sex = "both"`, the share of men, from 0 to 1.
@@ -59,7 +73,9 @@
 #' pex_utility_norms("uk_3l", "both", male_share = 0.6, start_age = 60)[1:3, ]
 #' m <- pex_add_utility_norms(pex_example("hiv"), "uk_5l", start_age = 30)
 #' head(m$tables[m$tables$name == "utility_norms", ])
-pex_utility_norms <- function(source = c("uk_5l", "uk_3l", "ara_brazier"),
+pex_utility_norms <- function(source = c("uk_5l", "uk_3l", "ara_brazier", "argentina_3l",
+                                         "denmark_3l", "france_3l", "germany_3l", "italy_3l",
+                                         "netherlands_3l", "spain_3l", "us_3l"),
                               sex = c("both", "male", "female"), male_share = 0.5,
                               start_age = 0) {
   source <- match.arg(source)
@@ -74,6 +90,16 @@ pex_utility_norms <- function(source = c("uk_5l", "uk_3l", "ara_brazier"),
     fail("'male_share' must be a number from 0 to 1.")
   }
   age <- seq.int(start_age, 100L)
+  # Another country's norms by age group, men and women together (D281).
+  g <- .pex_norms_groups
+  if (source %in% names(g)) {
+    if (sex != "both") {
+      fail("the norms of ", .pex_q(source), " are for men and women together: use ",
+           "sex = \"both\".")
+    }
+    k <- findInterval(pmax(age, 18L), .pex_norms_from)
+    return(data.frame(age = age, utility = g[[source]][k]))
+  }
   # Every source from 16, the youngest age surveyed, whose value younger
   # ages take.
   at <- pmax(age, 16L)
@@ -92,7 +118,9 @@ pex_utility_norms <- function(source = c("uk_5l", "uk_3l", "ara_brazier"),
 
 #' @rdname pex_utility_norms
 #' @export
-pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazier"),
+pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazier", "argentina_3l",
+                                         "denmark_3l", "france_3l", "germany_3l", "italy_3l",
+                                         "netherlands_3l", "spain_3l", "us_3l"),
                                   sex = c("both", "male", "female"), male_share = 0.5,
                                   start_age = 0, name = "utility_norms") {
   model <- .pex_read_model(model, "pex_add_utility_norms")
@@ -113,7 +141,29 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 .pex_norms_choices <- c(
   "UK, EQ-5D-5L (Health Survey for England 2017-18)" = "uk_5l",
   "UK, EQ-5D-3L (Health Survey for England 2014)" = "uk_3l",
-  "UK, EQ-5D-3L (Ara and Brazier 2010)" = "ara_brazier")
+  "UK, EQ-5D-3L (Ara and Brazier 2010)" = "ara_brazier",
+  "Argentina, EQ-5D-3L (Janssen et al. 2019)" = "argentina_3l",
+  "Denmark, EQ-5D-3L (Janssen et al. 2019)" = "denmark_3l",
+  "France, EQ-5D-3L (Janssen et al. 2019)" = "france_3l",
+  "Germany, EQ-5D-3L (Janssen et al. 2019)" = "germany_3l",
+  "Italy, EQ-5D-3L (Janssen et al. 2019)" = "italy_3l",
+  "Netherlands, EQ-5D-3L (Janssen et al. 2019)" = "netherlands_3l",
+  "Spain, EQ-5D-3L (Janssen et al. 2019)" = "spain_3l",
+  "United States, EQ-5D-3L (Janssen et al. 2019)" = "us_3l")
+
+# EQ-5D-3L norms of men and women together by age group, from the first age
+# of each group (18-24, ..., 75 and over), valued with each country's time
+# trade-off value set: Janssen et al. (2019), Table 6 (D281).
+.pex_norms_from <- c(18L, 25L, 35L, 45L, 55L, 65L, 75L)
+.pex_norms_groups <- list(
+  argentina_3l = c(0.951, 0.936, 0.919, 0.898, 0.874, 0.835, 0.756),
+  denmark_3l = c(0.928, 0.927, 0.901, 0.882, 0.870, 0.847, 0.794),
+  france_3l = c(0.948, 0.946, 0.913, 0.922, 0.853, 0.810, 0.735),
+  germany_3l = c(0.972, 0.973, 0.966, 0.945, 0.922, 0.891, 0.839),
+  italy_3l = c(0.984, 0.978, 0.973, 0.955, 0.936, 0.904, 0.839),
+  netherlands_3l = c(0.950, 0.927, 0.935, 0.890, 0.890, 0.886, 0.830),
+  spain_3l = c(0.982, 0.975, 0.949, 0.923, 0.901, 0.891, 0.781),
+  us_3l = c(0.924, 0.912, 0.889, 0.855, 0.830, 0.817, 0.755))
 
 # Ara and Brazier (2010), model 1: the general population's EQ-5D-3L (UK
 # value set) by sex (male 1, female 0) and age, Health Survey for England

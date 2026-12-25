@@ -28168,6 +28168,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_cost_benefit()` (R/pex_outcomes_f.R); the results page's card (`roi_invest`, `roi_value`, `res_roi`). One test (run once: 5 passed; the net benefit equals the INMB, HIV payback in year 4).
 
+## 11.149 Utility norms of eight more countries (D281)
+
+`.pex_norms_groups`, `.pex_norms_from`, the new sources in `pex_utility_norms()`, `pex_add_utility_norms()` and `.pex_norms_choices`; `.pex_general_utility()` uses both sexes' values for them. One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

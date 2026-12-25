@@ -228,11 +228,12 @@ pex_general_qalys <- function(country, age, utility, male_share = 0.5, discount 
   # A source of utility norms (D226), by sex from age 0.
   if (is.character(utility)) {
     if (length(utility) != 1L || !utility %in% .pex_norms_choices) {
-      fail("'utility' must be \"uk_5l\", \"uk_3l\" or \"ara_brazier\", a number from 0 ",
-           "to 1, or a data frame.")
+      fail("'utility' must be a source of pex_utility_norms() such as \"uk_5l\", a ",
+           "number from 0 to 1, or a data frame.")
     }
     norm <- function(sex) {
-      u <- pex_utility_norms(utility, sex)
+      # Another country's norms are for men and women together (D281).
+      u <- pex_utility_norms(utility, if (utility %in% names(.pex_norms_groups)) "both" else sex)
       list(age = u$age, value = u$utility)
     }
     return(list(male = norm("male"), female = norm("female")))

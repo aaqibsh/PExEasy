@@ -60,3 +60,12 @@ test_that("pex_general_qalys() takes a source of utility norms (D226)", {
   expect_lt(g, 12.5)
   expect_error(pex_general_qalys("GBR", 62, "uk_4l"), "uk_5l")
 })
+
+test_that("other countries' norms take each age group's value (D281)", {
+  u <- pex_utility_norms("germany_3l", start_age = 10)
+  expect_equal(u$utility[u$age %in% c(10, 18, 24, 25, 74, 75, 100)],
+               c(0.972, 0.972, 0.972, 0.973, 0.891, 0.839, 0.839))
+  expect_error(pex_utility_norms("us_3l", "male"), "men and women together")
+  g <- pex_general_qalys("Spain", 60, "spain_3l", discount = 0)
+  expect_true(g > 10 && g < 30)
+})
