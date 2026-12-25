@@ -9123,3 +9123,24 @@ later), **Open** (needs your input before going further).
   costs and QALYs once (faster, but a different estimate); (2) not yet in
   the app, report or methods.
 
+### D247. Other designs of a study's EVSI — Adopted **[discuss]**
+- **What:** D106 (4). `pex_evsi()` takes `"trial_normal"` (two means, the
+  same known `sd`; tensor regression as for two parameters), `"poisson"`
+  (events at a yearly rate among `n` people followed for `followup` years,
+  1 by default: `qpois(u, n * followup * lambda)`) and `"gamma_known"` (the
+  mean of `n` gamma observations with mean `theta` and known `sd`:
+  `qgamma(u, n theta^2 / sd^2, n theta / sd^2)`). The card offers them with
+  a follow-up box; its choices were already saved with the session (D83,
+  11.41), so D106 (5) is done but for the R script, which now writes the
+  EVPPI, its curve (D246) and a binary study of the first beta parameter.
+- **Why:** studies of rates, costs and continuous outcomes in two arms are
+  common; the inverse CDF keeps the same uniforms for every size.
+- **[discuss]:** (1) times to event with censoring are approximated by the
+  count over person-years, exact for a constant rate and rare events;
+  (2) the gamma design holds the standard deviation, not the coefficient of
+  variation, fixed across samples; (3) labels in other languages wait for
+  languages phase 2.
+- **Check:** doubling the follow-up equals doubling the people, and four
+  times the people with twice the standard deviation gives the same gamma
+  statistic, both exactly; report and methods name the designs.
+

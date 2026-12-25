@@ -392,12 +392,12 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) || nrow(x) == 0L ||
       !is.numeric(x$n) || !is.numeric(x$evsi) || !all(is.finite(x$n) & x$n >= 1) ||
       !all(is.finite(x$evsi)) || !.pex_se_ok(x[["se"]]) ||
-      !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
+      !isTRUE(design %in% names(.pex_evsi_groups))) {
     return(FALSE)
   }
-  k <- if (design == "trial_binary") 2L else 1L
+  k <- .pex_evsi_groups[[design]]
   is.character(attr(x, "parameters")) && length(attr(x, "parameters")) == k &&
-    (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0)) &&
+    .pex_evsi_design_ok(x) &&
     one(attr(x, "wtp")) && one(attr(x, "evpi")) && one(attr(x, "evppi")) &&
     one(attr(x, "population")) && attr(x, "population") >= 0
 }
@@ -2300,6 +2300,16 @@ img, svg { max-width: 100%; height: auto; }
                                " in the second"),
          normal_known = paste0("the mean of measurements of ", p, ", each with a standard ",
                                "deviation of ", .pex_num_label(attr(evsi, "sd"), 6)),
+         trial_normal = paste0("the means of measurements in two groups of the same size, of ",
+                               p[1L], " in the first group and ", p[2L], " in the second, ",
+                               "each with a standard deviation of ",
+                               .pex_num_label(attr(evsi, "sd"), 6)),
+         poisson = paste0("the number of events of rate ", p, " per year among people ",
+                          "followed for ", .pex_num_label(attr(evsi, "followup"), 6),
+                          if (attr(evsi, "followup") == 1) " year" else " years", " each"),
+         gamma_known = paste0("the mean of gamma-distributed measurements, such as costs, ",
+                              "of ", p, ", each with a standard deviation of ",
+                              .pex_num_label(attr(evsi, "sd"), 6)),
          given = "one whose EVSI was estimated outside PExEasy")
 }
 
@@ -2324,7 +2334,7 @@ img, svg { max-width: 100%; height: auto; }
                  "them can change the decision, so its EVSI is 0, and estimates above 0",
                  "come from the noise of the samples."))
   }
-  people <- if (attr(evsi, "design") == "trial_binary") "people per group" else "people"
+  people <- if (.pex_study_groups(evsi) == 2) "people per group" else "people"
   sizes <- \(i) paste(.pex_and(.pex_report_num(evsi$n[i])), people)
   # As for the EVPPI, only differences of more than 1% and 0.005 per person.
   slack <- 0.005 * attr(evsi, "population")
@@ -2378,7 +2388,7 @@ img, svg { max-width: 100%; height: auto; }
   digits <- if (attr(evsi, "population") == 1) 2L else 0L
   evppi <- attr(evsi, "evppi")
   out <- data.frame(.pex_report_num(evsi$n), .pex_fmt(evsi$evsi, digits))
-  names(out) <- c(if (attr(evsi, "design") == "trial_binary") "People per group" else "People",
+  names(out) <- c(if (.pex_study_groups(evsi) == 2) "People per group" else "People",
                   if (digits == 2L) "EVSI per person" else "Population EVSI")
   if (!is.null(evsi[["se"]])) out[["Standard error"]] <- .pex_fmt(evsi[["se"]], digits)
   out[["Share of the EVPPI"]] <- if (evppi > 0) {

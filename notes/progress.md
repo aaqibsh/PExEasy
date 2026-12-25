@@ -27991,6 +27991,14 @@ evaluate the whole script); smoke as D245's Check.
 passed); HIV, 3 parameters at 7 thresholds in 0.3 s; the plot checked by
 eye.
 
+## 11.115 Other designs of a study's EVSI (D247)
+
+`pex_evsi()` designs `trial_normal`, `poisson` (`followup`) and `gamma_known`;
+helpers `.pex_evsi_groups`, `.pex_evsi_sd_designs`, `.pex_evsi_labels`,
+`.pex_evsi_design_ok()`; ENBS, report, plot, methods and the card follow;
+the R script writes the EVPPI, its curve and an EVSI line. One test (run
+once: 11 passed); report and methods smoke.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

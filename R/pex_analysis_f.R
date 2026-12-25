@@ -3335,10 +3335,25 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
 #' * `"normal_known"`: `n` observations, each normal with mean `theta` (one
 #'   parameter) and standard deviation `sd`; the statistic is their mean,
 #'   normal with mean `theta` and standard deviation `sd / sqrt(n)`.
+#' * `"trial_normal"`: two groups of `n` observations, normal with means
+#'   `theta1` and `theta2` (two parameters) and the same standard deviation
+#'   `sd`; the statistics are the two means, regressed on as on a group of two
+#'   parameters (D247).
+#' * `"poisson"`: events at a rate `lambda` per year (one parameter whose PSA
+#'   values are at least 0) among `n` people followed for `followup` years
+#'   each; the statistic is the number of events, Poisson with mean
+#'   `n * followup * lambda`: a study of a rate over person-years, such as of
+#'   exacerbations or of an event rare enough that few people leave the study
+#'   by having it (D247).
+#' * `"gamma_known"`: `n` observations, each gamma with mean `theta` (one
+#'   parameter whose PSA values are above 0) and standard deviation `sd`, such
+#'   as costs; the statistic is their mean, gamma with shape
+#'   `n * theta^2 / sd^2` and rate `n * theta / sd^2` (D247).
 #'
 #' The statistics come from uniform random numbers by inverse CDF,
-#' `qbinom(u, n, p)` and `theta + sd / sqrt(n) * qnorm(u)`, with the same
-#' uniforms for every `n`, so that the EVSI changes smoothly with the size.
+#' `qbinom(u, n, p)`, `theta + sd / sqrt(n) * qnorm(u)`, `qpois()` and
+#' `qgamma()`, with the same uniforms for every `n`, so that the EVSI changes
+#' smoothly with the size.
 #' The uniforms follow the PSA's own: after `set.seed(seed)`, as many are
 #' skipped as the PSA has samples times parameters, plus those that drew the
 #' rows of its sets of samples, so the study's data are independent of the
@@ -3370,20 +3385,22 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
 #' the study's uniforms.
 #'
 #' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
-#' @param parameters Names of the parameters the study informs: one for
-#'   `"binary"` and `"normal_known"`, two for `"trial_binary"`.
-#' @param design The study: `"binary"`, `"trial_binary"` or
-#'   `"normal_known"`.
-#' @param n Numbers of people in the study (in each group for
-#'   `"trial_binary"`), whole numbers of at least 1.
-#' @param sd For `"normal_known"` only: the standard deviation of one
-#'   observation, a number above 0.
+#' @param parameters Names of the parameters the study informs: two for
+#'   `"trial_binary"` and `"trial_normal"`, else one.
+#' @param design The study: `"binary"`, `"trial_binary"`, `"normal_known"`,
+#'   `"trial_normal"`, `"poisson"` or `"gamma_known"`.
+#' @param n Numbers of people in the study (in each group for the two
+#'   trials), whole numbers of at least 1.
+#' @param sd For `"normal_known"`, `"trial_normal"` and `"gamma_known"`
+#'   only: the standard deviation of one observation, a number above 0.
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param seed Random seed of the study's data and of the draws of the
 #'   standard errors; by default the PSA's. `NULL` continues the session's
 #'   random numbers.
 #' @param se Whether to estimate the standard error of each size's EVSI:
 #'   `TRUE` or `FALSE`.
+#' @param followup For `"poisson"` only: the years each person is followed,
+#'   a number above 0; 1 by default.
 #' @inheritParams pex_evpi
 #'
 #' @return A data frame with `n` (the distinct numbers of people, in
@@ -3391,8 +3408,8 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
 #'   `se = TRUE`, `se` (its standard error, times `population`), with
 #'   attributes `wtp`, `evpi` and `evppi` (the EVPI and the EVPPI of
 #'   `parameters` together, at the same threshold, times `population`),
-#'   `population`, `design`, `parameters`, `sd` (`NULL` but for
-#'   `"normal_known"`) and `seed`.
+#'   `population`, `design`, `parameters`, `sd` (`NULL` for the designs
+#'   without one), `followup` (`NULL` but for `"poisson"`) and `seed`.
 #' @references Strong M, Oakley JE, Brennan A, Breeze P. Estimating the
 #'   expected value of sample information using the probabilistic
 #'   sensitivity analysis sample: a fast, nonparametric regression-based
@@ -3409,9 +3426,10 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
 #' ev <- pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200)
 #' ev
 #' pex_plot_evsi(ev, currency = "GBP")
-pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "normal_known"),
+pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "normal_known",
+                                                 "trial_normal", "poisson", "gamma_known"),
                      n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL, wtp = NULL,
-                     population = 1, seed = psa$seed, se = FALSE) {
+                     population = 1, seed = psa$seed, se = FALSE, followup = NULL) {
   .pex_assert_psa(psa)
   design <- .pex_match_arg(design, "design", "pex_evsi")
   .pex_check_population(population, "pex_evsi")
@@ -3428,19 +3446,30 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
     stop("pex_evsi(): 'n' must be one or more whole numbers of at least 1.", call. = FALSE)
   }
   n <- sort(unique(as.numeric(n)))
-  if (design == "normal_known") {
+  if (design %in% .pex_evsi_sd_designs) {
     if (!is.numeric(sd) || length(sd) != 1L || !is.finite(sd) || sd <= 0) {
-      stop("pex_evsi(): the design 'normal_known' needs 'sd', the standard deviation of ",
-           "one observation, a number above 0.", call. = FALSE)
+      stop("pex_evsi(): the design ", .pex_q(design), " needs 'sd', the standard deviation ",
+           "of one observation, a number above 0.", call. = FALSE)
     }
   } else if (!is.null(sd)) {
-    stop("pex_evsi(): 'sd' is only for the design 'normal_known'.", call. = FALSE)
+    stop("pex_evsi(): 'sd' is only for the designs ", .pex_and(.pex_q(.pex_evsi_sd_designs)),
+         ".", call. = FALSE)
+  }
+  if (design == "poisson") {
+    followup <- followup %||% 1
+    if (!is.numeric(followup) || length(followup) != 1L || !is.finite(followup) ||
+        followup <= 0) {
+      stop("pex_evsi(): 'followup' must be the years each person is followed, a number ",
+           "above 0.", call. = FALSE)
+    }
+  } else if (!is.null(followup)) {
+    stop("pex_evsi(): 'followup' is only for the design 'poisson'.", call. = FALSE)
   }
   .pex_check_seed(seed, "pex_evsi")
   if (!is.character(parameters)) {
     stop("pex_evsi(): 'parameters' must be parameter names.", call. = FALSE)
   }
-  m <- if (design == "trial_binary") 2L else 1L
+  m <- .pex_evsi_groups[[design]]
   if (length(parameters) != m) {
     stop("pex_evsi(): the design ", .pex_q(design), " informs ",
          if (m == 1L) "one parameter" else "two parameters", "; 'parameters' has ",
@@ -3452,12 +3481,14 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
          if (.pex_psa_from_samples(psa)) "PSA." else "model.", call. = FALSE)
   }
   if (anyDuplicated(parameters)) {
-    stop("pex_evsi(): the two groups of the design 'trial_binary' need different ",
-         "parameters (for one parameter, use 'binary' with twice the people).", call. = FALSE)
+    one_group <- c(trial_binary = "binary", trial_normal = "normal_known")[[design]]
+    stop("pex_evsi(): the two groups of the design ", .pex_q(design), " need different ",
+         "parameters (for one parameter, use ", .pex_q(one_group), " with twice the people).",
+         call. = FALSE)
   }
   n_sim <- nrow(psa$params)
   if (m == 2L && n_sim < .pex_group_samples(2L)) {
-    stop("pex_evsi(): the design 'trial_binary' needs a PSA of at least ",
+    stop("pex_evsi(): the design ", .pex_q(design), " needs a PSA of at least ",
          .pex_group_samples(2L), " samples; this one has ", n_sim, ".", call. = FALSE)
   }
   x <- psa$params[, parameters, drop = FALSE]
@@ -3466,9 +3497,17 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
       stop("pex_evsi(): ", .pex_q(parameters[j]), " does not vary in the PSA, so a study ",
            "of it would change nothing.", call. = FALSE)
     }
-    if (design != "normal_known" && any(x[, j] < 0 | x[, j] > 1)) {
+    if (design %in% c("binary", "trial_binary") && any(x[, j] < 0 | x[, j] > 1)) {
       stop("pex_evsi(): the design ", .pex_q(design), " needs a probability, but ",
            .pex_q(parameters[j]), " takes values outside 0 to 1 in the PSA.", call. = FALSE)
+    }
+    if (design == "poisson" && any(x[, j] < 0)) {
+      stop("pex_evsi(): the design 'poisson' needs a rate, but ", .pex_q(parameters[j]),
+           " takes values below 0 in the PSA.", call. = FALSE)
+    }
+    if (design == "gamma_known" && any(x[, j] <= 0)) {
+      stop("pex_evsi(): the design 'gamma_known' needs a mean above 0, but ",
+           .pex_q(parameters[j]), " takes values of 0 or less in the PSA.", call. = FALSE)
     }
   }
   # The EVPPI of the study's parameters, which the EVSI approaches as the
@@ -3498,6 +3537,18 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
       binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb, posterior = se),
       normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb,
                                      posterior = se),
+      poisson = .pex_smooth_fit(stats::qpois(u[, 1L], size * followup * x[, 1L]), inb,
+                                posterior = se),
+      gamma_known = .pex_smooth_fit(stats::qgamma(u[, 1L], shape = size * x[, 1L]^2 / sd^2,
+                                                  rate = size * x[, 1L] / sd^2),
+                                    inb, posterior = se),
+      trial_normal = {
+        means <- x + sd / sqrt(size) * stats::qnorm(u)
+        tryCatch(.pex_tensor_fit(means, inb, posterior = se), error = function(e) {
+          stop("pex_evsi(): the regression on the means of two groups of ", size,
+               " people failed (", conditionMessage(e), ").", call. = FALSE)
+        })
+      },
       trial_binary = {
         counts <- cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
                         stats::qbinom(u[, 2L], size, x[, 2L]))
@@ -3563,8 +3614,33 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   attr(out, "design") <- design
   attr(out, "parameters") <- parameters
   attr(out, "sd") <- sd
+  attr(out, "followup") <- followup
   attr(out, "seed") <- seed
   .pex_voi_population(out, "evsi", population)
+}
+
+# The designs of pex_evsi() (D106, D247): the number of groups, one parameter
+# each, and those whose observations have a known standard deviation.
+.pex_evsi_groups <- c(binary = 1L, trial_binary = 2L, normal_known = 1L, trial_normal = 2L,
+                      poisson = 1L, gamma_known = 1L)
+.pex_evsi_sd_designs <- c("normal_known", "trial_normal", "gamma_known")
+
+# The studies of pex_evsi() in words, as the app's card and the methods name
+# them.
+.pex_evsi_labels <- c(binary = "People with an event",
+                      trial_binary = "People with an event in two groups",
+                      normal_known = "Mean of a measurement",
+                      trial_normal = "Mean of a measurement in two groups",
+                      poisson = "Events over people's follow-up",
+                      gamma_known = "Mean of a cost or other positive measurement")
+
+# Whether a result of pex_evsi() or pex_enbs() (attribute `design`) has the
+# standard deviation and the follow-up its design needs.
+.pex_evsi_design_ok <- function(x) {
+  one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a) && a > 0
+  design <- attr(x, "design")
+  (if (design %in% .pex_evsi_sd_designs) one(attr(x, "sd")) else TRUE) &&
+    (if (design == "poisson") one(attr(x, "followup")) else TRUE)
 }
 
 #' Expected net benefit of sampling
@@ -3793,7 +3869,7 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
             wtp = attr(evsi, "wtp"), evpi = attr(evsi, "evpi") * scale,
             evppi = attr(evsi, "evppi") * scale, design = design,
             groups = attr(evsi, "groups"), parameters = attr(evsi, "parameters"),
-            sd = attr(evsi, "sd"), seed = attr(evsi, "seed"))
+            sd = attr(evsi, "sd"), followup = attr(evsi, "followup"), seed = attr(evsi, "seed"))
 }
 
 # An EVSI estimated elsewhere (D221), such as by voi's evsi(): a data frame
@@ -3853,7 +3929,8 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
 # in a trial, as many as given for an EVSI estimated elsewhere (D221), else
 # one.
 .pex_study_groups <- function(x) {
-  switch(attr(x, "design"), trial_binary = 2, given = attr(x, "groups"), 1)
+  design <- attr(x, "design")
+  if (identical(design, "given")) attr(x, "groups") else unname(.pex_evsi_groups[design])
 }
 
 # The size with the highest ENBS (the smallest of tied sizes), that ENBS, and
@@ -3941,11 +4018,11 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
       !all(columns %in% names(x)) ||
       !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
       !all(x$n >= 1) ||
-      !isTRUE(design %in% c("binary", "trial_binary", "normal_known", "given")) ||
+      !isTRUE(design %in% c(names(.pex_evsi_groups), "given")) ||
       !.pex_se_ok(x[["se"]])) {
     return(FALSE)
   }
-  k <- if (design == "trial_binary") 2L else 1L
+  k <- if (design == "given") 1L else .pex_evsi_groups[[design]]
   groups <- attr(x, "groups")
   # An EVSI estimated elsewhere (D221) names no parameters but its groups.
   study_ok <- if (design == "given") {
@@ -3957,7 +4034,7 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
         one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
         one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
         one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
-        (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0)))) {
+        (design == "given" || .pex_evsi_design_ok(x)))) {
     return(FALSE)
   }
   costs <- c("setup_cost", "cost_per_person")

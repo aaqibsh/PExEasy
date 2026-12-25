@@ -2417,23 +2417,27 @@ li { margin: 0.2em 0; }"
   m <- math("m", "<i>m</i>")
   u <- math("u^{(i)}", "<i>u</i><sup>(<i>i</i>)</sup>")
   designs <- vapply(evsi, attr, "", "design")
-  counts <- any(designs != "normal_known")
-  means <- any(designs == "normal_known")
-  trial <- any(designs == "trial_binary")
+  counts <- any(designs %in% c("binary", "trial_binary"))
+  means <- any(designs %in% c("normal_known", "trial_normal"))
+  events <- any(designs == "poisson")
+  gammas <- any(designs == "gamma_known")
+  trial <- any(designs %in% c("trial_binary", "trial_normal"))
   seeds <- lapply(evsi, attr, "seed")
   sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
   sum_i_html <- "(1/<i>n</i>) &sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup>"
   g_t <- "\\hat g_j\\left(T^{(i)}\\right)"
   g_t_html <- "<i>g&#770;</i><sub><i>j</i></sub>(<i>T</i><sup>(<i>i</i>)</sup>)"
-  study <- c(binary = "People with an event", trial_binary = "People with an event in two groups",
-             normal_known = "Mean of a measurement")
   studies <- data.frame(
-    Study = unname(study[designs]),
+    Study = unname(.pex_evsi_labels[designs]),
     Parameters = vapply(evsi, \(e) paste(attr(e, "parameters"), collapse = ", "), ""),
     # Without thousands separators, which would read as separators of sizes.
     People = vapply(evsi, function(e) {
       paste0(paste(format(e$n, scientific = FALSE, trim = TRUE), collapse = ", "),
-             if (attr(e, "design") == "trial_binary") " per group")
+             if (.pex_study_groups(e) == 2) " per group",
+             if (attr(e, "design") == "poisson") {
+               paste0(", each followed for ", .pex_num_label(attr(e, "followup"), 6),
+                      if (attr(e, "followup") == 1) " year" else " years")
+             })
     }, ""),
     `Standard deviation` = vapply(evsi, function(e) {
       if (is.null(attr(e, "sd"))) "-" else .pex_num_label(attr(e, "sd"), 6)
@@ -2453,8 +2457,8 @@ li { margin: 0.2em 0; }"
                     "of each strategy against ", comparator, " was regressed on the statistic as ",
                     "for the EVPPI",
                     if (trial) {
-                      paste(" (on the counts of the two groups of a trial as on a group of two",
-                            "parameters)")
+                      paste(" (on the statistics of the two groups of a trial as on a group of",
+                            "two parameters)")
                     },
                     ":"),
          .pex_doc_eq(paste0("\\mathrm{EVSI} = ", sum_i, " \\max_j ", g_t, " - \\max_j ", sum_i,
@@ -2474,7 +2478,7 @@ li { margin: 0.2em 0; }"
                   "the probability's value ", math("p^{(i)}", "<i>p</i><sup>(<i>i</i>)</sup>"),
                   " in sample ", i)
            },
-           if (counts && means) "; ",
+           if (counts && (means || events || gammas)) "; ",
            if (means) {
              list("for a measurement, the mean of ", m, " measurements with standard deviation ",
                   math("\\sigma", "&sigma;"), ", ",
@@ -2485,6 +2489,32 @@ li { margin: 0.2em 0; }"
                   ", with ", math("\\theta^{(i)}", "&theta;<sup>(<i>i</i>)</sup>"), " the ",
                   "parameter's value in sample ", i, " and ", math("\\Phi", "&Phi;"), " the ",
                   "standard normal distribution function")
+           },
+           if (means && (events || gammas)) "; ",
+           if (events) {
+             list("for events, the number among ", m, " people followed for ",
+                  math("f", "<i>f</i>"), " years each, ",
+                  math("F^{-1}_{m f \\lambda^{(i)}}\\left(u^{(i)}\\right)",
+                       paste0("<i>F</i><sup>&minus;1</sup><sub><i>m f</i> &lambda;<sup>(<i>i",
+                              "</i>)</sup></sub>(<i>u</i><sup>(<i>i</i>)</sup>)")),
+                  ", the quantile function of the Poisson distribution with mean ",
+                  math("m f \\lambda^{(i)}", "<i>m f</i> &lambda;<sup>(<i>i</i>)</sup>"),
+                  ", with ", math("\\lambda^{(i)}", "&lambda;<sup>(<i>i</i>)</sup>"),
+                  " the rate's value per year in sample ", i)
+           },
+           if (events && gammas) "; ",
+           if (gammas) {
+             list("for a positive measurement such as a cost, the mean of ", m,
+                  " gamma-distributed measurements with mean ",
+                  math("\\theta^{(i)}", "&theta;<sup>(<i>i</i>)</sup>"),
+                  " and standard deviation ", math("\\sigma", "&sigma;"),
+                  ", drawn from the gamma distribution with shape ",
+                  math("m \\left(\\theta^{(i)}\\right)^2 / \\sigma^2",
+                       "<i>m</i> (&theta;<sup>(<i>i</i>)</sup>)<sup>2</sup> / &sigma;<sup>2</sup>"),
+                  " and rate ",
+                  math("m \\, \\theta^{(i)} / \\sigma^2",
+                       "<i>m</i> &theta;<sup>(<i>i</i>)</sup> / &sigma;<sup>2</sup>"),
+                  " by its quantile function")
            }),
       list(math("\\hat g_j", "<i>g&#770;</i><sub><i>j</i></sub>"), " = the fitted incremental ",
            "net monetary benefit of strategy ", j, " given the statistic, with ",
@@ -2498,7 +2528,7 @@ li { margin: 0.2em 0; }"
                     if (any(vapply(seeds, is.null, logical(1)))) {
                       " A study without a seed continued the session's random numbers instead."
                     }),
-         if (trial) {
+         if (any(designs == "trial_binary")) {
            .pex_doc_p("When the count of one group of a trial took fewer than five distinct ",
                       "values in the samples, the net benefit was regressed on the other count ",
                       "separately for each of its values.")
@@ -2552,9 +2582,8 @@ li { margin: 0.2em 0; }"
 .pex_methods_enbs <- function(enbs, population, currency) {
   if (length(enbs) == 0L) return(NULL)
   math <- .pex_doc_math
-  trial <- any(vapply(enbs, \(e) attr(e, "design") == "trial_binary", logical(1)))
-  study <- c(binary = "People with an event", trial_binary = "People with an event in two groups",
-             normal_known = "Mean of a measurement")
+  trial <- any(vapply(enbs, \(e) isTRUE(.pex_study_groups(e) == 2), logical(1)))
+  study <- c(.pex_evsi_labels, given = "Estimated elsewhere")
   cost <- \(e, a) .pex_cost_text(attr(e, a), currency)
   costs <- data.frame(
     Study = unname(study[vapply(enbs, attr, "", "design")]),

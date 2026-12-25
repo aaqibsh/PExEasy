@@ -3009,3 +3009,24 @@ test_that("pex_evppi_curve gives pex_evppi's EVPPI at each threshold", {
   expect_invisible(pex_plot_evppi_curve(curve))
 })
 
+test_that("pex_evsi studies events, gamma means and normal trials (D247)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 600, seed = 1)
+  ev <- pex_evsi(psa, "rr_comb", "poisson", n = c(10, 20), wtp = 6300, followup = 2)
+  expect_identical(attr(ev, "followup"), 2)
+  expect_equal(pex_evsi(psa, "rr_comb", "poisson", n = c(20, 40), wtp = 6300)$evsi, ev$evsi)
+  g <- pex_evsi(psa, "c_med_A", "gamma_known", n = c(10, 1000), sd = 500, wtp = 6300)
+  expect_equal(pex_evsi(psa, "c_med_A", "gamma_known", n = c(40, 4000), sd = 1000,
+                        wtp = 6300)$evsi, g$evsi)
+  expect_true(all(is.finite(g$evsi) & g$evsi >= 0))
+  tr <- pex_evsi(psa, c("c_med_A", "c_med_B"), "trial_normal", n = c(10, 100), sd = 1000,
+                 wtp = 6300)
+  expect_true(all(is.finite(tr$evsi) & tr$evsi >= 0))
+  expect_true(.pex_is_evsi(tr) && .pex_is_evsi(ev))
+  expect_match(.pex_evsi_study(ev), "followed for 2 years each")
+  expect_error(pex_evsi(psa, "rr_comb", "poisson", sd = 1), "'sd' is only for")
+  expect_error(pex_evsi(psa, "rr_comb", "binary", followup = 2), "only for the design 'poisson'")
+  expect_error(pex_evsi(psa, c("c_med_A", "c_med_A"), "trial_normal", sd = 1),
+               "use 'normal_known' with twice")
+  expect_error(pex_evsi(psa, "c_med_A", "trial_normal", sd = 1), "two parameters")
+})
+

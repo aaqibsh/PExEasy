@@ -1127,7 +1127,7 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
   # Room above the EVPPI for its label.
   top <- max(1.1 * hi, upper, na.rm = TRUE)
   .pex_frame(range(d$n), c(0, if (top > 0) top else 1), paste("EVSI at", money, "per QALY"),
-             if (identical(attr(evsi, "design"), "trial_binary")) "People per group" else
+             if (isTRUE(.pex_study_groups(evsi) == 2)) "People per group" else
                "People in the study",
              paste0(if (per_person) "EVSI per person" else "Population EVSI", cur), xlog = TRUE)
   if (!is.null(se)) .pex_se_band(d$n, pmax(0, d$evsi - 1.96 * se), upper, .pex_pal[1L])
@@ -1150,7 +1150,7 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
   }
   graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)
   graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_pal[1L])
-  people <- if (identical(attr(evsi, "design"), "trial_binary")) "per group" else "in the study"
+  people <- if (isTRUE(.pex_study_groups(evsi) == 2)) "per group" else "in the study"
   .pex_readout_panel(list(list(name = if (per_person) "EVSI per person" else "Population EVSI",
                                x = d$n, y = d$evsi)),
                      \(x) paste("With", .pex_readout_n(x, "person", "people", 15), people),

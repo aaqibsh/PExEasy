@@ -735,6 +735,7 @@ pexeasy_app <- function(model = NULL) {
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
+  evsi_followup = "numeric",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
   enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
   enbs_setup_high = "numeric", enbs_smooth = "checkbox")
@@ -1441,14 +1442,19 @@ pexeasy_app <- function(model = NULL) {
   x
 }
 
-# The parameters a study of the value of a study card can inform (D106): those
-# whose samples vary in the PSA, and for a count only those whose samples are
-# all between 0 and 1, in the PSA's order.
+# The parameters a study of the value of a study card can inform (D106, D247):
+# those whose samples vary in the PSA, and of those, for a count of people
+# only probabilities (all samples between 0 and 1), for events only rates (at
+# least 0) and for a gamma mean only values above 0, in the PSA's order.
 .pex_evsi_choices <- function(psa, design) {
   x <- psa$params
   varies <- apply(x, 2L, \(v) any(v != v[1L]))
-  if (design != "normal_known") varies <- varies & apply(x, 2L, \(v) all(v >= 0 & v <= 1))
-  colnames(x)[varies]
+  fits <- switch(design,
+    binary = , trial_binary = \(v) all(v >= 0 & v <= 1),
+    poisson = \(v) all(v >= 0),
+    gamma_known = \(v) all(v > 0),
+    \(v) TRUE)
+  colnames(x)[varies & apply(x, 2L, fits)]
 }
 
 .pex_ui <- function() {
@@ -2739,22 +2745,29 @@ pexeasy_app <- function(model = NULL) {
                              "samples and are often too high when few samples change the best",
                              "strategy."),
                     shiny::div(class = "pex-inline",
-                               shiny::selectInput("evsi_design", "Study", c(
-                                 "People with an event" = "binary",
-                                 "People with an event in two groups" = "trial_binary",
-                                 "Mean of a measurement" = "normal_known"), width = "18rem"),
+                               shiny::selectInput("evsi_design", "Study",
+                                                  stats::setNames(names(.pex_evsi_labels),
+                                                                  .pex_evsi_labels),
+                                                  width = "18rem"),
                                shiny::selectInput("evsi_parameter", "Parameter", character(0),
                                                   width = "14rem"),
                                shiny::conditionalPanel(
-                                 "input.evsi_design == 'trial_binary'",
+                                 "(input.evsi_design || '').indexOf('trial_') === 0",
                                  shiny::selectInput("evsi_parameter2",
                                                     "Parameter of the second group",
                                                     character(0), width = "14rem")),
                                shiny::conditionalPanel(
-                                 "input.evsi_design == 'normal_known'",
+                                 paste0("['", paste(.pex_evsi_sd_designs, collapse = "','"),
+                                        "'].indexOf(input.evsi_design) >= 0"),
                                  shiny::numericInput("evsi_sd",
                                                      "Standard deviation of one measurement",
                                                      NULL, min = 0, width = "16rem",
+                                                     updateOn = "blur")),
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'poisson'",
+                                 shiny::numericInput("evsi_followup",
+                                                     "Years each person is followed", 1,
+                                                     min = 0, width = "14rem",
                                                      updateOn = "blur")),
                                shiny::textInput("evsi_n",
                                                 "Numbers of people (per group for two groups)",
@@ -6284,15 +6297,18 @@ pexeasy_app <- function(model = NULL) {
       }
       design <- input$evsi_design %||% "binary"
       one <- \(v) length(v) == 1L && !is.na(v) && nzchar(v)
-      pars <- c(input$evsi_parameter, if (design == "trial_binary") input$evsi_parameter2)
+      groups <- .pex_evsi_groups[[design]]
+      pars <- c(input$evsi_parameter, if (groups == 2L) input$evsi_parameter2)
       n <- tryCatch(.pex_parse_patients(input$evsi_n, eval(formals(pex_evsi)$n), "people", 1e6),
                     error = \(e) conditionMessage(e))
-      sd <- if (design == "normal_known") input$evsi_sd
-      problem <- if (!all(vapply(pars, one, logical(1))) ||
-                     length(pars) != if (design == "trial_binary") 2L else 1L) {
+      sd <- if (design %in% .pex_evsi_sd_designs) input$evsi_sd
+      followup <- if (design == "poisson") input$evsi_followup
+      problem <- if (!all(vapply(pars, one, logical(1))) || length(pars) != groups) {
         "Choose the parameters of the study."
-      } else if (design == "normal_known" && !isTRUE(sd > 0)) {
+      } else if (design %in% .pex_evsi_sd_designs && !isTRUE(sd > 0)) {
         "Give the standard deviation of one measurement, a number above 0."
+      } else if (design == "poisson" && !isTRUE(followup > 0)) {
+        "Give the years each person is followed, a number above 0."
       } else if (is.character(n)) {
         n
       } else if (length(n) > 20L) {
@@ -6304,7 +6320,7 @@ pexeasy_app <- function(model = NULL) {
       }
       out <- tryCatch(
         shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd,
-                                     se = isTRUE(input$evsi_se)),
+                                     se = isTRUE(input$evsi_se), followup = followup),
                             message = "Estimating the value of the study"),
         error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)

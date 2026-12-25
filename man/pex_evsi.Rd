@@ -7,29 +7,31 @@
 pex_evsi(
   psa,
   parameters,
-  design = c("binary", "trial_binary", "normal_known"),
+  design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
+    "gamma_known"),
   n = c(10, 25, 50, 100, 250, 500, 1000),
   sd = NULL,
   wtp = NULL,
   population = 1,
   seed = psa$seed,
-  se = FALSE
+  se = FALSE,
+  followup = NULL
 )
 }
 \arguments{
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}} or \code{\link[=pex_psa]{pex_psa()}}.}
 
-\item{parameters}{Names of the parameters the study informs: one for
-\code{"binary"} and \code{"normal_known"}, two for \code{"trial_binary"}.}
+\item{parameters}{Names of the parameters the study informs: two for
+\code{"trial_binary"} and \code{"trial_normal"}, else one.}
 
-\item{design}{The study: \code{"binary"}, \code{"trial_binary"} or
-\code{"normal_known"}.}
+\item{design}{The study: \code{"binary"}, \code{"trial_binary"}, \code{"normal_known"},
+\code{"trial_normal"}, \code{"poisson"} or \code{"gamma_known"}.}
 
-\item{n}{Numbers of people in the study (in each group for
-\code{"trial_binary"}), whole numbers of at least 1.}
+\item{n}{Numbers of people in the study (in each group for the two
+trials), whole numbers of at least 1.}
 
-\item{sd}{For \code{"normal_known"} only: the standard deviation of one
-observation, a number above 0.}
+\item{sd}{For \code{"normal_known"}, \code{"trial_normal"} and \code{"gamma_known"}
+only: the standard deviation of one observation, a number above 0.}
 
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
 
@@ -42,6 +44,9 @@ random numbers.}
 
 \item{se}{Whether to estimate the standard error of each size's EVSI:
 \code{TRUE} or \code{FALSE}.}
+
+\item{followup}{For \code{"poisson"} only: the years each person is followed,
+a number above 0; 1 by default.}
 }
 \value{
 A data frame with \code{n} (the distinct numbers of people, in
@@ -49,8 +54,8 @@ increasing order), \code{evsi} (per person times \code{population}) and, with
 \code{se = TRUE}, \code{se} (its standard error, times \code{population}), with
 attributes \code{wtp}, \code{evpi} and \code{evppi} (the EVPI and the EVPPI of
 \code{parameters} together, at the same threshold, times \code{population}),
-\code{population}, \code{design}, \code{parameters}, \code{sd} (\code{NULL} but for
-\code{"normal_known"}) and \code{seed}.
+\code{population}, \code{design}, \code{parameters}, \code{sd} (\code{NULL} for the designs
+without one), \code{followup} (\code{NULL} but for \code{"poisson"}) and \code{seed}.
 }
 \description{
 Estimates the expected value of sample information (EVSI) per person: how
@@ -85,11 +90,26 @@ each of its values.
 \item \code{"normal_known"}: \code{n} observations, each normal with mean \code{theta} (one
 parameter) and standard deviation \code{sd}; the statistic is their mean,
 normal with mean \code{theta} and standard deviation \code{sd / sqrt(n)}.
+\item \code{"trial_normal"}: two groups of \code{n} observations, normal with means
+\code{theta1} and \code{theta2} (two parameters) and the same standard deviation
+\code{sd}; the statistics are the two means, regressed on as on a group of two
+parameters (D247).
+\item \code{"poisson"}: events at a rate \code{lambda} per year (one parameter whose PSA
+values are at least 0) among \code{n} people followed for \code{followup} years
+each; the statistic is the number of events, Poisson with mean
+\code{n * followup * lambda}: a study of a rate over person-years, such as of
+exacerbations or of an event rare enough that few people leave the study
+by having it (D247).
+\item \code{"gamma_known"}: \code{n} observations, each gamma with mean \code{theta} (one
+parameter whose PSA values are above 0) and standard deviation \code{sd}, such
+as costs; the statistic is their mean, gamma with shape
+\code{n * theta^2 / sd^2} and rate \code{n * theta / sd^2} (D247).
 }
 
 The statistics come from uniform random numbers by inverse CDF,
-\code{qbinom(u, n, p)} and \code{theta + sd / sqrt(n) * qnorm(u)}, with the same
-uniforms for every \code{n}, so that the EVSI changes smoothly with the size.
+\code{qbinom(u, n, p)}, \code{theta + sd / sqrt(n) * qnorm(u)}, \code{qpois()} and
+\code{qgamma()}, with the same uniforms for every \code{n}, so that the EVSI changes
+smoothly with the size.
 The uniforms follow the PSA's own: after \code{set.seed(seed)}, as many are
 skipped as the PSA has samples times parameters, plus those that drew the
 rows of its sets of samples, so the study's data are independent of the

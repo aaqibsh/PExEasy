@@ -13,7 +13,8 @@
            "triangular", "pert", "truncnormal", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
-  design = c("binary", "trial_binary", "normal_known"),
+  design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
+             "gamma_known"),
   sampling = c("random", "latin")
 )
 

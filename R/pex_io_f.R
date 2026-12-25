@@ -687,7 +687,16 @@ pex_to_r_script <- function(model, path = NULL) {
              paste0("# psa <- pex_run_psa(model, ", paste(psa, collapse = ", "), ")"),
              "# print(summary(psa))",
              paste0("# pex_plot_ceac(pex_ceac(psa, wtp = seq(0, ", num(wtp_max),
-                    ", length.out = 101)))"))
+                    ", length.out = 101)))"),
+             "# print(pex_evppi(psa))",
+             paste0("# pex_plot_evppi_curve(pex_evppi_curve(psa, wtp = seq(0, ", num(wtp_max),
+                    ", length.out = 11)))"))
+  # A study of the first probability, as the value of a study card offers.
+  beta <- model$parameters$name[model$parameters$dist == "beta"]
+  if (length(beta) > 0L) {
+    lines <- c(lines, paste0("# pex_plot_evsi(pex_evsi(psa, ", .pex_r_str(beta[1L]),
+                             ", \"binary\"))"))
+  }
   if (is.finite(a$population_people)) {
     rate <- if (is.finite(a$population_discount)) num(a$population_discount) else
       "model$settings$discount_costs"
