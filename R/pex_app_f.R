@@ -2668,6 +2668,12 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("res_des_mc"),
       .pex_table_div("res_des_events"),
       .pex_table_div("res_des_outcomes"),
+      # The spread of each patient's outcomes and the first patients'
+      # histories (D305).
+      .pex_table_div("res_des_spread"),
+      shiny::selectInput("res_hist_strategy", "Patient histories of", character(0),
+                         width = "14rem"),
+      .pex_plot_output("res_des_histories", 420, readout = TRUE),
       shiny::downloadButton("dl_patients", "Download patient data (.csv)",
                             class = "align-self-start"))),
     des_only(bslib::card(
@@ -6587,6 +6593,30 @@ pexeasy_app <- function(model = NULL) {
                  `Its standard error` = fmt_measure(se$se_difference, 1), check.names = FALSE)
     }, align = "llrrrr", caption = "Monte Carlo standard errors (discounted)",
     caption.placement = "top")
+    output$res_des_spread <- shiny::renderTable({
+      sp <- pex_patient_spread(need_results())
+      label <- c(cost = "Cost", qaly = "QALYs", ly = "Life years")
+      fmt <- function(v, o) if (o == "cost") .pex_fmt_cost(v) else .pex_fmt(v, 3)
+      data.frame(Strategy = ifelse(duplicated(sp$strategy), "", sp$strategy),
+                 Outcome = unname(label[sp$outcome]),
+                 Mean = mapply(fmt, sp$mean, sp$outcome),
+                 `2.5%` = mapply(fmt, sp$p2.5, sp$outcome),
+                 Median = mapply(fmt, sp$p50, sp$outcome),
+                 `97.5%` = mapply(fmt, sp$p97.5, sp$outcome), check.names = FALSE)
+    }, align = "llrrrr", caption = "The spread of each patient's outcomes (discounted)",
+    caption.placement = "top")
+    shiny::observe({
+      shiny::updateSelectInput(session, "res_hist_strategy",
+                               choices = model()$strategies$name)
+    })
+    .pex_readout_plot(input, output, "res_des_histories", function() {
+      r <- need_results()
+      shiny::validate(shiny::need(is.data.frame(r$histories), "Run the simulation."))
+      pex_plot_histories(r, strategy = if (isTRUE(input$res_hist_strategy %in%
+                                                   r$histories$strategy)) {
+        input$res_hist_strategy
+      }, n = 20)
+    })
     output$res_des_events <- shiny::renderTable({
       ev <- need_results()$events
       tab <- data.frame(Event = unique(ev$event))

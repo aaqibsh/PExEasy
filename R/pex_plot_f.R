@@ -2465,3 +2465,52 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
     paste(" for strategy", strategy)
   }))
 }
+
+#' Patient histories of a simulation
+#'
+#' A swimmer plot of a simulation's first patients (D305): each patient is a
+#' line from time 0 to their last event, with a mark at each event, so that
+#' the model's course for single patients can be checked and explained. A
+#' simulation keeps the events of its first 50 patients of each strategy.
+#'
+#' @param results The results of [pex_run()] for a simulation (`type =
+#'   "des"`).
+#' @param strategy The strategy; by default the first.
+#' @param n The number of patients drawn, at most 50.
+#' @return The data drawn, invisibly.
+#' @seealso [pex_patient_spread()]
+#' @export
+pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
+  h <- results$histories
+  if (!is.data.frame(h) || nrow(h) == 0L) {
+    stop("pex_plot_histories(): the results keep no patient histories: run a simulation ",
+         "(type \"des\").", call. = FALSE)
+  }
+  strategy <- strategy %||% h$strategy[1L]
+  if (!strategy %in% h$strategy) {
+    stop("pex_plot_histories(): ", .pex_q(strategy), " is not a strategy of the results.",
+         call. = FALSE)
+  }
+  n <- min(max(1L, as.integer(n)), 50L)
+  h <- h[h$strategy == strategy & h$patient <= n, , drop = FALSE]
+  pts <- sort(unique(h$patient))
+  y <- match(h$patient, pts)
+  events <- unique(h$event)
+  cols <- rep_len(.pex_pal, length(events))
+  shapes <- rep_len(c(16, 17, 15, 18, 1, 2, 0, 5), length(events))
+  ends <- tapply(h$time, h$patient, max)[as.character(pts)]
+  old <- graphics::par(mar = c(4.5, 4.5, 2.5, 1))
+  on.exit(graphics::par(old), add = TRUE)
+  graphics::plot(c(0, max(h$time, 1e-9)), c(0.5, length(pts) + 0.5), type = "n",
+                 xlab = "Time (years)", ylab = "Patient", yaxt = "n", bty = "l",
+                 main = paste0(strategy, ": the first ", length(pts), " patients"))
+  graphics::axis(2, at = seq_along(pts), labels = pts, las = 1, cex.axis = 0.7)
+  graphics::segments(0, seq_along(pts), ends, seq_along(pts), col = "grey70", lwd = 2)
+  graphics::points(h$time, y, pch = shapes[match(h$event, events)],
+                   col = cols[match(h$event, events)], cex = 1.1)
+  graphics::legend("bottomright", legend = events, pch = shapes, col = cols, bty = "n",
+                   cex = 0.8)
+  .pex_readout_items(\(i) paste0("Patient ", h$patient[i], ": ", h$event[i], " at ",
+                                 format(signif(h$time[i], 3)), " years"), h$time, y)
+  invisible(h)
+}

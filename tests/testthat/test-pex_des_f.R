@@ -3141,3 +3141,21 @@ test_that("the example of exacerbations runs without fatal exacerbations", {
   expect_equal(b$ly_undisc, a$ly_undisc, tolerance = 1e-9)
   expect_true(any(b$n_exac < a$n_exac))
 })
+
+test_that("a simulation keeps its first patients' histories and their spread (D305)", {
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 60L
+  r <- pex_run(m)
+  h <- r$histories
+  expect_true(all(c("strategy", "patient", "event", "time") %in% names(h)))
+  expect_true(all(h$patient <= 50L))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  drawn <- pex_plot_histories(r, n = 10)
+  expect_true(all(drawn$patient <= 10L))
+  s <- pex_patient_spread(r)
+  means <- tapply(r$patients$cost, r$patients$strategy, mean)
+  expect_equal(s$mean[s$outcome == "cost"], as.vector(means[unique(s$strategy)]))
+  ms <- pex_patient_spread(pex_microsim(pex_example("hiv"), n = 200, seed = 1))
+  expect_true(all(ms$p2.5 <= ms$p50 & ms$p50 <= ms$p97.5))
+})

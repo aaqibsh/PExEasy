@@ -2410,8 +2410,20 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     years = .pex_des_by_year(prep, md),
     by_state = .pex_des_by_state(prep, md, sv),
     state_trace = .pex_des_state_trace(prep, md, sv),
-    survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last])
+    survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last]),
+    # The first patients' events, for their histories (D305).
+    histories = .pex_des_histories(md)
   )
+}
+
+# Each event of the first `n` patients of each strategy (D305), from WARDEN's
+# patient-level data `md`: strategy, patient, event and time.
+.pex_des_histories <- function(md, n = 50L) {
+  keep <- as.integer(md[["pat_id"]]) <= n
+  data.frame(strategy = as.character(md[["arm"]][keep]),
+             patient = as.integer(md[["pat_id"]][keep]),
+             event = as.character(md[["evtname"]][keep]), time = md[["evttime"]][keep],
+             stringsAsFactors = FALSE)
 }
 
 # Each year's results of a run, from WARDEN's patient-level data `md`. Year
@@ -2751,6 +2763,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                  by_state = if (is.data.frame(out$by_state)) out$by_state,
                  state_trace = out$state_trace, trace = NULL, cycles = out$years$cycles,
                  cycles_by_category = out$years$by_category, survival = out$survival,
+                 histories = out$histories,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }

@@ -115,9 +115,9 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | Chosen |
+| 44 | Patient histories | A timeline of each sampled patient's events (a swimmer plot), to check and explain the model. | Med | S | Done |
 | 45 | More in the builder | Shared resources and queues, characteristics that change over time, treatment sequences. | Med | M each | Chosen |
-| 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | Chosen |
+| 46 | The spread of outcomes per patient | Percentiles of each patient's costs and QALYs, not only means. | Low | S | Done |
 
 ### Results to take away
 

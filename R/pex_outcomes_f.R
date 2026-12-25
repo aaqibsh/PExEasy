@@ -771,3 +771,46 @@ pex_by_year <- function(results) {
   attr(out, "cycle_length") <- h
   out
 }
+
+#' The spread of outcomes between patients
+#'
+#' Percentiles of each patient's costs, QALYs and life years in a simulation
+#' or a microsimulation (D305), not only their means: how much one patient's
+#' outcomes vary around the average, which the mean and its Monte Carlo error
+#' do not show.
+#'
+#' @param x The results of [pex_run()] for a simulation (`type = "des"`), or
+#'   of [pex_microsim()].
+#' @param probs The percentiles, as probabilities.
+#' @param discounted Whether the outcomes are discounted.
+#' @return A data frame with a row per strategy and outcome (`cost`, `qaly`,
+#'   `ly`): its `mean`, `sd` and a column per percentile.
+#' @seealso [pex_plot_histories()], [pex_microsim()]
+#' @export
+pex_patient_spread <- function(x, probs = c(0.025, 0.25, 0.5, 0.75, 0.975),
+                               discounted = TRUE) {
+  each <- if (inherits(x, "pex_microsim")) x$people else x$patients
+  if (!is.data.frame(each) || nrow(each) == 0L) {
+    stop("pex_patient_spread(): 'x' must be the results of a simulation (type \"des\") or of ",
+         "pex_microsim().", call. = FALSE)
+  }
+  if (!is.numeric(probs) || any(!is.finite(probs)) || any(probs < 0 | probs > 1)) {
+    stop("pex_patient_spread(): 'probs' must be probabilities.", call. = FALSE)
+  }
+  cols <- if (isTRUE(discounted)) c("cost", "qaly", "ly") else
+    c("cost_undisc", "qaly_undisc", "ly_undisc")
+  rows <- list()
+  for (s in unique(each$strategy)) {
+    for (k in seq_along(cols)) {
+      v <- each[[cols[k]]][each$strategy == s]
+      q <- stats::quantile(v, probs, names = FALSE)
+      rows[[length(rows) + 1L]] <- data.frame(
+        strategy = s, outcome = c("cost", "qaly", "ly")[k], mean = mean(v), sd = stats::sd(v),
+        t(stats::setNames(q, paste0("p", format(100 * probs, trim = TRUE)))),
+        stringsAsFactors = FALSE, check.names = FALSE)
+    }
+  }
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}

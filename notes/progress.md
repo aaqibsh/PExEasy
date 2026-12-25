@@ -28264,6 +28264,10 @@ R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_
 
 `pex_rpsftm()`, its print and `.pex_logrank_z()` (R/pex_fit_survival_f.R); page 6a's switching panel. One test (run once: 5 passed; a simulated trial with psi = -0.5 and 60% of control patients switching: psi recovered within 0.2, the interval covering it; the log-rank statistic squared equal to survival::survdiff's chi-square).
 
+## 11.173 Patient histories and the spread of outcomes per patient (D305)
+
+R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patient_spread()` (R/pex_outcomes_f.R), the app's simulated-patients card. One test (run once: 5 passed; the test's comparison of means first failed on tapply()'s array dimension, fixed in the new test before it passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

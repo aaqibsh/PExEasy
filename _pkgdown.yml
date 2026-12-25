@@ -100,6 +100,8 @@ reference:
       - pex_cost_benefit
       - pex_by_year
       - pex_microsim
+      - pex_plot_histories
+      - pex_patient_spread
       - pex_nnt
       - pex_price_curve
       - pex_headroom
