@@ -1539,7 +1539,21 @@ pexeasy_app <- function(model = NULL) {
                 "set_transitions", "The transition formulas give",
                 c("Probabilities of moving in a cycle" = "probabilities",
                   "Yearly rates: people can move more than once in a cycle" = "rates"),
-                width = "100%"), "transitions")))),
+                width = "100%"), "transitions")),
+            shiny::selectizeInput("set_mortality_table",
+                                  "Risk of death at least the general population's, from table",
+                                  c("None" = ""), width = "100%",
+                                  options = list(allowEmptyOption = TRUE, placeholder = "None")),
+            shiny::conditionalPanel(
+              "input.set_mortality_table != ''",
+              shiny::textInput("set_start_age", "Age at the start", "", width = "100%",
+                               placeholder = "A number or a parameter, such as age_start",
+                               updateOn = "blur")),
+            shiny::p(class = "text-muted small",
+                     "A table of the yearly probability of death by age, such as a country's",
+                     "life table (5. Parameters, Lookup tables): in each cycle, the risk of",
+                     "death from each health state, or each survival curve's fall, is then at",
+                     "least the general population's at the cohort's age."))),
           des_only(bslib::card(
             bslib::card_header("Simulation"),
             shiny::numericInput("set_patients", "Patients (each goes through every strategy)",
@@ -3316,7 +3330,12 @@ pexeasy_app <- function(model = NULL) {
       # A text box drops line breaks and a text area writes them as "\n": each
       # is given the text the browser will report.
       texts <- list(set_name = gsub("[\r\n]", "", m$name),
-                    set_currency = gsub("[\r\n]", "", s$currency))
+                    set_currency = gsub("[\r\n]", "", s$currency),
+                    set_start_age = if (length(s$start_age) == 1L && !is.na(s$start_age)) {
+                      gsub("[\r\n]", "", s$start_age)
+                    } else {
+                      ""
+                    })
       description <- gsub("\r\n?", "\n", m$description)
       for (id in names(numbers)) {
         expect_echo(id, numbers[[id]])
@@ -3720,6 +3739,31 @@ pexeasy_app <- function(model = NULL) {
       w <- input$set_state_item
       change_settings(state_item = if (nzchar(w)) w else NA_character_)
     }, ignoreInit = TRUE)
+    # The general population's risk of death as the lowest (D225): the box
+    # offers the model's lookup tables.
+    shiny::observeEvent(input$set_mortality_table, {
+      if (is_echo("set_mortality_table")) return()
+      w <- input$set_mortality_table
+      change_settings(mortality_table = if (nzchar(w)) w else NA_character_)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_start_age, {
+      if (is_echo("set_start_age")) return()
+      change_settings(start_age = input$set_start_age)
+    }, ignoreInit = TRUE)
+    table_choices <- NULL
+    shiny::observe({
+      m <- model()
+      w <- m$settings$mortality_table
+      if (length(w) != 1L) w <- NA_character_
+      choices <- c("None" = "", unique(c(m$tables$name, if (!is.na(w)) w)))
+      selected <- if (is.na(w)) "" else w
+      if (identical(choices, table_choices) && is.null(echoes[["set_mortality_table"]]) &&
+          identical(shiny::isolate(input$set_mortality_table), selected)) return()
+      table_choices <<- choices
+      expect_echo("set_mortality_table", selected)
+      shiny::updateSelectizeInput(session, "set_mortality_table", choices = choices,
+                                  selected = selected)
+    })
     # The box of the health state's item offers the items of each patient,
     # sent again as the weight box is (D118).
     state_choices <- NULL

@@ -65,7 +65,9 @@
   patient_rows = "Patients from the patient data",
   patient_weight = "Weight of each patient in the draw",
   constrained = "Patients share the resources (constrained)",
-  state_item = "Item that holds each patient's health state")
+  state_item = "Item that holds each patient's health state",
+  mortality_table = "Lowest risk of death: the general population's, from the table",
+  start_age = "Age at the start")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",

@@ -116,6 +116,10 @@
          sd = depends(vars, .pex_state_vars, calc_sd), ...)
   }
   tr <- model$transitions
+  # The general population's risk of death as the lowest (D225): moves from
+  # every alive state to the dead states.
+  mt <- model$settings$mortality_table
+  has_floor <- length(mt) == 1L && !is.na(mt)
   value_cells <- function(df, exprs, wheres, keys, s) {
     lapply(keys, function(key) {
       rows <- which(df$strategy == s & df$value == key)
@@ -141,6 +145,11 @@
     }
     for (i in which(lengths(var_cols) > 0L & !is.na(comp_col))) {
       var_cols[[i]] <- union(var_cols[[i]], comp_col[i])
+    }
+    if (has_floor) {
+      for (i in which(!model$states$dead)) {
+        targets[[i]] <- union(targets[[i]], which(model$states$dead))
+      }
     }
     sv <- value_cells(model$state_values, comp$sv_expr, comp$sv_where,
                       c("utility", cats), s)
@@ -202,6 +211,20 @@
     rows <- model$tables$name == nm
     tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
   }
+  # The table's ages, yearly rates and cumulative hazards at its ages, and
+  # the formula of the cohort's age at the start (D225).
+  floor <- NULL
+  if (has_floor) {
+    tb <- tables[[mt]]
+    if (is.null(tb) || is.null(comp$age_expr) || any(tb$y < 0 | tb$y > 1) ||
+        !any(model$states$dead)) {
+      stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+    }
+    rate <- -log1p(-tb$y)
+    floor <- list(table = mt, x = tb$x, rate = rate,
+                  cum = c(0, cumsum(rate[-length(rate)] * diff(tb$x))),
+                  age = comp$age_expr)
+  }
   s <- model$settings
   list(
     type = model$type,
@@ -218,7 +241,8 @@
     r_e = s$discount_effects, disc_times = .pex_discount_times(s),
     correction = s$correction, sandbox = .pex_sandbox(),
     # Transitions given as yearly rates (D186), only in a Markov model.
-    rates = model$type == "markov" && identical(s$transitions, "rates")
+    rates = model$type == "markov" && identical(s$transitions, "rates"),
+    floor = floor
   )
 }
 
@@ -453,6 +477,56 @@
   tunnels <- which(L > 1L)
   plain <- which(L == 1L)
   alive <- which(!prep$dead)
+
+  # The general population's risk of death as the lowest (D225): each run's
+  # age at the start, and gp_cum(t), the table's cumulative hazard t cycles
+  # later, its yearly probabilities being constant hazards within their ages.
+  # raise_death() raises each row's probability of moving to the dead states
+  # to at least `g`, the general population's in the cycle, the other moves
+  # keeping their proportions; with rates, it raises the rate of death and
+  # keeps the others. Several dead states keep their proportions, the first
+  # taking all where none had any.
+  fl <- prep$floor
+  floored <- !is.null(fl)
+  if (floored) {
+    e0 <- new.env(parent = prep$sandbox)
+    for (p in prep$par_names) assign(p, unname(pm[, p]), envir = e0)
+    for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = e0)
+    age0 <- .pex_eval(fl$age, e0, R, .pex_age_where, label)
+    bad <- which(!is.finite(age0) | age0 < fl$x[1L])
+    if (length(bad) > 0L) {
+      k <- bad[1L]
+      stop(.pex_age_where, " is ", format(age0[k], digits = 6), ", ",
+           if (is.finite(age0[k])) {
+             paste0("below the first age of the table ", .pex_q(fl$table), " (",
+                    format(fl$x[1L]), ")")
+           } else {
+             "not a number"
+           }, " (", label(k), ").", call. = FALSE)
+    }
+    gp_cum <- function(t) {
+      a <- age0 + t * h
+      k <- findInterval(a, fl$x)
+      over <- a - fl$x[k]
+      fl$cum[k] + ifelse(over > 0, fl$rate[k] * over, 0)
+    }
+    dead_j <- which(prep$dead)
+    raise_death <- function(P, g, rates = FALSE) {
+      pd <- if (length(dead_j) == 1L) P[, dead_j] else rowSums(P[, dead_j, drop = FALSE])
+      low <- which(pd < g)
+      if (length(low) == 0L) return(P)
+      if (!rates) P[low, alive] <- P[low, alive, drop = FALSE] * ((1 - g[low]) / (1 - pd[low]))
+      if (length(dead_j) == 1L) {
+        P[low, dead_j] <- g[low]
+      } else {
+        share <- P[low, dead_j, drop = FALSE] / pd[low]
+        none <- !(pd[low] > 0)
+        share[none, ] <- rep(c(1, numeric(length(dead_j) - 1L)), each = sum(none))
+        P[low, dead_j] <- share * g[low]
+      }
+      P
+    }
+  }
   L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
   nb_max <- max(1L, min(N, .pex_block_size %/% (R * L_td)))
   calc_static <- prep$calc_order[!prep$calc_td[prep$calc_order]]
@@ -505,7 +579,7 @@
     dead_state <- which(prep$dead)
     J <- length(alive_states)
   }
-  psm_shares <- function(C, C_prev, time, curves) {
+  psm_shares <- function(C, C_prev, time, curves, A_prev = NULL, g = NULL) {
     at <- function(pos) paste0(label(pos[1L]), ", at year ", signif(time, 6))
     bad <- C < -.pex_tol_cell | C > 1 + .pex_tol_cell
     if (any(bad)) {
@@ -524,22 +598,31 @@
       }
     }
     C <- pmin(pmax(C, 0), 1)
-    lim <- C
-    for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(C[, q], lim[, q + 1L])
+    # With the general population's risk of death as the lowest (D225), each
+    # curve keeps at most 1 - g of its value at the previous boundary: A, the
+    # curves so lowered, which the limits below use.
+    A <- C
+    if (!is.null(g)) {
+      kept <- C / C_prev
+      kept[!(C_prev > 0)] <- 0
+      A <- A_prev * pmin(kept, 1 - g)
+    }
+    lim <- A
+    for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(A[, q], lim[, q + 1L])
     m <- matrix(0, R, S)
     m[, alive_states[1L]] <- lim[, 1L]
     for (q in seq_len(J)[-1L]) m[, alive_states[q]] <- lim[, q] - lim[, q - 1L]
     m[, dead_state] <- 1 - lim[, J]
-    list(m = m, C = C, lim = lim)
+    list(m = m, C = C, A = A, lim = lim)
   }
   # For the first run: the largest excess of each curve over the curve it is
   # lowered to, the first time it is lowered (NA if never) and, at that time,
   # the later alive state (its position among them) whose curve it takes.
   track_limits <- function(limited, sh, time) {
-    ex <- sh$C[1L, ] - sh$lim[1L, ]
+    ex <- sh$A[1L, ] - sh$lim[1L, ]
     for (q in which(ex > .pex_tol_cell & is.na(limited[, 2L]))) {
       later <- (q + 1L):J
-      limited[q, 2:3] <- c(time, later[which(sh$C[1L, later] == sh$lim[1L, q])[1L]])
+      limited[q, 2:3] <- c(time, later[which(sh$A[1L, later] == sh$lim[1L, q])[1L]])
     }
     limited[, 1L] <- pmax(limited[, 1L], ex)
     limited
@@ -675,6 +758,7 @@
         if (k == 1L) return(0)
         later <- st$curves[q:J]
         if (any(vapply(later, \(cl) length(cl$products) > 0L, TRUE))) return(NA_real_)
+        if (floored && any(floor_from[q:J] < time[k], na.rm = TRUE)) return(NA_real_)
         lab <- "the median"
         above_half <- function(t) {
           e <- at_times(t / h, t, lab)
@@ -769,7 +853,10 @@
       sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
       m_prev <- sh$m
       C_prev <- sh$C
+      A_prev <- sh$A
       limited <- track_limits(matrix(c(0, NA, NA), J, 3L, byrow = TRUE), sh, 0)
+      # The time each curve of the first run was first lowered (D225).
+      floor_from <- rep(NA_real_, J)
     } else if (is.null(st$start)) {
       m_prev <- matrix(prep$init, R, S, byrow = TRUE)
     } else {
@@ -833,6 +920,7 @@
       dead_out <- rep(0, S)
     }
 
+    if (floored) H_prev <- gp_cum(0)
     for (b0 in seq.int(1L, N, by = nb_max)) {
       tb <- b0:min(N, b0 + nb_max - 1L)
       nb <- length(tb)
@@ -883,6 +971,11 @@
 
       for (ti in seq_len(nb)) {
         t <- tb[ti]
+        if (floored) {
+          H_now <- gp_cum(t)
+          g <- ifelse(is.infinite(H_prev), 1, -expm1(H_prev - H_now))
+          H_prev <- H_now
+        }
         if (st$any_td) {
           rows_t <- (ti - 1L) * R + seq_len(R)
           if (rates) {
@@ -893,7 +986,7 @@
               .pex_row_rates(Qrow[[i]], row_ctx(i, paste("at cycle", t)))
               if (min(Qrow[[i]]) < 0) Qrow[[i]][Qrow[[i]] < 0] <- 0
             }
-            if (any(st$row_td)) Prow <- .pex_rates_expm(Qrow, h)
+            if (any(st$row_td) && !floored) Prow <- .pex_rates_expm(Qrow, h)
           } else {
             for (q in seq_along(td_cells)) {
               cl <- td_cells[[q]]
@@ -926,15 +1019,42 @@
           }
         }
 
+        # The cycle's transitions (Pt, and Tt of the tunnels), with the
+        # general population's risk of death as the lowest (D225).
+        if (!psm) {
+          Pt <- Prow
+          Tt <- t_row
+          if (floored && rates) {
+            Qt <- Qrow
+            mu <- -log1p(-pmin(g, 1 - 1e-12)) / h
+            for (i in alive) Qt[[i]] <- raise_death(Qrow[[i]], mu, rates = TRUE)
+            Pt <- .pex_rates_expm(Qt, h)
+          } else if (floored) {
+            for (i in alive) {
+              Pt[[i]] <- raise_death(Prow[[i]], rep(g, L[i]))
+              if (L[i] > 1L) {
+                Tt[[i]] <- list(first = Pt[[i]][seq_len(R), , drop = FALSE],
+                                cols = lapply(seq_len(S), \(j) Pt[[i]][, j]))
+              }
+            }
+          }
+        }
         if (psm) {
           sh <- psm_shares(do.call(cbind, lapply(cv_blk, function(x) x[, ti])), C_prev,
-                           t * h, st$curves)
+                           t * h, st$curves, A_prev, if (floored) g)
           m_new <- sh$m
           C_prev <- sh$C
-          if (keep_cycles) limited <- track_limits(limited, sh, t * h)
+          A_prev <- sh$A
+          if (keep_cycles) {
+            limited <- track_limits(limited, sh, t * h)
+            if (floored) {
+              now <- is.na(floor_from) & sh$A[1L, ] < sh$C[1L, ] - .pex_tol_cell
+              floor_from[now] <- (t - 1) * h
+            }
+          }
         } else if (length(tunnels) == 0L) {
-          m_new <- m_prev[, 1L] * Prow[[1L]]
-          if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Prow[[i]]
+          m_new <- m_prev[, 1L] * Pt[[1L]]
+          if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Pt[[i]]
           flow <- m_new
         } else {
           # flow: people arriving in each state (in an ordinary state, also
@@ -947,11 +1067,11 @@
           # more runs in the matrix, so a run's results would change with the
           # runs computed alongside it (chunks of runs, above).
           flow <- matrix(0, R, S)
-          for (i in plain) flow <- flow + m_prev[, i] * Prow[[i]]
+          for (i in plain) flow <- flow + m_prev[, i] * Pt[[i]]
           stay <- list()
           for (X in tunnels) {
             M <- tun[[X]]
-            tr_x <- t_row[[X]]
+            tr_x <- Tt[[X]]
             for (j in st$targets[[X]]) {
               pj <- tr_x$cols[[j]]
               flow[, j] <- flow[, j] +
@@ -987,7 +1107,7 @@
           } else {
             # Arrivals: in an ordinary state, everyone in it but those who stayed.
             pdiag <- matrix(0, R, S)
-            for (j in plain) pdiag[, j] <- Prow[[j]][, j]
+            for (j in plain) pdiag[, j] <- Pt[[j]][, j]
             inflow <- flow - m_prev * pdiag
           }
           if (ev_used[1L]) q_t <- q_t + rowSums(inflow * Ve[[1L]])
@@ -1040,7 +1160,7 @@
             }
           }
           if (!psm) {
-            for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
+            for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Pt[[j]][, j])
           }
         }
         if (keep_trace) tr_s[, t + 1L, ] <- m_new

@@ -8656,3 +8656,28 @@ later), **Open** (needs your input before going further).
   on them may still differ; (4) a simulation is not run again (only the
   draws are checked), a tree gets no checks of time; (5) the checks are not
   kept in saved files and the methods do not describe them.
+
+### D225. The general population's risk of death as the lowest — Adopted **[discuss]**
+
+- **What:** settings `mortality_table` (a lookup table of yearly
+  probabilities of death by age, such as `pex_add_life_table()`'s) and
+  `start_age` (a number or a formula of the parameters). In a Markov model,
+  each cycle raises the probability of moving from each alive state to the
+  dead states to at least the table's at the cohort's age, scaling the other
+  moves of the row by (1 - g) / (1 - p_dead); with yearly rates, the rate of
+  death is raised to the table's and the others kept. In a partitioned
+  survival model each curve keeps at most 1 - g of its value at the previous
+  boundary, then the curves are limited by the later ones as before. The
+  table's probabilities are constant hazards within each year of age, so a
+  cycle's g follows its exact ages. App: Settings, Time card; report and
+  methods describe it.
+- **Why:** extrapolated curves and fitted risks often fall below the
+  general population's mortality late in life, which reviewers (NICE DSU TSD
+  14 and 21) ask to prevent.
+- **[discuss]:** (1) every curve of a partitioned survival model is held,
+  not only overall survival, as leaving any set of alive states includes
+  dying; (2) several dead states share the raise in proportion (the first
+  takes all where none had any); (3) the age at the start is one per cohort,
+  with no sex mix of its own (the table carries it); (4) the medians of
+  curves lowered by it come from the trace, not from the formulas; (5)
+  simulations and trees refuse it.

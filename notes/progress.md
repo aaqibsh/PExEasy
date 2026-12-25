@@ -27726,6 +27726,18 @@ the new R/pex_verify_f.R; `pex_report()`'s `verify`; the app's
 `_pkgdown.yml`. Test written in test-pex_verify_f.R, not run (the user: no
 tests); one call on the HIV example ran (7 pass, 2 to check).
 
+## 11.95 The general population's risk of death as the lowest (D225)
+
+`pex_settings()`'s `mortality_table` and `start_age`; `.pex_check_settings()`,
+`.pex_compile()`'s `age_expr` and `.pex_age_where`; `.pex_prepare()`'s
+`floor` and the dead states among every alive state's targets;
+`.pex_engine()`'s `gp_cum()`, `raise_death()`, the cycle's `Pt`/`Tt`,
+`psm_shares()`'s `A`, `floor_from` for the medians; `.pex_floor_text()`,
+`.pex_floor_sentence()` (report, methods); files, scripts, changes; the
+app's Settings boxes. Test written in test-pex_engine_f.R, not run; one
+script ran (HIV and cancer_psm: life years fall; a wrong age name is an
+error).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -611,9 +611,11 @@ img, svg { max-width: 100%; height: auto; }
   s <- model$settings
   pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
   psm <- model$type == "psm"
+  floor <- .pex_floor_text(model)
   settings <- data.frame(
     Setting = c("Model type", "Cycle length", "Time horizon", "Within-cycle correction",
                 if (.pex_rates_model(model)) "Transitions",
+                if (!is.null(floor)) "Lowest risk of death",
                 "Discount rate for costs", "Discount rate for QALYs and life years",
                 "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
     Value = c(if (psm) "Partitioned survival" else "Markov",
@@ -626,6 +628,7 @@ img, svg { max-width: 100%; height: auto; }
               if (.pex_rates_model(model)) {
                 "Yearly rates, made each cycle's probabilities by the matrix exponential"
               },
+              floor,
               pct(s$discount_costs), pct(s$discount_effects),
               .pex_discount_text(s),
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))

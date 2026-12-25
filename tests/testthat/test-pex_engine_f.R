@@ -1276,3 +1276,41 @@ test_that("Simpson's rule weights each cycle's start and end and integrates smoo
     expect_equal(r$summary$ly[1L], sum(wb * alive) * r$model$settings$cycle_length)
   }
 })
+
+test_that("the risk of death is at least the general population's (D225)", {
+  floor_model <- function(m, age = "50") {
+    x <- unclass(m)
+    x$tables <- data.frame(name = "gp", x = c(0, 60), y = c(0.05, 0.2))
+    x$settings$mortality_table <- "gp"
+    x$settings$start_age <- age
+    .pex_as_model(x)
+  }
+  s <- c(0.95^(0:10), 0.95^10 * 0.8^(1:20))
+  m <- floor_model(pex_test_two_state("0.01", n_cycles = 30, discount_costs = 0,
+                                      discount_effects = 0))
+  r <- pex_run(m)
+  expect_equal(unname(r$trace$Base[, "Alive"]), s)
+  expect_equal(r$summary$ly_undisc, sum((s[-1] + s[-31]) / 2))
+  expect_equal(pex_run(floor_model(pex_test_two_state("0.5", n_cycles = 30)))$trace$Base[2, 1],
+               0.5)
+  rates <- floor_model(pex_test_two_state("0.01", n_cycles = 30, transitions = "rates"))
+  expect_equal(unname(pex_run(rates)$trace$Base[1:11, "Alive"]), 0.95^(0:10))
+  psm <- floor_model(pex_test_psm(pex_settings(n_cycles = 20, discount_costs = 0,
+                                               discount_effects = 0)), "55")
+  tr <- pex_run(psm)$trace
+  os <- c(exp(-0.1 * 0:5), exp(-0.5) * 0.8^(1:15))
+  expect_equal(unname(1 - tr$A[, "Dead"]), os)
+  expect_equal(unname(tr$A[, "PF"]), exp(-0.3 * 0:20))
+  expect_equal(unname(tr$B[, "PF"]), c(exp(-0.15 * 0:5), exp(-0.75) * 0.8^(1:15)))
+  bad <- floor_model(pex_test_two_state("0.01"), "age_start")
+  expect_match(pex_validate(bad)$message, "unknown name 'age_start'", all = FALSE)
+  x <- unclass(m)
+  x$settings$start_age <- NA_character_
+  x$tables <- x$tables[0, ]
+  msgs <- pex_validate(.pex_as_model(x))$message
+  expect_match(msgs, "no lookup table 'gp'", all = FALSE)
+  expect_match(msgs, "age at the start", all = FALSE)
+  expect_error(pex_run(floor_model(pex_test_two_state("0.01"), "-5")), "below the first age")
+  expect_match(.pex_floor_sentence(m), "at least the general population's")
+  expect_null(.pex_floor_text(pex_test_two_state()))
+})

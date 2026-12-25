@@ -23,7 +23,9 @@ pex_settings(
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   patient_weight = NA,
   constrained = FALSE,
-  state_item = NA
+  state_item = NA,
+  mortality_table = NA,
+  start_age = NA
 )
 }
 \arguments{
@@ -121,6 +123,22 @@ at most 50 different values. The base case then gives the life years,
 QALYs and costs of each health state (\code{\link[=pex_by_state]{pex_by_state()}}): a time between
 two events counts for the state the patient is in during it, and a
 value counted at an event for the state after the event.}
+
+\item{mortality_table}{\code{NA} (none) or, in a Markov or partitioned survival
+model, the name of a lookup table of the yearly probability of death by
+age, such as a country's life table from \code{\link[=pex_add_life_table]{pex_add_life_table()}}: the
+risk of death is then never below the general population's. In each
+cycle, the probability of moving from each alive state to the dead state
+is raised to at least the table's at the cohort's age, the other moves
+keeping their proportions; with transitions as yearly rates, the rate of
+death is raised to at least the table's and the other rates are kept.
+Each curve of a partitioned survival model falls in each cycle by at
+least the table's risk of death. The table's yearly probabilities are
+constant hazards within their ages.}
+
+\item{start_age}{The cohort's age at the start for \code{mortality_table}: a
+number or a formula of the parameters, such as \code{"age_start"}, so that the
+analyses can vary it. \code{NA} without \code{mortality_table}.}
 }
 \value{
 A list of settings.

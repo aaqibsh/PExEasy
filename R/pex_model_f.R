@@ -177,6 +177,20 @@
 #'   QALYs and costs of each health state ([pex_by_state()]): a time between
 #'   two events counts for the state the patient is in during it, and a
 #'   value counted at an event for the state after the event.
+#' @param mortality_table `NA` (none) or, in a Markov or partitioned survival
+#'   model, the name of a lookup table of the yearly probability of death by
+#'   age, such as a country's life table from [pex_add_life_table()]: the
+#'   risk of death is then never below the general population's. In each
+#'   cycle, the probability of moving from each alive state to the dead state
+#'   is raised to at least the table's at the cohort's age, the other moves
+#'   keeping their proportions; with transitions as yearly rates, the rate of
+#'   death is raised to at least the table's and the other rates are kept.
+#'   Each curve of a partitioned survival model falls in each cycle by at
+#'   least the table's risk of death. The table's yearly probabilities are
+#'   constant hazards within their ages.
+#' @param start_age The cohort's age at the start for `mortality_table`: a
+#'   number or a formula of the parameters, such as `"age_start"`, so that the
+#'   analyses can vary it. `NA` without `mortality_table`.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -196,7 +210,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          accumulate = c("forward", "backward"),
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
-                         patient_weight = NA, constrained = FALSE, state_item = NA) {
+                         patient_weight = NA, constrained = FALSE, state_item = NA,
+                         mortality_table = NA, start_age = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -218,6 +233,26 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   if (is.na(state_item) || !nzchar(state_item)) state_item <- NA_character_
   if (!is.logical(constrained) || length(constrained) != 1L || is.na(constrained)) {
     stop("pex_settings(): 'constrained' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (length(mortality_table) != 1L || !is.atomic(mortality_table) ||
+      !(is.na(mortality_table) || is.character(mortality_table))) {
+    stop("pex_settings(): 'mortality_table' must be NA or the name of a lookup table of ",
+         "the model.", call. = FALSE)
+  }
+  if (is.na(mortality_table) || !nzchar(trimws(mortality_table))) {
+    mortality_table <- NA_character_
+  }
+  if (length(start_age) != 1L || !is.atomic(start_age) ||
+      !(is.na(start_age) || is.character(start_age) || is.numeric(start_age))) {
+    stop("pex_settings(): 'start_age' must be NA, a number or a formula of the parameters.",
+         call. = FALSE)
+  }
+  start_age <- if (is.na(start_age) || !nzchar(trimws(start_age))) {
+    NA_character_
+  } else if (is.numeric(start_age)) {
+    format(start_age, digits = 15)
+  } else {
+    trimws(start_age)
   }
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
                    discount_costs = discount_costs,
@@ -255,7 +290,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     patient_rows = patient_rows,
     patient_weight = .pex_utf8(patient_weight),
     constrained = constrained,
-    state_item = .pex_utf8(state_item)
+    state_item = .pex_utf8(state_item),
+    mortality_table = .pex_utf8(trimws(mortality_table)),
+    start_age = .pex_utf8(start_age)
   )
 }
 
@@ -2082,6 +2119,38 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("error", "Settings", "comparator", "Comparator strategy ",
             .pex_q(s$comparator), " does not exist.")
   }
+  # The general population's risk of death as the lowest (D225); the formula
+  # of the age at the start is checked with the others (.pex_compile()).
+  mt <- s$mortality_table
+  if (length(mt) == 1L && !is.na(mt)) {
+    if (!model$type %in% c("markov", "psm")) {
+      log$add("error", "Settings", "mortality_table", "The general population's risk of ",
+              "death as the lowest is for Markov and partitioned survival models; ",
+              if (model$type == "des") {
+                "a simulation draws death from other causes in its formulas."
+              } else {
+                "a decision tree has no time."
+              })
+      return(invisible())
+    }
+    y <- model$tables$y[model$tables$name == mt]
+    if (length(y) == 0L) {
+      log$add("error", "Settings", "mortality_table", "There is no lookup table ",
+              .pex_q(mt), " for the general population's risk of death: add a country's ",
+              "life table (5. Parameters, Lookup tables) or choose another table.")
+    } else if (any(!is.finite(y) | y < 0 | y > 1)) {
+      log$add("error", "Settings", "mortality_table", "The table ", .pex_q(mt),
+              " must hold yearly probabilities of death, from 0 to 1.")
+    }
+    if (!any(model$states$dead)) {
+      log$add("error", "Settings", "mortality_table", "The general population's risk of ",
+              "death needs a state marked as dead (3. Health states).")
+    }
+    if (length(s$start_age) != 1L || is.na(s$start_age)) {
+      log$add("error", "Settings", "start_age", "Give the cohort's age at the start, a ",
+              "number or a parameter, for the general population's risk of death.")
+    }
+  }
 }
 
 .pex_check_states <- function(log, model) {
@@ -2740,12 +2809,26 @@ pex_set_samples <- function(model, samples, set = "Samples",
   start_expr <- lapply(seq_len(nrow(bv)), function(k) {
     try_formula(bv$expression[k], start_where[k], "Values at the start", start_where[k])
   })
+  # The cohort's age at the start (D225), a formula of the parameters.
+  age <- model$settings$start_age
+  age_expr <- if (model$type %in% c("markov", "psm") && length(age) == 1L && !is.na(age)) {
+    tryCatch({
+      e <- .pex_parse(age, .pex_age_where)
+      .pex_check_ast(e, par, tbl, .pex_age_where)
+      e
+    }, error = function(err) {
+      if (!is.null(log)) log$add("error", "Settings", "start_age", conditionMessage(err))
+      NULL
+    })
+  }
   list(calc_expr = calc_expr, tr_expr = tr_expr, tr_comp = tr_comp,
        tr_where = tr_where, cv_expr = cv_expr, cv_where = cv_where,
        is_expr = is_expr, is_comp = is_comp, is_where = is_where,
        sv_expr = sv_expr, sv_where = sv_where, ev_expr = ev_expr, ev_where = ev_where,
-       start_expr = start_expr, start_where = start_where)
+       start_expr = start_expr, start_where = start_where, age_expr = age_expr)
 }
+
+.pex_age_where <- "The age at the start (settings)"
 
 # Which calculations depend on any of `vars`, directly or through other
 # calculations; `order` is a topological order of the calculations.
@@ -2960,6 +3043,29 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # A Markov model whose transitions are yearly rates (D186).
 .pex_rates_model <- function(model) {
   model$type == "markov" && identical(model$settings$transitions, "rates")
+}
+
+# The general population's risk of death as the lowest (D225), for the
+# report's settings (NULL without it) and the methods.
+.pex_floor_text <- function(model) {
+  mt <- model$settings$mortality_table
+  if (!model$type %in% c("markov", "psm") || length(mt) != 1L || is.na(mt)) return(NULL)
+  paste0("The general population's, from the table ", mt, " at the age at the start ",
+         model$settings$start_age, " plus the time since")
+}
+.pex_floor_sentence <- function(model) {
+  if (is.null(.pex_floor_text(model))) return(NULL)
+  s <- model$settings
+  paste0(if (model$type == "psm") {
+    "Each survival curve fell in each cycle by at least the general population's risk of death"
+  } else {
+    paste0("In each cycle, the ", if (.pex_rates_model(model)) "rate" else "probability",
+           " of death from each alive state was at least the general population's")
+  }, " at the cohort's age (", s$start_age, " at the start), from the yearly probabilities ",
+  "of death of the table ", s$mortality_table, ", taken as constant hazards within each year ",
+  "of age", if (model$type == "markov" && !.pex_rates_model(model)) {
+    "; the other moves from the state kept their proportions"
+  }, ".")
 }
 
 # Transitions given as yearly rates (D186): the move from a state to itself
