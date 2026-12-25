@@ -2269,6 +2269,20 @@ pexeasy_app <- function(model = NULL) {
         .pex_grid_div("grid_state_values"),
         bslib::accordion(
           open = FALSE,
+          # State costs from resource use times unit costs (D275).
+          bslib::accordion_panel(
+            "Costs from resource use",
+            shiny::p(class = "text-muted",
+                     "One row per resource: state; item; quantity; unit cost; and, for one",
+                     "strategy only, its name. Quantities and unit costs can be numbers or",
+                     "formulas such as a parameter's name. The rows replace the category's",
+                     "values in their states."),
+            shiny::selectInput("ru_category", "Cost category", character(0), width = "14rem"),
+            shiny::textAreaInput("ru_rows", NULL, "", width = "100%", rows = 5,
+                                 placeholder = paste0("AIDS; GP visit; 4; c_gp\n",
+                                                      "AIDS; Admission; 0.5; 2500")),
+            shiny::actionButton("ru_apply", "Set the costs"),
+            shiny::uiOutput("ru_note")),
           bslib::accordion_panel(
             "One-off costs and QALYs when people enter a state",
             shiny::p(class = "text-muted",
@@ -4695,6 +4709,41 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # Costs from resource use (D275).
+    shiny::observe({
+      cats <- model()$cost_categories$name
+      shiny::updateSelectInput(session, "ru_category", choices = cats,
+                               selected = intersect(shiny::isolate(input$ru_category), cats))
+    })
+    ru_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$ru_apply, {
+      lines <- trimws(strsplit(input$ru_rows %||% "", "\n")[[1L]])
+      lines <- lines[nzchar(lines)]
+      parts <- lapply(strsplit(lines, ";", fixed = TRUE), trimws)
+      if (length(parts) == 0L || any(!lengths(parts) %in% 4:5)) {
+        ru_note("Write each row as state; item; quantity; unit cost (; strategy).")
+        return()
+      }
+      res <- data.frame(state = vapply(parts, `[`, "", 1L), item = vapply(parts, `[`, "", 2L),
+                        quantity = vapply(parts, `[`, "", 3L),
+                        unit_cost = vapply(parts, `[`, "", 4L),
+                        strategy = vapply(parts, \(p) if (length(p) == 5L) p[5L] else "", ""))
+      m <- tryCatch(pex_set_resource_costs(model(), res, input$ru_category),
+                    error = function(e) sub("^pex_set_resource_costs\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(m)) {
+        ru_note(m)
+        return()
+      }
+      attr(m, "breakdown") <- NULL
+      set_model(m)
+      push_grid("state_values")
+      ru_note(paste0("Set from ", nrow(res), " rows."))
+    })
+    output$ru_note <- shiny::renderUI({
+      n <- ru_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # The drug cost from dosing (D274): administrations per cycle from the
     # cycle length and the weeks between them.

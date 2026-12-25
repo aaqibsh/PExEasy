@@ -120,3 +120,85 @@ pex_drug_cost <- function(dose, per = c("kg", "m2", "flat"), size_mean = NA, siz
        mg_given = mean(mg), mg_wasted = wasted, vials = vials,
        method = if (sharing) "vial sharing" else "cheapest vials, the rest wasted")
 }
+
+# Resource use times unit costs (D275) -----------------------------------------
+
+#' Set state costs from resource use and unit costs
+#'
+#' Writes each state's cost of a cost category as the sum of the resources it
+#' uses times their unit costs (D275), such as `2 * c_gp_visit + 0.1 *
+#' c_admission`, so that the model's formulas keep the breakdown and each
+#' quantity and unit cost can be a parameter that the analyses vary. A row
+#' without a strategy is for every strategy; a strategy's own rows for a state
+#' replace them for that strategy.
+#'
+#' @param model A Markov or partitioned survival model.
+#' @param resources A data frame with columns `state`, `item` (a label),
+#'   `quantity` and `unit_cost` (each a number or a formula, such as a
+#'   parameter's name), and optionally `strategy`. Quantities are per cycle
+#'   or per year as the cost category's unit says.
+#' @param category The cost category set; it must exist.
+#'
+#' @return The model with the category's state values replaced, and the
+#'   attribute `breakdown`: the rows with their formula terms.
+#' @seealso [pex_drug_cost()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' use <- data.frame(state = c("CD4 200-500", "CD4 200-500", "AIDS"),
+#'                   item = c("GP visit", "Blood test", "Admission"),
+#'                   quantity = c(4, 2, 0.5), unit_cost = c(39, 8, 2500))
+#' m2 <- pex_set_resource_costs(m, use, category = "medical")
+#' m2$state_values[m2$state_values$value == "medical", ]
+pex_set_resource_costs <- function(model, resources, category) {
+  fn <- "pex_set_resource_costs"
+  model <- .pex_read_model(model, fn)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!model$type %in% c("markov", "psm")) {
+    refuse("the model must be Markov or partitioned survival.")
+  }
+  if (!is.character(category) || length(category) != 1L ||
+      !category %in% model$cost_categories$name) {
+    refuse("'category' must be one of the model's cost categories.")
+  }
+  if (!is.data.frame(resources) || !all(c("state", "item", "quantity", "unit_cost") %in%
+                                        names(resources))) {
+    refuse("'resources' must be a data frame with columns state, item, quantity and unit_cost.")
+  }
+  r <- resources
+  r$strategy <- if (is.null(r$strategy)) "" else {
+    ifelse(is.na(r$strategy), "", as.character(r$strategy))
+  }
+  r$state <- as.character(r$state)
+  bad <- setdiff(r$state, model$states$name)
+  if (length(bad)) refuse(.pex_q(bad[1L]), " is not a state of the model.")
+  bad <- setdiff(r$strategy[nzchar(r$strategy)], model$strategies$name)
+  if (length(bad)) refuse(.pex_q(bad[1L]), " is not a strategy of the model.")
+  text <- \(v) if (is.numeric(v)) .pex_num_text(v) else trimws(as.character(v))
+  q <- text(r$quantity)
+  u <- text(r$unit_cost)
+  if (any(!nzchar(q) | !nzchar(u))) refuse("each row needs a quantity and a unit cost.")
+  wrap <- \(e) ifelse(grepl("^[A-Za-z0-9_.]+$", e), e, paste0("(", e, ")"))
+  r$term <- paste(wrap(q), "*", wrap(u))
+  rows <- list()
+  for (s in model$strategies$name) {
+    for (st in unique(r$state)) {
+      own <- r[r$state == st & r$strategy == s, , drop = FALSE]
+      use <- if (nrow(own)) own else r[r$state == st & !nzchar(r$strategy), , drop = FALSE]
+      if (nrow(use)) {
+        rows[[length(rows) + 1L]] <- data.frame(strategy = s, state = st, value = category,
+                                                expression = paste(use$term, collapse = " + "),
+                                                stringsAsFactors = FALSE)
+      }
+    }
+  }
+  x <- unclass(model)
+  sv <- x$state_values
+  keep <- !(sv$value == category & paste(sv$strategy, sv$state) %in%
+              vapply(rows, \(d) paste(d$strategy, d$state), ""))
+  x$state_values <- rbind(sv[keep, , drop = FALSE], .pex_df(do.call(rbind, rows), "state_values"))
+  out <- .pex_as_model(x)
+  attr(out, "breakdown") <- r[c("strategy", "state", "item", "term")]
+  out
+}
