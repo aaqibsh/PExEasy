@@ -27804,6 +27804,21 @@ order of two of three treatments, and refused a probability of death of 1;
 the template opened. No existing test changed. Release check: the dialog in
 a browser.
 
+## 11.101 Other languages (D231)
+
+New R/pex_app_language_f.R (`.pex_languages`, `.pex_language_switch()`),
+inst/pexeasy/www/pex-i18n.js (211 English texts with their Spanish, French
+and Portuguese translations, JSON in ASCII) and pex-app.js's language
+section (translation of text nodes and tips, a MutationObserver while not
+in English, the cookie `pexeasy_lang`); the list after the view switch,
+`lang = "en"` on the page, pex.css's `.pex-language`. Tests written in
+test-pex_app_language_f.R, not run; one browser check ran: Spanish and
+French menus, sidebar, Undo's tip, the Sensitivity tabs and Run DSA after
+an example opened, the sequences dialog the server opened, the choice kept
+after a reload, English restored, Shiny's `main_nav` still "Sensitivity",
+no errors. No existing test changed. Release checks: the web version, and a
+reader of each language for the wording.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

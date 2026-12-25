@@ -322,6 +322,10 @@ a hidden option, such as the THR example with its correlated parameters,
 keeps it in the guided view, and the Status panel says which options are in
 use and where to find them.
 
+The list next to the views shows the menus, titles and buttons in Spanish,
+French or Portuguese; everything else, the results and reports included,
+stays in English. The browser remembers the choice.
+
 # The same model in R
 
 Three published models are included as examples: `"hiv"` (Chancellor et al.

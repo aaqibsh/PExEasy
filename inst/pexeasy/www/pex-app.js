@@ -1,7 +1,8 @@
-// PExEasy: the view (D85), the mark of unsaved changes (D83), the copy of
-// the model kept in the browser (D83), the keys of Undo and Redo (D38) and
-// the number boxes of Build a model step by step (D124). Both the desktop
-// and the web version load this script, in the page's head.
+// PExEasy: the view (D85), the language (D231), the mark of unsaved changes
+// (D83), the copy of the model kept in the browser (D83), the keys of Undo
+// and Redo (D38) and the number boxes of Build a model step by step (D124).
+// Both the desktop and the web version load this script, in the page's head,
+// after pex-i18n.js.
 (function () {
   "use strict";
 
@@ -78,6 +79,165 @@
       });
       window.bootstrap.Modal.getOrCreateInstance(dialog).show();
     }
+  });
+
+  // The language (D231). The menus, card titles, sections, buttons, dialog
+  // titles and tips are translated here, from pex-i18n.js's dictionary of
+  // their English texts; every other text, R's included, stays in English.
+  // The server never learns the language. The choice is kept in a cookie,
+  // like the view, and in English nothing is done to the page.
+  var LANGUAGES = ["en", "es", "fr", "pt"];
+  var PARTS = ".nav-link, .card-header, .accordion-button, .btn, .modal-title, " +
+    ".sidebar-title, .pex-guided-title";
+  var NOT_TEXT = "select, option, textarea, input, script, style, pre, code, " +
+    ".selectize-control, [contenteditable]";
+  var TIPS = ["title", "aria-label"];
+  var LANGUAGE_COOKIE = new RegExp("(?:^|;\\s*)pexeasy_lang=(" + LANGUAGES.join("|") +
+                                   ")(?:;|$)");
+  var words = {};
+  var language = "en";
+  var translatedOnce = false;
+  var observer = null;
+  // The English text of each text node and tip seen, and what was last
+  // written there: a text that differs from it is a new English text from R.
+  var englishText = new WeakMap();
+  var writtenText = new WeakMap();
+  var englishTips = new WeakMap();
+  var writtenTips = new WeakMap();
+
+  LANGUAGES.forEach(function (code) {
+    words[code] = Object.create(null);
+  });
+  Object.keys(window.PEX_I18N || {}).forEach(function (text) {
+    var entry = window.PEX_I18N[text];
+    LANGUAGES.forEach(function (code) {
+      if (code !== "en" && entry && typeof entry[code] === "string" && entry[code] !== "") {
+        words[code][text] = entry[code];
+      }
+    });
+  });
+
+  function translated(text) {
+    var key = text.trim();
+    var table = words[language];
+    if (key === "" || !(key in table)) return text;
+    var at = text.indexOf(key);
+    return text.slice(0, at) + table[key] + text.slice(at + key.length);
+  }
+
+  function translateText(node) {
+    var now = node.nodeValue;
+    if (writtenText.get(node) !== now) englishText.set(node, now);
+    var text = translated(englishText.get(node));
+    if (text !== now) node.nodeValue = text;
+    writtenText.set(node, text);
+  }
+
+  function translateTips(element) {
+    var english = englishTips.get(element) || {};
+    var written = writtenTips.get(element) || {};
+    TIPS.forEach(function (name) {
+      var now = element.getAttribute(name);
+      if (now === null) return;
+      if (written[name] !== now) english[name] = now;
+      var text = translated(english[name]);
+      if (text !== now) element.setAttribute(name, text);
+      written[name] = text;
+    });
+    englishTips.set(element, english);
+    writtenTips.set(element, written);
+  }
+
+  function acceptText(node) {
+    if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+    return node.matches(NOT_TEXT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+  }
+
+  // A node added or changed, with what it holds: its texts that lie in the
+  // parts translated, and the tips of its elements.
+  function translateWithin(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      var parent = node.parentElement;
+      if (parent && parent.closest(PARTS) && !parent.closest(NOT_TEXT)) translateText(node);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    var parts = Array.prototype.slice.call(node.querySelectorAll(PARTS));
+    if (node.closest(PARTS)) parts.push(node);
+    parts.forEach(function (part) {
+      if (part.closest(NOT_TEXT)) return;
+      var walker = document.createTreeWalker(part, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+                                             { acceptNode: acceptText });
+      for (var text = walker.nextNode(); text; text = walker.nextNode()) translateText(text);
+    });
+    if (node.matches("[title], [aria-label]")) translateTips(node);
+    node.querySelectorAll("[title], [aria-label]").forEach(translateTips);
+  }
+
+  function watchPage() {
+    if (observer || !window.MutationObserver) return;
+    observer = new window.MutationObserver(function (records) {
+      records.forEach(function (record) {
+        if (record.type === "childList") {
+          record.addedNodes.forEach(translateWithin);
+        } else if (record.type === "characterData") {
+          translateWithin(record.target);
+        } else {
+          translateTips(record.target);
+        }
+      });
+    });
+    observer.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: TIPS
+    });
+  }
+
+  function showLanguage(code) {
+    language = LANGUAGES.indexOf(code) >= 0 ? code : "en";
+    document.documentElement.lang = language;
+    document.querySelectorAll("select.pex-language").forEach(function (select) {
+      select.value = language;
+    });
+    if (!document.body || (language === "en" && !translatedOnce)) return;
+    translatedOnce = true;
+    translateWithin(document.body);
+    if (language !== "en") {
+      watchPage();
+    } else if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+  }
+
+  function savedLanguage() {
+    try {
+      var match = document.cookie.match(LANGUAGE_COOKIE);
+      return match ? match[1] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveLanguage(code) {
+    try {
+      document.cookie = "pexeasy_lang=" + code + "; max-age=31536000; path=/; SameSite=Lax";
+    } catch (e) {
+      // The choice then lasts until the page is closed.
+    }
+  }
+
+  document.addEventListener("change", function (event) {
+    var select = event.target.closest ? event.target.closest("select.pex-language") : null;
+    if (!select) return;
+    saveLanguage(select.value);
+    showLanguage(select.value);
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var code = savedLanguage();
+    if (code) saveLanguage(code);
+    showLanguage(code || "en");
   });
 
   // While the model has changes that are not saved, mark the Save buttons and

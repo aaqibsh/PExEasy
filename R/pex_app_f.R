@@ -2932,6 +2932,7 @@ pexeasy_app <- function(model = NULL) {
     title = "PExEasy",
     id = "main_nav",
     fillable = FALSE,
+    lang = "en",
     theme = bslib::bs_theme(
       version = 5, primary = "#257de0",
       base_font = bslib::font_collection("system-ui", "-apple-system", "Segoe UI",
@@ -2939,6 +2940,7 @@ pexeasy_app <- function(model = NULL) {
     header = shiny::tags$head(
       shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
       shiny::tags$script(src = "pexeasy/pex-grid.js"),
+      shiny::tags$script(src = "pexeasy/pex-i18n.js"),
       shiny::tags$script(src = "pexeasy/pex-app.js"),
       shiny::tags$script(src = "pexeasy/pex-digitize.js"),
       # The web version (tools/build_pexeasy_web.R) sets this option.
@@ -2956,6 +2958,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_panel("Help", help),
     bslib::nav_spacer(),
     bslib::nav_item(.pex_view_switch()),
+    bslib::nav_item(.pex_language_switch()),
     bslib::nav_item(shiny::div(
       class = "pex-history",
       # pex-app.js presses them for Ctrl+Z and Ctrl+Y outside the tables' cells.

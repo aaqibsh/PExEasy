@@ -8829,3 +8829,33 @@ later), **Open** (needs your input before going further).
   lines as rate times cost (exact in continuous time) rather than entry
   values; (5) 20% ranges as placeholders for the evidence's; (6) at most
   120 sequences in the app and 1,000 in `pex_all_sequences()`.
+
+### D231. The app in other languages — Adopted **[discuss]**
+
+- **What:** a list at the top of the page (English, Español, Français,
+  Português) translates the menus, card titles, sections, buttons, dialog
+  titles and tips (title and aria-label) in the browser: pex-app.js looks up
+  each text node of those parts, and each tip, in pex-i18n.js's dictionary
+  of English texts (211, each with es, fr and pt) and puts back the English
+  when the list goes back to English; while another language is chosen a
+  MutationObserver translates what R adds or changes. The choice is a
+  cookie, like the view (D85), never an input: R, results, messages,
+  notes, help texts, reports and methods stay in English. English is the
+  default, whatever the browser's language; in English the page is left
+  untouched. One file for both versions (www is copied to the web build).
+- **Why:** Spanish, French and Portuguese cover most HTA users outside the
+  English-speaking world (Latin America, Spain, France, Canada, Brazil,
+  Portugal, francophone Africa), and finding one's way is where a
+  translation helps most at the least risk: a translated label cannot change
+  a value or a result.
+- **[discuss]:** (1) phase 1 covers navigation, titles, buttons and tips
+  only; labels of inputs, guided notes, help, results tables, messages and
+  reports remain English (a later phase would move R's texts to a
+  dictionary the server reads); (2) translations are Claude's, unchecked by
+  native speakers in the field; (3) Spanish is neutral Latin American
+  (costo, computadora, agregar; usted), Portuguese Brazilian (sobrevida,
+  desfechos, salvar, baixar), French of France; (4) QALY, DSA, PSA, R and
+  CHEERS kept in English (es AVAC, pt AVAQ not used), so that the labels
+  match the untranslated results; (5) English by default rather than the
+  browser's language; (6) the dictionary keyed by the English text, so one
+  text has one translation wherever it appears (Fit: ajustar, ajuster).
