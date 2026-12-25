@@ -2624,6 +2624,31 @@ test_that("server builds a model with events step by step", {
   })
 })
 
+test_that("the builder uses a country's life table itself for death from other causes", {
+  lt <- list(country = "GBR", sex = "both", share = 0.5)
+  m <- .pex_wizard_model(wizard_alive_dead(age = 60, other_death = 1, horizon = 20,
+                                           life_table = lt))
+  expect_identical(m$calculations$expression[m$calculations$name == "q_other"],
+                   "rescale_prob(lookup(life_table, age), 1, cycle_length)")
+  expect_false(any(c("p_other_death", "other_death_doubling") %in% m$parameters$name))
+  expect_equal(nrow(m$tables), 101L)
+  q <- pex_life_table("GBR", "both", 0.5, start_age = 60)$q[1:20]
+  expect_equal(pex_run(m)$trace[[1]][1:21, "Alive"], cumprod(c(1, (1 - q) * 0.9)))
+  s <- .pex_wizard_model(wizard_sim(age = 60, other_death = 1, horizon = 20, life_table = lt))
+  draw <- s$items$expression[s$items$name == "time_other_death"]
+  expect_match(draw, "^qpiecewise\\(runif\\(1\\), 0:100, c\\(")
+  expect_match(draw, "from = age)", fixed = TRUE)
+  expect_false("rate_other_death" %in% s$calculations$name)
+  expect_identical(.pex_wizard_check(wizard_alive_dead(age = NA, other_death = 1,
+                                                       life_table = lt), 3),
+                   paste("Step 3. The life table is read from the age at the start: give the",
+                         "age at the start."))
+  lt$country <- ""
+  expect_identical(.pex_wizard_check(wizard_alive_dead(age = 60, other_death = 1,
+                                                       life_table = lt), 3),
+                   "Step 3. Choose the country of the life table.")
+})
+
 test_that("the builder makes a partitioned survival model from curves read at two times", {
   S <- function(t, shape, scale) 100 * exp(-(t / scale)^shape)
   a <- wizard_answers(
@@ -2643,6 +2668,17 @@ test_that("the builder makes a partitioned survival model from curves read at tw
   expect_true("surv_weibull(time, shape_os, scale_os)^hr_new_drug_os" %in% m$curves$expression)
   expect_equal(pex_run(m)$by_state$ly_undisc,
                pex_run(pex_example("cancer_psm"))$by_state$ly_undisc, tolerance = 1e-6)
+  # A long tail of overall survival, which falls below the general population's
+  # risk of death from age 70.
+  long <- modifyList(a, list(age = 70, horizon = 40))
+  long$curves$first[2] <- S(1, 0.6, 8)
+  long$curves$second[2] <- S(2, 0.6, 8)
+  floor <- .pex_wizard_model(modifyList(long, list(life_table = list(country = "GBR",
+                                                                     sex = "both",
+                                                                     share = 0.5))))
+  expect_identical(c(floor$settings$mortality_table, floor$settings$start_age),
+                   c("life_table", "age_start"))
+  expect_true(all(pex_run(floor)$summary$ly < pex_run(.pex_wizard_model(long))$summary$ly))
   a$curves$second <- NA
   expect_true("surv_weibull(time, 1, scale_os)" %in% .pex_wizard_model(a)$curves$expression)
   a$curves$first <- c(80, 70)

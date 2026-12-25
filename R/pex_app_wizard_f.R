@@ -46,6 +46,47 @@
 # A lifetime ends at this age.
 .pex_wizard_max_age <- 100
 
+# The life table of step 3 that the model uses itself (D237): `lt` is
+# list(country, sex, share). A data frame of the yearly probabilities of death
+# `q` at every age from 0 to 100: from the age at the start on, those of
+# pex_life_table() from that age, whose mix of men and women is the share at
+# that age; below it, those from age 0, which only a lower age in a
+# sensitivity analysis reads. NULL if the country, sex or age cannot be read.
+.pex_wizard_life_table <- function(lt, age) {
+  if (is.null(lt) || !.pex_wizard_finite(age) || age < 0 ||
+      !is.character(lt$country) || length(lt$country) != 1L || !nzchar(lt$country)) {
+    return(NULL)
+  }
+  share <- if (identical(lt$sex, "both")) lt$share else 0.5
+  read <- function(from) {
+    tryCatch(pex_life_table(lt$country, lt$sex, share, from), error = function(e) NULL)
+  }
+  from <- min(floor(age), .pex_wizard_max_age)
+  older <- read(from)
+  if (is.null(older) || from == 0) return(older)
+  younger <- read(0)
+  rbind(younger[younger$age < from, , drop = FALSE], older)
+}
+
+# A simulation's draw of the time to death from other causes by the life
+# table `tb` of .pex_wizard_life_table() (D237): its ages 0 to 100 and the
+# yearly rates -log(1 - q), from each person's age, times the hazard ratio
+# `hr` (a name, or NULL). A probability of 1 becomes a rate that kills within
+# days, as Inf is not a number a formula can write.
+.pex_wizard_table_draw <- function(tb, hr = NULL) {
+  rates <- -log1p(-pmin(tb$q, 1 - 1e-12))
+  paste0("qpiecewise(runif(1), ", min(tb$age), ":", max(tb$age), ", c(",
+         paste(sprintf("%.6g", rates), collapse = ", "), "), from = age",
+         if (!is.null(hr)) paste0(", hr = ", hr), ")")
+}
+
+# The number of 100 people who die within a year at the age at the start, by
+# the life table of step 3 (D237), or NA.
+.pex_wizard_table_risk <- function(lt, age) {
+  tb <- .pex_wizard_life_table(lt, age)
+  if (is.null(tb)) NA_real_ else 100 * tb$q[tb$age == min(floor(age), .pex_wizard_max_age)]
+}
+
 # Rounding errors allowed in the sums of the moves out of a state.
 .pex_wizard_tol <- 1e-9
 
@@ -361,6 +402,12 @@
   a$effect_fade <- named(a$effect_fade)
   a$cost_years <- named(a$cost_years)
   a$curve_years <- c(suppressWarnings(as.numeric(a$curve_years)), NA, NA)[1:2]
+  if (!is.null(a$life_table)) {
+    lt <- a$life_table
+    a$life_table <- list(country = as.character(lt$country %||% "")[1L],
+                         sex = as.character(lt$sex %||% "both")[1L],
+                         share = suppressWarnings(as.numeric(lt$share %||% NA))[1L])
+  }
   a$curves <- table(a$curves, c("state", "first", "second"), c("first", "second"))
   a$curve_effects <- table(a$curve_effects, c("strategy", "state", "hr"))
   a$nodes <- .pex_wizard_tree_nodes(a$branches)
@@ -484,6 +531,21 @@
       if (!(finite(a$age_sd) && a$age_sd >= 0)) {
         return(paste("The standard deviation of the ages at the start must be a number of 0 or",
                      "more, or blank."))
+      }
+    }
+    # The life table the model uses itself, for death from other causes or as
+    # a partitioned survival model's lowest risk of death (D237).
+    lt <- a$life_table
+    if (!is.null(lt)) {
+      if (none(a$age)) {
+        return(paste("The life table is read from the age at the start: give the age at the",
+                     "start."))
+      }
+      if (identical(lt$sex, "both") && !(finite(lt$share) && lt$share >= 0 && lt$share <= 1)) {
+        return("The share of men of the life table must be a number from 0 to 1.")
+      }
+      if (is.null(.pex_wizard_life_table(lt, a$age))) {
+        return("Choose the country of the life table.")
       }
     }
     if (!none(a$other_death)) {
@@ -1151,11 +1213,17 @@
   sim <- a$type == "des"
   has_age <- !.pex_wizard_none(a$age)
   other <- !.pex_wizard_none(a$other_death)
+  # Death from other causes by Gompertz's law through two numbers, or by the
+  # life table itself (D237), which in a partitioned survival model is the
+  # lowest risk of death instead.
+  life_table <- .pex_wizard_life_table(a$life_table, a$age)
+  gompertz <- other && is.null(life_table)
   spread <- sim && has_age && !.pex_wizard_none(a$age_sd) && a$age_sd > 0
   lifetime <- identical(a$horizon, "lifetime")
   # The age at the start is a parameter where a formula uses it: in death
-  # from other causes, and in a simulation, whose people each have an age.
-  aged <- other || (sim && has_age)
+  # from other causes, in a simulation, whose people each have an age, and in
+  # the age of the life table.
+  aged <- other || (sim && has_age) || !is.null(life_table)
   horizon <- sim && !lifetime
   currency <- trimws(a$currency)
   num <- .pex_wizard_num
@@ -1233,7 +1301,7 @@
            paste0("are in ", to))
   }
   pars <- data.frame(
-    id = c(if (aged) "age", if (spread) "age_sd", if (other) c("other", "doubling"),
+    id = c(if (aged) "age", if (spread) "age_sd", if (gompertz) c("other", "doubling"),
            if (horizon) "horizon", if (psm) "t1", if (nrow(cv2)) "t2", id("s1", cv$state),
            id("s2", cv2$state), id("p", later$from, later$to),
            id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
@@ -1248,7 +1316,7 @@
            c(rbind(id("uda", da$state), id("uwa", da$state))),
            c(rbind(id("ude", de$event), id("uwe", de$event)))),
     name = c(if (aged) "age_start", if (spread) "age_sd",
-             if (other) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
+             if (gompertz) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
              if (psm) "years_1", if (nrow(cv2)) "years_2",
              paste0("s1_", cv$key, recycle0 = TRUE), paste0("s2_", cv2$key, recycle0 = TRUE),
              paste("p", key[later$from], key[later$to], sep = "_", recycle0 = TRUE),
@@ -1286,7 +1354,7 @@
         paste0("Standard deviation of the ages at the start, in years (step 3): ",
                num(a$age_sd), ".")
       },
-      if (other) {
+      if (gompertz) {
         c(paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
                  "year? (step 3): ", num(a$other_death), " of 100."),
           paste0("Years in which the yearly risk of death from other causes doubles, by ",
@@ -1378,7 +1446,7 @@
               paste0("Weeks that the drop in quality of life at each ", de$event,
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
-              if (other) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
+              if (gompertz) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
               if (horizon) a$horizon, if (psm) a$curve_years[1L],
               if (nrow(cv2)) a$curve_years[2L], cv$first / 100, cv2$second / 100,
               later$number / 100, first_year$first / 100, ev$rate, ef$hr, ch$hr, ee$rr, y_value,
@@ -1413,7 +1481,8 @@
   steps <- c(if (length(ye)) "5", if (length(yc)) "6")
   list(title = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
        states = states, living = living, dead = dead, strategies = strategies, first = first,
-       has_age = has_age, other = other, spread = spread, lifetime = lifetime,
+       has_age = has_age, other = other, gompertz = gompertz, life_table = life_table,
+       spread = spread, lifetime = lifetime,
        currency = currency, key = key, mv = mv, followed = followed, gc = gc, pars = pars,
        name = name,
        start_cost = stats::setNames(unname(name[id("c0", names(c0))]), names(c0)),
@@ -1711,9 +1780,15 @@
       description = c(
         if (other) {
           c("Age at the start of the cycle, in years.",
-            paste("Probability of death from other causes in the cycle: the yearly risk at the",
-                  "starting age, doubling every other_death_doubling years of age, for a cycle",
-                  "of cycle_length years."))
+            if (p$gompertz) {
+              paste("Probability of death from other causes in the cycle: the yearly risk at",
+                    "the starting age, doubling every other_death_doubling years of age, for a",
+                    "cycle of cycle_length years.")
+            } else {
+              paste("Probability of death from other causes in the cycle: the yearly risk of",
+                    "the life table (step 3) at the age at the start of the cycle, for a cycle",
+                    "of cycle_length years.")
+            })
         },
         ifelse(fades,
                paste0("The share of the effect of ", names(ye), " in the cycle, on average: 1 ",
@@ -1728,8 +1803,12 @@
                "and 0 after (step 6).", recycle0 = TRUE)),
       expression = c(if (other) {
         c(paste(name[["age"]], "+ time"),
-          paste0("rescale_prob(apply_hr(", name[["other"]], ", 2^((age - ", name[["age"]],
-                 ") / ", name[["doubling"]], ")), 1, cycle_length)"))
+          if (p$gompertz) {
+            paste0("rescale_prob(apply_hr(", name[["other"]], ", 2^((age - ", name[["age"]],
+                   ") / ", name[["doubling"]], ")), 1, cycle_length)")
+          } else {
+            "rescale_prob(lookup(life_table, age), 1, cycle_length)"
+          })
       }, vapply(names(ye), \(s) if (s %in% names(yf)) fading(ye[[s]], yf[[s]]) else until(ye[[s]]),
                 character(1), USE.NAMES = FALSE), until(yc)))
   }
@@ -1846,8 +1925,15 @@
       if (p$lifetime) paste0("to age ", .pex_wizard_max_age) else
         paste0("for ", num(a$horizon), " years"),
       " in cycles of ", cycle$text,
-      if (other) paste0(", and the risk of death from other causes doubles every ",
-                        num(.pex_wizard_doubling_years(a)), " years of age"),
+      if (p$gompertz) {
+        paste0(", and the risk of death from other causes doubles every ",
+               num(.pex_wizard_doubling_years(a)), " years of age")
+      } else if (other) {
+        ", and the risk of death from other causes is that of the life table (tables, 5)"
+      } else if (!is.null(p$life_table)) {
+        paste(", and each curve keeps the life table's risk of death as the lowest (Settings",
+              "and tables, 5)")
+      },
       ". Each answer is a parameter (5) whose description holds its question; the ",
       if (psm) {
         paste0("calculations (5) draw a Weibull curve through each curve's two numbers, or an ",
@@ -1885,7 +1971,14 @@
                             discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
                             currency = p$currency, comparator = p$first,
-                            cycle_unit = cycle$unit),
+                            cycle_unit = cycle$unit,
+                            mortality_table = if (psm && !is.null(p$life_table)) "life_table"
+                              else NA,
+                            start_age = if (psm && !is.null(p$life_table)) name[["age"]]
+                              else NA),
+    tables = if (!is.null(p$life_table)) {
+      data.frame(name = "life_table", x = p$life_table$age, y = p$life_table$q)
+    },
     states = data.frame(name = states, initial = as.numeric(states == a$start),
                         dead = states == dead,
                         max_cycle_in_state = ifelse(states %in% p$followed,
@@ -1983,7 +2076,7 @@
   later <- mv$number > 0
   in_first_year <- ifelse(is.na(mv$first), mv$number, mv$first)
   first_year <- mv$from %in% followed & in_first_year > 0
-  calc_names <- fresh(c(if (other) "rate_other_death",
+  calc_names <- fresh(c(if (p$gompertz) "rate_other_death",
                         paste("r", key[mv$from[later]], key[mv$to[later]], sep = "_",
                               recycle0 = TRUE),
                         paste("r_first", key[mv$from[first_year]], key[mv$to[first_year]],
@@ -2049,14 +2142,14 @@
     r
   }
 
-  rate_other <- if (other) calc_names[1L]
+  rate_other <- if (p$gompertz) calc_names[1L]
   # Each move's later and first-year rate, NA where it has none; a state that
   # is not followed draws its moves at their later rates.
   rate <- rep(NA_character_, nrow(mv))
-  rate[later] <- calc_names[seq_len(sum(later)) + other]
+  rate[later] <- calc_names[seq_len(sum(later)) + p$gompertz]
   rate_first <- rate
   rate_first[mv$from %in% followed] <- NA_character_
-  rate_first[first_year] <- calc_names[seq_len(sum(first_year)) + other + sum(later)]
+  rate_first[first_year] <- calc_names[seq_len(sum(first_year)) + p$gompertz + sum(later)]
   # The rates of the moves of `keep`, from their yearly probabilities `prob`:
   # the rate of leaving a state, from the sum of its moves' numbers, shared
   # among them in proportion to their numbers; `when` says in which years.
@@ -2080,11 +2173,11 @@
   r_first <- rates(first_year,
                    ifelse(is.na(mv$first), prob, unname(name[id("pf", mv$from, mv$to)])),
                    paste(" in the first year in", mv$from))
-  calculations <- if (other || nrow(mv) || length(ratios)) {
+  calculations <- if (p$gompertz || nrow(mv) || length(ratios)) {
     data.frame(
       name = c(rate_other, rate[later], rate_first[first_year], unname(rr_max)),
       description = c(
-        if (other) {
+        if (p$gompertz) {
           paste("Yearly rate of death from other causes at the age at the start (step 3); it",
                 "doubles every other_death_doubling years of age.")
         },
@@ -2093,7 +2186,7 @@
                "draws ", ratios, " at this multiple of its yearly numbers and keeps each draw ",
                "with the chance of its own rate ratio over this one, so that the strategies ",
                "share their draws.", recycle0 = TRUE)),
-      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"),
+      expression = c(if (p$gompertz) paste0("prob_to_rate(", name[["other"]], ")"),
                      r_later$expression, r_first$expression,
                      vapply(ratios, function(e) {
                        rr <- name[id("rr", p$ee$strategy[p$ee$event == e], e)]
@@ -2103,7 +2196,7 @@
 
   age <- if (p$has_age) name[["age"]]
   sd <- if (p$spread) name[["age_sd"]]
-  doubling <- if (other) name[["doubling"]]
+  doubling <- if (p$gompertz) name[["doubling"]]
   items <- data.frame(
     name = c(base_items, event_item, c(rbind(ev_rate, ev_n))),
     description = c(
@@ -2115,10 +2208,14 @@
           "Each person's age at the start: the same for everyone."
         }
       },
-      if (other) {
+      if (p$gompertz) {
         paste("Each person's time to death from other causes, drawn from a Gompertz",
               "distribution: the yearly rate at their age, rate_other_death at age_start,",
               "doubles every other_death_doubling years.")
+      } else if (other) {
+        paste("Each person's time to death from other causes, drawn from the life table",
+              "(step 3): from their age on, the yearly rate at each age is -log(1 - q) of",
+              "the table's probability of death q at that age (qpiecewise()).")
       },
       "The quality of life of the state each person is in; the reactions (7) change it.",
       "The yearly cost of care of the state each person is in; the reactions (7) change it.",
@@ -2159,10 +2256,12 @@
           age
         }
       },
-      if (other) {
+      if (p$gompertz) {
         paste0("qgompertz(runif(1), log(2) / ", doubling, ", ", rate_other,
                if (length(tother)) paste(" *", hr_person_other), " * 2^((age - ", age, ") / ",
                doubling, "))")
+      } else if (other) {
+        .pex_wizard_table_draw(p$life_table, if (length(tother)) hr_person_other)
       },
       name[[id("u", a$start)]], name[[id("c", a$start)]], if (treatment) "0", if (once) "0",
       if (lost) "0", if (costly) "0",
@@ -2484,8 +2583,12 @@
         paste0(" (those out of ", .pex_wizard_and(followed), " at rates of their own in the ",
                "first year there)")
       },
-      if (other) paste0(", and the risk of death from other causes doubles every ",
-                        num(.pex_wizard_doubling_years(a)), " years of age"),
+      if (p$gompertz) {
+        paste0(", and the risk of death from other causes doubles every ",
+               num(.pex_wizard_doubling_years(a)), " years of age")
+      } else if (other) {
+        ", and the risk of death from other causes is that of the life table at each age"
+      },
       if (length(happening)) {
         paste(". The events of step 2 happen again and again at random times, at their yearly",
               "rates, without changing the state")
@@ -2803,6 +2906,10 @@
   # an effect (D167).
   env <- list2env(c(as.list(stats::setNames(model$parameters$value, model$parameters$name)),
                     list(q_other = 0, time = 0, cycle = 1)), parent = .pex_sandbox())
+  tb <- model$tables
+  for (tn in unique(tb$name)) {
+    assign(tn, .pex_table(tb$x[tb$name == tn], tb$y[tb$name == tn], tn), envir = env)
+  }
   cl <- model$calculations
   calc <- if (!is.null(cl)) which(cl$name != "q_other") else integer(0)
   calc_expr <- lapply(cl$expression[calc], \(x) .pex_parse(x, "Review"))
@@ -2902,6 +3009,8 @@
   # leave a state in every cycle include at least the first cycle's deaths.
   q_first <- if ("p_other_death" %in% names(par)) {
     value("rescale_prob(p_other_death, 1, cycle_length)", set$cycle_length)
+  } else if (any(cl$name == "q_other")) {
+    value(cl$expression[cl$name == "q_other"], set$cycle_length)
   } else {
     0
   }
@@ -3256,6 +3365,14 @@
                            "wz_sc", "cost")
   # Only the rows that steps 6 and 7 show: the states that people arrive in.
   other <- isTRUE(get("wz_other")) && !psm
+  # A country's life table used itself, for death from other causes or as a
+  # partitioned survival model's lowest risk of death (D237).
+  life_table <- if ((other && isTRUE(get("wz_lt_use"))) || (psm && isTRUE(get("wz_floor")))) {
+    lt_country <- text(get("wz_lt_country"))
+    lt_sex <- text(get("wz_lt_sex"))
+    list(country = if (is.na(lt_country)) "" else lt_country,
+         sex = if (is.na(lt_sex)) "both" else lt_sex, share = box("wz_lt_share"))
+  }
   dead <- states[length(states)]
   reached <- states[states %in% c(up$to, if (other || psm) dead)]
   # Only the events that happen in some state (step 4) have boxes in steps 5
@@ -3288,7 +3405,10 @@
     leaf_qalys = if (tree) named("wz_tq", .pex_wizard_tree_leaves(nodes)),
     age = if (is.null(age)) NA else age,
     age_sd = if (is.null(age_sd)) NA else age_sd,
-    other_death = if (other) required(get("wz_other_death")) else NA,
+    other_death = if (other && !is.null(life_table)) {
+      .pex_wizard_table_risk(life_table, if (is.null(age)) NA else age)
+    } else if (other) required(get("wz_other_death")) else NA,
+    life_table = life_table,
     other_doubling = if (other) {
       doubling <- number(get("wz_other_doubling"))
       if (is.null(doubling)) .pex_wizard_doubling else doubling
@@ -3928,7 +4048,14 @@
                                                    "line (optional), such as Woman or Smoker"),
                                              text("wz_traits", ""), rows = 2, width = "100%")),
                psm_only(intro("The curve of overall survival (step 4) counts the deaths from",
-                              "every cause, so a partitioned survival model adds none.")),
+                              "every cause, so a partitioned survival model adds none. Curves",
+                              "fitted to a trial can fall below the general population's risk",
+                              "of death late in life, which reviewers ask to prevent:"),
+                        shiny::checkboxInput(
+                          "wz_floor",
+                          paste("Keep each curve's risk of death at least the general",
+                                "population's, from a country's life table"),
+                          isTRUE(get("wz_floor")), width = "100%")),
                not_psm(shiny::checkboxInput(
                  "wz_other", "People also die of other causes, more often as they age",
                  if (is.logical(other) && length(other) == 1L && !is.na(other)) other else TRUE,
@@ -3945,7 +4072,10 @@
                        "within a year at that age (qx), times 100, and the years in which it",
                        "doubles, about", .pex_wizard_doubling, "in people. Or fill both in from",
                        "a country's life table of 2023 (United Nations), fitted from the age at",
-                       "the start:"),
+                       "the start:")),
+               shiny::conditionalPanel(
+                 paste("(input.wz_other && input.wz_type !== 'psm') ||",
+                       "(input.wz_type === 'psm' && input.wz_floor)"),
                  shiny::div(class = "pex-inline",
                             shiny::selectizeInput("wz_lt_country", "Life table of",
                                                   .pex_life_table_choices(),
@@ -3960,9 +4090,18 @@
                               "input.wz_lt_sex == 'both'",
                               .pex_wizard_field("wz_lt_share", number("wz_lt_share", 0.5),
                                                 "Share of men", width = "8rem")),
-                            shiny::actionButton("wz_lt_fill", "Fill in",
-                                                class = "pex-btn-inline")),
-                 shiny::uiOutput("wz_lt_note")),
+                            shiny::conditionalPanel(
+                              "input.wz_type !== 'psm'",
+                              shiny::actionButton("wz_lt_fill", "Fill in",
+                                                  class = "pex-btn-inline")))),
+               shiny::conditionalPanel(
+                 "input.wz_other && input.wz_type !== 'psm'",
+                 shiny::uiOutput("wz_lt_note"),
+                 shiny::checkboxInput(
+                   "wz_lt_use",
+                   paste("Use the life table itself, year by year of age, in place of the two",
+                         "numbers above (choose its country here)"),
+                   isTRUE(get("wz_lt_use")), width = "100%")),
                shiny::radioButtons("wz_horizon_kind", "For how long?", width = "100%",
                                    choiceNames = c("Their lifetime, to age 100",
                                                    "A number of years"),

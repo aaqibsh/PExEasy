@@ -2336,6 +2336,23 @@ test_that("a simulation stops where a patient's events pass the most that a stra
     "events again and again, or no event may end the simulation, as death does."), fixed = TRUE)
 })
 
+test_that("qpiecewise() draws times from rates that change at given times", {
+  u <- c(0.05, 0.3, 0.7, 0.99)
+  expect_equal(qpiecewise(u, 0, 0.2), qexp(u, 0.2))
+  H <- -log1p(-u)
+  expect_equal(qpiecewise(u, c(0, 2), c(0.1, 0.5), from = 1),
+               ifelse(H <= 0.1, H / 0.1, 1 + (H - 0.1) / 0.5))
+  expect_equal(qpiecewise(u, c(0, 2), c(0.1, 0.5), from = 1, hr = 2),
+               qpiecewise(u, c(0, 2), c(0.2, 1), from = 1))
+  expect_identical(qpiecewise(c(0, 1), c(0, 1), c(0.1, Inf)), c(0, 1))
+  expect_identical(qpiecewise(0.5, c(0, 1), c(0.1, 0)), Inf)
+  expect_identical(qpiecewise(0.5, 0, 0.1, hr = 0), Inf)
+  expect_error(qpiecewise(0.5, c(0, 1), c(0.1, 0.2), from = -1), "'from' must be")
+  expect_error(qpiecewise(0.5, c(1, 0), c(0.1, 0.2)), "'times' must increase")
+  expect_error(qpiecewise(1.5, 0, 0.1), "'u' must be")
+  expect_error(qpiecewise(0.5, 0, -0.1), "'rates' must be 0 or more")
+})
+
 test_that("qtimecov() gives no warning about its steps, and refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(

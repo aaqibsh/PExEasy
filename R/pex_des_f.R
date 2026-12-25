@@ -2103,6 +2103,65 @@
          accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
 }
 
+# The time, from `from` on, to an event whose yearly rate changes at given
+# times (D237; D149 (1)): rates[k] from times[k] until times[k + 1], the last
+# rate after the last time, each times the hazard ratio `hr`; the quantile u
+# of its distribution, by the cumulative hazard -log(1 - u). With a life
+# table's ages as `times` and -log(1 - q) as `rates`, the time to death of a
+# person aged `from`. A rate of Inf is certain death at the start of its
+# interval; the time is Inf where the rates are 0 from some time on, or where
+# hr is 0. Vectorized over u, from and hr; simulation formulas call it, from
+# PExEasy's namespace, where the simulation engine runs.
+qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
+  refuse <- function(...) stop("qpiecewise(): ", ..., call. = FALSE)
+  if (!is.numeric(times) || !is.numeric(rates) || length(times) == 0L ||
+      length(times) != length(rates) || anyNA(times) || anyNA(rates) ||
+      any(!is.finite(times))) {
+    refuse("'times' and 'rates' must be numbers, as many of each, the times finite.")
+  }
+  if (any(diff(times) <= 0)) refuse("'times' must increase.")
+  if (any(rates < 0)) refuse("'rates' must be 0 or more (Inf for certain death).")
+  if (!is.numeric(u) || length(u) == 0L || anyNA(u) || any(u < 0 | u > 1)) {
+    refuse("'u' must be a number from 0 to 1.")
+  }
+  if (!is.numeric(from) || length(from) == 0L || anyNA(from) || any(!is.finite(from)) ||
+      any(from < times[1L])) {
+    refuse("'from' must be a finite number at or after the first time (", format(times[1L]),
+           ").")
+  }
+  if (!is.numeric(hr) || length(hr) == 0L || anyNA(hr) || any(!is.finite(hr) | hr < 0)) {
+    refuse("'hr' must be a finite number of 0 or more.")
+  }
+  n <- max(length(u), length(from), length(hr))
+  u <- rep_len(u, n)
+  from <- rep_len(from, n)
+  hr <- rep_len(hr, n)
+  need <- -log1p(-u)
+  out <- ifelse(need == 0, 0, Inf)
+  open <- need > 0 & hr > 0
+  ends <- c(times[-1L], Inf)
+  k <- findInterval(from, times)
+  at <- from
+  for (step in seq_along(times)) {
+    i <- which(open)
+    if (length(i) == 0L) break
+    rate <- rates[k[i]] * hr[i]
+    used <- ifelse(rate == 0, 0, rate * (ends[k[i]] - at[i]))
+    hit <- used >= need[i]
+    j <- i[hit]
+    add <- need[j] / rate[hit]
+    add[is.infinite(rate[hit])] <- 0
+    out[j] <- at[j] - from[j] + add
+    open[j] <- FALSE
+    rest <- i[!hit]
+    need[rest] <- need[rest] - used[!hit]
+    at[rest] <- ends[k[rest]]
+    k[rest] <- k[rest] + 1L
+    open[rest[k[rest] > length(times)]] <- FALSE
+  }
+  out
+}
+
 # Why the web version runs no simulation before its simulation engine is
 # installed, which Run simulation does (D181).
 .pex_des_web_refusal <- paste(

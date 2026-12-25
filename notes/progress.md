@@ -27923,6 +27923,17 @@ smoke check: parameters equal flexsurv's on the shifted later data, the
 joined curve and Markov probabilities as by hand, the exponential rate as
 events over time at risk.
 
+## 11.106 The builder's life table itself and the floor of its survival curves (D237)
+
+PLAN.md 8.6 item 5. `qpiecewise()` (R/pex_des_f.R, in `.pex_des_sim_funs`,
+app help row); builder: `.pex_wizard_life_table()`, `.pex_wizard_table_risk()`,
+`.pex_wizard_table_draw()`, answers `life_table` (step 3's `wz_lt_use`,
+`wz_floor`), `gompertz` and `life_table` in the parts, Markov `q_other` by
+`lookup()`, simulation draw by `qpiecewise()`, PSM settings
+`mortality_table`/`start_age`, tables in the review's sandbox. Three new
+test blocks (run once: 10, 9 and 8 passed); smoke: the Markov trace as by
+hand, the simulation runs, the floor lowers life years.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

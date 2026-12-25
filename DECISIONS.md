@@ -8970,3 +8970,32 @@ later), **Open** (needs your input before going further).
   ranks the fits to all the data; (3) the Kaplan-Meier tables stay fixed
   in the PSA (D184 (2)).
 
+### D237. The builder's life table itself, and times from rates that change with age — Adopted **[discuss]**
+- **What:** (1) `qpiecewise(u, times, rates, from, hr)` in simulation
+  formulas (D149 (1)): the quantile of a piecewise-exponential time from
+  `from`, the rates constant between the times, times `hr`; internal, in
+  PExEasy's namespace, where the simulation engine evaluates formulas.
+  (2) *Build a model step by step*, step 3: *Use the life table itself*
+  (`wz_lt_use`) puts the chosen life table (ages 0 to 100; from the age at
+  the start the mix of men and women at that age, below it that from birth,
+  read only by a lower age in a sensitivity analysis) in the model as
+  `life_table`; the Markov model's `q_other` becomes
+  `rescale_prob(lookup(life_table, age), 1, cycle_length)` and the
+  simulation's draw `qpiecewise(runif(1), 0:100, c(<-log(1 - q)>), from =
+  age)`; no parameters `p_other_death` and `other_death_doubling`. (3) A
+  partitioned survival model can keep each curve's risk of death at least
+  the general population's (`wz_floor`; settings `mortality_table` and
+  `start_age`, D225).
+- **Why:** D192 (1) and D195 (2) in calls.md; PLAN.md 8.6 item 5.
+- **Check:** the Markov trace equals the product of (1 - q)(1 - p) by
+  hand to 1e-16; `qpiecewise()` equals `qexp()`, the piecewise closed form
+  and the hazard-ratio scaling, and the mean of 200,000 draws from a life
+  table its life expectancy (24.27 and 24.26 from 60, UK); the floor lowers
+  a long-tailed partitioned survival model's life years.
+- **[discuss]:** (1) the simulation writes the table's 101 rates into its
+  formula, as simulation formulas take numbers, not tables; (2) the Markov
+  model reads the age at the start of each cycle, so a cycle that spans two
+  ages takes the first one's risk (exact for yearly cycles from a whole
+  age); (3) the life table is fixed in the PSA; (4) the Gompertz numbers stay
+  the default, as the table needs a country.
+
