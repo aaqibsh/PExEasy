@@ -1512,11 +1512,11 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_plot(function() pex_plot_calibration(cal),
                    paste("Calibration targets and the share of each strategy's cohort in their",
                          "states at the calibrated values (solid) and at the start (dashed)",
-                         if (identical(cal$method, "SIR")) {
+                         if (isTRUE(cal$method %in% .pex_bayes_methods)) {
                            "with the 95% posterior predictive interval at each target"
                          }),
                    height = .pex_calibration_plot_height(cal$targets)),
-    if (identical(cal$method, "SIR")) {
+    if (isTRUE(cal$method %in% .pex_bayes_methods)) {
       .pex_html_plot(function() pex_plot_calibration(cal, show = "parameters"),
                      "The prior and posterior of each calibrated parameter",
                      height = 1 + 3 * ceiling(nrow(cal$parameters) / 3))

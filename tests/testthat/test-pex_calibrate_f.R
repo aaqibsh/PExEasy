@@ -381,3 +381,24 @@ test_that("calibration targets can be counts of people (D250)", {
   expect_match(paste(pex_validate(.pex_as_model(unclass(m)))$message, collapse = " "),
                "people observed must be a number of at least 1")
 })
+
+test_that("pex_calibrate's IMIS and MCMC reach the posterior that SIR draws (D298)", {
+  m <- pex_example("thr")
+  m$calibration_targets$weight <- 1 / 0.0005^2
+  sir <- pex_calibrate(m, method = "SIR", control = list(n_sim = 4000, n_post = 500))
+  imis <- pex_calibrate(m, method = "IMIS",
+                        control = list(n_sim = 1000, n_round = 200, n_post = 500))
+  mcmc <- suppressWarnings(pex_calibrate(m, method = "MCMC",
+                                         control = list(n_sim = 4000, chains = 4, n_post = 500)))
+  sd_sir <- apply(sir$posterior, 2, sd)
+  expect_true(all(abs(imis$parameters$calibrated - sir$parameters$calibrated) < 2 * sd_sir))
+  expect_true(all(abs(mcmc$parameters$calibrated - sir$parameters$calibrated) < 2 * sd_sir))
+  expect_equal(dim(mcmc$posterior), c(500L, 2L))
+  expect_true(mcmc$mcmc$acceptance > 0 && mcmc$mcmc$acceptance < 1)
+  expect_match(.pex_calibration_sentence(imis), "incremental mixture importance sampling")
+  expect_match(.pex_calibration_sentence(mcmc), "Markov chains")
+  par <- data.frame(dist = "pert", value = 0.3, se = NA, min = 0.1, max = 0.9)
+  expect_equal(integrate(\(x) exp(.pex_log_density(par, x)), 0.1, 0.9)$value, 1,
+               tolerance = 1e-6)
+  expect_equal(.pex_cdf(par, .pex_qpert(0.7, 0.1, 0.3, 0.9)), 0.7)
+})

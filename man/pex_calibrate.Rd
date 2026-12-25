@@ -41,12 +41,15 @@ parameters to calibrate), and for Brent's method they are the lower and
 the higher of the parameter's DSA low and high values. SIR gives the
 samples outside them no weight.}
 
-\item{method}{\code{"Nelder-Mead"}, \code{"BFGS"}, \code{"L-BFGS-B"}, \code{"Brent"} or
-\code{"SIR"} (a Bayesian calibration, see Details); by default Brent for one
-parameter and Nelder-Mead for more. BFGS takes no bounds.}
+\item{method}{\code{"Nelder-Mead"}, \code{"BFGS"}, \code{"L-BFGS-B"}, \code{"Brent"}, or one
+of the Bayesian calibrations \code{"SIR"}, \code{"IMIS"} and \code{"MCMC"} (see
+Details); by default Brent for one parameter and Nelder-Mead for more.
+BFGS takes no bounds.}
 
 \item{control}{A list of settings for \code{\link[stats:optim]{stats::optim()}}, such as \code{maxit},
-\code{reltol} or \code{parscale}; for SIR, \code{n_sim}, \code{n_post} and \code{seed}.}
+\code{reltol} or \code{parscale}; for SIR, \code{n_sim}, \code{n_post} and \code{seed}; for IMIS,
+also \code{n_round} and \code{rounds}; for MCMC, \code{n_sim}, \code{chains}, \code{n_post} and
+\code{seed}.}
 }
 \value{
 An object of class \code{pex_calibration}: a list with
@@ -157,6 +160,27 @@ neither fixed nor drawn from a set of samples or with a Dirichlet group.
 \code{pex_set_samples(cal$model, cal$posterior, "Calibration")} gives the model
 with the calibrated values and the posterior as a set of samples, from
 which the PSA draws the calibrated parameters together.
+
+Two other Bayesian methods need fewer model runs when the posterior is
+narrow beside the priors (D298); both weigh samples by the priors'
+densities, those of correlated parameters with the density of the Gaussian
+copula that the PSA draws them with.
+\code{method = "IMIS"} is incremental mixture importance sampling (Raftery and
+Bao, 2010): after \code{control$n_sim} prior samples, each of at most
+\code{control$rounds} rounds (20) adds \code{control$n_round} samples (a tenth of
+\code{n_sim}, at least 100) from a normal distribution around the sample of
+highest weight, with the weighted covariance of its \code{n_round} nearest
+samples; each sample weighs its likelihood times its prior density divided
+by the density of the mixture of the prior and the rounds' normal
+distributions, and the rounds stop once the expected number of distinct
+samples among \code{n_post} drawn reaches (1 - 1/e) \code{n_post}. \code{method = "MCMC"}
+runs \code{control$chains} chains (10) of an adaptive random-walk Metropolis
+algorithm (Haario et al., 2001) side by side, \code{control$n_sim} model runs
+in all (20,000), from prior samples drawn by their likelihoods; proposals
+are normal with 2.38^2 / d times the priors' covariance, adapted to the
+chains' states every 50 steps of the first half (the burn-in, discarded).
+The posterior is \code{n_post} states taken evenly from the chains; R-hat
+above 1.1 or few accepted proposals give a warning.
 }
 \examples{
 # The hip replacement model with 2.5 and 0.8 of every 1,000 people in
@@ -191,6 +215,13 @@ decision making. Med Decis Making. 2018;38(7):810-821.
 Menzies NA, Soeteman DI, Pandya A, Kim JJ. Bayesian methods for
 calibrating health policy models: a tutorial. Pharmacoeconomics.
 2017;35(6):613-624.
+
+Raftery AE, Bao L. Estimating and projecting trends in HIV/AIDS
+generalized epidemics using incremental mixture importance sampling.
+Biometrics. 2010;66(4):1162-1173.
+
+Haario H, Saksman E, Tamminen J. An adaptive Metropolis algorithm.
+Bernoulli. 2001;7(2):223-242.
 }
 \seealso{
 \code{\link[=pex_compare_targets]{pex_compare_targets()}} and \code{\link[=pex_plot_calibration]{pex_plot_calibration()}};

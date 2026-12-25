@@ -43,7 +43,8 @@ net benefit.
 \examples{
 m <- pex_add_discount_scenarios(pex_example("hiv"))
 x <- pex_run_psa_scenarios(m, n_sim = 200, seed = 1)
-s <- pex_structural_psa(x, c("Base case" = 0.6, "Time horizon 10 years" = 0.4))
+w <- c("Base case" = 0.6, "Time horizon 10 years" = 0.4)
+s <- pex_structural_psa(x, w)
 attr(s, "structure_value")
 }
 \references{

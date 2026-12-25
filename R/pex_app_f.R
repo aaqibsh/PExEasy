@@ -2767,8 +2767,9 @@ pexeasy_app <- function(model = NULL) {
                  shiny::selectInput("cal_method", "Method", .pex_calibration_methods,
                                     width = "26rem"),
                  shiny::conditionalPanel(
-                   "input.cal_method == 'SIR'",
-                   shiny::numericInput("cal_n_sim", "Prior samples", 10000, min = 100,
+                   "['SIR','IMIS','MCMC'].indexOf(input.cal_method) >= 0",
+                   shiny::numericInput("cal_n_sim", "Prior samples (model runs for MCMC)",
+                                       10000, min = 100,
                                        max = 1e6, step = 1000, width = "10rem")),
                  shiny::actionButton("run_cal", "Calibrate",
                                      class = "btn-primary pex-btn-inline")),
@@ -3614,7 +3615,9 @@ pexeasy_app <- function(model = NULL) {
   "Automatic (Brent's method for one parameter, Nelder-Mead for more)" = "auto",
   "Nelder-Mead" = "Nelder-Mead", "BFGS (no bounds)" = "BFGS", "L-BFGS-B" = "L-BFGS-B",
   "Brent's method (one parameter)" = "Brent",
-  "Bayesian: sampling-importance-resampling" = "SIR")
+  "Bayesian: sampling-importance-resampling" = "SIR",
+  "Bayesian: incremental mixture importance sampling" = "IMIS",
+  "Bayesian: Markov chain Monte Carlo (Metropolis)" = "MCMC")
 
 # A duration of minutes or hours in words.
 .pex_duration <- function(seconds) {
@@ -6187,7 +6190,7 @@ pexeasy_app <- function(model = NULL) {
     shiny::outputOptions(output, "cal_can_use", suspendWhenHidden = FALSE)
     # A Bayesian calibration's priors and posteriors (D207).
     output$cal_is_bayesian <- function(...) {
-      isTRUE(cal_current()) && identical(cal_res()$res$method, "SIR")
+      isTRUE(cal_current()) && isTRUE(cal_res()$res$method %in% .pex_bayes_methods)
     }
     shiny::outputOptions(output, "cal_is_bayesian", suspendWhenHidden = FALSE)
     .pex_readout_plot(input, output, "res_cal_posteriors", function() {
@@ -6207,7 +6210,7 @@ pexeasy_app <- function(model = NULL) {
       method <- input$cal_method
       if (length(method) != 1L || identical(method, "auto")) method <- NULL
       control <- list()
-      if (identical(method, "SIR")) {
+      if (isTRUE(method %in% .pex_bayes_methods)) {
         n <- input$cal_n_sim
         if (!(is.numeric(n) && length(n) == 1L && is.finite(n) && n >= 1 && n <= 1e6 &&
               n == round(n))) {
@@ -6255,7 +6258,7 @@ pexeasy_app <- function(model = NULL) {
         },
         if (current && .pex_uses_calibration(r$res, model())) {
           shiny::p(.pex_calibration_use_sentence(r$res, model()))
-        } else if (current && identical(r$res$method, "SIR")) {
+        } else if (current && isTRUE(r$res$method %in% .pex_bayes_methods)) {
           shiny::p(class = "text-muted", paste(
             "Using the calibrated values also puts the posterior samples into the model as a",
             "set of samples, from which the PSA draws the calibrated parameters together."))
@@ -6282,7 +6285,7 @@ pexeasy_app <- function(model = NULL) {
       cal <- cal_res()$res
       set_model(.pex_use_calibration(cal, model()))
       push_grid("parameters")
-      if (identical(cal$method, "SIR")) push_grid("correlations")
+      if (isTRUE(cal$method %in% .pex_bayes_methods)) push_grid("correlations")
     })
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
     .pex_readout_plot(input, output, "res_horizon", function() {

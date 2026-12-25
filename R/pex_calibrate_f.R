@@ -74,6 +74,27 @@
 #' with the calibrated values and the posterior as a set of samples, from
 #' which the PSA draws the calibrated parameters together.
 #'
+#' Two other Bayesian methods need fewer model runs when the posterior is
+#' narrow beside the priors (D298); both weigh samples by the priors'
+#' densities, those of correlated parameters with the density of the Gaussian
+#' copula that the PSA draws them with.
+#' `method = "IMIS"` is incremental mixture importance sampling (Raftery and
+#' Bao, 2010): after `control$n_sim` prior samples, each of at most
+#' `control$rounds` rounds (20) adds `control$n_round` samples (a tenth of
+#' `n_sim`, at least 100) from a normal distribution around the sample of
+#' highest weight, with the weighted covariance of its `n_round` nearest
+#' samples; each sample weighs its likelihood times its prior density divided
+#' by the density of the mixture of the prior and the rounds' normal
+#' distributions, and the rounds stop once the expected number of distinct
+#' samples among `n_post` drawn reaches (1 - 1/e) `n_post`. `method = "MCMC"`
+#' runs `control$chains` chains (10) of an adaptive random-walk Metropolis
+#' algorithm (Haario et al., 2001) side by side, `control$n_sim` model runs
+#' in all (20,000), from prior samples drawn by their likelihoods; proposals
+#' are normal with 2.38^2 / d times the priors' covariance, adapted to the
+#' chains' states every 50 steps of the first half (the burn-in, discarded).
+#' The posterior is `n_post` states taken evenly from the chains; R-hat
+#' above 1.1 or few accepted proposals give a warning.
+#'
 #' @param model A Markov or partitioned survival `pex_model`.
 #' @param parameters Names of the parameters to calibrate; by default those of
 #'   the model's `calibration_parameters` (see [pex_model()]), whose bounds
@@ -94,11 +115,14 @@
 #'   parameters to calibrate), and for Brent's method they are the lower and
 #'   the higher of the parameter's DSA low and high values. SIR gives the
 #'   samples outside them no weight.
-#' @param method `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"`, `"Brent"` or
-#'   `"SIR"` (a Bayesian calibration, see Details); by default Brent for one
-#'   parameter and Nelder-Mead for more. BFGS takes no bounds.
+#' @param method `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"`, `"Brent"`, or one
+#'   of the Bayesian calibrations `"SIR"`, `"IMIS"` and `"MCMC"` (see
+#'   Details); by default Brent for one parameter and Nelder-Mead for more.
+#'   BFGS takes no bounds.
 #' @param control A list of settings for [stats::optim()], such as `maxit`,
-#'   `reltol` or `parscale`; for SIR, `n_sim`, `n_post` and `seed`.
+#'   `reltol` or `parscale`; for SIR, `n_sim`, `n_post` and `seed`; for IMIS,
+#'   also `n_round` and `rounds`; for MCMC, `n_sim`, `chains`, `n_post` and
+#'   `seed`.
 #'
 #' @return An object of class `pex_calibration`: a list with
 #'   * `model`: the model with the calibrated values as base-case values;
@@ -143,6 +167,13 @@
 #'   Menzies NA, Soeteman DI, Pandya A, Kim JJ. Bayesian methods for
 #'   calibrating health policy models: a tutorial. Pharmacoeconomics.
 #'   2017;35(6):613-624.
+#'
+#'   Raftery AE, Bao L. Estimating and projecting trends in HIV/AIDS
+#'   generalized epidemics using incremental mixture importance sampling.
+#'   Biometrics. 2010;66(4):1162-1173.
+#'
+#'   Haario H, Saksman E, Tamminen J. An adaptive Metropolis algorithm.
+#'   Bernoulli. 2001;7(2):223-242.
 #' @seealso [pex_compare_targets()] and [pex_plot_calibration()];
 #'   [pex_threshold()] for the value of one parameter at which the decision
 #'   changes.
@@ -176,7 +207,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   .pex_assert_not_tree(model, "pex_calibrate",
                        "a decision tree has no health states whose shares the targets are")
   fn <- "pex_calibrate(): "
-  sir <- identical(method, "SIR")
+  sir <- isTRUE(method %in% .pex_bayes_methods)
   p <- model$parameters
   # Without 'parameters', the model's parameters to calibrate, whose bounds
   # and starts are the defaults of those arguments.
@@ -217,11 +248,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   n_par <- length(parameters)
   j <- match(parameters, p$name)
 
-  methods <- c("Nelder-Mead", "BFGS", "L-BFGS-B", "Brent", "SIR")
+  methods <- c("Nelder-Mead", "BFGS", "L-BFGS-B", "Brent", .pex_bayes_methods)
   method <- method %||% if (n_par == 1L) "Brent" else "Nelder-Mead"
   if (!is.character(method) || length(method) != 1L || !method %in% methods) {
-    stop(fn, "'method' must be one of Nelder-Mead, BFGS, L-BFGS-B, Brent and SIR.",
-         call. = FALSE)
+    stop(fn, "'method' must be one of ", .pex_and(methods), ".", call. = FALSE)
   }
   brent <- method == "Brent"
   if (brent && n_par > 1L) {
@@ -253,10 +283,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   tg <- if (is.null(targets)) .pex_model_targets(model) else .pex_calibration_targets(targets, model)
   if (sir) {
     if (!is.null(start)) {
-      stop(fn, "SIR draws the parameters from their distributions and takes no 'start'.",
+      stop(fn, method, " starts from the parameters' distributions and takes no 'start'.",
            call. = FALSE)
     }
-    return(.pex_calibrate_sir(model, parameters, lower, upper, tg, control, fn))
+    return(.pex_calibrate_sir(model, parameters, lower, upper, tg, control, fn, method))
   }
   start_given <- !is.null(start)
   if (!start_given && !is.null(section)) start <- .pex_section_starts(section, model)
@@ -463,22 +493,40 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   ), class = "pex_calibration")
 }
 
-# A Bayesian calibration by sampling-importance-resampling (D205): the
-# parameters' distributions are the priors, and each target's share is normal
-# around the model's with a variance of 1 / weight. The prior samples are run
-# in chunks; a chunk that stops (a probability above 1 in one sample, say) is
-# run again one sample at a time, and the samples that cannot run weigh 0.
-.pex_calibrate_sir <- function(model, parameters, lower, upper, tg, control, fn) {
-  settings <- c("n_sim", "n_post", "seed")
+# The Bayesian methods of pex_calibrate() (D205, D298).
+.pex_bayes_methods <- c("SIR", "IMIS", "MCMC")
+
+# A Bayesian calibration (D205, D298): the parameters' distributions are the
+# priors, and each target's share is normal around the model's with a
+# variance of 1 / weight (or binomial, D250). The samples are run in chunks; a
+# chunk that stops (a probability above 1 in one sample, say) is run again one
+# sample at a time, and the samples that cannot run weigh 0. SIR weighs prior
+# samples by their likelihoods; IMIS adds rounds of samples from normal
+# distributions around the sample of highest weight (Raftery and Bao, 2010);
+# MCMC runs chains of an adaptive random-walk Metropolis algorithm side by
+# side, one engine call per step (Haario et al., 2001).
+.pex_calibrate_sir <- function(model, parameters, lower, upper, tg, control, fn,
+                               method = "SIR") {
+  settings <- switch(method, SIR = c("n_sim", "n_post", "seed"),
+                     IMIS = c("n_sim", "n_round", "rounds", "n_post", "seed"),
+                     MCMC = c("n_sim", "chains", "n_post", "seed"))
   if (!is.list(control) || (length(control) > 0L &&
                             (is.null(names(control)) || !all(names(control) %in% settings)))) {
-    stop(fn, "SIR takes the settings n_sim, n_post and seed in 'control'.", call. = FALSE)
+    stop(fn, method, " takes the settings ", .pex_and(settings), " in 'control'.",
+         call. = FALSE)
   }
   count <- function(x, arg, max) {
     tryCatch(.pex_check_n(x, arg, max), error = \(e) stop(fn, conditionMessage(e), call. = FALSE))
   }
-  n_sim <- count(control$n_sim %||% 10000, "control$n_sim", 1e6)
+  n_sim <- count(control$n_sim %||% if (method == "MCMC") 20000 else 10000, "control$n_sim", 1e6)
   n_post <- count(control$n_post %||% 1000, "control$n_post", 1e5)
+  n_round <- count(control$n_round %||% max(100, n_sim %/% 10), "control$n_round", 1e5)
+  rounds <- count(control$rounds %||% 20, "control$rounds", 1000)
+  chains <- count(control$chains %||% 10, "control$chains", 1000)
+  if (method == "MCMC" && (chains < 2L || n_sim < 20 * chains)) {
+    stop(fn, "MCMC needs at least 2 chains and 20 model runs per chain in 'control$n_sim'.",
+         call. = FALSE)
+  }
   seed <- control$seed %||% 1
   if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed)) {
     stop(fn, "'control$seed' must be a number.", call. = FALSE)
@@ -492,8 +540,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                              "distributions of their own"))
   k <- match(TRUE, p$dist[j] %in% names(why))
   if (!is.na(k)) {
-    stop(fn, "SIR draws the parameters from their distributions, the priors, but ",
-         .pex_q(parameters[k]), " ", why[[p$dist[j[k]]]], ".", call. = FALSE)
+    stop(fn, if (method == "SIR") "SIR draws the parameters from their distributions, the " else
+      paste0(method, " takes the parameters' distributions as their "), "priors, but ",
+      .pex_q(parameters[k]), " ", why[[p$dist[j[k]]]], ".", call. = FALSE)
   }
   .pex_stop_on_errors(.pex_check_and_run(model)$checks)
 
@@ -521,70 +570,229 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   xi <- match(tg$state, prep$states)
   base <- .pex_base_values(model)
   n_tg <- nrow(tg)
+  d <- length(parameters)
   traces_of <- function(x, labels) {
     pm <- matrix(base, nrow(x), length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
     pm[, parameters] <- x
     .pex_engine(prep, pm, run_labels = labels, keep_trace = TRUE)$traces
   }
-
-  draws <- pex_sample_parameters(model, n_sim, seed = seed)[, parameters, drop = FALSE]
-  ok <- rep(TRUE, n_sim)
-  for (k in seq_along(parameters)) {
-    x <- draws[, k]
-    ok <- ok & x >= lower[k] & x <= upper[k] &
-      .pex_value_fits(p[rep(j[k], n_sim), , drop = FALSE], x)
+  in_bounds <- function(x) {
+    ok <- rep(TRUE, nrow(x))
+    for (k in seq_len(d)) {
+      v <- x[, k]
+      ok <- ok & is.finite(v) & v >= lower[k] & v <= upper[k] &
+        .pex_value_fits(p[rep(j[k], nrow(x)), , drop = FALSE], v)
+    }
+    ok
   }
-  if (!any(ok)) {
+  # The priors' joint density: the marginal densities times, for correlated
+  # parameters, the density of the Gaussian copula that the PSA draws them
+  # with, whose matrix for the calibrated ones is theirs of the whole model's.
+  r_all <- .pex_correlation_matrix(model)
+  linked <- if (is.null(r_all)) integer(0) else which(parameters %in% rownames(r_all))
+  if (length(linked) >= 2L) {
+    r_sub <- r_all[parameters[linked], parameters[linked], drop = FALSE]
+    r_gap <- solve(r_sub) - diag(length(linked))
+    r_logdet <- as.numeric(determinant(r_sub)$modulus)
+  }
+  log_prior <- function(x) {
+    out <- rep(0, nrow(x))
+    for (k in seq_len(d)) out <- out + .pex_log_density(p[j[k], ], x[, k])
+    if (length(linked) >= 2L) {
+      u <- vapply(linked, \(k) .pex_cdf(p[j[k], ], x[, k]), numeric(nrow(x)))
+      z <- stats::qnorm(pmin(pmax(matrix(u, nrow(x)), 1e-15), 1 - 1e-15))
+      out <- out - 0.5 * r_logdet - 0.5 * rowSums((z %*% r_gap) * z)
+    }
+    out[!in_bounds(x)] <- -Inf
+    out
+  }
+  last_error <- NULL
+  size <- max(1L, min(1000L, .pex_max_cells %/% ((prep$N + 1L) * prep$S * prep$K)))
+  # The model's shares at the targets (rows x targets) and log-likelihoods of
+  # the rows of x: NA and -Inf outside the bounds or where the model cannot run.
+  evaluate <- function(x, labels) {
+    ok <- in_bounds(x)
+    sh <- matrix(NA_real_, nrow(x), n_tg)
+    one <- function(r) {
+      tryCatch(.pex_target_shares(traces_of(x[r, , drop = FALSE], labels[r]), cells, si, xi),
+               error = function(e) {
+                 last_error <<- conditionMessage(e)
+                 matrix(NA_real_, 1L, n_tg)
+               })
+    }
+    todo <- which(ok)
+    for (from in seq.int(1L, length(todo), by = size)) {
+      if (length(todo) == 0L) break
+      rows <- todo[from:min(length(todo), from + size - 1L)]
+      part <- tryCatch(
+        .pex_target_shares(traces_of(x[rows, , drop = FALSE], labels[rows]), cells, si, xi),
+        error = \(e) NULL)
+      if (is.null(part)) part <- do.call(rbind, lapply(rows, one))
+      sh[rows, ] <- part
+    }
+    feasible <- ok & rowSums(!is.finite(sh)) == 0L
+    ll <- rep(-Inf, nrow(x))
+    if (any(feasible)) ll[feasible] <- -0.5 * .pex_calibration_fit(sh[feasible, , drop = FALSE], tg)
+    list(shares = sh, log_lik = ll)
+  }
+  # A Cholesky factor of a covariance, with a little added to its diagonal
+  # when it is singular (points that coincide, say), else of `fallback`.
+  chol_of <- function(s, fallback) {
+    for (eps in c(0, 10^(-10:-4))) {
+      r <- tryCatch(chol(s + diag(eps * max(mean(diag(s)), 1e-12), d)), error = \(e) NULL)
+      if (!is.null(r)) return(r)
+    }
+    chol(fallback)
+  }
+
+  n_prior <- if (method == "MCMC") min(n_sim, 10000L) else n_sim
+  draws <- pex_sample_parameters(model, n_prior, seed = seed)[, parameters, drop = FALSE]
+  if (!any(in_bounds(draws))) {
     stop(fn, "no prior sample is within the bounds: widen them, or check the parameters' ",
          "distributions.", call. = FALSE)
   }
-  shares <- matrix(NA_real_, n_sim, n_tg)
-  label <- function(i) paste("prior sample", i)
-  last_error <- NULL
-  one <- function(r) {
-    tryCatch(.pex_target_shares(traces_of(draws[r, , drop = FALSE], label(r)), cells, si, xi),
-             error = function(e) {
-               last_error <<- conditionMessage(e)
-               matrix(NA_real_, 1L, n_tg)
-             })
-  }
-  todo <- which(ok)
-  size <- max(1L, min(1000L, .pex_max_cells %/% ((prep$N + 1L) * prep$S * prep$K)))
-  for (from in seq.int(1L, length(todo), by = size)) {
-    rows <- todo[from:min(length(todo), from + size - 1L)]
-    part <- tryCatch(
-      .pex_target_shares(traces_of(draws[rows, , drop = FALSE], label(rows)), cells, si, xi),
-      error = \(e) NULL)
-    if (is.null(part)) part <- do.call(rbind, lapply(rows, one))
-    shares[rows, ] <- part
-  }
-  feasible <- ok & rowSums(!is.finite(shares)) == 0L
-  if (!any(feasible)) {
+  sigma0 <- stats::cov(draws) + diag(1e-12 * pmax(apply(abs(draws), 2L, max), 1), d)
+  evaluated <- if (method == "MCMC") seq_len(min(n_prior, 50L * chains)) else seq_len(n_prior)
+  ev <- evaluate(draws[evaluated, , drop = FALSE], paste("prior sample", evaluated))
+  if (!any(is.finite(ev$log_lik))) {
     stop(fn, "the model could not run at any prior sample within the bounds",
          if (!is.null(last_error)) paste0(" (the model: ", last_error, ")"), ".", call. = FALSE)
   }
-
-  # Weights in proportion to the likelihoods, scaled by the largest so that
-  # they do not all round to 0.
-  log_lik <- rep(-Inf, n_sim)
-  log_lik[feasible] <- -0.5 * .pex_calibration_fit(shares[feasible, , drop = FALSE], tg)
-  w <- exp(log_lik - max(log_lik))
-  w <- w / sum(w)
-  ess <- 1 / sum(w^2)
-  picked <- sample.int(n_sim, n_post, replace = TRUE, prob = w)
-  posterior <- draws[picked, , drop = FALSE]
+  x_all <- draws[evaluated, , drop = FALSE]
+  ll_all <- ev$log_lik
+  sh_all <- ev$shares
+  info <- list()
+  if (method %in% c("SIR", "IMIS")) {
+    log_w <- ll_all
+    if (method == "IMIS") {
+      # The samples' density under the mixture they were drawn from: the
+      # prior for the first n_sim, a normal component for each round's.
+      lp_all <- log_prior(x_all)
+      comps <- list()
+      log_q <- function() {
+        n_all <- nrow(x_all)
+        terms <- matrix(log(n_sim / n_all) + lp_all, ncol = 1L)
+        for (cm in comps) {
+          z <- forwardsolve(t(cm$R), t(sweep(x_all, 2L, cm$mean)))
+          terms <- cbind(terms, log(n_round / n_all) - 0.5 * colSums(z^2) -
+                           sum(log(diag(cm$R))) - d / 2 * log(2 * pi))
+        }
+        top <- apply(terms, 1L, max)
+        top + log(rowSums(exp(terms - top)))
+      }
+      done <- 0L
+      repeat {
+        log_w <- ll_all + lp_all - log_q()
+        w <- exp(log_w - max(log_w))
+        w <- w / sum(w)
+        # Raftery and Bao's stop: the expected number of distinct samples
+        # among n_post drawn is at least (1 - 1/e) n_post.
+        if (sum(1 - (1 - w)^n_post) >= (1 - exp(-1)) * n_post || done == rounds) break
+        best <- which.max(w)
+        mu <- x_all[best, ]
+        near <- order(stats::mahalanobis(x_all, mu, sigma0))[seq_len(min(n_round, nrow(x_all)))]
+        wt <- w[near] + 1 / nrow(x_all)
+        centred <- sweep(x_all[near, , drop = FALSE], 2L, mu)
+        r <- chol_of(crossprod(centred * sqrt(wt / sum(wt))), sigma0)
+        new <- sweep(matrix(stats::rnorm(n_round * d), n_round, d) %*% r, 2L, mu, "+")
+        colnames(new) <- parameters
+        comps[[length(comps) + 1L]] <- list(mean = mu, R = r)
+        done <- done + 1L
+        ev <- evaluate(new, paste0("IMIS round ", done, ", sample ", seq_len(n_round)))
+        x_all <- rbind(x_all, new)
+        ll_all <- c(ll_all, ev$log_lik)
+        lp_all <- c(lp_all, log_prior(new))
+        sh_all <- rbind(sh_all, ev$shares)
+      }
+      info$rounds <- done
+    }
+    # Weights scaled by the largest so that they do not all round to 0.
+    w <- exp(log_w - max(log_w))
+    w <- w / sum(w)
+    ess <- 1 / sum(w^2)
+    picked <- sample.int(nrow(x_all), n_post, replace = TRUE, prob = w)
+    posterior <- x_all[picked, , drop = FALSE]
+    post_shares <- sh_all[picked, , drop = FALSE]
+    info <- c(info, list(ess = ess, unique = length(unique(picked)),
+                         infeasible = sum(!is.finite(ll_all))))
+    if (ess < 100) {
+      warn("the posterior rests on few samples (an effective sample size of ",
+           format(round(ess, 1)), " of ", nrow(x_all), "): draw more samples, or check that ",
+           "the targets' weights are 1 / SE^2.")
+    }
+  } else {
+    # MCMC: chains from prior samples drawn by their likelihoods, proposals
+    # normal with 2.38^2 / d times a covariance adapted to the chains' states
+    # in the first half of the steps (the burn-in, discarded).
+    steps <- ceiling(n_sim / chains)
+    burn <- steps %/% 2L
+    fine <- which(is.finite(ll_all))
+    from <- fine[sample.int(length(fine), chains, replace = length(fine) < chains,
+                            prob = exp(ll_all[fine] - max(ll_all[fine])))]
+    cur <- x_all[from, , drop = FALSE]
+    cur_ll <- ll_all[from]
+    cur_lp <- log_prior(cur)
+    cur_sh <- sh_all[from, , drop = FALSE]
+    scale <- 2.38^2 / d
+    r <- chol_of(scale * sigma0, scale * sigma0)
+    states <- matrix(NA_real_, burn * chains, d)
+    keep <- array(NA_real_, c(steps - burn, chains, d))
+    keep_sh <- array(NA_real_, c(steps - burn, chains, n_tg))
+    accepted <- 0
+    for (t in seq_len(steps)) {
+      if (t <= burn && t >= 100L && t %% 50L == 0L) {
+        r <- chol_of(scale * stats::cov(states[seq_len((t - 1L) * chains), , drop = FALSE]),
+                     scale * sigma0)
+      }
+      prop <- cur + matrix(stats::rnorm(chains * d), chains, d) %*% r
+      colnames(prop) <- parameters
+      lp <- log_prior(prop)
+      ev <- evaluate(prop, paste0("MCMC step ", t, ", chain ", seq_len(chains)))
+      log_r <- ev$log_lik + lp - cur_ll - cur_lp
+      acc <- !is.na(log_r) & log(stats::runif(chains)) < log_r
+      cur[acc, ] <- prop[acc, ]
+      cur_ll[acc] <- ev$log_lik[acc]
+      cur_lp[acc] <- lp[acc]
+      cur_sh[acc, ] <- ev$shares[acc, ]
+      if (t <= burn) {
+        states[(t - 1L) * chains + seq_len(chains), ] <- cur
+      } else {
+        keep[t - burn, , ] <- cur
+        keep_sh[t - burn, , ] <- cur_sh
+        accepted <- accepted + sum(acc)
+      }
+    }
+    len <- steps - burn
+    # Gelman and Rubin's R-hat of each parameter over the chains.
+    rhat <- vapply(seq_len(d), function(k) {
+      m <- matrix(keep[, , k], len, chains)
+      within <- mean(apply(m, 2L, stats::var))
+      if (!is.finite(within) || within == 0) return(NA_real_)
+      sqrt(((len - 1) / len * within + stats::var(colMeans(m))) / within)
+    }, 0)
+    picked <- round(seq(1, len * chains, length.out = n_post))
+    posterior <- matrix(keep, ncol = d)[picked, , drop = FALSE]
+    post_shares <- matrix(keep_sh, ncol = n_tg)[picked, , drop = FALSE]
+    info <- list(acceptance = accepted / (len * chains), rhat = stats::setNames(rhat, parameters),
+                 steps = steps, burn = burn, unique = nrow(unique(posterior)),
+                 infeasible = sum(!is.finite(ll_all)))
+    if (anyNA(rhat) || max(rhat) > 1.1) {
+      warn("the chains do not agree (R-hat ",
+           if (anyNA(rhat)) "not estimable" else paste0("up to ", format(round(max(rhat), 2))),
+           ", above 1.1): run more steps, or check the targets.")
+    }
+    if (info$acceptance < 0.05) {
+      warn("the chains accepted few proposals (", format(round(100 * info$acceptance, 1)),
+           "%): the posterior may be too narrow for the steps; check the bounds and targets.")
+    }
+  }
+  colnames(posterior) <- parameters
   rownames(posterior) <- NULL
   # The model's share at each target over the posterior samples: its 95%
   # posterior predictive interval (D207).
-  predictive <- apply(shares[picked, , drop = FALSE], 2L, stats::quantile,
-                      probs = c(0.025, 0.975), names = FALSE)
+  predictive <- apply(post_shares, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
   means <- colMeans(posterior)
   pct <- apply(posterior, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
-  if (ess < 100) {
-    warn("the posterior rests on few prior samples (an effective sample size of ",
-         format(round(ess, 1)), " of ", n_sim, "): draw more prior samples, or check that ",
-         "the targets' weights are 1 / SE^2.")
-  }
 
   traces <- list(start = traces_of(matrix(base[parameters], 1L), "the base case"),
                  calibrated = traces_of(matrix(means, 1L), "the posterior means"))
@@ -597,11 +805,14 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   }
   calibrated <- model
   calibrated$parameters$value[j] <- unname(means)
-  infeasible <- sum(!feasible)
+  runs <- if (method == "MCMC") length(evaluated) + info$steps * chains else nrow(x_all)
   structure(list(
     model = calibrated,
-    method = "SIR",
-    control = list(n_sim = n_sim, n_post = n_post, seed = seed),
+    method = method,
+    control = c(list(n_sim = n_sim),
+                switch(method, IMIS = list(n_round = n_round, rounds = rounds),
+                       MCMC = list(chains = chains)),
+                list(n_post = n_post, seed = seed)),
     parameters = data.frame(name = parameters, lower = unname(lower), upper = unname(upper),
                             start = unname(base[parameters]), calibrated = unname(means),
                             low = unname(pct[1L, ]), high = unname(pct[2L, ]),
@@ -613,15 +824,87 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     values = matrix(means, 1L, dimnames = list(NULL, parameters)),
     searches = data.frame(sum_of_squares = .pex_calibration_fit(calibrated_shares, tg),
                           convergence = NA_integer_, message = NA_character_,
-                          evaluations = n_sim, infeasible = infeasible,
+                          evaluations = runs, infeasible = info$infeasible,
                           stringsAsFactors = FALSE),
     best = 1L,
     posterior = posterior,
     prior = unname(draws),
-    sir = list(ess = ess, unique = length(unique(picked)), infeasible = infeasible),
+    sir = if (method != "MCMC") info,
+    mcmc = if (method == "MCMC") info,
     warnings = warnings_given,
     traces = lapply(traces, trace_matrices)
   ), class = "pex_calibration")
+}
+
+# The distribution function of a parameter's distribution at x (D298), as
+# .pex_quantile() inverts it.
+.pex_cdf <- function(par, x) {
+  v <- par$value
+  se <- par$se
+  switch(par$dist,
+    normal = stats::pnorm(x, v, se),
+    beta = {
+      a <- ((1 - v) / se^2 - 1 / v) * v^2
+      stats::pbeta(x, a, a * (1 / v - 1))
+    },
+    gamma = stats::pgamma(x, shape = v^2 / se^2, scale = se^2 / v),
+    lognormal = stats::plnorm(x, log(v), se),
+    uniform = stats::punif(x, par$min, par$max),
+    triangular = {
+      a <- par$min
+      b <- par$max
+      y <- pmin(pmax(x, a), b)
+      ifelse(y <= v, (y - a)^2 / ((b - a) * (v - a)), 1 - (b - y)^2 / ((b - a) * (b - v)))
+    },
+    pert = {
+      r <- par$max - par$min
+      stats::pbeta((x - par$min) / r, 1 + 4 * (v - par$min) / r, 1 + 4 * (par$max - v) / r)
+    },
+    truncnormal = {
+      a <- if (is.na(par$min)) -Inf else par$min
+      b <- if (is.na(par$max)) Inf else par$max
+      pa <- stats::pnorm(a, v, se)
+      pmin(pmax((stats::pnorm(x, v, se) - pa) / (stats::pnorm(b, v, se) - pa), 0), 1)
+    },
+    rep(NA_real_, length(x)))
+}
+
+# The log density of a parameter's distribution at x (D298), as
+# .pex_quantile() draws it; -Inf where it has none.
+.pex_log_density <- function(par, x) {
+  v <- par$value
+  se <- par$se
+  out <- switch(par$dist,
+    normal = stats::dnorm(x, v, se, log = TRUE),
+    beta = {
+      a <- ((1 - v) / se^2 - 1 / v) * v^2
+      stats::dbeta(x, a, a * (1 / v - 1), log = TRUE)
+    },
+    gamma = stats::dgamma(x, shape = v^2 / se^2, scale = se^2 / v, log = TRUE),
+    lognormal = stats::dlnorm(x, log(v), se, log = TRUE),
+    uniform = stats::dunif(x, par$min, par$max, log = TRUE),
+    triangular = {
+      a <- par$min
+      b <- par$max
+      dens <- ifelse(x < a | x > b, 0, ifelse(x < v, 2 * (x - a) / ((b - a) * (v - a)),
+                                             2 * (b - x) / ((b - a) * (b - v))))
+      dens[x == v] <- 2 / (b - a)
+      log(dens)
+    },
+    pert = {
+      r <- par$max - par$min
+      stats::dbeta((x - par$min) / r, 1 + 4 * (v - par$min) / r, 1 + 4 * (par$max - v) / r,
+                   log = TRUE) - log(r)
+    },
+    truncnormal = {
+      a <- if (is.na(par$min)) -Inf else par$min
+      b <- if (is.na(par$max)) Inf else par$max
+      mass <- stats::pnorm(b, v, se) - stats::pnorm(a, v, se)
+      ifelse(x < a | x > b, -Inf, stats::dnorm(x, v, se, log = TRUE) - log(mass))
+    },
+    rep(-Inf, length(x)))
+  out[is.na(out)] <- -Inf
+  out
 }
 
 # The model's shares at the targets in each run (runs x targets), from the
@@ -660,7 +943,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 # by default "Calibration" or the first such name not taken), from which the
 # PSA draws the calibrated parameters together (D205).
 .pex_use_calibration <- function(cal, model, set = NULL) {
-  if (identical(cal$method, "SIR") && is.na(.pex_posterior_in(cal, model))) {
+  if (isTRUE(cal$method %in% .pex_bayes_methods) && is.na(.pex_posterior_in(cal, model))) {
     if (is.null(set)) {
       taken <- unique(model$samples$set)
       set <- "Calibration"
@@ -1003,13 +1286,26 @@ print.pex_calibration <- function(x, ...) {
   print(tables$parameters, row.names = FALSE, right = FALSE)
   cat("\n")
   print(tables$targets, row.names = FALSE, right = FALSE)
-  if (identical(x$method, "SIR")) {
-    s <- x$sir
+  if (isTRUE(x$method %in% .pex_bayes_methods)) {
     cat("\nSum of squared differences at the calibrated values: ",
         format(signif(x$searches$sum_of_squares, 3)), "\nPosterior: ", x$control$n_post,
-        " samples (", s$unique, " distinct) from ", x$control$n_sim, " prior samples (",
-        s$infeasible, " weighing 0); effective sample size ", format(round(s$ess, 1)), "\n",
-        sep = "")
+        " samples", sep = "")
+    if (x$method == "MCMC") {
+      m <- x$mcmc
+      cat(" (", m$unique, " distinct) from ", x$control$chains, " chains of ", m$steps,
+          " steps after a burn-in of ", m$burn, "; ", format(round(100 * m$acceptance, 1)),
+          "% accepted; largest R-hat ",
+          if (anyNA(m$rhat)) "not estimable" else format(round(max(m$rhat), 3)), "\n", sep = "")
+    } else {
+      s <- x$sir
+      cat(" (", s$unique, " distinct) from ", x$searches$evaluations, " samples",
+          if (x$method == "IMIS") {
+            paste0(" (", x$control$n_sim, " prior, ", s$rounds, " rounds of ",
+                   x$control$n_round, ")")
+          },
+          " (", s$infeasible, " weighing 0); effective sample size ", format(round(s$ess, 1)),
+          "\n", sep = "")
+    }
     return(invisible(x))
   }
   sr <- x$searches[x$best, ]
@@ -1035,7 +1331,7 @@ print.pex_calibration <- function(x, ...) {
   parameters <- data.frame(Parameter = p$name, Start = num(p$start),
                            Calibrated = num(p$calibrated))
   # A Bayesian calibration's posterior percentiles (D205).
-  if (identical(x$method, "SIR")) {
+  if (isTRUE(x$method %in% .pex_bayes_methods)) {
     parameters[["2.5%"]] <- num(p$low)
     parameters[["97.5%"]] <- num(p$high)
   }
@@ -1079,25 +1375,47 @@ print.pex_calibration <- function(x, ...) {
 .pex_calibration_sentence <- function(x) {
   plural <- function(n, word) paste0(n, " ", word, if (n != 1L) "s")
   fit <- function(v) format(signif(v, 3))
-  if (identical(x$method, "SIR")) {
-    s <- x$sir
+  if (isTRUE(x$method %in% .pex_bayes_methods)) {
     tg <- x$targets
     big <- function(v) format(v, big.mark = ",", scientific = FALSE)
+    fit_end <- paste0("the calibrated values are its means: the ", .pex_fit_words(tg, TRUE),
+                      " was ", fit(.pex_calibration_fit(tg$start, tg)), " at the start and ",
+                      fit(x$searches$sum_of_squares), " at the calibrated values.")
+    likelihood <- paste0("the likelihood of ", plural(nrow(tg), "target"), ", each normal ",
+                         "around the model's share with a variance of 1 divided by its weight")
+    if (x$method == "MCMC") {
+      m <- x$mcmc
+      return(paste0(
+        "The Bayesian calibration ran ", x$control$chains, " Markov chains of ",
+        big(m$steps), " steps of an adaptive random-walk Metropolis algorithm on ",
+        plural(nrow(x$parameters), "parameter"), ", with their distributions as the priors ",
+        "and ", likelihood, ". The first ", big(m$burn), " steps of each were discarded; ",
+        format(round(100 * m$acceptance, 1)), "% of the later proposals were accepted, and ",
+        "the largest R-hat was ", if (anyNA(m$rhat)) "not estimable" else
+          format(round(max(m$rhat), 3)), ". The posterior is ", big(x$control$n_post),
+        " samples taken evenly from the chains (", big(m$unique), " distinct), and ", fit_end))
+    }
+    s <- x$sir
+    drawn <- if (x$method == "IMIS") {
+      paste0(big(x$searches$evaluations), " samples of ", plural(nrow(x$parameters),
+             "parameter"), " by incremental mixture importance sampling: ", big(x$control$n_sim),
+             " from their distributions, the priors, and ", plural(s$rounds, "round"), " of ",
+             big(x$control$n_round), " from a normal distribution around the sample of highest ",
+             "weight. Each sample was weighed by ", likelihood, ", times its prior density ",
+             "divided by the density of the mixture it was drawn from")
+    } else {
+      paste0(big(x$control$n_sim), " samples of ", plural(nrow(x$parameters), "parameter"),
+             " from their distributions, the priors, and weighed each by ", likelihood)
+    }
     return(paste0(
-      "The Bayesian calibration drew ", big(x$control$n_sim), " samples of ",
-      plural(nrow(x$parameters), "parameter"), " from their distributions, the priors, and ",
-      "weighed each by the likelihood of ", plural(nrow(tg), "target"), ", each normal around ",
-      "the model's share with a variance of 1 divided by its weight",
+      "The Bayesian calibration drew ", drawn,
       if (s$infeasible > 0L) {
         paste0(" (", plural(s$infeasible, "sample"), " outside the bounds or at which the ",
                "model could not run weighed 0)")
       },
       ". The posterior is ", big(x$control$n_post), " samples drawn from them with ",
       "replacement in proportion to the weights (", big(s$unique), " distinct; an effective ",
-      "sample size of ", format(round(s$ess, 1), big.mark = ","), "), and the calibrated ",
-      "values are its means: the ", .pex_fit_words(tg, TRUE), " was ",
-      fit(.pex_calibration_fit(tg$start, tg)), " at the start and ",
-      fit(x$searches$sum_of_squares), " at the calibrated values."))
+      "sample size of ", format(round(s$ess, 1), big.mark = ","), "), and ", fit_end))
   }
   method <- c("Nelder-Mead" = "the Nelder-Mead method", BFGS = "the BFGS method",
               "L-BFGS-B" = "the L-BFGS-B method", Brent = "Brent's method")[[x$method]]
@@ -1142,7 +1460,7 @@ print.pex_calibration <- function(x, ...) {
 .pex_uses_calibration <- function(cal, model) {
   p <- model$parameters
   isTRUE(all(p$value[match(cal$parameters$name, p$name)] == cal$parameters$calibrated)) &&
-    (!identical(cal$method, "SIR") || !is.na(.pex_posterior_in(cal, model)))
+    (!isTRUE(cal$method %in% .pex_bayes_methods) || !is.na(.pex_posterior_in(cal, model)))
 }
 
 .pex_calibration_use_sentence <- function(cal, model) {
@@ -1151,7 +1469,9 @@ print.pex_calibration <- function(x, ...) {
     return(paste("The base case does not use the calibrated values: the results are those of",
                  "the base-case values of the parameters."))
   }
-  if (!identical(cal$method, "SIR")) return("The base case uses the calibrated values.")
+  if (!isTRUE(cal$method %in% .pex_bayes_methods)) {
+    return("The base case uses the calibrated values.")
+  }
   set <- .pex_posterior_in(cal, model)
   if (is.na(set)) {
     return(paste("The base case uses the calibrated values, but the PSA does not draw the",
@@ -1278,7 +1598,7 @@ pex_plot_calibration <- function(x, show = "targets") {
     stop(fn, "'show' must be \"targets\" or \"parameters\".", call. = FALSE)
   }
   if (show == "parameters") {
-    if (!inherits(x, "pex_calibration") || !identical(x$method, "SIR")) {
+    if (!inherits(x, "pex_calibration") || !isTRUE(x$method %in% .pex_bayes_methods)) {
       stop(fn, "show = \"parameters\" draws the priors and posteriors of a Bayesian ",
            "calibration, from pex_calibrate(method = \"SIR\").", call. = FALSE)
     }
