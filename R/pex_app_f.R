@@ -2328,6 +2328,26 @@ pexeasy_app <- function(model = NULL) {
       "input.set_type != 'des'",
       bslib::card(bslib::card_header("Outcomes in their own units"),
                   shiny::uiOutput("res_outcomes"))),
+    # Headroom for early HTA (D265): the value-based price as the model has
+    # it and with some parameters at their best values.
+    shiny::conditionalPanel(
+      "input.set_type != 'des'",
+      bslib::card(bslib::card_header("Headroom"),
+                  shiny::p(class = "text-muted",
+                           "The value-based price of a strategy, and the highest price that",
+                           "could ever be cost-effective: its value-based price if it worked",
+                           "as well as it possibly could (some parameters at their best, such",
+                           "as hr = 0)."),
+                  shiny::div(class = "pex-inline",
+                             shiny::selectInput("hr_param", "Price", character(0),
+                                                width = "12rem"),
+                             shiny::textInput("hr_best",
+                                              "Best values (such as hr = 0, p_cure = 1)", "",
+                                              width = "18rem"),
+                             shiny::textInput("hr_wtp", "Per QALY (empty: the model's)", "",
+                                              width = "12rem"),
+                             shiny::actionButton("hr_run", "Show", class = "mt-4")),
+                  shiny::uiOutput("hr_result"))),
     # The number needed to treat (D263): states at chosen years, or an outcome.
     shiny::conditionalPanel(
       "input.set_type != 'des'",
@@ -3641,7 +3661,7 @@ pexeasy_app <- function(model = NULL) {
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
                        cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L),
-                       pr_param = utils::head(p, 1L))
+                       pr_param = utils::head(p, 1L), hr_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
@@ -5275,6 +5295,35 @@ pexeasy_app <- function(model = NULL) {
       if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
       shiny::HTML(.pex_html_table(.pex_nnt_table(tab), "lrrrrr",
                                   caption = paste("Against", .pex_comparator(res$model))))
+    })
+    # Headroom (D265): best values written as "name = value" pairs.
+    headroom <- shiny::eventReactive(input$hr_run, {
+      pairs <- trimws(strsplit(input$hr_best %||% "", ",", fixed = TRUE)[[1L]])
+      pairs <- pairs[nzchar(pairs)]
+      best <- NULL
+      if (length(pairs)) {
+        kv <- strsplit(pairs, "=", fixed = TRUE)
+        if (any(lengths(kv) != 2L)) {
+          return("Write the best values as name = value, separated by commas.")
+        }
+        best <- stats::setNames(.pex_as_number(trimws(vapply(kv, `[`, "", 2L))),
+                                trimws(vapply(kv, `[`, "", 1L)))
+      }
+      parts <- trimws(strsplit(input$hr_wtp %||% "", ",", fixed = TRUE)[[1L]])
+      wtp <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
+      tryCatch(pex_headroom(model(), input$hr_param, best = best, wtp = wtp),
+               error = function(e) sub("^pex_headroom\\(\\): ", "", conditionMessage(e)))
+    })
+    output$hr_result <- shiny::renderUI({
+      h <- headroom()
+      if (is.character(h)) return(shiny::p(class = "text-danger", h))
+      f <- \(v) ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE,
+                                           trim = TRUE))
+      shiny::HTML(.pex_html_table(
+        data.frame(`Per QALY` = f(h$wtp), `Value-based price` = f(h$value_based_price),
+                   Headroom = f(h$headroom), `QALYs gained` = f(h$qaly_gain),
+                   `QALYs gained at best` = f(h$qaly_gain_best), check.names = FALSE),
+        "rrrrr"))
     })
     output$res_paths <- shiny::renderTable({
       res <- need_results()

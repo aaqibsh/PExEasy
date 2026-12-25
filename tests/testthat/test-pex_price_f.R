@@ -12,3 +12,20 @@ test_that("pex_price_curve prices a strategy from its PSA (D264)", {
   expect_identical(x$strategy, "Combination")
   expect_error(pex_price_curve(psa, "rr_comb"), "QALYs change")
 })
+
+test_that("pex_headroom gives the value-based price and the headroom (D265)", {
+  m <- pex_example("hiv")
+  h <- pex_headroom(m, "c_lami", best = c(rr_comb = 0.2), wtp = 30000)
+  nmb <- function(model, price) {
+    model$parameters$value[model$parameters$name == "c_lami"] <- price
+    s <- pex_run(model)$summary
+    30000 * s$qaly - s$cost
+  }
+  at_vbp <- nmb(m, h$value_based_price)
+  expect_equal(at_vbp[2], at_vbp[1], tolerance = 1e-8)
+  best <- m
+  best$parameters$value[best$parameters$name == "rr_comb"] <- 0.2
+  at_head <- nmb(best, h$headroom)
+  expect_equal(at_head[2], at_head[1], tolerance = 1e-8)
+  expect_gt(h$headroom, h$value_based_price)
+})

@@ -168,7 +168,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | Chosen |
 | 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | Chosen |
 | 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Chosen |
-| 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | Chosen |
+| 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | Done |
 
 ### Speed and the code
 

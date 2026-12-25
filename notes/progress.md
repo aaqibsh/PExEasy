@@ -28104,6 +28104,10 @@ Settings, checks, presets (`green_book`; list columns), `pex_apply_preset()`, `.
 
 New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot methods; the app's card *Prices* (`pr_param`, `pr_wtp`, `pr_run`, `pr_text`, `pr_plot`). One test (run once: 4 passed), its value-based price checked against a second PSA at twice the price through `pex_run_psa()`.
 
+## 11.133 Headroom for early HTA (D265)
+
+`pex_headroom()` and the helpers shared with `pex_price_curve()` (refactored to use them); the app's card *Headroom* (`hr_param`, `hr_best`, `hr_wtp`, `hr_run`, `hr_result`). One test (run once with the price test: 3 and 4 passed), the net benefits checked equal at both prices with `pex_run()`.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
