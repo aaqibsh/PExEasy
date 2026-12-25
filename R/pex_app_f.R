@@ -3739,6 +3739,9 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_spacer(),
     bslib::nav_item(.pex_view_switch()),
     bslib::nav_item(.pex_language_switch()),
+    # Light or dark (D311): it starts light; plots and diagrams keep a white
+    # background, so their colours and downloads are the same in both.
+    bslib::nav_item(bslib::input_dark_mode(id = "dark_mode", mode = "light")),
     bslib::nav_item(shiny::div(
       class = "pex-history",
       # pex-app.js presses them for Ctrl+Z and Ctrl+Y outside the tables' cells.
@@ -8410,20 +8413,20 @@ pexeasy_app <- function(model = NULL) {
     # Named versions (D307): kept in the session; comparing with one makes it
     # the reference of the changes and puts both versions' results side by
     # side; going back is an edit that can be undone.
-    versions <- shiny::reactiveVal(list())
+    kept_versions <- shiny::reactiveVal(list())
     ver_compared <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$ver_save, {
       name <- trimws(input$ver_name %||% "")
-      if (!nzchar(name)) name <- paste("Version", length(versions()) + 1L)
-      v <- versions()
+      if (!nzchar(name)) name <- paste("Version", length(kept_versions()) + 1L)
+      v <- kept_versions()
       v[[name]] <- full_model()
-      versions(v)
+      kept_versions(v)
       shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = name)
       shiny::updateTextInput(session, "ver_name", value = "")
       shiny::showNotification(paste0("Kept as '", name, "'."), type = "message")
     })
     shiny::observeEvent(input$ver_compare, {
-      v <- versions()[[input$ver_pick %||% ""]]
+      v <- kept_versions()[[input$ver_pick %||% ""]]
       if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
       chg_file_model(list(model = v, name = paste0("the version '", input$ver_pick, "'")))
       out <- tryCatch(pex_compare_versions(v, full_model(), c(input$ver_pick, "Now")),
@@ -8431,7 +8434,7 @@ pexeasy_app <- function(model = NULL) {
       ver_compared(out)
     })
     shiny::observeEvent(input$ver_restore, {
-      v <- versions()[[input$ver_pick %||% ""]]
+      v <- kept_versions()[[input$ver_pick %||% ""]]
       if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
       set_model(v)
       shiny::showNotification(paste0("Back to '", input$ver_pick, "'; Undo returns."),

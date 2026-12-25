@@ -28288,6 +28288,10 @@ R/pex_app_f.R: sources, glossary lines, `.pex_term()`; pex.css. Sources checked 
 
 New R/pex_exercise_f.R and tests/testthat/test-pex_exercise_f.R (run once: 9 passed); the Start page's card and its server; pex.css. The page builds.
 
+## 11.179 Dark mode and a phone and tablet layout (D311); D307's name clash fixed
+
+R/pex_app_f.R (the switch; `kept_versions`), pex.css. Browser walk of group 8's interface items in Chromium (exercise start and check, an "i" popover, formula suggestions, a mistake and a value, dark mode, a 390 px phone): no page or server errors. Regression: since the D307 commit, `versions` (kept versions) hid the grids' `versions`, and every grid update failed with "object of type 'closure' is not subsettable"; fixed by the rename.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

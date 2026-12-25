@@ -714,3 +714,103 @@ html:not(.pex-view-guided) .pex-guided {
   border-color: #c0392b;
   background: #fbeeec;
 }
+
+/* Dark mode (D311): Bootstrap's own colours follow data-bs-theme; these are
+   the app's. Plots and diagrams stay on white, so their colours, which the
+   palettes were checked for on white, read the same. */
+[data-bs-theme="dark"] .pex-intro,
+[data-bs-theme="dark"] .pex-glossary dd,
+[data-bs-theme="dark"] .pex-guided {
+  color: var(--bs-body-color);
+}
+[data-bs-theme="dark"] .pex-or,
+[data-bs-theme="dark"] .pex-grid-empty,
+[data-bs-theme="dark"] .pex-grid-del,
+[data-bs-theme="dark"] .pex-readout,
+[data-bs-theme="dark"] .pex-plot-downloads,
+[data-bs-theme="dark"] .pex-table caption,
+[data-bs-theme="dark"] .pex-check-section,
+[data-bs-theme="dark"] .pex-wizard-table caption,
+[data-bs-theme="dark"] .pex-dg-zoom,
+[data-bs-theme="dark"] .pex-dg-empty,
+[data-bs-theme="dark"] .pex-term-source {
+  color: var(--bs-secondary-color);
+}
+[data-bs-theme="dark"] .pex-plot-downloads .pex-dl {
+  color: #8ab8f0;
+}
+[data-bs-theme="dark"] .pex-grid-wrap,
+[data-bs-theme="dark"] .pex-grid-table td {
+  border-color: var(--bs-border-color);
+}
+[data-bs-theme="dark"] .pex-grid-table th {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  border-bottom-color: var(--bs-border-color);
+}
+[data-bs-theme="dark"] .pex-grid-table tbody tr:hover td,
+[data-bs-theme="dark"] .pex-check {
+  background: var(--bs-tertiary-bg);
+}
+[data-bs-theme="dark"] .pex-grid-table td .form-select:focus {
+  background-color: var(--bs-body-bg);
+}
+[data-bs-theme="dark"] .pex-grid-table td .pex-invalid:hover,
+[data-bs-theme="dark"] .pex-grid-del:focus,
+[data-bs-theme="dark"] .pex-ex-fail {
+  background: #3a2020;
+}
+[data-bs-theme="dark"] .pex-guided {
+  background: #1c2a3d;
+}
+[data-bs-theme="dark"] .pex-ex-pass {
+  background: #1d3320;
+}
+[data-bs-theme="dark"] .pex-formula-hint,
+[data-bs-theme="dark"] .pex-formula-name {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+[data-bs-theme="dark"] .pex-formula-error {
+  color: #f1948a;
+}
+[data-bs-theme="dark"] .pex-info {
+  border-color: var(--bs-secondary-color);
+  color: var(--bs-body-color);
+}
+[data-bs-theme="dark"] .pex-diagram,
+[data-bs-theme="dark"] .pex-diagram-box,
+[data-bs-theme="dark"] .shiny-plot-output img,
+[data-bs-theme="dark"] .pex-dg-view {
+  background: #ffffff;
+  border-radius: 4px;
+}
+[data-bs-theme="dark"] .pex-diagram,
+[data-bs-theme="dark"] .pex-diagram-box {
+  color: #191919;
+}
+
+/* Phones and tablets (D311): the navbar folds into its menu (Bootstrap), the
+   columns stack (bslib) and rows of inputs wrap (.pex-inline); here the
+   tables scroll sideways inside their cards and the boxes fit the screen. */
+@media (max-width: 767.98px) {
+  .pex-inline > * {
+    max-width: 100%;
+  }
+  .pex-grid-wrap,
+  .pex-table,
+  .pex-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .pex-formula-hint {
+    max-width: calc(100vw - 1rem);
+  }
+  .pex-history .btn {
+    padding: 0.25rem 0.5rem;
+  }
+  .card-body {
+    padding: 0.75rem;
+  }
+}
