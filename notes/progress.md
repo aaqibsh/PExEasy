@@ -28140,6 +28140,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `.pex_thresholds`, `pex_thresholds()` (R/pex_model_f.R); the settings' choice (`set_threshold`, `apply_threshold`). One test (run once: 4 passed). Values checked by web searches on 25 December 2026: Ireland's and Poland's are flagged as unsettled in the notes.
 
+## 11.142 Drug costs from dosing (D274)
+
+New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's card (`dg_*`). One test (run once: 6 passed), the vial choices worked by hand.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

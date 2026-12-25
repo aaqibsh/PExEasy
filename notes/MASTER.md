@@ -55,7 +55,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | Chosen |
+| 15 | Drug costs from dosing | Dose by weight or body surface area with the spread of patients' sizes, vial sizes, wastage or vial sharing, dose intensity, schedules such as every three weeks, stopping rules. Needed in most cancer models. | High | M | Done |
 | 16 | Resource use times unit cost tables | How often each item is used in each state, times its price, gives the state's cost with a breakdown. | Med | S | Chosen |
 | 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Chosen |
 | 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Chosen |

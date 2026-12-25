@@ -64,6 +64,7 @@ reference:
       - pex_set_distribution
       - pex_elicit
       - pex_inflate
+      - pex_drug_cost
   - title: Survival curves
     contents:
       - pex_survival

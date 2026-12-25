@@ -1937,6 +1937,33 @@ pexeasy_app <- function(model = NULL) {
           shiny::uiOutput("dc_text"),
           .pex_plot_output("dc_plot", 300, readout = TRUE),
           shiny::actionButton("dc_apply", "Give the parameter this distribution")),
+        # A drug's cost per cycle from its dosing (D274), added as a parameter.
+        bslib::accordion_panel(
+          "Drug cost from dosing",
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("dg_dose", "Dose (mg)", NA, width = "8rem"),
+                     shiny::selectInput("dg_per", "per", c("kg of weight" = "kg",
+                                                           "m2 of body surface" = "m2",
+                                                           "patient (flat)" = "flat"),
+                                        width = "11rem"),
+                     shiny::numericInput("dg_mean", "Mean size", NA, width = "8rem"),
+                     shiny::numericInput("dg_sd", "SD of size", 0, width = "8rem")),
+          shiny::div(class = "pex-inline",
+                     shiny::textInput("dg_vials", "Vial sizes (mg, such as 50 200)", "",
+                                      width = "13rem"),
+                     shiny::textInput("dg_prices", "Their prices", "", width = "11rem"),
+                     shiny::checkboxInput("dg_sharing", "Vials shared", FALSE)),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("dg_intensity", "Dose intensity", 1, min = 0,
+                                         step = 0.05, width = "8rem"),
+                     shiny::numericInput("dg_every", "Every (weeks)", 3, min = 0,
+                                         width = "8rem"),
+                     shiny::numericInput("dg_admin", "Cost of each administration", 0,
+                                         min = 0, width = "13rem")),
+          shiny::uiOutput("dg_result"),
+          shiny::div(class = "pex-inline",
+                     shiny::textInput("dg_name", "Parameter", "c_drug", width = "10rem"),
+                     shiny::actionButton("dg_add", "Add the cost per cycle", class = "mt-4"))),
         # Where each input is used (D271).
         bslib::accordion_panel(
           "Where each input is used",
@@ -4668,6 +4695,53 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # The drug cost from dosing (D274): administrations per cycle from the
+    # cycle length and the weeks between them.
+    dg <- shiny::reactive({
+      num <- function(id) {
+        v <- input[[id]]
+        if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
+      }
+      vials <- .pex_number_list(input$dg_vials)
+      prices <- .pex_number_list(input$dg_prices)
+      every <- num("dg_every")
+      if (is.null(num("dg_dose")) || length(vials) == 0L || is.null(every) || every <= 0) {
+        return("Enter the dose, the vials and their prices, and the weeks between doses.")
+      }
+      per_cycle <- model()$settings$cycle_length * 365.25 / 7 / every
+      tryCatch(pex_drug_cost(num("dg_dose"), input$dg_per, size_mean = num("dg_mean") %||% NA,
+                             size_sd = num("dg_sd") %||% 0, vial_mg = vials,
+                             vial_price = prices, sharing = isTRUE(input$dg_sharing),
+                             intensity = num("dg_intensity") %||% 1, per_cycle = per_cycle,
+                             admin_cost = num("dg_admin") %||% 0),
+               error = function(e) sub("^pex_drug_cost\\(\\): ", "", conditionMessage(e)))
+    })
+    output$dg_result <- shiny::renderUI({
+      x <- dg()
+      if (is.character(x)) return(shiny::p(class = "text-muted", x))
+      f <- \(v, k = 2) format(round(v, k), big.mark = ",", nsmall = k, trim = TRUE)
+      shiny::p(shiny::strong(f(x$cost_per_cycle)), " per cycle; ", f(x$cost_per_administration),
+               " per administration; ", f(x$mg_given, 1), " mg given and ", f(x$mg_wasted, 1),
+               " mg wasted on average (", x$method, ").")
+    })
+    shiny::observeEvent(input$dg_add, {
+      x <- dg()
+      nm <- trimws(input$dg_name %||% "")
+      if (is.character(x) || !grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) {
+        shiny::showNotification("Enter the dosing and a valid parameter name.", type = "warning")
+        return()
+      }
+      m <- unclass(model())
+      row <- .pex_df(list(name = nm, value = x$cost_per_cycle,
+                          description = paste("Drug cost per cycle from dosing,", x$method)),
+                     "parameters")
+      k <- match(nm, m$parameters$name)
+      if (is.na(k)) m$parameters <- rbind(m$parameters, row) else {
+        m$parameters$value[k] <- x$cost_per_cycle
+      }
+      set_model(.pex_as_model(m))
+      push_grid("parameters")
     })
     # The input map (D271): the inputs to choose from follow the model.
     shiny::observe({
