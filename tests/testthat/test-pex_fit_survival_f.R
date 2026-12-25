@@ -1000,3 +1000,30 @@ test_that("pex_bootstrap_fit resamples patients for a curve's parameters (D303)"
   expect_identical(boot$samples, pex_bootstrap_fit(df, "time", "event", "os", "weibull",
                                                    group = "arm", n_boot = 60)$samples)
 })
+
+test_that("pex_rpsftm recovers the effect of a treatment the control arm switched to (D304)", {
+  set.seed(34)
+  n <- 800
+  psi <- -0.5
+  arm <- rep(c("new", "old"), each = n / 2)
+  u <- rexp(n, 0.35)
+  s <- runif(n, 0.5, 2)
+  switch_on <- arm == "old" & runif(n) < 0.6
+  t_true <- ifelse(arm == "new", u * exp(-psi),
+                   ifelse(switch_on & u > s, s + (u - s) * exp(-psi), u))
+  cens <- runif(n, 2, 5)
+  df <- data.frame(arm = arm, time = pmin(t_true, cens), event = as.numeric(t_true <= cens),
+                   cens = cens)
+  df$on <- ifelse(df$arm == "new", df$time,
+                  ifelse(switch_on & df$time > s, df$time - s, 0))
+  fit <- pex_rpsftm(df, "time", "event", "arm", "new", "on", censor_time = "cens")
+  expect_lt(abs(fit$psi - psi), 0.2)
+  expect_true(fit$lower < psi && psi < fit$upper)
+  old <- fit$data$arm == "old"
+  expect_true(all(fit$data$adjusted_time[old] <= df$time[old] + 1e-12))
+  expect_identical(fit$data$adjusted_time[!old], df$time[!old])
+  skip_if_not_installed("survival")
+  lr <- survival::survdiff(survival::Surv(time, event) ~ arm, data = df)
+  expect_equal(.pex_logrank_z(df$time, df$event, df$arm == "new")^2, unname(lr$chisq),
+               tolerance = 1e-8)
+})

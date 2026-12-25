@@ -865,6 +865,28 @@
                  shiny::actionButton("fit_add", "Add the parameters to the model"),
                  # The evidence for choosing a curve (D272).
                  shiny::downloadButton("fit_report", "Report to choose a curve (Word)")),
+      # Adjustment for treatment switching (D304).
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Adjust for treatment switching (RPSFTM, NICE TSD 16)",
+          shiny::p(class = "text-muted",
+                   "For control patients who switched to the experimental treatment: their",
+                   "survival without it, from the time and event columns above, the times on",
+                   "treatment and, for recensoring, each patient's administrative censoring",
+                   "time. Using it adds the columns adjusted_time and adjusted_event, to fit."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("sw_arm", "Arm column", character(0), width = "12rem"),
+                     shiny::selectInput("sw_experimental", "Experimental arm", character(0),
+                                        width = "12rem"),
+                     shiny::selectInput("sw_treated", "Time on the experimental treatment",
+                                        character(0), width = "14rem"),
+                     shiny::selectInput("sw_censor", "Censoring time (optional)", character(0),
+                                        width = "13rem")),
+          shiny::div(class = "pex-actions",
+                     shiny::actionButton("sw_run", "Estimate"),
+                     shiny::actionButton("sw_use", "Use the adjusted times")),
+          shiny::uiOutput("sw_result"))),
       # The bootstrap of the chosen curve (D303).
       bslib::accordion(
         open = FALSE,
@@ -987,6 +1009,12 @@
                              selected = "")
     shiny::updateSelectInput(session, "fit_covariates", choices = names(x), selected = character(0))
     shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(x)),
+                             selected = "")
+    for (id in c("sw_arm", "sw_treated")) {
+      shiny::updateSelectInput(session, id, choices = c("Choose a column" = "", names(x)),
+                               selected = "")
+    }
+    shiny::updateSelectInput(session, "sw_censor", choices = c("None" = "", names(x)),
                              selected = "")
   })
   output$fit_file_note <- shiny::renderUI(notes$file)
@@ -1536,6 +1564,56 @@
     set_model(m)
     show_model()
     notes$add <- .pex_fit_note(added_text(curve))
+  })
+  # Adjustment for treatment switching (D304).
+  sw_res <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$sw_arm, {
+    d <- file_data()
+    values <- if (!is.null(d) && chosen(input$sw_arm) && input$sw_arm %in% names(d)) {
+      unique(as.character(d[[input$sw_arm]]))
+    }
+    shiny::updateSelectInput(session, "sw_experimental", choices = values %||% character(0))
+  })
+  shiny::observeEvent(input$sw_run, {
+    d <- file_data()
+    if (is.null(d) || !chosen(input$fit_time) || !chosen(input$fit_event) ||
+        !chosen(input$sw_arm) || !chosen(input$sw_treated) || !chosen(input$sw_experimental)) {
+      sw_res("Read a file and choose the time, event, arm and time on treatment columns.")
+      return()
+    }
+    out <- tryCatch(
+      pex_rpsftm(d, input$fit_time, input$fit_event, input$sw_arm, input$sw_experimental,
+                 input$sw_treated, censor_time = if (chosen(input$sw_censor)) input$sw_censor),
+      error = \(e) sub("^pex_rpsftm\\(\\): ", "", conditionMessage(e)))
+    sw_res(out)
+  })
+  output$sw_result <- shiny::renderUI({
+    r <- sw_res()
+    if (is.null(r)) return(NULL)
+    if (is.character(r)) return(shiny::p(class = "text-danger", r))
+    shiny::p(paste0("psi ", .pex_num_label(r$psi, 4), " (95% interval ",
+                    .pex_num_label(r$lower, 4), " to ", .pex_num_label(r$upper, 4),
+                    "): an acceleration factor of ", .pex_num_label(r$acceleration, 4), "; ",
+                    r$switchers, " control patients switched",
+                    if (!r$recensored) "; not recensored, as no censoring time was given",
+                    "."))
+  })
+  shiny::observeEvent(input$sw_use, {
+    r <- sw_res()
+    d <- file_data()
+    if (!inherits(r, "pex_rpsftm") || is.null(d) || nrow(d) != nrow(r$data)) {
+      shiny::showNotification("Estimate the adjustment first.", type = "warning")
+      return()
+    }
+    d$adjusted_time <- r$data$adjusted_time
+    d$adjusted_event <- r$data$adjusted_event
+    file_data(d)
+    shiny::updateSelectInput(session, "fit_time", choices = c("Choose a column" = "", names(d)),
+                             selected = "adjusted_time")
+    shiny::updateSelectInput(session, "fit_event", choices = c("Choose a column" = "", names(d)),
+                             selected = "adjusted_event")
+    shiny::showNotification("The adjusted times are the time and event columns: fit the curves.",
+                            type = "message")
   })
   # The bootstrap of the chosen curve (D303): the last fit's arguments, its
   # distribution.

@@ -2434,3 +2434,154 @@ print.pex_bootstrap <- function(x, ...) {
   print(x$table, row.names = FALSE, digits = 4)
   invisible(x)
 }
+
+#' Adjustment for treatment switching
+#'
+#' The rank-preserving structural failure time model (RPSFTM; Robins and
+#' Tsiatis, 1991), as NICE DSU Technical Support Document 16 describes it
+#' (D304), for a trial whose control patients switch to the experimental
+#' treatment. Each patient's survival without the treatment is
+#' \eqn{U = T_{off} + e^{\psi} T_{on}}{U = T_off + exp(psi) T_on}, from the
+#' times off and on it; \eqn{\psi} is the value at which U does not differ
+#' between the randomized arms (the log-rank statistic is 0), found on a grid
+#' and refined by bisection, and its 95% interval the values at which the
+#' statistic is -1.96 and 1.96. With each patient's administrative censoring
+#' time, the counterfactual times are recensored at
+#' \eqn{\min(C, C e^{\psi})}{min(C, C exp(psi))}, so that censoring does not
+#' depend on treatment. The control arm's counterfactual times, with the
+#' experimental arm's observed ones, are the data for its curve without
+#' switching: fit them with [pex_fit_survival()].
+#'
+#' @param data A data frame with a row per patient.
+#' @param time,event The columns of the observed time and event (1, or 0 if
+#'   censored).
+#' @param arm The column of the randomized arm, with two values.
+#' @param experimental The value of `arm` of the experimental arm.
+#' @param treated_time The column of each patient's time on the experimental
+#'   treatment (0 for control patients who did not switch), at most their time.
+#' @param censor_time Optional column of each patient's administrative
+#'   censoring time (from randomization to the data cut-off), at least their
+#'   time, for recensoring; without it the times are not recensored.
+#' @param interval The range of \eqn{\psi} searched.
+#'
+#' @return A list of class `pex_rpsftm`: `psi`, `acceleration` (exp(psi), the
+#'   factor by which the treatment shortens or lengthens time to the event:
+#'   below 1 when it extends survival), `lower` and `upper` (the 95% interval
+#'   of psi, `NA` outside `interval`), `switchers` (control patients with time
+#'   on treatment) and `data`, the data with the columns `adjusted_time` and
+#'   `adjusted_event`.
+#' @references Robins JM, Tsiatis AA. Correcting for non-compliance in
+#'   randomized trials using rank preserving structural failure time models.
+#'   Commun Stat Theory Methods. 1991;20(8):2609-2631.
+#'
+#'   Latimer NR, Abrams KR. NICE DSU Technical Support Document 16: adjusting
+#'   survival time estimates in the presence of treatment switching. 2014.
+#' @seealso [pex_fit_survival()]
+#' @export
+pex_rpsftm <- function(data, time, event, arm, experimental, treated_time,
+                       censor_time = NULL, interval = c(-3, 3)) {
+  fn <- "pex_rpsftm"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.data.frame(data)) refuse("'data' must be a data frame.")
+  column <- function(v) {
+    if (!is.character(v) || length(v) != 1L || !v %in% names(data)) {
+      refuse("'data' has no column ", .pex_q(as.character(v)[1L]), ".")
+    }
+    x <- data[[v]]
+    if (anyNA(x)) refuse("row ", which(is.na(x))[1L], " of ", .pex_q(v), " is missing.")
+    x
+  }
+  t <- column(time)
+  d <- column(event)
+  on <- column(treated_time)
+  if (!is.numeric(t) || any(t <= 0)) refuse(.pex_q(time), " must hold times above 0.")
+  if (!all(d %in% c(0, 1))) refuse(.pex_q(event), " must hold 1 (event) or 0 (censored).")
+  if (!is.numeric(on) || any(on < 0) || any(on > t * (1 + 1e-9))) {
+    refuse(.pex_q(treated_time), " must hold times on the treatment, from 0 to each ",
+           "patient's time.")
+  }
+  g <- as.character(column(arm))
+  if (length(unique(g)) != 2L || !isTRUE(experimental %in% g)) {
+    refuse(.pex_q(arm), " must have two values, one of them ", .pex_q(experimental), ".")
+  }
+  treated <- g == experimental
+  cens <- if (!is.null(censor_time)) column(censor_time)
+  if (!is.null(cens) && (!is.numeric(cens) || any(cens < t * (1 - 1e-9)))) {
+    refuse(.pex_q(censor_time), " must hold administrative censoring times, at least each ",
+           "patient's time.")
+  }
+  if (!is.numeric(interval) || length(interval) != 2L || !(interval[2L] > interval[1L])) {
+    refuse("'interval' must be two numbers, the second above the first.")
+  }
+  off <- pmax(t - on, 0)
+  counterfactual <- function(psi) {
+    u <- off + exp(psi) * on
+    e <- d
+    if (!is.null(cens)) {
+      limit <- pmin(cens, cens * exp(psi))
+      over <- u > limit
+      u[over] <- limit[over]
+      e[over] <- 0
+    }
+    list(u = u, e = e)
+  }
+  z_of <- function(psi) {
+    x <- counterfactual(psi)
+    .pex_logrank_z(x$u, x$e, treated)
+  }
+  grid <- seq(interval[1L], interval[2L], length.out = 601L)
+  z <- vapply(grid, z_of, 0)
+  # The value where z - target changes sign, refined by bisection; NA if it
+  # does not within the interval.
+  crossing <- function(target) {
+    s <- sign(z - target)
+    k <- which(s[-1L] != s[-length(s)] | s[-1L] == 0)
+    if (length(k) == 0L) return(NA_real_)
+    lo <- grid[k[1L]]
+    hi <- grid[k[1L] + 1L]
+    s_lo <- s[k[1L]]
+    for (i in seq_len(40L)) {
+      mid <- (lo + hi) / 2
+      if (sign(z_of(mid) - target) == s_lo) lo <- mid else hi <- mid
+    }
+    (lo + hi) / 2
+  }
+  psi <- crossing(0)
+  if (is.na(psi)) {
+    refuse("no value of psi from ", interval[1L], " to ", interval[2L], " balances the arms: ",
+           "widen 'interval', or check the times on treatment.")
+  }
+  bounds <- sort(c(crossing(1.959964), crossing(-1.959964)), na.last = TRUE)
+  x <- counterfactual(psi)
+  out <- data
+  out$adjusted_time <- ifelse(treated, t, x$u)
+  out$adjusted_event <- ifelse(treated, d, x$e)
+  structure(list(psi = psi, acceleration = exp(psi), lower = bounds[1L], upper = bounds[2L],
+                 switchers = sum(!treated & on > 0), recensored = !is.null(cens),
+                 data = out), class = "pex_rpsftm")
+}
+
+#' @export
+print.pex_rpsftm <- function(x, ...) {
+  cat("RPSFTM: psi ", format(signif(x$psi, 4)), " (95% interval ",
+      format(signif(x$lower, 4)), " to ", format(signif(x$upper, 4)), "), acceleration factor ",
+      format(signif(x$acceleration, 4)), "; ", x$switchers, " control patients switched",
+      if (!x$recensored) "; not recensored", "\n", sep = "")
+  invisible(x)
+}
+
+# The log-rank statistic (observed minus expected events of the group `g`,
+# over its standard deviation) of times and events (D304), in base R: at each
+# event time, those at risk (times at or after it) and the events.
+.pex_logrank_z <- function(time, event, g) {
+  ut <- sort(unique(time[event == 1]))
+  if (length(ut) == 0L) return(0)
+  n <- length(time) - findInterval(ut, sort(time), left.open = TRUE)
+  n1 <- sum(g) - findInterval(ut, sort(time[g]), left.open = TRUE)
+  dj <- tabulate(match(time[event == 1], ut), length(ut))
+  d1 <- tabulate(match(time[event == 1 & g], ut), length(ut))
+  p <- n1 / n
+  v <- sum(dj * p * (1 - p) * ifelse(n > 1, (n - dj) / (n - 1), 0))
+  if (!(v > 0)) return(0)
+  (sum(d1) - sum(dj * p)) / sqrt(v)
+}

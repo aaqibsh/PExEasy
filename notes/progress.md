@@ -28260,6 +28260,10 @@ R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_
 
 `pex_bootstrap_fit()` and its print (R/pex_fit_survival_f.R); page 6a's bootstrap panel. One test (run once: 4 passed; 60 resamples of a grouped Weibull in 3 s, bootstrap SDs within 4% of the normal SEs, the PSA drawing the resamples' values).
 
+## 11.172 Adjustment for treatment switching (D304)
+
+`pex_rpsftm()`, its print and `.pex_logrank_z()` (R/pex_fit_survival_f.R); page 6a's switching panel. One test (run once: 5 passed; a simulated trial with psi = -0.5 and 60% of control patients switching: psi recovered within 0.2, the interval covering it; the log-rank statistic squared equal to survival::survdiff's chi-square).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
