@@ -1237,6 +1237,7 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
                                Cost = .pex_fmt_cost(cc$cost), check.names = FALSE),
                     "llr", caption = "Costs by category"),
+    .pex_report_outcomes(res),
     "<h3>Paths</h3>",
     paste0("<p>", .pex_paths_note, "</p>"),
     unlist(lapply(intersect(res$model$strategies$name, res$paths$strategy), function(k) {
@@ -1290,6 +1291,7 @@ img, svg { max-width: 100%; height: auto; }
                                `Cost without discounting` = .pex_fmt_cost(cc$cost_undisc),
                                check.names = FALSE),
                     "llrr", caption = "Costs by category"),
+    .pex_report_outcomes(res),
     .pex_report_by_state(res),
     "<h3>Cohort trace</h3>",
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",

@@ -43,7 +43,8 @@ pex_model(
   dirichlet = NULL,
   price_changes = NULL,
   budget_scenarios = NULL,
-  budget_prevalent = NULL
+  budget_prevalent = NULL,
+  natural_outcomes = NULL
 )
 }
 \arguments{
@@ -368,6 +369,16 @@ people in it at the start of year 1 without the new technology) and
 that state, from its first cycle and without the values counted at the
 start, and their costs count in every year of the budget. It changes no
 result.}
+
+\item{natural_outcomes}{Data frame of outcomes counted in their own units
+(D255), such as strokes, hospital stays or cases detected: \code{name},
+\code{description}, \code{unit} (\code{"cycle"}, the default, or \code{"year"}: how
+\code{state_values} give them, as for cost categories), \code{discount} (\code{TRUE},
+the default: discounted at the effects' rate; \code{FALSE}: counted as they
+are) and \code{better} (\code{"fewer"}, the default, or \code{"more"}). Their names go
+in the \code{value} column of \code{state_values}, \code{entry_values} and
+\code{start_values}, and of a tree's \code{node_values}. \code{\link[=pex_outcomes]{pex_outcomes()}} gives
+each strategy's total and the cost of each one avoided or gained.}
 }
 \value{
 An object of class \code{pex_model}.

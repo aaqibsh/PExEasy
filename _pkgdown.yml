@@ -75,6 +75,7 @@ reference:
       - pex_run
       - pex_icer
       - pex_compare
+      - pex_outcomes
       - pex_severity
       - pex_dcea
       - pex_dcea_england

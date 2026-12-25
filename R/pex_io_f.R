@@ -1,6 +1,6 @@
 # PExEasy import, export and example models ---------------------------------------
 
-.pex_sections <- c("states", "strategies", "cost_categories", "parameters",
+.pex_sections <- c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
                    "correlations", "samples", "dirichlet", "calculations", "tables",
                    "transitions",
                    "curves", "initial_shares", "state_values", "entry_values", "start_values",

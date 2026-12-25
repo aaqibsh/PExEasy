@@ -14,7 +14,7 @@
 # rename or a deletion. The nodes of a decision tree carry row ids, so that a
 # rename reaches their values and their branches.
 
-.pex_named_sections <- c("states", "strategies", "cost_categories", "nodes")
+.pex_named_sections <- c("states", "strategies", "cost_categories", "natural_outcomes", "nodes")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
 .pex_des_name_sections <- c("items", "events", "resources")
 .pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections,
@@ -82,6 +82,18 @@
     # A cost per year is multiplied by the cycle length (D178): a tree has no
     # cycles, and a simulation counts its costs in its outcomes.
     if (isTRUE(model$type %in% c("decision_tree", "des"))) cols[1:2] else cols
+  },
+  # Outcomes counted in their own units (D255): a tree counts each once at a
+  # node, so it has no unit or discounting.
+  natural_outcomes = {
+    cols <- list(.pex_col("name", "Outcome"),
+                 .pex_col("description", "Description"),
+                 .pex_col("better", "Better when there are", "select", c("fewer", "more"),
+                          labels = c("Fewer", "More"), initial = "fewer"),
+                 .pex_col("unit", "Counts in the states", "select", .pex_cost_unit_names,
+                          labels = c("Per cycle", "Per year"), initial = "cycle"),
+                 .pex_col("discount", "Discounted", "check"))
+    if (identical(model$type, "decision_tree")) cols[1:3] else cols
   },
   # A node branches from a saved node, chosen from a list so that its name
   # cannot be misspelled; the first node has none (D119).
@@ -256,16 +268,17 @@
 
 .pex_grid_values <- function(model, section) {
   cats <- model$cost_categories$name
+  outs <- model$natural_outcomes$name
   switch(section,
          transitions = model$states$name,
-         state_values = c("utility", cats),
-         entry_values = c(cats, "qaly"),
+         state_values = c("utility", cats, outs),
+         entry_values = c(cats, "qaly", outs),
          curves = "curve",
          initial_shares = "share",
-         start_values = c(cats, "qaly"),
-         node_values = .pex_tree_value_names(cats),
+         start_values = c(cats, "qaly", outs),
+         node_values = .pex_tree_value_names(cats, outs),
          node_probabilities = "probability",
-         node_payoffs = c(cats, "qaly", "ly"))
+         node_payoffs = c(cats, "qaly", "ly", outs))
 }
 
 # The rows of a matrix grid: every state, except that a partitioned survival
@@ -423,7 +436,8 @@
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, paste0("r", seq_along(old)))
   label <- switch(section, states = "State", strategies = "Strategy",
-                  cost_categories = "Cost category", nodes = "Node")
+                  cost_categories = "Cost category", natural_outcomes = "Outcome",
+                  nodes = "Node")
   new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
   if (any(!nzchar(new_names))) {
     return(.pex_grid_fail(model, ids, paste(label, "names cannot be empty.")))
@@ -436,12 +450,17 @@
   # Cost categories share the value column with "utility" and "qaly" (and, in
   # a tree, "probability" and "ly"), so a category with such a name would
   # merge with those rows.
+  # Outcomes counted in their own units share the column too (D255), so a
+  # cost category and an outcome cannot have the same name.
   reserved <- if (section == "cost_categories") {
-    intersect(new_names, .pex_reserved_categories(model$type))
+    intersect(new_names, c(.pex_reserved_categories(model$type), model$natural_outcomes$name))
+  } else if (section == "natural_outcomes") {
+    intersect(new_names, c(.pex_reserved_categories(model$type), model$cost_categories$name))
   }
   if (length(reserved) > 0L) {
-    return(.pex_grid_fail(model, ids, paste0(.pex_q(reserved[1L]), " is a reserved ",
-                                             "name; choose another cost category name.")))
+    return(.pex_grid_fail(model, ids, paste0(.pex_q(reserved[1L]), " is a reserved name or ",
+                                             "the name of another value; choose another ",
+                                             tolower(label), " name.")))
   }
   row_ids <- if (is.null(rows$.id)) rep("", nrow(rows)) else .pex_text(rows$.id)
   blank <- !nzchar(row_ids)
@@ -563,12 +582,14 @@
       df$value[is_cat] <- rename(df$value[is_cat])
       x[[sec]] <- df
     }
-    x$price_changes <- follow(x$price_changes, "category")
-    cats <- x$analysis_settings$budget_categories
-    hit <- cats %in% names(map)
-    if (any(hit)) {
-      cats[hit] <- rename(cats[hit])
-      x$analysis_settings$budget_categories <- cats
+    if (section == "cost_categories") {
+      x$price_changes <- follow(x$price_changes, "category")
+      cats <- x$analysis_settings$budget_categories
+      hit <- cats %in% names(map)
+      if (any(hit)) {
+        cats[hit] <- rename(cats[hit])
+        x$analysis_settings$budget_categories <- cats
+      }
     }
   }
   x[[section]] <- rows

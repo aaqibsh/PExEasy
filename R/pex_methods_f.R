@@ -694,6 +694,7 @@ li { margin: 0.2em 0; }"
                  "cost categories: ", .pex_and(cats), ")")
              },
              ", QALYs and life years",
+             .pex_methods_natural(model),
              if (length(strategies) > 1L) {
                paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
              }, "."),
@@ -758,6 +759,19 @@ li { margin: 0.2em 0; }"
                                    Description = model$strategies$description),
                         caption = "Strategies"),
          .pex_doc_table(.pex_category_table(model), caption = "Cost categories")))
+}
+
+# The outcomes counted in their own units (D255), for the outcomes of the
+# methods: "" when there are none.
+.pex_methods_natural <- function(model) {
+  no <- model$natural_outcomes
+  if (is.null(no) || nrow(no) == 0L) return("")
+  tree <- model$type == "decision_tree"
+  each <- paste0(no$name, " (", no$better, " better",
+                 ifelse(tree | !no$discount, ", not discounted",
+                        ", discounted at the effects' rate"), ")")
+  paste0(", and outcomes counted in their own units: ", .pex_and(each),
+         ", each with the cost of one avoided or gained along its efficiency frontier")
 }
 
 # The curves of a partitioned survival model built cycle by cycle with

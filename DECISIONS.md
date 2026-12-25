@@ -9250,3 +9250,23 @@ later), **Open** (needs your input before going further).
   one model, with no formula to rewrite; NICE and others expect scenario
   analyses of the extrapolation.
 
+### D255. Outcomes counted in their own units — Adopted
+- **What:** a section `natural_outcomes` (`name`, `description`, `unit`
+  per cycle or per year, `discount` TRUE/FALSE, `better` fewer/more) for
+  Markov and partitioned survival models and trees. Their names go in the
+  `value` column of state, entry, start and node values; the engine counts
+  them as costs but discounts them at the effects' rate (`discount = TRUE`,
+  the default) or not at all; the results keep `natural_outcomes`
+  (`value` as counted, `value_undisc`), the PSA each sample's totals.
+  `pex_outcomes()` gives each total and the incremental analysis of
+  `pex_icer()` with the outcome (sign changed when fewer are better) as the
+  effect, or a PSA's means and intervals. Report, workbook, methods, app
+  grid and results card; the Tegaderm tree counts infections.
+- **Why:** cost per event avoided and cost-consequence tables are the
+  common way to report trees and many cohort models; discounting outcomes
+  at the effects' rate keeps their ratios consistent with costs, and
+  counting them as costs reuses the engine's paths for values.
+- **Not yet:** simulations (their outcomes of kind "other" already count
+  events; a direction for them would give the same tables), one-way and
+  scenario analyses of an outcome's cost.
+

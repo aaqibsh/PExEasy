@@ -1,0 +1,47 @@
+test_that("outcomes counted in their own units follow the trace and the tree (D255)", {
+  m <- pex_model(
+    states = data.frame(name = c("Healthy", "Sick", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B"),
+    settings = pex_settings(cycle_length = 0.5, n_cycles = 10, correction = "end"),
+    natural_outcomes = data.frame(name = c("strokes", "visits"), unit = c("cycle", "year"),
+                                  discount = c(FALSE, TRUE)),
+    parameters = data.frame(name = c("p_s", "rr"), value = c(0.1, 0.5)),
+    transitions = data.frame(strategy = rep(c("A", "B"), each = 5),
+                             from = rep(c("Healthy", "Healthy", "Sick", "Sick", "Dead"), 2),
+                             to = rep(c("Healthy", "Sick", "Sick", "Dead", "Dead"), 2),
+                             expression = c("C", "p_s", "C", "0.2", "1",
+                                            "C", "p_s * rr", "C", "0.2", "1")),
+    state_values = data.frame(strategy = "", state = c("Healthy", "Sick", "Healthy"),
+                              value = c("utility", "utility", "visits"),
+                              expression = c("1", "0.5", "2")),
+    entry_values = data.frame(strategy = "", state = "Sick", value = "strokes",
+                              expression = "1"))
+  res <- pex_run(m)
+  tr <- res$trace$A
+  no <- res$natural_outcomes
+  pick <- \(s, o, col = "value") no[[col]][no$strategy == s & no$outcome == o]
+  expect_equal(pick("A", "strokes"), sum(diff(tr[, "Sick"]) + 0.2 * tr[-nrow(tr), "Sick"]))
+  expect_equal(pick("A", "visits", "value_undisc"), sum(tr[-1L, "Healthy"]))
+  expect_equal(pick("A", "visits"), sum(tr[-1L, "Healthy"] * res$cycles$A$df_effect))
+  oc <- pex_outcomes(res)
+  expect_identical(oc$status[oc$outcome == "strokes"], c("dominated", "reference"))
+  expect_equal(oc$difference[oc$outcome == "strokes" & oc$strategy == "B"],
+               pick("B", "strokes") - pick("A", "strokes"))
+  expect_true("strokes" %in% .pex_grid_values(m, "entry_values"))
+  expect_identical(pex_from_json(pex_to_json(m))$natural_outcomes, m$natural_outcomes)
+  bad <- m
+  bad$natural_outcomes$better[1L] <- "less"
+  expect_match(pex_validate(bad)$message, "better must be", all = FALSE)
+  same <- pex_validate(pex_model(cost_categories = "visits", natural_outcomes = "visits"))
+  expect_match(same$message, "name of a cost category", all = FALSE)
+  expect_error(pex_outcomes(pex_run(pex_example("hiv"))), "counts no outcomes")
+
+  tg <- pex_example("tegaderm_tree")
+  tr_res <- pex_run(tg)
+  crbsi <- tr_res$natural_outcomes[tr_res$natural_outcomes$outcome == "crbsi", ]
+  expect_equal(crbsi$value, 0.0148 * c(1, 0.402))
+  psa <- pex_run_psa(tg, n_sim = 20, seed = 1)
+  expect_identical(dim(psa$natural_outcomes), c(20L, 2L, 2L))
+  expect_named(pex_outcomes(psa), c("outcome", "strategy", "better", "mean", "lower", "upper",
+                                    "difference", "difference_lower", "difference_upper"))
+})

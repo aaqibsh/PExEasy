@@ -89,6 +89,9 @@
   states <- model$states$name
   strategies <- model$strategies$name
   cats <- model$cost_categories$name
+  # Outcomes counted in their own units (D255) follow the cost categories
+  # among each kind of value.
+  outs <- model$natural_outcomes$name
   S <- length(states)
   calc_names <- model$calculations$name
   calc_vars <- lapply(comp$calc_expr, all.vars)
@@ -154,9 +157,9 @@
       }
     }
     sv <- value_cells(model$state_values, comp$sv_expr, comp$sv_where,
-                      c("utility", cats), s)
+                      c("utility", cats, outs), s)
     ev <- value_cells(model$entry_values, comp$ev_expr, comp$ev_where,
-                      c("qaly", cats), s)
+                      c("qaly", cats, outs), s)
     # States with a time-dependent transition from them or state value.
     state_td <- row_td
     for (cl in unlist(sv, recursive = FALSE)) if (cl$td) state_td[cl$j] <- TRUE
@@ -184,7 +187,7 @@
     # Values counted once at the start (D98): QALYs then cost categories, the
     # cells of the states they are for. The checks refuse what is guarded here.
     bv <- value_cells(model$start_values, comp$start_expr, comp$start_where,
-                      c("qaly", cats), s)
+                      c("qaly", cats, outs), s)
     if (any(vapply(unlist(bv, recursive = FALSE),
                    \(cl) is.null(cl$expr) || is.na(cl$j) || cl$td || cl$sd, TRUE))) {
       stop("The model has errors; run pex_validate() for details.", call. = FALSE)
@@ -242,6 +245,11 @@
     type = model$type,
     states = states, S = S, dead = model$states$dead, init = model$states$initial,
     strategies = strategies, K = length(strategies), cats = cats,
+    # An outcome's count per year counts for the length of each cycle, and it
+    # is discounted at the effects' rate unless it is counted as it is (D255).
+    outs = outs,
+    out_h = ifelse(model$natural_outcomes$unit == "year", model$settings$cycle_length, 1),
+    out_disc = model$natural_outcomes$discount,
     par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
     calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_td = calc_td, calc_sd = calc_sd, L = unname(.pex_tracked_states(model, comp)),
@@ -444,6 +452,7 @@
   L <- prep$L
   n_cat <- length(prep$cats)
   cat_h <- prep$cat_h
+  n_out <- length(prep$outs)
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   # Rates cannot follow the time in a state (D186); the checks refuse it.
   rates <- isTRUE(prep$rates)
@@ -457,7 +466,8 @@
               cost_undisc = res_mat(), qaly_undisc = res_mat(),
               ly_undisc = res_mat(),
               cat_disc = array(0, c(R, n_cat, K)),
-              cat_undisc = array(0, c(R, n_cat, K)))
+              cat_undisc = array(0, c(R, n_cat, K)),
+              oc_disc = array(0, c(R, n_out, K)), oc_undisc = array(0, c(R, n_out, K)))
   # The undiscounted cost of each category in each of the first
   # `budget_years` years after starting (runs x years x strategies x
   # categories), for the budget impact of a PSA (D94).
@@ -484,6 +494,8 @@
       }
       out$cat_disc[rows, , ] <- part$cat_disc
       out$cat_undisc[rows, , ] <- part$cat_undisc
+      out$oc_disc[rows, , ] <- part$oc_disc
+      out$oc_undisc[rows, , ] <- part$oc_undisc
       if (budget_years > 0L) out$cat_years[rows, , , ] <- part$cat_years
       if (keep_trace) {
         for (nm in prep$strategies) out$traces[[nm]][rows, , ] <- part$traces[[nm]]
@@ -914,9 +926,12 @@
       if (min(m_prev) < 0) m_prev[m_prev < 0] <- 0
     }
     # Values counted once at the start (D98): for each value (QALYs, then the
-    # cost categories), runs x states per person, and in `v0` their totals
-    # for the starting shares, undiscounted. They count in the first cycle.
-    v0 <- matrix(0, R, 1L + n_cat)
+    # cost categories, then the outcomes counted in their own units), runs x
+    # states per person, and in `v0` their totals for the starting shares,
+    # undiscounted. They count in the first cycle.
+    cat_cols <- 1L + seq_len(n_cat)
+    out_cols <- 1L + n_cat + seq_len(n_out)
+    v0 <- matrix(0, R, 1L + n_cat + n_out)
     if (st$has_bv) {
       V0 <- lapply(st$bv, function(cells) {
         V <- matrix(0, R, S)
@@ -925,12 +940,13 @@
       })
       for (v in seq_along(V0)) v0[, v] <- rowSums(m_prev * V0[[v]])
     }
-    cat_d <- cat_u <- v0[, -1L, drop = FALSE]
+    cat_d <- cat_u <- v0[, cat_cols, drop = FALSE]
+    oc_d <- oc_u <- v0[, out_cols, drop = FALSE]
     qaly_d <- qaly_u <- v0[, 1L]
     ly_d <- ly_u <- numeric(R)
     if (budget_years > 0L) {
       cat_y <- array(0, c(R, budget_years, n_cat))
-      cat_y[, 1L, ] <- v0[, -1L]
+      cat_y[, 1L, ] <- v0[, cat_cols]
     }
     # Tunnel occupancy: runs x cycles in the state; everyone starts in the
     # first cycle in their state.
@@ -1178,6 +1194,15 @@
             for (y in years_of[[t]]) cat_y[, y, c] <- cat_y[, y, c] + year_share[y, t] * c_t
           }
         }
+        # Outcomes counted in their own units (D255), as costs are, but
+        # discounted at the effects' rate or not at all.
+        for (o in seq_len(n_out)) {
+          v <- 1L + n_cat + o
+          o_t <- if (sv_used[v]) value(v, occ, occ_t) * prep$out_h[o] else numeric(R)
+          if (st$has_entry && ev_used[v]) o_t <- o_t + rowSums(inflow * Ve[[v]])
+          oc_u[, o] <- oc_u[, o] + o_t
+          oc_d[, o] <- oc_d[, o] + if (prep$out_disc[o]) o_t * dfe else o_t
+        }
         qaly_u <- qaly_u + q_t
         qaly_d <- qaly_d + q_t * dfe
         ly_u <- ly_u + l_t
@@ -1228,16 +1253,18 @@
     out$ly_undisc[, s] <- ly_u
     out$cat_disc[, , s] <- cat_d
     out$cat_undisc[, , s] <- cat_u
+    out$oc_disc[, , s] <- oc_d
+    out$oc_undisc[, , s] <- oc_u
     if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
     if (keep_trace) out$traces[[s]] <- tr_s
     if (keep_cycles) {
       nm <- st$name
       # The values at the start count in the first cycle, undiscounted.
-      c0 <- sum(v0[1L, -1L])
+      c0 <- sum(v0[1L, cat_cols])
       cyc[1L, ] <- cyc[1L, ] + c(c0, v0[1L, 1L], 0, c0, v0[1L, 1L], 0)
-      cyc_cat[1L, ] <- cyc_cat[1L, ] + v0[1L, -1L]
-      cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, -1L]
-      out$start_values[[nm]] <- v0[1L, ]
+      cyc_cat[1L, ] <- cyc_cat[1L, ] + v0[1L, cat_cols]
+      cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, cat_cols]
+      out$start_values[[nm]] <- v0[1L, c(1L, cat_cols)]
       out$trace[[nm]] <- trace
       if (psm) out$medians[[nm]] <- psm_medians(trace)
       out$by_state[[nm]] <- by_state
@@ -1283,12 +1310,24 @@
     cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]),
     stringsAsFactors = FALSE
   )
+  # Outcomes counted in their own units (D255): each strategy's total as the
+  # outcome counts it (discounted at the effects' rate when its `discount` is
+  # TRUE) and without discounting; NULL when the model counts none.
+  no <- model$natural_outcomes
+  natural_outcomes <- if (nrow(no) > 0L) {
+    undisc <- as.vector(out$oc_undisc[1L, , , drop = FALSE])
+    data.frame(strategy = rep(strategies, each = nrow(no)), outcome = rep(no$name, K),
+               value = ifelse(rep(no$discount, K), as.vector(out$oc_disc[1L, , , drop = FALSE]),
+                              undisc),
+               value_undisc = undisc, stringsAsFactors = FALSE)
+  }
   # A decision tree has no cycles or states, but paths (D119).
   if (model$type == "decision_tree") {
     paths <- do.call(rbind, unname(out$paths[strategies]))
     rownames(paths) <- NULL
     return(structure(list(model = model, summary = summary,
-                          costs_by_category = costs_by_category, paths = paths,
+                          costs_by_category = costs_by_category,
+                          natural_outcomes = natural_outcomes, paths = paths,
                           checks = checks[checks$severity == "warning", , drop = FALSE]),
                      class = "pex_results"))
   }
@@ -1322,7 +1361,8 @@
                          cost = bs[, 3L], ly_undisc = bs[, 4L], qaly_undisc = bs[, 5L],
                          cost_undisc = bs[, 6L], stringsAsFactors = FALSE)
   structure(list(model = model, summary = summary,
-                 costs_by_category = costs_by_category, by_state = by_state,
+                 costs_by_category = costs_by_category,
+                 natural_outcomes = natural_outcomes, by_state = by_state,
                  trace = out$trace, cycles = out$cycles,
                  cycles_by_category = cycles_by_category, start_values = start_values,
                  medians = out$medians,

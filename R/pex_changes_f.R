@@ -4,7 +4,8 @@
 # list the sections. A correlation is matched by its pair of parameters in
 # either order.
 .pex_change_keys <- list(
-  states = "name", strategies = "name", cost_categories = "name", parameters = "name",
+  states = "name", strategies = "name", cost_categories = "name", natural_outcomes = "name",
+  parameters = "name",
   correlations = c("parameter_1", "parameter_2"), samples = c("set", "sample", "parameter"),
   dirichlet = "parameter", calculations = "name",
   tables = c("name", "x"), transitions = c("strategy", "from", "to"),
@@ -25,6 +26,7 @@
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
+  natural_outcomes = "Outcomes in their own units",
   parameters = "Parameters", correlations = "Correlations", samples = "Samples",
   dirichlet = "Dirichlet groups", calculations = "Calculations",
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",

@@ -97,6 +97,11 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                                         " per QALY."))
     add("Incremental", sm$incremental, "The full incremental analysis.")
     add("Costs by category", res$costs_by_category, "Each strategy's costs by category.")
+    if (is.data.frame(res$natural_outcomes)) {
+      add("Outcomes", pex_outcomes(res),
+          paste0("Each strategy's outcomes counted in their own units and the cost of each ",
+                 "one avoided or gained (D255)."))
+    }
     if (is.data.frame(res$by_state)) {
       add("By state", res$by_state, "Each strategy's results by health state.")
     }

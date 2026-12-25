@@ -2192,7 +2192,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
       stringsAsFactors = FALSE))
   }
   prep <- .pex_prepare(run_model)
-  costs_by_year <- NULL
+  costs_by_year <- natural_outcomes <- NULL
   if (model$type == "des") {
     # A simulation's samples are one run_sim(), which seeds each sample by
     # its number, so they cannot be split into chunks.
@@ -2207,6 +2207,12 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
       costs_by_year <- array(0, c(n_sim, years, prep$K, length(prep$cats)),
                              dimnames = list(NULL, NULL, prep$strategies, prep$cats))
     }
+    # Each sample's outcomes counted in their own units, as each counts them
+    # (D255).
+    n_out <- length(prep$outs)
+    natural_outcomes <- if (n_out > 0L) {
+      array(0, c(n_sim, n_out, prep$K), dimnames = list(NULL, prep$outs, prep$strategies))
+    }
     chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))
     parts <- vector("list", length(chunks))
     done <- 0L
@@ -2216,6 +2222,11 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                                 run_labels = function(i) paste("PSA sample", idx[i]),
                                 budget_years = years)
       if (years > 0L) costs_by_year[idx, , , ] <- parts[[k]]$cat_years
+      if (n_out > 0L) {
+        counted <- parts[[k]]$oc_undisc
+        counted[, prep$out_disc, ] <- parts[[k]]$oc_disc[, prep$out_disc, , drop = FALSE]
+        natural_outcomes[idx, , ] <- counted
+      }
       done <- done + length(idx)
       if (is.function(progress)) progress(done, n_sim)
     }
@@ -2227,7 +2238,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                  cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
                  cost_undisc = stack("cost_undisc"),
                  qaly_undisc = stack("qaly_undisc"),
-                 ly_undisc = stack("ly_undisc"), costs_by_year = costs_by_year),
+                 ly_undisc = stack("ly_undisc"), costs_by_year = costs_by_year,
+                 natural_outcomes = natural_outcomes),
             class = "pex_psa")
 }
 

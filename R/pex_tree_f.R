@@ -10,7 +10,7 @@
 # times the value there.
 
 # The values a node can have, in the order of `node_values`.
-.pex_tree_value_names <- \(cats) c("probability", cats, "qaly", "ly")
+.pex_tree_value_names <- \(cats, outs = character()) c("probability", cats, "qaly", "ly", outs)
 
 # Rows with nothing in them are dropped.
 .pex_norm_nodes <- function(x) {
@@ -82,6 +82,7 @@
   .pex_check_settings(log, model)
   .pex_check_strategies(log, model)
   .pex_check_categories(log, model)
+  .pex_check_natural_outcomes(log, model)
   par <- model$parameters$name
   calc <- model$calculations$name
   tbl <- unique(model$tables$name)
@@ -163,7 +164,7 @@
   nv <- model$node_values
   if (nrow(nv) == 0L) return(invisible())
   cats <- model$cost_categories$name
-  values <- .pex_tree_value_names(cats)
+  values <- .pex_tree_value_names(cats, model$natural_outcomes$name)
   known <- list(strategy = model$strategies$name, node = model$nodes$name)
   for (col in names(known)) {
     for (k in which(!nv[[col]] %in% known[[col]])) {
@@ -322,7 +323,9 @@
   nodes <- model$nodes$name
   strategies <- model$strategies$name
   cats <- model$cost_categories$name
-  kinds <- c(cats, "qaly", "ly")
+  # Outcomes counted in their own units come last (D255).
+  outs <- model$natural_outcomes$name
+  kinds <- c(cats, "qaly", "ly", outs)
   nv <- model$node_values
   if (anyDuplicated(paste(nv$strategy, nv$node, nv$value, sep = "\r")) > 0L ||
       !all(nv$node %in% nodes) || !all(nv$value %in% c("probability", kinds))) {
@@ -365,7 +368,8 @@
     tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
   }
   list(type = model$type, strategies = strategies, K = length(strategies), cats = cats,
-       kinds = kinds, nodes = nodes, root = tr$root, children = tr$children,
+       outs = outs, out_disc = rep(FALSE, length(outs)), kinds = kinds, nodes = nodes,
+       root = tr$root, children = tr$children,
        chance = tr$walk[has_children], ends = ends, paths = paths,
        path_text = vapply(paths, function(p) {
          if (length(p) == 1L) nodes[p] else paste(nodes[p[-1L]], collapse = " > ")
@@ -391,9 +395,10 @@
   cats <- seq_len(n_cat)
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   label <- .pex_label_fun(run_labels)
+  n_out <- length(prep$outs)
   res_mat <- \() matrix(0, R, K, dimnames = list(NULL, prep$strategies))
   out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(),
-              cat_disc = array(0, c(R, n_cat, K)))
+              cat_disc = array(0, c(R, n_cat, K)), oc_disc = array(0, c(R, n_out, K)))
   if (budget_years > 0L) out$cat_years <- array(0, c(R, budget_years, K, n_cat))
   if (keep_cycles) out$paths <- out$diag <- list()
   for (s in seq_len(K)) {
@@ -440,6 +445,7 @@
     out$cost[, s] <- rowSums(totals[, cats, drop = FALSE])
     out$qaly[, s] <- totals[, n_cat + 1L]
     out$ly[, s] <- totals[, n_cat + 2L]
+    out$oc_disc[, , s] <- totals[, n_cat + 2L + seq_len(n_out), drop = FALSE]
     if (budget_years > 0L) out$cat_years[, 1L, s, ] <- totals[, cats, drop = FALSE]
     if (keep_cycles) {
       # The values of the nodes on each path, per person who takes it.
@@ -459,6 +465,7 @@
   out$qaly_undisc <- out$qaly
   out$ly_undisc <- out$ly
   out$cat_undisc <- out$cat_disc
+  out$oc_undisc <- out$oc_disc
   out
 }
 
@@ -836,7 +843,10 @@
     cbind("Tegaderm", event, "probability",
           of_event(c("p_crbsi * hr_crbsi", "p_lsi * hr_lsi", "r_derm * rr_derm"))),
     cbind("", event, "cost", of_event(c("c_crbsi", "c_lsi", "c_derm"))),
-    cbind("", setdiff(c(crbsi, lsi, derm), event), "probability", "C"))
+    cbind("", setdiff(c(crbsi, lsi, derm), event), "probability", "C"),
+    # The infections counted at their nodes (D255).
+    c("", crbsi[1L], "crbsi", "1"),
+    cbind("", lsi[c(1L, 3L)], "lsi", "1"))
   pex_model(
     name = "Tegaderm dressings for catheters (Jenks et al. 2016)",
     description = paste(
@@ -844,7 +854,8 @@
       "dressing (Tegaderm CHG) with a standard dressing for central venous and arterial",
       "catheters, for NICE: a catheter may cause a bloodstream infection (CRBSI), a local",
       "infection (LSI) and dermatitis, and Tegaderm lowers the rates of the infections.",
-      "Costs only, in pounds. The one-way ranges are the 95% intervals of the",
+      "Costs in pounds, and the infections each dressing avoids, counted in their own",
+      "units (the cost of each one avoided). The one-way ranges are the 95% intervals of the",
       "distributions of the paper's Table 4 as the vignette gives them, and the PSA",
       "draws from those distributions, but for the ratios: the two hazard ratios are",
       "log-normal with the paper's estimate, 0.402 (95% CI 0.186 to 0.868, symmetric on",
@@ -857,6 +868,10 @@
     settings = pex_settings(currency = "GBP", comparator = "Standard"),
     strategies = data.frame(name = c("Standard", "Tegaderm"),
                             description = c("Standard dressing", "Tegaderm CHG dressing")),
+    natural_outcomes = data.frame(
+      name = c("crbsi", "lsi"),
+      description = c("Catheter-related bloodstream infections per patient",
+                      "Local site infections per patient")),
     parameters = data.frame(
       name = c("r_crbsi", "r_lsi", "r_derm", "hr_crbsi", "hr_lsi", "rr_derm", "c_crbsi",
                "c_lsi", "c_derm", "n_dressings", "n_cathdays"),

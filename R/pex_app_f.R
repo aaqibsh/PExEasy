@@ -2036,6 +2036,16 @@ pexeasy_app <- function(model = NULL) {
       tree_only(.pex_guided("tree_values")),
       shiny::h5("Cost categories"),
       .pex_grid_div("grid_cost_categories"),
+      # Outcomes counted in their own units (D255), not in simulations.
+      shiny::conditionalPanel(
+        "input.set_type != 'des'",
+        shiny::h5("Outcomes counted in their own units (optional)"),
+        shiny::p(class = "text-muted",
+                 "Events such as strokes, hospital stays or cases detected, counted as costs",
+                 "are: name them here and give their numbers in the values below, in each",
+                 "state, on entering a state or at each node. The results then give each",
+                 "strategy's count and the cost of each one avoided or gained."),
+        .pex_grid_div("grid_natural_outcomes")),
       tree_only(
         shiny::h5("Costs and effects at each node"),
         shiny::selectInput("nv_strategy", "Strategy", character(0)),
@@ -2149,6 +2159,10 @@ pexeasy_app <- function(model = NULL) {
     bslib::card(bslib::card_header("Incremental analysis"),
                 .pex_plot_output("res_frontier", 380, readout = TRUE),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
+    shiny::conditionalPanel(
+      "input.set_type != 'des'",
+      bslib::card(bslib::card_header("Outcomes in their own units"),
+                  shiny::uiOutput("res_outcomes"))),
     bslib::card(
       bslib::card_header("Severity of the condition"),
       shiny::p(class = "text-muted",
@@ -3146,7 +3160,8 @@ pexeasy_app <- function(model = NULL) {
   # its engine (D181), or gives the files that run it in R on the user's
   # computer (D146).
   web <- isTRUE(getOption("pexeasy.web"))
-  grid_sections <- c("states", "strategies", "cost_categories", "parameters",
+  grid_sections <- c("states", "strategies", "cost_categories", "natural_outcomes",
+                     "parameters",
                      "correlations", "dirichlet", "calculations", "tables", "transitions",
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
@@ -3175,6 +3190,8 @@ pexeasy_app <- function(model = NULL) {
                                     "calibration_targets", "items", "reactions"),
                      cost_categories = c("state_values", "entry_values", "start_values",
                                          "node_payoffs", "price_changes"),
+                     natural_outcomes = c("state_values", "entry_values", "start_values",
+                                          "node_payoffs"),
                      outcomes = "price_changes",
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
@@ -4858,6 +4875,18 @@ pexeasy_app <- function(model = NULL) {
                         check.names = FALSE)
       if (tree_shown()) out[1:4] else out
     }, align = \() if (tree_shown()) "lrrr" else "lrrrrr")
+    # Outcomes counted in their own units (D255): the cost-consequence table
+    # and each outcome's incremental analysis.
+    output$res_outcomes <- shiny::renderUI({
+      res <- need_results()
+      if (is.null(res$natural_outcomes)) {
+        return(shiny::p(class = "text-muted",
+                        "Count outcomes such as strokes, hospital stays or cases detected in",
+                        "Build > 7. Costs (Outcomes counted in their own units): here",
+                        "each strategy's count and the cost of each one avoided or gained."))
+      }
+      shiny::HTML(paste(.pex_report_outcomes(res)[-1L], collapse = "\n"))
+    })
     output$res_paths <- shiny::renderTable({
       res <- need_results()
       shiny::validate(shiny::need(!is.null(res$paths), "Only decision trees have paths."))

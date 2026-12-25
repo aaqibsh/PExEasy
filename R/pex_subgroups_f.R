@@ -278,11 +278,13 @@ pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_siz
   # last year keeps none (D220).
   pop <- out[[1L]]
   yearly <- all(vapply(out, \(psa) !is.null(psa$costs_by_year), logical(1)))
+  counted <- all(vapply(out, \(psa) !is.null(psa$natural_outcomes), logical(1)))
   for (f in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc",
-              if (yearly) "costs_by_year")) {
+              if (yearly) "costs_by_year", if (counted) "natural_outcomes")) {
     pop[[f]] <- Reduce(`+`, Map(\(psa, w) psa[[f]] * w, out[-1L], ch$weights))
   }
   if (!yearly) pop["costs_by_year"] <- list(NULL)
+  if (!counted) pop["natural_outcomes"] <- list(NULL)
   pop$checks <- pop$checks[0L, , drop = FALSE]
   out[[.pex_population_label]] <- pop
   structure(list(model = model, weights = stats::setNames(ch$weights, subgroups), runs = out),

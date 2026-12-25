@@ -39,6 +39,8 @@
                 max_cycle_in_state = NA_real_),
   strategies = list(name = "", description = ""),
   cost_categories = list(name = "", description = "", unit = "cycle"),
+  natural_outcomes = list(name = "", description = "", unit = "cycle", discount = TRUE,
+                          better = "fewer"),
   parameters = list(name = "", description = "", value = NA_real_,
                     dist = "fixed", se = NA_real_, min = NA_real_,
                     max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = ""),
@@ -850,6 +852,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   per cycle (`"cycle"`, the default) or per year (`"year"`); models with
 #'   cycles multiply a cost per year by the cycle length. One-off costs and
 #'   costs at the start are counted once in either unit.
+#' @param natural_outcomes Data frame of outcomes counted in their own units
+#'   (D255), such as strokes, hospital stays or cases detected: `name`,
+#'   `description`, `unit` (`"cycle"`, the default, or `"year"`: how
+#'   `state_values` give them, as for cost categories), `discount` (`TRUE`,
+#'   the default: discounted at the effects' rate; `FALSE`: counted as they
+#'   are) and `better` (`"fewer"`, the default, or `"more"`). Their names go
+#'   in the `value` column of `state_values`, `entry_values` and
+#'   `start_values`, and of a tree's `node_values`. [pex_outcomes()] gives
+#'   each strategy's total and the cost of each one avoided or gained.
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
 #'   `"lognormal"`, `"uniform"`, `"triangular"`, `"pert"` (beta-PERT),
@@ -1256,12 +1267,13 @@ pex_model <- function(name = "Untitled model", description = "",
                       calibration_targets = NULL, calibration_parameters = NULL,
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
-                      budget_prevalent = NULL) {
+                      budget_prevalent = NULL, natural_outcomes = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
     analysis_settings = analysis_settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
+    natural_outcomes = natural_outcomes,
     parameters = parameters, correlations = correlations, samples = samples,
     dirichlet = dirichlet, calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
@@ -1751,6 +1763,18 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_df(x, section)
 }
 
+# Outcomes counted in their own units (D255): rows without a name or a
+# description dropped, a blank unit per cycle and a blank direction "fewer".
+.pex_norm_natural_outcomes <- function(x) {
+  out <- .pex_named_df(x, "natural_outcomes")
+  out <- .pex_rows(out, nzchar(out$name) | nzchar(out$description))
+  out$unit <- tolower(out$unit)
+  out$unit[!nzchar(out$unit)] <- "cycle"
+  out$better <- tolower(out$better)
+  out$better[!nzchar(out$better)] <- "fewer"
+  out
+}
+
 # The first state takes the whole cohort when the shares are not given, as
 # when the states are given by their names.
 .pex_norm_states <- function(x) {
@@ -2035,7 +2059,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   # A blank unit is per cycle, as in the files written before units (D178).
   cost_categories$unit <- tolower(cost_categories$unit)
   cost_categories$unit[!nzchar(cost_categories$unit)] <- "cycle"
-  value_order <- c("utility", "qaly", cost_categories$name)
+  natural_outcomes <- .pex_norm_natural_outcomes(x[["natural_outcomes"]])
+  value_order <- c("utility", "qaly", cost_categories$name, natural_outcomes$name)
   nodes <- .pex_norm_nodes(x[["nodes"]])
 
   model <- list(
@@ -2048,6 +2073,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     states = states,
     strategies = strategies,
     cost_categories = cost_categories,
+    natural_outcomes = natural_outcomes,
     parameters = .pex_norm_parameters(x[["parameters"]]),
     correlations = .pex_norm_correlations(x[["correlations"]]),
     samples = .pex_norm_samples(x[["samples"]]),
@@ -2091,7 +2117,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
     node_values = .pex_expand(x[["node_values"]], "node_values", c("node", "value"),
                               strategies$name,
                               list(node = nodes$name,
-                                   value = .pex_tree_value_names(cost_categories$name)))
+                                   value = .pex_tree_value_names(cost_categories$name,
+                                                                 natural_outcomes$name)))
   )
   structure(model, class = "pex_model")
 }
@@ -2352,6 +2379,34 @@ pex_set_samples <- function(model, samples, set = "Samples",
   for (k in which(!cc$unit %in% c("", .pex_cost_unit_names))) {
     log$add("error", "Costs", cc$name[k], "Cost category ", .pex_q(cc$name[k]),
             ": the unit must be \"cycle\" or \"year\" (not ", .pex_q(cc$unit[k]), ").")
+  }
+}
+
+# Outcomes counted in their own units (D255): names as cost categories have,
+# none of a cost category or of another value of the states, and known
+# units and directions. A simulation counts its outcomes in its own section.
+.pex_check_natural_outcomes <- function(log, model) {
+  no <- model$natural_outcomes
+  if (is.null(no) || nrow(no) == 0L) return(invisible())
+  if (model$type == "des") {
+    log$add("warning", "Outcomes", "", "A simulation counts its outcomes in its outcomes of ",
+            "kind \"other\", so its outcomes counted in their own units are not used.")
+    return(invisible())
+  }
+  .pex_check_names(log, "Outcomes", "Outcome", no$name)
+  taken <- c(.pex_reserved_categories(model$type), model$cost_categories$name)
+  for (nm in intersect(no$name, taken)) {
+    log$add("error", "Outcomes", nm, "Outcome ", .pex_q(nm), " has the name of ",
+            if (nm %in% model$cost_categories$name) "a cost category" else "another value",
+            "; choose another.")
+  }
+  for (k in which(!no$unit %in% .pex_cost_unit_names)) {
+    log$add("error", "Outcomes", no$name[k], "Outcome ", .pex_q(no$name[k]),
+            ": the unit must be \"cycle\" or \"year\" (not ", .pex_q(no$unit[k]), ").")
+  }
+  for (k in which(!no$better %in% c("fewer", "more"))) {
+    log$add("error", "Outcomes", no$name[k], "Outcome ", .pex_q(no$name[k]),
+            ": better must be \"fewer\" or \"more\" (not ", .pex_q(no$better[k]), ").")
   }
 }
 
@@ -3111,7 +3166,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   cats <- model$cost_categories$name
   for (sec in c("state_values", "entry_values", "start_values")) {
     df <- model[[sec]]
-    allowed <- c(if (sec == "state_values") "utility" else "qaly", cats)
+    allowed <- c(if (sec == "state_values") "utility" else "qaly", cats,
+                 model$natural_outcomes$name)
     lab <- switch(sec, state_values = "Costs & utilities", entry_values = "One-off values",
                   start_values = "Values at the start")
     unknown(df, "strategy", strategies, lab, "strategy")
@@ -3386,6 +3442,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_states(log, model)
   .pex_check_strategies(log, model)
   .pex_check_categories(log, model)
+  .pex_check_natural_outcomes(log, model)
   ids <- c(model$parameters$name, model$calculations$name, unique(model$tables$name))
   .pex_check_names(log, "Parameters", "Parameter, calculation and table", ids)
   .pex_check_identifiers(log, "Parameters", "Parameter", model$parameters$name)

@@ -28047,6 +28047,18 @@ its hazard from its survival by a small step), `_pkgdown.yml`. One test
 `pex_add_curve_scenarios()`, `weights = "best"`, page 6a's choice and box,
 `_pkgdown.yml`. One test (run once: 5 passed).
 
+## 11.123 Outcomes counted in their own units (D255)
+
+Section `natural_outcomes` (`.pex_cols`, `pex_model()`, `.pex_norm_natural_outcomes()`,
+`.pex_check_natural_outcomes()`, `.pex_sections`), values and tree values;
+engine (`outs`, `out_h`, `out_disc`, `oc_disc`/`oc_undisc`), tree engine,
+`.pex_make_results()`, PSA arrays and the subgroups' population; new file
+`R/pex_outcomes_f.R` (`pex_outcomes()`, cost-consequence and outcome tables,
+report section); methods sentence, workbook sheet, changes labels; app grid
+(named section, renames, reserved names), value choices, results card;
+Tegaderm tree's infections. New test file (run once: 13 passed); smoke:
+counts equal hand sums from the trace, discounting as QALYs.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
