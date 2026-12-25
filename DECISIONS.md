@@ -9270,3 +9270,20 @@ later), **Open** (needs your input before going further).
   events; a direction for them would give the same tables), one-way and
   scenario analyses of an outcome's cost.
 
+### D256. A distribution calculator with a picture — Adopted
+- **What:** `pex_distribution(dist, ...)` from one of: value and SE (as
+  the parameters take them), mean and SD (a lognormal's turned into its
+  median and log SD, with a note that the base case is then the median),
+  an estimate and interval (`pex_se_from_ci()`, fitted at both limits for
+  beta and gamma), median and quartiles (normal and lognormal in closed
+  form, beta and gamma by least squares on the quartiles, with a note when
+  no such distribution fits), events out of n (Beta(r, n - r)) or in a
+  time at risk (Gamma(r, T)), or a range (uniform, triangular, PERT); a
+  truncated normal is cut at `min`/`max`. Its quantiles come from
+  `.pex_quantile()`, so the picture and summary are what the PSA draws;
+  the density is drawn relative to its peak. `pex_set_distribution()`;
+  the app's card on the parameters page.
+- **Why:** the commonest question when entering a PSA is which parameters
+  of which distribution match the published numbers; seeing the draws
+  before using them catches wrong standard errors and scales.
+

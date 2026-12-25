@@ -1307,6 +1307,7 @@ pexeasy_app <- function(model = NULL) {
 # What each of the app's plots shows, for screen readers (D240).
 .pex_plot_alt <- list(
   cv_plot = "The PSA's mean results against the number of samples (convergence)",
+  dc_plot = "The distribution a parameter's values are drawn from in the probabilistic analysis",
   dcea_plane = "The equity-efficiency impact plane of the distributional analysis",
   dsa_plot = "Tornado diagram of the one-way sensitivity analysis",
   fit_plot = "Fitted survival curves over the Kaplan-Meier curve",
@@ -1786,6 +1787,72 @@ pexeasy_app <- function(model = NULL) {
                  shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
       bslib::accordion(
         open = FALSE,
+        # A parameter's distribution from what its source reports, drawn as
+        # the PSA would draw it (D256).
+        bslib::accordion_panel(
+          "Distribution calculator",
+          shiny::p(class = "text-muted",
+                   "Choose a parameter and a distribution, and enter what the source reports:",
+                   "the picture shows the values the probabilistic analysis would draw, and",
+                   "the button gives the parameter this distribution."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("dc_param", "Parameter", character(0), width = "14rem"),
+                     shiny::selectInput("dc_dist", "Distribution",
+                                        stats::setNames(.pex_calc_dists,
+                                                        .pex_dist_labels[.pex_calc_dists]),
+                                        width = "12rem"),
+                     shiny::selectInput("dc_from", "From", c(
+                       "Its value and standard error" = "se",
+                       "A mean and a standard deviation" = "mean_sd",
+                       "An estimate and its confidence interval" = "interval",
+                       "A median and quartiles" = "iqr",
+                       "Events out of a number of people (beta)" = "events_n",
+                       "Events in a time at risk (gamma)" = "events_time",
+                       "A minimum, most likely value and maximum" = "range"),
+                       width = "20rem")),
+          shiny::div(class = "pex-inline",
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'se'", class = "pex-inline",
+                       shiny::numericInput("dc_value", "Value", NA, width = "8rem"),
+                       shiny::numericInput("dc_se", "Standard error", NA, width = "9rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'mean_sd'", class = "pex-inline",
+                       shiny::numericInput("dc_mean", "Mean", NA, width = "8rem"),
+                       shiny::numericInput("dc_sd", "Standard deviation", NA, width = "10rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'interval'", class = "pex-inline",
+                       shiny::numericInput("dc_ivalue", "Estimate", NA, width = "8rem"),
+                       shiny::numericInput("dc_lower", "Lower limit", NA, width = "8rem"),
+                       shiny::numericInput("dc_upper", "Upper limit", NA, width = "8rem"),
+                       shiny::numericInput("dc_level", "Confidence (%)", 95, min = 1, max = 99.9,
+                                           width = "8rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'iqr'", class = "pex-inline",
+                       shiny::numericInput("dc_median", "Median", NA, width = "8rem"),
+                       shiny::numericInput("dc_q1", "First quartile", NA, width = "9rem"),
+                       shiny::numericInput("dc_q3", "Third quartile", NA, width = "9rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'events_n'", class = "pex-inline",
+                       shiny::numericInput("dc_events", "Events", NA, width = "8rem"),
+                       shiny::numericInput("dc_n", "Out of (people)", NA, width = "9rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'events_time'", class = "pex-inline",
+                       shiny::numericInput("dc_events2", "Events", NA, width = "8rem"),
+                       shiny::numericInput("dc_time", "Time at risk", NA, width = "9rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'range'", class = "pex-inline",
+                       shiny::numericInput("dc_min", "Minimum", NA, width = "8rem"),
+                       shiny::numericInput("dc_mode", "Most likely", NA, width = "8rem"),
+                       shiny::numericInput("dc_max", "Maximum", NA, width = "8rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_dist == 'truncnormal' && input.dc_from != 'range'",
+                       class = "pex-inline",
+                       shiny::numericInput("dc_tmin", "Cut below (optional)", NA, width = "10rem"),
+                       shiny::numericInput("dc_tmax", "Cut above (optional)", NA,
+                                           width = "10rem"))),
+          shiny::uiOutput("dc_text"),
+          .pex_plot_output("dc_plot", 300, readout = TRUE),
+          shiny::actionButton("dc_apply", "Give the parameter this distribution")),
         bslib::accordion_panel(
           "Standard error from a confidence interval",
           shiny::p(class = "text-muted",
@@ -3448,7 +3515,7 @@ pexeasy_app <- function(model = NULL) {
       shown_parameters <<- p
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
-                       cc_param = utils::head(p, 1L))
+                       cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
@@ -4364,6 +4431,73 @@ pexeasy_app <- function(model = NULL) {
     output$ci_note <- shiny::renderUI({
       x <- ci()
       if (!is.null(x)) shiny::p(x$text)
+    })
+    # The distribution calculator (D256): the distribution of the boxes shown,
+    # or the reason there is none.
+    dc <- shiny::reactive({
+      num <- function(id) {
+        v <- input[[id]]
+        if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
+      }
+      dist <- input$dc_dist %||% "normal"
+      from <- input$dc_from %||% "se"
+      args <- switch(from,
+        se = list(value = num("dc_value"), se = num("dc_se")),
+        mean_sd = list(mean = num("dc_mean"), sd = num("dc_sd")),
+        interval = list(value = num("dc_ivalue"), lower = num("dc_lower"),
+                        upper = num("dc_upper"), level = (num("dc_level") %||% 95) / 100),
+        iqr = list(median = num("dc_median"), q1 = num("dc_q1"), q3 = num("dc_q3")),
+        events_n = list(events = num("dc_events"), n = num("dc_n")),
+        events_time = list(events = num("dc_events2"), time = num("dc_time")),
+        list(min = num("dc_min"), value = num("dc_mode"), max = num("dc_max")))
+      if (dist == "truncnormal" && from != "range") {
+        args <- c(args, list(min = num("dc_tmin"), max = num("dc_tmax")))
+      }
+      args <- args[!vapply(args, is.null, TRUE)]
+      if (length(setdiff(names(args), "level")) == 0L) return("Enter what the source reports.")
+      tryCatch(do.call(pex_distribution, c(list(dist), args)),
+               error = function(e) sub("^pex_distribution\\(\\): ", "", conditionMessage(e)))
+    })
+    output$dc_text <- shiny::renderUI({
+      d <- dc()
+      if (is.character(d)) return(shiny::p(class = "text-muted", d))
+      shiny::tagList(shiny::p(.pex_dist_sentence(d)),
+                     if (nzchar(d$note)) shiny::p(class = "text-muted", d$note))
+    })
+    .pex_readout_plot(input, output, "dc_plot", function() {
+      d <- dc()
+      shiny::validate(shiny::need(inherits(d, "pex_distribution"), if (is.character(d)) d))
+      plot(d)
+    })
+    # A parameter chosen fills the boxes with its own distribution.
+    shiny::observeEvent(input$dc_param, {
+      p <- model()$parameters
+      j <- match(input$dc_param, p$name)
+      if (is.na(j) || !p$dist[j] %in% .pex_calc_dists) return()
+      shiny::updateSelectInput(session, "dc_dist", selected = p$dist[j])
+      if (p$dist[j] %in% c("uniform", "triangular", "pert")) {
+        shiny::updateSelectInput(session, "dc_from", selected = "range")
+        shiny::updateNumericInput(session, "dc_min", value = p$min[j])
+        shiny::updateNumericInput(session, "dc_mode", value = p$value[j])
+        shiny::updateNumericInput(session, "dc_max", value = p$max[j])
+      } else {
+        shiny::updateSelectInput(session, "dc_from", selected = "se")
+        shiny::updateNumericInput(session, "dc_value", value = p$value[j])
+        shiny::updateNumericInput(session, "dc_se", value = p$se[j])
+        shiny::updateNumericInput(session, "dc_tmin", value = p$min[j])
+        shiny::updateNumericInput(session, "dc_tmax", value = p$max[j])
+      }
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$dc_apply, {
+      d <- dc()
+      p <- input$dc_param
+      if (!inherits(d, "pex_distribution") || !isTRUE(p %in% model()$parameters$name)) {
+        shiny::showNotification(if (is.character(d)) d else "Choose a parameter.",
+                                type = "warning")
+        return()
+      }
+      set_model(pex_set_distribution(model(), p, d))
+      push_grid("parameters")
     })
     shiny::observeEvent(input$ci_apply, {
       x <- ci()

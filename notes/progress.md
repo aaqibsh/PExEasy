@@ -28059,6 +28059,14 @@ report section); methods sentence, workbook sheet, changes labels; app grid
 Tegaderm tree's infections. New test file (run once: 13 passed); smoke:
 counts equal hand sums from the trace, discounting as QALYs.
 
+## 11.124 A distribution calculator with a picture (D256)
+
+New file `R/pex_distribution_f.R`: `pex_distribution()`, `print()`, `plot()`,
+`pex_set_distribution()`, `.pex_dist_fit_quartiles()`, `.pex_dist_moments()`,
+`.pex_dist_sentence()`; the app's card *Distribution calculator* (5.
+Parameters; `dc_*` inputs, `dc_plot` with its alt text). New test file (run
+once: 14 passed); smoke: each form, the PSA's draws match the quantiles.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

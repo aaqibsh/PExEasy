@@ -1,0 +1,394 @@
+# A parameter's distribution from what is known about it (D256) ------------------
+
+# The distributions the calculator makes: those of the PSA but the fixed and
+# Dirichlet ones.
+.pex_calc_dists <- c("normal", "lognormal", "beta", "gamma", "truncnormal", "uniform",
+                     "triangular", "pert")
+
+#' A parameter's distribution from what is known about it
+#'
+#' Makes the distribution of a parameter for the probabilistic analysis from
+#' what a source reports about it, in PExEasy's terms (`value`, `se`, `min`
+#' and `max` of [pex_model()]'s parameters), with its mean, its standard
+#' deviation and the quantiles the PSA would draw (D256). `plot()` draws it
+#' and [pex_set_distribution()] gives it to a parameter of a model.
+#'
+#' Give one of these:
+#' * `value` and `se`, as a model's parameters take them: for a lognormal
+#'   distribution its median and the standard error of its log;
+#' * `mean` and `sd`, the mean and standard deviation on the parameter's own
+#'   scale (a lognormal's are turned into its median and the standard
+#'   deviation of its log, so its value, the base case, is its median);
+#' * `lower` and `upper`, a confidence interval at `level`, with `value`
+#'   (needed for a beta or gamma distribution, whose standard error is then
+#'   fitted to both limits as [pex_se_from_ci()] does; otherwise the middle
+#'   of the interval, on the log scale for a lognormal);
+#' * `median`, `q1` and `q3`, the median and quartiles (a beta or gamma
+#'   distribution is fitted to the three by least squares);
+#' * `events` with `n` people (a beta distribution of the share, Beta(events,
+#'   n - events)) or with a `time` at risk (a gamma distribution of the rate,
+#'   Gamma(events, time));
+#' * for a uniform distribution `min` and `max`, and for a triangular or
+#'   beta-PERT distribution also `value`, its most likely value.
+#'
+#' A truncated normal distribution takes any of the first four and is cut at
+#' `min`, `max` or both.
+#'
+#' @param dist The distribution: `"normal"`, `"lognormal"`, `"beta"`,
+#'   `"gamma"`, `"truncnormal"`, `"uniform"`, `"triangular"` or `"pert"`.
+#' @param value,se The value (the base case) and the standard error.
+#' @param mean,sd The mean and the standard deviation.
+#' @param lower,upper,level The limits of a confidence interval and its
+#'   level, 0.95 by default.
+#' @param median,q1,q3 The median and the first and third quartiles.
+#' @param events,n,time A number of events out of `n` people or in a `time`
+#'   at risk.
+#' @param min,max The smallest and largest values.
+#'
+#' @return An object of class `pex_distribution`: a list with `dist`,
+#'   `value`, `se`, `min` and `max` (as a model's parameters take them, `NA`
+#'   where they are not used), `from` (what it was made from), `mean`, `sd`,
+#'   `quantiles` (2.5%, 25%, 50%, 75% and 97.5%) and `note` (a remark, or
+#'   `""`).
+#' @seealso [pex_set_distribution()], [pex_se_from_ci()]
+#' @export
+#'
+#' @examples
+#' d <- pex_distribution("beta", events = 12, n = 100)
+#' d
+#' plot(d)
+#' pex_distribution("lognormal", value = 0.402, lower = 0.186, upper = 0.868)
+#' pex_distribution("gamma", median = 1200, q1 = 900, q3 = 1700)
+pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NULL,
+                             lower = NULL, upper = NULL, level = 0.95, median = NULL,
+                             q1 = NULL, q3 = NULL, events = NULL, n = NULL, time = NULL,
+                             min = NULL, max = NULL) {
+  refuse <- function(...) stop("pex_distribution(): ", ..., call. = FALSE)
+  if (!is.character(dist) || length(dist) != 1L || !dist %in% .pex_calc_dists) {
+    refuse("'dist' must be one of ", paste(.pex_q(.pex_calc_dists), collapse = ", "), ".")
+  }
+  one <- function(x, what) {
+    if (is.null(x)) return(NULL)
+    if (!is.numeric(x) || length(x) != 1L || !is.finite(x)) {
+      refuse("'", what, "' must be one number.")
+    }
+    x
+  }
+  value <- one(value, "value")
+  se <- one(se, "se")
+  mean <- one(mean, "mean")
+  sd <- one(sd, "sd")
+  lower <- one(lower, "lower")
+  upper <- one(upper, "upper")
+  level <- one(level, "level")
+  median <- one(median, "median")
+  q1 <- one(q1, "q1")
+  q3 <- one(q3, "q3")
+  events <- one(events, "events")
+  n <- one(n, "n")
+  time <- one(time, "time")
+  min <- one(min, "min")
+  max <- one(max, "max")
+  given <- function(...) !any(vapply(list(...), is.null, TRUE))
+  note <- ""
+  lo <- hi <- NA_real_
+  if (dist %in% c("uniform", "triangular", "pert")) {
+    if (!given(min, max)) refuse("a ", dist, " distribution needs 'min' and 'max'.")
+    if (!(min < max)) refuse("'min' must be below 'max'.")
+    if (is.null(value)) {
+      if (dist != "uniform") {
+        refuse("a ", dist, " distribution needs 'value', its most likely value.")
+      }
+      value <- (min + max) / 2
+    }
+    if (value < min || value > max) refuse("'value' must be between 'min' and 'max'.")
+    from <- if (dist == "uniform") "a minimum and a maximum" else
+      "a minimum, a most likely value and a maximum"
+    se <- NA_real_
+    lo <- min
+    hi <- max
+  } else {
+    if (given(lower, upper)) {
+      if (!(level > 0 && level < 1)) refuse("'level' must be between 0 and 1, such as 0.95.")
+      if (!(lower < upper)) refuse("'lower' must be below 'upper'.")
+      if (dist == "lognormal" && lower <= 0) refuse("a lognormal interval needs limits above 0.")
+      if (is.null(value)) {
+        if (dist %in% c("beta", "gamma")) {
+          refuse("a ", dist, " distribution from an interval needs 'value', the estimate ",
+                 "the interval is around.")
+        }
+        value <- if (dist == "lognormal") sqrt(lower * upper) else (lower + upper) / 2
+      }
+      if (value <= lower || value >= upper) refuse("'value' must be inside the interval.")
+      fitted <- dist %in% c("beta", "gamma")
+      se <- tryCatch(
+        pex_se_from_ci(lower, upper, if (dist == "truncnormal") "normal" else dist, level,
+                       value = if (fitted) value),
+        error = function(e) refuse(sub("^pex_se_from_ci\\(\\): ", "", conditionMessage(e))))
+      from <- paste0("a ", format(100 * level), "% interval")
+    } else if (given(median, q1, q3)) {
+      if (!(q1 < median && median < q3)) {
+        refuse("'q1', 'median' and 'q3' must be in increasing order.")
+      }
+      z <- 2 * stats::qnorm(0.75)
+      if (dist %in% c("normal", "truncnormal")) {
+        value <- median
+        se <- (q3 - q1) / z
+      } else if (dist == "lognormal") {
+        if (q1 <= 0) refuse("a lognormal distribution needs quartiles above 0.")
+        value <- median
+        se <- (log(q3) - log(q1)) / z
+      } else {
+        fit <- .pex_dist_fit_quartiles(dist, q1, median, q3)
+        value <- fit$value
+        se <- fit$se
+        note <- fit$note
+      }
+      from <- "a median and quartiles"
+    } else if (given(events) && (given(n) || given(time))) {
+      if (dist == "beta" && given(n)) {
+        if (!(events > 0 && events < n)) refuse("'events' must be above 0 and below 'n'.")
+        value <- events / n
+        se <- sqrt(value * (1 - value) / (n + 1))
+        from <- "events out of a number of people"
+      } else if (dist == "gamma" && given(time)) {
+        if (!(events > 0 && time > 0)) refuse("'events' and 'time' must be above 0.")
+        value <- events / time
+        se <- sqrt(events) / time
+        from <- "events in a time at risk"
+      } else {
+        refuse("events give a beta distribution (out of 'n' people) or a gamma distribution ",
+               "(in a 'time' at risk).")
+      }
+    } else if (given(mean, sd)) {
+      if (dist == "lognormal") {
+        if (mean <= 0) refuse("a lognormal distribution needs a mean above 0.")
+        cv2 <- (sd / mean)^2
+        value <- mean / sqrt(1 + cv2)
+        se <- sqrt(log1p(cv2))
+        note <- paste0("PExEasy takes a lognormal's median as its value: the base case is ",
+                       format(signif(value, 4)), ", below the mean ", format(signif(mean, 4)),
+                       "; a gamma distribution keeps the mean.")
+      } else {
+        value <- mean
+        se <- sd
+      }
+      from <- "a mean and a standard deviation"
+    } else if (given(value, se)) {
+      from <- "its value and standard error"
+    } else {
+      refuse("give 'value' and 'se', 'mean' and 'sd', an interval ('lower' and 'upper'), ",
+             "quartiles ('median', 'q1' and 'q3'), or 'events' with 'n' or 'time'.")
+    }
+    if (!(se > 0)) refuse("the standard error must be above 0.")
+    if (dist %in% c("lognormal", "gamma") && !(value > 0)) {
+      refuse("a ", dist, " distribution needs a value above 0.")
+    }
+    if (dist == "beta") {
+      if (!(value > 0 && value < 1)) refuse("a beta distribution needs a value between 0 and 1.")
+      if (se^2 >= value * (1 - value)) {
+        refuse("a beta distribution with mean ", format(signif(value, 4)),
+               " needs a standard error below ", format(signif(sqrt(value * (1 - value)), 3)),
+               ".")
+      }
+    }
+    if (dist == "truncnormal") {
+      lo <- if (is.null(min)) NA_real_ else min
+      hi <- if (is.null(max)) NA_real_ else max
+      if (!is.na(lo) && !is.na(hi) && !(lo < hi)) refuse("'min' must be below 'max'.")
+      if ((!is.na(lo) && value < lo) || (!is.na(hi) && value > hi)) {
+        refuse("'value' must be between 'min' and 'max'.")
+      }
+    }
+  }
+  par <- list(dist = dist, value = value, se = se, min = lo, max = hi)
+  moments <- .pex_dist_moments(par)
+  q <- .pex_quantile(par, c(0.025, 0.25, 0.5, 0.75, 0.975))
+  structure(c(par, list(from = from, mean = moments[[1L]], sd = moments[[2L]],
+                        quantiles = stats::setNames(q, c("2.5%", "25%", "50%", "75%", "97.5%")),
+                        note = note)),
+            class = "pex_distribution")
+}
+
+# A beta or gamma distribution whose quartiles are closest to `q1`, `med` and
+# `q3` (least squares, relative to the interquartile range): its mean and
+# standard error, and a note when the fit misses a quartile by more than a
+# twentieth of that range.
+.pex_dist_fit_quartiles <- function(dist, q1, med, q3) {
+  target <- c(q1, med, q3)
+  p <- c(0.25, 0.5, 0.75)
+  iqr <- q3 - q1
+  sd0 <- iqr / (2 * stats::qnorm(0.75))
+  if (dist == "beta") {
+    if (q1 <= 0 || q3 >= 1) {
+      stop("pex_distribution(): a beta distribution needs quartiles between 0 and 1.",
+           call. = FALSE)
+    }
+    k0 <- max(med * (1 - med) / sd0^2 - 1, 0.5)
+    quant <- \(th) stats::qbeta(p, stats::plogis(th[1L]) * exp(th[2L]),
+                                (1 - stats::plogis(th[1L])) * exp(th[2L]))
+    start <- c(stats::qlogis(med), log(k0))
+  } else {
+    if (q1 <= 0) {
+      stop("pex_distribution(): a gamma distribution needs quartiles above 0.", call. = FALSE)
+    }
+    quant <- \(th) stats::qgamma(p, exp(th[1L]), exp(th[2L]))
+    start <- c(log(med^2 / sd0^2), log(med / sd0^2))
+  }
+  loss <- function(th) {
+    q <- suppressWarnings(quant(th))
+    if (any(!is.finite(q))) return(1e10)
+    sum(((q - target) / iqr)^2)
+  }
+  th <- stats::optim(start, loss, control = list(reltol = 1e-12, maxit = 2000))$par
+  fitted <- quant(th)
+  if (dist == "beta") {
+    m <- stats::plogis(th[1L])
+    k <- exp(th[2L])
+    value <- m
+    se <- sqrt(m * (1 - m) / (k + 1))
+  } else {
+    value <- exp(th[1L]) / exp(th[2L])
+    se <- sqrt(exp(th[1L])) / exp(th[2L])
+  }
+  note <- if (max(abs(fitted - target)) > iqr / 20) {
+    paste0("No ", dist, " distribution has these quartiles; the closest has quartiles ",
+           paste(format(signif(fitted, 4)), collapse = ", "), ".")
+  } else {
+    ""
+  }
+  list(value = value, se = se, note = note)
+}
+
+# The mean and standard deviation of a parameter's distribution (`par` as
+# .pex_quantile() takes it): closed forms, and for a truncated normal the
+# moments of many evenly spaced quantiles.
+.pex_dist_moments <- function(par) {
+  v <- par$value
+  s <- par$se
+  a <- par$min
+  b <- par$max
+  switch(par$dist,
+         normal = , beta = , gamma = list(v, s),
+         lognormal = {
+           m <- exp(log(v) + s^2 / 2)
+           list(m, m * sqrt(expm1(s^2)))
+         },
+         uniform = list((a + b) / 2, (b - a) / sqrt(12)),
+         triangular = list((a + v + b) / 3,
+                           sqrt((a^2 + b^2 + v^2 - a * b - a * v - b * v) / 18)),
+         pert = {
+           al <- 1 + 4 * (v - a) / (b - a)
+           be <- 1 + 4 * (b - v) / (b - a)
+           list((a + 4 * v + b) / 6,
+                (b - a) * sqrt(al * be / ((al + be)^2 * (al + be + 1))))
+         },
+         {
+           x <- .pex_quantile(par, (seq_len(20000L) - 0.5) / 20000)
+           list(base::mean(x), stats::sd(x))
+         })
+}
+
+.pex_dist_labels <- c(normal = "Normal", lognormal = "Lognormal", beta = "Beta",
+                      gamma = "Gamma", truncnormal = "Truncated normal", uniform = "Uniform",
+                      triangular = "Triangular", pert = "Beta-PERT")
+
+# One sentence on a distribution: what it is, its value and mean, and the
+# range of the middle 95% of its draws.
+.pex_dist_sentence <- function(x) {
+  f <- \(v) format(signif(v, 4), big.mark = ",")
+  q <- x$quantiles
+  paste0(.pex_dist_labels[[x$dist]], " distribution from ", x$from, ": value (the base case) ",
+         f(x$value), if (is.finite(x$se)) paste0(", standard error ", f(x$se),
+                                                 if (x$dist == "lognormal") " on the log scale"),
+         "; mean ", f(x$mean), ", standard deviation ", f(x$sd),
+         "; 95% of the PSA's draws between ", f(q[["2.5%"]]), " and ", f(q[["97.5%"]]), ".")
+}
+
+#' @rdname pex_distribution
+#' @param x A `pex_distribution` object.
+#' @param ... Not used.
+#' @export
+print.pex_distribution <- function(x, ...) {
+  cat(strwrap(.pex_dist_sentence(x), width = 78), sep = "\n")
+  if (nzchar(x$note)) cat(strwrap(x$note, width = 78), sep = "\n")
+  invisible(x)
+}
+
+#' @rdname pex_distribution
+#' @export
+plot.pex_distribution <- function(x, ...) {
+  par <- x[c("dist", "value", "se", "min", "max")]
+  u <- seq(0.0005, 0.9995, length.out = 801L)
+  q <- .pex_quantile(par, u)
+  # The density from the PSA's own quantiles: the change in probability over
+  # the change in value between neighbouring quantiles.
+  xs <- (q[-1L] + q[-length(q)]) / 2
+  dens <- diff(u) / pmax(diff(q), .Machine$double.eps * pmax(1, abs(xs)))
+  keep <- is.finite(dens)
+  xs <- xs[keep]
+  # Relative to its peak: the height of a density has no meaning of its own.
+  dens <- dens[keep] / max(dens[keep])
+  show_mean <- abs(x$mean - x$value) > 0.002 * diff(range(q))
+  labels <- c("Density", "Middle 95% of the draws", "Value (base case)",
+              if (show_mean) "Mean")
+  lg <- .pex_legend_grid(labels)
+  op <- .pex_par(c(4 + 1.2 * lg$nrow, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(range(q), c(0, 1.05), paste(.pex_dist_labels[[x$dist]], "distribution"), "Value",
+             "Density (peak = 1)")
+  mid <- xs >= x$quantiles[["2.5%"]] & xs <= x$quantiles[["97.5%"]]
+  graphics::polygon(c(xs[mid][1L], xs[mid], xs[mid][sum(mid)]), c(0, dens[mid], 0),
+                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.15), border = NA)
+  graphics::lines(xs, dens, col = .pex_pal[1L], lwd = 2)
+  graphics::abline(v = x$value, col = .pex_ink[["primary"]], lwd = 1.5)
+  if (show_mean) graphics::abline(v = x$mean, col = .pex_ink[["primary"]], lty = 2, lwd = 1.5)
+  k <- seq_along(labels)
+  .pex_legend(legend = labels, ncol = lg$ncol,
+              col = c(.pex_pal[1L], grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.3),
+                      .pex_ink[["primary"]], .pex_ink[["primary"]])[k],
+              lty = c(1, NA, 1, 2)[k], pch = c(NA, 15, NA, NA)[k], pt.cex = 2,
+              lwd = c(2, NA, 1.5, 1.5)[k])
+  .pex_readout_panel(list(list(name = "Density", x = xs, y = dens)),
+                     \(v) paste("At", format(signif(v, 4), big.mark = ",")), "number")
+  invisible(x)
+}
+
+#' Give a parameter a distribution
+#'
+#' Sets the distribution of a parameter of a model from [pex_distribution()]:
+#' its `dist`, `value`, `se`, `min` and `max`, leaving its name,
+#' description, source and one-way range as they are.
+#'
+#' @param model A `pex_model`.
+#' @param parameter The name of one of its parameters.
+#' @param distribution A `pex_distribution` object.
+#'
+#' @return The model with the parameter's distribution set.
+#' @seealso [pex_distribution()]
+#' @export
+#'
+#' @examples
+#' m <- pex_set_distribution(pex_example("hiv"), "rr_comb",
+#'                           pex_distribution("lognormal", value = 0.509,
+#'                                            lower = 0.365, upper = 0.71))
+#' m$parameters[m$parameters$name == "rr_comb", ]
+pex_set_distribution <- function(model, parameter, distribution) {
+  model <- .pex_read_model(model, "pex_set_distribution")
+  if (!inherits(distribution, "pex_distribution")) {
+    stop("pex_set_distribution(): 'distribution' must be made by pex_distribution().",
+         call. = FALSE)
+  }
+  j <- if (is.character(parameter) && length(parameter) == 1L) {
+    match(parameter, model$parameters$name)
+  } else {
+    NA_integer_
+  }
+  if (is.na(j)) {
+    stop("pex_set_distribution(): the model has no parameter ", .pex_q(parameter[1L]), ".",
+         call. = FALSE)
+  }
+  x <- unclass(model)
+  for (col in c("dist", "value", "se", "min", "max")) x$parameters[[col]][j] <- distribution[[col]]
+  .pex_as_model(x)
+}
