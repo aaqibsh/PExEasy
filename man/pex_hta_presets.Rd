@@ -18,8 +18,10 @@ pex_apply_preset(model, preset)
 \value{
 \code{pex_hta_presets()}: a data frame with columns \code{preset}, \code{body},
 \code{discount_costs}, \code{discount_effects}, \code{currency}, \code{wtp} (\code{NA} where the
-body names no threshold), \code{scenario_rates} (a list of rates) and
-\code{source}. \code{pex_apply_preset()}: the model with the preset's settings.
+body names no threshold), \code{after_years} and \code{after_rate} (the year after
+which the rates fall and the rate after it, else \code{NA}), \code{scenario_rates}
+(a list of rates) and \code{source}. \code{pex_apply_preset()}: the model with
+the preset's settings.
 }
 \description{
 \code{pex_hta_presets()} lists the reference cases PExEasy knows: each body's
@@ -32,9 +34,10 @@ gives a model a body's discount rates, currency and threshold.
 The values were checked against each body's document in December 2026.
 Guidelines change: check the current one before a submission. A body that
 names no threshold leaves the model's willingness to pay as it is (in the
-new currency, so check it). A rate that falls after some years, as France's
-does after 30 years, is set as its first rate. The scenarios' rates can be
-added with \code{\link[=pex_add_discount_scenarios]{pex_add_discount_scenarios()}}.
+new currency, so check it). France's rate, which falls after 30 years,
+gives a Markov or partitioned survival model \code{discount_after = 30} and the
+later rates (D249); a simulation keeps the first rate. The scenarios' rates
+can be added with \code{\link[=pex_add_discount_scenarios]{pex_add_discount_scenarios()}}.
 }
 \examples{
 pex_hta_presets()[, c("preset", "body", "discount_costs", "currency", "wtp")]

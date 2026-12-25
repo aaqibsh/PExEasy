@@ -11,6 +11,9 @@ pex_settings(
   discount_effects = 0.035,
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
+  discount_after = NA,
+  discount_costs_after = NA,
+  discount_effects_after = NA,
   correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   wtp = 20000,
@@ -49,6 +52,17 @@ starts in a year as that year's start, middle or end (by
 \code{discount_timing}): with \code{"start"}, all the cycles of the first year are
 undiscounted. Cycles of a year or longer are discounted as with
 \code{"cycle"}.}
+
+\item{discount_after}{\code{NA} (one rate for the whole time horizon) or the
+years after which the discount rates change to \code{discount_costs_after}
+and \code{discount_effects_after} (D249), as France's 2.5\% falls to 1.5\%
+after 30 years: a cycle discounted at time \eqn{\tau} years, later than
+\eqn{a} years, has the factor \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}}
+for the rate \eqn{r} and the later rate \eqn{r'}. For Markov and
+partitioned survival models: a simulation discounts at one rate.}
+
+\item{discount_costs_after, discount_effects_after}{The annual discount
+rates after \code{discount_after} years; \code{NA} keeps the rate of before.}
 
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}

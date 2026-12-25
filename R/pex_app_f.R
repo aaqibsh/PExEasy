@@ -1684,7 +1684,20 @@ pexeasy_app <- function(model = NULL) {
             shiny::selectInput(
               "set_discount_steps", "Discount by",
               c("Each cycle's own time" = "cycle",
-                "Whole years: every cycle as the year it starts in" = "year"))),
+                "Whole years: every cycle as the year it starts in" = "year")),
+            # Rates that change after some years, as France's (D249).
+            shiny::div(class = "pex-inline",
+                       shiny::numericInput("set_disc_after",
+                                           "Rates change after (years; empty: never)", NA,
+                                           min = 0, step = 1, width = "14rem",
+                                           updateOn = "blur"),
+                       shiny::numericInput("set_disc_costs_after",
+                                           "Then for costs (% per year)", NA, min = 0,
+                                           step = 0.5, width = "12rem", updateOn = "blur"),
+                       shiny::numericInput("set_disc_effects_after",
+                                           "Then for QALYs and life years (% per year)", NA,
+                                           min = 0, step = 0.5, width = "16rem",
+                                           updateOn = "blur"))),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
@@ -3506,6 +3519,9 @@ pexeasy_app <- function(model = NULL) {
         set_horizon = signif(s$n_cycles * s$cycle_length, 10),
         set_disc_costs = signif(100 * s$discount_costs, 10),
         set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
+        set_disc_after = s$discount_after %||% NA_real_,
+        set_disc_costs_after = signif(100 * (s$discount_costs_after %||% NA_real_), 10),
+        set_disc_effects_after = signif(100 * (s$discount_effects_after %||% NA_real_), 10),
         set_patients = s$patients, set_simulation_seed = s$simulation_seed)
       selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
                       set_transitions = s$transitions,
@@ -3850,6 +3866,25 @@ pexeasy_app <- function(model = NULL) {
       if (shows(input$set_disc_effects, 100 * model()$settings$discount_effects)) return()
       change_settings(discount_effects = input$set_disc_effects / 100)
     }, ignoreInit = TRUE)
+    # Rates that change after some years (D249): an empty box is none, and the
+    # rates are given in percent.
+    after_inputs <- c(set_disc_after = "discount_after",
+                      set_disc_costs_after = "discount_costs_after",
+                      set_disc_effects_after = "discount_effects_after")
+    lapply(names(after_inputs), function(id) {
+      setting <- after_inputs[[id]]
+      scale <- if (id == "set_disc_after") 1 else 100
+      shiny::observeEvent(input[[id]], {
+        if (is_echo(id)) return()
+        v <- input[[id]]
+        now <- model()$settings[[setting]] %||% NA_real_
+        empty <- length(v) != 1L || is.na(v)
+        if (if (empty) is.na(now) else shows(v, scale * now)) return()
+        args <- list(if (empty) NA_real_ else v / scale)
+        names(args) <- setting
+        do.call(change_settings, args)
+      }, ignoreInit = TRUE)
+    })
     shiny::observeEvent(input$set_discount_timing, {
       if (is_echo("set_discount_timing")) return()
       change_settings(discount_timing = input$set_discount_timing)

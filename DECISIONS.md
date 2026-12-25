@@ -9156,3 +9156,24 @@ later), **Open** (needs your input before going further).
   25 December 2026; to add once it can be read (PLAN.md 8.6). Secondary
   summaries give 4% for both, but its 2025 guidelines were not seen.
 
+### D249. Discount rates that change after some years — Adopted **[discuss]**
+- **What:** PLAN.md 8.4 item 22 (HAS's falling rate). Settings
+  `discount_after`, `discount_costs_after`, `discount_effects_after` (NA by
+  default; a missing later rate keeps the first). The cohort engine's
+  factors are `(1 + r)^-min(t, a) (1 + r')^-max(t - a, 0)` at each cycle's
+  discount time (`.pex_discount_factors()`); the HAS preset gives a = 30 and
+  1.5%. Report, methods (key points, CHEERS, an equation), the change log,
+  the R script (written only when set) and the app's discounting card carry
+  it; the model checks warn when the change falls at or after the horizon.
+- **Why:** HAS's guideline 7 (2020): "2.5% for time horizons of less than
+  30 years. Beyond that, the rate gradually decreases to a floor level set
+  at 1.5%" (Lebègue 2005); lifetime models in France need it.
+- **[discuss]:** (1) HAS gives no formula; a step to 1.5% for the years
+  after 30 is the common reading, under which the average rate falls
+  gradually towards 1.5%. (2) Simulations refuse it: their compiled
+  discounting of ongoing, instant and cyclical outcomes takes one rate,
+  and splitting cyclical outcomes at the break risks counting one twice.
+  (3) NICE's severity (D223) still discounts the general population at the
+  first rate; it is meant for NICE's constant 3.5%. (4) One change only
+  (the UK Green Book's several steps are not a reference case).
+

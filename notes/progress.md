@@ -28011,6 +28011,13 @@ each read in its own document (December 2026). HIQA (Ireland) waits: its site
 answered 503 to every request. One new test, one changed (38); both run once
 (7 and 4 passed).
 
+## 11.117 Discount rates that change after some years (D249)
+
+Settings, checks, engine factors, HAS preset, report, methods, changes,
+script, app card. One test (run once: 9 passed); the app's card checked in
+Chromium (HAS preset fills the boxes; a change at 10 years gives the same
+base case as R).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

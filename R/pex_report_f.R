@@ -729,6 +729,20 @@ img, svg { max-width: 100%; height: auto; }
 
 # How each cycle is discounted (D09), for the report's settings or, in the
 # past tense, for the methods.
+# A cohort model's discount rate for "costs" or "effects" as text: "3.5% per
+# year", or with rates that change after some years (D249) "2.5% per year,
+# 1.5% after 30 years".
+.pex_rate_text <- function(s, what) {
+  r <- s[[paste0("discount_", what)]]
+  text <- paste0(format(signif(100 * r, 6)), "% per year")
+  after <- s$discount_after %||% NA_real_
+  if (is.na(after)) return(text)
+  later <- s[[paste0("discount_", what, "_after")]] %||% NA_real_
+  if (is.na(later)) later <- r
+  paste0(text, ", ", format(signif(100 * later, 6)), "% after ", .pex_num_label(after, 6),
+         " years")
+}
+
 .pex_discount_text <- function(s, past = FALSE) {
   at <- s$discount_timing
   first <- function(what) {
@@ -769,7 +783,7 @@ img, svg { max-width: 100%; height: auto; }
                 "Yearly rates, made each cycle's probabilities by the matrix exponential"
               },
               floor, norms,
-              pct(s$discount_costs), pct(s$discount_effects),
+              .pex_rate_text(s, "costs"), .pex_rate_text(s, "effects"),
               .pex_discount_text(s),
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))
   formulas <- function(section, k, caption) {

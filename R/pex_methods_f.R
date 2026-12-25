@@ -229,7 +229,8 @@ print.pex_cheers <- function(x, ...) {
       paste("Costs and effects at", rate(s$discount_costs))
     } else {
       paste0("Costs at ", rate(s$discount_costs), ", effects at ", rate(s$discount_effects))
-    }, " a year, ", .pex_discount_text(s, past = TRUE), "; give the reason for these rates.")
+    }, " a year", .pex_after_text(s), ", ", .pex_discount_text(s, past = TRUE),
+    "; give the reason for these rates.")
   }
   cap <- function(x) paste0(toupper(substr(x, 1L, 1L)), substring(x, 2L))
   analytics <- c(
@@ -587,6 +588,21 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_rate <- function(r) paste0(format(signif(100 * r, 6)), "%")
 
+# The change of the discount rates after some years (D249), as text to follow
+# the rates; "" without one.
+.pex_after_text <- function(s) {
+  after <- s$discount_after %||% NA_real_
+  if (is.na(after)) return("")
+  rc <- s$discount_costs_after %||% NA_real_
+  re <- s$discount_effects_after %||% NA_real_
+  if (is.na(rc)) rc <- s$discount_costs
+  if (is.na(re)) re <- s$discount_effects
+  rate <- .pex_methods_rate
+  paste0(", changing after ", .pex_num_label(after, 6), " years to ",
+         if (rc == re) paste(rate(rc), "for both") else
+           paste0(rate(rc), " for costs and ", rate(re), " for effects"))
+}
+
 # The probabilistic analysis in the key points, with its scenario (D92).
 .pex_methods_psa_label <- function(psa) {
   paste0("probabilistic", if (!is.null(psa$scenario)) {
@@ -661,14 +677,14 @@ li { margin: 0.2em 0; }"
                     "state they were in at the end of each cycle."))[[s$correction]],
       if (tree) {
         NULL
-      } else if (rc == 0 && re == 0) {
+      } else if (rc == 0 && re == 0 && !nzchar(.pex_after_text(s))) {
         "Costs, QALYs and life years were not discounted."
       } else if (rc == re) {
-        paste0("Costs, QALYs and life years were discounted at ", rate(rc), " per year, ",
-               timing, ".")
+        paste0("Costs, QALYs and life years were discounted at ", rate(rc), " per year",
+               .pex_after_text(s), ", ", timing, ".")
       } else {
         paste0("Costs were discounted at ", rate(rc), " per year and QALYs and life years at ",
-               rate(re), " per year, ", timing, ".")
+               rate(re), " per year", .pex_after_text(s), ", ", timing, ".")
       },
       paste0("Outcomes: ",
              if (length(cats) == 0L) {
@@ -1032,6 +1048,19 @@ li { margin: 0.2em 0; }"
                if (rc == re) paste0(rate(rc), " for costs, QALYs and life years") else
                  paste0(rate(rc), " for costs and ", rate(re), " for QALYs and life years"),
                ", the discount rate per year")),
+    # Rates that change after some years (D249).
+    if (nzchar(.pex_after_text(s))) {
+      a <- .pex_num_label(s$discount_after, 6)
+      list(.pex_doc_p("The rates changed after ", a, " years",
+                      sub("^, changing after [^ ]+ years", "", .pex_after_text(s)),
+                      ": a cycle discounted at a time ", math("\\tau", "&tau;"), " later than ",
+                      a, " years had the factor"),
+           eq("d = (1 + r)^{-a}\\,(1 + r')^{-(\\tau - a)}",
+              paste0("<i>d</i> = (1 + <i>r</i>)<sup>&minus;<i>a</i></sup> (1 + <i>r</i>&prime;)",
+                     "<sup>&minus;(&tau; &minus; <i>a</i>)</sup>")),
+           .pex_doc_p("with ", math("a", "<i>a</i>"), " = ", a, " and ",
+                      math("r'", "<i>r</i>&prime;"), " the later rate."))
+    },
     list(.pex_doc_p("The totals of each strategy were:"),
          eq(paste0("C = ", if (at_start) "c_0 + ", "\\sum_{t=1}^{T} d^{C}_t\\, c_t, \\qquad Q = ",
                    if (at_start) "q_0 + ", "\\sum_{t=1}^{T} d^{E}_t\\, q_t, ",

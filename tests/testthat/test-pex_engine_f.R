@@ -1314,3 +1314,27 @@ test_that("the risk of death is at least the general population's (D225)", {
   expect_match(.pex_floor_sentence(m), "at least the general population's")
   expect_null(.pex_floor_text(pex_test_two_state()))
 })
+
+test_that("discount rates can change after some years (D249)", {
+  m <- pex_example("hiv")
+  m$settings$discount_after <- 5
+  m$settings$discount_costs_after <- 0.01
+  m$settings$discount_effects_after <- 0.02
+  m <- .pex_as_model(unclass(m))
+  cyc <- pex_run(m)$cycles[[1]]
+  times <- .pex_discount_times(m$settings)
+  expect_equal(cyc$df_cost, 1.06^-pmin(times, 5) * 1.01^-pmax(times - 5, 0))
+  expect_equal(cyc$df_effect, 1.02^-pmax(times - 5, 0))
+  expect_equal(.pex_discount_factors(0.035, c(0, 10)), 1.035^-c(0, 10))
+  expect_equal(.pex_discount_factors(0.035, 40, 30, 0.015), 1.035^-30 * 1.015^-10)
+  expect_equal(.pex_discount_factors(0.035, 40, 30), 1.035^-40)
+  expect_match(pex_report(m), "6% per year, 1% after 5 years")
+  has <- pex_apply_preset(m, "has")
+  expect_identical(has$settings[c("discount_after", "discount_costs_after")],
+                   list(discount_after = 30, discount_costs_after = 0.015))
+  expect_true(is.na(pex_apply_preset(has, "nice")$settings$discount_after))
+  sim <- pex_example("chronic_sim")
+  sim$settings$discount_after <- 30
+  expect_match(paste(pex_validate(.pex_as_model(unclass(sim)))$message, collapse = " "),
+               "A simulation discounts at one rate")
+})

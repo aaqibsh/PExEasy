@@ -251,6 +251,10 @@
     # A category's costs per year count for the length of each cycle (D178).
     cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
     r_e = s$discount_effects, disc_times = .pex_discount_times(s),
+    # Rates that change after some years (D249).
+    disc_after = s$discount_after %||% NA_real_,
+    r_c_after = s$discount_costs_after %||% NA_real_,
+    r_e_after = s$discount_effects_after %||% NA_real_,
     correction = s$correction, sandbox = .pex_sandbox(),
     # Transitions given as yearly rates (D186), only in a Markov model.
     rates = model$type == "markov" && identical(s$transitions, "rates"),
@@ -274,6 +278,16 @@
   } else {
     (before + at) * s$cycle_length
   }
+}
+
+# The discount factors at `times` (years) of the annual rate `r` (D09), which
+# changes to `r_after` after `after` years when `after` is given (D249):
+# (1 + r)^-t up to `after` years, then (1 + r)^-after (1 + r_after)^-(t - after).
+# A missing `r_after` keeps `r`.
+.pex_discount_factors <- function(r, times, after = NA_real_, r_after = NA_real_) {
+  if (is.na(after)) return((1 + r)^(-times))
+  if (is.na(r_after)) r_after <- r
+  (1 + r)^(-pmin(times, after)) * (1 + r_after)^(-pmax(times - after, 0))
 }
 
 # The weights of the cohort at the start and at the end of each of `n` cycles
@@ -484,8 +498,8 @@
     years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
   }
 
-  df_c <- (1 + prep$r_c)^(-prep$disc_times)
-  df_e <- (1 + prep$r_e)^(-prep$disc_times)
+  df_c <- .pex_discount_factors(prep$r_c, prep$disc_times, prep$disc_after, prep$r_c_after)
+  df_e <- .pex_discount_factors(prep$r_e, prep$disc_times, prep$disc_after, prep$r_e_after)
   tunnels <- which(L > 1L)
   plain <- which(L == 1L)
   alive <- which(!prep$dead)
