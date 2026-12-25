@@ -3053,3 +3053,15 @@ test_that("pex_severity applies the Dutch and Norwegian rules (D282)", {
   expect_equal(c(no$weight, no$wtp), c(2.2, 275000))
   expect_warning(pex_severity(r, general_qalys = q + 13, weights = "norway"), "NOK")
 })
+
+test_that("pex_psa_drivers ranks the parameters that drive the INMB (D294)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 4)
+  d <- pex_psa_drivers(psa)
+  expect_true(attr(d, "r2") > 0 && attr(d, "r2") <= 1)
+  expect_true(all(diff(abs(d$coefficient)) <= 0))
+  dq <- psa$qaly[, 2] - psa$qaly[, 1]
+  dc <- psa$cost[, 2] - psa$cost[, 1]
+  top <- d$parameter[1L]
+  y <- psa$model$settings$wtp * dq - dc
+  expect_equal(d$r2_alone[1L], cor(psa$params[, top], y)^2)
+})

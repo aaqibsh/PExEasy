@@ -95,7 +95,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 35 | The probability of being cost-effective at each price | From the probabilistic analysis, with the value-based price at each threshold. | Med | S | Done |
-| 36 | Which inputs drive the uncertainty | A regression on the probabilistic analysis's samples. | Med | S | Chosen |
+| 36 | Which inputs drive the uncertainty | A regression on the probabilistic analysis's samples. | Med | S | Done |
 | 37 | The value of information per scenario and per subgroup | EVPI and EVPPI for each scenario and subgroup. | Med | S-M | Chosen |
 | 38 | The value of a trial with a survival endpoint | The EVSI of a trial that follows people for a chosen time. | Med | M | Chosen |
 | 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | Done |

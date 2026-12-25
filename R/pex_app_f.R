@@ -3133,6 +3133,15 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("psa_summary"),
       shiny::div(class = "mb-3",
                  shiny::downloadButton("dl_psa_samples", "Download samples (.csv)")),
+      # Which inputs drive the uncertainty (D294).
+      bslib::accordion(
+        open = FALSE, class = "mb-3",
+        bslib::accordion_panel(
+          "Which inputs drive the uncertainty",
+          shiny::selectInput("drv_outcome", "Of the incremental",
+                             c("net monetary benefit" = "inmb", "cost" = "cost",
+                               "QALYs" = "qaly"), width = "16rem"),
+          shiny::uiOutput("psa_drivers"))),
       bslib::layout_columns(
         col_widths = c(6, 6, 6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
@@ -7415,6 +7424,25 @@ pexeasy_app <- function(model = NULL) {
           shiny::div(class = "alert alert-light py-2", "Samples for the PSA:",
                      shiny::tags$ul(lapply(chk$message[sets], shiny::tags$li)))
         })
+    })
+    output$psa_drivers <- shiny::renderUI({
+      p <- psa()
+      d <- tryCatch(pex_psa_drivers(p, strategy = input$psa_intervention,
+                                    outcome = input$drv_outcome %||% "inmb"),
+                    error = function(e) sub("^pex_psa_drivers\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(d)) return(shiny::p(class = "text-muted", d))
+      st <- attr(d, "strategies")
+      r2 <- attr(d, "r2")
+      d <- utils::head(d, 10L)
+      shiny::tagList(
+        shiny::p(paste0(st[1L], " against ", st[2L], ": the parameters explain ",
+                        sprintf("%.0f%%", 100 * r2), " of the variance together.")),
+        shiny::renderTable(data.frame(
+          Parameter = d$parameter, `Standardized coefficient` = sprintf("%.3f", d$coefficient),
+          `Variance explained alone` = sprintf("%.1f%%", 100 * d$r2_alone),
+          `Lost without it` = sprintf("%.1f%%", 100 * d$r2_partial), check.names = FALSE),
+          align = "lrrr"))
     })
     output$psa_summary <- shiny::renderTable({
       sm <- summary(psa())

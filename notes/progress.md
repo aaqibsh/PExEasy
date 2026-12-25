@@ -28220,6 +28220,10 @@ New R/pex_microsim_f.R (`pex_microsim()`, print method) and test file; the resul
 
 `pex_psm_to_stm()`, `pex_compare_psm()` (R/pex_fit_survival_f.R); page 6a's panel (`stm_*`). One test (run once: 2 passed in 1.4 s; with exponential moves the life years are within 6% of the truth for both arms).
 
+## 11.162 Which inputs drive the uncertainty (D294)
+
+`pex_psa_drivers()` (R/pex_analysis_f.R); the PSA page's panel (`drv_outcome`, `psa_drivers`). One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -6255,3 +6255,74 @@ pex_uptake <- function(years, peak, years_to_peak = years, shape = "s", start = 
   f <- switch(shape, s = (1 - cos(pi * f)) / 2, linear = f, constant = rep(1, years))
   start + (peak - start) * f
 }
+
+#' Which inputs drive the uncertainty
+#'
+#' Regresses each sample's result of a probabilistic analysis on the sampled
+#' parameters (D294): the incremental net monetary benefit of a strategy
+#' against the comparator (or its incremental cost or QALYs). It gives each
+#' parameter's standardized coefficient (the change in the result, in its
+#' standard deviations, for one standard deviation of the parameter), the
+#' share of the result's variance it explains alone (its squared
+#' correlation), and the share lost when it is left out of the regression (its
+#' partial R squared), which accounts for correlated parameters.
+#'
+#' @param psa The result of [pex_run_psa()].
+#' @param strategy,comparator The strategies; by default the model's
+#'   comparator and the first other strategy.
+#' @param outcome `"inmb"`, `"cost"` or `"qaly"` (incremental).
+#' @param wtp The willingness to pay of the INMB; by default the model's.
+#'
+#' @return A data frame with `parameter`, `coefficient` (standardized),
+#'   `r2_alone` and `r2_partial`, ordered by the size of the coefficient, with
+#'   the attribute `r2`, the share of variance the parameters explain together.
+#' @seealso [pex_run_psa()], [pex_evppi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 300)
+#' head(pex_psa_drivers(psa))
+pex_psa_drivers <- function(psa, strategy = NULL, comparator = NULL,
+                            outcome = c("inmb", "cost", "qaly"), wtp = NULL) {
+  fn <- "pex_psa_drivers"
+  if (!inherits(psa, "pex_psa")) stop(fn, "(): 'psa' must be the result of pex_run_psa().",
+                                      call. = FALSE)
+  outcome <- match.arg(outcome)
+  model <- psa$model
+  strategies <- psa$strategies
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, fn, "comparator")
+  strategy <- strategy %||% setdiff(strategies, comparator)[1L]
+  .pex_assert_strategy(strategy, strategies, fn, "strategy")
+  wtp <- wtp %||% model$settings$wtp
+  i <- match(strategy, strategies)
+  k <- match(comparator, strategies)
+  dc <- psa$cost[, i] - psa$cost[, k]
+  dq <- psa$qaly[, i] - psa$qaly[, k]
+  y <- switch(outcome, inmb = wtp * dq - dc, cost = dc, qaly = dq)
+  x <- as.matrix(psa$params)
+  vary <- apply(x, 2L, stats::sd) > 0
+  x <- x[, vary, drop = FALSE]
+  if (ncol(x) == 0L || stats::sd(y) == 0) {
+    stop(fn, "(): no parameter varies, or the result does not, in this PSA.", call. = FALSE)
+  }
+  if (nrow(x) <= ncol(x) + 1L) {
+    stop(fn, "(): the PSA needs more samples than parameters.", call. = FALSE)
+  }
+  z <- scale(x)
+  zy <- (y - mean(y)) / stats::sd(y)
+  fit <- stats::lm.fit(cbind(1, z), zy)
+  r2 <- 1 - sum(fit$residuals^2) / sum(zy^2)
+  r2_without <- vapply(seq_len(ncol(z)), function(j) {
+    f <- stats::lm.fit(cbind(1, z[, -j, drop = FALSE]), zy)
+    1 - sum(f$residuals^2) / sum(zy^2)
+  }, 0)
+  coef <- fit$coefficients[-1L]
+  coef[is.na(coef)] <- 0
+  out <- data.frame(parameter = colnames(x), coefficient = unname(coef),
+                    r2_alone = as.vector(stats::cor(x, y))^2,
+                    r2_partial = pmax(r2 - r2_without, 0), stringsAsFactors = FALSE)
+  out <- out[order(-abs(out$coefficient)), ]
+  rownames(out) <- NULL
+  structure(out, r2 = r2, outcome = outcome, strategies = c(strategy, comparator))
+}
