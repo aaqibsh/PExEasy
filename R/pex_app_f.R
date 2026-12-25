@@ -2551,6 +2551,23 @@ pexeasy_app <- function(model = NULL) {
                "in QALYs, their share of the patients and their share of the QALYs lost",
                "elsewhere (shares in any units). A blank cost of a QALY lost elsewhere is",
                "the willingness to pay."),
+      # Groups of another country from its life table and ratios (D283).
+      bslib::accordion(
+        open = FALSE, class = "mb-2",
+        bslib::accordion_panel(
+          "Groups of another country, from its life table",
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("eqg_country", "Country", .pex_life_table_choices(),
+                                        width = "16rem"),
+                     shiny::selectInput("eqg_norms", "Utilities by age",
+                                        c("None (1 at every age)" = "", .pex_norms_choices),
+                                        width = "22rem")),
+          shiny::textAreaInput("eqg_rows", paste("One line per group, worst off first: name;",
+                                                "mortality ratio; utility ratio; people"),
+                               "", rows = 5, width = "100%",
+                               placeholder = "Lowest income; 1.4; 0.95; 1000000"),
+          shiny::actionButton("eqg_fill", "Fill the groups"),
+          shiny::uiOutput("eqg_note"))),
       bslib::layout_columns(
         col_widths = c(4, 4, 4),
         shiny::numericInput("dcea_aversion", "Inequality aversion (Atkinson)", 10.95, min = 0,
@@ -4779,6 +4796,32 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # Groups of another country for the distributional analysis (D283).
+    eqg_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$eqg_fill, {
+      lines <- trimws(strsplit(input$eqg_rows %||% "", "\n")[[1L]])
+      parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (length(parts) < 2L || any(lengths(parts) != 4L) || anyNA(c(num(2), num(3), num(4)))) {
+        eqg_note("Write two or more lines as name; mortality ratio; utility ratio; people.")
+        return()
+      }
+      norms <- input$eqg_norms %||% ""
+      g <- tryCatch(pex_dcea_groups(input$eqg_country, vapply(parts, `[`, "", 1L), num(2),
+                                    num(3), num(4), utility = if (nzchar(norms)) norms else 1),
+                    error = function(e) sub("^pex_dcea_groups\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(g)) {
+        eqg_note(g)
+        return()
+      }
+      shiny::updateTextAreaInput(session, "dcea_groups", value = .pex_dcea_text(g))
+      eqg_note("Filled: the patients' and QALYs' shares follow the people; edit them above.")
+    })
+    output$eqg_note <- shiny::renderUI({
+      n <- eqg_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # DALYs (D279).
     daly_note <- shiny::reactiveVal(NULL)

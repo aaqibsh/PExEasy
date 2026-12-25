@@ -70,3 +70,13 @@ test_that("pex_plot_dcea() draws the plane", {
   grDevices::dev.off()
   expect_error(pex_plot_dcea(list()), "pex_dcea object")
 })
+
+test_that("pex_dcea_groups builds groups from a life table and ratios (D283)", {
+  g <- pex_dcea_groups("Spain", c("Low", "High"), c(1.5, 0.8), c(0.95, 1), utility = 1)
+  expect_true(g$health[1L] < g$health[2L])
+  one <- pex_dcea_groups("Spain", c("A", "B"), 1, utility = 1)
+  lt <- pex_life_table("Spain", "both")
+  s <- cumprod(c(1, 1 - lt$q))
+  expect_equal(one$health[1L], sum((head(s, -1) + s[-1]) / 2), tolerance = 1e-10)
+  expect_equal(g$patients, c(0.5, 0.5))
+})

@@ -28176,6 +28176,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_severity_weights()` and the agency names in `pex_severity()` (R/pex_analysis_f.R); the app's `sev_rule`. One test (run once: 3 passed).
 
+## 11.151 Groups of the distributional analysis for any country (D283)
+
+`pex_dcea_groups()` (R/pex_dcea_f.R); the app's panel (`eqg_country`, `eqg_norms`, `eqg_rows`, `eqg_fill`, `eqg_note`). One test (run once: 3 passed; with ratios of 1 a group's health is the life table's mid-year life expectancy).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
