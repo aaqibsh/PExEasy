@@ -25,8 +25,11 @@ results.
 \details{
 A scenario is named "Discounting at 1.5\%" ("No discounting" at 0\%), and it
 replaces a scenario of the same name, so that adding the scenarios again
-changes nothing. A rate that the model already uses for both costs and
-effects is left out, as its scenario would be the base case.
+changes nothing. As in every scenario that changes a discount rate, the
+rate holds for the whole time horizon: rates of the base case that change
+after some years are left out (D261). A rate that the model already uses
+for both costs and effects is left out, as its scenario would be the base
+case.
 }
 \examples{
 m <- pex_add_discount_scenarios(pex_example("thr"))

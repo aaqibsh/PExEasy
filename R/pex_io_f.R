@@ -96,7 +96,11 @@ pex_to_json <- function(model, pretty = TRUE) {
             spec_version = scalar(model$spec_version),
             type = scalar(model$type), name = scalar(model$name),
             description = scalar(model$description),
-            settings = lapply(model$settings, scalar),
+            # Settings of several numbers (the changes of the discount rates,
+            # D261) are arrays.
+            settings = lapply(model$settings, \(v) {
+              if (is.numeric(v) && length(v) != 1L) column(v) else scalar(v)
+            }),
             analysis_settings = analysis)
   for (sec in .pex_sections) x[[sec]] <- lapply(as.list(model[[sec]]), column)
   as.character(jsonlite::toJSON(x, json_verbatim = TRUE, na = "null",

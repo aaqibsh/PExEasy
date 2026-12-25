@@ -18,10 +18,11 @@ pex_apply_preset(model, preset)
 \value{
 \code{pex_hta_presets()}: a data frame with columns \code{preset}, \code{body},
 \code{discount_costs}, \code{discount_effects}, \code{currency}, \code{wtp} (\code{NA} where the
-body names no threshold), \code{after_years} and \code{after_rate} (the year after
-which the rates fall and the rate after it, else \code{NA}), \code{scenario_rates}
-(a list of rates) and \code{source}. \code{pex_apply_preset()}: the model with
-the preset's settings.
+body names no threshold), \code{after_years}, \code{after_costs} and
+\code{after_effects} (lists of the years after which the rates change and the
+rates after each change, empty where they do not change; D249, D261),
+\code{scenario_rates} (a list of rates) and \code{source}. \code{pex_apply_preset()}:
+the model with the preset's settings.
 }
 \description{
 \code{pex_hta_presets()} lists the reference cases PExEasy knows: each body's
@@ -34,10 +35,14 @@ gives a model a body's discount rates, currency and threshold.
 The values were checked against each body's document in December 2026.
 Guidelines change: check the current one before a submission. A body that
 names no threshold leaves the model's willingness to pay as it is (in the
-new currency, so check it). France's rate, which falls after 30 years,
-gives a Markov or partitioned survival model \code{discount_after = 30} and the
-later rates (D249); a simulation keeps the first rate. The scenarios' rates
-can be added with \code{\link[=pex_add_discount_scenarios]{pex_add_discount_scenarios()}}.
+new currency, so check it). France's rate, which falls after 30 years, and
+the UK Green Book's, which falls after 30 and 75 years, give a Markov or
+partitioned survival model \code{discount_after} and the later rates (D249,
+D261); a simulation keeps the first rate. The Green Book (2026) no longer
+has a discount rate of its own for health: the value of health effects
+rises 2\% a year, which is the same as discounting them at
+\eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'
+rates can be added with \code{\link[=pex_add_discount_scenarios]{pex_add_discount_scenarios()}}.
 }
 \examples{
 pex_hta_presets()[, c("preset", "body", "discount_costs", "currency", "wtp")]

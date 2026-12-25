@@ -289,13 +289,22 @@
 }
 
 # The discount factors at `times` (years) of the annual rate `r` (D09), which
-# changes to `r_after` after `after` years when `after` is given (D249):
-# (1 + r)^-t up to `after` years, then (1 + r)^-after (1 + r_after)^-(t - after).
-# A missing `r_after` keeps `r`.
+# changes after the years `after` (D249; several, increasing, D261) to the
+# rates `r_after` (one for every change, or one each; a missing one keeps the
+# rate before): each rate holds for its period's years, so a factor is the
+# product over the periods of (1 + rate)^-(the years of the period before t),
+# with one change (1 + r)^-min(t, a) (1 + r')^-max(t - a, 0).
 .pex_discount_factors <- function(r, times, after = NA_real_, r_after = NA_real_) {
-  if (is.na(after)) return((1 + r)^(-times))
-  if (is.na(r_after)) r_after <- r
-  (1 + r)^(-pmin(times, after)) * (1 + r_after)^(-pmax(times - after, 0))
+  if (all(is.na(after))) return((1 + r)^(-times))
+  rates <- c(r, rep_len(r_after, length(after)))
+  for (k in seq_along(rates)[-1L]) if (is.na(rates[k])) rates[k] <- rates[k - 1L]
+  starts <- c(0, after)
+  ends <- c(after, Inf)
+  out <- 1
+  for (k in seq_along(rates)) {
+    out <- out * (1 + rates[k])^(-pmax(pmin(times, ends[k]) - starts[k], 0))
+  }
+  out
 }
 
 # The weights of the cohort at the start and at the end of each of `n` cycles

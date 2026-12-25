@@ -588,19 +588,21 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_rate <- function(r) paste0(format(signif(100 * r, 6)), "%")
 
-# The change of the discount rates after some years (D249), as text to follow
-# the rates; "" without one.
+# The changes of the discount rates after some years (D249, D261), as text to
+# follow the rates; "" without one.
 .pex_after_text <- function(s) {
-  after <- s$discount_after %||% NA_real_
-  if (is.na(after)) return("")
-  rc <- s$discount_costs_after %||% NA_real_
-  re <- s$discount_effects_after %||% NA_real_
-  if (is.na(rc)) rc <- s$discount_costs
-  if (is.na(re)) re <- s$discount_effects
+  lc <- .pex_later_rates(s, "costs")
+  if (is.null(lc)) return("")
+  le <- .pex_later_rates(s, "effects")
   rate <- .pex_methods_rate
-  paste0(", changing after ", .pex_num_label(after, 6), " years to ",
-         if (rc == re) paste(rate(rc), "for both") else
-           paste0(rate(rc), " for costs and ", rate(re), " for effects"))
+  steps <- vapply(seq_along(lc$after), function(k) {
+    rc <- lc$rate[k]
+    re <- le$rate[k]
+    paste0("after ", .pex_num_label(lc$after[k], 6), " years to ",
+           if (rc == re) paste(rate(rc), "for both") else
+             paste0(rate(rc), " for costs and ", rate(re), " for effects"))
+  }, character(1))
+  paste0(", changing ", paste(steps, collapse = " and "))
 }
 
 # The probabilistic analysis in the key points, with its scenario (D92).
@@ -1062,8 +1064,8 @@ li { margin: 0.2em 0; }"
                if (rc == re) paste0(rate(rc), " for costs, QALYs and life years") else
                  paste0(rate(rc), " for costs and ", rate(re), " for QALYs and life years"),
                ", the discount rate per year")),
-    # Rates that change after some years (D249).
-    if (nzchar(.pex_after_text(s))) {
+    # Rates that change after some years (D249), in one or more steps (D261).
+    if (nzchar(.pex_after_text(s)) && length(s$discount_after) == 1L) {
       a <- .pex_num_label(s$discount_after, 6)
       list(.pex_doc_p("The rates changed after ", a, " years",
                       sub("^, changing after [^ ]+ years", "", .pex_after_text(s)),
@@ -1074,6 +1076,17 @@ li { margin: 0.2em 0; }"
                      "<sup>&minus;(&tau; &minus; <i>a</i>)</sup>")),
            .pex_doc_p("with ", math("a", "<i>a</i>"), " = ", a, " and ",
                       math("r'", "<i>r</i>&prime;"), " the later rate."))
+    } else if (nzchar(.pex_after_text(s))) {
+      list(.pex_doc_p("The rates changed", sub("^, changing", "", .pex_after_text(s)),
+                      ". Each rate held for the years of its period (forward rates): a cycle ",
+                      "discounted at a time ", math("\\tau", "&tau;"), " had the factor"),
+           eq("d = \\prod_{k} (1 + r_k)^{-y_k}",
+              paste0("<i>d</i> = &prod;<sub><i>k</i></sub> (1 + <i>r</i><sub><i>k</i></sub>)",
+                     "<sup>&minus;<i>y</i><sub><i>k</i></sub></sup>")),
+           .pex_doc_p("with ", math("r_k", "<i>r</i><sub><i>k</i></sub>"), " the rate of ",
+                      "period ", math("k", "<i>k</i>"), " and ",
+                      math("y_k", "<i>y</i><sub><i>k</i></sub>"), " the years of that period ",
+                      "before ", math("\\tau", "&tau;"), "."))
     },
     list(.pex_doc_p("The totals of each strategy were:"),
          eq(paste0("C = ", if (at_start) "c_0 + ", "\\sum_{t=1}^{T} d^{C}_t\\, c_t, \\qquad Q = ",

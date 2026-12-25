@@ -53,16 +53,22 @@ starts in a year as that year's start, middle or end (by
 undiscounted. Cycles of a year or longer are discounted as with
 \code{"cycle"}.}
 
-\item{discount_after}{\code{NA} (one rate for the whole time horizon) or the
+\item{discount_after}{\code{NA} (one rate for the whole time horizon), or the
 years after which the discount rates change to \code{discount_costs_after}
-and \code{discount_effects_after} (D249), as France's 2.5\% falls to 1.5\%
-after 30 years: a cycle discounted at time \eqn{\tau} years, later than
-\eqn{a} years, has the factor \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}}
-for the rate \eqn{r} and the later rate \eqn{r'}. For Markov and
-partitioned survival models: a simulation discounts at one rate.}
+and \code{discount_effects_after} (D249): one number, as France's 2.5\% falls
+to 1.5\% after 30 years, or several in increasing order (D261), as the UK
+Green Book's 3\% falls to 2.5\% after 30 years and to 2.25\% after 75. Each
+rate holds for the years of its period (forward rates): a cycle
+discounted at time \eqn{\tau} years has the factor
+\eqn{\prod_k (1 + r_k)^{-y_k}}, where \eqn{y_k} is the part of the
+first \eqn{\tau} years in period \eqn{k}; with one change after
+\eqn{a} years, \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}} for
+\eqn{\tau > a}. For Markov and partitioned survival models: a
+simulation discounts at one rate.}
 
 \item{discount_costs_after, discount_effects_after}{The annual discount
-rates after \code{discount_after} years; \code{NA} keeps the rate of before.}
+rates after the changes of \code{discount_after}: one rate after every change,
+or one rate for each change; \code{NA} keeps the rate of the period before.}
 
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}

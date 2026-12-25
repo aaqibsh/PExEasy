@@ -730,17 +730,28 @@ img, svg { max-width: 100%; height: auto; }
 # How each cycle is discounted (D09), for the report's settings or, in the
 # past tense, for the methods.
 # A cohort model's discount rate for "costs" or "effects" as text: "3.5% per
-# year", or with rates that change after some years (D249) "2.5% per year,
-# 1.5% after 30 years".
+# year", or with rates that change after some years (D249, D261) "3% per
+# year, 2.5% after 30 years, 2.25% after 75 years".
 .pex_rate_text <- function(s, what) {
   r <- s[[paste0("discount_", what)]]
   text <- paste0(format(signif(100 * r, 6)), "% per year")
+  later <- .pex_later_rates(s, what)
+  if (is.null(later)) return(text)
+  rates <- vapply(signif(100 * later$rate, 6), format, character(1))
+  paste(c(text, paste0(rates, "% after ", .pex_num_label(later$after, 6), " years")),
+        collapse = ", ")
+}
+
+# The years after which a cohort model's discount rate for "costs" or
+# "effects" changes and the rate after each change (D249, D261), a missing
+# rate the one before; NULL without changes.
+.pex_later_rates <- function(s, what) {
   after <- s$discount_after %||% NA_real_
-  if (is.na(after)) return(text)
-  later <- s[[paste0("discount_", what, "_after")]] %||% NA_real_
-  if (is.na(later)) later <- r
-  paste0(text, ", ", format(signif(100 * later, 6)), "% after ", .pex_num_label(after, 6),
-         " years")
+  if (all(is.na(after))) return(NULL)
+  rate <- c(s[[paste0("discount_", what)]],
+            rep_len(s[[paste0("discount_", what, "_after")]] %||% NA_real_, length(after)))
+  for (k in seq_along(rate)[-1L]) if (is.na(rate[k])) rate[k] <- rate[k - 1L]
+  list(after = after, rate = rate[-1L])
 }
 
 .pex_discount_text <- function(s, past = FALSE) {

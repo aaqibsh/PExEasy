@@ -5499,6 +5499,11 @@ print.pex_oneway <- function(x, ...) {
       x$settings[[input]] <- ch$text[k]
     } else {
       x$settings[[input]] <- ch$number[k]
+      # A scenario's discount rate holds for the whole time horizon: the later
+      # rates of the base case's changes are left out (D261).
+      if (input %in% c("discount_costs", "discount_effects")) {
+        x$settings[[paste0(input, "_after")]] <- NA_real_
+      }
     }
   }
   changed <- ch$input[ch$kind == "parameter"]
@@ -5560,8 +5565,11 @@ pex_apply_scenario <- function(model, scenario) {
 #'
 #' A scenario is named "Discounting at 1.5%" ("No discounting" at 0%), and it
 #' replaces a scenario of the same name, so that adding the scenarios again
-#' changes nothing. A rate that the model already uses for both costs and
-#' effects is left out, as its scenario would be the base case.
+#' changes nothing. As in every scenario that changes a discount rate, the
+#' rate holds for the whole time horizon: rates of the base case that change
+#' after some years are left out (D261). A rate that the model already uses
+#' for both costs and effects is left out, as its scenario would be the base
+#' case.
 #'
 #' @param model A `pex_model` other than a decision tree, which has no time.
 #' @param rates Annual discount rates, each at least 0 and below 1 (0.015 for

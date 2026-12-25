@@ -118,15 +118,21 @@
 #'   `discount_timing`): with `"start"`, all the cycles of the first year are
 #'   undiscounted. Cycles of a year or longer are discounted as with
 #'   `"cycle"`.
-#' @param discount_after `NA` (one rate for the whole time horizon) or the
+#' @param discount_after `NA` (one rate for the whole time horizon), or the
 #'   years after which the discount rates change to `discount_costs_after`
-#'   and `discount_effects_after` (D249), as France's 2.5% falls to 1.5%
-#'   after 30 years: a cycle discounted at time \eqn{\tau} years, later than
-#'   \eqn{a} years, has the factor \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}}
-#'   for the rate \eqn{r} and the later rate \eqn{r'}. For Markov and
-#'   partitioned survival models: a simulation discounts at one rate.
+#'   and `discount_effects_after` (D249): one number, as France's 2.5% falls
+#'   to 1.5% after 30 years, or several in increasing order (D261), as the UK
+#'   Green Book's 3% falls to 2.5% after 30 years and to 2.25% after 75. Each
+#'   rate holds for the years of its period (forward rates): a cycle
+#'   discounted at time \eqn{\tau} years has the factor
+#'   \eqn{\prod_k (1 + r_k)^{-y_k}}, where \eqn{y_k} is the part of the
+#'   first \eqn{\tau} years in period \eqn{k}; with one change after
+#'   \eqn{a} years, \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}} for
+#'   \eqn{\tau > a}. For Markov and partitioned survival models: a
+#'   simulation discounts at one rate.
 #' @param discount_costs_after,discount_effects_after The annual discount
-#'   rates after `discount_after` years; `NA` keeps the rate of before.
+#'   rates after the changes of `discount_after`: one rate after every change,
+#'   or one rate for each change; `NA` keeps the rate of the period before.
 #' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
 #'   the average of the cohort at the start and end of each cycle), `"start"`
 #'   (cohort at the start of each cycle), `"end"` (cohort at the end) or
@@ -288,8 +294,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                 discount_effects_after = discount_effects_after)
   for (nm in names(later)) {
     v <- later[[nm]]
-    if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
-      stop("pex_settings(): '", nm, "' must be a single number or NA.", call. = FALSE)
+    if (length(v) == 0L || !(is.numeric(v) || (is.logical(v) && all(is.na(v))))) {
+      stop("pex_settings(): '", nm, "' must be one or more numbers, or NA.", call. = FALSE)
     }
   }
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
@@ -344,19 +350,27 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 # value comes from. Checked against the bodies' documents in December 2026
 # (SMC, IQWiG and ZIN added by D248).
 .pex_hta_presets <- data.frame(
-  preset = c("nice", "smc", "cda_amc", "icer", "pbac", "has", "iqwig", "zin", "tlv", "c2h"),
+  preset = c("nice", "smc", "cda_amc", "icer", "pbac", "has", "iqwig", "zin", "tlv", "c2h",
+             "green_book"),
   body = c("NICE (England)", "SMC (Scotland)", "CDA-AMC (Canada)", "ICER (United States)",
            "PBAC (Australia)", "HAS (France)", "IQWiG (Germany)", "ZIN (Netherlands)",
-           "TLV (Sweden)", "C2H (Japan)"),
-  discount_costs = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.03, 0.03, 0.02),
-  discount_effects = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.015, 0.03, 0.02),
-  currency = c("GBP", "GBP", "CAD", "USD", "AUD", "EUR", "EUR", "EUR", "SEK", "JPY"),
-  wtp = c(25000, 25000, NA, 100000, NA, NA, NA, NA, NA, 5000000),
-  # France's rate falls after 30 years (D249).
-  after_years = c(NA, NA, NA, NA, NA, 30, NA, NA, NA, NA),
-  after_rate = c(NA, NA, NA, NA, NA, 0.015, NA, NA, NA, NA),
+           "TLV (Sweden)", "C2H (Japan)", "HM Treasury Green Book (UK public sector)"),
+  discount_costs = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.03, 0.03, 0.02, 0.03),
+  discount_effects = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.015, 0.03, 0.02,
+                       1.03 / 1.02 - 1),
+  currency = c("GBP", "GBP", "CAD", "USD", "AUD", "EUR", "EUR", "EUR", "SEK", "JPY", "GBP"),
+  wtp = c(25000, 25000, NA, 100000, NA, NA, NA, NA, NA, 5000000, NA),
+  # Rates that change after some years (D249, D261): France's falls after 30
+  # years; the Green Book's in two steps, and its health effects' value rises
+  # 2% a year, which is discounting them at (1 + r) / 1.02 - 1.
+  after_years = I(c(rep(list(numeric(0)), 5L), list(30), rep(list(numeric(0)), 4L),
+                    list(c(30, 75)))),
+  after_costs = I(c(rep(list(numeric(0)), 5L), list(0.015), rep(list(numeric(0)), 4L),
+                    list(c(0.025, 0.0225)))),
+  after_effects = I(c(rep(list(numeric(0)), 5L), list(0.015), rep(list(numeric(0)), 4L),
+                      list(c(1.025, 1.0225) / 1.02 - 1))),
   scenario_rates = I(list(0.015, c(0, 0.06), c(0.03, 0), numeric(0), c(0.035, 0),
-                          c(0.045, 0), c(0, 0.05), 0, c(0, 0.05), numeric(0))),
+                          c(0.045, 0), c(0, 0.05), 0, c(0, 0.05), numeric(0), numeric(0))),
   source = c(
     paste("NICE health technology evaluations manual (2022, reviewed March 2026): 3.5% a",
           "year; 1.5% only in exceptional cases. Threshold 25,000 to 35,000 GBP per QALY",
@@ -389,7 +403,13 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     paste("TLV's general guidelines for economic evaluations (TLVAR 2003:2, amended 2017):",
           "3% a year, with 0% and 5% as sensitivity analyses. No stated threshold."),
     paste("C2H guideline for cost-effectiveness evaluations (version 2.0, 2019): 2% a year.",
-          "Prices are adjusted above 5 million JPY per QALY (the value set).")))
+          "Prices are adjusted above 5 million JPY per QALY (the value set)."),
+    paste("HM Treasury, Green Book supplementary guidance: discounting (updated 28 October",
+          "2026), paragraphs 3.8 and 3.9: forward rates of 3.00% for years 1 to 30, 2.50% for",
+          "years 31 to 75 and 2.25% for years 76 to 125 (kept after year 125, which the Green",
+          "Book does not discount). For public sector appraisal, not an HTA body. Its health",
+          "discount rate was removed: the value of health effects rises 2% a year, which is",
+          "the same as discounting them at about 0.98%, 0.49% and 0.25%. No threshold.")))
 
 #' Reference cases of HTA bodies
 #'
@@ -402,10 +422,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #' The values were checked against each body's document in December 2026.
 #' Guidelines change: check the current one before a submission. A body that
 #' names no threshold leaves the model's willingness to pay as it is (in the
-#' new currency, so check it). France's rate, which falls after 30 years,
-#' gives a Markov or partitioned survival model `discount_after = 30` and the
-#' later rates (D249); a simulation keeps the first rate. The scenarios' rates
-#' can be added with [pex_add_discount_scenarios()].
+#' new currency, so check it). France's rate, which falls after 30 years, and
+#' the UK Green Book's, which falls after 30 and 75 years, give a Markov or
+#' partitioned survival model `discount_after` and the later rates (D249,
+#' D261); a simulation keeps the first rate. The Green Book (2026) no longer
+#' has a discount rate of its own for health: the value of health effects
+#' rises 2% a year, which is the same as discounting them at
+#' \eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'
+#' rates can be added with [pex_add_discount_scenarios()].
 #'
 #' @param model A `pex_model`.
 #' @param preset The `preset` of a row of `pex_hta_presets()`, such as
@@ -413,10 +437,11 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'
 #' @return `pex_hta_presets()`: a data frame with columns `preset`, `body`,
 #'   `discount_costs`, `discount_effects`, `currency`, `wtp` (`NA` where the
-#'   body names no threshold), `after_years` and `after_rate` (the year after
-#'   which the rates fall and the rate after it, else `NA`), `scenario_rates`
-#'   (a list of rates) and `source`. `pex_apply_preset()`: the model with
-#'   the preset's settings.
+#'   body names no threshold), `after_years`, `after_costs` and
+#'   `after_effects` (lists of the years after which the rates change and the
+#'   rates after each change, empty where they do not change; D249, D261),
+#'   `scenario_rates` (a list of rates) and `source`. `pex_apply_preset()`:
+#'   the model with the preset's settings.
 #' @seealso [pex_settings()], [pex_add_discount_scenarios()]
 #' @export
 #'
@@ -439,12 +464,18 @@ pex_apply_preset <- function(model, preset) {
   x <- unclass(model)
   x$settings$discount_costs <- row$discount_costs
   x$settings$discount_effects <- row$discount_effects
-  # A rate that falls after some years (France's, D249) is for cohort models;
-  # a simulation keeps the first rate.
-  after <- if (model$type == "des") NA_real_ else row$after_years
-  x$settings$discount_after <- after
-  x$settings$discount_costs_after <- if (is.na(after)) NA_real_ else row$after_rate
-  x$settings$discount_effects_after <- if (is.na(after)) NA_real_ else row$after_rate
+  # Rates that fall after some years (D249, D261) are for cohort models; a
+  # simulation keeps the first rate.
+  after <- row$after_years[[1L]]
+  if (model$type == "des" || length(after) == 0L) {
+    x$settings$discount_after <- NA_real_
+    x$settings$discount_costs_after <- NA_real_
+    x$settings$discount_effects_after <- NA_real_
+  } else {
+    x$settings$discount_after <- after
+    x$settings$discount_costs_after <- row$after_costs[[1L]]
+    x$settings$discount_effects_after <- row$after_effects[[1L]]
+  }
   x$settings$currency <- row$currency
   if (!is.na(row$wtp)) x$settings$wtp <- row$wtp
   .pex_as_model(x)
@@ -2209,27 +2240,32 @@ pex_set_samples <- function(model, samples, set = "Samples",
               "use about 1.5% to 5%).")
     }
   }
-  # Rates that change after some years (D249), for cohort models.
+  # Rates that change after some years (D249), in one or more steps (D261),
+  # for cohort models.
   after <- s$discount_after %||% NA_real_
-  if (!is.na(after)) {
-    if (!ok_num(after) || after <= 0) {
+  if (!all(is.na(after))) {
+    if (anyNA(after) || any(!is.finite(after)) || any(after <= 0) || is.unsorted(after, TRUE)) {
       log$add("error", "Settings", "discount_after", "The years after which the discount ",
-              "rates change must be a number above 0, or empty for one rate.")
+              "rates change must be numbers above 0, each above the one before, or empty ",
+              "for one rate.")
     } else if (model$type == "des") {
       log$add("error", "Settings", "discount_after", "A simulation discounts at one rate: ",
               "rates that change after some years are for Markov and partitioned survival ",
               "models.")
     } else if (cohort && ok_num(s$n_cycles) && ok_num(s$cycle_length) &&
-               after >= s$n_cycles * s$cycle_length) {
+               after[1L] >= s$n_cycles * s$cycle_length) {
       log$add("warning", "Settings", "discount_after", "The discount rates change after ",
-              .pex_num_label(after, 6), " years, at or after the time horizon, so the later ",
-              "rates are not used.")
+              .pex_num_label(after[1L], 6), " years, at or after the time horizon, so the ",
+              "later rates are not used.")
     }
     for (k in c("discount_costs_after", "discount_effects_after")) {
       v <- s[[k]] %||% NA_real_
-      if (!is.na(v) && (!ok_num(v) || v < 0 || v >= 1)) {
-        log$add("error", "Settings", k, "The discount rate for ",
-                if (k == "discount_costs_after") "costs" else "effects", " after the change ",
+      what <- if (k == "discount_costs_after") "costs" else "effects"
+      if (!length(v) %in% c(1L, length(after))) {
+        log$add("error", "Settings", k, "Give one later discount rate for ", what, ", or one ",
+                "for each of the ", length(after), " changes.")
+      } else if (any(!is.na(v) & !(is.finite(v) & v >= 0 & v < 1))) {
+        log$add("error", "Settings", k, "The discount rate for ", what, " after the change ",
                 "must be at least 0% and less than 100% per year.")
       }
     }

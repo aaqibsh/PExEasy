@@ -195,7 +195,11 @@ pex_changes <- function(old, new) {
     x <- old$settings[[k]]
     y <- new$settings[[k]]
     if (identical(x, y)) next
-    txt <- changed_text(if (is.null(x)) NA else x, if (is.null(y)) NA else y)
+    if (is.null(x)) x <- NA
+    if (is.null(y)) y <- NA
+    # Several numbers (the changes of the discount rates, D261) are one text.
+    txt <- if (length(x) == 1L && length(y) == 1L) changed_text(x, y) else
+      list(paste(.pex_change_text(x), collapse = ", "), paste(.pex_change_text(y), collapse = ", "))
     label <- if (k %in% names(.pex_change_settings)) .pex_change_settings[[k]] else k
     add("Settings", label, "changed", "", txt[[1L]], txt[[2L]])
   }

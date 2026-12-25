@@ -28088,6 +28088,10 @@ the outcomes card.
 
 `pex_elicit()`, `.pex_dist_fit_quantiles()`, `.pex_dist_cdf()`, `.pex_chips_to_judgments()`, print and plot methods (R/pex_distribution_f.R); the calculator's form *elicit* (`dc_eprobs`, `dc_experts`). One test (run once: 5 passed; its first expectation of the pool's median, a guess of 0.25, replaced before it was committed by the exact check that the experts' mean distribution function is 0.5 there).
 
+## 11.129 Discount rates that change in several steps (D261)
+
+Settings, checks, presets (`green_book`; list columns), `pex_apply_preset()`, `.pex_discount_factors()`, files (arrays), `.pex_apply_changes()` (flat scenario rates), the change list, `.pex_rate_text()` with `.pex_later_rates()`, the methods' text and formula, the app's boxes. One test (run once with D249's: 7 and 9 passed); the Green Book's printed factors at years 30, 31, 75 and 125 (0.4120, 0.4019, 0.1356, 0.0446) are matched.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

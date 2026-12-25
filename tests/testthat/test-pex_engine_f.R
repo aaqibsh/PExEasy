@@ -1338,3 +1338,19 @@ test_that("discount rates can change after some years (D249)", {
   expect_match(paste(pex_validate(.pex_as_model(unclass(sim)))$message, collapse = " "),
                "A simulation discounts at one rate")
 })
+
+test_that("discount rates can change in several steps (D261)", {
+  f <- .pex_discount_factors(0.03, c(30, 31, 75, 125), c(30, 75), c(0.025, 0.0225))
+  expect_equal(round(f, 4), c(0.4120, 0.4019, 0.1356, 0.0446))
+  expect_equal(.pex_discount_factors(0.03, 80, c(30, 75), c(0.025, NA)), 1.03^-30 * 1.025^-50)
+  m <- pex_apply_preset(pex_example("hiv"), "green_book")
+  expect_equal(m$settings$discount_after, c(30, 75))
+  expect_identical(pex_from_json(pex_to_json(m))$settings$discount_after, c(30, 75))
+  expect_match(pex_report(m), "3% per year, 2.5% after 30 years, 2.25% after 75 years")
+  bad <- m
+  bad$settings$discount_costs_after <- c(0.02, 0.01, 0.005)
+  expect_match(paste(pex_validate(.pex_as_model(unclass(bad)))$message, collapse = " "),
+               "one for each of the 2 changes")
+  flat <- pex_apply_scenario(pex_add_discount_scenarios(m, 0), "No discounting")
+  expect_true(all(is.na(flat$settings$discount_costs_after)))
+})
