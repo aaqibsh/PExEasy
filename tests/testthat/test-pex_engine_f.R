@@ -1354,3 +1354,21 @@ test_that("discount rates can change in several steps (D261)", {
   flat <- pex_apply_scenario(pex_add_discount_scenarios(m, 0), "No discounting")
   expect_true(all(is.na(flat$settings$discount_costs_after)))
 })
+
+test_that("parameters typed in months or per week are made years (D262)", {
+  m <- pex_example("hiv")
+  base <- pex_run(m)$summary
+  months <- m
+  months$parameters$value[14] <- 2278 * 12
+  months$parameters$unit[14] <- "months"
+  expect_equal(pex_run(.pex_as_model(unclass(months)))$summary, base)
+  weeks <- m
+  weeks$parameters$value[15] <- 2086.5 * 7 / 365.25
+  weeks$parameters$unit[15] <- "per week"
+  expect_equal(pex_run(.pex_as_model(unclass(weeks)))$summary, base)
+  expect_match(pex_report(months), "27,336 months")
+  odd <- m
+  odd$parameters$unit[14] <- "fortnights"
+  expect_match(paste(pex_validate(.pex_as_model(unclass(odd)))$message, collapse = " "),
+               "unknown unit")
+})

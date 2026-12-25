@@ -43,7 +43,8 @@
                           better = "fewer"),
   parameters = list(name = "", description = "", value = NA_real_,
                     dist = "fixed", se = NA_real_, min = NA_real_,
-                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = ""),
+                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = "",
+                    unit = ""),
   calculations = list(name = "", description = "", expression = ""),
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
@@ -81,6 +82,24 @@
   nodes = list(name = "", description = "", parent = ""),
   node_values = list(strategy = "", node = "", value = "", expression = "")
 )
+
+# Units of parameters (D262): a time in days, weeks or months, or a rate per
+# day, week or month, typed as published and made years or yearly rates by
+# these factors where formulas use it.
+.pex_param_units <- c(years = 1, months = 1 / 12, weeks = 7 / 365.25, days = 1 / 365.25,
+                      "per year" = 1, "per month" = 12, "per week" = 365.25 / 7,
+                      "per day" = 365.25)
+
+# The factors of a model's parameters that have a unit other than years or
+# per year (D262), named by the parameters: the engines multiply their values
+# by them.
+.pex_par_scale <- function(model) {
+  p <- model$parameters
+  u <- p$unit %||% rep("", nrow(p))
+  f <- unname(.pex_param_units[u])
+  keep <- !is.na(f) & f != 1
+  stats::setNames(f[keep], p$name[keep])
+}
 
 # Settings a scenario can change (the time horizon is in years), and the name
 # of the results without changes.
@@ -2547,6 +2566,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
     if (!is.finite(v)) {
       log$add("error", "Parameters", nm, lab, "the value is missing or not a number.")
       next
+    }
+    u <- p$unit[k] %||% ""
+    if (nzchar(u) && !u %in% names(.pex_param_units)) {
+      log$add("error", "Parameters", nm, lab, "unknown unit ", .pex_q(u), ". Use one of: ",
+              paste(names(.pex_param_units), collapse = ", "), ", or none.")
+    } else if (nzchar(u) && identical(p$dist[k], "dirichlet")) {
+      log$add("error", "Parameters", nm, lab, "a share of a Dirichlet group has no unit.")
     }
     d <- p$dist[k]
     if (!d %in% .pex_choices$dist) {

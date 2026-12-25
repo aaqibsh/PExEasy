@@ -108,6 +108,9 @@
   parameters = list(.pex_col("name", "Name"),
                     .pex_col("description", "Description"),
                     .pex_col("value", "Value", "number"),
+                    # A time or rate typed as published, made years (D262).
+                    .pex_col("unit", "Unit", "select", c("", names(.pex_param_units)),
+                             labels = c("(as used)", names(.pex_param_units)), initial = ""),
                     .pex_col("dist", "Distribution (PSA)", "select",
                              .pex_choices$dist),
                     .pex_col("se", "SE", "number"),

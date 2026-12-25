@@ -28092,6 +28092,10 @@ the outcomes card.
 
 Settings, checks, presets (`green_book`; list columns), `pex_apply_preset()`, `.pex_discount_factors()`, files (arrays), `.pex_apply_changes()` (flat scenario rates), the change list, `.pex_rate_text()` with `.pex_later_rates()`, the methods' text and formula, the app's boxes. One test (run once with D249's: 7 and 9 passed); the Green Book's printed factors at years 30, 31, 75 and 125 (0.4120, 0.4019, 0.1356, 0.0446) are matched.
 
+## 11.130 Units on parameters (D262)
+
+`.pex_param_units`, `.pex_par_scale()`, the unit's check, `par_scale` in the three engines' preparation and the four places that give parameters to formulas, the grid column, the report's value with its unit; `unit = ""` in the parameter rows of the two survival fitters. One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

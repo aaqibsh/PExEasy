@@ -251,6 +251,8 @@
     out_h = ifelse(model$natural_outcomes$unit == "year", model$settings$cycle_length, 1),
     out_disc = model$natural_outcomes$discount,
     par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
+    # Values typed in days, weeks or months made years (D262).
+    par_scale = .pex_par_scale(model),
     calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_td = calc_td, calc_sd = calc_sd, L = unname(.pex_tracked_states(model, comp)),
     calc_where = paste0("Calculation ", .pex_q(calc_names)),
@@ -540,6 +542,7 @@
   if (floored || normed) {
     e0 <- new.env(parent = prep$sandbox)
     for (p in prep$par_names) assign(p, unname(pm[, p]), envir = e0)
+    for (p in names(prep$par_scale)) assign(p, unname(pm[, p]) * prep$par_scale[[p]], envir = e0)
     for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = e0)
     age0 <- .pex_eval(prep$age, e0, R, .pex_age_where, label)
     for (tb in list(fl, nr)) {
@@ -708,6 +711,7 @@
     st <- prep$strat[[s]]
     env <- new.env(parent = prep$sandbox)
     for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
+    for (p in names(prep$par_scale)) assign(p, unname(pm[, p]) * prep$par_scale[[p]], envir = env)
     assign("cycle_length", h, envir = env)
     assign("cycle_in_state", 1, envir = env)
     assign("time_in_state", 0, envir = env)

@@ -1069,7 +1069,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     value = ifelse(on_log, exp(estimates), estimates),
     dist = ifelse(fixed, "fixed", ifelse(on_log, "lognormal", "normal")),
     se = se, min = NA_real_, max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_,
-    source = ""
+    source = "", unit = ""
   )
   correlations <- data.frame(parameter_1 = character(0), parameter_2 = character(0),
                              correlation = numeric(0))

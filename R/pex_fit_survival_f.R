@@ -1516,7 +1516,7 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
                                           best = "the lowest AIC")[[weights]], ")")
                          }),
     value = w, dist = "fixed", se = NA_real_, min = NA_real_, max = NA_real_,
-    dsa_low = NA_real_, dsa_high = NA_real_, source = "", stringsAsFactors = FALSE)
+    dsa_low = NA_real_, dsa_high = NA_real_, source = "", unit = "", stringsAsFactors = FALSE)
   # The weighted sum of the curves' survival of each group, at time t and at
   # t + h (the formulas' time symbol shifted by the cycle length).
   shift <- function(text) {

@@ -871,8 +871,11 @@ img, svg { max-width: 100%; height: auto; }
 # sources when any parameter has one (D234).
 .pex_parameter_table <- function(model) {
   p <- model$parameters
+  # A value typed in another unit shows it (D262).
+  unit <- p$unit %||% rep("", nrow(p))
+  value <- paste0(.pex_report_num(p$value), ifelse(nzchar(unit), paste0(" ", unit), ""))
   tb <- data.frame(Name = p$name, Description = p$description,
-                   Value = .pex_report_num(p$value), Distribution = p$dist,
+                   Value = value, Distribution = p$dist,
                    Uncertainty = .pex_uncertainty_text(p, model$samples, model$dirichlet),
                    `DSA low` = .pex_report_num(p$dsa_low),
                    `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE)

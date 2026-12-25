@@ -1969,6 +1969,8 @@
   list(
     type = "des", strategies = strategies, events = events,
     par_names = model$parameters$name, dirichlet = .pex_dirichlet_groups(model),
+    # Values typed in days, weeks or months made years (D262).
+    par_scale = .pex_par_scale(model),
     calc_names = calc_names,
     calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
@@ -2017,6 +2019,7 @@
   label <- .pex_label_fun(run_labels)
   env <- new.env(parent = prep$sandbox)
   for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
+  for (p in names(prep$par_scale)) assign(p, unname(pm[, p]) * prep$par_scale[[p]], envir = env)
   for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = env)
   for (k in prep$calc_order) {
     assign(prep$calc_names[k],
