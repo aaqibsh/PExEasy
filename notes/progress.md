@@ -28160,6 +28160,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `perspective` in `.pex_cols$cost_categories`, `.pex_choices` and `pex_settings()`; `.pex_cat_weights()`; weights in `.pex_engine()` and the tree engine; `pex_perspectives()`, `.pex_report_perspectives()`, `pex_productivity_cost()` (R/pex_cost_f.R); the budget's default categories; the app's grid column, setting and card (`set_perspective`, `res_perspectives`). One test (run once: 4 passed).
 
+## 11.147 DALYs (D279; items 21 and 66)
+
+`pex_add_dalys()` (R/pex_outcomes_f.R); the costs page's panel (`daly_rows`, `daly_add`, `daly_note`). One test (run once: 3 passed; DALYs equal the years after death to the horizon plus the weighted years in AIDS). Item 66 closed without bundling the GBD weights (IHME's non-commercial agreement).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

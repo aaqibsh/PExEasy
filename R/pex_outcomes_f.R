@@ -569,3 +569,71 @@ pex_input_map <- function(model, input = NULL) {
   attr(out, "unused") <- unused
   out
 }
+
+#' Add disability-adjusted life years to a model
+#'
+#' Adds DALYs as an outcome counted in its own units (D279): each year in a
+#' state counts its disability weight, and each year after death counts 1, to
+#' the end of the time horizon (the years of life lost). [pex_outcomes()] then
+#' gives each strategy's DALYs and the cost of each DALY averted. Set the time
+#' horizon to the reference life expectancy of the cohort, as the years lost
+#' count only up to it.
+#'
+#' The disability weights of the Global Burden of Disease studies are
+#' published by IHME (ghdx.healthdata.org) under a non-commercial user
+#' agreement, so they are not included: give the weights that you may use.
+#'
+#' @param model A Markov or partitioned survival model.
+#' @param weights Named numbers from 0 to 1: each living state's disability
+#'   weight. A living state not named has 0.
+#' @param name The outcome's name.
+#' @param discount Whether DALYs are discounted at the effects' rate.
+#'
+#' @return The model with the outcome and its values in every strategy.
+#' @seealso [pex_outcomes()]
+#' @export
+#'
+#' @examples
+#' m <- pex_add_dalys(pex_example("hiv"), c("CD4 200-500" = 0.05,
+#'                    "CD4 below 200" = 0.2, AIDS = 0.55))
+#' pex_outcomes(pex_run(m))[, c("strategy", "value", "icer")]
+pex_add_dalys <- function(model, weights, name = "dalys", discount = TRUE) {
+  fn <- "pex_add_dalys"
+  model <- .pex_read_model(model, fn)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!model$type %in% c("markov", "psm")) {
+    refuse("DALYs count years in states: the model must be Markov or partitioned survival.")
+  }
+  st <- model$states
+  alive <- st$name[!st$dead]
+  if (!is.numeric(weights) || is.null(names(weights)) || anyNA(weights) ||
+      any(weights < 0 | weights > 1)) {
+    refuse("'weights' must be named numbers from 0 to 1.")
+  }
+  bad <- setdiff(names(weights), alive)
+  if (length(bad)) refuse(.pex_q(bad[1L]), " is not a living state of the model.")
+  if (!any(st$dead)) refuse("the model has no dead state, so no years of life are lost.")
+  if (!is.character(name) || length(name) != 1L || !grepl("^[A-Za-z][A-Za-z0-9_.]*$", name)) {
+    refuse("'name' must be a name of letters, digits, dots and underscores.")
+  }
+  taken <- c(model$natural_outcomes$name, model$cost_categories$name, "utility", "qaly")
+  if (name %in% taken) refuse(.pex_q(name), " is already a value of the model.")
+  if (!is.logical(discount) || length(discount) != 1L || is.na(discount)) {
+    refuse("'discount' must be TRUE or FALSE.")
+  }
+  w <- stats::setNames(rep(0, length(alive)), alive)
+  w[names(weights)] <- weights
+  value <- ifelse(st$dead, "1", .pex_num_text(unname(w[st$name])))
+  x <- unclass(model)
+  x$natural_outcomes <- rbind(x$natural_outcomes, .pex_df(data.frame(
+    name = name, description = paste("Disability-adjusted life years: disability weights",
+                                     "while alive, 1 per year after death"),
+    unit = "year", discount = discount, better = "fewer", stringsAsFactors = FALSE),
+    "natural_outcomes"))
+  rows <- data.frame(strategy = rep(model$strategies$name, each = nrow(st)),
+                     state = rep(st$name, nrow(model$strategies)), value = name,
+                     expression = rep(value, nrow(model$strategies)),
+                     stringsAsFactors = FALSE)
+  x$state_values <- rbind(x$state_values, .pex_df(rows, "state_values"))
+  .pex_as_model(x)
+}

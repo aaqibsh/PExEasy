@@ -2287,6 +2287,18 @@ pexeasy_app <- function(model = NULL) {
                                                       "AIDS; Admission; 0.5; 2500")),
             shiny::actionButton("ru_apply", "Set the costs"),
             shiny::uiOutput("ru_note")),
+          # DALYs as an outcome counted in its own units (D279).
+          bslib::accordion_panel(
+            "Disability-adjusted life years (DALYs)",
+            shiny::p(class = "text-muted",
+                     "One row per living state: state; disability weight from 0 to 1. Years",
+                     "after death count 1 to the end of the time horizon. The weights of the",
+                     "Global Burden of Disease studies are published by IHME",
+                     "(ghdx.healthdata.org) for non-commercial use, so they are not included."),
+            shiny::textAreaInput("daly_rows", NULL, "", width = "100%", rows = 4,
+                                 placeholder = "AIDS; 0.55"),
+            shiny::actionButton("daly_add", "Add DALYs"),
+            shiny::uiOutput("daly_note")),
           # A drug's price terms: agreements and generic prices (D276).
           bslib::accordion_panel(
             "Price agreements and generic prices",
@@ -4750,6 +4762,31 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # DALYs (D279).
+    daly_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$daly_add, {
+      lines <- trimws(strsplit(input$daly_rows %||% "", "\n")[[1L]])
+      parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+      w <- suppressWarnings(as.numeric(vapply(parts, \(p) p[2L] %||% "", "")))
+      if (any(lengths(parts) != 2L) || anyNA(w)) {
+        daly_note("Write each row as state; weight.")
+        return()
+      }
+      m <- tryCatch(pex_add_dalys(model(), stats::setNames(w, vapply(parts, `[`, "", 1L))),
+                    error = function(e) sub("^pex_add_dalys\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(m)) {
+        daly_note(m)
+        return()
+      }
+      set_model(m)
+      for (sec in c("natural_outcomes", "state_values")) push_grid(sec)
+      daly_note("Added: the results' outcomes give the cost of each DALY averted.")
+    })
+    output$daly_note <- shiny::renderUI({
+      n <- daly_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # Price agreements and generic prices (D276).
     pt_note <- shiny::reactiveVal(NULL)

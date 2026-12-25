@@ -68,7 +68,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | Done |
-| 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | Chosen |
+| 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | Done |
 | 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Chosen |
 | 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | Chosen |
 | 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Done |
@@ -155,7 +155,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | Chosen |
 | 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Chosen |
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
-| 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Chosen |
+| 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
 | 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
 | 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |

@@ -89,6 +89,7 @@ reference:
       - pex_icer
       - pex_compare
       - pex_outcomes
+      - pex_add_dalys
       - pex_nnt
       - pex_price_curve
       - pex_headroom

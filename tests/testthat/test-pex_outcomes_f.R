@@ -94,3 +94,17 @@ test_that("pex_input_map maps each input to the formulas that use it (D271)", {
   m$parameters <- rbind(m$parameters, extra)
   expect_true("unused_one" %in% attr(pex_input_map(.pex_as_model(unclass(m))), "unused"))
 })
+
+test_that("pex_add_dalys counts disability weights and years after death (D279)", {
+  m <- pex_example("hiv")
+  m$settings$discount_effects <- 0
+  m2 <- pex_add_dalys(m, c(AIDS = 0.5))
+  r <- pex_run(m2)
+  d <- r$natural_outcomes$value[r$natural_outcomes$outcome == "dalys"]
+  ly <- r$summary$ly
+  horizon <- m$settings$n_cycles * m$settings$cycle_length
+  aids <- r$by_state$ly_undisc[r$by_state$state == "AIDS"]
+  expect_equal(d, horizon - ly + 0.5 * aids, tolerance = 1e-8)
+  expect_equal(pex_outcomes(r)$better[1L], "fewer")
+  expect_error(pex_add_dalys(m, c(Death = 0.5)), "living state")
+})
