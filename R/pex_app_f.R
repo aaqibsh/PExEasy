@@ -2099,6 +2099,40 @@ pexeasy_app <- function(model = NULL) {
           shiny::uiOutput("sev_error"),
           shiny::actionButton("sev_compute", "Work them out"))),
       .pex_table_div("res_severity"), .pex_table_div("res_severity_comparison")),
+    bslib::card(
+      bslib::card_header("Who gains and who loses"),
+      shiny::p(class = "text-muted",
+               "A distributional cost-effectiveness analysis shares a strategy's net health",
+               "benefit among groups of the population, from the worst off to the best off:",
+               "the patients gain its QALYs, and the groups lose the QALYs that its extra",
+               "costs would have bought elsewhere in the health system. Its effect on each",
+               "group's lifetime health shows whether it narrows or widens health",
+               "inequality. The groups below are England's fifths by deprivation; replace",
+               "the shares of the patients, at least, with those of the disease."),
+      bslib::layout_columns(
+        col_widths = c(4, 4, 4),
+        shiny::selectInput("dcea_strategy", "Strategy", character(0)),
+        shiny::numericInput("dcea_patients", "Patients treated", 1000, min = 1, step = 1),
+        shiny::numericInput("dcea_threshold", "Cost of a QALY lost elsewhere", NA, min = 0)),
+      shiny::textAreaInput("dcea_groups", "Groups, from the worst off to the best off",
+                           .pex_dcea_text(pex_dcea_england()), rows = 7, width = "100%"),
+      shiny::p(class = "text-muted small",
+               "One line per group: its name, its number of people, their lifetime health",
+               "in QALYs, their share of the patients and their share of the QALYs lost",
+               "elsewhere (shares in any units). A blank cost of a QALY lost elsewhere is",
+               "the willingness to pay."),
+      bslib::layout_columns(
+        col_widths = c(4, 4, 4),
+        shiny::numericInput("dcea_aversion", "Inequality aversion (Atkinson)", 10.95, min = 0,
+                            step = 0.5),
+        shiny::numericInput("dcea_kolm", "Inequality aversion (Kolm)", 0.15, min = 0,
+                            step = 0.05),
+        shiny::checkboxInput("dcea_subgroups",
+                             "Each group's results from the subgroup of its name", FALSE)),
+      shiny::actionButton("dcea_run", "Share the net health benefit"),
+      shiny::uiOutput("dcea_text"),
+      .pex_plot_output("dcea_plane", 380, readout = TRUE),
+      .pex_table_div("dcea_table"), .pex_table_div("dcea_inequality")),
     tree_only(bslib::card(
       bslib::card_header("Paths"),
       shiny::p(class = "text-muted", .pex_paths_note),
@@ -3285,7 +3319,7 @@ pexeasy_app <- function(model = NULL) {
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
       for (id in c("dsa_intervention", "scen_intervention", "sg_intervention",
-                   "th_intervention", "tw_strategy")) {
+                   "th_intervention", "tw_strategy", "dcea_strategy")) {
         choose(id, others, others[1L], opening)
       }
       choose("rep_strategy", s, c(others, comp)[1L], opening)
@@ -4563,6 +4597,52 @@ pexeasy_app <- function(model = NULL) {
                        x$message[k])
       }))
     })
+
+    # Who gains and who loses (D229): run on demand, shown while the results
+    # it was run on are current.
+    dcea_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$dcea_run, {
+      if (is_des() && !can_simulate()) return()
+      v <- results_version()
+      threshold <- input$dcea_threshold
+      r <- tryCatch({
+        groups <- .pex_dcea_read(input$dcea_groups)
+        shiny::withProgress(
+          pex_dcea(full_model(), groups, intervention = input$dcea_strategy,
+                   patients = input$dcea_patients,
+                   threshold = if (isTRUE(is.finite(threshold))) threshold,
+                   aversion = input$dcea_aversion, kolm = input$dcea_kolm,
+                   use_subgroups = isTRUE(input$dcea_subgroups)),
+          message = "Sharing the net health benefit")
+      }, error = function(e) {
+        msg <- sub("^[a-z_]+\\(\\): ", "", conditionMessage(e))
+        list(error = paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+      })
+      dcea_res(list(version = v, res = r))
+    })
+    dcea_current <- function() {
+      x <- fresh(dcea_res())
+      if (inherits(x, "pex_dcea")) x
+    }
+    output$dcea_text <- shiny::renderUI({
+      x <- fresh(dcea_res())
+      if (is.null(x)) return(NULL)
+      if (!is.null(x$error)) return(shiny::div(class = "alert alert-danger mt-2", x$error))
+      shiny::p(class = "mt-2", .pex_dcea_sentence(x, x$summary$strategy[1L]))
+    })
+    .pex_readout_plot(input, output, "dcea_plane", function() {
+      x <- dcea_current()
+      shiny::validate(shiny::need(!is.null(x), "Share the net health benefit to see the plane."))
+      pex_plot_dcea(x)
+    })
+    output$dcea_table <- shiny::renderTable({
+      x <- dcea_current()
+      if (!is.null(x)) .pex_dcea_groups_table(x, x$summary$strategy[1L])
+    }, align = "lrrrrrrr")
+    output$dcea_inequality <- shiny::renderTable({
+      x <- dcea_current()
+      if (!is.null(x)) .pex_dcea_inequality_table(x, x$summary$strategy[1L])
+    }, align = "lrrr")
 
     output$diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))

@@ -73,6 +73,9 @@ reference:
       - pex_icer
       - pex_compare
       - pex_severity
+      - pex_dcea
+      - pex_dcea_england
+      - pex_plot_dcea
       - pex_horizon
       - pex_by_state
       - pex_survival_summary

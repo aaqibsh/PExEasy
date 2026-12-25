@@ -1,0 +1,447 @@
+# Distributional cost-effectiveness analysis (D229): who gains and who loses
+# from each strategy. Its net health benefit is shared among groups of the
+# population, from the worst off to the best off, and added to their lifetime
+# health, whose inequality and social welfare are then measured (Asaria et
+# al. 2016; Love-Koh et al. 2019).
+
+#' England's population by deprivation fifth, for a distributional analysis
+#'
+#' The five groups of England's population by the Index of Multiple
+#' Deprivation (IMD) of the neighborhoods they live in, from the most to the
+#' least deprived fifth, as [pex_dcea()] takes them: about 11.2 million people
+#' each (a fifth of England's 56.0 million in mid-2018); their
+#' quality-adjusted life expectancy at birth in 2017-18 (Love-Koh et al.
+#' 2023, Table 2: 62.19 to 73.27 QALYs); equal shares of the patients, to be
+#' replaced by those of the disease (such as its hospital episodes by
+#' deprivation fifth); and their shares of the health lost when the NHS
+#' spends more, which falls more on the deprived (Love-Koh et al. 2020,
+#' Table 5: 26.36% to 13.88%).
+#'
+#' @return A data frame with `group`, `population`, `health`, `patients` and
+#'   `opportunity_cost`.
+#' @references
+#' Love-Koh J, Schneider P, McNamara S, Doran T, Gutacker N (2023).
+#' Decomposition of quality-adjusted life expectancy inequalities by
+#' mortality and health-related quality of life dimensions.
+#' PharmacoEconomics 41(7), 831-841. \doi{10.1007/s40273-023-01264-9}
+#'
+#' Love-Koh J, Cookson R, Claxton K, Griffin S (2020). Estimating social
+#' variation in the health effects of changes in health care expenditure.
+#' Medical Decision Making 40(2), 170-182. \doi{10.1177/0272989X20904360}
+#' @seealso [pex_dcea()]
+#' @export
+#' @examples
+#' pex_dcea_england()
+pex_dcea_england <- function() {
+  data.frame(group = c("IMD 1 (most deprived)", "IMD 2", "IMD 3", "IMD 4",
+                       "IMD 5 (least deprived)"),
+             population = rep(11200000, 5L),
+             health = c(62.19, 65.54, 69.54, 71.12, 73.27),
+             patients = rep(0.2, 5L),
+             opportunity_cost = c(0.2636, 0.2193, 0.2180, 0.1603, 0.1388))
+}
+
+#' Distributional cost-effectiveness analysis
+#'
+#' Shares each strategy's net health benefit over the comparator among groups
+#' of the population, from the worst off to the best off, and gives its
+#' effect on health inequality and on social welfare: an aggregate
+#' distributional cost-effectiveness analysis (Asaria et al. 2016; Love-Koh
+#' et al. 2019).
+#'
+#' The patients treated gain the strategy's incremental QALYs, shared among
+#' the groups by `patients`. Its incremental costs displace other care, which
+#' would have given `cost / threshold` QALYs, shared among the groups by
+#' `opportunity_cost`. A group's net health benefit is its QALYs gained less
+#' its QALYs lost, and its lifetime health after the decision is its `health`
+#' plus its net health benefit per person. With `use_subgroups = TRUE`, the
+#' patients of each group have the costs and QALYs of the model's subgroup of
+#' the same name; otherwise those of the base case.
+#'
+#' Inequality in lifetime health is measured before and after the decision by
+#' the gap between the last and the first group, the slope index of
+#' inequality (the difference in health from the bottom to the top of the
+#' population ranked by the groups, in the order of their rows), the Atkinson
+#' index (relative, with inequality aversion `aversion`) and the Kolm index
+#' (absolute, with aversion `kolm`). Each index gives the equally distributed
+#' equivalent health: the health that, if everyone had it, would be as good
+#' as the unequal distribution. Its change times the population is the net
+#' health benefit weighted for equity. The defaults, 10.95 and 0.15, are
+#' those of the general public in England (Robson et al. 2017); with
+#' England's inequality, the Atkinson index then weighs a QALY to the most
+#' deprived fifth about six times one to the least deprived.
+#'
+#' @param model A `pex_model` with two or more strategies.
+#' @param groups A data frame of the groups, one row each from the worst off
+#'   to the best off: `group` (their names), `population` (numbers of
+#'   people), `health` (lifetime health, such as quality-adjusted life
+#'   expectancy at birth), `patients` (their shares of the patients treated)
+#'   and `opportunity_cost` (their shares of the health lost elsewhere);
+#'   shares in any units, scaled to add up to 1. [pex_dcea_england()] by
+#'   default.
+#' @param intervention,comparator The strategies compared: by default the
+#'   model's comparator and every other strategy.
+#' @param patients The number of patients treated: by default the analysis
+#'   settings' number of people a year (`population_people`).
+#' @param threshold The cost of a QALY lost elsewhere in the health system: by
+#'   default the model's willingness to pay.
+#' @param aversion,kolm The inequality aversion of the Atkinson and of the
+#'   Kolm index, numbers from 0 up (0 for no concern for inequality).
+#' @param use_subgroups Whether each group's patients have the results of the
+#'   model's subgroup of the same name.
+#' @return An object of class `pex_dcea`: a list with `groups` (for each
+#'   strategy and group: its `share_patients` and `share_cost`, the
+#'   incremental `inc_cost` and `inc_qaly` per patient, `qalys_gained`,
+#'   `qalys_lost`, `net_health`, `per_100k` (net health benefit per 100,000
+#'   people) and `health_after`), `inequality` (for each strategy and
+#'   measure: `before`, `after` and `change`), `summary` (for each strategy:
+#'   the total incremental `cost`, `qalys_gained`, `qalys_lost`, `net_health`,
+#'   `welfare_atkinson` and `welfare_kolm` (net health benefits weighted for
+#'   equity), `sii_reduction` (the fall in the slope index of inequality),
+#'   `quadrant` on the equity-efficiency impact plane and `aversion_switch`,
+#'   the Atkinson aversion from 0 to 50 at which the welfare change turns
+#'   sign, NA if it does not) and `settings`.
+#' @references
+#' Asaria M, Griffin S, Cookson R (2016). Distributional cost-effectiveness
+#' analysis: a tutorial. Medical Decision Making 36(1), 8-19.
+#' \doi{10.1177/0272989X15583266}
+#'
+#' Love-Koh J, Cookson R, Gutacker N, Patton T, Griffin S (2019). Aggregate
+#' distributional cost-effectiveness analysis of health technologies. Value
+#' in Health 22(5), 518-526. \doi{10.1016/j.jval.2019.03.006}
+#'
+#' Robson M, Asaria M, Cookson R, Tsuchiya A, Ali S (2017). Eliciting the
+#' level of health inequality aversion in England. Health Economics 26(10),
+#' 1328-1334. \doi{10.1002/hec.3430}
+#' @seealso [pex_dcea_england()], [pex_plot_dcea()]
+#' @export
+#' @examples
+#' d <- pex_dcea(pex_example("hiv"), patients = 1000)
+#' d
+#' pex_plot_dcea(d)
+pex_dcea <- function(model, groups = pex_dcea_england(), intervention = NULL,
+                     comparator = NULL, patients = NULL, threshold = NULL,
+                     aversion = 10.95, kolm = 0.15, use_subgroups = FALSE) {
+  fn <- "pex_dcea"
+  model <- .pex_read_model(model, fn)
+  fail <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  groups <- .pex_dcea_groups(groups, fn)
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, fn, "comparator")
+  intervention <- intervention %||% setdiff(strategies, comparator)
+  if (length(intervention) == 0L) fail("the model needs two or more strategies to compare.")
+  for (iv in intervention) .pex_assert_strategy(iv, strategies, fn, "intervention")
+  if (comparator %in% intervention) {
+    fail("the intervention must differ from the comparator (", .pex_q(comparator), ").")
+  }
+  number <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  patients <- patients %||% model$analysis$population_people
+  if (!number(patients) || patients <= 0) {
+    fail("'patients' must be the number of patients treated, above 0.")
+  }
+  threshold <- threshold %||% model$settings$wtp
+  if (!number(threshold) || threshold <= 0) fail("'threshold' must be a cost per QALY above 0.")
+  if (!number(aversion) || aversion < 0) fail("'aversion' must be a number from 0 up.")
+  if (!number(kolm) || kolm < 0) fail("'kolm' must be a number from 0 up.")
+  if (!isTRUE(use_subgroups) && !isFALSE(use_subgroups)) {
+    fail("'use_subgroups' must be TRUE or FALSE.")
+  }
+  # Each strategy's cost and QALYs per patient in each group.
+  if (use_subgroups) {
+    unknown <- setdiff(groups$group, model$subgroups$name)
+    if (length(unknown) > 0L) {
+      fail("the model has no subgroup ", .pex_q(unknown[1L]), ": each group needs a ",
+           "subgroup of the same name to take its results.")
+    }
+    runs <- pex_run_subgroups(model)$runs
+    per <- function(s, what) {
+      runs[[what]][runs$strategy == s][match(groups$group, runs$subgroup[runs$strategy == s])]
+    }
+  } else {
+    sm <- pex_run(model)$summary
+    per <- function(s, what) rep(sm[[what]][match(s, sm$strategy)], nrow(groups))
+  }
+  w <- groups$population / sum(groups$population)
+  share_p <- groups$patients / sum(groups$patients)
+  share_c <- groups$opportunity_cost / sum(groups$opportunity_cost)
+  before <- .pex_dcea_measures(groups$health, w, aversion, kolm)
+  out <- lapply(intervention, function(iv) {
+    inc_cost <- per(iv, "cost") - per(comparator, "cost")
+    inc_qaly <- per(iv, "qaly") - per(comparator, "qaly")
+    gained <- patients * share_p * inc_qaly
+    cost <- sum(patients * share_p * inc_cost)
+    lost <- share_c * cost / threshold
+    net <- gained - lost
+    after_health <- groups$health + net / groups$population
+    if (any(!is.finite(after_health) | after_health <= 0)) {
+      fail("the net health benefit of ", .pex_q(iv), " leaves a group with no lifetime health.")
+    }
+    after <- .pex_dcea_measures(after_health, w, aversion, kolm)
+    total <- sum(groups$population)
+    list(
+      groups = data.frame(strategy = iv, group = groups$group, population = groups$population,
+                          health = groups$health, share_patients = share_p, share_cost = share_c,
+                          inc_cost = inc_cost, inc_qaly = inc_qaly, qalys_gained = gained,
+                          qalys_lost = lost, net_health = net,
+                          per_100k = 1e5 * net / groups$population,
+                          health_after = after_health),
+      inequality = data.frame(strategy = iv, measure = .pex_dcea_labels(aversion, kolm),
+                              before = unname(before), after = unname(after),
+                              change = unname(after - before)),
+      summary = data.frame(
+        strategy = iv, comparator = comparator, cost = cost, qalys_gained = sum(gained),
+        qalys_lost = sum(lost), net_health = sum(net),
+        welfare_atkinson = total * (after[["ede_atkinson"]] - before[["ede_atkinson"]]),
+        welfare_kolm = total * (after[["ede_kolm"]] - before[["ede_kolm"]]),
+        sii_reduction = before[["sii"]] - after[["sii"]],
+        quadrant = .pex_dcea_quadrant(sum(net), before[["sii"]] - after[["sii"]]),
+        aversion_switch = .pex_dcea_switch(groups$health, after_health, w)))
+  })
+  bind <- \(part) {
+    x <- do.call(rbind, lapply(out, `[[`, part))
+    rownames(x) <- NULL
+    x
+  }
+  structure(list(groups = bind("groups"), inequality = bind("inequality"),
+                 summary = bind("summary"),
+                 settings = list(patients = patients, threshold = threshold, aversion = aversion,
+                                 kolm = kolm, use_subgroups = use_subgroups,
+                                 strategies = strategies,
+                                 currency = model$settings$currency)),
+            class = "pex_dcea")
+}
+
+# The groups checked: names, people, lifetime health and the two shares.
+.pex_dcea_groups <- function(groups, fn) {
+  fail <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  cols <- c("group", "population", "health", "patients", "opportunity_cost")
+  if (!is.data.frame(groups) || !all(cols %in% names(groups))) {
+    fail("'groups' must be a data frame with the columns ", paste(cols, collapse = ", "),
+         ", as pex_dcea_england() gives.")
+  }
+  if (nrow(groups) < 2L) fail("'groups' needs two or more groups.")
+  name <- as.character(groups$group)
+  if (anyNA(name) || any(!nzchar(trimws(name))) || anyDuplicated(name)) {
+    fail("each group needs a name of its own.")
+  }
+  numbers <- function(col, low, strict) {
+    x <- groups[[col]]
+    if (!is.numeric(x) || any(!is.finite(x)) || any(if (strict) x <= low else x < low)) {
+      fail("the column '", col, "' must hold numbers ", if (strict) "above " else "from ", low,
+           if (!strict) " up", ".")
+    }
+    if (!strict && sum(x) <= 0) fail("the shares in '", col, "' must not all be 0.")
+    as.numeric(x)
+  }
+  data.frame(group = name, population = numbers("population", 0, TRUE),
+             health = numbers("health", 0, TRUE), patients = numbers("patients", 0, FALSE),
+             opportunity_cost = numbers("opportunity_cost", 0, FALSE))
+}
+
+.pex_dcea_labels <- function(aversion, kolm) {
+  c("Mean lifetime health", "Gap between the last and the first group",
+    "Slope index of inequality", paste0("Atkinson index (aversion ", format(aversion), ")"),
+    paste0("Kolm index (aversion ", format(kolm), ")"),
+    "Equally distributed health (Atkinson)", "Equally distributed health (Kolm)")
+}
+
+# Inequality in lifetime health `h` of groups with population shares `w`, in
+# the order of .pex_dcea_labels().
+.pex_dcea_measures <- function(h, w, aversion, kolm) {
+  mean_h <- sum(w * h)
+  ede_a <- .pex_dcea_ede_atkinson(h, w, aversion)
+  ede_k <- .pex_dcea_ede_kolm(h, w, kolm)
+  c(mean = mean_h, gap = h[length(h)] - h[1L], sii = .pex_dcea_sii(h, w),
+    atkinson = 1 - ede_a / mean_h, kolm = mean_h - ede_k, ede_atkinson = ede_a, ede_kolm = ede_k)
+}
+
+# The equally distributed equivalent health of the Atkinson index, by logs
+# to stay finite at any aversion.
+.pex_dcea_ede_atkinson <- function(h, w, e) {
+  if (e == 0) return(sum(w * h))
+  if (abs(e - 1) < 1e-6) return(exp(sum(w * log(h))))
+  l <- (1 - e) * log(h)
+  top <- max(l)
+  exp((top + log(sum(w * exp(l - top)))) / (1 - e))
+}
+
+# The equally distributed equivalent health of the Kolm index, measured from
+# the lowest health to stay finite at any aversion.
+.pex_dcea_ede_kolm <- function(h, w, a) {
+  if (a == 0) return(sum(w * h))
+  low <- min(h)
+  low - log(sum(w * exp(-a * (h - low)))) / a
+}
+
+# The slope index of inequality: the slope of health on the middle of each
+# group's place in the population ranked by the groups' order (0 to 1),
+# weighted by their shares.
+.pex_dcea_sii <- function(h, w) {
+  rank <- cumsum(w) - w / 2
+  r_mean <- sum(w * rank)
+  sum(w * (rank - r_mean) * (h - sum(w * h))) / sum(w * (rank - r_mean)^2)
+}
+
+.pex_dcea_quadrant <- function(net, reduction) {
+  paste0(if (net > 0) "More health" else if (net < 0) "Less health" else "No change in health",
+         ", ", if (reduction > 0) "less inequality" else if (reduction < 0) "more inequality"
+         else "no change in inequality")
+}
+
+# The Atkinson aversion from 0 to 50 at which the change in equally
+# distributed health turns sign, NA if it has the same sign at both ends.
+.pex_dcea_switch <- function(before, after, w) {
+  f <- \(e) .pex_dcea_ede_atkinson(after, w, e) - .pex_dcea_ede_atkinson(before, w, e)
+  lo <- f(0)
+  hi <- f(50)
+  if (!is.finite(lo) || !is.finite(hi) || lo == 0 || hi == 0 || sign(lo) == sign(hi)) {
+    return(NA_real_)
+  }
+  stats::uniroot(f, c(0, 50), tol = 1e-8)$root
+}
+
+#' @export
+print.pex_dcea <- function(x, ...) {
+  s <- x$settings
+  cat("Distributional cost-effectiveness analysis: ", .pex_num_label(s$patients, 6),
+      " patients treated; a QALY lost elsewhere for every ",
+      .pex_money(s$threshold, s$currency), " spent; inequality aversion ", format(s$aversion),
+      " (Atkinson) and ", format(s$kolm), " (Kolm).\n", sep = "")
+  for (k in seq_len(nrow(x$summary))) {
+    sm <- x$summary[k, ]
+    cat("\n", sm$strategy, " versus ", sm$comparator, ": ", tolower(sm$quadrant), ".\n",
+        "  Net health benefit ", .pex_num_label(sm$net_health, 4), " QALYs (",
+        .pex_num_label(sm$qalys_gained, 4), " gained by the patients, ",
+        .pex_num_label(sm$qalys_lost, 4), " lost elsewhere); weighted for equity ",
+        .pex_num_label(sm$welfare_atkinson, 4), " (Atkinson) and ",
+        .pex_num_label(sm$welfare_kolm, 4), " (Kolm).\n", sep = "")
+    if (is.finite(sm$aversion_switch)) {
+      cat("  The welfare change turns sign at an Atkinson aversion of ",
+          format(signif(sm$aversion_switch, 3)), ".\n", sep = "")
+    }
+    g <- x$groups[x$groups$strategy == sm$strategy, , drop = FALSE]
+    print(data.frame(Group = g$group, `QALYs gained` = signif(g$qalys_gained, 4),
+                     `QALYs lost` = signif(g$qalys_lost, 4), `Net` = signif(g$net_health, 4),
+                     `Per 100,000` = signif(g$per_100k, 4), check.names = FALSE),
+          row.names = FALSE)
+  }
+  invisible(x)
+}
+
+#' Plot the equity-efficiency impact plane
+#'
+#' Draws each strategy of a distributional cost-effectiveness analysis on the
+#' equity-efficiency impact plane: its net health benefit (up for more
+#' health) against the fall in the slope index of inequality (right for less
+#' inequality), per 100,000 people. A strategy at the top right gives more
+#' health and less inequality; at the top left and bottom right, health and
+#' equity trade off.
+#'
+#' @param x A `pex_dcea` object from [pex_dcea()].
+#' @return `x`, invisibly.
+#' @seealso [pex_dcea()]
+#' @export
+#' @examples
+#' pex_plot_dcea(pex_dcea(pex_example("hiv"), patients = 1000))
+pex_plot_dcea <- function(x) {
+  if (!inherits(x, "pex_dcea")) {
+    stop("'x' must be a pex_dcea object from pex_dcea().", call. = FALSE)
+  }
+  s <- x$summary
+  px <- 1e5 * s$sii_reduction
+  py <- s$net_health
+  xr <- 1.5 * max(abs(px), 1e-12)
+  yr <- 1.5 * max(abs(py), 1e-12)
+  op <- .pex_par(c(4.3, 4.8, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(c(-xr, xr), c(-yr, yr), "",
+             "Fall in the slope index of inequality (QALYs per 100,000 people)",
+             "Net health benefit (QALYs)")
+  graphics::title(main = "Equity-efficiency impact plane", adj = 0, line = 1)
+  graphics::abline(h = 0, v = 0, col = .pex_ink[["axis"]])
+  corner <- function(x, y, label, adj) {
+    graphics::text(x, y, label, adj = adj, cex = 0.75, col = .pex_ink[["secondary"]])
+  }
+  corner(xr, yr, "More health, less inequality", c(1, 1))
+  corner(-xr, yr, "More health, more inequality", c(0, 1))
+  corner(xr, -yr, "Less health, less inequality", c(1, 0))
+  corner(-xr, -yr, "Less health, more inequality", c(0, 0))
+  col <- .pex_series_col(match(s$strategy, x$settings$strategies))
+  graphics::points(px, py, pch = 21, bg = col, col = "white", cex = 1.8, lwd = 2)
+  graphics::text(px, py, s$strategy, pos = 3, cex = 0.8, col = .pex_ink[["primary"]])
+  .pex_readout_items(function(i) {
+    paste0(s$strategy[i], " versus ", s$comparator[i], ": net health benefit ",
+           .pex_num_label(py[i], 4), " QALYs; slope index of inequality ",
+           if (px[i] >= 0) "down " else "up ", .pex_num_label(abs(px[i]), 4),
+           " QALYs per 100,000 people")
+  }, x = px, y = py, radius = 0.4)
+  invisible(x)
+}
+
+# Groups pasted in the app: one line each with its name, people, lifetime
+# health and the two shares, separated by tabs (as copied from a
+# spreadsheet), semicolons or commas; a first line whose second cell is not
+# a number is a header.
+.pex_dcea_read <- function(text) {
+  lines <- strsplit(if (length(text) == 1L && !is.na(text)) text else "", "\r\n|\n|\r")[[1L]]
+  lines <- lines[nzchar(trimws(lines))]
+  sep <- if (any(grepl("\t", lines, fixed = TRUE))) "\t" else
+    if (any(grepl(";", lines, fixed = TRUE))) ";" else ","
+  cells <- lapply(lines, .pex_table_cells, sep = sep)
+  if (length(cells) > 0L && length(cells[[1L]]) >= 2L && is.na(.pex_as_number(cells[[1L]][2L]))) {
+    cells <- cells[-1L]
+  }
+  if (length(cells) < 2L || any(lengths(cells) != 5L)) {
+    stop("Give two or more groups, one line each with five cells: its name, the number of ",
+         "people, their lifetime health, their share of the patients and their share of the ",
+         "QALYs lost elsewhere.", call. = FALSE)
+  }
+  m <- do.call(rbind, cells)
+  nums <- matrix(.pex_as_number(m[, 2:5]), ncol = 4L)
+  if (anyNA(nums)) {
+    stop("The people, lifetime health and shares of each group must be numbers.", call. = FALSE)
+  }
+  data.frame(group = m[, 1L], population = nums[, 1L], health = nums[, 2L],
+             patients = nums[, 3L], opportunity_cost = nums[, 4L])
+}
+
+# Groups as the app's box shows them, with a header line.
+.pex_dcea_text <- function(groups) {
+  rows <- paste(groups$group, format(groups$population, scientific = FALSE, trim = TRUE),
+                groups$health, groups$patients, groups$opportunity_cost, sep = "\t")
+  paste(c("Group\tPeople\tLifetime health\tShare of patients\tShare of QALYs lost", rows),
+        collapse = "\n")
+}
+
+# The app's tables: the groups of one strategy, and the inequality measures.
+.pex_dcea_groups_table <- function(x, strategy) {
+  g <- x$groups[x$groups$strategy == strategy, , drop = FALSE]
+  data.frame(Group = g$group, `Share of patients` = .pex_share(g$share_patients),
+             `Share of QALYs lost` = .pex_share(g$share_cost),
+             `QALYs gained` = .pex_fmt(g$qalys_gained, 1), `QALYs lost` = .pex_fmt(g$qalys_lost, 1),
+             `Net health benefit` = .pex_fmt(g$net_health, 1),
+             `Per 100,000 people` = .pex_fmt_small(g$per_100k),
+             `Lifetime health` = .pex_fmt(g$health, 2), check.names = FALSE)
+}
+
+.pex_dcea_inequality_table <- function(x, strategy) {
+  q <- x$inequality[x$inequality$strategy == strategy, , drop = FALSE]
+  digits <- \(v) vapply(v, \(z) format(signif(z, 8), scientific = FALSE, big.mark = ","), "")
+  data.frame(Measure = q$measure, Before = digits(q$before), After = digits(q$after),
+             Change = format(signif(q$change, 3), scientific = TRUE), check.names = FALSE)
+}
+
+# The sentence over the app's tables.
+.pex_dcea_sentence <- function(x, strategy) {
+  sm <- x$summary[x$summary$strategy == strategy, , drop = FALSE]
+  paste0(sm$strategy, " versus ", sm$comparator, ": ", tolower(sm$quadrant), ". Its net health ",
+         "benefit is ", .pex_num_label(sm$net_health, 4), " QALYs (",
+         .pex_num_label(sm$qalys_gained, 4), " gained by the patients, ",
+         .pex_num_label(sm$qalys_lost, 4), " lost elsewhere), or ",
+         .pex_num_label(sm$welfare_atkinson, 4), " weighted for equity by the Atkinson index",
+         if (is.finite(sm$aversion_switch)) {
+           paste0("; the weighted benefit turns sign at an aversion of ",
+                  format(signif(sm$aversion_switch, 3)))
+         }, ".")
+}

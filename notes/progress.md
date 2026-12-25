@@ -27778,6 +27778,19 @@ test-pex_prices_f.R, not run; one script ran (100 GBP of 2015 is 133.72 of
 exchange rate; a HIV cost parameter converted). No existing test changed.
 Release check: the card in a browser.
 
+## 11.99 Who gains and who loses (D229)
+
+New R/pex_dcea_f.R (`pex_dcea()`, `pex_dcea_england()`, `pex_plot_dcea()`,
+the print method and the app's helpers); the card on the Results page after
+the severity card, its strategy select filled with the others. Tests written
+in test-pex_dcea_f.R and one block in test-pex_app_f.R, not run; one script
+ran: on HIV with 1,000 patients, net health benefit 649.27 QALYs (946.18
+gained, 296.91 lost), Atkinson-weighted 621.39 and Kolm-weighted 612.46, all
+equal to hand calculations; with no aversion both equal the net benefit; a
+QALY to the most deprived fifth weighs 6.02 times one to the least deprived;
+the card ran once in a test server. No existing test changed. Release check:
+the card in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -3213,3 +3213,21 @@ test_that("server reads the frontier and the tornado diagram at the pointer", {
     expect_equal(output$dsa_plot_readout, "Point at the plot to read its values.")
   })
 })
+
+test_that("the card of who gains and who loses shares the net health benefit", {
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(dcea_strategy = "Combination", dcea_patients = 1000, dcea_threshold = NA,
+                      dcea_groups = .pex_dcea_text(pex_dcea_england()), dcea_aversion = 10.95,
+                      dcea_kolm = 0.15, dcea_subgroups = FALSE)
+    session$setInputs(dcea_run = 1)
+    expect_equal(fresh(dcea_res())$summary$net_health,
+                 pex_dcea(model(), patients = 1000)$summary$net_health)
+    expect_match(as.character(output$dcea_text$html), "more health, more inequality",
+                 fixed = TRUE)
+    expect_match(output$dcea_table, "IMD 1 (most deprived)", fixed = TRUE)
+    session$setInputs(dcea_groups = "a\t1\t2")
+    session$setInputs(dcea_run = 2)
+    expect_match(as.character(output$dcea_text$html), "five cells", fixed = TRUE)
+  })
+})

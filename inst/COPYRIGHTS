@@ -195,3 +195,17 @@ by others, so that the app also runs in a web browser:
   (<https://datacatalog.worldbank.org/public-licenses#cc-by>). Changes:
   economies only (no aggregates), 1990 to 2025, those with any value.
   Built by tools/build_price_indices.R.
+
+- pex_dcea_england() in R/pex_dcea_f.R: five figures each of
+  quality-adjusted life expectancy at birth by deprivation fifth, both
+  sexes, 2017-18, from Table 2 of Love-Koh J, Schneider P, McNamara S,
+  Doran T, Gutacker N (2023). Decomposition of quality-adjusted life
+  expectancy inequalities by mortality and health-related quality of life
+  dimensions. PharmacoEconomics 41(7), 831-841
+  (<https://doi.org/10.1007/s40273-023-01264-9>; the article CC BY-NC 4.0;
+  the figures are cited as facts), and of the shares of the health
+  opportunity cost by deprivation fifth from Table 5 of Love-Koh J, Cookson
+  R, Claxton K, Griffin S (2020). Estimating social variation in the health
+  effects of changes in health care expenditure. Medical Decision Making
+  40(2), 170-182 (<https://doi.org/10.1177/0272989X20904360>; CC BY 4.0).
+  Changes: none.

@@ -8760,3 +8760,38 @@ later), **Open** (needs your input before going further).
   ones (not in the World Development Indicators); (4) the snapshot is
   rebuilt by hand before a release; (5) converting a parameter twice
   converts it twice (undo restores it).
+
+### D229. Who gains and who loses: distributional cost-effectiveness analysis — Adopted **[discuss]**
+
+- **What:** `pex_dcea()` (R/pex_dcea_f.R), the aggregate distributional
+  analysis of Love-Koh et al. 2019: the patients treated (`patients`, by
+  default the analysis settings' people a year) gain each strategy's
+  incremental QALYs, shared among the groups by their shares of the
+  patients; its incremental costs displace care worth cost / threshold
+  QALYs (threshold by default the willingness to pay), shared by the
+  groups' shares of the opportunity cost; each group's lifetime health
+  after is its health plus its net benefit per person. Measures before and
+  after: mean, gap, slope index of inequality (weighted on the groups'
+  ridits, in row order), Atkinson (aversion 10.95) and Kolm (0.15) indices
+  and their equally distributed health (Robson et al. 2017); welfare change
+  = change in equally distributed health x population; the quadrant of the
+  equity-efficiency impact plane; the Atkinson aversion where the welfare
+  change turns sign. `use_subgroups` takes each group's results from the
+  subgroup of its name. `pex_dcea_england()`: IMD fifths of 11.2 million,
+  QALE at birth 2017-18 (Love-Koh et al. 2023, Table 2) and opportunity
+  cost shares (Love-Koh et al. 2020, Table 5). `pex_plot_dcea()`; the app's
+  card *Who gains and who loses*.
+- **Why:** NICE and other HTA bodies increasingly ask who gains and who
+  loses; the method needs only the model's results and published
+  population figures.
+- **[discuss]:** (1) the patients' shares default to equal fifths, which
+  shows only the opportunity cost's gradient: a disease's own shares (such
+  as its hospital episodes by fifth) must be entered; (2) the threshold
+  defaults to the model's willingness to pay, not the NHS's estimated
+  marginal productivity (about 13,000 GBP per QALY, Claxton et al.); (3)
+  equal fifths of England's mid-2018 population; (4) not yet in the
+  report, methods, workbook, R script or saved files (the card's inputs
+  are not saved with the model); (5) the slope index ranks the groups in
+  their row order, so the rows must go from the worst off to the best off;
+  (6) the QALE figures are facts from a CC BY-NC article, cited, not its
+  text; (7) no PSA of it yet.
