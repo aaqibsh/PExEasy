@@ -44,7 +44,7 @@
   parameters = list(name = "", description = "", value = NA_real_,
                     dist = "fixed", se = NA_real_, min = NA_real_,
                     max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = "",
-                    unit = ""),
+                    unit = "", confidential = FALSE),
   calculations = list(name = "", description = "", expression = ""),
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),

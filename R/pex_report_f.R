@@ -879,6 +879,9 @@ img, svg { max-width: 100%; height: auto; }
                    Uncertainty = .pex_uncertainty_text(p, model$samples, model$dirichlet),
                    `DSA low` = .pex_report_num(p$dsa_low),
                    `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE)
+  # Confidential values are not shown (D277).
+  hide <- p$confidential %in% TRUE
+  if (any(hide)) tb[hide, c("Value", "Uncertainty", "DSA low", "DSA high")] <- "Confidential"
   if (any(nzchar(p$source))) tb$Source <- p$source
   tb
 }

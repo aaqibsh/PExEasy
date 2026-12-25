@@ -915,3 +915,16 @@ test_that("the vaccination template prevents illness, deaths and long-term effec
   lt <- vapply(r$trace, \(x) sum(x[, "Long-term effects"]), numeric(1))
   expect_lt(lt[["Vaccination"]], lt[["No vaccination"]])
 })
+
+test_that("pex_redact leaves confidential values out of files, links and reports (D277)", {
+  m <- pex_example("hiv")
+  k <- m$parameters$name == "c_lami"
+  m$parameters$confidential[k] <- TRUE
+  r <- pex_redact(m)
+  expect_true(is.na(r$parameters$value[k]))
+  expect_equal(r$parameters$value[!k], m$parameters$value[!k])
+  expect_equal(pex_redact(m, c(c_lami = 3000))$parameters$value[k], 3000)
+  expect_false(grepl("2086.5", pex_to_json(r), fixed = TRUE))
+  expect_identical(.pex_parameter_table(m)$Value[k], "Confidential")
+  expect_true(pex_from_json(pex_to_json(m))$parameters$confidential[k])
+})

@@ -118,7 +118,9 @@
                     .pex_col("max", "Max", "number"),
                     .pex_col("dsa_low", "DSA low", "number"),
                     .pex_col("dsa_high", "DSA high", "number"),
-                    .pex_col("source", "Source")),
+                    .pex_col("source", "Source"),
+                    # Hidden in links, reports and workbooks (D277).
+                    .pex_col("confidential", "Confidential", "check")),
   calculations = list(.pex_col("name", "Name"),
                       .pex_col("description", "Description"),
                       .pex_col("expression", "Formula", "formula")),

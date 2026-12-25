@@ -308,6 +308,47 @@ pex_write_json <- function(model, path) {
   invisible(path)
 }
 
+#' Hide confidential values before sharing a model
+#'
+#' Replaces the values of the parameters marked confidential (D277), such as a
+#' discounted price, by public values or by `NA`, and clears their standard
+#' errors, ranges and PSA samples, so that a file, link or R script made from
+#' the result does not hold them. Links made in the app always leave them out;
+#' reports, methods and workbooks show "Confidential" in their place. Results
+#' computed with the confidential values, such as costs and ICERs, can still
+#' reveal them: share results of a model run with public values.
+#'
+#' @param model A model.
+#' @param public Named numbers: the values to put in place of some confidential
+#'   values, such as a list price; the others become `NA`.
+#'
+#' @return The model without its confidential values.
+#' @seealso [pex_write_json()], [pex_to_link()], [pex_to_r_script()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$parameters$confidential[m$parameters$name == "c_lami"] <- TRUE
+#' pex_redact(m)$parameters[14:15, c("name", "value", "confidential")]
+pex_redact <- function(model, public = NULL) {
+  model <- .pex_read_model(model, "pex_redact")
+  if (!is.null(public) && (!is.numeric(public) || is.null(names(public)))) {
+    stop("pex_redact(): 'public' must be named numbers.", call. = FALSE)
+  }
+  x <- unclass(model)
+  p <- x$parameters
+  hide <- which(p$confidential %in% TRUE)
+  if (length(hide) == 0L) return(model)
+  p$value[hide] <- if (is.null(public)) NA_real_ else unname(public[p$name[hide]])
+  for (col in c("se", "min", "max", "dsa_low", "dsa_high")) p[[col]][hide] <- NA_real_
+  p$dist[hide] <- "fixed"
+  x$parameters <- p
+  if (is.data.frame(x$samples) && nrow(x$samples)) {
+    x$samples <- x$samples[!x$samples$parameter %in% p$name[hide], , drop = FALSE]
+  }
+  .pex_as_model(x)
+}
+
 #' @rdname pex_to_json
 #' @export
 pex_read_json <- function(path) {

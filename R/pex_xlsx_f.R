@@ -84,8 +84,11 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     about[[name]] <<- what
   }
   add("Settings", .pex_xlsx_settings(model), "The model's settings and those of its analyses.")
+  # Confidential values are left out of the inputs and the samples (D277).
+  hidden <- model$parameters$name[model$parameters$confidential %in% TRUE]
+  shown <- if (length(hidden)) pex_redact(model) else model
   for (s in .pex_sections) {
-    add(s, model[[s]], paste("Inputs:", .pex_change_sections[[s]]))
+    add(s, shown[[s]], paste("Inputs:", .pex_change_sections[[s]]))
   }
   type <- model$type
   if (!is.null(res)) {
@@ -139,6 +142,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     # column, which as.data.frame() refuses: its sheet is left out with the
     # reason.
     samples <- tryCatch(as.data.frame(psa), error = conditionMessage)
+    if (!is.character(samples)) samples <- samples[setdiff(names(samples), hidden)]
     if (is.character(samples)) {
       about[["PSA samples"]] <- paste("Left out:", samples)
     } else {

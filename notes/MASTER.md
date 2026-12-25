@@ -60,7 +60,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 17 | Productivity and informal-care costs | Lost work time and unpaid care, with payer and societal results side by side. The Netherlands requires the societal view. | High | M | Chosen |
 | 18 | Discounts and managed entry agreements | Confidential discounts, free doses after some cycles, refunds for non-responders, caps. | Med | S-M | Done |
 | 19 | A price drop when a patent ends | Generic prices from a chosen year in the cost-effectiveness analysis. | Low | S | Done |
-| 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | Chosen |
+| 78 | Confidential values | Inputs marked confidential, such as a discounted price, are hidden in the links, reports and files that are shared. | Med | S-M | Done |
 | 79 | Discount rates in several steps | Schedules such as the UK Green Book's falling rates. One change after some years exists. | Low | S | Done |
 
 ### Outcomes beyond QALYs

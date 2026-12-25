@@ -3254,6 +3254,10 @@ pexeasy_app <- function(model = NULL) {
                   shiny::p("A JSON file you can open again in PExEasy (Build > Start),",
                            "with the analysis settings: the same file as Save at the top."),
                   shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save"),
+                  # Confidential values (D277): links always leave them out.
+                  shiny::checkboxInput("hide_confidential",
+                                       paste("Leave confidential values out of the saved file",
+                                             "and the R script"), FALSE),
                   shiny::p(class = "small text-muted mt-3",
                            "This browser also keeps a copy of the model you work on, without",
                            "page 6a's data, and offers it when the app opens again. On a",
@@ -7350,6 +7354,18 @@ pexeasy_app <- function(model = NULL) {
       nm <- gsub("[^A-Za-z0-9_-]+", "_", model()$name)
       if (!nzchar(gsub("_", "", nm))) "pexeasy_model" else nm
     }
+    # Confidential values (D277) are left out of saved files and scripts when
+    # asked; otherwise a note says the file holds them.
+    shared_model <- function(m) {
+      n <- sum(m$parameters$confidential %in% TRUE)
+      if (n == 0L) return(m)
+      if (isTRUE(input$hide_confidential)) return(pex_redact(m))
+      shiny::showNotification(paste0(
+        "This file holds ", n, " confidential ", if (n == 1L) "value" else "values",
+        ": tick 'Leave confidential values out' on the Save page before sharing it."),
+        type = "warning", duration = 12, session = session)
+      m
+    }
     # Save model, the Save button of the navigation bar and the web version's
     # dialog for running a simulation (D146) save the same file, which is
     # then the model as last saved.
@@ -7363,7 +7379,7 @@ pexeasy_app <- function(model = NULL) {
           app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
                       survival = fit_page$session_part())
           app <- app[!vapply(app, is.null, logical(1))]
-          writeLines(enc2utf8(.pex_session_json(m, app)), file, useBytes = TRUE)
+          writeLines(enc2utf8(.pex_session_json(shared_model(m), app)), file, useBytes = TRUE)
           saved_model(m)
           d <- app$survival$file
           if (!is.null(d)) {
@@ -7381,7 +7397,7 @@ pexeasy_app <- function(model = NULL) {
       output[[id]] <- shiny::downloadHandler(
         filename = function() paste0(file_stub(), ".R"),
         content = function(file) {
-          tryCatch(pex_to_r_script(full_model(), path = file),
+          tryCatch(pex_to_r_script(shared_model(full_model()), path = file),
                    error = function(e) failed_download(file, "R script", e, "text"))
         })
     }
@@ -7599,7 +7615,7 @@ pexeasy_app <- function(model = NULL) {
       session$sendCustomMessage("pex-share-link", if (is.null(payload)) "" else payload)
     }
     shiny::observeEvent(input$share_create, {
-      payload <- tryCatch(.pex_link_payload(full_model()), error = function(e) {
+      payload <- tryCatch(.pex_link_payload(pex_redact(full_model())), error = function(e) {
         shiny::showNotification(paste("The link could not be made:", conditionMessage(e)),
                                 type = "error", duration = 10)
         NULL
