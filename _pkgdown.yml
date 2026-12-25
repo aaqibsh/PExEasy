@@ -178,6 +178,7 @@ reference:
       - pex_redact
       - pex_write_xlsx
       - pex_changes
+      - pex_compare_versions
       - pex_report
       - pex_methods
       - pex_cheers

@@ -140,7 +140,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | Chosen |
 | 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Done |
 | 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Deferred |
-| 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | Chosen |
+| 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | Done |
 | 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | Done |
 | 60 | A phone and tablet layout; a dark mode | | Low | M and S | Chosen |
 | 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Deferred |

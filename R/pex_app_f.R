@@ -3531,6 +3531,19 @@ pexeasy_app <- function(model = NULL) {
                                  accept = ".json"),
                 shiny::actionButton("chg_opened", "Compare with the model as opened",
                                     class = "mb-3 align-self-start"),
+                # Versions kept under names in this session (D307).
+                shiny::div(class = "pex-inline",
+                           shiny::textInput("ver_name", "Keep this version as", "",
+                                            width = "14rem", placeholder = "Version 1"),
+                           shiny::actionButton("ver_save", "Keep", class = "pex-btn-inline")),
+                shiny::div(class = "pex-inline",
+                           shiny::selectInput("ver_pick", "Kept versions", character(0),
+                                              width = "14rem"),
+                           shiny::actionButton("ver_compare", "Compare with it",
+                                               class = "pex-btn-inline"),
+                           shiny::actionButton("ver_restore", "Go back to it",
+                                               class = "pex-btn-inline")),
+                .pex_table_div("ver_results"),
                 shiny::uiOutput("chg_note"),
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
 
@@ -8207,6 +8220,49 @@ pexeasy_app <- function(model = NULL) {
       if (!is.null(m)) chg_file_model(list(model = m, name = input$chg_file$name))
     })
     shiny::observeEvent(input$chg_opened, chg_file_model(NULL))
+    # Named versions (D307): kept in the session; comparing with one makes it
+    # the reference of the changes and puts both versions' results side by
+    # side; going back is an edit that can be undone.
+    versions <- shiny::reactiveVal(list())
+    ver_compared <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$ver_save, {
+      name <- trimws(input$ver_name %||% "")
+      if (!nzchar(name)) name <- paste("Version", length(versions()) + 1L)
+      v <- versions()
+      v[[name]] <- full_model()
+      versions(v)
+      shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = name)
+      shiny::updateTextInput(session, "ver_name", value = "")
+      shiny::showNotification(paste0("Kept as '", name, "'."), type = "message")
+    })
+    shiny::observeEvent(input$ver_compare, {
+      v <- versions()[[input$ver_pick %||% ""]]
+      if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
+      chg_file_model(list(model = v, name = paste0("the version '", input$ver_pick, "'")))
+      out <- tryCatch(pex_compare_versions(v, full_model(), c(input$ver_pick, "Now")),
+                      error = function(e) conditionMessage(e))
+      ver_compared(out)
+    })
+    shiny::observeEvent(input$ver_restore, {
+      v <- versions()[[input$ver_pick %||% ""]]
+      if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
+      set_model(v)
+      shiny::showNotification(paste0("Back to '", input$ver_pick, "'; Undo returns."),
+                              type = "message")
+    })
+    output$ver_results <- shiny::renderTable({
+      x <- ver_compared()
+      if (is.null(x)) return(NULL)
+      if (is.character(x)) return(data.frame(Note = x))
+      lb <- attr(x, "labels")
+      data.frame(Strategy = x$strategy,
+                 `Cost, then` = .pex_fmt_cost(x[[paste0("cost_", lb[1L])]]),
+                 `Cost, now` = .pex_fmt_cost(x[[paste0("cost_", lb[2L])]]),
+                 `QALYs, then` = .pex_fmt_small(x[[paste0("qaly_", lb[1L])]]),
+                 `QALYs, now` = .pex_fmt_small(x[[paste0("qaly_", lb[2L])]]),
+                 `Net benefit change` = .pex_fmt_cost(x$nmb_change), check.names = FALSE)
+    }, align = "lrrrrr", caption = "The kept version's results and the current model's",
+    caption.placement = "top")
     changes <- shiny::reactive({
       ref <- chg_file_model()
       if (is.null(ref)) ref <- list(model = opened_model(), name = "the model as opened")

@@ -235,3 +235,16 @@ test_that("pex_changes names resources by name and the constrained setting", {
   expect_identical(ch$item, c("Patients share the resources (constrained)", "beds"))
   expect_identical(ch$new, c("no", "600"))
 })
+
+test_that("pex_compare_versions puts two versions' results side by side (D307)", {
+  a <- pex_example("hiv")
+  b <- a
+  b$settings$discount_cost <- 0.05
+  x <- pex_compare_versions(a, b, c("A", "B"))
+  ra <- pex_run(a)
+  rb <- pex_run(b)
+  expect_equal(x$cost_A, ra$summary$cost)
+  expect_equal(x$cost_change, rb$summary$cost - ra$summary$cost)
+  expect_equal(x$nmb_B, attr(x, "wtp") * rb$summary$qaly - rb$summary$cost)
+  expect_error(pex_compare_versions(a, b, c("A", "A")), "two different names")
+})

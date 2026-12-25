@@ -28272,6 +28272,10 @@ R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patie
 
 `.pex_palettes`, `.pex_palette()`, `pex_plot_style()` (R/pex_plot_f.R); every `.pex_pal` use in plots, the calculator and the tree diagram now `.pex_palette()`; the app's `plot_palette`. One test (run once: 6 passed; a CEAC drawn in greys). Item 45's builder parts (shared resources and queues, characteristics that change over time) follow groups 8 and 9: treatment sequences already have the start page's dialog (D230).
 
+## 11.175 Named versions with results side by side (D307)
+
+`pex_compare_versions()` (R/pex_changes_f.R); the Changes card's versions. One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

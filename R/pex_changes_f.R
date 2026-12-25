@@ -363,3 +363,54 @@ print.pex_changes <- function(x, ...) {
   }
   invisible(x)
 }
+
+#' Two versions' results side by side
+#'
+#' Runs two versions of a model, or takes their results, and puts each
+#' strategy's discounted costs, QALYs and net monetary benefit side by side
+#' with the change (D307), beside [pex_changes()], which lists what changed in
+#' the inputs. The app keeps versions under names for this.
+#'
+#' @param old,new Two models, or their results from [pex_run()].
+#' @param labels The versions' names.
+#' @param wtp The willingness to pay of the net benefit; by default the new
+#'   version's.
+#' @return A data frame with a row per strategy of either version: for each
+#'   of `cost`, `qaly` and `nmb`, its value in each version (columns named
+#'   with `labels`) and the change, with the attribute `wtp`.
+#' @seealso [pex_changes()]
+#' @export
+#' @examples
+#' a <- pex_example("hiv")
+#' b <- a
+#' b$settings$discount_cost <- 0.05
+#' pex_compare_versions(a, b, c("3.5%", "5%"))
+pex_compare_versions <- function(old, new, labels = c("Before", "After"), wtp = NULL) {
+  fn <- "pex_compare_versions"
+  if (!is.character(labels) || length(labels) != 2L || anyNA(labels) ||
+      labels[1L] == labels[2L]) {
+    stop(fn, "(): 'labels' must be two different names.", call. = FALSE)
+  }
+  result <- function(x, arg) {
+    if (inherits(x, "pex_results")) return(x)
+    if (inherits(x, "pex_model") || is.list(x)) return(pex_run(x))
+    stop(fn, "(): '", arg, "' must be a model or its results.", call. = FALSE)
+  }
+  ro <- result(old, "old")
+  rn <- result(new, "new")
+  wtp <- wtp %||% rn$model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp)) {
+    stop(fn, "(): 'wtp' must be a number.", call. = FALSE)
+  }
+  strategies <- unique(c(ro$summary$strategy, rn$summary$strategy))
+  pick <- function(r, v) r$summary[[v]][match(strategies, r$summary$strategy)]
+  out <- data.frame(strategy = strategies, stringsAsFactors = FALSE)
+  for (v in c("cost", "qaly", "nmb")) {
+    a <- if (v == "nmb") wtp * pick(ro, "qaly") - pick(ro, "cost") else pick(ro, v)
+    b <- if (v == "nmb") wtp * pick(rn, "qaly") - pick(rn, "cost") else pick(rn, v)
+    out[[paste0(v, "_", labels[1L])]] <- a
+    out[[paste0(v, "_", labels[2L])]] <- b
+    out[[paste0(v, "_change")]] <- b - a
+  }
+  structure(out, wtp = wtp, labels = labels)
+}
