@@ -181,6 +181,16 @@ are normal with 2.38^2 / d times the priors' covariance, adapted to the
 chains' states every 50 steps of the first half (the burn-in, discarded).
 The posterior is \code{n_post} states taken evenly from the chains; R-hat
 above 1.1 or few accepted proposals give a warning.
+
+A patient-level simulation (D326) is calibrated to the shares of its
+patients in the states of its state item (the setting \code{state_item}) at the
+targets' times, read from its state trace between the trace's times. Each
+step of the search runs the simulation with the same patients (the
+model's seed), so the shares change in small steps as patients' events
+move: use enough patients, and Nelder-Mead, or Brent's method for one
+parameter (the other methods are refused, and so are the Bayesian ones,
+which would run the simulation for every sample). The traces kept in the
+result carry their times as the attribute \code{time}.
 }
 \examples{
 # The hip replacement model with 2.5 and 0.8 of every 1,000 people in

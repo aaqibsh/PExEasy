@@ -402,3 +402,24 @@ test_that("pex_calibrate's IMIS and MCMC reach the posterior that SIR draws (D29
                tolerance = 1e-6)
   expect_equal(.pex_cdf(par, .pex_qpert(0.7, 0.1, 0.3, 0.9)), 0.7)
 })
+
+test_that("pex_calibrate calibrates a simulation to its state trace (D326)", {
+  st <- list(time = c(0, 1, 2), shares = list(a = matrix(c(1, 0.5, 0.2, 0, 0.5, 0.8), 3,
+                                                         dimnames = list(NULL, c("1", "2")))))
+  tg <- data.frame(strategy = "a", state = c("1", "2"), time = c(1.5, 2), share = 0)
+  expect_equal(.pex_des_target_shares(st, tg), c(0.35, 0.8))
+  expect_error(.pex_des_target_shares(st, transform(tg, state = "9")), "no state '9'")
+  m <- pex_example("sick_sicker_microsim")
+  m$settings$patients <- 50L
+  targets <- data.frame(strategy = "no_treatment", state = "2", time = 5, share = 0.1)
+  expect_error(pex_calibrate(m, "p_HS1", targets, method = "SIR"), "too slow")
+  expect_error(pex_calibrate(m, "p_HS1", targets, method = "L-BFGS-B", lower = 0.05,
+                             upper = 0.4), "Nelder-Mead")
+  no_item <- m
+  no_item$settings$state_item <- NA_character_
+  expect_error(pex_calibrate(no_item, "p_HS1", targets), "state_item")
+  skip_on_cran()
+  fit <- pex_calibrate(m, "p_HS1", targets, method = "Brent", lower = 0.05, upper = 0.4)
+  expect_true(fit$parameters$calibrated > 0.05 && fit$parameters$calibrated < 0.4)
+  expect_false(is.null(attr(fit$traces$calibrated, "time")))
+})

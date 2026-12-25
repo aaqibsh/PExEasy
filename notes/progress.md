@@ -28340,6 +28340,10 @@ Engines, forbidden names, translation; a test in test-model_runs.R (pat_i and i 
 
 Section, normalizer, grid, Check-page panel, report section and `pex_add_note()`; a test in test-pex_changes_f.R (run once: 6 passed: open by default, results unchanged, kept by JSON, listed by the report, refusals). Read: notes survive the workbook and the R script, `pex_changes()` lists an added note; in the browser the panel and its grid show with no errors.
 
+## 11.193 Calibrating a patient-level simulation (D326)
+
+`pex_calibrate()`, `pex_compare_targets()`, `pex_plot_calibration()`, the targets grid and the app's card; a test in test-pex_calibrate_f.R (run once: 7 passed in 16 seconds, one short Brent run). Read: Sick-Sicker microsimulation's p_HS1 recovered from its own targets; the plot draws the step-shaped shares.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

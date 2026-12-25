@@ -226,7 +226,12 @@
                           .pex_col("new", "People, new mix", "number")),
   # Calibration (D101): the targets and the parameters to calibrate.
   calibration_targets = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
-                             .pex_col("state", "State", "select", model$states$name),
+                             # A simulation's states are its state item's values (D326).
+                             if (identical(model$type, "des")) {
+                               .pex_col("state", "State (a value of the state item)")
+                             } else {
+                               .pex_col("state", "State", "select", model$states$name)
+                             },
                              .pex_col("time", "Time (years)", "number"),
                              .pex_col("share", "Share (0 to 1)", "number"),
                              .pex_col("weight", "Weight", "number"),

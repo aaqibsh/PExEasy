@@ -2917,7 +2917,7 @@ pexeasy_app <- function(model = NULL) {
           .pex_table_div("res_observed"),
           shiny::p(class = "text-muted small", type_text(cycles, .pex_observed_note),
                    type_text(des, .pex_observed_note_des)))))),
-    cycles_only(bslib::card(
+    not_tree_only(bslib::card(
       bslib::card_header("Calibration"),
       shiny::p(class = "text-muted",
                "Calibration finds the values of parameters that make the model reproduce",
@@ -2928,7 +2928,12 @@ pexeasy_app <- function(model = NULL) {
                "standard error of the share makes the sum of squared differences a",
                "chi-squared measure of fit. A block copied from a spreadsheet can be pasted",
                "from any column. The targets and the parameters to calibrate are saved with",
-               "the model and change no result."),
+               "the model and change no result.",
+               type_text(des, paste(
+                 "In a simulation, a target is the share of patients whose state item has a",
+                 "value at a time (set the state item in Settings); each step of the search",
+                 "runs the simulation with the same patients, so it takes a while, and only",
+                 "Nelder-Mead and Brent's method are offered."))),
       .pex_grid_div("grid_calibration_targets"),
       .pex_table_div("res_targets"),
       shiny::uiOutput("res_targets_sum"),
@@ -6577,7 +6582,6 @@ pexeasy_app <- function(model = NULL) {
     # result, and while its targets and parameters to calibrate are as they
     # were.
     targets_cmp <- shiny::reactive({
-      if (is_des()) return(NULL)
       cmp <- pex_compare_targets(need_results())
       if (nrow(cmp) > 0L) cmp
     })

@@ -107,7 +107,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | Done |
 | 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Done |
 | 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Done |
-| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Chosen |
+| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Done |
 
 ### Budget impact
 

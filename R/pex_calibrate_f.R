@@ -95,6 +95,16 @@
 #' The posterior is `n_post` states taken evenly from the chains; R-hat
 #' above 1.1 or few accepted proposals give a warning.
 #'
+#' A patient-level simulation (D326) is calibrated to the shares of its
+#' patients in the states of its state item (the setting `state_item`) at the
+#' targets' times, read from its state trace between the trace's times. Each
+#' step of the search runs the simulation with the same patients (the
+#' model's seed), so the shares change in small steps as patients' events
+#' move: use enough patients, and Nelder-Mead, or Brent's method for one
+#' parameter (the other methods are refused, and so are the Bayesian ones,
+#' which would run the simulation for every sample). The traces kept in the
+#' result carry their times as the attribute `time`.
+#'
 #' @param model A Markov or partitioned survival `pex_model`.
 #' @param parameters Names of the parameters to calibrate; by default those of
 #'   the model's `calibration_parameters` (see [pex_model()]), whose bounds
@@ -202,12 +212,27 @@
 pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL,
                           lower = NULL, upper = NULL, method = NULL, control = list()) {
   model <- .pex_read_model(model, "pex_calibrate")
-  .pex_assert_cohort(model, "pex_calibrate",
-                     "it runs the model many times, which is slow for a simulation")
   .pex_assert_not_tree(model, "pex_calibrate",
                        "a decision tree has no health states whose shares the targets are")
   fn <- "pex_calibrate(): "
   sir <- isTRUE(method %in% .pex_bayes_methods)
+  # A simulation (D326) is calibrated to the shares of its patients in the
+  # states of its state item, read from its state trace; each step of the
+  # search runs it with the same patients.
+  des <- identical(model$type, "des")
+  if (des) {
+    item <- model$settings$state_item
+    if (length(item) != 1L || is.na(item) || !nzchar(item)) {
+      stop(fn, "a simulation is calibrated to the shares of its patients in its health ",
+           "states: set the item that holds each patient's state (the setting state_item).",
+           call. = FALSE)
+    }
+    if (sir) {
+      stop(fn, "a Bayesian calibration runs the model for every sample, which is too slow ",
+           "for a simulation; use Nelder-Mead, or Brent's method for one parameter.",
+           call. = FALSE)
+    }
+  }
   p <- model$parameters
   # Without 'parameters', the model's parameters to calibrate, whose bounds
   # and starts are the defaults of those arguments.
@@ -252,6 +277,11 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   method <- method %||% if (n_par == 1L) "Brent" else "Nelder-Mead"
   if (!is.character(method) || length(method) != 1L || !method %in% methods) {
     stop(fn, "'method' must be one of ", .pex_and(methods), ".", call. = FALSE)
+  }
+  if (des && !method %in% c("Nelder-Mead", "Brent")) {
+    stop(fn, "for a simulation, use Nelder-Mead, or Brent's method for one parameter: its ",
+         "shares change in small steps as patients' events move, which gradients do not ",
+         "follow.", call. = FALSE)
   }
   brent <- method == "Brent"
   if (brent && n_par > 1L) {
@@ -307,37 +337,51 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
            call. = FALSE)
     }
   }
-  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
-
-  # Only the strategies with targets are run; each strategy's trace is
-  # computed on its own, so the others would not change them.
-  prep <- .pex_prepare(model)
-  run <- prep$strategies %in% tg$strategy
-  prep$strategies <- prep$strategies[run]
-  prep$strat <- prep$strat[run]
-  prep$K <- sum(run)
-  base <- .pex_base_values(model)
-  cells <- .pex_target_cells(tg$time, prep$h, prep$N)
-  si <- match(tg$strategy, prep$strategies)
-  xi <- match(tg$state, prep$states)
   values_text <- function(x) paste0(parameters, " = ", num(x), collapse = ", ")
   fits <- function(x) .pex_value_fits(p[j, ], x)
-  # The traces of the strategies with targets (runs x cycle boundaries x
-  # states, for one run) and the shares at the targets.
-  traces_at <- function(x) {
-    pm <- matrix(base, 1L, length(base), dimnames = list(NULL, names(base)))
-    pm[1L, parameters] <- x
-    .pex_engine(prep, pm, run_labels = paste("calibration run with", values_text(x)),
-                keep_trace = TRUE)$traces
+  if (des) {
+    .pex_stop_on_errors(.pex_check_structure(model))
+    # The simulation's state trace at the values `x` (the same patients each
+    # time: its seed is the model's), and the shares at the targets.
+    traces_at <- function(x) {
+      mm <- model
+      mm$parameters$value[j] <- x
+      st <- suppressWarnings(pex_run(mm))$state_trace
+      if (is.null(st)) stop("the simulation gives no health states", call. = FALSE)
+      st
+    }
+    target_shares <- function(st) .pex_des_target_shares(st, tg)
+    trace_matrices <- function(st) structure(st$shares, time = st$time)
+  } else {
+    .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+    # Only the strategies with targets are run; each strategy's trace is
+    # computed on its own, so the others would not change them.
+    prep <- .pex_prepare(model)
+    run <- prep$strategies %in% tg$strategy
+    prep$strategies <- prep$strategies[run]
+    prep$strat <- prep$strat[run]
+    prep$K <- sum(run)
+    base <- .pex_base_values(model)
+    cells <- .pex_target_cells(tg$time, prep$h, prep$N)
+    si <- match(tg$strategy, prep$strategies)
+    xi <- match(tg$state, prep$states)
+    # The traces of the strategies with targets (runs x cycle boundaries x
+    # states, for one run) and the shares at the targets.
+    traces_at <- function(x) {
+      pm <- matrix(base, 1L, length(base), dimnames = list(NULL, names(base)))
+      pm[1L, parameters] <- x
+      .pex_engine(prep, pm, run_labels = paste("calibration run with", values_text(x)),
+                  keep_trace = TRUE)$traces
+    }
+    target_shares <- function(traces) .pex_target_shares(traces, cells, si, xi)[1L, ]
+    # Each strategy's trace as pex_run() gives it: cycle boundaries x states.
+    trace_matrices <- function(traces) {
+      stats::setNames(lapply(traces, function(a) {
+        matrix(a[1L, , ], nrow = dim(a)[2L], dimnames = list(NULL, prep$states))
+      }), prep$strategies)
+    }
   }
-  target_shares <- function(traces) .pex_target_shares(traces, cells, si, xi)[1L, ]
   shares_at <- function(x) target_shares(traces_at(x))
-  # Each strategy's trace as pex_run() gives it: cycle boundaries x states.
-  trace_matrices <- function(traces) {
-    stats::setNames(lapply(traces, function(a) {
-      matrix(a[1L, , ], nrow = dim(a)[2L], dimnames = list(NULL, prep$states))
-    }), prep$strategies)
-  }
   # The shares at feasible values: within the bounds, allowed by the
   # parameters' distributions and with a model that runs; otherwise NULL,
   # with the model's last error kept for the message of a failed search.
@@ -909,6 +953,23 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 
 # The model's shares at the targets in each run (runs x targets), from the
 # traces the engine keeps, joined by a straight line between cycle boundaries.
+# A simulation's shares at the targets `tg` (D326): each target's share of
+# the strategy's patients in the state, linear between the times of the state
+# trace `st`; a state the simulation does not have stops with its states.
+.pex_des_target_shares <- function(st, tg) {
+  vapply(seq_len(nrow(tg)), function(k) {
+    sh <- st$shares[[tg$strategy[k]]]
+    col <- if (is.null(sh)) NA_integer_ else match(tg$state[k], colnames(sh))
+    if (is.na(col)) {
+      have <- colnames(sh %||% st$shares[[1L]])
+      stop("the simulation has no state ", .pex_q(tg$state[k]), " in ", .pex_q(tg$strategy[k]),
+           " (its states: ", paste(.pex_q(have), collapse = ", "), ")", call. = FALSE)
+    }
+    if (length(st$time) == 1L) return(sh[1L, col])
+    stats::approx(st$time, sh[, col], xout = tg$time[k], rule = 2)$y
+  }, numeric(1))
+}
+
 .pex_target_shares <- function(traces, cells, si, xi) {
   out <- matrix(NA_real_, dim(traces[[1L]])[1L], length(si))
   for (i in seq_along(si)) {
@@ -1110,7 +1171,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
            ifelse(tg$strategy %in% model$strategies$name, NA_character_,
                   paste0(.pex_q(tg$strategy), " is not a strategy of the model"))),
     ifelse(missing_text(tg$state), "the state is missing",
-           ifelse(tg$state %in% model$states$name, NA_character_,
+           ifelse(identical(model$type, "des") | tg$state %in% model$states$name,
+                  NA_character_,
                   paste0(.pex_q(tg$state), " is not a state of the model"))),
     ifelse(is.na(time), "the time is missing",
            ifelse(time < 0, "the time cannot be negative",
@@ -1543,8 +1605,6 @@ pex_compare_targets <- function(results) {
     stop("pex_compare_targets(): 'results' must be the result of pex_run().", call. = FALSE)
   }
   model <- results$model
-  .pex_assert_cohort(model, "pex_compare_targets",
-                     "a simulation has no cohort whose shares the targets are")
   .pex_assert_not_tree(model, "pex_compare_targets",
                        "a decision tree has no health states whose shares the targets are")
   tg <- model$calibration_targets
@@ -1552,12 +1612,22 @@ pex_compare_targets <- function(results) {
   weight <- tg$weight
   weight[is.na(weight)] <- 1
   s <- model$settings
-  cells <- .pex_target_cells(tg$time, s$cycle_length, s$n_cycles)
-  share <- vapply(seq_len(nrow(tg)), function(i) {
-    tr <- results$trace[[tg$strategy[i]]]
-    (1 - cells$w1[i]) * tr[cells$k0[i] + 1L, tg$state[i]] +
-      cells$w1[i] * tr[cells$k1[i] + 1L, tg$state[i]]
-  }, numeric(1))
+  share <- if (identical(model$type, "des")) {
+    # A simulation's shares come from its state trace (D326); a state it
+    # does not have gives NA.
+    st <- results$state_trace
+    vapply(seq_len(nrow(tg)), function(i) {
+      if (is.null(st)) return(NA_real_)
+      tryCatch(.pex_des_target_shares(st, tg[i, , drop = FALSE]), error = \(e) NA_real_)
+    }, numeric(1))
+  } else {
+    cells <- .pex_target_cells(tg$time, s$cycle_length, s$n_cycles)
+    vapply(seq_len(nrow(tg)), function(i) {
+      tr <- results$trace[[tg$strategy[i]]]
+      (1 - cells$w1[i]) * tr[cells$k0[i] + 1L, tg$state[i]] +
+        cells$w1[i] * tr[cells$k1[i] + 1L, tg$state[i]]
+    }, numeric(1))
+  }
   data.frame(strategy = tg$strategy, state = tg$state, time = tg$time, share = tg$share,
              weight = weight, n = tg$n %||% rep(NA_real_, nrow(tg)), model = share,
              difference = share - tg$share, stringsAsFactors = FALSE)
@@ -1610,7 +1680,11 @@ pex_plot_calibration <- function(x, show = "targets") {
     start <- x$traces$start
   } else if (inherits(x, "pex_results")) {
     targets <- pex_compare_targets(x)
-    traces <- x$trace
+    traces <- if (identical(x$model$type, "des") && !is.null(x$state_trace)) {
+      structure(x$state_trace$shares, time = x$state_trace$time)
+    } else {
+      x$trace
+    }
     start <- NULL
   } else {
     stop(fn, "'x' must be the result of pex_run() or pex_calibrate().", call. = FALSE)
@@ -1620,11 +1694,19 @@ pex_plot_calibration <- function(x, show = "targets") {
   }
   model <- x$model
   s <- model$settings
-  time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  # A simulation's traces carry their own times (D326).
+  des <- identical(model$type, "des")
+  cohort_time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  time_of <- function(tr) attr(tr, "time") %||% cohort_time
+  time <- time_of(traces)
   all_strategies <- model$strategies$name
   shown <- intersect(all_strategies, targets$strategy)
   k <- match(shown, all_strategies)
-  states <- intersect(model$states$name, targets$state)
+  states <- if (des) unique(targets$state[targets$state %in% colnames(traces[[1L]])])
+            else intersect(model$states$name, targets$state)
+  if (length(states) == 0L) {
+    stop(fn, "no target's state is a state of the simulation.", call. = FALSE)
+  }
   n_panels <- length(states)
   nc <- if (n_panels <= 3L) n_panels else 2L
   interval <- !is.null(targets$high)
@@ -1644,11 +1726,14 @@ pex_plot_calibration <- function(x, show = "targets") {
     curves <- c(lapply(lines_here, \(g) traces[[g]][, st]),
                 if (!is.null(start)) lapply(lines_here, \(g) start[[g]][, st]))
     top <- max(c(targets$share[here], targets$high[here], unlist(curves)))
-    .pex_frame(range(time), c(0, if (top > 0) top * 1.08 else 1), st, "Years",
-               "Share of the cohort", ypct = top >= 0.05)
+    .pex_frame(range(c(time, if (!is.null(start)) time_of(start))),
+               c(0, if (top > 0) top * 1.08 else 1), st, "Years",
+               if (des) "Share of the patients" else "Share of the cohort", ypct = top >= 0.05)
     for (g in lines_here) {
       col <- .pex_series_col(match(g, all_strategies))
-      if (!is.null(start)) graphics::lines(time, start[[g]][, st], col = col, lty = 2, lwd = 1.5)
+      if (!is.null(start)) {
+        graphics::lines(time_of(start), start[[g]][, st], col = col, lty = 2, lwd = 1.5)
+      }
       graphics::lines(time, traces[[g]][, st], col = col, lwd = 2)
     }
     # A Bayesian calibration's 95% posterior predictive intervals (D207).
@@ -1672,7 +1757,7 @@ pex_plot_calibration <- function(x, show = "targets") {
       at <- here & targets$strategy == g
       c(list(list(name = g, x = time, y = traces[[g]][, st])),
         if (!is.null(start)) {
-          list(list(name = paste(g, "at the start"), x = time, y = start[[g]][, st]))
+          list(list(name = paste(g, "at the start"), x = time_of(start), y = start[[g]][, st]))
         },
         list(list(name = paste("Target for", g), x = targets$time[at], y = targets$share[at],
                   exact = TRUE)),
