@@ -6,7 +6,9 @@ Numbers never change, so items can be picked by number.
 
 **Your choice (25 December 2026):** build 1 to 6, 76, 12 to 42, 78 to 84, 44 to 48,
 54 to 56, 58 to 60, 62 to 71, 73 and 85 to 90; defer 7 to 11, 43, 49 to 53,
-72, 57, 61, 74, 75 and 77. Done: 13, 20 and 47.
+72, 57, 61, 74, 75 and 77. Then, on Claude's advice: 87, 89 and 90 deferred,
+86 re-scoped to speeding up the R engine, 88 after the testing pass; 8 and 9
+stay deferred. Done: 13, 20 and 47.
 
 **The release waits on:** the testing pass and the checks by hand (T1 to
 T10), your checks and trial (T11 to T16), and the names and the description
@@ -20,8 +22,8 @@ change.
 
 Every feature not built yet, from the plan and new. Value: how much users
 would gain. Size: S is about one batch of work, M two to four, L five or more.
-Status: Chosen and Deferred are your choice of 25 December 2026; Done items
-stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
+Status: Chosen and Deferred are your choice of 25 December 2026, After testing
+waits for the testing pass; Done items stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 
 ### New kinds of models
 
@@ -46,7 +48,7 @@ stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md
 | 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | Deferred |
 | 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | Chosen |
 | 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | Done |
-| 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | Chosen |
+| 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | Done |
 | 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | Chosen |
 
 ### Costs and discounting
@@ -172,11 +174,11 @@ stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 86 | A faster cohort engine for large probabilistic analyses | Compiled code, mainly for the website, where R runs slower. | Med | M-L | Chosen |
-| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Chosen |
-| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | Chosen |
-| 89 | The engine's parallel runs on the Mori package | | Low | M | Chosen |
-| 90 | The engine's patient counter `i` named `pat_i` | | Low | S | Chosen |
+| 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | Chosen |
+| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Deferred |
+| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
+| 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
+| 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Deferred |
 
 ### Not recommended
 

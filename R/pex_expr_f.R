@@ -115,7 +115,7 @@
 # waning_hr() is WARDEN's hazard ratio that wanes, for formulas; surv_from_tp()
 # builds a curve of a partitioned survival model cycle by cycle, and only
 # curves can use it (D129).
-.pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
+.pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
                   .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
@@ -287,6 +287,7 @@
 #' rate_to_prob(0.1)
 #' prob_to_rate(0.2, time = 5)
 #' rescale_prob(0.2, from = 1, to = 1 / 12)
+#' median_to_rate(4) # an exponential curve with a median of 4 years
 #' apply_hr(0.2, hr = 0.7)
 #' apply_or(0.2, or = 1.5)
 #'
@@ -325,6 +326,15 @@ rescale_prob <- function(prob, from = 1, to = 1) {
   from <- .pex_check_num(from, "from", "rescale_prob", lower = 0, lower_open = TRUE)
   to <- .pex_check_num(to, "to", "rescale_prob", lower = 0)
   1 - (1 - prob)^(to / from)
+}
+
+#' @rdname pex_conversions
+#' @param median Median time to the event, in years (or any unit: the rate is
+#'   per the same unit).
+#' @export
+median_to_rate <- function(median) {
+  median <- .pex_check_num(median, "median", "median_to_rate", lower = 0, lower_open = TRUE)
+  log(2) / median
 }
 
 #' @rdname pex_conversions
@@ -1066,6 +1076,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$rate_to_prob <- rate_to_prob
   env$prob_to_rate <- prob_to_rate
   env$rescale_prob <- rescale_prob
+  env$median_to_rate <- median_to_rate
   env$prob_to_odds <- prob_to_odds
   env$odds_to_prob <- odds_to_prob
   env$apply_hr <- apply_hr

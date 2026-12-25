@@ -1667,3 +1667,8 @@ after the testing pass; and an order in groups (quick wins, costs, outcomes
 and equity, model structures, uncertainty, survival, simulations, the app, new
 uses). Waiting for the user's answer on these.
 
+Answer (25 December 2026): "Changes 2-5 as you recommended, but not 1. Now start
+building non stop and minimal tests only". So 87, 89 and 90 deferred, 86
+re-scoped (speed up the R engine), 88 after the testing pass, 8 and 9 stay
+deferred. Building in Claude's order of groups, group 1 first.
+

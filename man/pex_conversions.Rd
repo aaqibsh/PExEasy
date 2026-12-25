@@ -5,6 +5,7 @@
 \alias{rate_to_prob}
 \alias{prob_to_rate}
 \alias{rescale_prob}
+\alias{median_to_rate}
 \alias{prob_to_odds}
 \alias{odds_to_prob}
 \alias{apply_hr}
@@ -19,6 +20,8 @@ rate_to_prob(rate, time = 1)
 prob_to_rate(prob, time = 1)
 
 rescale_prob(prob, from = 1, to = 1)
+
+median_to_rate(median)
 
 prob_to_odds(prob)
 
@@ -44,6 +47,9 @@ rescale_competing(prob, ..., from, to, alone = FALSE)
 \code{rescale_competing()}, its share over the period \code{from}.}
 
 \item{from, to}{Length of the original and the target period.}
+
+\item{median}{Median time to the event, in years (or any unit: the rate is
+per the same unit).}
 
 \item{odds}{Non-negative odds (\code{Inf} gives 1).}
 
@@ -117,6 +123,7 @@ Values further out are refused.
 rate_to_prob(0.1)
 prob_to_rate(0.2, time = 5)
 rescale_prob(0.2, from = 1, to = 1 / 12)
+median_to_rate(4) # an exponential curve with a median of 4 years
 apply_hr(0.2, hr = 0.7)
 apply_or(0.2, or = 1.5)
 

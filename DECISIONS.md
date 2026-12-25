@@ -9299,3 +9299,6 @@ later), **Open** (needs your input before going further).
   size keeps text and layout as seen, and one place serves all 33 plots.
 - **Later:** sizes other than the screen's and restyling (item 48).
 
+### D258. A converter of common numbers — Adopted
+- **What:** the app's card *Converter* (5. Parameters) runs the conversion helpers on numbers typed in and shows the result with the formula that gives it (to paste into a calculation, so that the PSA varies its inputs); `median_to_rate()` (exponential, log(2) / median) joins the helpers and the formulas' functions.
+- **Why:** the helpers existed for formulas but not as a calculator for published numbers.

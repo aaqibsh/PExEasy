@@ -742,3 +742,13 @@ test_that("renaming a strategy renames the texts compared with strategy", {
                                                                c(x = "say \"hi\""))),
                     list(strategy = "say \"hi\"")), TRUE)
 })
+
+test_that("median_to_rate gives the exponential rate with that median (D258)", {
+  expect_equal(median_to_rate(4), log(2) / 4)
+  expect_equal(rate_to_prob(median_to_rate(4), 4), 0.5)
+  expect_error(median_to_rate(0), "median")
+  m <- pex_example("hiv")
+  m$calculations <- rbind(m$calculations, data.frame(name = "r_med", description = "",
+                                                     expression = "median_to_rate(4)"))
+  expect_false(any(pex_validate(m)$severity == "error"))
+})

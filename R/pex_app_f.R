@@ -1136,6 +1136,8 @@ pexeasy_app <- function(model = NULL) {
     c("prob_to_rate(prob, time = 1)", "Probability to rate", "prob_to_rate(0.2)"),
     c("rescale_prob(prob, from, to)", "Change the period of a probability",
       "rescale_prob(0.2, from = 1, to = cycle_length)"),
+    c("median_to_rate(median)", "Yearly rate of an exponential curve with this median",
+      "median_to_rate(4.2)"),
     c("apply_hr(prob, hr)", "Apply a hazard ratio", "apply_hr(p_sick, 0.7)"),
     c("apply_rr(prob, rr) / apply_or(prob, or)", "Apply a relative risk or odds ratio",
       "apply_or(p_response, 1.5)"),
@@ -1906,6 +1908,34 @@ pexeasy_app <- function(model = NULL) {
           shiny::uiOutput("dc_text"),
           .pex_plot_output("dc_plot", 300, readout = TRUE),
           shiny::actionButton("dc_apply", "Give the parameter this distribution")),
+        # A converter of common numbers (D258): the result and the formula
+        # that gives it, to paste into a calculation.
+        bslib::accordion_panel(
+          "Converter",
+          shiny::p(class = "text-muted",
+                   "Turn a published number into the one the model needs. The formula",
+                   "under the result can be pasted into a calculation, so that the model",
+                   "keeps the conversion and the PSA varies its inputs."),
+          shiny::selectInput("cv_kind", "Convert", c(
+            "A rate to a probability over a time" = "rate_to_prob",
+            "A probability over a time to a rate" = "prob_to_rate",
+            "A probability to another period" = "rescale_prob",
+            "A hazard ratio applied to a probability" = "apply_hr",
+            "A relative risk applied to a probability" = "apply_rr",
+            "An odds ratio applied to a probability" = "apply_or",
+            "A median time to an event to a rate" = "median_to_rate",
+            "Odds to a probability" = "odds_to_prob",
+            "A probability to odds" = "prob_to_odds"), width = "24rem"),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("cv_a", "Rate", NA, width = "9rem"),
+                     shiny::conditionalPanel(
+                       "['rate_to_prob', 'prob_to_rate', 'rescale_prob', 'apply_hr',
+                         'apply_rr', 'apply_or'].indexOf(input.cv_kind) >= 0",
+                       shiny::numericInput("cv_b", "Time (years)", 1, width = "9rem")),
+                     shiny::conditionalPanel(
+                       "input.cv_kind == 'rescale_prob'",
+                       shiny::numericInput("cv_c", "To a period of (years)", 1, width = "11rem"))),
+          shiny::uiOutput("cv_result")),
         bslib::accordion_panel(
           "Standard error from a confidence interval",
           shiny::p(class = "text-muted",
@@ -4484,6 +4514,39 @@ pexeasy_app <- function(model = NULL) {
     output$ci_note <- shiny::renderUI({
       x <- ci()
       if (!is.null(x)) shiny::p(x$text)
+    })
+    # The converter (D258): each kind's boxes, labelled as its function names
+    # them, and its result with the formula that gives it.
+    cv_labels <- list(rate_to_prob = c("Rate (per year)", "Over a time of (years)"),
+                      prob_to_rate = c("Probability", "Over a time of (years)"),
+                      rescale_prob = c("Probability", "Over a period of (years)"),
+                      apply_hr = c("Probability", "Hazard ratio"),
+                      apply_rr = c("Probability", "Relative risk"),
+                      apply_or = c("Probability", "Odds ratio"),
+                      median_to_rate = c("Median time (years)", ""),
+                      odds_to_prob = c("Odds", ""), prob_to_odds = c("Probability", ""))
+    shiny::observeEvent(input$cv_kind, {
+      lab <- cv_labels[[input$cv_kind]]
+      if (is.null(lab)) return()
+      shiny::updateNumericInput(session, "cv_a", label = lab[1L])
+      if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    output$cv_result <- shiny::renderUI({
+      kind <- input$cv_kind %||% "rate_to_prob"
+      num <- \(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
+      a <- num(input$cv_a)
+      b <- num(input$cv_b)
+      c3 <- num(input$cv_c)
+      two <- kind %in% c("rate_to_prob", "prob_to_rate", "rescale_prob", "apply_hr", "apply_rr",
+                         "apply_or")
+      args <- c(a, if (two) b, if (kind == "rescale_prob") c3)
+      need <- 1L + two + (kind == "rescale_prob")
+      if (length(args) < need) return(shiny::p(class = "text-muted", "Enter the numbers."))
+      out <- tryCatch(do.call(kind, as.list(args)), error = function(e) conditionMessage(e))
+      if (is.character(out)) return(shiny::p(class = "text-danger", out))
+      call <- paste0(kind, "(", paste(format(args, digits = 15), collapse = ", "), ")")
+      shiny::tagList(shiny::p(shiny::strong(format(signif(out, 6), scientific = FALSE))),
+                     shiny::p(class = "text-muted", "Formula: ", shiny::code(call)))
     })
     # The distribution calculator (D256): the distribution of the boxes shown,
     # or the reason there is none.
