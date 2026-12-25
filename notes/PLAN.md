@@ -1485,7 +1485,9 @@ The user's answers (8.6) changed the order: building comes first.
     utilities above the norms (D226), other EVSI designs and the EVSI
     card's choices saved (D106), the EVPPI over a range of thresholds
     (D50), analyses in a simulation's R script (test question 6), four
-    more reference cases (D190).
+    more reference cases (D190). Done by 11.109 to 11.116 (D241 to D248)
+    but HIQA's reference case (Ireland), whose site was down: add it from
+    its 2025 guidelines when they can be read.
 
 ### 8.4 After version 1 (bigger, on request)
 

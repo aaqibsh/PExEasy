@@ -750,7 +750,17 @@ test_that("pex_apply_preset gives a model an HTA body's reference case", {
   expect_equal(m$settings[c("discount_costs", "currency", "wtp")],
                list(discount_costs = 0.05, currency = "AUD", wtp = 25000))
   expect_equal(presets$scenario_rates[[which(presets$preset == "pbac")]], c(0.035, 0))
-  expect_error(pex_apply_preset(m, "zin"), "must be one of 'nice'")
+  expect_error(pex_apply_preset(m, "aifa"), "must be one of 'nice'")
+})
+
+test_that("pex_apply_preset knows SMC, IQWiG and ZIN (D248)", {
+  m <- pex_apply_preset(pex_example("hiv"), "zin")
+  expect_equal(m$settings[c("discount_costs", "discount_effects", "currency")],
+               list(discount_costs = 0.03, discount_effects = 0.015, currency = "EUR"))
+  expect_equal(pex_apply_preset(m, "smc")$settings$wtp, 25000)
+  presets <- pex_hta_presets()
+  expect_equal(presets$scenario_rates[[which(presets$preset == "iqwig")]], c(0, 0.05))
+  expect_identical(nrow(pex_add_discount_scenarios(m, 0)$scenarios) > 0L, TRUE)
 })
 
 test_that("pex_validate checks transitions given as yearly rates", {

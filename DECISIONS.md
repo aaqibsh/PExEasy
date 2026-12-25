@@ -9144,3 +9144,15 @@ later), **Open** (needs your input before going further).
   times the people with twice the standard deviation gives the same gamma
   statistic, both exactly; report and methods name the designs.
 
+### D248. Reference cases of SMC, IQWiG and ZIN — Adopted
+- **What:** D190's next bodies. SMC (3.5% for both, scenarios 0% and 6%,
+  25,000 GBP as NICE's lower end, which SMC notes having no fixed threshold),
+  IQWiG (3% for both after the first year, scenarios 0% and 5%, no threshold)
+  and ZIN (3% for costs, 1.5% for effects, a scenario without discounting, no
+  single threshold), each from the body's current document, read in full.
+- **Why:** HTA submissions in Scotland, Germany and the Netherlands are
+  common; each preset carries its source so a user can check it.
+- **Left out:** HIQA (Ireland), whose site answered 503 to every request on
+  25 December 2026; to add once it can be read (PLAN.md 8.6). Secondary
+  summaries give 4% for both, but its 2025 guidelines were not seen.
+

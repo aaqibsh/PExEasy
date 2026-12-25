@@ -28004,6 +28004,13 @@ Engine cache (D239), seen on preview 9d07228: "Cache not found", build, then
 that leave R/, src/ and inst/ alone; kept so on purpose (a stale engine is
 worse than a slower preview).
 
+## 11.116 Reference cases of SMC, IQWiG and ZIN (D248)
+
+`.pex_hta_presets` gains SMC (Scotland), IQWiG (Germany) and ZIN (Netherlands),
+each read in its own document (December 2026). HIQA (Ireland) waits: its site
+answered 503 to every request. One new test, one changed (38); both run once
+(7 and 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -28122,4 +28129,6 @@ and `wizard_competing()` at the top of the file):
     has the formula of b without `.pex_value` (matched across deparse()'s line break).
 37. 11.107 (calls.md D115/D171, 11.102; test-pex_des_f.R) "qtimecov() takes \"weibullPH\"...":
     no warning about qtimecov()'s steps, which 11.102 removed (the test still expected one).
+38. 11.116 (D248; test-pex_model_f.R) "pex_apply_preset gives a model an HTA body's reference
+    case": the unknown preset of the refusal is "aifa", as "zin" is now a preset.
 
