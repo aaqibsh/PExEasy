@@ -48,17 +48,17 @@
 )
 # The same for the functions that only simulation formulas have: the means
 # and locations of the normal, lognormal and logistic distributions, a
-# Gompertz shape and the generalized gamma's mu and Q (flexsurv's), and
-# mvrnorm()'s mu. The conditional Gompertz helpers are left out, so that
-# pex_validate() still warns where their shape can be below 0, although
-# PExEasy's copies take such shapes since D114 (D170 [discuss]).
-# draw_tte()'s depend on its distribution, as do qtimecov()'s
-# (.pex_qtimecov_pars).
+# Gompertz shape, also of the conditional Gompertz helpers, which PExEasy's
+# copies take of any sign since D114 (calls.md, test question 8), the
+# generalized gamma's mu and Q (flexsurv's), and mvrnorm()'s mu. draw_tte()'s
+# depend on its distribution, as do qtimecov()'s (.pex_qtimecov_pars).
 .pex_des_signed_args <- list(
   qnorm = "mean", rnorm = "mean", qcond_norm = "mean", qlogis = "location",
   rlogis = "location", plnorm = "meanlog", qlnorm = "meanlog", rlnorm = "meanlog",
   qcond_lnorm = "meanlog", pgompertz = "shape", qgompertz = "shape", rgompertz = "shape",
-  pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"), rgengamma = c("mu", "Q"), mvrnorm = "mu"
+  qcond_gompertz = "shape", pcond_gompertz = "shape", rcond_gompertz = "shape",
+  rcond_gompertz_lu = "shape", pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"),
+  rgengamma = c("mu", "Q"), mvrnorm = "mu"
 )
 # draw_tte()'s distributions, as WARDEN draws them (R/calculator_f.R): what
 # each coefficient a distribution uses is and the numbers it takes, "any",

@@ -20,19 +20,22 @@ test_that("draw_tte draws with flexsurv's coefficients, beta_tx acting on the ra
 })
 
 test_that("draw_tte's normal draws are around coef1 unless beta_tx is given", {
-  skip("D114 [discuss]: WARDEN's draw_tte() subtracts beta_tx, 1 by default, from the mean")
   expect_equal(mean(draw_tte(1e5, "norm", 10, 1, seed = 1)), 10, tolerance = 0.002)
   expect_equal(colMeans(draw_tte(1e5, "mvnorm", c(10, 20), diag(2), seed = 1)), c(10, 20),
                tolerance = 0.002)
 })
 
-test_that("draw_tte's normal draws with beta_tx = 0, as its warning advises, are R's", {
+test_that("draw_tte's draws with beta_tx = 0 are R's, and no beta_tx has no effect", {
   drawn <- draw_tte(5, "norm", 10, 1, beta_tx = 0, seed = 11)
   set.seed(11)
   expect_equal(drawn, rnorm(5, 10, 1))
   drawn <- draw_tte(5, "mvnorm", c(10, 20), diag(2), beta_tx = 0, seed = 11)
   set.seed(11)
   expect_equal(drawn, MASS::mvrnorm(5, c(10, 20), diag(2)))
+  expect_equal(draw_tte(5, "exp", log(0.2), seed = 11), draw_tte(5, "exp", log(0.2), beta_tx = 1,
+                                                                 seed = 11))
+  expect_equal(draw_tte(5, "norm", 10, 1, seed = 11), draw_tte(5, "norm", 10, 1, beta_tx = 0,
+                                                               seed = 11))
 })
 
 test_that("rbeta_mse and qbeta_mse follow the beta distribution of the mean and SE given", {

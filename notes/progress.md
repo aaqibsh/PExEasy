@@ -27829,6 +27829,50 @@ Claude's view of what to add. No code changed and no tests ran. The first
 batch of the next testing pass applies the calls that change code or tests
 (`notes/calls.md`, last section), and its test changes join the list below.
 
+## 11.102 The calls that change code or tests (D232, D233)
+
+The user's answer of 25 December 2026 ("no testing passes now, we have to
+keep developing now") moved the calls of `notes/calls.md` that change code
+or tests from the testing pass into building. Applied, tests not run:
+- Test question 4: the builder's simulation floors at 0 the years of effect
+  and of costs in its rows at the start (`max(0, years)`), as the Markov
+  model and the later draws already did.
+- Questions 5 and 6: the app test and the removed R-script test (below).
+- Question 7: `draw_tte()`'s `beta_tx = NULL` by default, no effect for any
+  distribution (0 for "norm" and "mvnorm", else 1); `pex_validate()`'s
+  warning is gone, with its NEWS bullet; `inst/COPYRIGHTS` and the app's
+  help say so.
+- Question 8: the conditional Gompertz helpers join
+  `.pex_des_signed_args`, so a normal parameter as their shape no longer
+  warns.
+- Question 9: `pex_validate()`'s warning about `qtimecov()`'s steps is gone.
+- Question 10: `qtimecov()` takes a Gompertz shape of any sign: in
+  `src/condq.cpp`, `qcond_gompertz_s()` gives the exponential time for a
+  shape of 0 and Inf to the share that never has the event (as
+  `qcond_gompertz()`), and the shape's range is any number;
+  `.pex_qtimecov_pars` and the app's help follow, and the special message
+  went. `Rcpp::compileAttributes()` and `devtools::document()` ran.
+- Question 11: the ICER cells hold the ratio alone, without "(NA; NA)";
+  `ceac_des()` and `evpi_des()` stop with a clear message without dplyr
+  (`.need_dplyr()`, with a `has` argument for its test).
+- D176 point 5: the builder's simulations keep each person's state, by its
+  name, in an item `state` (a fresh name), set at the start, on arriving in
+  each state and at death of any cause (`.pex_wizard_text()` writes the
+  names as R texts), and name it in `settings$state_item`, so that their
+  results by health state and patients in each state are shown.
+- D221 point 3 and PLAN.md 7.3 item 16a, in `tools/pex_crossvalidate.R`:
+  the acceptability curves of `ceac_des()` and `pex_ceac()` are compared at
+  every threshold, and `pex_enbs()` takes voi's EVSI as it is (thresholds
+  rounded, `groups = 2`). The validation article says so; its CSV is
+  written again at the next full cross-check.
+
+One quick check: `qtimecov()` with a Gompertz shape of 0 gives 13.86294,
+`qexp(0.5, 0.05)`; with −0.1, 12.49493, `qcond_gompertz(0.3, -0.1, 0.05)`,
+and a luck of 0.9 gives `max_time`, 100; `draw_tte()`'s normal draws (1e5)
+have mean 9.9978 for `coef1` 10; a builder simulation of 500 people has no
+errors or warnings and gives results by state (Healthy, Sick, Dead) that add
+up to its total. NEWS, the function index and CLAUDE.md follow.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -27896,3 +27940,40 @@ and `wizard_competing()` at the top of the file):
     `pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 10)`, the message "give 'wtp', the
     threshold at which 'evsi' was estimated." where it was "'evsi' must be the result of
     pex_evsi()." (same input).
+22. 11.102 (test question 4; test-pex_app_wizard_f.R) ".pex_wizard_model adds how long effects
+    and yearly costs last to a simulation": the start rows expect `max(0, years_effect_statin)`
+    in the move and `max(0, years_cost_statin)` for `treatment_end`.
+23. 11.102 (question 5; D168, D176; test-pex_app_f.R) "the parts of the app that need time or
+    states are shown for models with cycles": `res_survival`, `res_horizon` and `res_by_state`
+    move from the check over models with cycles to the check over every model but a tree.
+24. 11.102 (question 6; test-pex_io_f.R): removed "the R script of a simulation runs its
+    threshold and its base case's budget impact", which tested a misread design.
+25. 11.102 (question 7; test-calculator_f.R): "draw_tte's normal draws are around coef1 unless
+    beta_tx is given" no longer skipped; "draw_tte's normal draws with beta_tx = 0, as its
+    warning advises, are R's" renamed "draw_tte's draws with beta_tx = 0 are R's, and no beta_tx
+    has no effect", with two expectations that leaving out beta_tx equals 1 ("exp") and 0
+    ("norm").
+26. 11.102 (question 7; test-pex_des_f.R): "a normal draw of draw_tte() without beta_tx warns
+    that it is 1 lower than coef1" is "a normal draw of draw_tte() without beta_tx gives no
+    warning", expecting no warning that names beta_tx.
+27. 11.102 (question 8; test-pex_model_f.R) "pex_validate does not warn about normal parameters
+    where simulations take any number": `cg_sh`, a conditional Gompertz shape, leaves the
+    expected warnings.
+28. 11.102 (question 9; test-pex_des_f.R): "qtimecov() warns of a distribution other than
+    "exp" with dt above 0.1, refuses dt or max_time of 0" is "qtimecov() gives no warning about
+    its steps, and refuses dt or max_time of 0", expecting no warning that names qtimecov.
+29. 11.102 (question 10; test-pex_des_f.R, the checks of qtimecov()'s parameters): the refused
+    Gompertz shape of 0, with its message, is replaced by a refused shape of Inf, and shapes of
+    0 and -0.2 join the formulas that pass.
+30. 11.102 (question 10; test-RcppExports.R): the error for a Gompertz shape of 0 is replaced by
+    the exponential time for a shape of 0, the conditional Gompertz time for -0.1, `max_time`
+    for a luck beyond the share that ever has the event, and an error for Inf.
+31. 11.102 (question 11; test-results_summary_f.R) "the PSA summaries give the ratio of the mean
+    increments as the ICER and ICUR": the cells are "7,167", "5,375" and "7,385" exactly, where
+    they started "7,167 (" and so on.
+32. 11.102 (D176 point 5; test-pex_app_wizard_f.R): the builder's simulations gain the item
+    `state` (after the others in the 11.20, 11.21 and 11.22 tests, whose item lists, levels,
+    expressions and outputs say so; the first also checks `settings$state_item`), and the full
+    lists of reactions gain the rows that set it on arriving in a state and at death (the
+    11.20 test, the 11.21 test's deaths and both 11.23 tests).
+

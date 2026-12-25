@@ -209,8 +209,12 @@ test_that("qtimecov() refuses values of a and b that are not one finite number o
                "b_fun gave 0 at time 0; for \"norm\" it must be a finite number above 0")
   expect_error(qtimecov(0.5, \(.time) 1.5, \(.time) -0.05, "weibullPH"),
                "b_fun gave -0.05 at time 0; for \"weibullPH\" it must be a finite number of 0")
-  expect_error(qtimecov(0.5, \(.time) 0, \(.time) 0.05, "gompertz"),
-               "a_fun gave 0 at time 0; for \"gompertz\" it must be a finite number above 0")
+  expect_equal(qtimecov(0.5, \(.time) 0, \(.time) 0.05, "gompertz", dt = 1)$tte, qexp(0.5, 0.05))
+  expect_equal(qtimecov(0.3, \(.time) -0.1, \(.time) 0.05, "gompertz", dt = 1)$tte,
+               qcond_gompertz(0.3, -0.1, 0.05))
+  expect_identical(qtimecov(0.9, \(.time) -0.1, \(.time) 0.05, "gompertz", dt = 1)$tte, 100)
+  expect_error(qtimecov(0.5, \(.time) Inf, \(.time) 0.05, "gompertz"),
+               "a_fun gave Inf at time 0; for \"gompertz\" it must be a finite number\\.")
   expect_error(qtimecov(0.4, \(.time) 0.1 - 0.05 * .time, dt = 1), "a_fun gave -0.05 at time 3;")
   expect_equal(qtimecov(0.4, \(.time) .time >= 0)$tte, qexp(0.4, 1))
   expect_equal(qtimecov(0.4, \(.time) 1L)$tte, qexp(0.4, 1))

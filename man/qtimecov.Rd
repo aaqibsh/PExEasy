@@ -70,8 +70,10 @@ first step, with the luck of \code{max_time}, so that two calls chained at
 (WARDEN added \code{dt} step by step, and the sums drifted off whole multiples of
 it); the arguments are checked, and each value of \code{a} and \code{b} must be one
 finite number of its distribution's range: the means of "lnorm" and "norm"
-any, the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or
-more, the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
+and the shape of "gompertz" any (a shape of 0 is the exponential
+distribution; below 0, those who never have the event reach \code{max_time}),
+the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or more,
+the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
 \code{start_time}; and the survival is computed as its log, so that "norm",
 "lnorm" and "gamma" give times far into their tails (WARDEN's formula gave
 no event past about 8 standard deviations).

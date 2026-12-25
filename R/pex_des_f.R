@@ -122,10 +122,12 @@
 # The parameters a and b of qtimecov() for each of WARDEN's distributions:
 # what each is and the values it takes, "any" number, "positive" (above 0) or
 # "nonnegative" (0 or more), all finite. A rate or scale that multiplies the
-# hazard can be 0, a hazard of 0 until a formula of `at` changes it. For other
-# values WARDEN gave a time the curve does not give, or none, as for a Gompertz
-# shape of 0 or below, which R takes; PExEasy's copy of qtimecov() refuses them
-# too, with a message that does not name the formula (D115, D171).
+# hazard can be 0, a hazard of 0 until a formula of `at` changes it. A
+# Gompertz shape can be any number: 0 is the exponential distribution, and
+# below 0 some never have the event (calls.md, test question 10). For other
+# values WARDEN gave a time the curve does not give, or none; PExEasy's copy of
+# qtimecov() refuses them too, with a message that does not name the formula
+# (D115, D171).
 .pex_qtimecov_pars <- list(
   exp = list(a = c("the rate", "nonnegative")),
   gamma = list(a = c("the shape", "positive"), b = c("the rate", "positive")),
@@ -135,7 +137,7 @@
   weibull = list(a = c("the shape", "positive"), b = c("the scale", "positive")),
   weibullPH = list(a = c("the shape", "positive"), b = c("the scale", "nonnegative")),
   llogis = list(a = c("the shape", "positive"), b = c("the scale", "positive")),
-  gompertz = list(a = c("the shape", "positive"), b = c("the rate", "nonnegative"))
+  gompertz = list(a = c("the shape", "any"), b = c("the rate", "nonnegative"))
 )
 .pex_qtimecov_dists <- names(.pex_qtimecov_pars)
 
@@ -200,12 +202,7 @@
   }
   start <- paste0("qtimecov() with ", .pex_q(dist), ": ", par, " (", p[1L], ") must be a number ",
                   range, ", not ")
-  end <- if (dist == "gompertz" && par == "a") {
-    paste(". The simulation engine's qtimecov() gives no time for a Gompertz shape of 0 or",
-          "below; for 0, use \"exp\" with the same rate.")
-  } else {
-    "."
-  }
+  end <- "."
   stop_call <- if (at_time) {
     bquote(stop(.(start), deparse1(.pex_value), " when at is ", .time, .(end), call. = FALSE))
   } else {
@@ -1320,13 +1317,11 @@
 # pex_validate()'s warnings about calls of WARDEN's functions whose values
 # are off in a way the formula can avoid, in the items and reactions
 # (formula or condition); calculations and resources cannot call them.
-# draw_tte() with a normal distribution draws around coef1 minus beta_tx,
-# which is 1 unless it is given (D114). qtimecov() with a distribution other
-# than "exp" gave times that were off, more so with a larger dt (D115): PExEasy's
-# copy is exact since 11.29, and this warning waits for the user (D171).
 # "poisgamma" draws the times of the events up to obs_time, 1 unless it is
-# given (D130). Only a distribution, a dt and an obs_time written in the
-# formula are known before the run.
+# given (D130). Only a distribution and an obs_time written in the formula
+# are known before the run. draw_tte()'s normal draws and qtimecov()'s steps
+# no longer need a warning: PExEasy's copies are corrected (D170, D171;
+# calls.md, test questions 7 and 9).
 .pex_check_des_calls <- function(log, model, comp) {
   warn <- function(fname, template, pick, msg) {
     found <- \(e) .pex_des_has_call(e, fname, template, pick)
@@ -1340,21 +1335,6 @@
       log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": ", msg)
     }
   }
-  warn("draw_tte", .pex_des_seeded$draw_tte,
-       \(m) is.null(m$beta_tx) && is.character(m$dist) && m$dist %in% c("norm", "mvnorm"),
-       paste("draw_tte() with a normal distribution (\"norm\" or \"mvnorm\") draws around",
-             "coef1 minus beta_tx, which is 1 when it is not given, so the draws are 1",
-             "lower than coef1. Give beta_tx = 0 to draw around coef1."))
-  warn("qtimecov", .pex_des_timed$qtimecov,
-       function(m) {
-         if (is.null(m$dist) || identical(m$dist, "exp") || is.null(m$dt)) return(FALSE)
-         dt <- .pex_number_value(m$dt)
-         is.null(dt) || dt > 0.1
-       },
-       paste("qtimecov() with a distribution other than \"exp\" gives times to the event",
-             "that are slightly off, later where the hazard rises and earlier where it",
-             "falls: about 1% of the mean time with dt = 1, and 20 to 100 times less with",
-             "dt = 0.1 (the default)."))
   one_year <- paste("gives the times of the events up to obs_time, which is 1 when it is not",
                     "given, so the events after the first year are left out. Give obs_time,",
                     "such as obs_time = 1 for one year or obs_time = 100 for a lifetime.")

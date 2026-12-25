@@ -1276,7 +1276,7 @@ test_that("pex_validate does not warn about normal parameters where simulations 
   chk <- pex_validate(m)
   expect_false(any(chk$severity == "error"))
   expect_equal(sort(chk$item[grepl("below 0", chk$message)]),
-               c("cg_sh", "g_rt", "qt_s", "s_p", "s_q", "sd_n"))
+               c("g_rt", "qt_s", "s_p", "s_q", "sd_n"))
 })
 
 test_that("the examples have none of the warnings about common mistakes", {

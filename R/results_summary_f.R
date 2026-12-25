@@ -56,20 +56,28 @@ if(getRversion() >= "2.15.1") {
 }
 
 # Added for PExEasy (D116): the ratio of the mean increments over the simulations that
-# ran and know both increments, rounded as WARDEN's ICERs, with no interval, and NA for
-# the reference arm.
+# ran and know both increments, rounded as WARDEN's ICERs, without the brackets of an
+# interval it does not have (calls.md, test question 11), and NA for the reference arm.
 .ratio_out <- function(output_sim, num, den, arm_ref) {
   num_m <- do.call(rbind, map(output_sim, num))
   den_m <- do.call(rbind, map(output_sim, den))
   ok <- !is.na(num_m) & !is.na(den_m)
   ratio <- colSums(replace(num_m, !ok, 0)) / colSums(replace(den_m, !ok, 0))
-  out <- paste0(vapply(ratio, \(x) format(round(x), big.mark = ",", scientific = FALSE), ""),
-                " (NA; NA)")
+  out <- vapply(ratio, \(x) format(round(x), big.mark = ",", scientific = FALSE), "")
   replace(out, arm_ref, NA)
 }
 
 # Added for PExEasy (D116): the net benefit of each simulation that ran, threshold and
 # arm, in long format, for ceac_des() and evpi_des().
+# Added for PExEasy (calls.md, test question 11): ceac_des() and evpi_des() use dplyr,
+# which is suggested, not imported, so they say so where it is missing.
+.need_dplyr <- function(fun, has = requireNamespace("dplyr", quietly = TRUE)) {
+  if (!has) {
+    stop(fun, "() needs the package dplyr: install.packages(\"dplyr\"). PExEasy's own ",
+         "pex_ceac() and pex_evpi() do not need it.", call. = FALSE)
+  }
+}
+
 .psa_nmb <- function(wtp, results, interventions, sensitivity_used, fun) {
   sims <- results[[sensitivity_used]]
   arms <- .first_ran(sims)$arm_list
@@ -254,7 +262,7 @@ summary_results_det <- function(out = results[[1]][[1]], arm = NULL, wtp = 50000
 #' @return A data frame with the mean and 95% interval, over the simulations
 #'   that ran (`NULL` ones are left out), of each intervention's costs, LYs
 #'   and QALYs, their increments and the INMB. The ICER and ICUR are the
-#'   ratio of the mean increments, with no interval ("7,167 (NA; NA)"), and
+#'   ratio of the mean increments, with no interval ("7,167"), and
 #'   the reference's ICER, ICUR and INMB are `NA` (changed for PExEasy:
 #'   WARDEN gives the mean and percentiles of the simulations' ratios, and
 #'   "NaN (NA; NA)" for the reference).
@@ -601,6 +609,7 @@ extract_psa_result <- function(x, element) {
 #' 
 
 ceac_des <- function(wtp, results, interventions = NULL, sensitivity_used = 1) {
+  .need_dplyr("ceac_des")
 
   # Changed for PExEasy (D116): the arm with the largest net benefit, whatever its sign,
   # ties to the first of interventions, and NA where a net benefit is missing
@@ -653,6 +662,7 @@ ceac_des <- function(wtp, results, interventions = NULL, sensitivity_used = 1) {
 #' 
 
 evpi_des <- function(wtp, results, interventions = NULL, sensitivity_used = 1) {
+  .need_dplyr("evpi_des")
 
   # Changed for PExEasy (D116): one row for each threshold
   nmb <- .psa_nmb(wtp, results, interventions, sensitivity_used, "evpi_des") |>

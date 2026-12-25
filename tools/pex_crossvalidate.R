@@ -1166,19 +1166,14 @@ unc_rep_rows <- lapply(unc_sizes, function(N) {
 # summarized alike, and its acceptability curves and EVPI by WARDEN's
 # ceac_des() and evpi_des(). WARDEN's ceac_des() gave every strategy a
 # probability of 0 at a threshold where a sample's largest net benefit was not
-# positive, so the curves are compared where every sample's is; PExEasy's
-# ceac_des() counts every sample (D116), and the release's full cross-check compares the
-# curves at every threshold (D172).
+# positive; PExEasy's ceac_des() counts every sample (D116), so the curves are
+# compared at every threshold (D172; PLAN.md 7.3 item 16a).
 unc_psa <- pex_run_psa(unc, n_sim = unc$analysis_settings$psa_samples)
 unc_psa_ref <- uncertainty_vignette(unc_n, unc_psa$n_sim, TRUE)
 unc_psa_pex <- unc_describe(\(s, m) unc_psa[[m]][, unc_psa$strategies == s])
 unc_wtp <- seq(0, 150000, by = 25000)
 unc_ceac <- merge(pex_ceac(unc_psa, unc_wtp), as.data.frame(ceac_des(unc_wtp, unc_psa_ref)),
                   by.x = c("wtp", "strategy"), by.y = c("wtp", "comparator"))
-unc_positive <- vapply(unc_ceac$wtp, function(w) {
-  all(apply(w * unc_psa$qaly - unc_psa$cost, 1L, max) > 0)
-}, logical(1))
-unc_ceac <- unc_ceac[unc_positive, ]
 unc_ceac <- unc_ceac[order(unc_ceac$wtp, unc_ceac$strategy), ]
 unc_evpi <- unique(as.data.frame(evpi_des(unc_wtp, unc_psa_ref))[, c("wtp", "evpi")])
 unc_evpi_pex <- pex_evpi(unc_psa, unc_wtp)
@@ -7540,8 +7535,8 @@ if (has("mgcv", "voi")) {
 # PExEasy's standard errors, as for dampack's above (plus 1e-9, where both are
 # 0). PExEasy cannot estimate chemo_evsi_or's EVSI, made by moment matching
 # for a trial whose analysis updates the log odds ratio alone, so pex_enbs()
-# is given it in the form pex_evsi() returns, as a trial of two groups of n
-# people ("trial_binary") with voi's EVPI and EVPPI. voi's cost per
+# is given voi's EVSI as it is, an EVSI estimated elsewhere (D221), of a trial
+# of two groups of n people (its thresholds rounded, as above). voi's cost per
 # participant is the cost of each n, two people, so PExEasy's cost per
 # person is half; PExEasy's intervals are narrowed about their midpoints so
 # that their standard deviations, the width over 2 x 1.96, are voi's, the
@@ -7614,17 +7609,12 @@ if (has("mgcv", "voi") && nzchar(system.file("Chemotherapy_Book", package = "voi
                      pop = 46000, time = 10)
     narrow <- \(x) mean(x) + c(-1, 1) * diff(x) / 4 * stats::qnorm(0.975)
     population <- 46000 * (1 - exp(-0.035 * 10)) / 0.035
+    given <- voi::chemo_evsi_or
+    given$k <- round(given$k)
     enbs_at <- function(w) {
-      study <- voi::chemo_evsi_or[round(voi::chemo_evsi_or$k) == w, ]
-      study <- study[order(study$n), ]
-      evsi <- structure(data.frame(n = study$n, evsi = study$evsi), wtp = w,
-                        evpi = voi_evpi$evpi[round(voi_evpi$k) == w],
-                        evppi = voi_evppi$evppi[round(voi_evppi$k) == w], population = 1,
-                        design = "trial_binary",
-                        parameters = c("p_side_effects_t1", "p_side_effects_t2"))
-      pex_enbs(evsi, setup_cost = mean(costs_setup), cost_per_person = mean(costs_pp) / 2,
+      pex_enbs(given, setup_cost = mean(costs_setup), cost_per_person = mean(costs_pp) / 2,
                population = population, setup_cost_range = narrow(costs_setup),
-               cost_per_person_range = narrow(costs_pp) / 2)
+               cost_per_person_range = narrow(costs_pp) / 2, wtp = w, groups = 2)
     }
     study <- paste0("trial_binary (p_side_effects_t1, p_side_effects_t2); setup cost ",
                     money(mean(costs_setup)), " (range ", money(costs_setup[1]), " to ",

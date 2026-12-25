@@ -689,15 +689,16 @@ test_that(".pex_wizard_model builds a simulation from yearly numbers", {
                  paste0("prob_to_rate(", hs, ") * p_healthy_dead / (", hs, ")"),
                  "prob_to_rate(p_sick_dead)"))
   it <- m$items
-  expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment"))
-  expect_equal(it$level, c("patient", "patient", rep("patient_strategy", 3L)))
+  expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment", "state"))
+  expect_equal(it$level, c("patient", "patient", rep("patient_strategy", 4L)))
   expect_equal(it$expression, c(
     paste("qnorm(runif(1, pnorm(0, age_start, age_sd), pnorm(100, age_start, age_sd)),",
           "age_start, age_sd)"),
     paste("qgompertz(runif(1), log(2) / other_death_doubling,",
           "rate_other_death * 2^((age - age_start) / other_death_doubling))"),
-    "u_healthy", "c_healthy", "0"))
-  expect_equal(it$output, c(TRUE, rep(FALSE, 4L)))
+    "u_healthy", "c_healthy", "0", "\"Healthy\""))
+  expect_equal(it$output, c(TRUE, rep(FALSE, 5L)))
+  expect_identical(m$settings$state_item, "state")
   expect_equal(m$events$name, c("start", "to_sick", "to_dead", "other_death", "horizon_end"))
   rx <- m$reactions
   expect_equal(paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | "), c(
@@ -708,12 +709,15 @@ test_that(".pex_wizard_model builds a simulation from yearly numbers", {
     " |  | schedule | other_death | time_other_death",
     " |  | schedule | horizon_end | 100 - age",
     " | Statin | set | treatment | c_statin_healthy",
+    "to_sick |  | set | state | \"Sick\"",
     "to_sick |  | set | utility | u_sick",
     "to_sick |  | set | care | c_sick",
     "to_sick | No statin | set | treatment | 0",
     "to_sick | Statin | set | treatment | c_statin_sick",
     "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead)",
+    "to_dead |  | set | state | \"Dead\"",
     "to_dead |  | end |  | ",
+    "other_death |  | set | state | \"Dead\"",
     "other_death |  | end |  | ",
     "horizon_end |  | end |  | "))
   expect_true(all(rx$condition == ""))
@@ -809,7 +813,7 @@ test_that(".pex_wizard_model adds one-off costs and drops in quality of life to 
                                                horizon = "lifetime")))
   it <- m$items
   expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment", "one_off",
-                          "one_off_qaly"))
+                          "one_off_qaly", "state"))
   expect_equal(it$level[6:7], rep("patient_strategy", 2L))
   expect_equal(it$expression[6:7], c("0", "0"))
   rx <- m$reactions
@@ -823,7 +827,8 @@ test_that(".pex_wizard_model adds one-off costs and drops in quality of life to 
     "to_sick |  | set | one_off | c_arrive_sick",
     "to_sick |  | set | one_off_qaly | -u_drop_sick * drop_weeks_sick * 7 / 365.25"))
   expect_equal(got[rx$event %in% c("to_dead", "other_death")], c(
-    "to_dead |  | set | one_off | c_arrive_dead", "to_dead |  | end |  | ",
+    "to_dead |  | set | state | \"Dead\"", "to_dead |  | set | one_off | c_arrive_dead",
+    "to_dead |  | end |  | ", "other_death |  | set | state | \"Dead\"",
     "other_death |  | set | one_off | c_arrive_dead", "other_death |  | end |  | "))
   oc <- m$outcomes
   expect_equal(oc$variable, c("utility", "care", "treatment", "one_off", "one_off_qaly"))
@@ -863,7 +868,7 @@ test_that(".pex_wizard_model adds events that happen again and again to a simula
   it <- m$items
   expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment",
                           "one_off_qaly", "events", "rate_fall", "n_fall",
-                          "rate_stay_in_hospital", "n_stay_in_hospital"))
+                          "rate_stay_in_hospital", "n_stay_in_hospital", "state"))
   expect_equal(it$expression[7:11], c("0", "rate_fall_healthy * rr_max_fall", "0", "0", "0"))
   expect_equal(it$level[7:11], rep("patient_strategy", 5L))
   expect_equal(m$events$name, c("start", "to_sick", "to_dead", "other_death", "horizon_end",
@@ -950,12 +955,14 @@ test_that(".pex_wizard_model adds moves that differ in the first year to a simul
     " |  | schedule | to_dead | qexp(runif(1), r_healthy_dead)",
     " |  | schedule | horizon_end | horizon",
     " | Statin | set | treatment | c_statin_healthy",
+    "to_sick |  | set | state | \"Sick\"",
     "to_sick |  | set | utility | u_sick",
     "to_sick |  | set | care | c_sick",
     "to_sick | No statin | set | treatment | 0",
     "to_sick | Statin | set | treatment | c_statin_sick",
     "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_first_sick_dead)",
     "to_sick |  | schedule | year_in_sick | time + 1",
+    "to_dead |  | set | state | \"Dead\"",
     "to_dead |  | end |  | ",
     "year_in_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead)",
     "horizon_end |  | end |  | "))
@@ -990,17 +997,20 @@ test_that(".pex_wizard_model adds moves that differ in the first year to a simul
     " |  | schedule | to_dead | qexp(runif(1), r_first_healthy_dead)",
     " |  | schedule | year_in_healthy | 1",
     " |  | schedule | horizon_end | horizon",
+    "to_healthy |  | set | state | \"Healthy\"",
     "to_healthy |  | set | utility | u_healthy",
     "to_healthy |  | set | care | c_healthy",
     "to_healthy |  | remove | year_in_sick | ",
     "to_healthy |  | schedule | to_sick | time + qexp(runif(1), r_first_healthy_sick)",
     "to_healthy |  | schedule | to_dead | time + qexp(runif(1), r_first_healthy_dead)",
     "to_healthy |  | schedule | year_in_healthy | time + 1",
+    "to_sick |  | set | state | \"Sick\"",
     "to_sick |  | set | utility | u_sick",
     "to_sick |  | set | care | c_sick",
     "to_sick |  | remove | year_in_healthy | ",
     "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_first_sick_dead)",
     "to_sick |  | schedule | year_in_sick | time + 1",
+    "to_dead |  | set | state | \"Dead\"",
     "to_dead |  | end |  | ",
     "year_in_healthy |  | schedule | to_sick | time + qexp(runif(1), r_healthy_sick)",
     "year_in_healthy |  | remove | to_dead | ",
@@ -1155,9 +1165,10 @@ test_that(".pex_wizard_model adds how long effects and yearly costs last to a si
   expect_equal(got[rx$event == "" & rx$target %in% c("hazard_draw", "to_sick", "treatment_end")], c(
     " | No statin | schedule | to_sick | qexp(runif(1), r_first_healthy_sick)",
     " | Statin | set | hazard_draw | qexp(runif(1))",
-    paste0(" | Statin | schedule | to_sick | min(hazard_draw / (", hs, "), years_effect_statin) + ",
-           "max(0, hazard_draw - ", hs, " * years_effect_statin) / r_first_healthy_sick"),
-    " | Statin | schedule | treatment_end | years_cost_statin"))
+    paste0(" | Statin | schedule | to_sick | min(hazard_draw / (", hs, "), ",
+           "max(0, years_effect_statin)) + max(0, hazard_draw - ", hs,
+           " * max(0, years_effect_statin)) / r_first_healthy_sick"),
+    " | Statin | schedule | treatment_end | max(0, years_cost_statin)"))
   hs <- "r_healthy_sick * hr_statin_healthy_sick"
   left <- "max(0, years_effect_statin - time)"
   expect_equal(got[rx$event == "year_in_healthy" & rx$target %in% c("hazard_draw", "to_sick")], c(

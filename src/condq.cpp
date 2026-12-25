@@ -390,7 +390,12 @@ static inline double qcond_llogis_s(double luck, double a, double b, double t, d
 static inline double qcond_gompertz_s(double luck, double a, double b, double t, double /*sp*/) {
   // A rate of 0: no event (changed for PExEasy: a / b overflowed to NaN)
   if (b == 0.0) return R_PosInf;
-  return (1.0 / a) * std::log1p(-((a / b) * std::log1p(-luck) / (std::expm1(a * t) + 1)));
+  // A shape of 0 is the exponential distribution, and with a shape below 0 the
+  // share that never has the event gets Inf, as in qcond_gompertz() (changed
+  // for PExEasy, which refused such shapes before)
+  if (a == 0.0) return -std::log1p(-luck) / b;
+  const double x = -((a / b) * std::log1p(-luck) / (std::expm1(a * t) + 1));
+  return (1.0 / a) * std::log1p(std::max(x, -1.0));
 }
 static inline double qcond_lnorm_s(double luck, double a, double b, double t, double lsp) {
   return R::qlnorm(lsp + std::log1p(-luck), a, b, /*lower.tail=*/0, /*log.p=*/1) - t;
@@ -492,8 +497,10 @@ static double qtimecov_value(SEXP x, const char* fun, int range, const std::stri
 //' (WARDEN added `dt` step by step, and the sums drifted off whole multiples of
 //' it); the arguments are checked, and each value of `a` and `b` must be one
 //' finite number of its distribution's range: the means of "lnorm" and "norm"
-//' any, the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or
-//' more, the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
+//' and the shape of "gompertz" any (a shape of 0 is the exponential
+//' distribution; below 0, those who never have the event reach `max_time`),
+//' the rates of "exp" and "gompertz" and the scale of "weibullPH" 0 or more,
+//' the others above 0 (a logical is taken as 0 or 1); a luck of 0 gives
 //' `start_time`; and the survival is computed as its log, so that "norm",
 //' "lnorm" and "gamma" give times far into their tails (WARDEN's formula gave
 //' no event past about 8 standard deviations).
@@ -677,6 +684,7 @@ List qtimecov(double luck,
   } else if (dist == "gompertz") {
     lsf_fun = lsf_gompertz;
     qcond_s = qcond_gompertz_s;
+    range_a = 0;
     range_b = 1;
   } else {
     stop("Unsupported distribution");

@@ -8877,7 +8877,8 @@ later), **Open** (needs your input before going further).
   ("you take decisions"), not the user's approvals, and the **[discuss]**
   marks stay until the user has read the page. One point changes direction
   and was asked rather than called: starting the testing pass now, before
-  more features.
+  more features (answered in D233: not now). The calls that change code or
+  tests were applied in 11.102.
 
 ### D233. Building before testing, without infectious-disease models — Adopted
 - **What:** the user's answers of 25 December 2026 to the planning reply.

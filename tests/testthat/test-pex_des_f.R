@@ -1947,7 +1947,7 @@ test_that("a constrained model warns that waits can give a reaction another of i
   expect_des_check(draws, "Reactions", "which of its random numbers", "warning")
 })
 
-test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower than coef1", {
+test_that("a normal draw of draw_tte() without beta_tx gives no warning", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(
     name = c("z1", "z2", "z3", "z4", "z5"), description = "", level = "patient", output = FALSE,
@@ -1960,12 +1960,7 @@ test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower 
     expression = c("cost_check + draw_tte(1, \"norm\", 0, 1)", "cost_check"),
     condition = c("", "draw_tte(1, \"norm\", 0, 1) > 0")))
   expect_identical(nrow(des_checks(m)), 0L)
-  w <- des_checks(m, "warning")
-  hit <- w[grepl("beta_tx", w$message), ]
-  expect_identical(paste(hit$section, hit$item),
-                   c("Items z1", "Items z2", "Reactions row 12", "Reactions row 13"))
-  expect_match(hit$message[1], "^Item 'z1': .*1 lower than coef1.*beta_tx = 0")
-  expect_match(hit$message[3], "^Reactions row 12 \\(event 'check'\\): ")
+  expect_false(any(grepl("beta_tx", des_checks(m, "warning")$message)))
 })
 
 test_that("draw_tte()'s distribution and coefficients are checked before the run", {
@@ -2341,7 +2336,7 @@ test_that("a simulation stops where a patient's events pass the most that a stra
     "events again and again, or no event may end the simulation, as death does."), fixed = TRUE)
 })
 
-test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0.1, refuses dt or max_time of 0", {
+test_that("qtimecov() gives no warning about its steps, and refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(
     name = c("z1", "z2", "z3", "z4", "z5", "z6"), description = "", level = "patient",
@@ -2357,13 +2352,7 @@ test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0
     expression = c("cost_check", "cost_check + qtimecov(0.4, 10, 3, dist = \"norm\", dt = 0.05)"),
     condition = c("qtimecov(0.4, 2, 0.7, dist = \"lnorm\", dt = 1) > 1", "")))
   expect_identical(nrow(des_checks(m)), 0L)
-  w <- des_checks(m, "warning")
-  hit <- w[grepl("qtimecov", w$message), ]
-  expect_identical(paste(hit$section, hit$item),
-                   c("Items z1", "Items z2", "Items z6", "Reactions row 12"))
-  expect_match(hit$message[1],
-               "^Item 'z1': qtimecov\\(\\) with a distribution other than \"exp\" .*hazard rises")
-  expect_match(hit$message[4], "^Reactions row 12 \\(event 'check'\\): ")
+  expect_false(any(grepl("qtimecov", des_checks(m, "warning")$message)))
   for (arg in c("dt = 0", "dt = -1", "max_time = 0", "max_time = -5")) {
     bad <- m
     bad$reactions$expression[3] <- paste0("qtimecov(0.4, 0.1, ", arg, ")")
@@ -2454,10 +2443,8 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
       "'weibullPH': b \\(the scale\\) must be a number of 0 or more and below Inf, not -0\\.05\\.$",
     "qtimecov(0.4, 2, 0, dist = \"llogis\")" =
       "'llogis': b \\(the scale\\) must be a number above 0",
-    "qtimecov(0.4, 0, 0.05, dist = \"gompertz\")" = paste0(
-      "'gompertz': a \\(the shape\\) must be a number above 0 and below Inf, not 0\\. The ",
-      "simulation engine's qtimecov\\(\\) gives no time for a Gompertz shape of 0 or below; for ",
-      "0, use \"exp\" with the same rate\\.$"),
+    "qtimecov(0.4, Inf, 0.05, dist = \"gompertz\")" =
+      "'gompertz': a \\(the shape\\) must be a number between -Inf and Inf, not Inf\\.$",
     "qtimecov(0.4, 0.1, -0.05, dist = \"gompertz\")" =
       "'gompertz': b \\(the rate\\) must be a number of 0 or more",
     "qtimecov(1.5, 0.1)" =
@@ -2466,6 +2453,8 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
   for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
   for (f in c("qtimecov(0, 0.1)", "qtimecov(0.4, 0)", "qtimecov(0.4, 1.5, 0, dist = \"weibullPH\")",
               "qtimecov(0.4, 0.1, 0, dist = \"gompertz\")",
+              "qtimecov(0.4, 0, 0.05, dist = \"gompertz\")",
+              "qtimecov(0.4, -0.2, 0.05, dist = \"gompertz\")",
               "qtimecov(0.4, -1, 3, dist = \"norm\")")) {
     expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
   }

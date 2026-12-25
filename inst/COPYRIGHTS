@@ -79,7 +79,9 @@ Changes made to these files for PExEasy (December 2026):
   before drawing the rates of theta, so that a seed gives the same draws,
   and give the rate as each one's rate without theta, where WARDEN stopped
   with an error or gave NA; rpoisgamma_rcpp()'s table with the rates is a
-  data frame, where WARDEN's was a plain list. The help of these functions
+  data frame, where WARDEN's was a plain list; draw_tte()'s beta_tx has no
+  effect when it is not given, where WARDEN's default of 1 drew normal
+  values 1 below coef1. The help of these functions
   says what changed, and that of draw_tte() (what beta_tx does for each
   distribution), rdirichlet_prob() (what its standard errors are, with
   examples whose rows sum to 1) and cond_dirichlet() (what it returns) is

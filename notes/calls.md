@@ -131,7 +131,7 @@ bullet.
 | D230 Treatment sequences | Keep all. |
 | D231 Other languages | Keep (1) and (3) to (6). (2) Release check: a native reader in the field reads each language before the announcement. |
 
-## The calls applied while building (11.102)
+## The calls applied while building (11.102, done; tests not run)
 
 1. Test questions 4 to 11 (code and tests as above).
 2. D176 (5): the builder's simulations set the state item.

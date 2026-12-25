@@ -1,7 +1,9 @@
 # Changed for PExEasy (December 2026, see inst/COPYRIGHTS): the conditional
 # Gompertz helpers take a shape of 0 or below, a standard error of 0 gives the
 # mean in rbeta_mse(), qbeta_mse() and qgamma_mse(), rpoisgamma() sets its seed
-# before drawing the rates, and some help pages are corrected (D114).
+# before drawing the rates, draw_tte()'s beta_tx has no effect when it is not
+# given (D170; WARDEN's default of 1 drew normal values 1 below coef1), and
+# some help pages are corrected (D114).
 
 #The functions here are not worth to convert to C++ based on internal experiments
 #except for rpoisgamma, which was converted as rpoisgamma_rcpp, but given its complexity,
@@ -35,9 +37,10 @@ if(getRversion() >= "2.15.1") {
 #'   (PExEasy's note): it multiplies the hazard (a hazard ratio) with "exp",
 #'   "weibullPH" and "gompertz"; it divides the times with "lnorm" and
 #'   "gamma" (and "exp"); it multiplies the times with "weibull", "llogis" and
-#'   "gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean,
-#'   so that its default of 1 gives draws 1 lower than coef1 (give
-#'   beta_tx = 0 for draws around coef1).
+#'   "gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean.
+#'   Left out (`NULL`), it has no effect with any distribution: 1, or 0 for
+#'   "norm" and "mvnorm" (PExEasy's correction; WARDEN's default of 1 drew
+#'   normal values 1 below coef1).
 #' @param seed An integer which will be used to set the seed for this draw.
 #' @param ... Additional arguments to be used by the specific distribution (e.g., return_ind_rate if dist = "poisgamma")
 #'
@@ -54,7 +57,7 @@ if(getRversion() >= "2.15.1") {
 #' draw_tte(n_chosen=1,dist='exp',coef1=1,beta_tx=1)
 #' draw_tte(n_chosen=10,"poisgamma",coef1=1,coef2=1,obs_time=1,return_ind_rate=FALSE)
 
-draw_tte <- function(n_chosen,dist,coef1=NULL,coef2=NULL,coef3=NULL,...,beta_tx=1,seed=NULL) {
+draw_tte <- function(n_chosen,dist,coef1=NULL,coef2=NULL,coef3=NULL,...,beta_tx=NULL,seed=NULL) {
 
   if(!is.null(seed)){
     set.seed(seed)
@@ -67,6 +70,7 @@ draw_tte <- function(n_chosen,dist,coef1=NULL,coef2=NULL,coef3=NULL,...,beta_tx=
   if (!(dist %in% c("lnorm", "norm", "mvnorm", "weibullPH", "weibull", "llogis", "gompertz", "gengamma", "gamma", "exp", "beta", "poisgamma"))) {
     stop("Invalid distribution. Distribution must be one of: 'lnorm','norm','mvnorm','weibullPH','weibull','llogis','gompertz','gengamma','gamma','exp','beta','poisgamma'")
   }
+  if (is.null(beta_tx)) beta_tx <- if (dist %in% c("norm", "mvnorm")) 0 else 1
 
   draw.out <- switch(dist, 
                      "lnorm" = rlnorm(n_chosen, meanlog=coef1 - log(beta_tx), sdlog=exp(coef2),...), 

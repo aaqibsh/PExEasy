@@ -2868,11 +2868,11 @@ test_that("the parts of the app that need time or states are shown for models wi
   not_tree <- "input.set_type != 'decision_tree'"
   for (id in c("set_cycle_length", "set_horizon", "set_correction", "set_discount_timing",
                "grid_state_values", "grid_entry_values", "grid_start_values", "res_trace",
-               "res_survival", "grid_calibration_targets", "res_horizon", "res_by_state",
-               "res_cycles")) {
+               "grid_calibration_targets", "res_cycles")) {
     expect_true(inside(cycles, paste0("id=\"", id, "\"")), label = id)
   }
-  for (id in c("set_disc_costs", "set_disc_effects")) {
+  for (id in c("set_disc_costs", "set_disc_effects", "res_survival", "res_horizon",
+               "res_by_state")) {
     expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
   }
   for (id in c("nv_strategy", "grid_node_payoffs", "res_paths")) {

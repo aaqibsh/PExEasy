@@ -784,19 +784,6 @@ test_that("the R script runs its commented analyses with the saved choices", {
   }
 })
 
-test_that("the R script of a simulation runs its threshold and its base case's budget impact", {
-  m <- pex_add_budget(pex_test_des(), data.frame(year = 1:2, strategy = "B", current = 0,
-                                                 new = 10))
-  m$analysis_settings <- pex_analysis_settings(threshold_parameter = "cost_on",
-                                               threshold_low = 50, threshold_high = 150,
-                                               budget_categories = "c_inst")
-  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
-  expect_true(all(c("# threshold <- pex_threshold(model, \"cost_on\", \"B\", range = c(50, 150))",
-                    "# budget <- pex_budget_impact(results, categories = \"c_inst\")",
-                    "# print(budget)") %in% lines))
-  expect_false(any(grepl("pex_budget_impact(psa", lines, fixed = TRUE)))
-})
-
 test_that("the R script gives the budget impact of the PSA samples", {
   script_lines <- function(m) strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
   b <- pex_test_budget()

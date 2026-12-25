@@ -11,7 +11,7 @@ draw_tte(
   coef2 = NULL,
   coef3 = NULL,
   ...,
-  beta_tx = 1,
+  beta_tx = NULL,
   seed = NULL
 )
 }
@@ -34,9 +34,10 @@ scale/rate coefficient -e.g., a HR if used in an exponential- (not used in
 (PExEasy's note): it multiplies the hazard (a hazard ratio) with "exp",
 "weibullPH" and "gompertz"; it divides the times with "lnorm" and
 "gamma" (and "exp"); it multiplies the times with "weibull", "llogis" and
-"gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean,
-so that its default of 1 gives draws 1 lower than coef1 (give
-beta_tx = 0 for draws around coef1).}
+"gengamma"; and with "norm" and "mvnorm" it is subtracted from the mean.
+Left out (\code{NULL}), it has no effect with any distribution: 1, or 0 for
+"norm" and "mvnorm" (PExEasy's correction; WARDEN's default of 1 drew
+normal values 1 below coef1).}
 
 \item{seed}{An integer which will be used to set the seed for this draw.}
 }

@@ -1915,6 +1915,10 @@
     start_values = start_values)
 }
 
+# A name as an R text in a formula, such as a health state's ("Sick"), with its
+# double quotes and backslashes escaped.
+.pex_wizard_text <- function(x) paste0("\"", gsub("([\"\\\\])", "\\\\\\1", x), "\"")
+
 # The patient-level simulation of checked answers and their parts (D162).
 # Each person draws an age, if one is given, and a time of death from other
 # causes, if any; then the moves out of each state they are in compete: each
@@ -1986,6 +1990,8 @@
                               sep = "_", recycle0 = TRUE)))
   base_items <- c(if (p$has_age) "age", if (other) "time_other_death", "utility", "care",
                   if (treatment) "treatment", if (once) "one_off", if (lost) "one_off_qaly")
+  # The item that holds the name of each person's health state (D176; calls.md).
+  state_item <- fresh("state")
   # The event of entering each state, for the states that moves reach.
   enter <- stats::setNames(paste0("to_", key), states)
   reached <- states[states %in% mv$to]
@@ -2166,6 +2172,11 @@
       }, character(1), USE.NAMES = FALSE), rep("0", length(happening))))),
     output = c(if (p$has_age) TRUE, rep(FALSE, other + 2L + treatment + once + lost + costly +
                                           2L * length(happening))))
+  items <- rbind(items, data.frame(
+    name = state_item,
+    description = paste("The health state each person is in, by its name: set at the start and",
+                        "on arriving in a state (7); the results by health state read it."),
+    level = "patient_strategy", expression = .pex_wizard_text(a$start), output = FALSE))
   if (length(traits)) {
     # A person's ratio: the product of the ratios of the characteristics, each
     # to the power of whether the person has it (0^0 is 1).
@@ -2322,7 +2333,7 @@
           fade_item, ") / ", r_alone))
         next
       }
-      left <- if (nzchar(after)) paste0("max(0, ", ye[[s]], " - time)") else ye[[s]]
+      left <- paste0("max(0, ", ye[[s]], if (nzchar(after)) " - time", ")")
       row(event, s, "set", hazard, "qexp(runif(1))")
       row(event, s, "schedule", to, paste0(
         after, "min(", hazard, " / (", rate_of[i], "), ", left, ") + max(0, ", hazard, " - ",
@@ -2354,6 +2365,7 @@
   }
   # Death ends the simulation, after its one-off cost, of any cause.
   die <- function(event) {
+    row(event, "", "set", state_item, .pex_wizard_text(dead))
     if (dead %in% names(p$arrival_cost)) row(event, "", "set", "one_off", p$arrival_cost[[dead]])
     row(event, "", "end")
   }
@@ -2366,7 +2378,9 @@
   for (k in which(gc$state == a$start)) {
     row("", gc$strategy[k], "set", "treatment", name[[id("sc", gc$strategy[k], a$start)]])
   }
-  for (s in names(yc)) row("", s, "schedule", stop_costs, yc[[s]])
+  # Years below 0, which only an edit after Create can give, count as 0, as in
+  # a Markov model and in the later draws (calls.md, test question 4).
+  for (s in names(yc)) row("", s, "schedule", stop_costs, paste0("max(0, ", yc[[s]], ")"))
   # The events that happen again and again in a state: drawn on entering it,
   # and gone on leaving it for a state where they do not happen.
   draw_events <- function(event, y, after) {
@@ -2391,6 +2405,7 @@
       die(event)
       next
     }
+    row(event, "", "set", state_item, .pex_wizard_text(y))
     row(event, "", "set", "utility", name[[id("u", y)]])
     row(event, "", "set", "care", name[[id("c", y)]])
     if (treatment) {
@@ -2486,7 +2501,8 @@
       .pex_wizard_ranges_note(a$ranges)),
     settings = pex_settings(discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
-                            currency = p$currency, comparator = p$first, patients = a$patients),
+                            currency = p$currency, comparator = p$first, patients = a$patients,
+                            state_item = state_item),
     strategies = strategies,
     parameters = p$pars[c("name", "description", "value", "dist", "min", "max", "dsa_low",
                           "dsa_high")],

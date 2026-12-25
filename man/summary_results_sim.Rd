@@ -25,7 +25,7 @@ the arms)}
 A data frame with the mean and 95\% interval, over the simulations
 that ran (\code{NULL} ones are left out), of each intervention's costs, LYs
 and QALYs, their increments and the INMB. The ICER and ICUR are the
-ratio of the mean increments, with no interval ("7,167 (NA; NA)"), and
+ratio of the mean increments, with no interval ("7,167"), and
 the reference's ICER, ICUR and INMB are \code{NA} (changed for PExEasy:
 WARDEN gives the mean and percentiles of the simulations' ratios, and
 "NaN (NA; NA)" for the reference).

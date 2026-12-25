@@ -132,11 +132,16 @@ test_that("the PSA summaries give the ratio of the mean increments as the ICER a
   sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)),
                summary_sim(c(1200, 3500, 5800), c(5.1, 5.4, 5.8), c(8.1, 8.3, 8.6)))
   s <- summary_results_sim(sims)
-  expect_true(startsWith(s["ICER", "B"], "7,167 ("))
-  expect_true(startsWith(s["ICUR", "B"], "5,375 ("))
-  expect_true(startsWith(s["ICUR", "C"], "7,385 ("))
+  expect_identical(c(s["ICER", "B"], s["ICUR", "B"], s["ICUR", "C"]),
+                   c("7,167", "5,375", "7,385"))
   sens <- as.data.frame(summary_results_sens(list(sims)))
-  expect_true(startsWith(sens$value[sens$arm == "B" & sens$variable == "ICUR"], "5,375 ("))
+  expect_identical(sens$value[sens$arm == "B" & sens$variable == "ICUR"], "5,375")
+})
+
+test_that("ceac_des() and evpi_des() say that they need dplyr", {
+  expect_error(.need_dplyr("ceac_des", has = FALSE),
+               "ceac_des\\(\\) needs the package dplyr: install.packages\\(\"dplyr\"\\)")
+  expect_silent(.need_dplyr("evpi_des", has = TRUE))
 })
 
 test_that("the summaries name an arm that is not in the results", {
