@@ -887,6 +887,16 @@ test_that("the knee replacement example gives the costs and QALYs of rdecision's
   expect_equal(s$qaly * 1.035^(1 / 24), c(5.30898293579666, 5.32329162123058))
 })
 
+test_that("the knee replacement example draws each row of its moves from a Dirichlet group", {
+  m <- pex_example("tkr")
+  expect_identical(length(unique(m$dirichlet$group)), 8L)
+  v <- pex_validate(m)
+  expect_false(any(grepl("not change the results", v$message, fixed = TRUE)))
+  s <- pex_sample_parameters(m, 50, seed = 1)
+  row_b <- m$dirichlet$parameter[m$dirichlet$group == "Moves from B"]
+  expect_equal(unname(rowSums(s[, row_b])), rep(1, 50))
+})
+
 test_that("the vaccination template prevents illness, deaths and long-term effects", {
   m <- pex_example("vaccination")
   expect_false(any(pex_validate(m)$severity == "error"))

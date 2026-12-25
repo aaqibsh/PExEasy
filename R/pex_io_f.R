@@ -1475,10 +1475,12 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
 
 # Dong and Buxton's (2006) knee replacement with or without computer-assisted
 # surgery, as rdecision's vignette SM02 builds it, with its probabilistic
-# distributions: each row of the transition matrix from gamma counts of 1,000
-# times the probabilities, the utilities from Beta(u nu, (1 - u) nu), the
-# costs from gammas with standard deviations from their 95% ranges, and the
-# effect of computer-assisted surgery on serious complications log-normal.
+# distributions: each row of the transition matrix a Dirichlet group whose
+# counts are 1,000 times the probabilities (D183, D242), the utilities from
+# Beta(u nu, (1 - u) nu), the costs from gammas with standard deviations from
+# their 95% ranges, and the effect of computer-assisted surgery on serious
+# complications log-normal. The rest of each row is the complement C, its
+# probability a member of the row's group.
 .pex_example_tkr <- function() {
   ids <- LETTERS[1:9]
   # Each month's transition probabilities, by row (from) and column (to);
@@ -1499,9 +1501,9 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
   cell <- cell[order(cell[, 1L], cell[, 2L]), ]
   from <- ids[cell[, 1L]]
   to <- ids[cell[, 2L]]
-  g <- paste0("g_", from, to)
+  g <- paste0("p_", from, to)
   count <- 1000 * p[cell]
-  move <- ifelse(rest[cell], "C", paste0(g, " / tot_", from))
+  move <- ifelse(rest[cell], "C", g)
   u <- c(0.72, 0.35, 0.66, 0.78, 0.51, 0.66, 0.72, 0.68)
   nu <- c(0.42, 0.8, 0.32, 0.34, 0.55, 0.57, 0.34, 0.38)
   cost <- c(c_A = 5197, c_E = 7326, c_F = 6234, c_G = 2844)
@@ -1540,7 +1542,8 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
     parameters = data.frame(
       name = c(g, paste0("u_", ids[1:8]), names(cost), "c_CAS", "cas_effect"),
       description = c(
-        paste0("Monthly moves from ", from, " to ", to, ", out of 1,000"),
+        paste0("Monthly probability of moving from ", from, " to ", to,
+               ifelse(rest[cell], " (the rest of the row: its transition is C)", "")),
         paste("Utility of state", ids[1:8]),
         "Cost of a knee replacement", "Cost of a complex revision",
         "Cost of a simple revision", "Cost of other treatments",
@@ -1548,14 +1551,11 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
         paste("Relative reduction of the probability of serious complications with",
               "computer-assisted surgery (the vignette's log-normal: the article gives no",
               "range)")),
-      value = c(count, u, cost, 235, 0.34),
-      dist = c(rep("gamma", length(g)), rep("beta", 8), rep("gamma", 5), "lognormal"),
-      se = c(sqrt(count), sqrt(u * (1 - u) / (nu + 1)), cost_sd,
+      value = c(p[cell], u, cost, 235, 0.34),
+      dist = c(rep("dirichlet", length(g)), rep("beta", 8), rep("gamma", 5), "lognormal"),
+      se = c(rep(NA, length(g)), sqrt(u * (1 - u) / (nu + 1)), cost_sd,
              4 * cost_sd[1] / cost[[1]] * 235, log(1.25))),
-    calculations = data.frame(
-      name = paste0("tot_", ids[1:8]),
-      expression = vapply(ids[1:8], \(s) paste(g[from == s], collapse = " + "), "",
-                          USE.NAMES = FALSE)),
+    dirichlet = data.frame(group = paste("Moves from", from), parameter = g, count = count),
     transitions = data.frame(
       strategy = rep(strategies, each = length(g) + 1L), from = c(from, "I"), to = c(to, "I"),
       expression = c(move, "1", ifelse(to == "B", paste0(move, " * (1 - cas_effect)"), move),

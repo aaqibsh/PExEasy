@@ -9061,3 +9061,19 @@ later), **Open** (needs your input before going further).
   is flagged; (2) the UK norms serve every country, as PExEasy has no
   others; (3) cohort models only, as the other checks of the base case.
 
+### D242. An example with Dirichlet groups — Adopted
+- **What:** D183 (5) in calls.md. `pex_example("tkr")` (Dong and Buxton
+  2006, as rdecision's vignette SM02): each origin state's monthly
+  probabilities, the rest of the row included, are parameters `p_XY` of
+  distribution "dirichlet" in a group "Moves from X" with counts 1,000
+  times the probabilities, in place of gamma counts `g_XY` divided by
+  calculations `tot_X` (the same Dirichlet distribution); the rest of each
+  row stays the complement C. `.pex_check_unused()` counts every member of
+  a group that a formula uses as used.
+- **Why:** the example's source draws these rows from Dirichlet
+  distributions; users see the feature in a published model.
+- **Check:** base case equal to the vignette's costs and QALYs (to 1e-12),
+  no warning of unused parameters, every sampled row adds up to 1, the
+  means of 2,000 samples near the values. The cross-check builds its own
+  model from rdecision's and is unchanged.
+

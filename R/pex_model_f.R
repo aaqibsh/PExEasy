@@ -3366,6 +3366,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
     if (length(more) == 0L) break
     used <- c(used, more)
   }
+  # A probability of a Dirichlet group (D183) changes the others' draws, so
+  # each member of a group that a formula uses is used, such as the rest of a
+  # row whose transition is the complement C (D242).
+  dg <- model$dirichlet
+  if (!is.null(dg) && nrow(dg) > 0L) {
+    used <- union(used, dg$parameter[dg$group %in% dg$group[dg$parameter %in% used]])
+  }
   report <- function(section, label, names) {
     names <- setdiff(names, used)
     if (length(names) == 0L) return(invisible())
