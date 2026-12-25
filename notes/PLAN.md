@@ -1496,10 +1496,12 @@ The user's answers (8.6) changed the order: building comes first.
 20. Languages, phase 2: labels, notes, messages and reports (D231).
 21. WARDEN's own to-dos: the Mori package for the parallel engine, `i`
     renamed `pat_i`.
-22. CRAN (not the goal); the event limit as a setting (D150); Sobol
-    points; IMIS; a binomial likelihood for calibration; log-normal study
-    costs; the Tegaderm tree's PSA; the cancer example's coefficients in
-    its PSA; HAS's falling discount rate.
+22. CRAN (not the goal); the event limit as a setting (D150; kept fixed:
+    it guards the website against runaway files, and no real model needs
+    more); Sobol points; IMIS; a binomial likelihood for calibration;
+    log-normal study costs; the Tegaderm tree's PSA; the cancer example's
+    coefficients in its PSA; HAS's falling discount rate (done, 11.117,
+    D249).
 
 ### 8.5 What to add: Claude's opinion
 
