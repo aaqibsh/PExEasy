@@ -28038,7 +28038,8 @@ no validation problems. No new test (the example's tests stand).
 ## 11.121 An average of fitted survival curves (D253)
 
 `pex_average_curves()` (R/pex_fit_survival_f.R), weights in
-`print.pex_survival_fit()`, page 6a's choices, `_pkgdown.yml`. One test
+`print.pex_survival_fit()`, page 6a's choices and plot (`plot(fits, average =)`,
+its hazard from its survival by a small step), `_pkgdown.yml`. One test
 (run once: 6 passed); the probability formula equals 1 − S̄(t+h)/S̄(t).
 
 ## Changed tests (for the user's later review)

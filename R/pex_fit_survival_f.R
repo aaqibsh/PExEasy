@@ -609,6 +609,8 @@
 #' @param bandwidth For `smooth = TRUE`, the kernel's half-width in the
 #'   unit of the data; by default a quarter of each group's last time, times
 #'   (8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.
+#' @param average A curve from [pex_average_curves()] to draw too, dashed, as
+#'   survival, hazard (from its survival) or cumulative hazard.
 #' @param fitted For `type = "cloglog"`, `TRUE` draws a panel per group with
 #'   the cumulative hazard of each curve in `distributions`, -log S(t), over
 #'   the Kaplan-Meier curve's, to `max_time`, both axes on log scales: a
@@ -1095,8 +1097,12 @@ print.pex_survival_fits <- function(x, ...) {
 #' @export
 plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
                                    type = "survival", at_risk = TRUE, smooth = FALSE,
-                                   bandwidth = NULL, fitted = FALSE, ...) {
+                                   bandwidth = NULL, fitted = FALSE, average = NULL, ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
+  if (!is.null(average) && !(inherits(average, "pex_survival_fit") &&
+                             !is.null(average$weights))) {
+    refuse("'average' must be a curve from pex_average_curves().")
+  }
   if (!is.character(type) || length(type) != 1L ||
       !type %in% c("survival", "hazard", "cloglog")) {
     refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
@@ -1160,7 +1166,17 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   smooth <- smooth && type == "hazard"
   labels <- c(if (type != "hazard") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
                 "Data (events / time at risk)",
-              vapply(x[distributions], \(cv) cv$curve$label, ""))
+              vapply(x[distributions], \(cv) cv$curve$label, ""),
+              if (!is.null(average)) "Average of the curves")
+  # The average (D253): its hazard from its survival, -d log S / dt, by a
+  # small step, as it is no single distribution's.
+  average_values <- function(g) {
+    if (type != "hazard") return(value(average, g, years))
+    step <- 1e-5 * max(years)
+    s0 <- .pex_fit_survival_values(average, g, years)
+    s1 <- .pex_fit_survival_values(average, g, years + step)
+    (log(s0) - log(s1)) / (step * .pex_unit_per_year[[dat$unit]])
+  }
   G <- max(1L, length(dat$levels))
   nc <- min(G, 3L)
   lg <- .pex_legend_grid(labels)
@@ -1177,6 +1193,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     rows <- if (is.null(dat$group)) seq_along(dat$time) else which(dat$group == g)
     main <- if (G > 1L) dat$levels[g] else ""
     curves <- lapply(distributions, \(d) value(x[[d]], g, years))
+    if (!is.null(average)) curves <- c(curves, list(average_values(g)))
     if (type == "survival") {
       .pex_frame(c(0, max_time), c(0, 1), main, xlab, "Survival", ypct = TRUE)
     } else if (cloglog) {
@@ -1211,9 +1228,13 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       .pex_frame(c(0, max_time), c(0, 2 * top), main, xlab,
                  paste("Hazard per", sub("s$", "", dat$unit)))
     }
-    for (i in seq_along(curves)) {
+    for (i in seq_along(distributions)) {
       graphics::lines(times, curves[[i]], col = .pex_series_col(k[i]), lty = .pex_series_lty(k[i]),
                       lwd = 2)
+    }
+    if (!is.null(average)) {
+      graphics::lines(times, curves[[length(curves)]], col = .pex_ink[["primary"]], lty = 2,
+                      lwd = 2.5)
     }
     # The data on top, to the group's last time.
     if (type == "survival") {
@@ -1249,8 +1270,11 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
-  .pex_legend(legend = labels, col = c(.pex_ink[["primary"]], .pex_series_col(k)),
-              lty = c(1, .pex_series_lty(k)), lwd = c(1.5, rep(2, length(k))), ncol = lg$ncol)
+  avg <- !is.null(average)
+  .pex_legend(legend = labels, col = c(.pex_ink[["primary"]], .pex_series_col(k),
+                                       if (avg) .pex_ink[["primary"]]),
+              lty = c(1, .pex_series_lty(k), if (avg) 2),
+              lwd = c(1.5, rep(2, length(k)), if (avg) 2.5), ncol = lg$ncol)
   invisible(x)
 }
 

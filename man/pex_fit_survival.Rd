@@ -29,6 +29,7 @@ pex_fit_survival(
   smooth = FALSE,
   bandwidth = NULL,
   fitted = FALSE,
+  average = NULL,
   ...
 )
 }
@@ -110,6 +111,9 @@ the Kaplan-Meier curve's, to \code{max_time}, both axes on log scales: a
 Weibull curve is a straight line, and the curve whose line follows the
 data's suits them. The vertical axis runs to 4 times the data's largest
 cumulative hazard.}
+
+\item{average}{A curve from \code{\link[=pex_average_curves]{pex_average_curves()}} to draw too, dashed, as
+survival, hazard (from its survival) or cumulative hazard.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of

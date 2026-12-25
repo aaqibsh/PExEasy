@@ -835,4 +835,8 @@ test_that("pex_average_curves averages fitted curves with AIC weights (D253)", {
   expect_identical(pex_average_curves(fits, c("weibull", "loglogistic"), c(1, 3))$weights$weight,
                    c(0.25, 0.75))
   expect_error(pex_average_curves(fits, "weibull"), "two or more")
+  pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_invisible(plot(fits, average = avg, max_time = 15))
+  expect_invisible(plot(fits, average = avg, type = "hazard", max_time = 15))
 })

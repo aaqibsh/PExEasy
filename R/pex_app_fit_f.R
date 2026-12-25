@@ -1114,9 +1114,13 @@
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
     smooth <- type == "hazard_smooth"
     fitted <- type == "cloglog_fit"
+    # The average of the curves when it is the curve to add (D253).
+    average <- if (isTRUE(input$fit_use %in% c("average_aic", "average_bic"))) {
+      fitted_curve()$curve
+    }
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time),
          type = if (smooth) "hazard" else if (fitted) "cloglog" else type, smooth = smooth,
-         fitted = fitted)
+         fitted = fitted, average = average)
   }, res = 72)
 
   # A curve from its parameters (D121): the boxes are read in the order the
