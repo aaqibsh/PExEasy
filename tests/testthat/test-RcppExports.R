@@ -196,26 +196,37 @@ test_that("qtimecov() refuses a luck, dt, start_time or max_time it cannot take"
 })
 
 test_that("qtimecov() refuses values of a and b that are not one finite number of their range", {
-  for (f in list(\(.time) "0.1", \(.time) list(0.1), \(.time) c(0.1, 0.2), \(.time) factor(1))) {
-    expect_error(qtimecov(0.5, f), "a_fun must return one number")
+  for (f in list(\(.time) list(0.1), \(.time) c(0.1, 0.2), \(.time) factor(1))) {
+    expect_error(qtimecov(0.5, f), paste("with \"exp\": a (the rate) must be one number, not",
+                                         "text, a list or several values, at time 0."),
+                 fixed = TRUE)
   }
+  expect_error(qtimecov(0.5, \(.time) "0.1"),
+               paste("a (the rate) must be a finite number of 0 or more, not the text",
+                     "\"0.1\", at time 0."), fixed = TRUE)
   for (v in c("NA", "Inf", "-0.1")) {
     expect_error(qtimecov(0.5, eval(str2lang(paste("\\(.time)", v)))), paste0(
-      "a_fun gave ", v, " at time 0; for \"exp\" it must be a finite number of 0 or more\\."))
+      "qtimecov() with \"exp\": a (the rate) must be a finite number of 0 or more, not ", v,
+      ", at time 0."), fixed = TRUE)
   }
   expect_error(qtimecov(0.5, \(.time) 0, \(.time) 0.2, "gamma"),
-               "a_fun gave 0 at time 0; for \"gamma\" it must be a finite number above 0")
+               "\"gamma\": a (the shape) must be a finite number above 0, not 0, at time 0.",
+               fixed = TRUE)
   expect_error(qtimecov(0.5, \(.time) 10, \(.time) 0, "norm"),
-               "b_fun gave 0 at time 0; for \"norm\" it must be a finite number above 0")
+               "\"norm\": b (the SD) must be a finite number above 0, not 0, at time 0.",
+               fixed = TRUE)
   expect_error(qtimecov(0.5, \(.time) 1.5, \(.time) -0.05, "weibullPH"),
-               "b_fun gave -0.05 at time 0; for \"weibullPH\" it must be a finite number of 0")
+               "b (the scale) must be a finite number of 0 or more, not -0.05, at time 0.",
+               fixed = TRUE)
   expect_equal(qtimecov(0.5, \(.time) 0, \(.time) 0.05, "gompertz", dt = 1)$tte, qexp(0.5, 0.05))
   expect_equal(qtimecov(0.3, \(.time) -0.1, \(.time) 0.05, "gompertz", dt = 1)$tte,
                qcond_gompertz(0.3, -0.1, 0.05))
   expect_identical(qtimecov(0.9, \(.time) -0.1, \(.time) 0.05, "gompertz", dt = 1)$tte, 100)
   expect_error(qtimecov(0.5, \(.time) Inf, \(.time) 0.05, "gompertz"),
-               "a_fun gave Inf at time 0; for \"gompertz\" it must be a finite number\\.")
-  expect_error(qtimecov(0.4, \(.time) 0.1 - 0.05 * .time, dt = 1), "a_fun gave -0.05 at time 3;")
+               "\"gompertz\": a (the shape) must be a finite number, not Inf, at time 0.",
+               fixed = TRUE)
+  expect_error(qtimecov(0.4, \(.time) 0.1 - 0.05 * .time, dt = 1),
+               "not -0.05, at time 3.", fixed = TRUE)
   expect_equal(qtimecov(0.4, \(.time) .time >= 0)$tte, qexp(0.4, 1))
   expect_equal(qtimecov(0.4, \(.time) 1L)$tte, qexp(0.4, 1))
   expect_equal(qtimecov(0.4, \(.time) 0.2, \(.time) stop("b_fun called"))$tte, qexp(0.4, 0.2))

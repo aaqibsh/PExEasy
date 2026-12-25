@@ -8999,3 +8999,16 @@ later), **Open** (needs your input before going further).
   age); (3) the life table is fixed in the PSA; (4) the Gompertz numbers stay
   the default, as the table needs a country.
 
+### D238. qtimecov()'s own messages in place of PExEasy's checks at each step — Adopted
+- **What:** D171 (8) in calls.md. The compiled `qtimecov()` names the
+  parameter, what it is for the distribution, the value (text quoted) and
+  the time when a value of `a` or `b` is not one finite number of its range:
+  `qtimecov() with "exp": a (the rate) must be a finite number of 0 or more,
+  not -0.05, at time 3.` PExEasy's translation no longer wraps the formulas
+  of `a` and `b` with checks at each step, nor checks `a` or `b` given by a
+  name at each call; the luck and the steps are still checked at each call,
+  and numbers written in formulas before the run, in PExEasy's words.
+- **Why:** the checks at each step added 7% to 39% to runs with
+  `qtimecov()` and repeated what the compiled code checks.
+- **Changed tests:** progress.md 35 to 37.
+

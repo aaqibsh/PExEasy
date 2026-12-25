@@ -27934,6 +27934,14 @@ app help row); builder: `.pex_wizard_life_table()`, `.pex_wizard_table_risk()`,
 test blocks (run once: 10, 9 and 8 passed); smoke: the Markov trace as by
 hand, the simulation runs, the floor lowers life years.
 
+## 11.107 qtimecov()'s own messages (D238)
+
+D171 (8). The compiled `qtimecov()` names the parameter, its role, the value
+and the time (`qtimecov_value()`, `role_a`/`role_b` per distribution);
+`.pex_qtimecov_checked()` keeps the luck and step checks only, and
+`.pex_qtimecov_check()` only the before-run check. Three test blocks run
+once after recompiling (22, 32 and 6 passed); changed tests 35 to 37.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -28044,4 +28052,12 @@ and `wizard_competing()` at the top of the file):
 34. 11.103 (D234; test-pex_prices_f.R) "a cost parameter is converted with its ranges": the
     conversion's note is expected in `source` ("Converted from 100"; "Study A; converted from
     100"), with the descriptions unchanged, where it was expected in `description`.
+35. 11.107 (D238; test-RcppExports.R) "qtimecov() refuses values of a and b that are not one
+    finite number of their range": the messages expected are the new ones, which name the
+    parameter, what it is, the value and the time; text has a message of its own.
+36. 11.107 (D238; test-pex_des_f.R) "qtimecov()'s luck, a and b are checked before the run and
+    as it runs": the run-time messages expected are qtimecov()'s own, and the translated code
+    has the formula of b without `.pex_value` (matched across deparse()'s line break).
+37. 11.107 (calls.md D115/D171, 11.102; test-pex_des_f.R) "qtimecov() takes \"weibullPH\"...":
+    no warning about qtimecov()'s steps, which 11.102 removed (the test still expected one).
 

@@ -96,9 +96,10 @@ Changes made to these files for PExEasy (December 2026):
   step, and the last at max_time, also within the first step, where WARDEN
   could step past it; it checks its luck, dt, start_time and max_time, that
   a distribution other than "exp" has b_fun, and that each value of a and
-  b is one finite number of its distribution's range, where WARDEN never
-  ended with a dt of 0 or below and gave a time the curve does not give, or
-  none, for other values; it computes with the log of the survival, and
+  b is one finite number of its distribution's range, with a message that
+  names the parameter, what it is, the value and the time, where WARDEN
+  never ended with a dt of 0 or below and gave a time the curve does not
+  give, or none, for other values; it computes with the log of the survival, and
   its normal, lognormal and gamma quantiles take the upper tail as its
   log, where WARDEN's lower tail, 1 - S(t) * (1 - luck), rounded to 1 (no
   event) about 8 standard deviations into a curve's tail; and its Gompertz

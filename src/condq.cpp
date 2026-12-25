@@ -418,20 +418,27 @@ static std::string qtimecov_text(double v) {
 
 // The value of a_fun or b_fun at a step (added for PExEasy, D115): one number
 // (a logical is 0 or 1, as in R), finite and of the range `range`: 0 any, 1
-// one of 0 or more, 2 one above 0.
-static double qtimecov_value(SEXP x, const char* fun, int range, const std::string& dist,
-                             double time) {
+// one of 0 or more, 2 one above 0. Its messages name the parameter, `par` ("a"
+// or "b"), what it is for the distribution, `role`, the value and the time
+// (D238), so that PExEasy needs no checks of its own at each step.
+static double qtimecov_value(SEXP x, const char* par, const char* role, int range,
+                             const std::string& dist, double time) {
   const int type = TYPEOF(x);
+  const char* kind = range == 0 ? "a finite number" :
+    (range == 1 ? "a finite number of 0 or more" : "a finite number above 0");
+  if (Rf_length(x) == 1 && type == STRSXP && STRING_ELT(x, 0) != NA_STRING) {
+    stop("qtimecov() with \"%s\": %s (%s) must be %s, not the text \"%s\", at time %s.",
+         dist, par, role, kind, CHAR(STRING_ELT(x, 0)), qtimecov_text(time));
+  }
   if (Rf_length(x) != 1 || Rf_isFactor(x) ||
       (type != REALSXP && type != INTSXP && type != LGLSXP)) {
-    stop("qtimecov(): %s must return one number, not text, a list or several values (at "
-         "time %s).", fun, qtimecov_text(time));
+    stop("qtimecov() with \"%s\": %s (%s) must be one number, not text, a list or several "
+         "values, at time %s.", dist, par, role, qtimecov_text(time));
   }
   const double v = Rf_asReal(x);
   if (!std::isfinite(v) || (range == 1 && v < 0) || (range == 2 && v <= 0)) {
-    stop("qtimecov(): %s gave %s at time %s; for \"%s\" it must be a finite number%s.", fun,
-         qtimecov_text(v), qtimecov_text(time), dist,
-         range == 0 ? "" : (range == 1 ? " of 0 or more" : " above 0"));
+    stop("qtimecov() with \"%s\": %s (%s) must be %s, not %s, at time %s.", dist, par, role,
+         kind, qtimecov_text(v), qtimecov_text(time));
   }
   return v;
 }
@@ -652,25 +659,34 @@ List qtimecov(double luck,
 
   LogSfFun lsf_fun = nullptr;
   QCondScalarFun qcond_s = nullptr;
-  // The values that a and b take (D115): 0 any, 1 one of 0 or more, 2 one above 0
+  // The values that a and b take (D115): 0 any, 1 one of 0 or more, 2 one above 0,
+  // and what they are (D238)
   int range_a = 2;
   int range_b = 2;
+  const char* role_a = "the shape";
+  const char* role_b = "the scale";
 
   if (dist == "exp") {
     lsf_fun = [](double t, double rate, double) { return lsf_exp(t, rate); };
     qcond_s = qcond_exp_s;
     range_a = 1;
+    role_a = "the rate";
   } else if (dist == "gamma") {
     lsf_fun = lsf_gamma;
     qcond_s = qcond_gamma_s;
+    role_b = "the rate";
   } else if (dist == "lnorm") {
     lsf_fun = lsf_lnorm;
     qcond_s = qcond_lnorm_s;
     range_a = 0;
+    role_a = "the mean of the log of the time";
+    role_b = "the SD of the log of the time";
   } else if (dist == "norm") {
     lsf_fun = lsf_norm;
     qcond_s = qcond_norm_s;
     range_a = 0;
+    role_a = "the mean";
+    role_b = "the SD";
   } else if (dist == "weibull") {
     lsf_fun = lsf_weibull;
     qcond_s = qcond_weibull_s;
@@ -686,6 +702,7 @@ List qtimecov(double luck,
     qcond_s = qcond_gompertz_s;
     range_a = 0;
     range_b = 1;
+    role_b = "the rate";
   } else {
     stop("Unsupported distribution");
   }
@@ -706,8 +723,8 @@ List qtimecov(double luck,
   // own time (changed for PExEasy, D115: WARDEN took it from the previous
   // step's time, added dt step by step and could step past max_time).
   double time = start_time;
-  double a = qtimecov_value(a_fun(time), "a_fun", range_a, dist, time);
-  double b = needs_b ? qtimecov_value(b_fun_func(time), "b_fun", range_b, dist, time) : NA_REAL;
+  double a = qtimecov_value(a_fun(time), "a", role_a, range_a, dist, time);
+  double b = needs_b ? qtimecov_value(b_fun_func(time), "b", role_b, range_b, dist, time) : NA_REAL;
   double lsurv = lsf_fun(time, a, b);
   double left = luck > 0.0 ? qcond_s(luck, a, b, time, lsurv) : 0.0;
 
@@ -724,8 +741,8 @@ List qtimecov(double luck,
     if (std::isnan(luck)) qtimecov_nan(time, a, b);
     if (end >= max_time) return List::create(Named("tte") = max_time, Named("luck") = luck);
     time = end;
-    a = qtimecov_value(a_fun(time), "a_fun", range_a, dist, time);
-    if (needs_b) b = qtimecov_value(b_fun_func(time), "b_fun", range_b, dist, time);
+    a = qtimecov_value(a_fun(time), "a", role_a, range_a, dist, time);
+    if (needs_b) b = qtimecov_value(b_fun_func(time), "b", role_b, range_b, dist, time);
     lsurv = lsf_fun(time, a, b);
     left = qcond_s(luck, a, b, time, lsurv);
   }

@@ -2419,9 +2419,7 @@ test_that("qtimecov() takes \"weibullPH\", whose b multiplies the cumulative haz
   # Within its first step of dt, qtimecov() gives the curve's own quantile.
   m$reactions$expression[3] <- "qtimecov(0.4, 1.5, 0.05, dist = \"weibullPH\", dt = 10)"
   expect_identical(nrow(des_checks(m)), 0L)
-  w <- des_checks(m, "warning")
-  hit <- w[grepl("qtimecov", w$message), ]
-  expect_identical(paste(hit$section, hit$item), "Reactions row 3")
+  expect_false(any(grepl("qtimecov", des_checks(m, "warning")$message)))
   expect_equal(pex_run(m)$summary$ly_undisc, c((-log(0.6) / 0.05)^(1 / 1.5) - 1, 3))
   bad <- m
   bad$reactions$expression[3] <- "qtimecov(0.4, 1.5, dist = \"weibullPH\")"
@@ -2476,7 +2474,7 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
     expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
   }
   expect_des_check(with_row3("qtimecov(0.4, 0.1 - 0.05 * at, dt = 1)"), "Run", paste0(
-    "'exp': a \\(the rate\\) must be a number of 0 or more and below Inf, not -0\\.05 when at is ",
+    "\"exp\": a \\(the rate\\) must be a finite number of 0 or more, not -0\\.05, at time ",
     "3\\."))
   expect_des_check(with_row3("qtimecov(0.5 + 1, 0.1)"), "Run",
                    "qtimecov\\(\\): luck must be a number of 0 or more and below 1, not 1\\.5\\.")
@@ -2486,13 +2484,14 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
   mixed <- with_row3("qtimecov(0.4, 1.5, 0.05 + 0 * at, dist = \"weibullPH\", dt = 10)")
   code <- paste(deparse(.pex_des_prepare(mixed)$init[[1]]$expr), collapse = " ")
   expect_match(code, "a_fun = function(.time) 1.5,", fixed = TRUE)
-  expect_match(code, ".pex_value <- 0.05 + 0 * .time", fixed = TRUE)
+  expect_match(code, "b_fun = function\\(\\.time\\) 0\\.05 \\+\\s+0 \\* \\.time")
+  expect_false(grepl(".pex_value", code, fixed = TRUE))
   expect_match(pex_to_r_script(mixed), "luck must be a number of 0 or more and below 1",
                fixed = TRUE)
   # Text would make WARDEN's compiled code stop, or R abort in a debug build.
   expect_des_check(with_row3("qtimecov(0.4, 1.5, paste0(\"0.05\"), dist = \"weibullPH\")"), "Run",
-                   paste0("'weibullPH': b \\(the scale\\) must be a number of 0 or more and below ",
-                          "Inf, not \"0\\.05\" when at is 0\\."))
+                   paste0("\"weibullPH\": b \\(the scale\\) must be a finite number of 0 or ",
+                          "more, not the text \"0\\.05\", at time 0\\."))
 })
 
 test_that("times, compiled helpers' arguments and outcomes are checked before WARDEN's code", {

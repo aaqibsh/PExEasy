@@ -180,16 +180,11 @@
   }
 )
 
-# The check of a value .pex_value of qtimecov()'s parameter `par` ("a" or "b")
-# of the distribution `dist`, as code that returns the value if it is a number
-# of its kind and stops otherwise, naming the time at which WARDEN evaluated
-# it, .time, if `at_time`. It runs at each step, where each function it calls
-# is looked up through WARDEN's environments, so it calls only is.finite(),
-# which is FALSE for text (which would stop WARDEN's compiled code, or abort R
-# where it is built for debugging), NA, NaN and Inf. A list, such as the times
-# of "poisgamma" (D130), and several values stop the run with R's message or
-# WARDEN's: a test of a list would add about 0.2 us to every step.
-.pex_qtimecov_check <- function(dist, par, at_time) {
+# The check of a number .pex_value written as qtimecov()'s parameter `par`
+# ("a" or "b") of the distribution `dist`, before the run, as code that
+# returns the value if it is a number of its kind and stops otherwise; the
+# run checks the other values (D238).
+.pex_qtimecov_check <- function(dist, par) {
   p <- .pex_qtimecov_pars[[dist]][[par]]
   ok <- quote(is.finite(.pex_value))
   range <- "between -Inf and Inf"
@@ -202,13 +197,8 @@
   }
   start <- paste0("qtimecov() with ", .pex_q(dist), ": ", par, " (", p[1L], ") must be a number ",
                   range, ", not ")
-  end <- "."
-  stop_call <- if (at_time) {
-    bquote(stop(.(start), deparse1(.pex_value), " when at is ", .time, .(end), call. = FALSE))
-  } else {
-    bquote(stop(.(start), deparse1(.pex_value), .(end), call. = FALSE))
-  }
-  call("if", ok, quote(.pex_value), stop_call)
+  call("if", ok, quote(.pex_value),
+       bquote(stop(.(start), deparse1(.pex_value), ".", call. = FALSE)))
 }
 
 # The values of qtimecov()'s steps for its checks, with WARDEN's defaults for
@@ -964,7 +954,7 @@
           if (!is.null(luck)) refuse(.pex_qtimecov_luck_check, list(.luck = luck))
           for (par in intersect(c("a", "b"), names(a))) {
             v <- .pex_number_value(a[[par]])
-            if (!is.null(v)) refuse(.pex_qtimecov_check(dist, par, FALSE), list(.pex_value = v))
+            if (!is.null(v)) refuse(.pex_qtimecov_check(dist, par), list(.pex_value = v))
           }
           steps <- .pex_qtimecov_steps(a)
           if (!is.null(steps)) refuse(.pex_qtimecov_checks, steps)
@@ -1482,15 +1472,15 @@
   call("$", as.call(out), as.name("tte"))
 }
 
-# The translated code `e` with the checks of qtimecov()'s values as they run
-# (D115). The luck is checked before each call, a and b given by a name other
-# than .time (a value that cannot change during the call) too, and the steps
+# The translated code `e` with the checks of qtimecov()'s luck and steps as
+# they run (D115). The luck is checked before each call, and the steps
 # (WARDEN's defaults for those not given) where one is a formula other than a
 # number; a luck or steps given by such formulas are evaluated once, in a
-# local environment and in the order qtimecov() evaluates them. Other formulas
-# of a and b are checked at each step by the functions of .time that WARDEN
-# calls, which evaluate the formula once and return its value. Steps, a and b
-# given by numbers keep their plain code: numbers are checked before the run.
+# local environment and in the order qtimecov() evaluates them. The values of
+# a and b are checked by qtimecov() itself at each step, with messages that
+# name them, their values and the time (D238), where PExEasy's own checks at
+# each step added 7% to 39% to the runs. Steps given by numbers keep their
+# plain code: numbers are checked before the run.
 .pex_qtimecov_checked <- function(e) {
   if (!is.call(e)) return(e)
   for (j in seq_along(e)) {
@@ -1498,30 +1488,12 @@
   }
   if (!identical(e[[1L]], as.name("qtimecov"))) return(e)
   a <- as.list(e)
-  dist <- if (is.null(a$dist)) "exp" else a$dist
-  named <- list()
-  for (par in c("a", "b")) {
-    fun <- paste0(par, "_fun")
-    if (is.null(a[[fun]])) next
-    value <- a[[fun]][[3L]]
-    if (!is.null(.pex_number_value(value))) next
-    if (is.name(value) && !identical(value, as.name(".time"))) {
-      named[[par]] <- do.call(substitute, list(.pex_qtimecov_check(dist, par, FALSE),
-                                               list(.pex_value = value)))
-    } else {
-      a[[fun]][[3L]] <- bquote({
-        .pex_value <- .(value)
-        .(.pex_qtimecov_check(dist, par, TRUE))
-      })
-    }
-  }
   values <- list()
   if (!is.name(a$luck) && is.null(.pex_number_value(a$luck))) {
     values$.luck <- a$luck
     a$luck <- as.name(".luck")
   }
-  checks <- c(list(do.call(substitute, list(.pex_qtimecov_luck_check, list(.luck = a$luck)))),
-              unname(named))
+  checks <- list(do.call(substitute, list(.pex_qtimecov_luck_check, list(.luck = a$luck))))
   if (is.null(.pex_qtimecov_steps(a))) {
     defaults <- .pex_qtimecov_steps(list())
     for (nm in names(defaults)) {
