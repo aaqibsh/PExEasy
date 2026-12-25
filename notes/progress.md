@@ -28212,6 +28212,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_by_year()` (R/pex_outcomes_f.R); the app's `res_cycles_by_year`. One test (run once: 3 passed; the yearly sums equal the totals and the trace matches at year ends). Gap L40 for cycles of varying length.
 
+## 11.160 A Markov model run person by person (D292)
+
+New R/pex_microsim_f.R (`pex_microsim()`, print method) and test file; the results page's card (`ms_n`, `ms_seed`, `ms_run`, `res_microsim`). One test (run once: 3 passed; HIV with 20,000 people within 4 standard errors of the cohort, the same seed giving the same results).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

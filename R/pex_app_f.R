@@ -2519,6 +2519,21 @@ pexeasy_app <- function(model = NULL) {
                                                  "Money value of a QALY (0: costs only)", 0,
                                                  min = 0, width = "18rem")),
                   shiny::uiOutput("res_roi"))),
+    # A Markov model run person by person (D292).
+    shiny::conditionalPanel(
+      "input.set_type == 'markov'",
+      bslib::card(bslib::card_header("Person by person (microsimulation)"),
+                  shiny::p(class = "text-muted",
+                           "Each person moves by draws and keeps their own time in each",
+                           "state. The means should agree with the cohort's within their",
+                           "Monte Carlo error."),
+                  shiny::div(class = "pex-inline",
+                             shiny::numericInput("ms_n", "People", 5000, min = 100, step = 1000,
+                                                 width = "10rem"),
+                             shiny::numericInput("ms_seed", "Seed", 1, min = 1, step = 1,
+                                                 width = "8rem"),
+                             shiny::actionButton("ms_run", "Run", class = "mt-4")),
+                  shiny::uiOutput("res_microsim"))),
     # Extended cost-effectiveness by income group (D284).
     shiny::conditionalPanel(
       "input.set_type != 'des'",
@@ -5868,6 +5883,30 @@ pexeasy_app <- function(model = NULL) {
       cats <- model()$cost_categories$name
       shiny::updateSelectInput(session, "roi_invest", choices = cats,
                                selected = intersect(shiny::isolate(input$roi_invest), cats))
+    })
+    ms_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$ms_run, {
+      n <- input$ms_n
+      seed <- input$ms_seed
+      r <- tryCatch(
+        shiny::withProgress(
+          pex_microsim(full_model(), n = if (isTRUE(is.finite(n))) round(n) else 1000L,
+                       seed = if (isTRUE(is.finite(seed))) round(seed) else 1L),
+          message = "Running person by person"),
+        error = function(e) sub("^pex_microsim\\(\\): ", "", conditionMessage(e)))
+      ms_res(list(version = results_version(), res = r))
+    })
+    output$res_microsim <- shiny::renderUI({
+      x <- fresh(ms_res())
+      if (is.null(x)) return(NULL)
+      if (is.character(x)) return(shiny::p(class = "text-danger", x))
+      s <- x$summary
+      cur <- x$model$settings$currency
+      shiny::renderTable(data.frame(
+        Strategy = s$strategy, Cost = paste0(.pex_money(s$cost, cur), " (SE ",
+                                             .pex_money(s$cost_se, cur), ")"),
+        QALYs = paste0(.pex_report_num(s$qaly), " (SE ", .pex_report_num(s$qaly_se), ")"),
+        `Life years` = .pex_report_num(s$ly), check.names = FALSE), align = "lrrr")
     })
     output$res_ecea <- shiny::renderUI({
       res <- need_results()
