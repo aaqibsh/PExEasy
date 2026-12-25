@@ -28180,6 +28180,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_dcea_groups()` (R/pex_dcea_f.R); the app's panel (`eqg_country`, `eqg_norms`, `eqg_rows`, `eqg_fill`, `eqg_note`). One test (run once: 3 passed; with ratios of 1 a group's health is the life table's mid-year life expectancy).
 
+## 11.152 Extended cost-effectiveness analysis (D284)
+
+`pex_ecea()` (R/pex_dcea_f.R); the results page's card (`ec_groups`, `ec_threshold`, `ec_sd`, `res_ecea`). One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

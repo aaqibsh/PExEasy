@@ -80,3 +80,19 @@ test_that("pex_dcea_groups builds groups from a life table and ratios (D283)", {
   expect_equal(one$health[1L], sum((head(s, -1) + s[-1]) / 2), tolerance = 1e-10)
   expect_equal(g$patients, c(0.5, 0.5))
 })
+
+test_that("pex_ecea gives spending and catastrophic cases averted by group (D284)", {
+  r <- pex_run(pex_example("hiv"))
+  g <- data.frame(group = c("Poorest", "Middle", "Richest"), patients = c(500, 300, 200),
+                  income = c(4000, 12000, 40000), oop_comparator = 0.6, oop_strategy = 0.1)
+  e <- pex_ecea(r, g, threshold = 0.25)
+  cy <- r$cycles_by_category
+  c0 <- sum(cy$cost[cy$strategy == "Monotherapy" & cy$time < 1])
+  c1 <- sum(cy$cost[cy$strategy == "Combination" & cy$time < 1])
+  expect_equal(e$oop_averted[1:3], g$patients * (0.6 * c0 - 0.1 * c1))
+  expect_equal(e$catastrophic_comparator[1:3], g$patients * (g$income < 0.6 * c0 / 0.25))
+  s <- pex_ecea(r, g, threshold = 0.25, income_sd = 0.5)
+  expect_true(all(s$catastrophic_comparator[1:3] > 0 &
+                    s$catastrophic_comparator[1:3] < g$patients))
+  expect_equal(e$oop_averted[4L], sum(e$oop_averted[1:3]))
+})

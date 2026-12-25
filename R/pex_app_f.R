@@ -2486,6 +2486,24 @@ pexeasy_app <- function(model = NULL) {
                                                  "Money value of a QALY (0: costs only)", 0,
                                                  min = 0, width = "18rem")),
                   shiny::uiOutput("res_roi"))),
+    # Extended cost-effectiveness by income group (D284).
+    shiny::conditionalPanel(
+      "input.set_type != 'des'",
+      bslib::card(bslib::card_header("Extended cost-effectiveness: spending by income group"),
+                  shiny::p(class = "text-muted",
+                           "One line per income group, poorest first: name; patients; mean",
+                           "yearly household income; share paid out of pocket now; share",
+                           "paid out of pocket with the strategy. A patient's yearly",
+                           "spending is the first year's cost."),
+                  shiny::textAreaInput("ec_groups", NULL, "", rows = 4, width = "100%",
+                                       placeholder = "Poorest; 500; 4000; 0.6; 0.1"),
+                  shiny::div(class = "pex-inline",
+                             shiny::numericInput("ec_threshold",
+                                                 "Catastrophic beyond (share of income)", 0.1,
+                                                 min = 0, max = 1, step = 0.05, width = "16rem"),
+                             shiny::numericInput("ec_sd", "Spread of incomes (SD / mean)", NA,
+                                                 min = 0, step = 0.1, width = "14rem")),
+                  shiny::uiOutput("res_ecea"))),
     bslib::card(
       bslib::card_header("Severity of the condition"),
       shiny::p(class = "text-muted",
@@ -5655,6 +5673,39 @@ pexeasy_app <- function(model = NULL) {
       cats <- model()$cost_categories$name
       shiny::updateSelectInput(session, "roi_invest", choices = cats,
                                selected = intersect(shiny::isolate(input$roi_invest), cats))
+    })
+    output$res_ecea <- shiny::renderUI({
+      res <- need_results()
+      lines <- trimws(strsplit(input$ec_groups %||% "", "\n")[[1L]])
+      parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+      if (length(parts) == 0L || length(res$model$strategies$name) < 2L) {
+        return(shiny::p(class = "text-muted", "Give the income groups (two or more strategies)."))
+      }
+      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (any(lengths(parts) != 5L) || anyNA(c(num(2), num(3), num(4), num(5)))) {
+        return(shiny::p(class = "text-danger",
+                        "Write each line as name; patients; income; share now; share after."))
+      }
+      g <- data.frame(group = vapply(parts, `[`, "", 1L), patients = num(2), income = num(3),
+                      oop_comparator = num(4), oop_strategy = num(5))
+      sd <- input$ec_sd
+      th <- input$ec_threshold
+      tab <- tryCatch(pex_ecea(res, g, threshold = if (is.numeric(th) && is.finite(th)) th else 0.1,
+                               income_sd = if (is.numeric(sd) && is.finite(sd)) sd),
+                      error = function(e) sub("^pex_ecea\\(\\): ", "", conditionMessage(e)))
+      if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
+      cur <- res$model$settings$currency
+      st <- attr(tab, "strategies")
+      shiny::tagList(
+        shiny::p(paste0(st[["strategy"]], " against ", st[["comparator"]], ".")),
+        shiny::renderTable(data.frame(
+          Group = tab$group, Patients = format(round(tab$patients), big.mark = ","),
+          `QALYs gained` = .pex_report_num(tab$qalys_gained),
+          `Out of pocket averted` = .pex_money(tab$oop_averted, cur),
+          `Catastrophic now` = formatC(tab$catastrophic_comparator, format = "f", digits = 1),
+          `Catastrophic after` = formatC(tab$catastrophic_strategy, format = "f", digits = 1),
+          `Cases averted` = formatC(tab$catastrophic_averted, format = "f", digits = 1),
+          check.names = FALSE), align = "lrrrrrr"))
     })
     output$res_roi <- shiny::renderUI({
       res <- need_results()

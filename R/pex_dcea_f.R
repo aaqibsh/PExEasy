@@ -516,3 +516,114 @@ pex_dcea_groups <- function(country, groups, mortality_ratio, utility_ratio = 1,
              opportunity_cost = share(opportunity_cost, "opportunity_cost"),
              stringsAsFactors = FALSE)
 }
+
+#' Extended cost-effectiveness analysis by income group
+#'
+#' The health gained, the out-of-pocket spending averted and the cases of
+#' catastrophic health spending averted in each income group when patients
+#' move from the comparator to a strategy (D284), as in an extended
+#' cost-effectiveness analysis (Verguet et al. 2016). A patient's yearly
+#' spending is the undiscounted cost of the chosen cost categories in the
+#' model's first year (a tree's whole cost) times the share paid out of pocket
+#' under each strategy; spending is catastrophic when it is more than
+#' `threshold` of the household's yearly income. With `income_sd`, incomes in a
+#' group follow a log-normal distribution with the group's mean, so a share of
+#' its patients spends catastrophically; without it, all or none do.
+#'
+#' @param results The results of [pex_run()] for a cohort model or a tree.
+#' @param groups A data frame with `group`, `patients` (the number treated),
+#'   `income` (mean yearly household income), `oop_comparator` and
+#'   `oop_strategy` (the shares of the cost paid out of pocket, 0 to 1).
+#' @param strategy,comparator The strategies; by default the model's
+#'   comparator and the first other strategy.
+#' @param threshold The share of income beyond which spending is
+#'   catastrophic, such as 0.1 or 0.25.
+#' @param income_sd The standard deviation of income within each group, as a
+#'   share of its mean (one number or one per group); `NULL` for none.
+#' @param categories The cost categories paid by patients; by default all.
+#'
+#' @return A data frame with a row for each group and a total: `group`,
+#'   `patients`, `qalys_gained`, `oop_comparator`, `oop_strategy`,
+#'   `oop_averted`, `catastrophic_comparator`, `catastrophic_strategy` and
+#'   `catastrophic_averted` (numbers of patients).
+#' @references Verguet S, Kim JJ, Jamison DT (2016). Extended
+#'   cost-effectiveness analysis for health policy assessment: a tutorial.
+#'   PharmacoEconomics 34(9), 913-923.
+#' @seealso [pex_dcea()]
+#' @export
+#'
+#' @examples
+#' r <- pex_run(pex_example("hiv"))
+#' g <- data.frame(group = c("Poorest", "Middle", "Richest"),
+#'                 patients = c(500, 300, 200), income = c(4000, 12000, 40000),
+#'                 oop_comparator = 0.6, oop_strategy = 0.1)
+#' pex_ecea(r, g, threshold = 0.25, income_sd = 0.5)
+pex_ecea <- function(results, groups, strategy = NULL, comparator = NULL, threshold = 0.1,
+                     income_sd = NULL, categories = NULL) {
+  fn <- "pex_ecea"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!inherits(results, "pex_results")) refuse("'results' must be the results of pex_run().")
+  model <- results$model
+  if (model$type == "des") refuse("a simulation's costs are its outcomes: use a cohort model.")
+  need <- c("group", "patients", "income", "oop_comparator", "oop_strategy")
+  if (!is.data.frame(groups) || nrow(groups) == 0L || !all(need %in% names(groups))) {
+    refuse("'groups' must be a data frame with columns ", paste(need, collapse = ", "), ".")
+  }
+  ok <- \(v, hi = Inf) is.numeric(v) && all(is.finite(v) & v >= 0 & v <= hi)
+  if (!ok(groups$patients) || !ok(groups$income) || any(groups$income <= 0) ||
+      !ok(groups$oop_comparator, 1) || !ok(groups$oop_strategy, 1)) {
+    refuse("patients and incomes must be numbers above 0 and out-of-pocket shares from 0 to 1.")
+  }
+  if (!is.numeric(threshold) || length(threshold) != 1L || !(threshold > 0 && threshold <= 1)) {
+    refuse("'threshold' must be a share of income above 0, at most 1.")
+  }
+  k <- nrow(groups)
+  if (!is.null(income_sd) && (!ok(income_sd) || !length(income_sd) %in% c(1L, k))) {
+    refuse("'income_sd' must be one number, or one per group, of 0 or more.")
+  }
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, fn, "comparator")
+  strategy <- strategy %||% setdiff(strategies, comparator)[1L]
+  .pex_assert_strategy(strategy, strategies, fn, "strategy")
+  cats <- categories %||% model$cost_categories$name
+  if (!all(cats %in% model$cost_categories$name)) {
+    refuse("'categories' must name cost categories of the model.")
+  }
+  # A patient's cost in the first year (a tree's whole cost), undiscounted.
+  yearly <- function(s) {
+    cy <- results$cycles_by_category
+    if (is.null(cy)) {
+      cc <- results$costs_by_category
+      return(sum(cc$cost_undisc[cc$strategy == s & cc$category %in% cats]))
+    }
+    sum(cy$cost[cy$strategy == s & cy$category %in% cats & cy$time < 1])
+  }
+  c0 <- yearly(comparator)
+  c1 <- yearly(strategy)
+  dq <- results$summary$qaly[results$summary$strategy == strategy] -
+    results$summary$qaly[results$summary$strategy == comparator]
+  share <- function(spend) {
+    cut <- spend / threshold
+    if (is.null(income_sd)) return(as.numeric(groups$income < cut))
+    cv <- rep_len(income_sd, k)
+    sigma <- sqrt(log1p(cv^2))
+    ifelse(cv > 0, stats::plnorm(cut, log(groups$income) - sigma^2 / 2, sigma),
+           as.numeric(groups$income < cut))
+  }
+  o0 <- c0 * groups$oop_comparator
+  o1 <- c1 * groups$oop_strategy
+  n <- groups$patients
+  out <- data.frame(group = as.character(groups$group), patients = n, qalys_gained = n * dq,
+                    oop_comparator = n * o0, oop_strategy = n * o1, oop_averted = n * (o0 - o1),
+                    catastrophic_comparator = n * share(o0), catastrophic_strategy = n * share(o1),
+                    stringsAsFactors = FALSE)
+  out$catastrophic_averted <- out$catastrophic_comparator - out$catastrophic_strategy
+  total <- out[1L, ]
+  total$group <- "Total"
+  total[-1L] <- colSums(out[-1L])
+  out <- rbind(out, total)
+  rownames(out) <- NULL
+  attr(out, "strategies") <- c(strategy = strategy, comparator = comparator)
+  out
+}
