@@ -144,6 +144,8 @@ reference:
       - pex_run_psa_scenarios
       - pex_run_psa_subgroups
       - pex_psa
+      - pex_qaly_auc
+      - pex_trial_cea
       - pex_sample_parameters
       - pex_ceac
       - pex_expected_loss

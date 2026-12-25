@@ -28296,6 +28296,10 @@ R/pex_app_f.R (the switch; `kept_versions`), pex.css. Browser walk of group 8's 
 
 R/pex_plot_f.R (`interactive`), R/pex_model_f.R (`.pex_add_state()`, `.pex_set_transition()`), the server's dialogs, pex-app.js. One test (run once: 8 passed). Browser walk in Chromium: an arrow's dialog (a bad formula refused, then 0.123 shown on the arrow), an arrow drawn between two states, a state added; no page or server errors, no backdrop left. Group 8 (48, 58, 55, 73, 62, 60, 54) is done; item 45's remaining builder parts (shared resources and queues, characteristics that change over time) follow group 9.
 
+## 11.181 Trial-based QALYs and cost-effectiveness (D313, D314)
+
+New R/pex_trial_f.R (`pex_qaly_auc()`, `.pex_adjusted_means()`, `pex_trial_cea()`, `print.pex_trial_cea()`) and tests/testthat/test-pex_trial_f.R (run once: 9 passed; the adjusted differences equal `lm()`'s). Sources checked in PubMed: Manca 2005 (10.1002/hec.944), Briggs, Wonderling and Mooney 1997 (10.1002/(SICI)1099-1050(199707)6:4<327::AID-HEC282>3.0.CO;2-W), Ramsey 2015 (10.1016/j.jval.2015.02.001).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
