@@ -571,6 +571,29 @@ pex_to_r_script <- function(model, path = NULL) {
 # The script of a cohort model: pex_model() with its sections, then its
 # checks, base case and analyses.
 .pex_model_script <- function(model) {
+  script <- c(
+    paste0("# PExEasy model: ", gsub("[\r\n]+", " ", model$name)),
+    paste0("# Exported from PExEasy ", .pex_version(), "."),
+    "",
+    "library(PExEasy)",
+    "",
+    .pex_model_call(model),
+    "",
+    "# Check the model, run the base case and show the incremental results",
+    "print(pex_validate(model))",
+    "results <- pex_run(model)",
+    "print(summary(results))",
+    "",
+    "# Sensitivity analyses (uncomment to run)",
+    .pex_script_analyses(model),
+    ""
+  )
+  paste(script, collapse = "\n")
+}
+
+# The lines of `model <- pex_model(...)` that build the model with its
+# settings, the analysis settings that are not the defaults and its sections.
+.pex_model_call <- function(model) {
   value <- function(v) {
     if (is.null(v)) "NULL" else if (length(v) == 1L && is.na(v)) "NA" else
       .pex_r_vector(v, "      ")
@@ -607,31 +630,13 @@ pex_to_r_script <- function(model, path = NULL) {
     if (sec == "parameters" && !any(nzchar(df$source))) df$source <- NULL
     args <- c(args, paste0("  ", sec, " = ", .pex_r_df(df, "  ")))
   }
-  script <- c(
-    paste0("# PExEasy model: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PExEasy ", .pex_version(), "."),
-    "",
-    "library(PExEasy)",
-    "",
-    "model <- pex_model(",
-    paste(args, collapse = ",\n"),
-    ")",
-    "",
-    "# Check the model, run the base case and show the incremental results",
-    "print(pex_validate(model))",
-    "results <- pex_run(model)",
-    "print(summary(results))",
-    "",
-    "# Sensitivity analyses (uncomment to run)",
-    .pex_script_analyses(model),
-    ""
-  )
-  paste(script, collapse = "\n")
+  c("model <- pex_model(", paste(args, collapse = ",\n"), ")")
 }
 
 # The commented analyses of the R script, run with the model's analysis
-# settings as the app runs them (D83).
-.pex_script_analyses <- function(model) {
+# settings as the app runs them (D83); `results` is the code of the base
+# case's results (in a simulation's script, which holds the engine's own).
+.pex_script_analyses <- function(model, results = "results") {
   a <- model$analysis_settings
   p <- model$parameters
   num <- .pex_num_text
@@ -692,7 +697,7 @@ pex_to_r_script <- function(model, path = NULL) {
                "# print(pex_evpi(psa, model$settings$wtp, population = population))")
   }
   if (is.finite(a$general_qalys) && nrow(model$strategies) > 1L) {
-    lines <- c(lines, "# print(pex_severity(results))")
+    lines <- c(lines, paste0("# print(pex_severity(", results, "))"))
   }
   # The PSA of every scenario (D185) and of every subgroup (D187), with the
   # PSA's samples and seed.

@@ -9099,3 +9099,14 @@ later), **Open** (needs your input before going further).
   and c_med_A give their correlation of 0.3; Apply without a choice says
   which name needs one.
 
+### D245. The analyses in a simulation's R script — Adopted
+- **What:** PLAN.md 8.6 item 8. `.pex_des_script()` ends with the model
+  built by `pex_model()` (`.pex_model_call()`, factored out of the cohort
+  script) and `.pex_script_analyses(model, results = "pex_run(model)")`,
+  all commented but the model; the engine's `results` stay the script's
+  base case.
+- **Why:** a simulation's script gave the engine's base case only, while
+  the app runs its analyses; a reviewer could not rerun them from it.
+- **Check:** the appended `pex_model()` call rebuilds a model with the same
+  results; the cohort script is unchanged.
+

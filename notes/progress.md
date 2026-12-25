@@ -27978,6 +27978,12 @@ run.
 Apply handler in the app. One test of the helpers (not run); Chromium check
 as D244's Check.
 
+## 11.113 The analyses in a simulation's R script (D245)
+
+`.pex_model_call()` from `.pex_model_script()`, used by `.pex_des_script()`
+with `.pex_script_analyses(results =)`. No new test (the scripts' tests
+evaluate the whole script); smoke as D245's Check.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

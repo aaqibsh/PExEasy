@@ -3211,6 +3211,12 @@ pex_event_effects <- function(model) {
     "",
     "# Mean discounted costs, QALYs and life years per patient",
     "print(results[[1]][[1]][c(\"total_costs\", \"total_qalys\", \"total_lys\")])",
+    "",
+    "# The same model in PExEasy, for its analyses, which run it as the app does",
+    "# (uncomment them to run them; pex_run(model) gives the base case above).",
+    .pex_model_call(model),
+    "",
+    .pex_script_analyses(model, results = "pex_run(model)"),
     ""
   )
 }
