@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_priority_f.R
 \name{pex_league_table}
 \alias{pex_league_table}
-\title{League table and expansion path of programmes}
+\title{League table and expansion path of programs}
 \usage{
 pex_league_table(
   data,
@@ -14,15 +14,15 @@ pex_league_table(
 )
 }
 \arguments{
-\item{data}{A data frame with a row per programme.}
+\item{data}{A data frame with a row per program.}
 
-\item{intervention, cost, effect}{The names of the columns of the programme,
+\item{intervention, cost, effect}{The names of the columns of the program,
 its total cost and its health gain (QALYs gained or DALYs averted, more
 being better), each against doing nothing.}
 
 \item{group}{The name of the column of groups of alternatives (such as one
-programme at several levels of coverage), of which at most one is chosen;
-\code{NULL} makes every programme its own group.}
+program at several levels of coverage), of which at most one is chosen;
+\code{NULL} makes every program its own group.}
 
 \item{budget}{The budget, or \code{NULL}.}
 }
@@ -31,16 +31,16 @@ A data frame with a row per step of the expansion path: \code{step},
 \code{intervention}, \code{group}, \code{replaces} (the alternative of its group that
 it replaces, or \code{""}), the incremental \code{cost} and \code{effect}, the \code{icer},
 \code{cumulative_cost}, \code{cumulative_effect} and, with a budget,
-\code{within_budget}. The attribute \code{left_out} names the programmes never
+\code{within_budget}. The attribute \code{left_out} names the programs never
 bought, and \code{chosen} those bought within the budget.
 }
 \description{
-Ranks programmes by the order in which they would be bought as the budget
+Ranks programs by the order in which they would be bought as the budget
 grows, in the manner of WHO-CHOICE's generalized cost-effectiveness
 analysis (Hutubessy, Chisholm and Tan-Torres Edejer, 2003) (D315). Each
-step buys the programme, or the upgrade within a group of alternatives,
-with the lowest incremental cost per unit of health gained; programmes of
-different groups add up. A programme that is never bought is dominated, or
+step buys the program, or the upgrade within a group of alternatives,
+with the lowest incremental cost per unit of health gained; programs of
+different groups add up. A program that is never bought is dominated, or
 extendedly dominated within its group. With a budget, the steps that fit
 within it are marked.
 }

@@ -25,7 +25,7 @@ pex_add_unit_costs(
 \arguments{
 \item{table}{A data frame, or the path of a CSV file, with the columns
 \code{item}, \code{cost}, \code{year} (the price year) and \code{country} (a name or ISO3
-code), and optionally \code{unit}, \code{source} and \code{licence}.}
+code), and optionally \code{unit}, \code{source} and \code{license} (or \code{licence}).}
 
 \item{to_year}{The price year to bring the costs to.}
 
@@ -53,7 +53,7 @@ currency, with the World Bank's indices that \code{\link[=pex_inflate]{pex_infla
 \code{pex_add_unit_costs()} adds them to a model as parameters whose source
 says where each came from and how it was brought to the price year.
 PExEasy itself ships no unit costs: national lists change every year and
-have their own licences, so the table is yours, its source and licence in
+have their own licenses, so the table is yours, its source and license in
 its columns.
 }
 \examples{

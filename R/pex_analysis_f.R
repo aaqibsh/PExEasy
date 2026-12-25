@@ -2054,7 +2054,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 # 2008; their file new-joe-kuo-6.21201): the degree s of each dimension's
 # primitive polynomial, its coefficients a and the first numbers m_1 to m_s.
 # Copyright (c) 2008, Frances Y. Kuo and Stephen Joe, under their BSD-style
-# licence (inst/COPYRIGHTS).
+# license (inst/COPYRIGHTS).
 .pex_sobol_table <- c(
   "1 0 1", "2 1 1 3", "3 1 1 3 1", "3 2 1 1 1", "4 1 1 1 3 3", "4 4 1 3 5 13", "5 2 1 1 5 5 17",
   "5 4 1 1 5 5 5", "5 7 1 1 7 11 19", "5 11 1 1 5 1 1", "5 13 1 1 1 3 11", "5 14 1 3 5 5 31",

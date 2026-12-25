@@ -715,8 +715,8 @@ html:not(.pex-view-guided) .pex-guided {
   background: #fbeeec;
 }
 
-/* Dark mode (D311): Bootstrap's own colours follow data-bs-theme; these are
-   the app's. Plots and diagrams stay on white, so their colours, which the
+/* Dark mode (D311): Bootstrap's own colors follow data-bs-theme; these are
+   the app's. Plots and diagrams stay on white, so their colors, which the
    palettes were checked for on white, read the same. */
 [data-bs-theme="dark"] .pex-intro,
 [data-bs-theme="dark"] .pex-glossary dd,

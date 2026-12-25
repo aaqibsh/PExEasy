@@ -28268,7 +28268,7 @@ R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_
 
 R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patient_spread()` (R/pex_outcomes_f.R), the app's simulated-patients card. One test (run once: 5 passed; the test's comparison of means first failed on tapply()'s array dimension, fixed in the new test before it passed).
 
-## 11.174 Plot colours (D306)
+## 11.174 Plot colors (D306)
 
 `.pex_palettes`, `.pex_palette()`, `pex_plot_style()` (R/pex_plot_f.R); every `.pex_pal` use in plots, the calculator and the tree diagram now `.pex_palette()`; the app's `plot_palette`. One test (run once: 6 passed; a CEAC drawn in greys). Item 45's builder parts (shared resources and queues, characteristics that change over time) follow groups 8 and 9: treatment sequences already have the start page's dialog (D230).
 
@@ -28302,7 +28302,7 @@ New R/pex_trial_f.R (`pex_qaly_auc()`, `.pex_adjusted_means()`, `pex_trial_cea()
 
 ## 11.182 League tables, expansion paths and MCDA (D315, D316)
 
-New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_f.R (panel, server, `.pex_read_table_text()`), the Results page's *Priorities across programmes*; tests/testthat/test-pex_priority_f.R (run once: 12 passed after a fix: the first comparison subtracted Inf from Inf); the panel's server checked with `testServer()`; the page builds. Source checked in PubMed: Thokala 2016 (10.1016/j.jval.2015.12.003).
+New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_f.R (panel, server, `.pex_read_table_text()`), the Results page's *Priorities across programs*; tests/testthat/test-pex_priority_f.R (run once: 12 passed after a fix: the first comparison subtracted Inf from Inf); the panel's server checked with `testServer()`; the page builds. Source checked in PubMed: Thokala 2016 (10.1016/j.jval.2015.12.003).
 
 ## 11.183 Unit costs in one price year (D317); group 9 done
 
@@ -28311,6 +28311,10 @@ New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_
 ## 11.184 Item 45 settled (D318)
 
 The builder's step 3 text points to the simulation's pages for gained characteristics and capacity limits; gap L47. The chosen build items (groups 3 to 9) are done; group 10 (88, the re-scoped 86) follows the testing pass.
+
+## 11.185 Philips and AdViSHE checklists (D319); US spellings
+
+New R/pex_checklists_f.R and tests/testthat/test-pex_checklists_f.R (run once: 8 passed; both checklists run on Markov, PSM, tree and simulation examples); the app's checklist card. Sources checked in PubMed (Philips 2006, Vemer 2016). Also: British spellings added since D306 (colour, programme, licence, centred) are now US ones (color, program, license, centered), in code, docs, the app and the notes; `pex_unit_costs()`'s column is `license` (a `licence` column is still read). Changed tests (wording only): test-pex_plot_f.R's description says colors; test-pex_prices_f.R's table uses the column `license` (both run once: 6 passed each).
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

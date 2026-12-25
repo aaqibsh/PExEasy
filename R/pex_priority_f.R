@@ -1,30 +1,30 @@
-# Priority setting across programmes: league tables and expansion paths under
+# Priority setting across programs: league tables and expansion paths under
 # a budget (D315), and multi-criteria decision analysis (D316).
 
-#' League table and expansion path of programmes
+#' League table and expansion path of programs
 #'
-#' Ranks programmes by the order in which they would be bought as the budget
+#' Ranks programs by the order in which they would be bought as the budget
 #' grows, in the manner of WHO-CHOICE's generalized cost-effectiveness
 #' analysis (Hutubessy, Chisholm and Tan-Torres Edejer, 2003) (D315). Each
-#' step buys the programme, or the upgrade within a group of alternatives,
-#' with the lowest incremental cost per unit of health gained; programmes of
-#' different groups add up. A programme that is never bought is dominated, or
+#' step buys the program, or the upgrade within a group of alternatives,
+#' with the lowest incremental cost per unit of health gained; programs of
+#' different groups add up. A program that is never bought is dominated, or
 #' extendedly dominated within its group. With a budget, the steps that fit
 #' within it are marked.
 #'
-#' @param data A data frame with a row per programme.
-#' @param intervention,cost,effect The names of the columns of the programme,
+#' @param data A data frame with a row per program.
+#' @param intervention,cost,effect The names of the columns of the program,
 #'   its total cost and its health gain (QALYs gained or DALYs averted, more
 #'   being better), each against doing nothing.
 #' @param group The name of the column of groups of alternatives (such as one
-#'   programme at several levels of coverage), of which at most one is chosen;
-#'   `NULL` makes every programme its own group.
+#'   program at several levels of coverage), of which at most one is chosen;
+#'   `NULL` makes every program its own group.
 #' @param budget The budget, or `NULL`.
 #' @return A data frame with a row per step of the expansion path: `step`,
 #'   `intervention`, `group`, `replaces` (the alternative of its group that
 #'   it replaces, or `""`), the incremental `cost` and `effect`, the `icer`,
 #'   `cumulative_cost`, `cumulative_effect` and, with a budget,
-#'   `within_budget`. The attribute `left_out` names the programmes never
+#'   `within_budget`. The attribute `left_out` names the programs never
 #'   bought, and `chosen` those bought within the budget.
 #' @references Hutubessy R, Chisholm D, Tan-Torres Edejer T. Generalized
 #'   cost-effectiveness analysis for national-level priority-setting in the
@@ -40,7 +40,7 @@ pex_league_table <- function(data, intervention = "intervention", cost = "cost",
                              effect = "effect", group = NULL, budget = NULL) {
   fn <- "pex_league_table"
   if (!is.data.frame(data) || nrow(data) == 0L) {
-    stop(fn, "(): 'data' must be a data frame with a row per programme.", call. = FALSE)
+    stop(fn, "(): 'data' must be a data frame with a row per program.", call. = FALSE)
   }
   missing <- setdiff(c(intervention, cost, effect, group), names(data))
   if (length(missing) > 0L) {
@@ -53,7 +53,7 @@ pex_league_table <- function(data, intervention = "intervention", cost = "cost",
     stop(fn, "(): the costs and effects must be numbers, none missing.", call. = FALSE)
   }
   if (anyNA(name) || any(!nzchar(name)) || anyDuplicated(name)) {
-    stop(fn, "(): each programme needs a name of its own.", call. = FALSE)
+    stop(fn, "(): each program needs a name of its own.", call. = FALSE)
   }
   if (!is.null(budget) && (!is.numeric(budget) || length(budget) != 1L || !is.finite(budget))) {
     stop(fn, "(): 'budget' must be a number.", call. = FALSE)
@@ -103,7 +103,7 @@ pex_league_table <- function(data, intervention = "intervention", cost = "cost",
     out$within_budget <- cumprod(out$cumulative_cost <= budget) == 1
     chosen_steps <- which(out$within_budget)
   }
-  # The programmes bought: the last alternative of each group within the path.
+  # The programs bought: the last alternative of each group within the path.
   kept <- out[chosen_steps, , drop = FALSE]
   chosen <- kept$intervention[!kept$intervention %in% kept$replaces]
   structure(out, left_out = setdiff(name, out$intervention), chosen = chosen,

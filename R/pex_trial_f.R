@@ -83,7 +83,7 @@ pex_qaly_auc <- function(data, id = "id", time = "time", utility = "utility", gr
 
 # Each group's number and mean of `y`, and the difference of each group from
 # the first, unadjusted and adjusted for `baseline` by least squares (the
-# baseline centred, so the intercept is the first group's mean at the mean
+# baseline centered, so the intercept is the first group's mean at the mean
 # baseline), each with its standard error.
 .pex_adjusted_means <- function(y, group, baseline) {
   lv <- unique(group)

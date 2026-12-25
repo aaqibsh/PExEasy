@@ -127,7 +127,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | Deferred |
 | 51 | A plain-language summary | For patients and the public. | Med | S | Deferred |
 | 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Deferred |
-| 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Deferred |
+| 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Done |
 | 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Deferred |
 
 ### Working in the app
@@ -154,7 +154,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Done |
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
-| 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Done |
+| 67 | Unit costs by country | Licenses and yearly updates to check. | Low | M | Done |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
 | 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |
 | 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Done |
@@ -165,7 +165,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | Done |
 | 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | Done |
-| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Done |
+| 70 | The best set of programs under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Done |
 | 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | Done |
 
 ### Speed and the code
@@ -283,8 +283,8 @@ Engine (WARDEN's code), Data, Code health.
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(covariates =)` writes each group's formula at the covariates' means or `at`; standardized curves over the patients (as `pex_survival_fit(standardize =)`) and the simulation builder's use of the coefficients with each patient's values are not built. | Partial | Standardize categorical covariates; patient-level formulas in the builder |
 | L43 | Relative survival curves are combined by hand | `pex_fit_survival(background =)` and flexsurv fits with `bhazard` give relative survival; the model's formulas must multiply it by the population's survival (PSM) or add the background risk of death (Markov) themselves. | Partial | Combine with the model's life table automatically |
 | L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` gives the rank-preserving model's acceleration factor and adjusted times; inverse probability of censoring weights, two-stage estimation and a bootstrap of the adjusted hazard ratio (TSD 16's other methods) are not built. | Partial | Add IPCW and two-stage estimation |
-| L45 | Plots restyled by colour only | `pex_plot_style()` and *Plot colours* set every plot's palette; a plot's own title and axis ranges cannot be set (strategy names come from the model). | Partial | Title and axis options on the downloads |
-| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
+| L45 | Plots restyled by color only | `pex_plot_style()` and *Plot colors* set every plot's palette; a plot's own title and axis ranges cannot be set (strategy names come from the model). | Partial | Title and axis options on the downloads |
+| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licenses; PExEasy ships no national lists. | Partial | Add national lists once their licenses and yearly updates are checked |
 | L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialog; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
 
 ### The simulation engine (WARDEN's code)

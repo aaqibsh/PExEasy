@@ -834,7 +834,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   coefs <- if (is.null(levels)) character(0) else paste0(group, levels[-1L])
   n_coef <- length(coefs)
   # Covariates (D300): a column of the design for each number and for each
-  # value but the first of the others, centred for the fit; the estimates go
+  # value but the first of the others, centered for the fit; the estimates go
   # back to the raw columns below.
   z <- .pex_covariate_design(data, covariates, group, at, fn)
   n_cov <- ncol(z$x)

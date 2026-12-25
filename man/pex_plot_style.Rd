@@ -2,12 +2,12 @@
 % Please edit documentation in R/pex_plot_f.R
 \name{pex_plot_style}
 \alias{pex_plot_style}
-\title{Colours of the plots}
+\title{Colors of the plots}
 \usage{
 pex_plot_style(palette = "default")
 }
 \arguments{
-\item{palette}{\code{"default"}, \code{"colorblind"}, \code{"grey"}, or two or more colours
+\item{palette}{\code{"default"}, \code{"colorblind"}, \code{"grey"}, or two or more colors
 (names or hex codes).}
 }
 \value{
@@ -15,10 +15,10 @@ The palette before, invisibly, to restore it with
 \code{pex_plot_style(old)}.
 }
 \description{
-Sets the colours that every plot of PExEasy draws its series in (D306): the
-default palette, a colour-blind safe one (Okabe and Ito's) or greys for
-printing, or colours of your own. Past as many series as colours, the
-colours repeat with another line type. The app's setting \emph{Plot colours}
+Sets the colors that every plot of PExEasy draws its series in (D306): the
+default palette, a color-blind safe one (Okabe and Ito's) or greys for
+printing, or colors of your own. Past as many series as colors, the
+colors repeat with another line type. The app's setting \emph{Plot colors}
 does the same for its plots and their downloads.
 }
 \examples{

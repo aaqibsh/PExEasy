@@ -983,7 +983,7 @@ pexeasy_app <- function(model = NULL) {
                    "Practices Task Force-6. Value Health. 2012;15(6):835-842."),
              "https://doi.org/10.1016/j.jval.2012.04.014"),
   drummond = c(paste("Drummond MF, Sculpher MJ, Claxton K, Stoddart GL, Torrance GW.",
-                     "Methods for the economic evaluation of health care programmes. 4th",
+                     "Methods for the economic evaluation of health care programs. 4th",
                      "ed. Oxford: Oxford University Press; 2015."), ""),
   elbasha = c(paste("Elbasha EH, Chhatwal J. Theoretical foundations and practical",
                     "applications of within-cycle correction methods. Med Decis Making.",
@@ -1454,7 +1454,7 @@ pexeasy_app <- function(model = NULL) {
 # height) go to renderPlot().
 .pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
   panels <- shiny::reactiveVal(NULL)
-  # The plot in the colours of the setting Plot colours (D306), set for its
+  # The plot in the colors of the setting Plot colors (D306), set for its
   # drawing only, as R's options are shared by every session of the process.
   plain <- draw
   draw <- function() {
@@ -1926,10 +1926,10 @@ pexeasy_app <- function(model = NULL) {
                              c("Payer (leaves out categories of society only)" = "payer",
                                "Societal (every cost category)" = "societal")),
           shiny::selectInput("set_comparator", "Comparator", character(0)),
-          # The plots' colours, a choice of this browser's session (D306).
-          shiny::selectInput("plot_palette", "Plot colours",
+          # The plots' colors, a choice of this browser's session (D306).
+          shiny::selectInput("plot_palette", "Plot colors",
                              c("Default" = "default",
-                               "Colour-blind safe (Okabe and Ito)" = "colorblind",
+                               "Color-blind safe (Okabe and Ito)" = "colorblind",
                                "Greys, for printing" = "grey"))))),
     bslib::nav_panel(
       "3. Health states", value = "states",
@@ -3076,8 +3076,8 @@ pexeasy_app <- function(model = NULL) {
                  "state at the end of the year."),
         shiny::selectInput("res_years_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_years"))))),
-    # Choices across programmes, which need no model (D315, D316).
-    shiny::h5(class = "mt-4", "Priorities across programmes"),
+    # Choices across programs, which need no model (D315, D316).
+    shiny::h5(class = "mt-4", "Priorities across programs"),
     .pex_priority_panel())
 
   sensitivity <- bslib::navset_card_underline(
@@ -3656,12 +3656,18 @@ pexeasy_app <- function(model = NULL) {
                              shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
-    bslib::card(bslib::card_header("CHEERS 2022 checklist"),
-                shiny::p("The 28 items of the CHEERS 2022 reporting checklist (Husereau et al.,",
-                         "2022), each with what this model gives for it and what the authors",
-                         "add. The methods file ends with it."),
-                shiny::downloadButton("dl_cheers", "Download checklist (.csv)",
-                                      class = "mb-3 align-self-start"),
+    bslib::card(bslib::card_header("Checklists"),
+                shiny::p("Each item of a checklist with what this model gives for it and what",
+                         "the authors add: the CHEERS 2022 reporting checklist (Husereau et al.,",
+                         "2022), with which the methods file ends; the Philips framework for",
+                         "the quality of decision models (Philips et al., 2006); and AdViSHE's",
+                         "questions on how a model was validated (Vemer et al., 2016)."),
+                shiny::div(class = "pex-inline",
+                           shiny::selectInput("chk_which", "Checklist",
+                                              c("CHEERS 2022" = "cheers", "Philips" = "philips",
+                                                "AdViSHE" = "advishe"), width = "14rem"),
+                           shiny::downloadButton("dl_cheers", "Download checklist (.csv)",
+                                                 class = "mb-3 align-self-end")),
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("cheers_table"))),
     bslib::card(bslib::card_header("Changes"),
                 shiny::p("What the current model changes from the model as it was opened",
@@ -3749,7 +3755,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_item(.pex_view_switch()),
     bslib::nav_item(.pex_language_switch()),
     # Light or dark (D311): it starts light; plots and diagrams keep a white
-    # background, so their colours and downloads are the same in both.
+    # background, so their colors and downloads are the same in both.
     bslib::nav_item(bslib::input_dark_mode(id = "dark_mode", mode = "light")),
     bslib::nav_item(shiny::div(
       class = "pex-history",
@@ -8330,7 +8336,11 @@ pexeasy_app <- function(model = NULL) {
         })
     }
     # What the model gives for each item of CHEERS 2022 (D189).
-    cheers <- shiny::reactive(pex_cheers(model()))
+    # The checklist chosen (D319): CHEERS 2022, Philips or AdViSHE.
+    cheers <- shiny::reactive({
+      switch(input$chk_which %||% "cheers", philips = pex_philips(model()),
+             advishe = pex_advishe(model()), pex_cheers(model()))
+    })
     output$cheers_table <- shiny::renderTable({
       x <- cheers()
       label <- c(model = "Model", partly = "Partly", results = "Results", authors = "Authors")
@@ -8338,7 +8348,7 @@ pexeasy_app <- function(model = NULL) {
                  Note = x$note, check.names = FALSE)
     }, align = "rlll")
     output$dl_cheers <- shiny::downloadHandler(
-      filename = function() paste0(file_stub(), "_cheers.csv"),
+      filename = function() paste0(file_stub(), "_", input$chk_which %||% "cheers", ".csv"),
       content = function(file) .pex_write_csv(as.data.frame(unclass(cheers())), file))
 
     output$dl_results <- shiny::downloadHandler(

@@ -11,7 +11,7 @@
               axis = "#c2c2c2")
 
 # The palettes that pex_plot_style() and the app offer (D306): the default; a
-# colour-blind safe one, Okabe and Ito's six chromatic colours (their black and
+# color-blind safe one, Okabe and Ito's six chromatic colors (their black and
 # yellow fail the palette checks of lightness and chroma); and four greys for
 # printing, past which series change line type. Plots read the current one
 # through .pex_palette(), the option pexeasy.palette.
@@ -2551,15 +2551,15 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
 }
 
 
-#' Colours of the plots
+#' Colors of the plots
 #'
-#' Sets the colours that every plot of PExEasy draws its series in (D306): the
-#' default palette, a colour-blind safe one (Okabe and Ito's) or greys for
-#' printing, or colours of your own. Past as many series as colours, the
-#' colours repeat with another line type. The app's setting *Plot colours*
+#' Sets the colors that every plot of PExEasy draws its series in (D306): the
+#' default palette, a color-blind safe one (Okabe and Ito's) or greys for
+#' printing, or colors of your own. Past as many series as colors, the
+#' colors repeat with another line type. The app's setting *Plot colors*
 #' does the same for its plots and their downloads.
 #'
-#' @param palette `"default"`, `"colorblind"`, `"grey"`, or two or more colours
+#' @param palette `"default"`, `"colorblind"`, `"grey"`, or two or more colors
 #'   (names or hex codes).
 #' @return The palette before, invisibly, to restore it with
 #'   `pex_plot_style(old)`.
@@ -2577,7 +2577,7 @@ pex_plot_style <- function(palette = "default") {
     palette
   } else {
     stop("pex_plot_style(): 'palette' must be \"default\", \"colorblind\", \"grey\" or two ",
-         "or more colours.", call. = FALSE)
+         "or more colors.", call. = FALSE)
   }
   old <- .pex_palette()
   options(pexeasy.palette = cols)

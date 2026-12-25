@@ -1,4 +1,4 @@
-# The app's panel for choices across programmes (D315, D316): a league table
+# The app's panel for choices across programs (D315, D316): a league table
 # and expansion path under a budget, and a multi-criteria decision analysis,
 # each from a table pasted or typed in. They need no model.
 
@@ -28,15 +28,15 @@
   bslib::accordion(
     open = FALSE,
     bslib::accordion_panel(
-      "Programmes under a budget (league table)",
+      "Programs under a budget (league table)",
       shiny::p(class = "text-muted",
-               "Programmes in the order in which a growing budget buys them, WHO-CHOICE's",
-               "expansion path: each step buys the programme, or the upgrade among",
+               "Programs in the order in which a growing budget buys them, WHO-CHOICE's",
+               "expansion path: each step buys the program, or the upgrade among",
                "alternatives of one group, with the lowest cost per unit of health gained.",
                "One line of names (intervention, cost, effect and, if alternatives exist,",
-               "group), then a line per programme, its total cost and health gain against",
+               "group), then a line per program, its total cost and health gain against",
                "doing nothing."),
-      shiny::textAreaInput("lg_text", "Programmes", width = "100%", rows = 6,
+      shiny::textAreaInput("lg_text", "Programs", width = "100%", rows = 6,
                            value = paste("intervention, cost, effect, group",
                                          "Screening, 100, 10, Screening",
                                          "Vaccine, 300, 15, Vaccine",
@@ -44,7 +44,7 @@
                                          "Treatment full, 500, 20, Treatment", sep = "\n")),
       shiny::div(class = "pex-inline",
                  shiny::numericInput("lg_budget", "Budget (empty for none)", NA, width = "14rem"),
-                 shiny::actionButton("lg_run", "Rank the programmes", class = "pex-btn-inline")),
+                 shiny::actionButton("lg_run", "Rank the programs", class = "pex-btn-inline")),
       shiny::uiOutput("lg_note"),
       .pex_table_div("lg_table")),
     bslib::accordion_panel(
@@ -92,7 +92,7 @@
   output$lg_table <- shiny::renderTable({
     x <- league()
     if (inherits(x, "error") || nrow(x) == 0L) return(NULL)
-    out <- data.frame(Step = x$step, Programme = x$intervention, Replaces = x$replaces,
+    out <- data.frame(Step = x$step, Program = x$intervention, Replaces = x$replaces,
                       `Added cost` = .pex_fmt_cost(x$cost), `Added effect` = signif(x$effect, 4),
                       `Cost per unit of effect` = .pex_fmt_cost(x$icer),
                       `Total cost` = .pex_fmt_cost(x$cumulative_cost),
