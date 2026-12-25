@@ -9047,3 +9047,17 @@ later), **Open** (needs your input before going further).
   readers on each page, focus order of dialogs, the diagrams' SVG); (3) the
   cells keep borders only on hover, as before.
 
+### D241. pex_verify() compares the quality of life with the population norms — Adopted **[discuss]**
+- **What:** D226 in calls.md. With `country` and `age`, a check "Quality
+  of life is below the general population's": each strategy's undiscounted
+  QALYs per undiscounted life year against the UK's EQ-5D-5L norm at the
+  age at the start (`pex_utility_norms("uk_5l", male_share)`); "check"
+  where above, "not run" without an age or where every strategy's QALYs
+  equal its life years (a model that counts life years).
+- **Why:** utilities above the population's of the same age are a common
+  mistake (NICE DSU TSD 12 and 23); the norms are in PExEasy since D226.
+- **[discuss]:** (1) the lifetime average is compared with the norm at the
+  start, which the population's falls below with age, so only a clear excess
+  is flagged; (2) the UK norms serve every country, as PExEasy has no
+  others; (3) cohort models only, as the other checks of the base case.
+

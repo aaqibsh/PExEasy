@@ -10,10 +10,11 @@
 #' run again with every utility set to 1, with every cost set to 0 and
 #' without discounting, and its results are compared with what they must then
 #' be. Its base case is checked for QALYs above life years, people still
-#' alive at the end of the time horizon, life expectancy above the general
-#' population's and strategies with the same results. The treatment effects
-#' given are set to their null values, after which the strategies should give
-#' the same life years and QALYs. Last, the PSA's draws of each parameter are
+#' alive at the end of the time horizon, life expectancy and quality of life
+#' above the general population's and strategies with the same results. The
+#' treatment effects given are set to their null values, after which the
+#' strategies should give the same life years and QALYs. Last, the PSA's
+#' draws of each parameter are
 #' compared with its value and, given a PSA, its mean results with the base
 #' case.
 #'
@@ -36,7 +37,10 @@
 #' @param country,age,male_share The country (as in [pex_life_table()]), the
 #'   age at the start and the share of men, to compare each strategy's
 #'   undiscounted life years with the life expectancy of the general
-#'   population; without a country and an age the check is not run.
+#'   population, and its quality of life (its undiscounted QALYs per
+#'   undiscounted life year) with the general population's at that age, by
+#'   the UK's EQ-5D-5L norms of [pex_utility_norms()] (D241); without a
+#'   country and an age these checks are not run.
 #' @param psa Optional results of [pex_run_psa()] for the base case of this
 #'   model, to compare the PSA's mean costs and QALYs with the base case.
 #'
@@ -240,6 +244,39 @@ pex_verify <- function(model, effects = NULL, country = NULL, age = NULL,
           ") in ", listed(paste0(s$strategy[over], " (", .pex_fmt(s$ly_undisc[over], 1), ")")),
           ". People with a disease rarely outlive the general population: check the risks of ",
           "death and that death from other causes is in the model."))
+      }
+    }
+
+    # The quality of life over a lifetime against the population's at the
+    # start, which falls with age, so only a clear excess is flagged (D241).
+    check <- "Quality of life is below the general population's"
+    if (is.null(life_exp)) {
+      add(check, "not run", paste("Give a country and the age at the start to compare each",
+                                  "strategy's quality of life with the general population's of",
+                                  "that age."))
+    } else {
+      norm <- pex_utility_norms("uk_5l", male_share = male_share,
+                                start_age = min(floor(age), 100))$utility[1L]
+      where <- paste0("at age ", age, ", ", .pex_fmt(norm, 3),
+                      " by the UK's EQ-5D-5L norms (NICE DSU TSD 23)")
+      quality <- s$qaly_undisc / s$ly_undisc
+      over <- which(is.finite(quality) & quality > norm + 1e-9)
+      if (all(same(s$qaly_undisc, s$ly_undisc))) {
+        add(check, "not run", paste("Every strategy's QALYs equal its life years, as with a",
+                                    "utility of 1 in each state: the model counts life years,",
+                                    "with no quality of life to compare."))
+      } else if (length(over) == 0L) {
+        add(check, "pass", paste0("Each strategy's quality of life, its undiscounted QALYs per ",
+                                  "undiscounted life year, is at most the general population's ",
+                                  "(", where, ")."))
+      } else {
+        add(check, "check", paste0(
+          "The quality of life, undiscounted QALYs per undiscounted life year, is above the ",
+          "general population's (", where, ") in ",
+          listed(paste0(s$strategy[over], " (", .pex_fmt(quality[over], 3), ")")),
+          ". People with a disease rarely live better than the general population of their ",
+          "age: check the utilities, or hold them at most the norms with the setting ",
+          "utility_norms."))
       }
     }
   }

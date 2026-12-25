@@ -33,3 +33,18 @@ test_that("pex_verify passes a sound model and flags what it should", {
   expect_null(.pex_parse_effects("  "))
   expect_error(.pex_parse_effects("hr 1"), "equals sign")
 })
+
+test_that("pex_verify compares the quality of life with the general population's", {
+  m <- pex_example("thr")
+  status <- function(v) v$status[v$check == "Quality of life is below the general population's"]
+  expect_identical(status(pex_verify(m)), "not run")
+  expect_identical(status(pex_verify(m, country = "GBR", age = 60)), "pass")
+  high <- m
+  high$state_values$expression[high$state_values$value == "utility"] <- "0.99"
+  v <- pex_verify(high, country = "GBR", age = 60)
+  expect_identical(status(v), "check")
+  expect_match(v$message[v$check == "Quality of life is below the general population's"],
+               "above the general population's (at age 60, ", fixed = TRUE)
+  expect_identical(status(pex_verify(pex_example("hiv"), country = "GBR", age = 40)), "not run")
+})
+

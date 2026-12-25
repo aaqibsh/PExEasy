@@ -27956,6 +27956,10 @@ files; the source package and the container build only on a miss, then
 delete button), `.pex_plot_alt` and `alt =` in `.pex_readout_plot()`. One
 test (the alt texts); one Chromium check passed (D240's Check).
 
+## 11.109 Quality of life against the population norms in pex_verify() (D241)
+
+A check after the life expectancy check; one new test (run once: 5 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
