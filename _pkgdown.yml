@@ -57,6 +57,7 @@ reference:
     contents:
       - pex_conversions
       - pex_se_from_ci
+      - pex_inflate
   - title: Survival curves
     contents:
       - pex_survival

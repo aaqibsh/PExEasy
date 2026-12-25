@@ -8735,3 +8735,28 @@ later), **Open** (needs your input before going further).
   with a note, not cut; text over 32,767 characters is cut with a warning;
   (3) not yet opened in Excel itself (release check); (4) the workbook of a
   simulation runs it again in R, as the report does.
+
+### D228. Costs in another year's prices or another country's currency — Adopted **[discuss]**
+
+- **What:** `pex_inflate()` (World Bank GDP deflator or consumer price
+  index of a country, or the user's own index) and `pex_convert_currency()`
+  (CCEMG-EPPI-Centre: inflate in the costs' own country to the year wanted,
+  then convert at that year's PPP for GDP, or exchange rate), with
+  `pex_price_index()` and `pex_price_index_countries()` (R/pex_prices_f.R).
+  The figures are a snapshot of the World Bank's World Development
+  Indicators (CC BY 4.0; 216 economies, 1990 to 2025; 175 KB), built by
+  tools/build_price_indices.R and read by `.pex_data()`, which the life
+  tables now share. The app's card *A cost from another year or country* on
+  the Parameters page converts a cost parameter's value, standard error (not
+  a lognormal's, on the log scale), limits and DSA range by one factor and
+  adds the conversion to its description.
+- **Why:** published costs come from other years and countries; reviewers
+  ask how they were brought to the model's price year and currency.
+- **[discuss]:** (1) the GDP deflator is the default, as in the
+  CCEMG-EPPI-Centre converter; for UK health care costs NICE's reference
+  case uses the NHS cost inflation index, which is not built in (given as
+  `index`); (2) inflate first, then convert at the year wanted (the other
+  order gives slightly other numbers); (3) PPPs for GDP, not health-specific
+  ones (not in the World Development Indicators); (4) the snapshot is
+  rebuilt by hand before a release; (5) converting a parameter twice
+  converts it twice (undo restores it).

@@ -1720,7 +1720,35 @@ pexeasy_app <- function(model = NULL) {
                                width = "100%"),
           shiny::p(class = "text-muted small",
                    "The interval is added to the parameter's description."),
-          shiny::actionButton("ci_apply", "Use this standard error"))),
+          shiny::actionButton("ci_apply", "Use this standard error")),
+        bslib::accordion_panel(
+          "A cost from another year or country",
+          shiny::p(class = "text-muted",
+                   "Enter the published cost in the parameter's row, with its standard",
+                   "error and ranges, then give its year and country: the row is converted",
+                   "to the prices of the year and the currency of the country wanted, first",
+                   "by the price index of its own country, then by purchasing power parities,",
+                   "as the CCEMG-EPPI-Centre cost converter does, with the World Bank's",
+                   "figures."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("cc_param", "Parameter", character(0), width = "14rem"),
+                     shiny::numericInput("cc_from_year", "Its year", NA, min = 1990, step = 1,
+                                         width = "7rem"),
+                     shiny::selectInput("cc_from", "Its country", .pex_price_choices(),
+                                        width = "14rem"),
+                     shiny::numericInput("cc_to_year", "Year wanted", NA, min = 1990, step = 1,
+                                         width = "7rem"),
+                     shiny::selectInput("cc_to", "Country wanted", .pex_price_choices(),
+                                        width = "14rem")),
+          shiny::radioButtons("cc_measure", "Price index",
+                              c("GDP deflator" = "deflator", "Consumer prices" = "cpi"),
+                              inline = TRUE, width = "100%"),
+          shiny::radioButtons("cc_method", "Between currencies",
+                              c("Purchasing power parities" = "ppp",
+                                "Exchange rates" = "exchange"),
+                              inline = TRUE, width = "100%"),
+          shiny::uiOutput("cc_note"),
+          shiny::actionButton("cc_apply", "Convert the parameter"))),
       shiny::h5("Calculations"),
       shiny::p(class = "text-muted",
                "Values computed from parameters with a formula, for example",
@@ -3271,7 +3299,8 @@ pexeasy_app <- function(model = NULL) {
       if (!force && identical(p, shown_parameters)) return(invisible())
       shown_parameters <<- p
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
-                       tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L))
+                       tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
+                       cc_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
@@ -4125,6 +4154,41 @@ pexeasy_app <- function(model = NULL) {
         m$parameters$dsa_low[x$j] <- input$ci_lower
         m$parameters$dsa_high[x$j] <- input$ci_upper
       }
+      set_model(m)
+      push_grid("parameters")
+    })
+    # A cost from another year or country (D228). The country wanted is the
+    # cost's own until one is chosen.
+    cc <- shiny::reactive({
+      p <- model()$parameters
+      j <- if (length(input$cc_param) == 1L) match(input$cc_param, p$name) else NA
+      year <- function(x) length(x) == 1L && is.numeric(x) && is.finite(x)
+      from <- input$cc_from %||% ""
+      to <- input$cc_to %||% ""
+      if (!nzchar(to)) to <- from
+      if (is.na(j) || !nzchar(from) || !year(input$cc_from_year) || !year(input$cc_to_year)) {
+        return(NULL)
+      }
+      c(list(j = j), .pex_price_conversion(p[j, ], from, to, input$cc_from_year,
+                                           input$cc_to_year, input$cc_method %||% "ppp",
+                                           input$cc_measure %||% "deflator"))
+    })
+    output$cc_note <- shiny::renderUI({
+      x <- cc()
+      if (!is.null(x)) shiny::p(x$error %||% x$text)
+    })
+    shiny::observeEvent(input$cc_apply, {
+      x <- cc()
+      if (is.null(x) || !is.null(x$error)) {
+        shiny::showNotification(if (is.null(x)) {
+          "Choose a parameter, its year and country, and the year wanted."
+        } else {
+          x$error
+        }, type = "warning")
+        return()
+      }
+      m <- model()
+      m$parameters <- .pex_convert_parameter(m$parameters, x$j, x$factor, x$note)
       set_model(m)
       push_grid("parameters")
     })

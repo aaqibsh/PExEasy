@@ -27766,6 +27766,18 @@ models and odd values written, read back by openpyxl and LibreOffice,
 values exact; 20,000 rows in 0.2 seconds). No existing test changed. Release
 check: open a workbook in Excel.
 
+## 11.98 Costs from another year or country (D228)
+
+New R/pex_prices_f.R (`pex_inflate()`, `pex_convert_currency()`,
+`pex_price_index()`, `pex_price_index_countries()` and their helpers), the
+data tools/build_price_indices.R and inst/pexeasy/price_indices.rds, which
+the web build copies; `.pex_data()` (R/pex_life_table_f.R) reads it and the
+life tables; the app's card on the Parameters page. Test written in
+test-pex_prices_f.R, not run; one script ran (100 GBP of 2015 is 133.72 of
+2024 by the deflator; 100 GBP of 2024 is 150.57 USD by PPP, 127.81 by the
+exchange rate; a HIV cost parameter converted). No existing test changed.
+Release check: the card in a browser.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

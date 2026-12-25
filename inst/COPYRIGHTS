@@ -185,3 +185,13 @@ by others, so that the app also runs in a web browser:
   utility values: moving toward better practice. Value in Health 13(5),
   509-518 (<https://doi.org/10.1111/j.1524-4733.2010.00700.x>). Changes:
   ages 16 to 100 only.
+
+- inst/pexeasy/price_indices.rds, read by pex_inflate() and
+  pex_convert_currency(): The World Bank. World Development Indicators,
+  last updated 16 December 2026 (<https://data.worldbank.org/>): consumer
+  price index (FP.CPI.TOTL), GDP deflator (NY.GDP.DEFL.ZS), PPP conversion
+  factor for GDP (PA.NUS.PPP) and official exchange rate (PA.NUS.FCRF).
+  Made available under a Creative Commons license CC BY 4.0
+  (<https://datacatalog.worldbank.org/public-licenses#cc-by>). Changes:
+  economies only (no aggregates), 1990 to 2025, those with any value.
+  Built by tools/build_price_indices.R.

@@ -1,28 +1,33 @@
 # Life tables of countries (D191): the United Nations' World Population
 # Prospects 2024 for 2023, built by tools/build_life_tables.R into
-# inst/pexeasy/life_tables.rds; the web version reads its copy from the
-# folder that the option pexeasy.data names (tools/build_pexeasy_web.R).
+# inst/pexeasy/life_tables.rds.
 
-.pex_life_tables_cache <- new.env(parent = emptyenv())
+.pex_data_cache <- new.env(parent = emptyenv())
 
-.pex_life_tables <- function() {
-  if (is.null(.pex_life_tables_cache$data)) {
+# The data file `name` of inst/pexeasy (such as "life_tables.rds"), read
+# once; the web version reads its copy from the folder that the option
+# pexeasy.data names (tools/build_pexeasy_web.R). `what` names the data in
+# the error when the file is missing.
+.pex_data <- function(name, what) {
+  if (is.null(.pex_data_cache[[name]])) {
     dir <- getOption("pexeasy.data")
     pkg <- utils::packageName()
     file <- if (!is.null(dir)) {
-      file.path(dir, "life_tables.rds")
+      file.path(dir, name)
     } else if (!is.null(pkg)) {
-      system.file("pexeasy", "life_tables.rds", package = pkg)
+      system.file("pexeasy", name, package = pkg)
     } else {
       ""
     }
     if (!nzchar(file) || !file.exists(file)) {
-      stop("The life tables are missing from this installation of PExEasy.", call. = FALSE)
+      stop("The ", what, " are missing from this installation of PExEasy.", call. = FALSE)
     }
-    .pex_life_tables_cache$data <- readRDS(file)
+    .pex_data_cache[[name]] <- readRDS(file)
   }
-  .pex_life_tables_cache$data
+  .pex_data_cache[[name]]
 }
+
+.pex_life_tables <- function() .pex_data("life_tables.rds", "life tables")
 
 # The app's choices of countries, by name; none if the tables are missing.
 .pex_life_table_choices <- function() {
