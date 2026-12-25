@@ -4788,3 +4788,79 @@ print.pex_checklist <- function(x, ...) {
   }
   invisible(x)
 }
+
+# Cost-effectiveness thresholds by country (D273): the values HTA bodies and
+# governments state or use, checked in December 2026, with their sources.
+.pex_thresholds <- data.frame(
+  country = c("England", "Scotland", "Netherlands", "Netherlands", "Netherlands", "Ireland",
+              "United States", "Japan", "Thailand", "Brazil", "Poland"),
+  body = c("NICE", "SMC", "Zorginstituut Nederland", "Zorginstituut Nederland",
+           "Zorginstituut Nederland", "HSE and NCPE", "ICER", "C2H", "HITAP and NHSO",
+           "CONITEC", "AOTMiT"),
+  case = c("Standard", "Standard (NICE's range)", "Burden of disease 0.1 to 0.4",
+           "Burden of disease 0.41 to 0.7", "Burden of disease 0.71 to 1", "Medicines",
+           "Health-benefit price benchmarks", "Standard", "Standard", "Reference value",
+           "Statutory"),
+  currency = c("GBP", "GBP", "EUR", "EUR", "EUR", "EUR", "USD", "JPY", "THB", "BRL", "PLN"),
+  threshold = c(25000, 25000, 20000, 50000, 80000, 45000, 100000, 5000000, 160000, 40000, NA),
+  upper = c(35000, 35000, NA, NA, NA, NA, 150000, NA, NA, 120000, NA),
+  note = c(
+    "From 2026; the upper end where other benefits or uncertainty justify it.",
+    "SMC has no fixed threshold and refers to NICE's range.",
+    "Reference values by proportional shortfall (burden of disease), not hard limits.",
+    "Reference values by proportional shortfall (burden of disease), not hard limits.",
+    "Reference values by proportional shortfall (burden of disease), not hard limits.",
+    paste("Used in agreements with industry before 2021 (with 20,000 for some technologies);",
+          "the 2021 agreement names no threshold."),
+    "A range of prices per QALY, from the lower to the upper benchmark.",
+    "Prices are adjusted above it; higher values apply to some products (see the guideline).",
+    "Unchanged since 2013.",
+    paste("One GDP per capita in 2022, updated with it; up to three times for rare or severe",
+          "diseases and children."),
+    paste("Three times GDP per capita, its value set by each announcement of Statistics",
+          "Poland: set the current value.")),
+  source = c(
+    "NICE health technology evaluations manual (2022, reviewed March 2026).",
+    "SMC, Guidance to submitting companies (October 2026), section 6.11.",
+    "Zorginstituut Nederland, Cost-effectiveness in practice (2015).",
+    "Zorginstituut Nederland, Cost-effectiveness in practice (2015).",
+    "Zorginstituut Nederland, Cost-effectiveness in practice (2015).",
+    paste("McCullagh et al., PharmacoEconomics Open (2021); Expanding health technology",
+          "assessment towards broader value: Ireland as a case study, IJTAHC."),
+    "ICER, 2023-2026 Value Assessment Framework.",
+    "C2H, Guideline for cost-effectiveness evaluations (version 2.0, 2019).",
+    "HITAP; Thai National List of Essential Medicines decisions (2013 onwards).",
+    "CONITEC, final recommendations on cost-effectiveness thresholds (2022).",
+    "Refund Act of 12 May 2011, article 12; AOTMiT announcements."),
+  stringsAsFactors = FALSE)
+
+#' Cost-effectiveness thresholds by country
+#'
+#' The thresholds per QALY that HTA bodies and governments state or use
+#' (D273), checked in December 2026 with their sources: a value, an upper
+#' value where they give a range, and notes on how each is used. Thresholds
+#' change and are rarely hard limits: check the current document before a
+#' submission. Poland's is a rule, three times GDP per capita, whose current
+#' value is set by announcements of Statistics Poland, so it has none here.
+#'
+#' @param country Countries to list; by default all.
+#'
+#' @return A data frame with `country`, `body`, `case`, `currency`,
+#'   `threshold`, `upper` (`NA` without a range), `note` and `source`.
+#' @seealso [pex_hta_presets()], [pex_apply_preset()]
+#' @export
+#'
+#' @examples
+#' pex_thresholds()[, c("country", "case", "currency", "threshold", "upper")]
+pex_thresholds <- function(country = NULL) {
+  out <- .pex_thresholds
+  if (!is.null(country)) {
+    if (!is.character(country) || !all(country %in% out$country)) {
+      stop("pex_thresholds(): 'country' must be among ",
+           paste(.pex_q(unique(out$country)), collapse = ", "), ".", call. = FALSE)
+    }
+    out <- out[out$country %in% country, , drop = FALSE]
+  }
+  rownames(out) <- NULL
+  out
+}

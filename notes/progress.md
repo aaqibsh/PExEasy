@@ -28136,6 +28136,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_survival_report()` (R/pex_fit_survival_f.R); page 6a's download `fit_report`. One test (run once: 4 passed): the exponential curve's survival at 5 years and its mean match exp(-5 rate) and 1 / rate.
 
+## 11.141 Cost-effectiveness thresholds by country (D273)
+
+`.pex_thresholds`, `pex_thresholds()` (R/pex_model_f.R); the settings' choice (`set_threshold`, `apply_threshold`). One test (run once: 4 passed). Values checked by web searches on 25 December 2026: Ireland's and Poland's are flagged as unsettled in the notes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

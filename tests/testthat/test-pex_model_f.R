@@ -2037,3 +2037,11 @@ test_that("checks printed with some of their columns show their rows", {
                 fixed = TRUE)
   expect_false(any(grepl("0 errors", capture.output(print(ch[, c("section", "message")])))))
 })
+
+test_that("pex_thresholds lists thresholds by country with sources (D273)", {
+  th <- pex_thresholds()
+  expect_true(all(nzchar(th$source)))
+  expect_equal(pex_thresholds("Netherlands")$threshold, c(20000, 50000, 80000))
+  expect_true(is.na(pex_thresholds("Poland")$threshold))
+  expect_error(pex_thresholds("Atlantis"), "must be among")
+})

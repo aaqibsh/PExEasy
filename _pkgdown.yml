@@ -44,6 +44,7 @@ reference:
       - pex_sequence_model
       - pex_settings
       - pex_hta_presets
+      - pex_thresholds
       - pex_life_table
       - pex_utility_norms
       - pex_analysis_settings

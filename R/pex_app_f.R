@@ -1760,6 +1760,15 @@ pexeasy_app <- function(model = NULL) {
                                         width = "16rem", updateOn = "blur"))),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
+          # A country's threshold (D273) sets the willingness to pay.
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("set_threshold", "Or a country's threshold", c(
+                       "(choose)" = "",
+                       stats::setNames(seq_len(nrow(.pex_thresholds)),
+                                       paste0(.pex_thresholds$country, ": ", .pex_thresholds$case,
+                                              " (", .pex_thresholds$currency, ")"))),
+                       width = "24rem"),
+                     shiny::actionButton("apply_threshold", "Use", class = "mt-4")),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
           shiny::selectInput("set_comparator", "Comparator", character(0))))),
     bslib::nav_panel(
@@ -4182,6 +4191,26 @@ pexeasy_app <- function(model = NULL) {
       if (shows(input$set_wtp, model()$settings$wtp)) return()
       change_settings(wtp = input$set_wtp)
     }, ignoreInit = TRUE)
+    shiny::observeEvent(input$apply_threshold, {
+      k <- suppressWarnings(as.integer(input$set_threshold))
+      if (length(k) != 1L || is.na(k) || k < 1L || k > nrow(.pex_thresholds)) {
+        shiny::showNotification("Choose a country's threshold first.", type = "warning")
+        return()
+      }
+      row <- .pex_thresholds[k, ]
+      if (is.na(row$threshold)) {
+        shiny::showNotification(paste(row$note, row$source), type = "warning", duration = 15)
+        return()
+      }
+      change_settings(wtp = row$threshold)
+      update_setting_inputs()
+      shiny::showNotification(
+        paste0("Willingness to pay ", format(row$threshold, big.mark = ","), " ", row$currency,
+               " per QALY: ", row$note, " ", row$source,
+               if (!identical(row$currency, model()$settings$currency)) {
+                 paste0(" The model's currency is ", model()$settings$currency, ": check it.")
+               }), duration = 20)
+    })
     shiny::observeEvent(input$set_currency, {
       if (is_echo("set_currency")) return()
       change_settings(currency = input$set_currency)

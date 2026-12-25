@@ -154,7 +154,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | Chosen |
 | 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Chosen |
-| 65 | Cost-effectiveness thresholds by country | | Med | S | Chosen |
+| 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Chosen |
 | 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
