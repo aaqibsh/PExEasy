@@ -1824,3 +1824,135 @@ print.pex_ph_test <- function(x, ...) {
                    lower = signif(i$lower, 3), upper = signif(i$upper, 3)), row.names = FALSE)
   invisible(x)
 }
+
+# A survival model selection report (D272) ------------------------------------
+
+#' A report to choose among fitted survival curves
+#'
+#' Writes the evidence for choosing a curve as NICE's Decision Support Unit
+#' technical support document 14 asks for it (D272): each curve's fit
+#' statistics (log-likelihood, AIC, BIC), the curves over the Kaplan-Meier
+#' curve, their hazards and log cumulative hazards, and the plausibility of
+#' what they say beyond the data: survival at chosen years, beside the
+#' Kaplan-Meier estimate where the data reach them, and mean survival.
+#'
+#' @param fits Curves from [pex_fit_survival()].
+#' @param file A file to write, `.html` or `.docx`; `NULL` returns the report.
+#' @param format `"html"` or `"docx"`; by default from `file`'s extension, else
+#'   `"html"`.
+#' @param times The years at which to give survival.
+#' @param horizon The years to which mean survival is counted: the mean is
+#'   restricted to it where a curve still has people alive then.
+#'
+#' @return The report as HTML text or the bytes of a Word document,
+#'   invisibly; with the attribute `table`, a data frame of each curve's
+#'   (and group's) survival at `times` and mean survival.
+#' @references Latimer N (2011). NICE DSU Technical Support Document 14:
+#'   survival analysis for economic evaluations alongside clinical trials -
+#'   extrapolation with patient-level data.
+#' @seealso [pex_fit_survival()]
+#' @export
+#'
+#' @examples
+#' \donttest{
+#' set.seed(1)
+#' d <- data.frame(time = rweibull(150, 1.3, 4), event = rbinom(150, 1, 0.8))
+#' fits <- pex_fit_survival(d, "time", "event", "os",
+#'                          distributions = c("exponential", "weibull"))
+#' report <- pex_survival_report(fits)
+#' attr(report, "table")
+#' }
+pex_survival_report <- function(fits, file = NULL, format = NULL, times = c(5, 10, 20),
+                                horizon = 100) {
+  fn <- "pex_survival_report"
+  if (!inherits(fits, "pex_survival_fits") || length(fits) == 0L) {
+    stop(fn, "(): 'fits' must be curves from pex_fit_survival().", call. = FALSE)
+  }
+  format <- .pex_doc_format(format, file, c("html", "docx"), "html", fn)
+  if (!is.numeric(times) || length(times) == 0L || any(!is.finite(times) | times <= 0)) {
+    stop(fn, "(): 'times' must be years above 0.", call. = FALSE)
+  }
+  if (!is.numeric(horizon) || length(horizon) != 1L || !is.finite(horizon) || horizon <= 0) {
+    stop(fn, "(): 'horizon' must be a number of years above 0.", call. = FALSE)
+  }
+  .pex_need("jsonlite", fn)
+  dat <- attr(fits, "data")
+  per_year <- .pex_unit_per_year[[dat$unit]]
+  groups <- dat$levels %||% "All"
+  grid <- seq(0, horizon, length.out = 4001L)
+  # Each curve's survival at `times` and mean survival, in each group.
+  rows <- do.call(rbind, lapply(names(fits), function(d) {
+    curve <- fits[[d]]
+    do.call(rbind, lapply(seq_along(groups), function(g) {
+      s <- .pex_fit_survival_values(curve, g, c(times, grid))
+      at <- s[seq_along(times)]
+      sg <- s[-seq_along(times)]
+      mean <- sum(diff(grid) * (sg[-1L] + sg[-length(sg)]) / 2)
+      data.frame(distribution = curve$curve$label, group = groups[g],
+                 t(stats::setNames(at, paste0("survival_", times))), mean = mean,
+                 restricted = sg[length(sg)] > 1e-3, check.names = FALSE)
+    }))
+  }))
+  # The Kaplan-Meier estimate at the years the data reach.
+  km <- do.call(rbind, lapply(seq_along(groups), function(g) {
+    k <- if (is.null(dat$group)) rep(TRUE, length(dat$time)) else dat$group == g
+    est <- .pex_kaplan_meier(dat$time[k], dat$event[k])
+    last <- max(dat$time[k]) / per_year
+    v <- vapply(times, function(t) {
+      if (t > last) return(NA_real_)
+      j <- findInterval(t * per_year, est$time)
+      if (j == 0L) 1 else est$survival[j]
+    }, numeric(1))
+    data.frame(distribution = "Kaplan-Meier", group = groups[g],
+               t(stats::setNames(v, paste0("survival_", times))), mean = NA_real_,
+               restricted = FALSE, check.names = FALSE)
+  }))
+  table <- rbind(km, rows)
+  pct <- \(v) ifelse(is.na(v), "", paste0(format(round(100 * v, 1), nsmall = 1), "%"))
+  stats_tab <- summary(fits)
+  num <- \(v, k = 2) ifelse(is.na(v), "", format(round(v, k), nsmall = k, big.mark = ","))
+  best <- min(stats_tab$aic, na.rm = TRUE)
+  name <- fits[[1L]]$curve$name
+  body <- c(
+    paste0("<h1>Choosing a survival curve: ", .pex_xml(name), "</h1>"),
+    paste0("<p>", .pex_xml(.pex_fit_data_text(length(dat$time), sum(dat$event))), ", times in ",
+           dat$unit, if (!is.null(dat$levels)) {
+             paste0(", groups ", .pex_xml(paste(dat$levels, collapse = ", ")))
+           }, ". As NICE DSU technical support document 14 asks, the curves are compared by ",
+           "their fit statistics, by how they follow the Kaplan-Meier curve and the data's ",
+           "hazards, and by whether what they say beyond the data is plausible.</p>"),
+    "<h2>Fit statistics</h2>",
+    .pex_html_table(data.frame(Curve = stats_tab$label, Parameters = stats_tab$parameters,
+                               `Log-likelihood` = num(stats_tab$log_likelihood),
+                               AIC = num(stats_tab$aic),
+                               `AIC difference` = num(stats_tab$aic - best),
+                               `BIC (people)` = num(stats_tab$bic),
+                               `BIC (events)` = num(stats_tab$bic_events), check.names = FALSE),
+                    "lrrrrrr",
+                    caption = "Lower AIC and BIC fit better; a difference of AIC below 2 is small"),
+    "<h2>The curves and the data</h2>",
+    .pex_html_plot(function() plot(fits, type = "survival"),
+                   "The fitted curves over the Kaplan-Meier curve"),
+    .pex_html_plot(function() plot(fits, type = "hazard", smooth = TRUE),
+                   "The curves' hazards and the data's"),
+    .pex_html_plot(function() plot(fits, type = "cloglog", fitted = TRUE),
+                   "Log cumulative hazards against log time"),
+    "<h2>Beyond the data</h2>",
+    paste0("<p>Survival at ", paste(times, collapse = ", "), " years and mean survival in years",
+           " (restricted to ", horizon, " years where marked *). The Kaplan-Meier estimate is ",
+           "given where the data reach that year; compare the curves with external data, such ",
+           "as registries or the general population's survival.</p>"),
+    .pex_html_table(cbind(data.frame(Curve = table$distribution, Group = table$group),
+                          stats::setNames(lapply(paste0("survival_", times),
+                                                 \(k) pct(table[[k]])),
+                                          paste(times, "years")),
+                          data.frame(Mean = ifelse(is.na(table$mean), "",
+                                                   paste0(num(table$mean), ifelse(table$restricted,
+                                                                                  " *", ""))))),
+                    paste0("ll", strrep("r", length(times) + 1L)),
+                    caption = "Survival at chosen years and mean survival"))
+  out <- .pex_report_write(body, paste("Choosing a survival curve:", name), "report", format,
+                           file)
+  attr(out, "table") <- table
+  invisible(out)
+}

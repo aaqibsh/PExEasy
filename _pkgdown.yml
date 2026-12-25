@@ -69,6 +69,7 @@ reference:
       - pex_fit_survival
       - pex_fit_piecewise
       - pex_ph_test
+      - pex_survival_report
       - pex_average_curves
       - pex_add_curve_scenarios
       - pex_survival_fit

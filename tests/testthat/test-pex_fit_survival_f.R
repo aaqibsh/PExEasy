@@ -874,3 +874,19 @@ test_that("pex_fit_piecewise fits constant hazards and pex_ph_test tests them (D
   expect_identical(fit$ph_test$df, 2L)
   expect_gte(fit$ph_test$statistic, 0)
 })
+
+test_that("pex_survival_report gives survival at chosen years and the mean (D272)", {
+  set.seed(1)
+  d <- data.frame(time = rexp(200, 0.2), event = 1)
+  fits <- pex_fit_survival(d, "time", "event", "os", distributions = c("exponential", "weibull"))
+  r <- pex_survival_report(fits, times = c(1, 5))
+  tab <- attr(r, "table")
+  ex <- tab[tab$distribution == fits$exponential$curve$label, ]
+  rate <- fits$exponential$parameters$value[1]
+  expect_equal(ex$survival_5, exp(-5 * rate), tolerance = 1e-6)
+  expect_equal(ex$mean, 1 / rate, tolerance = 1e-3)
+  expect_match(r, "Fit statistics")
+  f <- tempfile(fileext = ".docx")
+  pex_survival_report(fits, f)
+  expect_gt(file.size(f), 1000)
+})

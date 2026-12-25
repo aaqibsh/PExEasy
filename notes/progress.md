@@ -28132,6 +28132,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_input_map()` (R/pex_outcomes_f.R); the panel on 5. Parameters (`um_input`, `um_result`). One test (run once: 4 passed).
 
+## 11.140 A report to choose among fitted survival curves (D272)
+
+`pex_survival_report()` (R/pex_fit_survival_f.R); page 6a's download `fit_report`. One test (run once: 4 passed): the exponential curve's survival at 5 years and its mean match exp(-5 rate) and 1 / rate.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

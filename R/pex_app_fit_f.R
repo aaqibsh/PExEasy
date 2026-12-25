@@ -804,7 +804,9 @@
         "(input.fit_use || '').indexOf('average_') === 0",
         shiny::checkboxInput("fit_scenarios", "And a scenario with each curve alone", TRUE)),
       shiny::div(class = "pex-actions",
-                 shiny::actionButton("fit_add", "Add the parameters to the model")),
+                 shiny::actionButton("fit_add", "Add the parameters to the model"),
+                 # The evidence for choosing a curve (D272).
+                 shiny::downloadButton("fit_report", "Report to choose a curve (Word)")),
       # A piecewise exponential curve and the test of proportional hazards
       # (D269), from the same file, columns, groups, name and unit.
       bslib::accordion(
@@ -1338,6 +1340,13 @@
     if (is.null(curve$weights) || !isTRUE(input$fit_scenarios)) return(m)
     pex_add_curve_scenarios(m, curve)
   }
+  output$fit_report <- shiny::downloadHandler(
+    filename = function() "pexeasy-survival-curves.docx",
+    content = function(file) {
+      f <- fits()
+      if (!inherits(f, "pex_survival_fits")) stop("Fit the curves first.", call. = FALSE)
+      pex_survival_report(f, file, format = "docx")
+    })
   # The piecewise exponential curve (D269).
   pw_fit <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$pw_fit, {

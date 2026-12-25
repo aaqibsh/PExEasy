@@ -9354,3 +9354,7 @@ later), **Open** (needs your input before going further).
 ### D271. Where each input is used — Adopted
 - **What:** `pex_input_map(model, input)`: every formula (calculations, transitions, curves, starting shares, state, entry and start values, node values, a simulation's items and reactions) parsed, its symbols among the inputs; the calculations each input reaches transitively; for each input, the formulas that use it directly, then those that use a calculation it reaches (`via`, the first such calculation). The attribute `unused` lists inputs used nowhere. The app's panel on 5. Parameters shows one input's rows.
 - **Why:** checking a model starts from where each number goes; an input that feeds nothing is often a mistake.
+
+### D272. A report to choose among fitted survival curves — Adopted
+- **What:** `pex_survival_report(fits, file, format, times, horizon)`: the fits' statistics (with the AIC difference from the best), the three plots of `plot.pex_survival_fits()` (survival with the Kaplan-Meier curve, hazards with the data's smoothed hazard, log cumulative hazards with each curve), and per curve and group the survival at `times` (years; the Kaplan-Meier estimate where the data reach them) and the mean, the trapezoid area under the curve to `horizon` years (marked restricted where 0.1% are alive then). HTML or Word through the report's writer; the table is the attribute `table`. Page 6a has a Word download.
+- **Why:** TSD 14 is the standard for curve choice in submissions; the parts existed separately.
