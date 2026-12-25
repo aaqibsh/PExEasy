@@ -27999,6 +27999,11 @@ helpers `.pex_evsi_groups`, `.pex_evsi_sd_designs`, `.pex_evsi_labels`,
 the R script writes the EVPPI, its curve and an EVSI line. One test (run
 once: 11 passed); report and methods smoke.
 
+Engine cache (D239), seen on preview 9d07228: "Cache not found", build, then
+"Cache saved" (147 MB). Its key hashes all of R/, so it hits only on pushes
+that leave R/, src/ and inst/ alone; kept so on purpose (a stale engine is
+worse than a slower preview).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
