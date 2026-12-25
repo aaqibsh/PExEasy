@@ -165,3 +165,140 @@ pex_outcomes <- function(x, comparator = NULL) {
                       caption = .pex_outcome_caption(res$model, k, comp))
     })))
 }
+
+#' Number needed to treat
+#'
+#' The absolute risk reduction (ARR) of each strategy against the comparator
+#' and the number needed to treat (NNT) at chosen years (D263): the risk is
+#' the share of the cohort in `states` at each year, as the model's trace has
+#' it, by default the dead states, so the share who have died by then. The
+#' ARR is the comparator's risk minus the strategy's, and the NNT is
+#' \eqn{1 / ARR}: how many people the strategy must treat instead of the
+#' comparator for one fewer to be in those states at that year. A negative
+#' ARR is a risk increase, whose inverse is the number needed to harm (NNH).
+#' Between the ends of cycles the trace is read by linear interpolation.
+#'
+#' With `outcome`, an outcome counted in its own units (D255), such as
+#' infections, the risk is its undiscounted total per person over the time
+#' horizon: the probability of the event when it happens once at most. This
+#' is the way for a decision tree, which has no time.
+#'
+#' @param x Results of a base case ([pex_run()]) of a Markov, partitioned
+#'   survival or decision tree model.
+#' @param years The years at which to compare; by default 1, 5, 10 and 20
+#'   that are within the time horizon, and the time horizon.
+#' @param states The states whose share is the risk; by default the dead
+#'   states.
+#' @param outcome The name of an outcome counted in its own units, instead of
+#'   states.
+#' @param comparator The strategy compared with; by default the model's.
+#'
+#' @return A data frame with `strategy`, `compared_to`, `year` (`NA` for an
+#'   outcome), `risk`, `risk_comparator`, `arr`, `nnt` (\eqn{1 / |ARR|},
+#'   `Inf` when the risks are equal) and `effect` (`"treat"` where the risk
+#'   falls, `"harm"` where it rises, `"none"`), for each strategy but the
+#'   comparator.
+#' @seealso [pex_outcomes()]
+#' @export
+#'
+#' @examples
+#' pex_nnt(pex_run(pex_example("hiv")), years = c(5, 10))
+pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator = NULL) {
+  fn <- "pex_nnt"
+  if (!inherits(x, "pex_results")) {
+    stop(fn, "(): 'x' must be results of a base case from pex_run().", call. = FALSE)
+  }
+  model <- x$model
+  strategies <- model$strategies$name
+  comp <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comp, strategies, fn, "comparator")
+  others <- setdiff(strategies, comp)
+  if (!is.null(outcome)) {
+    tab <- x$natural_outcomes
+    if (!is.character(outcome) || length(outcome) != 1L || is.null(tab) ||
+        !outcome %in% tab$outcome) {
+      stop(fn, "(): 'outcome' must be the name of one of the model's outcomes counted in ",
+           "their own units.", call. = FALSE)
+    }
+    t_o <- tab[tab$outcome == outcome, , drop = FALSE]
+    risk <- stats::setNames(t_o$value_undisc, t_o$strategy)
+    return(.pex_nnt_rows(others, comp, NA_real_, rbind(risk)))
+  }
+  if (model$type %in% c("des", "decision_tree") || is.null(x$trace)) {
+    stop(fn, "(): a decision tree or simulation has no cohort trace; give an 'outcome' ",
+         "counted in its own units.", call. = FALSE)
+  }
+  st <- model$states
+  states <- states %||% st$name[st$dead]
+  if (!is.character(states) || length(states) == 0L || !all(states %in% st$name)) {
+    stop(fn, "(): 'states' must name states of the model", if (!any(st$dead)) {
+      ", which has no dead state to use by default"
+    }, ".", call. = FALSE)
+  }
+  h <- model$settings$cycle_length
+  horizon <- model$settings$n_cycles * h
+  if (is.null(years)) years <- unique(c(c(1, 5, 10, 20)[c(1, 5, 10, 20) < horizon], horizon))
+  if (!is.numeric(years) || length(years) == 0L || anyNA(years) || any(years < 0) ||
+      any(years > horizon + 1e-9)) {
+    stop(fn, "(): 'years' must be numbers from 0 to the time horizon (",
+         .pex_num_label(horizon, 6), " years).", call. = FALSE)
+  }
+  times <- (seq_len(model$settings$n_cycles + 1L) - 1L) * h
+  risk <- vapply(strategies, function(s) {
+    share <- rowSums(x$trace[[s]][, states, drop = FALSE])
+    stats::approx(times, share, xout = years, rule = 2)$y
+  }, numeric(length(years)))
+  risk <- matrix(risk, nrow = length(years), dimnames = list(NULL, strategies))
+  .pex_nnt_rows(others, comp, years, risk)
+}
+
+# The rows of pex_nnt(): for each strategy and year (a row of `risk`, a
+# matrix of years x strategies), its risk, the comparator's, the ARR and the
+# NNT or NNH.
+.pex_nnt_rows <- function(others, comp, years, risk) {
+  out <- do.call(rbind, lapply(others, function(s) {
+    arr <- risk[, comp] - risk[, s]
+    data.frame(strategy = s, compared_to = comp, year = years, risk = unname(risk[, s]),
+               risk_comparator = unname(risk[, comp]), arr = unname(arr),
+               nnt = 1 / abs(unname(arr)),
+               effect = ifelse(abs(arr) < 1e-12, "none", ifelse(arr > 0, "treat", "harm")),
+               stringsAsFactors = FALSE)
+  }))
+  out$nnt[out$effect == "none"] <- Inf
+  rownames(out) <- NULL
+  out
+}
+
+# The table of pex_nnt() in the report and the app: the year, the risks in
+# percent, the ARR in percentage points and the NNT or NNH, rounded up.
+.pex_nnt_table <- function(tab, what) {
+  pct <- \(v) paste0(format(round(100 * v, 2), nsmall = 2, trim = TRUE), "%")
+  n <- ifelse(is.finite(tab$nnt), format(ceiling(tab$nnt), big.mark = ",", trim = TRUE), "")
+  data.frame(Strategy = tab$strategy,
+             Year = if (all(is.na(tab$year))) "Time horizon" else .pex_num_label(tab$year, 6),
+             Risk = pct(tab$risk), `Risk of the comparator` = pct(tab$risk_comparator),
+             `Absolute risk reduction` = pct(tab$arr),
+             `Number needed` = ifelse(tab$effect == "none", "",
+                                      paste(ifelse(tab$effect == "treat", "to treat:",
+                                                   "to harm:"), n)),
+             check.names = FALSE)
+}
+
+# The report's section of the number needed to treat to avoid being in the
+# dead states (D263): cohort models with a dead state and two strategies or
+# more.
+.pex_report_nnt <- function(res) {
+  m <- res$model
+  if (!m$type %in% c("markov", "psm") || !any(m$states$dead) || nrow(m$strategies) < 2L ||
+      is.null(res$trace)) {
+    return(NULL)
+  }
+  tab <- tryCatch(pex_nnt(res), error = function(e) NULL)
+  if (is.null(tab)) return(NULL)
+  c("<h3>Number needed to treat</h3>",
+    paste0("<p>The risk is the share of the cohort that has died (is in ",
+           paste(.pex_q(m$states$name[m$states$dead]), collapse = ", "), ") by each year; ",
+           "the number needed to treat is 1 / the absolute risk reduction against ",
+           .pex_q(.pex_comparator(m)), ", rounded up.</p>"),
+    .pex_html_table(.pex_nnt_table(tab), "lrrrrr", caption = "Number needed to treat"))
+}

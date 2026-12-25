@@ -28096,6 +28096,10 @@ Settings, checks, presets (`green_book`; list columns), `pex_apply_preset()`, `.
 
 `.pex_param_units`, `.pex_par_scale()`, the unit's check, `par_scale` in the three engines' preparation and the four places that give parameters to formulas, the grid column, the report's value with its unit; `unit = ""` in the parameter rows of the two survival fitters. One test (run once: 4 passed).
 
+## 11.131 The number needed to treat (D263)
+
+`pex_nnt()`, `.pex_nnt_rows()`, `.pex_nnt_table()`, `.pex_report_nnt()` (R/pex_outcomes_f.R); the report's section after the outcomes; the app's card (`nnt_what`, `nnt_years`, `res_nnt`). One test (run once: 6 passed, after its call of the report was given the model rather than the results).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

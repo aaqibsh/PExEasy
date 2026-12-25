@@ -2327,6 +2327,17 @@ pexeasy_app <- function(model = NULL) {
       "input.set_type != 'des'",
       bslib::card(bslib::card_header("Outcomes in their own units"),
                   shiny::uiOutput("res_outcomes"))),
+    # The number needed to treat (D263): states at chosen years, or an outcome.
+    shiny::conditionalPanel(
+      "input.set_type != 'des'",
+      bslib::card(bslib::card_header("Number needed to treat"),
+                  shiny::div(class = "pex-inline",
+                             shiny::selectInput("nnt_what", "Risk of", character(0),
+                                                width = "18rem"),
+                             shiny::textInput("nnt_years",
+                                              "At years (empty: 1, 5, 10, 20, the end)", "",
+                                              width = "18rem")),
+                  shiny::uiOutput("res_nnt"))),
     bslib::card(
       bslib::card_header("Severity of the condition"),
       shiny::p(class = "text-muted",
@@ -5214,6 +5225,38 @@ pexeasy_app <- function(model = NULL) {
                         "each strategy's count and the cost of each one avoided or gained."))
       }
       shiny::HTML(paste(.pex_report_outcomes(res)[-1L], collapse = "\n"))
+    })
+    # The risk of the number needed to treat (D263): the dead states, another
+    # state, or an outcome counted in its own units; a tree has only outcomes.
+    shiny::observe({
+      res <- need_results()
+      m <- res$model
+      tree <- m$type == "decision_tree"
+      st <- if (tree) character(0) else m$states$name
+      dead <- if (tree) character(0) else st[m$states$dead]
+      outs <- res$natural_outcomes$outcome %||% character(0)
+      choices <- c(if (length(dead)) stats::setNames("dead", "Dying (the dead states)"),
+                   stats::setNames(paste0("state:", st), paste("Being in", st)),
+                   stats::setNames(paste0("outcome:", unique(outs)), unique(outs)))
+      shiny::updateSelectInput(session, "nnt_what", choices = choices,
+                               selected = shiny::isolate(input$nnt_what) %||% choices[1L])
+    })
+    output$res_nnt <- shiny::renderUI({
+      res <- need_results()
+      what <- input$nnt_what %||% ""
+      if (!nzchar(what) || length(res$model$strategies$name) < 2L) {
+        return(shiny::p(class = "text-muted", "Compares two or more strategies."))
+      }
+      parts <- trimws(strsplit(input$nnt_years %||% "", ",", fixed = TRUE)[[1L]])
+      years <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
+      args <- list(res, years = years)
+      if (startsWith(what, "state:")) args$states <- sub("^state:", "", what)
+      if (startsWith(what, "outcome:")) args <- list(res, outcome = sub("^outcome:", "", what))
+      tab <- tryCatch(do.call(pex_nnt, args),
+                      error = function(e) sub("^pex_nnt\\(\\): ", "", conditionMessage(e)))
+      if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
+      shiny::HTML(.pex_html_table(.pex_nnt_table(tab), "lrrrrr",
+                                  caption = paste("Against", .pex_comparator(res$model))))
     })
     output$res_paths <- shiny::renderTable({
       res <- need_results()

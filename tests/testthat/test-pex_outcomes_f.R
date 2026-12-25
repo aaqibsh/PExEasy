@@ -45,3 +45,16 @@ test_that("outcomes counted in their own units follow the trace and the tree (D2
   expect_named(pex_outcomes(psa), c("outcome", "strategy", "better", "mean", "lower", "upper",
                                     "difference", "difference_lower", "difference_upper"))
 })
+
+test_that("pex_nnt gives the absolute risk reduction and number needed to treat (D263)", {
+  r <- pex_run(pex_example("hiv"))
+  tab <- pex_nnt(r, years = c(5, 10))
+  dead <- \(s, y) r$trace[[s]][y + 1, "Death"]
+  expect_equal(tab$arr, dead("Monotherapy", c(5, 10)) - dead("Combination", c(5, 10)))
+  expect_equal(tab$nnt, 1 / abs(tab$arr))
+  expect_identical(tab$effect, c("treat", "treat"))
+  expect_match(pex_report(r$model), "Number needed to treat")
+  tree <- pex_run(pex_example("tegaderm_tree"))
+  expect_equal(pex_nnt(tree, outcome = "crbsi")$arr, 0.0148 - 0.0059496, tolerance = 1e-3)
+  expect_error(pex_nnt(tree), "no cohort trace")
+})

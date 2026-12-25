@@ -1306,6 +1306,7 @@ img, svg { max-width: 100%; height: auto; }
                                check.names = FALSE),
                     "llrr", caption = "Costs by category"),
     .pex_report_outcomes(res),
+    .pex_report_nnt(res),
     .pex_report_by_state(res),
     "<h3>Cohort trace</h3>",
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
