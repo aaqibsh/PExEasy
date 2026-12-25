@@ -162,8 +162,8 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
 | 67 | Unit costs by country | Licenses and yearly updates to check. | Low | M | Done |
-| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Chosen |
-| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Chosen |
+| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Done |
+| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Done |
 | 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Done |
 
 ### New uses beyond decision models

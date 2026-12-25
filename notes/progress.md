@@ -28348,6 +28348,10 @@ Section, normalizer, grid, Check-page panel, report section and `pex_add_note()`
 
 tools/build_pexeasy_web.R; checked with a local build and Playwright: online visit, then offline reload: the app starts and responds. No unit test (the build is a tool).
 
+## 11.195 Nine more reference cases of HTA bodies (D328)
+
+R/pex_model_f.R (`.pex_hta_presets` in `local()`, help text), a test in test-pex_model_f.R (passes). That file's run also shows 7 failures that predate this batch: expectations written before D209 (truncnormal in the distribution list), D223 (`general_qalys` in the analysis settings), D250 (`n` in calibration targets), the warning that the cohort is still alive at the end of the horizon (the Dirichlet test), and two `rbind()` calls of sections that have gained columns (lines 834, 909). Left for the testing pass, where recorded decisions allow the test changes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -380,30 +380,51 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 # for effects, the currency, the threshold per QALY where the body names one
 # (else NA), the discount rates of the scenarios it asks for, and where each
 # value comes from. Checked against the bodies' documents in December 2026
-# (SMC, IQWiG and ZIN added by D248).
-.pex_hta_presets <- data.frame(
-  preset = c("nice", "smc", "cda_amc", "icer", "pbac", "has", "iqwig", "zin", "tlv", "c2h",
-             "green_book"),
-  body = c("NICE (England)", "SMC (Scotland)", "CDA-AMC (Canada)", "ICER (United States)",
-           "PBAC (Australia)", "HAS (France)", "IQWiG (Germany)", "ZIN (Netherlands)",
-           "TLV (Sweden)", "C2H (Japan)", "HM Treasury Green Book (UK public sector)"),
-  discount_costs = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.03, 0.03, 0.02, 0.03),
-  discount_effects = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.015, 0.03, 0.02,
-                       1.03 / 1.02 - 1),
-  currency = c("GBP", "GBP", "CAD", "USD", "AUD", "EUR", "EUR", "EUR", "SEK", "JPY", "GBP"),
-  wtp = c(25000, 25000, NA, 100000, NA, NA, NA, NA, NA, 5000000, NA),
+# (SMC, IQWiG and ZIN added by D248; nine more bodies by D328).
+.pex_hta_presets <- local({
+  presets <- data.frame(
+    preset = c("nice", "smc", "cda_amc", "icer", "pbac", "has", "iqwig", "zin", "tlv", "c2h",
+               "green_book", "hiqa", "htain", "hitap", "conitec", "hira", "noma", "kce",
+               "aotmit", "iets"),
+    body = c("NICE (England)", "SMC (Scotland)", "CDA-AMC (Canada)", "ICER (United States)",
+             "PBAC (Australia)", "HAS (France)", "IQWiG (Germany)", "ZIN (Netherlands)",
+             "TLV (Sweden)", "C2H (Japan)", "HM Treasury Green Book (UK public sector)",
+             "HIQA (Ireland)", "HTAIn (India)", "HITAP (Thailand)", "Conitec (Brazil)",
+             "HIRA (South Korea)", "NOMA (Norway)", "KCE (Belgium)", "AOTMiT (Poland)",
+             "IETS (Colombia)"),
+    discount_costs = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.03, 0.03, 0.02, 0.03,
+                       0.04, 0.03, 0.03, 0.05, 0.045, 0.04, 0.03, 0.05, 0.05),
+    discount_effects = c(0.035, 0.035, 0.015, 0.03, 0.05, 0.025, 0.03, 0.015, 0.03, 0.02,
+                         1.03 / 1.02 - 1, 0.04, 0.03, 0.03, 0.05, 0.045, 0.04, 0.015, 0.035,
+                         0.05),
+    currency = c("GBP", "GBP", "CAD", "USD", "AUD", "EUR", "EUR", "EUR", "SEK", "JPY", "GBP",
+                 "EUR", "INR", "THB", "BRL", "KRW", "NOK", "EUR", "PLN", "COP"),
+    wtp = c(25000, 25000, NA, 100000, NA, NA, NA, NA, NA, 5000000, NA,
+            20000, NA, 160000, 40000, NA, 275000, NA, 270624, NA))
   # Rates that change after some years (D249, D261): France's falls after 30
-  # years; the Green Book's in two steps, and its health effects' value rises
-  # 2% a year, which is discounting them at (1 + r) / 1.02 - 1.
-  after_years = I(c(rep(list(numeric(0)), 5L), list(30), rep(list(numeric(0)), 4L),
-                    list(c(30, 75)))),
-  after_costs = I(c(rep(list(numeric(0)), 5L), list(0.015), rep(list(numeric(0)), 4L),
-                    list(c(0.025, 0.0225)))),
-  after_effects = I(c(rep(list(numeric(0)), 5L), list(0.015), rep(list(numeric(0)), 4L),
-                      list(c(1.025, 1.0225) / 1.02 - 1))),
-  scenario_rates = I(list(0.015, c(0, 0.06), c(0.03, 0), numeric(0), c(0.035, 0),
-                          c(0.045, 0), c(0, 0.05), 0, c(0, 0.05), numeric(0), numeric(0))),
-  source = c(
+  # years; the Green Book's and Norway's in two steps. The Green Book's health
+  # effects' value rises 2% a year, which is discounting them at
+  # (1 + r) / 1.02 - 1.
+  after <- list(
+    has = list(years = 30, costs = 0.015, effects = 0.015),
+    green_book = list(years = c(30, 75), costs = c(0.025, 0.0225),
+                      effects = c(1.025, 1.0225) / 1.02 - 1),
+    noma = list(years = c(40, 75), costs = c(0.03, 0.02), effects = c(0.03, 0.02)))
+  part <- function(x) {
+    I(lapply(presets$preset, function(p) if (is.null(after[[p]])) numeric(0) else after[[p]][[x]]))
+  }
+  presets$after_years <- part("years")
+  presets$after_costs <- part("costs")
+  presets$after_effects <- part("effects")
+  scenario_rates <- list(
+    nice = 0.015, smc = c(0, 0.06), cda_amc = c(0.03, 0), icer = numeric(0),
+    pbac = c(0.035, 0), has = c(0.045, 0), iqwig = c(0, 0.05), zin = 0, tlv = c(0, 0.05),
+    c2h = numeric(0), green_book = numeric(0), hiqa = c(0, 0.03, 0.05, 0.1),
+    htain = c(0, 0.05), hitap = c(0, 0.06), conitec = 0, hira = c(0, 0.03), noma = numeric(0),
+    kce = c(0, 0.03, 0.05), aotmit = 0, iets = c(0, 0.035, 0.07, 0.12))
+  stopifnot(identical(names(scenario_rates), presets$preset))
+  presets$scenario_rates <- I(unname(scenario_rates))
+  presets$source <- c(
     paste("NICE health technology evaluations manual (2022, reviewed March 2026): 3.5% a",
           "year; 1.5% only in exceptional cases. Threshold 25,000 to 35,000 GBP per QALY",
           "from 2026 (the lower end is set)."),
@@ -441,7 +462,46 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
           "years 31 to 75 and 2.25% for years 76 to 125 (kept after year 125, which the Green",
           "Book does not discount). For public sector appraisal, not an HTA body. Its health",
           "discount rate was removed: the value of health effects rises 2% a year, which is",
-          "the same as discounting them at about 0.98%, 0.49% and 0.25%. No threshold.")))
+          "the same as discounting them at about 0.98%, 0.49% and 0.25%. No threshold."),
+    paste("HIQA, National Guidelines for the Economic Evaluation of Health Technologies in",
+          "Ireland, version 2.0 (March 2025), Table 1.1 and section 2.14: 4% a year on costs",
+          "and outcomes, varied between 0% and 10% and by 1% either way. Ireland has no stated",
+          "threshold; results give the probability of cost effectiveness at 20,000 and 45,000",
+          "EUR per QALY (the lower is set)."),
+    paste("Department of Health Research, Health Technology Assessment in India: A Manual",
+          "(October 2018), chapter 16, the HTAIn reference case (kept by the 2023 Indian",
+          "reference case): 3% a year on costs and outcomes, varied from 0% to 5%. No formal",
+          "threshold (1 times GDP per capita is suggested until one is set)."),
+    paste("Guideline for Health Technology Assessment in Thailand, updated edition 2019",
+          "(published 2021), section 5.6: 3% a year on costs and outcomes, varied from 0% to",
+          "6% (for horizons over 30 years, also outcomes discounted 2.5 points below costs);",
+          "section 6.3.3: the threshold of 160,000 THB per QALY."),
+    paste("Brazilian Ministry of Health, Methodological guideline for economic evaluation in",
+          "health, 3rd edition (2026), item 5.1.7: 5% a year on costs and effects, with an",
+          "undiscounted scenario; section 2.9: Conitec's reference threshold of 40,000 BRL per",
+          "QALY (up to three times that in specified situations)."),
+    paste("HIRA, Guidelines for economic evaluation of pharmaceuticals (revised 20 January",
+          "2021), section 2-5: 4.5% a year on costs and outcomes, with 0% and 3% as",
+          "sensitivity analyses. No stated threshold."),
+    paste("Norwegian Medical Products Agency, Submission guideline for single technology",
+          "assessments of medical products (updated 8 December 2026), section 11.8: 4% a year",
+          "for years 0 to 39, 3% for years 40 to 74 and 2% from year 75 (Ministry of Finance",
+          "circular R-109). The thresholds in use run from 275,000 to 825,000 NOK per QALY by",
+          "severity (the agency's report of 5 January 2026; the lower end is set)."),
+    paste("KCE Reports 183C, Belgian guidelines for economic evaluations and budget impact",
+          "analyses, second edition (2012), guideline 12: 3% a year for costs and 1.5% for",
+          "health effects, with scenarios at 3%, 0% and 5% for both. Belgium applies no",
+          "threshold."),
+    paste("AOTMiT, HTA guidelines version 4.0 (24 November 2026), section 6.8: 5% a year on",
+          "costs and 3.5% on outcomes, with 0% for both as a sensitivity analysis. The",
+          "threshold is set by law at 3 times GDP per capita: 270,624 PLN per QALY from the",
+          "statistics office's notice of 29 October 2026 (3 x 90,208, calculated here; it",
+          "changes each autumn)."),
+    paste("IETS, Manual for economic evaluations in health (2014), section 2.4: 5% a year on",
+          "costs and outcomes, with 0%, 3.5%, 7% and 12% as sensitivity analyses. No threshold",
+          "in pesos: ICERs are compared with 1 and 3 times GDP per capita."))
+  presets
+})
 
 #' Reference cases of HTA bodies
 #'
@@ -454,10 +514,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #' The values were checked against each body's document in December 2026.
 #' Guidelines change: check the current one before a submission. A body that
 #' names no threshold leaves the model's willingness to pay as it is (in the
-#' new currency, so check it). France's rate, which falls after 30 years, and
-#' the UK Green Book's, which falls after 30 and 75 years, give a Markov or
-#' partitioned survival model `discount_after` and the later rates (D249,
-#' D261); a simulation keeps the first rate. The Green Book (2026) no longer
+#' new currency, so check it). Where a body names a range, its lower end is
+#' set; Ireland names no threshold but asks for results at 20,000 and 45,000
+#' EUR per QALY (the lower is set), and Poland's threshold, 3 times GDP per
+#' capita by law, changes each autumn. France's rate, which falls after 30
+#' years, the UK Green Book's, which falls after 30 and 75 years, and Norway's,
+#' which falls after 40 and 75 years, give a Markov or partitioned survival
+#' model `discount_after` and the later rates (D249, D261); a simulation keeps
+#' the first rate. The Green Book (2026) no longer
 #' has a discount rate of its own for health: the value of health effects
 #' rises 2% a year, which is the same as discounting them at
 #' \eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'

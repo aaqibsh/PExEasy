@@ -35,10 +35,14 @@ gives a model a body's discount rates, currency and threshold.
 The values were checked against each body's document in December 2026.
 Guidelines change: check the current one before a submission. A body that
 names no threshold leaves the model's willingness to pay as it is (in the
-new currency, so check it). France's rate, which falls after 30 years, and
-the UK Green Book's, which falls after 30 and 75 years, give a Markov or
-partitioned survival model \code{discount_after} and the later rates (D249,
-D261); a simulation keeps the first rate. The Green Book (2026) no longer
+new currency, so check it). Where a body names a range, its lower end is
+set; Ireland names no threshold but asks for results at 20,000 and 45,000
+EUR per QALY (the lower is set), and Poland's threshold, 3 times GDP per
+capita by law, changes each autumn. France's rate, which falls after 30
+years, the UK Green Book's, which falls after 30 and 75 years, and Norway's,
+which falls after 40 and 75 years, give a Markov or partitioned survival
+model \code{discount_after} and the later rates (D249, D261); a simulation keeps
+the first rate. The Green Book (2026) no longer
 has a discount rate of its own for health: the value of health effects
 rises 2\% a year, which is the same as discounting them at
 \eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'

@@ -763,6 +763,24 @@ test_that("pex_apply_preset knows SMC, IQWiG and ZIN (D248)", {
   expect_identical(nrow(pex_add_discount_scenarios(m, 0)$scenarios) > 0L, TRUE)
 })
 
+test_that("pex_apply_preset knows nine more HTA bodies (D328)", {
+  m <- pex_apply_preset(pex_example("hiv"), "noma")
+  expect_equal(m$settings[c("discount_costs", "discount_after", "discount_costs_after",
+                            "discount_effects_after", "currency", "wtp")],
+               list(discount_costs = 0.04, discount_after = c(40, 75),
+                    discount_costs_after = c(0.03, 0.02), discount_effects_after = c(0.03, 0.02),
+                    currency = "NOK", wtp = 275000))
+  m <- pex_apply_preset(m, "kce")
+  expect_equal(m$settings[c("discount_costs", "discount_effects", "currency", "wtp")],
+               list(discount_costs = 0.03, discount_effects = 0.015, currency = "EUR",
+                    wtp = 275000))
+  expect_true(is.na(m$settings$discount_after))
+  presets <- pex_hta_presets()
+  expect_true(all(c("hiqa", "htain", "hitap", "conitec", "hira", "aotmit", "iets") %in%
+                    presets$preset))
+  expect_equal(presets$scenario_rates[[which(presets$preset == "iets")]], c(0, 0.035, 0.07, 0.12))
+})
+
 test_that("pex_validate checks transitions given as yearly rates", {
   expect_error(pex_settings(transitions = "odds"), "transitions")
   m <- pex_test_three_state()
