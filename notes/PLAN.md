@@ -1562,3 +1562,92 @@ after first release, work on sources for parameters"
 - **Moved to the testing pass:** the test gaps (item 17), which are testing
   work rather than improvements to the tool.
 
+### 8.7 Features that would make the tool more complete (25 December 2026)
+
+Asked by the user after 11.122 ("what more features ... exhaustively, be it in
+our deferred list or not"); not tests, checks or release work. Value H/M/L;
+size S (about one batch), M (2 to 4), L (5 or more). Not yet chosen.
+
+**A. New kinds of models.** 1. A decision tree followed by a Markov model
+(H, M). 2. Diagnostic tests and screening: accuracy builds the branches,
+tests in a row, screening intervals with a preclinical state (H, M-L). 3. A
+Markov model run person by person, with histories (M, M). 4. Cycles that
+change length (M, M). 5. A cohort with a mix of ages and sexes, run as
+weighted groups (M, S). 6. A state-transition model from a partitioned
+survival model's patient data, TSD 19 (M, M; was "not now"). 7. More
+templates and replicated published models (M, S each).
+
+**B. Where the numbers come from.** 8. Meta-analysis of an input, fixed or
+random effects (H, S-M). 9. Bucher indirect comparison (M, S). 10. Network
+meta-analysis in the tool (M, L). 11. MAIC and STC, TSD 18 (H, M). 12.
+Expert elicitation, SHELF-style fits and pooling (H, M). 13. A distribution
+calculator with the distribution drawn (H, S). 14. A converter of rates,
+probabilities, odds and relative risks, medians (M, S).
+
+**C. Costs.** 15. Drug costs from dosing: weight or body surface, vials,
+wastage, dose intensity, schedules, stopping rules (H, M). 16. Resource use
+times unit cost tables per state (M, S). 17. Productivity and informal care
+costs; payer and societal views side by side (H, M). 18. Discounts and
+managed entry agreements (M, S-M). 19. A price drop at patent expiry (L, S).
+
+**D. Outcomes beyond QALYs.** 20. Natural-unit outcomes in cohort models and
+trees (events, cost per event avoided, cost-consequence table) (H, M). 21.
+DALYs (H, M). 22. Cost-benefit and return on investment (M, S-M). 23.
+Extended CEA, financial risk protection (M, M). 24. Health displaced by the
+budget impact; NICE's 20 million pound flag (M, S). 25. MCDA (L, M). 26.
+Number needed to treat and absolute risk reduction (M, S).
+
+**E. Survival curves.** 27. Fits with covariates such as age and sex (H,
+M-L). 28. A test of proportional hazards (M, S). 29. Piecewise exponential
+fits (M, S). 30. Long-term data or expert opinion in the extrapolation;
+blended curves (H, M). 31. Relative survival fits in the app, with cure,
+TSD 21 (M, M). 32. Treatment switching adjustment, TSD 16 (H, L). 33.
+Bootstrap curve uncertainty (L, S-M). 34. A model selection report, TSD 14
+and 21 (M, S).
+
+**F. Uncertainty and value of information.** 35. A price-acceptability
+curve and value-based prices from the PSA (M, S). 36. A regression
+metamodel of the PSA (M, S). 37. The value of information per scenario and
+subgroup (M, S-M; was "if asked"). 38. EVSI of a survival trial (M, M). 39.
+The value of implementation (L, S). 40. Weighted scenarios averaged in the
+PSA (structural uncertainty) (M, M). 41. The PSA of the DCEA (L, M; was
+later). 42. IMIS, MCMC, Sobol points (L, S-M; put off). 43. Calibration of
+patient-level simulations (M, M-L).
+
+**G. Simulations.** 44. Patient histories as timelines (M, S). 45. The
+builder: resources, characteristics that change over time, treatment
+sequences (M, M each). 46. The spread of outcomes per patient (L, S).
+
+**H. Outputs.** 47. Any plot downloaded as PNG, SVG or PDF (H, S). 48. Plots
+styled (titles, names, colors, ranges) (M, S-M). 49. PowerPoint slides (M,
+M). 50. NICE submission tables (M, S-M). 51. A plain-language summary (M,
+S). 52. Models imported from an Excel template, CSV files or heemod (M-H,
+M). 53. Philips and AdViSHE checklists (L, S).
+
+**I. The app.** 54. The model drawn with the mouse (H, L). 55. Formula help
+while typing (H, M). 56. A map of where each input is used (M, S-M). 57.
+Notes and review comments on rows (M, S-M). 58. Named versions and two
+versions' results side by side (M, S-M). 59. Units on inputs (M, S-M). 60.
+Phone layout; dark mode (L, M and S). 61. Offline after the first visit (M,
+M). 62. A teaching mode with checked exercises (H, M).
+
+**J. Built-in data.** 63. Utility norms of more countries (H, S-M). 64.
+EQ-5D value sets and 5L to 3L mapping (M, M). 65. Thresholds by country (M,
+S). 66. GBD disability weights, for 21 (M, S). 67. Unit costs by country
+(L, M).
+
+**K. New uses.** 68. Within-trial CEA (M, M). 69. QALYs from repeated EQ-5D
+(M, S). 70. The best set of programmes under a budget, WHO-CHOICE style (M,
+M). 71. Headroom for early HTA (M, S).
+
+**L. Put off earlier.** 72. A live Excel model, after the first release (H,
+L). 73. The "i" buttons with referenced definitions (M, M). 74. Languages,
+phase 2 (M, L). 75. HIQA's reference case, when its site works (L, S).
+
+**Not recommended:** transmission models (never); a hosted server, accounts
+or live co-editing; WARDEN's own upkeep (Mori, `pat_i`), which is not a
+feature.
+
+**Claude's order:** 20; 47; 13 and 14; 8 and 9; 15; 1; 2; 21, 65 and 66; 30,
+28 and 29; 17 and 63. Then 11, 12, 55, 62, 52.
+
