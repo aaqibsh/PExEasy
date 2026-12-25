@@ -28366,6 +28366,10 @@ R/run_sim.R (`simulations`), R/pex_des_f.R (`.pex_des_engine(simulations)`, `.pe
 
 Also fixed (found testing this): since 11.34, every simulation whose formulas draw with `draw_tte()` or `rpoisgamma()` failed on the website with "object 'draw_tte' not found", as `.pex_draws_checked()` looked the functions up on the search path, which on the website does not hold the engine. It now takes their arguments from `.pex_des_seeded`, which holds them with their defaults (a test checks that they match the engine's). All 18 simulation examples run with the app's sources loaded as the website loads them, and the base case runs in the local build with the engine.
 
+## 11.199 The first visit no longer waits for the offline cache (D327)
+
+tools/build_pexeasy_web.R: the files are cached in the background after the app's page is asked for, not at the worker's install, which made every first visit download the whole build (108 MB) before the app started (found when the preview took over five minutes to start once). The listener that starts it comes before Shinylive's, as requests that Shinylive's answers reach no later listener (seen with a trace in the worker). Checked on a local build in Chromium: worker ready at once, 218 files cached in the background, offline reload starts the app.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

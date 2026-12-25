@@ -132,27 +132,43 @@ if (file.exists(sw)) {
   set_line(paste0("^(\\s*)if \\(request\\.url\\.startsWith\\(baseUrl \\+ \"/shinylive/\"\\) \\|\\| ",
                   "request\\.url === baseUrl \\+ \"/favicon\\.ico\"\\) \\{$"),
            "\\1if (request.url.startsWith(baseUrl + \"/\") && networkResponse.ok) {")
-  # On the first visit the page, and webR's worker with the files it reads
-  # as it starts, load before this worker controls them, so nothing they
-  # fetch is cached: at install, the worker fetches every file of the build
-  # (but the editor page and backups), eight at a time. A file that cannot be
-  # fetched is left to the cache of a later visit. Files added after the
-  # build (the simulation engine of the site's workflow) are cached when used.
+  # Files that the app does not fetch on a visit, and those of the first
+  # page, which loads before this worker controls it, are cached too: every
+  # file of the build (but the editor page and backups), four at a time,
+  # skipping those already cached. This starts ten seconds after the app's
+  # own page is asked for, so that it neither delays the worker's install,
+  # which the first visit waits for, nor competes with the app's start; a
+  # file that cannot be fetched is left to a later visit. Files added after
+  # the build (the site's simulation engine) are cached when used. The
+  # listener that starts it comes before Shinylive's: the requests that
+  # Shinylive's answers reach no listener added after it.
   files <- list.files(destdir, recursive = TRUE)
   files <- files[!grepl("^edit/|[.]bak$|pyodide|^shinylive-sw[.]js$", files)]
-  js <- c(js, "",
-          "// PExEasy (D327): every file of the build, cached at install.",
+  js <- c("// PExEasy (D327): every file of the build, cached in the background.",
           paste0("const pexPrecache = [\"./\", ",
                  paste0("\"./", utils::URLencode(files), "\"", collapse = ", "), "];"),
-          "self.addEventListener(\"install\", (event) => {",
-          "  event.waitUntil((async () => {",
-          "    const cache = await caches.open(version + cacheName);",
-          "    for (let i = 0; i < pexPrecache.length; i += 8) {",
-          "      await Promise.all(pexPrecache.slice(i, i + 8).map(",
-          "        (u) => cache.add(u).catch(() => undefined)));",
-          "    }",
-          "  })());",
+          "let pexPrecaching = null;",
+          "function pexPrecacheRest() {",
+          "  if (pexPrecaching === null) {",
+          "    pexPrecaching = (async () => {",
+          "      await new Promise((resolve) => setTimeout(resolve, 10000));",
+          "      const cache = await caches.open(version + cacheName);",
+          "      for (let i = 0; i < pexPrecache.length; i += 4) {",
+          "        await Promise.all(pexPrecache.slice(i, i + 4).map(async (u) => {",
+          "          if (!(await cache.match(u))) await cache.add(u).catch(() => undefined);",
+          "        }));",
+          "      }",
+          "    })().finally(() => { pexPrecaching = null; });",
+          "  }",
+          "  return pexPrecaching;",
+          "}",
+          "self.addEventListener(\"fetch\", (event) => {",
+          "  const request = event.request;",
+          "  if (request.mode === \"navigate\" && /\\/app_[^/]+\\/$/.test(new URL(request.url).pathname)) {",
+          "    event.waitUntil(pexPrecacheRest());",
+          "  }",
           "});",
+          "", js, "",
           "// webR's file system asks the size of a file (HEAD) before reading it:",
           "// answered from the cached copy, so it also works offline.",
           "self.addEventListener(\"fetch\", (event) => {",
