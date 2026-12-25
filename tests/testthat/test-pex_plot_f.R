@@ -993,3 +993,19 @@ test_that("pex_plot_style sets the colours of the plots (D306)", {
   pex_plot_style(old)
   expect_identical(.pex_palette(), .pex_pal)
 })
+
+test_that("the diagram marks states and arrows, and the model is drawn with the mouse (D312)", {
+  m <- pex_example("sick_sicker")
+  svg <- pex_diagram_svg(m, "SoC", interactive = TRUE)
+  expect_match(svg, "data-state=\"Healthy\"", fixed = TRUE)
+  expect_match(svg, "class=\"pex-edge\" data-from=\"Healthy\" data-to=\"Sick\"", fixed = TRUE)
+  expect_match(svg, "class=\"hit\"", fixed = TRUE)
+  expect_false(grepl("data-state", pex_diagram_svg(m, "SoC"), fixed = TRUE))
+  m2 <- .pex_set_transition(m, "Sicker", "Healthy", m$strategies$name, "0.01")
+  tr <- m2$transitions
+  expect_true(all(tr$expression[tr$from == "Sicker" & tr$to == "Healthy"] == "0.01"))
+  expect_equal(sum(tr$from == "Sicker" & tr$to == "Healthy"), nrow(m$strategies))
+  m3 <- .pex_add_state(m, "Remission")
+  expect_identical(utils::tail(m3$states$name, 1L), "Remission")
+  expect_error(.pex_add_state(m, "Healthy"), "unique")
+})

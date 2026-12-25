@@ -4,7 +4,7 @@
 \alias{pex_diagram_svg}
 \title{State-transition, event or tree diagram as SVG}
 \usage{
-pex_diagram_svg(model, strategy = NULL, values = FALSE)
+pex_diagram_svg(model, strategy = NULL, values = FALSE, interactive = FALSE)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -16,6 +16,10 @@ for one strategy.}
 
 \item{values}{For a decision tree, \code{TRUE} writes each node's expected cost
 and QALYs under it, from \code{\link[=pex_tree_rollback]{pex_tree_rollback()}} (D270).}
+
+\item{interactive}{For a Markov model, \code{TRUE} marks each state and arrow
+with its name (\code{data-state}, \code{data-from}, \code{data-to}) and gives each arrow
+a wider invisible stroke, so that the app knows which was clicked (D312).}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

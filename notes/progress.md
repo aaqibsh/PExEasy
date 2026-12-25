@@ -28292,6 +28292,10 @@ New R/pex_exercise_f.R and tests/testthat/test-pex_exercise_f.R (run once: 9 pas
 
 R/pex_app_f.R (the switch; `kept_versions`), pex.css. Browser walk of group 8's interface items in Chromium (exercise start and check, an "i" popover, formula suggestions, a mistake and a value, dark mode, a 390 px phone): no page or server errors. Regression: since the D307 commit, `versions` (kept versions) hid the grids' `versions`, and every grid update failed with "object of type 'closure' is not subsettable"; fixed by the rename.
 
+## 11.180 The model drawn with the mouse (D312); group 8 done
+
+R/pex_plot_f.R (`interactive`), R/pex_model_f.R (`.pex_add_state()`, `.pex_set_transition()`), the server's dialogs, pex-app.js. One test (run once: 8 passed). Browser walk in Chromium: an arrow's dialog (a bad formula refused, then 0.123 shown on the arrow), an arrow drawn between two states, a state added; no page or server errors, no backdrop left. Group 8 (48, 58, 55, 73, 62, 60, 54) is done; item 45's remaining builder parts (shared resources and queues, characteristics that change over time) follow group 9.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

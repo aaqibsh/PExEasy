@@ -4885,3 +4885,35 @@ pex_thresholds <- function(country = NULL) {
   rownames(out) <- NULL
   out
 }
+
+# The edits of the model drawn with the mouse (D312). A state is added
+# through the states grid's own path, so it gets what a state added there
+# gets; a transition's formula is set in some strategies, adding its row where
+# there is none.
+.pex_add_state <- function(model, name, dead = FALSE) {
+  st <- model$states
+  rows <- data.frame(.id = c(paste0("r", seq_len(nrow(st))), ""), name = c(st$name, name),
+                     description = c(st$description, ""), initial = c(st$initial, 0),
+                     dead = c(st$dead, isTRUE(dead)),
+                     max_cycle_in_state = c(st$max_cycle_in_state, NA),
+                     stringsAsFactors = FALSE)
+  out <- .pex_grid_set(model, "states", rows)
+  if (!is.null(out$error)) stop(out$error, call. = FALSE)
+  out$model
+}
+
+.pex_set_transition <- function(model, from, to, strategies, expression) {
+  x <- unclass(model)
+  tr <- x$transitions
+  for (s in strategies) {
+    k <- which(tr$strategy == s & tr$from == from & tr$to == to)
+    if (length(k) > 0L) {
+      tr$expression[k] <- expression
+    } else {
+      tr <- rbind(tr, data.frame(strategy = s, from = from, to = to, expression = expression,
+                                 stringsAsFactors = FALSE))
+    }
+  }
+  x$transitions <- tr
+  .pex_as_model(x)
+}

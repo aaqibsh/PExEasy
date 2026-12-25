@@ -2340,6 +2340,12 @@ pexeasy_app <- function(model = NULL) {
         .pex_grid_div("grid_initial_shares")),
       bslib::card(
         bslib::card_header("State diagram"),
+        # The model drawn with the mouse (D312); the tables above do the same
+        # from the keyboard.
+        shiny::p(class = "text-muted",
+                 "Click an arrow to set its probability in this strategy, or click a state",
+                 "and then another to draw an arrow between them."),
+        shiny::actionButton("dg_add_state", "Add a state", class = "mb-2 align-self-start"),
         shiny::uiOutput("diagram", class = "pex-diagram"))),
     bslib::nav_panel(
       "6. Survival curves", value = "curves",
@@ -6091,7 +6097,94 @@ pexeasy_app <- function(model = NULL) {
     }, align = "lrrr")
 
     output$diagram <- shiny::renderUI({
-      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
+      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy, interactive = TRUE))
+    })
+    # The model drawn with the mouse (D312): pex-app.js sends the clicks on
+    # the transitions' diagram. A click on an arrow opens its probability; a
+    # click on a state, then on another, opens the arrow between them.
+    dg_from <- shiny::reactiveVal(NULL)
+    dg_edge <- shiny::reactiveVal(NULL)
+    dg_error <- shiny::reactiveVal(NULL)
+    output$dg_error <- shiny::renderUI({
+      e <- dg_error()
+      if (!is.null(e)) shiny::div(class = "text-danger", role = "alert", e)
+    })
+    show_from <- function(state) {
+      dg_from(state)
+      session$sendCustomMessage("pex-diagram-from", if (is.null(state)) "" else state)
+    }
+    edge_dialog <- function(from, to) {
+      m <- model()
+      s <- input$tr_strategy
+      if (is.null(s) || !s %in% m$strategies$name) s <- m$strategies$name[1L]
+      tr <- m$transitions
+      k <- which(tr$strategy == s & tr$from == from & tr$to == to)
+      dg_edge(list(from = from, to = to, strategy = s))
+      dg_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = paste(from, "to", to),
+        shiny::p("The probability of moving from ", shiny::strong(from), " to ",
+                 shiny::strong(to), " in each cycle, in the strategy ", shiny::strong(s),
+                 ": a number, a parameter, a formula, or C for what the other moves leave."),
+        shiny::textInput("dg_expr", "Probability", if (length(k)) tr$expression[k[1L]] else "",
+                         width = "100%"),
+        shiny::checkboxInput("dg_all", "The same in every strategy", FALSE),
+        shiny::uiOutput("dg_error"),
+        footer = shiny::tagList(shiny::modalButton("Cancel"),
+                                shiny::actionButton("dg_remove", "Remove the arrow"),
+                                shiny::actionButton("dg_save", "Save", class = "btn-primary")),
+        easyClose = TRUE))
+    }
+    shiny::observeEvent(input$diagram_click, {
+      m <- model()
+      if (!identical(m$type, "markov")) return()
+      cl <- input$diagram_click
+      if (identical(cl$kind, "edge") && isTRUE(all(c(cl$from, cl$to) %in% m$states$name))) {
+        show_from(NULL)
+        return(edge_dialog(cl$from, cl$to))
+      }
+      if (!identical(cl$kind, "state") || !isTRUE(cl$state %in% m$states$name)) {
+        return(show_from(NULL))
+      }
+      from <- dg_from()
+      if (is.null(from)) return(show_from(cl$state))
+      show_from(NULL)
+      if (!identical(from, cl$state)) edge_dialog(from, cl$state)
+    })
+    set_edge <- function(expr) {
+      e <- dg_edge()
+      if (is.null(e)) return()
+      expr <- trimws(expr %||% "")
+      if (!nzchar(expr)) expr <- "0"
+      probe <- .pex_formula_probe(model(), expr)
+      if (!isTRUE(probe$ok)) return(dg_error(probe$message))
+      strategies <- if (isTRUE(input$dg_all)) model()$strategies$name else e$strategy
+      m <- tryCatch(.pex_set_transition(model(), e$from, e$to, strategies, expr),
+                    error = function(err) conditionMessage(err))
+      if (is.character(m)) return(dg_error(m))
+      shiny::removeModal()
+      set_model(m)
+    }
+    shiny::observeEvent(input$dg_save, set_edge(input$dg_expr))
+    shiny::observeEvent(input$dg_remove, set_edge("0"))
+    shiny::observeEvent(input$dg_add_state, {
+      dg_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Add a state",
+        shiny::textInput("dg_state_name", "Name of the state", "", width = "100%"),
+        shiny::checkboxInput("dg_state_dead", "It is death", FALSE),
+        shiny::uiOutput("dg_error"),
+        footer = shiny::tagList(shiny::modalButton("Cancel"),
+                                shiny::actionButton("dg_state_add", "Add", class = "btn-primary"))))
+    })
+    shiny::observeEvent(input$dg_state_add, {
+      name <- trimws(input$dg_state_name %||% "")
+      if (!nzchar(name)) return(dg_error("Give the state a name."))
+      m <- tryCatch(.pex_add_state(model(), name, input$dg_state_dead),
+                    error = function(err) conditionMessage(err))
+      if (is.character(m)) return(dg_error(m))
+      shiny::removeModal()
+      set_model(m)
     })
     output$tree_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy,

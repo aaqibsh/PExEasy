@@ -245,6 +245,27 @@
   // true or false whenever that changes.
   var unsaved = false;
 
+  // The model drawn with the mouse (D312): clicks on the transitions'
+  // diagram go to R as diagram_click; R marks the state an arrow starts from
+  // with "pex-diagram-from" until the arrow's other end is clicked.
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target.closest || !target.closest("#diagram svg")) return;
+    var edge = target.closest(".pex-edge");
+    var node = target.closest(".pex-node");
+    var click = edge ? { kind: "edge", from: edge.getAttribute("data-from"),
+                         to: edge.getAttribute("data-to") }
+      : node ? { kind: "state", state: node.getAttribute("data-state") } : { kind: "blank" };
+    click.at = Date.now();
+    window.Shiny.setInputValue("diagram_click", click, { priority: "event" });
+  });
+
+  window.Shiny.addCustomMessageHandler("pex-diagram-from", function (state) {
+    document.querySelectorAll("#diagram .pex-node").forEach(function (node) {
+      node.classList.toggle("pex-from", state !== "" && node.getAttribute("data-state") === state);
+    });
+  });
+
   window.Shiny.addCustomMessageHandler("pex-unsaved", function (value) {
     unsaved = value === true;
     document.querySelectorAll(".pex-save").forEach(function (button) {

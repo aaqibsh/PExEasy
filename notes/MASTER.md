@@ -136,7 +136,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | Chosen |
+| 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | Done |
 | 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | Done |
 | 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Done |
 | 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Deferred |

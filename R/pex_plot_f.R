@@ -2169,6 +2169,9 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'   for one strategy.
 #' @param values For a decision tree, `TRUE` writes each node's expected cost
 #'   and QALYs under it, from [pex_tree_rollback()] (D270).
+#' @param interactive For a Markov model, `TRUE` marks each state and arrow
+#'   with its name (`data-state`, `data-from`, `data-to`) and gives each arrow
+#'   a wider invisible stroke, so that the app knows which was clicked (D312).
 #'
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
@@ -2184,7 +2187,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' events <- pex_diagram_svg(pex_example("ipd_sim"), strategy = "int")
 #' tree <- pex_diagram_svg(pex_example("migraine_tree"),
 #'                         strategy = "Sumatriptan")
-pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
+pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
   if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
@@ -2226,13 +2229,13 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
                    ifelse(tracked, paste0("\nTracks the time spent in the state (", tunnel,
                                           " cycles)."), "")),
     class = ifelse(st$dead, "sd", "sa"), second = ifelse(tracked, "time in state", ""),
-    rx = 8)
+    rx = 8, id = st$name)
   arrows <- data.frame(from = match(tr$from, st$name), to = match(tr$to, st$name),
                        label = tr$expression, class = rep("e", nrow(tr)),
                        hover = rep("", nrow(tr)))
   .pex_svg_diagram(boxes, arrows, paste0("State diagram", if (model$type != "psm") {
     paste(" for strategy", strategy)
-  }))
+  }), interactive = isTRUE(interactive) && model$type == "markov")
 }
 
 # A grey line of text in place of a diagram, at least 300 pixels wide and
@@ -2261,8 +2264,10 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
 # its text, hover text, class, second line ("" for none) and corner radius.
 # `arrows` has a row per arrow: the boxes it joins (row numbers of `boxes`),
 # its label ("" for none), class ("e", or "ec" for a dashed arrow) and hover
-# text ("" for none).
-.pex_svg_diagram <- function(boxes, arrows, aria) {
+# text ("" for none). With `interactive`, boxes carry their `id` and arrows
+# the ids of the boxes they join, and each arrow a wider invisible stroke
+# under it, for the app's clicks (D312).
+.pex_svg_diagram <- function(boxes, arrows, aria, interactive = FALSE) {
   bw <- 152
   bh <- 50
   pos <- cbind(boxes$x, boxes$y)
@@ -2367,12 +2372,23 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
     if (nzchar(arrows$hover[k])) {
       edges[k] <- paste0("<g><title>", .pex_xml(arrows$hover[k]), "</title>", edges[k], "</g>")
     }
+    if (interactive) {
+      first <- sub("^(<g><title>.*?</title>)?(<(path|line)[^>]*/>).*$", "\\2", edges[k],
+                   perl = TRUE)
+      hit <- sub("class=\"[^\"]*\"", "class=\"hit\"", first)
+      edges[k] <- paste0("<g class=\"pex-edge\" data-from=\"", .pex_xml(boxes$id[i]),
+                         "\" data-to=\"", .pex_xml(boxes$id[j]), "\">", hit, edges[k], "</g>")
+    }
   }
   shapes <- vapply(seq_len(nrow(boxes)), function(i) {
     x <- pos[i, 1L] - bw / 2
     y <- pos[i, 2L] - bh / 2
     two <- nzchar(boxes$second[i])
-    paste0("<g><title>", .pex_xml(boxes$title[i]),
+    paste0(if (interactive) {
+             paste0("<g class=\"pex-node\" data-state=\"", .pex_xml(boxes$id[i]), "\">")
+           } else {
+             "<g>"
+           }, "<title>", .pex_xml(boxes$title[i]),
            "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
            bh, "\" rx=\"", boxes$rx[i], "\" class=\"", boxes$class[i], "\"/><text x=\"",
            pos[i, 1L], "\" y=\"", pos[i, 2L] + if (two) -3 else 5, "\" class=\"sl\">",
@@ -2403,6 +2419,11 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
     ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".sl{font:15px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".st{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
+    if (interactive) {
+      paste0(".hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}",
+             ".pex-node{cursor:pointer}.pex-from rect{stroke:", .pex_palette()[2L],
+             ";stroke-width:4}")
+    },
     "</style>")
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
