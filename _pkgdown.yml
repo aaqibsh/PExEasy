@@ -78,6 +78,8 @@ reference:
       - pex_fit_piecewise
       - pex_ph_test
       - pex_survival_report
+      - pex_psm_to_stm
+      - pex_compare_psm
       - pex_average_curves
       - pex_add_curve_scenarios
       - pex_survival_fit

@@ -890,3 +890,23 @@ test_that("pex_survival_report gives survival at chosen years and the mean (D272
   pex_survival_report(fits, f)
   expect_gt(file.size(f), 1000)
 })
+
+test_that("pex_psm_to_stm fits the three moves and matches exponential life years (D293)", {
+  set.seed(2)
+  n <- 2000
+  arm <- rep(c("A", "B"), each = n)
+  lp <- ifelse(arm == "A", 0.5, 0.3)
+  t_prog <- rexp(2 * n, lp)
+  t_pre <- rexp(2 * n, 0.05)
+  death <- ifelse(t_prog < t_pre, t_prog + rexp(2 * n, 0.4), t_pre)
+  d <- data.frame(arm = arm, pfs_time = pmin(t_prog, t_pre, 30),
+                  pfs_event = as.integer(pmin(t_prog, t_pre) <= 30),
+                  os_time = pmin(death, 30), os_event = as.integer(death <= 30))
+  m <- pex_psm_to_stm(d, "arm", "pfs_time", "pfs_event", "os_time", "os_event",
+                      distribution = "exponential", cycle_length = 1 / 6, n_cycles = 240)
+  r <- pex_run(m)
+  truth <- c(A = 1 / 0.55 + (0.5 / 0.55) / 0.4, B = 1 / 0.35 + (0.3 / 0.35) / 0.4)
+  expect_equal(r$summary$ly_undisc, unname(truth), tolerance = 0.06)
+  cmp <- pex_compare_psm(r, r)
+  expect_true(all(cmp$difference == 0))
+})

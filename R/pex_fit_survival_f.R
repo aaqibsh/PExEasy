@@ -1956,3 +1956,138 @@ pex_survival_report <- function(fits, file = NULL, format = NULL, times = c(5, 1
   attr(out, "table") <- table
   invisible(out)
 }
+
+#' A state-transition model from a partitioned survival model's patient data
+#'
+#' Builds the three-state model that NICE DSU Technical Support Document 19
+#' recommends as a check of a partitioned survival model (D293): from each
+#' patient's times of progression-free and overall survival, it fits the
+#' moves from progression-free to progressed, from progression-free to death
+#' (deaths before progression), and from progressed to death, the last on the
+#' time since progression (a semi-Markov model). Each move is fitted with
+#' [pex_fit_survival()] with the arm as a group, the two ways out of
+#' progression-free compete within each cycle ([competing_prob()]), and every
+#' alive state has a utility of 1, so that its QALYs are life years to compare
+#' with the partitioned survival model's.
+#'
+#' @param data A data frame with a row per patient.
+#' @param arm The column of the arms, which become the strategies.
+#' @param pfs_time,pfs_event Columns of the time to progression or death and
+#'   whether it was observed (1) or censored (0).
+#' @param os_time,os_event Columns of the time to death and whether it was
+#'   observed.
+#' @param distribution The distribution fitted to every move.
+#' @param unit The unit of the times, as in [pex_fit_survival()].
+#' @param cycle_length,n_cycles The model's cycle length in years and number
+#'   of cycles.
+#'
+#' @return A Markov model with the states `"Progression-free"`, `"Progressed"`
+#'   and `"Dead"`, with the attribute `fits`, the three fits.
+#' @references Woods B, Sideris E, Palmer S, Latimer N, Soares M (2017). NICE
+#'   DSU Technical Support Document 19: partitioned survival analysis for
+#'   decision modelling in health care.
+#' @seealso [pex_fit_survival()], [pex_compare_psm()]
+#' @export
+pex_psm_to_stm <- function(data, arm, pfs_time, pfs_event, os_time, os_event,
+                           distribution = "weibull", unit = "years", cycle_length = 1 / 12,
+                           n_cycles = 240L) {
+  fn <- "pex_psm_to_stm"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  cols <- c(arm, pfs_time, pfs_event, os_time, os_event)
+  if (!is.data.frame(data) || !is.character(cols) || length(cols) != 5L ||
+      !all(cols %in% names(data))) {
+    refuse("name the columns of 'data' for the arm, the times and the events.")
+  }
+  pt <- data[[pfs_time]]
+  ot <- data[[os_time]]
+  pe <- data[[pfs_event]] %in% c(1, TRUE)
+  oe <- data[[os_event]] %in% c(1, TRUE)
+  if (!is.numeric(pt) || !is.numeric(ot) || any(!is.finite(pt) | !is.finite(ot) | pt < 0) ||
+      any(pt > ot + 1e-9)) {
+    refuse("times must be numbers of 0 or more, each progression-free time at most the ",
+           "overall survival time.")
+  }
+  died_first <- pe & oe & ot <= pt + 1e-9
+  progressed <- pe & !died_first
+  arms <- data[[arm]]
+  d1 <- data.frame(time = pt, event = as.integer(progressed), arm = arms)
+  d2 <- data.frame(time = pt, event = as.integer(died_first), arm = arms)
+  d3 <- data.frame(time = pmax(ot - pt, 1e-6), event = as.integer(oe), arm = arms)[progressed, ]
+  if (sum(d1$event) == 0L || sum(d3$event) == 0L) {
+    refuse("the data need progressions and deaths after progression.")
+  }
+  fit <- function(d, name, clock) {
+    f <- pex_fit_survival(d, "time", "event", name, group = "arm",
+                          distributions = distribution, unit = unit, clock = clock)
+    f[[distribution]]
+  }
+  f_prog <- fit(d1, "prog", "time")
+  f_post <- fit(d3, "postdeath", "time_in_state")
+  # Deaths before progression may be too few to fit: a constant rate of 0 then.
+  f_pre <- if (sum(d2$event) > 0L) fit(d2, "predeath", "time")
+  groups <- as.character(f_prog$formulas$arm)
+  prob <- function(f, g) if (is.null(f)) "0" else f$formulas$probability[f$formulas$arm == g]
+  tr <- do.call(rbind, lapply(groups, function(g) {
+    p1 <- prob(f_prog, g)
+    p2 <- prob(f_pre, g)
+    data.frame(strategy = g,
+               from = c("Progression-free", "Progression-free", "Progression-free",
+                        "Progressed", "Progressed", "Dead"),
+               to = c("Progressed", "Dead", "Progression-free", "Dead", "Progressed", "Dead"),
+               expression = c(paste0("competing_prob(", p1, ", ", p2, ")"),
+                              paste0("competing_prob(", p2, ", ", p1, ")"), "C",
+                              prob(f_post, g), "C", "1"))
+  }))
+  m <- pex_model(
+    name = "State-transition check of a partitioned survival model",
+    strategies = data.frame(name = groups),
+    states = data.frame(name = c("Progression-free", "Progressed", "Dead"),
+                        initial = c(1, 0, 0), dead = c(FALSE, FALSE, TRUE)),
+    transitions = tr,
+    state_values = data.frame(strategy = "", state = c("Progression-free", "Progressed"),
+                              value = "utility", expression = "1"),
+    settings = pex_settings(cycle_length = cycle_length, n_cycles = n_cycles,
+                            discount_costs = 0, discount_effects = 0))
+  for (f in Filter(Negate(is.null), list(f_prog, f_pre, f_post))) m <- pex_add_survival_fit(m, f)
+  structure(m, fits = list(progression = f_prog, death_before = f_pre, death_after = f_post))
+}
+
+#' Compare a partitioned survival model with its state-transition check
+#'
+#' The life years in each state of a partitioned survival model and of the
+#' state-transition model of [pex_psm_to_stm()] (D293), by strategy, with
+#' their differences; large differences point to the PSM's extrapolation
+#' (NICE DSU TSD 19). The states are matched by order: progression-free,
+#' progressed.
+#'
+#' @param psm,stm The results of [pex_run()] for the two models.
+#'
+#' @return A data frame with `strategy`, `state`, `psm`, `stm` and
+#'   `difference` (undiscounted life years).
+#' @seealso [pex_psm_to_stm()]
+#' @export
+pex_compare_psm <- function(psm, stm) {
+  if (!inherits(psm, "pex_results") || !inherits(stm, "pex_results")) {
+    stop("pex_compare_psm(): give the results of pex_run() for both models.", call. = FALSE)
+  }
+  alive <- \(r) r$model$states$name[!r$model$states$dead]
+  a1 <- alive(psm)
+  a2 <- alive(stm)
+  k <- min(length(a1), length(a2))
+  strategies <- intersect(psm$summary$strategy, stm$summary$strategy)
+  if (!length(strategies)) {
+    stop("pex_compare_psm(): the two models have no strategy of the same name.", call. = FALSE)
+  }
+  ly <- \(r, s, st) r$by_state$ly_undisc[r$by_state$strategy == s & r$by_state$state == st]
+  rows <- lapply(strategies, function(s) {
+    data.frame(strategy = s, state = c(a2[seq_len(k)], "All alive"),
+               psm = c(vapply(a1[seq_len(k)], \(st) ly(psm, s, st), 0),
+                       psm$summary$ly_undisc[psm$summary$strategy == s]),
+               stm = c(vapply(a2[seq_len(k)], \(st) ly(stm, s, st), 0),
+                       stm$summary$ly_undisc[stm$summary$strategy == s]))
+  })
+  out <- do.call(rbind, rows)
+  out$difference <- out$stm - out$psm
+  rownames(out) <- NULL
+  out
+}

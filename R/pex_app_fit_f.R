@@ -553,7 +553,33 @@
                    shiny::selectInput("fit_event", "Event column (1 or 0)", character(0),
                                       width = "14rem"),
                    shiny::selectInput("fit_group", "Group column (optional)", character(0),
-                                      width = "14rem"))),
+                                      width = "14rem")),
+        # A state-transition check of a partitioned survival model (D293).
+        bslib::accordion(
+          open = FALSE, class = "mt-2",
+          bslib::accordion_panel(
+            "Check a partitioned survival model (NICE TSD 19)",
+            shiny::p(class = "text-muted",
+                     "From the file's times of progression-free and overall survival, fit",
+                     "the moves of a three-state model and compare its life years with this",
+                     "partitioned survival model's. The arms are the group column."),
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("stm_pfs_time", "Progression-free time", character(0),
+                                          width = "13rem"),
+                       shiny::selectInput("stm_pfs_event", "Its event (1 or 0)", character(0),
+                                          width = "11rem"),
+                       shiny::selectInput("stm_os_time", "Overall survival time", character(0),
+                                          width = "13rem"),
+                       shiny::selectInput("stm_os_event", "Its event (1 or 0)", character(0),
+                                          width = "11rem")),
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("stm_dist", "Distribution",
+                                          names(.pex_mle_dists), selected = "weibull",
+                                          width = "12rem"),
+                       shiny::actionButton("stm_run", "Fit and compare", class = "mt-4"),
+                       shiny::downloadButton("stm_download", "Save the check model (.json)",
+                                             class = "mt-4")),
+            shiny::uiOutput("stm_result")))),
       shiny::conditionalPanel(
         "input.fit_source == 'published'",
         shiny::p(class = "text-muted",
@@ -900,12 +926,62 @@
         if (ncol(x) > length(shown)) ", ...", "."))
     }
     columns <- c("Choose a column" = "", names(x))
+    for (id in c("stm_pfs_time", "stm_pfs_event", "stm_os_time", "stm_os_event")) {
+      shiny::updateSelectInput(session, id, choices = columns, selected = "")
+    }
     shiny::updateSelectInput(session, "fit_time", choices = columns, selected = "")
     shiny::updateSelectInput(session, "fit_event", choices = columns, selected = "")
     shiny::updateSelectInput(session, "fit_group", choices = c("No groups" = "", names(x)),
                              selected = "")
   })
   output$fit_file_note <- shiny::renderUI(notes$file)
+
+  # The state-transition check of a partitioned survival model (D293).
+  stm <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$stm_run, {
+    x <- file_data()
+    ids <- c(input$fit_group, input$stm_pfs_time, input$stm_pfs_event, input$stm_os_time,
+             input$stm_os_event)
+    if (is.null(x) || any(!nzchar(ids %||% ""))) {
+      stm(list(error = "Choose the group column and the four columns of times and events."))
+      return()
+    }
+    m <- model()
+    res <- tryCatch({
+      check <- pex_psm_to_stm(x, ids[1L], ids[2L], ids[3L], ids[4L], ids[5L],
+                              distribution = input$stm_dist %||% "weibull",
+                              cycle_length = m$settings$cycle_length,
+                              n_cycles = m$settings$n_cycles)
+      cmp <- if (m$type == "psm") pex_compare_psm(pex_run(m), pex_run(check))
+      list(model = check, compare = cmp)
+    }, error = function(e) list(error = sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e))))
+    stm(res)
+  })
+  output$stm_result <- shiny::renderUI({
+    r <- stm()
+    if (is.null(r)) return(NULL)
+    if (!is.null(r$error)) return(shiny::p(class = "text-danger", r$error))
+    if (is.null(r$compare)) {
+      return(shiny::p(class = "text-muted", paste(
+        "The check model is fitted; open a partitioned survival model with the same arms",
+        "as strategies to compare their life years, or save the check model.")))
+    }
+    cmp <- r$compare
+    shiny::renderTable(data.frame(
+      Strategy = cmp$strategy, State = cmp$state, PSM = .pex_report_num(cmp$psm),
+      `State transition` = .pex_report_num(cmp$stm),
+      Difference = .pex_report_num(cmp$difference), check.names = FALSE), align = "llrrr")
+  })
+  output$stm_download <- shiny::downloadHandler(
+    filename = function() "psm_check_model.json",
+    content = function(file) {
+      r <- stm()
+      if (is.null(r$model)) {
+        writeLines("Fit the check model first.", file)
+      } else {
+        pex_write_json(r$model, file)
+      }
+    })
 
   # The groups that can be fitted: new ones are ticked, the others keep the
   # user's choice.
