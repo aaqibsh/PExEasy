@@ -910,3 +910,33 @@ test_that("pex_psm_to_stm fits the three moves and matches exponential life year
   cmp <- pex_compare_psm(r, r)
   expect_true(all(cmp$difference == 0))
 })
+
+test_that("pex_fit_survival adjusts for covariates as flexsurv does (D300)", {
+  skip_if_not_installed("flexsurv")
+  set.seed(30)
+  n <- 400
+  df <- data.frame(arm = rep(c("A", "B"), each = n / 2), age = round(rnorm(n, 62, 9)),
+                   sex = sample(c("female", "male"), n, TRUE))
+  rate <- 0.2 * exp(0.03 * (df$age - 62) + 0.4 * (df$sex == "male") - 0.5 * (df$arm == "B"))
+  tt <- rweibull(n, 1.3, (1 / rate)^(1 / 1.3) / gamma(1 + 1 / 1.3))
+  df$time <- pmin(tt, 6)
+  df$event <- as.numeric(tt <= 6)
+  fits <- pex_fit_survival(df, "time", "event", "os", group = "arm",
+                           distributions = c("weibull", "lognormal", "spline_1"),
+                           covariates = c("age", "sex"))
+  tab <- attr(fits, "table")
+  for (dist in c("weibull", "lognormal")) {
+    fs <- flexsurv::flexsurvreg(survival::Surv(time, event) ~ arm + age + sex, data = df,
+                                dist = dist)
+    expect_equal(tab$log_likelihood[tab$distribution == dist], fs$loglik, tolerance = 1e-5)
+    p <- fits[[dist]]$parameters
+    expect_equal(p$value[p$name == "os_age"], unname(coef(fs)["age"]), tolerance = 1e-3)
+  }
+  sp <- flexsurv::flexsurvspline(survival::Surv(time, event) ~ arm + age + sex, data = df, k = 1)
+  expect_equal(tab$log_likelihood[tab$distribution == "spline_1"], sp$loglik, tolerance = 1e-5)
+  at <- pex_fit_survival(df, "time", "event", "os", distributions = "weibull",
+                         covariates = "sex", at = list(sex = "male"))
+  expect_match(at$weibull$formulas$survival, "os_sexmale", fixed = TRUE)
+  expect_error(pex_fit_survival(df, "time", "event", "os", covariates = "sex",
+                                at = list(sex = "other")), "one of its values")
+})

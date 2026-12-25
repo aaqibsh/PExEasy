@@ -553,7 +553,10 @@
                    shiny::selectInput("fit_event", "Event column (1 or 0)", character(0),
                                       width = "14rem"),
                    shiny::selectInput("fit_group", "Group column (optional)", character(0),
-                                      width = "14rem")),
+                                      width = "14rem"),
+                   # Patient characteristics as covariates (D300).
+                   shiny::selectInput("fit_covariates", "Covariates (optional)", character(0),
+                                      multiple = TRUE, width = "16rem")),
         # A state-transition check of a partitioned survival model (D293).
         bslib::accordion(
           open = FALSE, class = "mt-2",
@@ -933,6 +936,7 @@
     shiny::updateSelectInput(session, "fit_event", choices = columns, selected = "")
     shiny::updateSelectInput(session, "fit_group", choices = c("No groups" = "", names(x)),
                              selected = "")
+    shiny::updateSelectInput(session, "fit_covariates", choices = names(x), selected = character(0))
   })
   output$fit_file_note <- shiny::renderUI(notes$file)
 
@@ -1162,7 +1166,10 @@
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         pex_fit_survival(d, time, event, name, group = group, distributions = distributions,
-                         unit = value("fit_unit"), clock = clock, cure = cure)
+                         unit = value("fit_unit"), clock = clock, cure = cure,
+                         covariates = if (length(input$fit_covariates) > 0L) {
+                           input$fit_covariates
+                         })
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -1654,6 +1661,9 @@
                              selected = column("fit_event"))
     shiny::updateSelectInput(session, "fit_group", choices = c("No groups" = "", names(d)),
                              selected = column("fit_group"))
+    shiny::updateSelectInput(session, "fit_covariates", choices = names(d),
+                             selected = intersect(as.character(unlist(values$fit_covariates)),
+                                                  names(d)))
     # Saved ticks wait for their groups; none saved leaves the page's rule (new
     # groups are ticked).
     ticks <- as.character(unlist(values$fit_groups))
@@ -1688,7 +1698,8 @@
 # used.
 .pex_fit_session_inputs <- c(
   fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
-  fit_group = "select", fit_groups = "group", fit_name = "text", fit_cure = "select",
+  fit_group = "select", fit_groups = "group", fit_covariates = "multi", fit_name = "text",
+  fit_cure = "select",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
   fit_spline_knots = "group", fit_plot_type = "select", fit_use = "select", fit_show = "group",
   rb_name = "text", rb_points = "textarea", rb_at_risk = "textarea", rb_percent = "checkbox",

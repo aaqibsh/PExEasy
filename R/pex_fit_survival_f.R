@@ -578,6 +578,18 @@
 #' @param cure `"none"` (the default) for the standard curves, or `"mixture"`
 #'   or `"non_mixture"` for a cure model of each distribution, with the
 #'   logistic link.
+#' @param covariates Names of columns of patient characteristics, such as age
+#'   or sex, adjusted for as covariates on the location parameter, as
+#'   flexsurv's are by default (D300): numbers as they are, other columns as a
+#'   coefficient for each value but the first. Their coefficients become
+#'   parameters `<name>_<covariate>` (`<name>_<location>(<covariate>)` in a
+#'   cure model), which a simulation's formulas can use with each patient's
+#'   values.
+#' @param at The covariates' values of the curves' formulas: a list or a data
+#'   frame of one row, named by the covariates (a number, or a value of a
+#'   column of values); by default the data's means, and for a column of values
+#'   the share of each value, so that each group's curve is that of its
+#'   average covariates.
 #' @param x,object Curves from `pex_fit_survival()`.
 #' @param max_time Longest time of the plot, in the unit of the data; by
 #'   default the longest time in the data.
@@ -686,7 +698,7 @@
 #' plot(splines, max_time = 15, type = "hazard")
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
-                             clock = "time", cure = "none") {
+                             clock = "time", cure = "none", covariates = NULL, at = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -776,6 +788,12 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   dat <- list(t = t, lt = log(t), ev = which(d == 1), ce = which(d == 0))
   coefs <- if (is.null(levels)) character(0) else paste0(group, levels[-1L])
   n_coef <- length(coefs)
+  # Covariates (D300): a column of the design for each number and for each
+  # value but the first of the others, centred for the fit; the estimates go
+  # back to the raw columns below.
+  z <- .pex_covariate_design(data, covariates, group, at, fn)
+  p <- ncol(z$x)
+  zc <- sweep(z$x, 2L, z$means)
   # A non-mixture cure fit needs each distribution's log survival at every
   # time, the others at the censored times.
   s_rows <- if (cure == "non_mixture") seq_len(n) else dat$ce
@@ -799,13 +817,14 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       lin <- lapply(theta[seq_len(k)], rep_len, n)
       # The reference group has no coefficient.
       lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[gi]
+      if (p > 0L) lin[[loc]] <- lin[[loc]] + drop(zc %*% theta[k + n_coef + seq_len(p)])
       p <- lapply(seq_len(k), function(j) if (spec$log_scale[j]) exp(lin[[j]]) else lin[[j]])
       names(p) <- spec$pars
       # A cure fit's last estimates: the first group's logit of the cure
       # fraction, then the other groups' coefficients on it.
       eta <- NULL
       if (cure != "none") {
-        on_cure <- theta[k + n_coef + seq_len(n_coef + 1L)]
+        on_cure <- theta[k + n_coef + p + seq_len(n_coef + 1L)]
         eta <- on_cure[1L] + c(0, on_cure[-1L])
       }
       # Values the optimizer tries far from the maximum can make pgamma() and
@@ -828,7 +847,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
       v
     }
-    start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none")
+    start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none", p)
     fit <- tryCatch(.pex_mle(nll, start), pex_cure_floor = \(e) list(converged = FALSE))
     if (length(best_low) > 0L) {
       fit <- list(converged = FALSE, note = .pex_cure_floor_note(levels, best_low))
@@ -840,6 +859,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   # steps of probability between them, as flexsurvspline writes them.
   scales <- c(spline = "hazard", spline_odds = "odds", spline_normal = "normal")
   X <- if (n_coef > 0L) outer(gi, seq_len(n_coef) + 1L, "==") * 1 else matrix(0, n, 0L)
+  X <- cbind(X, zc)
   log_events <- dat$lt[dat$ev]
   for (i in seq_along(splines)) {
     k <- as.integer(sub("^.*_", "", splines[i]))
@@ -854,10 +874,11 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     if (all(diff(knots) > 0)) {
       basis <- .pex_spline_basis(dat$lt, knots)
       lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat)
-      start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k)
+      start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k, p)
       # BFGS works on each estimate times the spread of its basis column, as
       # the cubic columns of log time in days reach the hundreds.
-      spread <- c(1, 1, apply(basis$B[, -(1:2), drop = FALSE], 2L, stats::sd), rep(1, n_coef))
+      spread <- c(1, 1, apply(basis$B[, -(1:2), drop = FALSE], 2L, stats::sd), rep(1, n_coef),
+                  apply(zc, 2L, stats::sd))
       spread[!(spread > 0)] <- 1
       fit <- .pex_mle(lik$value, start, lik$gradient, lik$hessian, parscale = 1 / spread)
       rise <- if (fit$converged) .pex_spline_rise(fit$theta[seq_len(k + 2L)], knots)
@@ -887,7 +908,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       label <- .pex_fit_label(dist, cure_spec)
     }
     n_par <- length(spec$pars)
-    k <- n_par + n_coef + if (cure != "none") n_coef + 1L else 0L
+    k <- n_par + n_coef + p + if (cure != "none") n_coef + 1L else 0L
     row <- data.frame(distribution = dist, label = label,
                       parameters = k, log_likelihood = NA_real_, aic = NA_real_,
                       bic = NA_real_, bic_events = NA_real_, converged = fit$converged,
@@ -905,26 +926,44 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                        design = diag(length(levels))[, -1L, drop = FALSE],
                        owner = rep(spec$location, n_coef), column = coefs)
     }
+    # The covariates' coefficients follow the groups'; each curve takes the
+    # covariates' values `at` (D300). Centring moved the location's
+    # intercept by the coefficients times the means: back to the raw columns.
+    theta <- fit$theta
+    v <- fit$cov
+    if (p > 0L) {
+      a <- diag(length(theta))
+      a[match(spec$location, spec$pars), n_par + n_coef + seq_len(p)] <- -z$means
+      theta <- drop(a %*% theta)
+      v <- a %*% v %*% t(a)
+      patterns$design <- cbind(patterns$design,
+                               matrix(z$at, nrow(patterns$design), p, byrow = TRUE))
+      patterns$owner <- c(patterns$owner, rep(spec$location, p))
+      patterns$column <- c(patterns$column, colnames(z$x))
+    }
+    all_coefs <- c(coefs, colnames(z$x))
     est <- list(helper = helper, pars = spec$pars, log_scale = spec$log_scale,
-                estimates = fit$theta, opt = seq_len(k), cov = fit$cov, coefs = coefs,
+                estimates = theta, opt = seq_len(k), cov = v, coefs = all_coefs,
                 patterns = patterns, knots = fit$knots, statistics = statistics)
     if (cure != "none") {
       # In flexsurvcure's order: theta, the base parameters, the coefficients
       # on theta, then those on the location, which pex_survival_fit() reads
       # (D110).
-      ord <- c(n_par + n_coef + 1L, seq_len(n_par), n_par + n_coef + 1L + seq_len(n_coef),
-               n_par + seq_len(n_coef))
+      first <- n_par + n_coef + p + 1L
+      ord <- c(first, seq_len(n_par), first + seq_len(n_coef), n_par + seq_len(n_coef + p))
       est$pars <- c("theta", spec$pars)
       est$log_scale <- c(FALSE, spec$log_scale)
-      est$estimates <- fit$theta[ord]
-      est$cov <- fit$cov[ord, ord, drop = FALSE]
+      est$estimates <- theta[ord]
+      est$cov <- v[ord, ord, drop = FALSE]
       est$cure <- cure_spec
-      if (!is.null(levels)) {
-        est$coefs <- c(coefs, paste0(spec$location, "(", coefs, ")"))
+      if (!is.null(levels) || p > 0L) {
+        groups_design <- patterns$design[, seq_len(n_coef), drop = FALSE]
+        on_location <- paste0(spec$location, "(", all_coefs, ")")
+        est$coefs <- c(coefs, on_location)
         est$patterns <- list(labels = patterns$labels,
-                             design = cbind(patterns$design, patterns$design),
-                             owner = rep(c("theta", spec$location), each = n_coef),
-                             column = rep(coefs, 2L))
+                             design = cbind(groups_design, patterns$design),
+                             owner = c(rep("theta", n_coef), rep(spec$location, n_coef + p)),
+                             column = c(coefs, all_coefs))
       }
     }
     list(row = row, curve = .pex_fit_curve(est, name, unit, clock, fn))
@@ -934,7 +973,75 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   structure(curves[!vapply(curves, is.null, logical(1))], class = "pex_survival_fits",
             table = table,
             data = list(time = t, event = d, group = if (is.null(levels)) NULL else gi,
-                        group_name = group, levels = levels, unit = unit, cure = cure))
+                        group_name = group, levels = levels, unit = unit, cure = cure,
+                        covariates = covariates, at = if (p > 0L) {
+                          stats::setNames(z$at, colnames(z$x))
+                        }))
+}
+
+# The design of a fit's covariates (D300): `x`, a column for each numeric
+# covariate and for each value but the first of the others; `means`, their
+# means, by which the fit centres them; and `at`, the values the curves'
+# formulas take: the means, or those given in `at`.
+.pex_covariate_design <- function(data, covariates, group, at, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  n <- nrow(data)
+  none <- list(x = matrix(0, n, 0L), means = numeric(0), at = numeric(0))
+  if (is.null(covariates)) {
+    if (!is.null(at)) refuse("'at' gives covariates' values, but there are no 'covariates'.")
+    return(none)
+  }
+  if (!is.character(covariates) || anyNA(covariates) || anyDuplicated(covariates)) {
+    refuse("'covariates' must be names of columns of 'data', each once.")
+  }
+  missing <- setdiff(covariates, names(data))
+  if (length(missing) > 0L) refuse("'data' has no column ", .pex_q(missing[1L]), ".")
+  if (!is.null(group) && group %in% covariates) {
+    refuse(.pex_q(group), " is the group column: leave it out of 'covariates'.")
+  }
+  if (!is.null(at)) {
+    if (is.data.frame(at)) {
+      if (nrow(at) != 1L) refuse("'at' must be a list or a data frame of one row.")
+      at <- as.list(at)
+    }
+    if (!is.list(at) || is.null(names(at)) || !all(names(at) %in% covariates)) {
+      refuse("'at' must be named by the covariates.")
+    }
+  }
+  cols <- list()
+  values <- list()
+  for (v in covariates) {
+    x <- data[[v]]
+    if (anyNA(x)) refuse("row ", which(is.na(x))[1L], " of ", .pex_q(v), " is missing.")
+    if (is.numeric(x)) {
+      if (any(!is.finite(x))) refuse(.pex_q(v), " must hold finite numbers.")
+      if (stats::sd(x) == 0) refuse(.pex_q(v), " has the same value for everyone.")
+      cols[[v]] <- x
+      given <- at[[v]]
+      if (!is.null(given) && !(is.numeric(given) && length(given) == 1L && is.finite(given))) {
+        refuse("the value of ", .pex_q(v), " in 'at' must be a number.")
+      }
+      values[[v]] <- given %||% mean(x)
+    } else {
+      f <- if (is.factor(x)) droplevels(x) else factor(.pex_utf8(as.character(x)))
+      lv <- levels(f)
+      if (length(lv) < 2L) refuse(.pex_q(v), " has only one value.")
+      given <- at[[v]]
+      if (!is.null(given) && !(length(given) == 1L && as.character(given) %in% lv)) {
+        refuse("the value of ", .pex_q(v), " in 'at' must be one of its values: ",
+               paste(.pex_q(lv), collapse = ", "), ".")
+      }
+      for (l in lv[-1L]) {
+        dummy <- as.numeric(f == l)
+        cols[[paste0(v, l)]] <- dummy
+        values[[paste0(v, l)]] <- if (is.null(given)) mean(dummy) else
+          as.numeric(as.character(given) == l)
+      }
+    }
+  }
+  x <- do.call(cbind, cols)
+  colnames(x) <- names(cols)
+  list(x = x, means = colMeans(x), at = unlist(values)[colnames(x)])
 }
 
 # The note of a cure fit whose best values have a cure fraction below 0.0001
@@ -955,7 +1062,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
 # starts it (.pex_mle_starts; the one with the highest log-likelihood where
 # there are several), whose curve it contains, so that it fits at least as
 # well; a cure fit also keeps that fit's cure fraction.
-.pex_mle_start <- function(dist, fits, t, d, gi, n_coef, cure = FALSE) {
+.pex_mle_start <- function(dist, fits, t, d, gi, n_coef, cure = FALSE, n_cov = 0L) {
   sources <- Filter(\(s) isTRUE(fits[[s]]$converged), .pex_mle_starts[[dist]])
   from <- NULL
   if (length(sources) > 0L) {
@@ -971,7 +1078,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   # The exponential's maximum likelihood estimates, in closed form: events
   # over time at risk in each group.
   log_rate <- log(tapply(d, gi, sum) / tapply(t, gi, sum))
-  exponential <- unname(c(log_rate[1L], log_rate[-1L] - log_rate[1L]))
+  # Covariates (D300) start at 0 after the groups' coefficients.
+  exponential <- unname(c(log_rate[1L], log_rate[-1L] - log_rate[1L], rep(0, n_cov)))
+  n_coef_all <- n_coef + n_cov
   start <- switch(
     dist,
     exponential = exponential,
@@ -985,7 +1094,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     },
     lognormal = {
       if (is.null(from)) {
-        c(mean(lt), log(spread), rep(0, n_coef))
+        c(mean(lt), log(spread), rep(0, n_coef_all))
       } else {
         # log T of the Weibull: log(scale) plus a Gumbel (minimum) variable
         # over the shape, with mean -0.5772 and standard deviation pi / sqrt(6).
@@ -994,13 +1103,13 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
     },
     # The logistic with the lognormal's standard deviation.
-    loglogistic = if (is.null(from)) c(0, mean(lt), rep(0, n_coef)) else
+    loglogistic = if (is.null(from)) c(0, mean(lt), rep(0, n_coef_all)) else
       c(log(pi / sqrt(3)) - w[2L], w[1L], coef(2L)),
     # The generalized gamma is the Weibull at Q = 1, the lognormal at Q = 0 and
     # the gamma at Q = sigma.
     gengamma = switch(
       if (is.null(from)) "none" else from,
-      none = c(mean(lt), log(spread), 0, rep(0, n_coef)),
+      none = c(mean(lt), log(spread), 0, rep(0, n_coef_all)),
       weibull = c(w[2L], -w[1L], 1, coef(2L)),
       lognormal = c(w[1L], w[2L], 0, coef(2L)),
       gamma = c(w[1L] - w[2L], -w[1L] / 2, exp(-w[1L] / 2), -coef(2L)))
@@ -1029,7 +1138,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
 # form starts the hazard scale (gamma0 = log rate, gamma1 = 1, the groups'
 # log rate ratios), and the mean m and standard deviation sd of the log
 # times the others (gamma0 = -m / sd, gamma1 = 1 / sd).
-.pex_spline_start <- function(helper, fits, t, d, gi, n_coef, k) {
+.pex_spline_start <- function(helper, fits, t, d, gi, n_coef, k, n_cov = 0L) {
   from <- fits[[.pex_spline_sources[[helper]]]]
   if (isTRUE(from$converged)) {
     w <- from$theta
@@ -1043,11 +1152,11 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     }
   } else if (helper == "spline") {
     log_rate <- log(tapply(d, gi, sum) / tapply(t, gi, sum))
-    start <- unname(c(log_rate[1L], 1, log_rate[-1L] - log_rate[1L]))
+    start <- unname(c(log_rate[1L], 1, log_rate[-1L] - log_rate[1L], rep(0, n_cov)))
   } else {
     lt <- log(t)
     spread <- if (length(t) > 1L && stats::sd(lt) > 0) stats::sd(lt) else 1
-    start <- c(-mean(lt) / spread, 1 / spread, rep(0, n_coef))
+    start <- c(-mean(lt) / spread, 1 / spread, rep(0, n_coef + n_cov))
   }
   c(start[1:2], rep(0, k), start[-(1:2)])
 }

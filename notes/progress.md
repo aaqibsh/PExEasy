@@ -28244,6 +28244,10 @@ R/pex_calibrate_f.R (`.pex_calibrate_sir()` rewritten for three methods, `.pex_l
 
 `.pex_sobol()`, `.pex_sobol_table` (R/pex_analysis_f.R); every `sampling` choice, the app's select, R script, report, methods (Joe and Kuo 2008 cited); inst/COPYRIGHTS. One test (run once: 7 passed). Item 42 done with 11.166.
 
+## 11.168 Survival fits with patient characteristics (D300)
+
+R/pex_fit_survival_f.R (`covariates`, `at`, `.pex_covariate_design()`, start values), R/pex_app_fit_f.R (`fit_covariates`), the input kind `multi` (R/pex_app_f.R). One test (run once: 7 passed; log-likelihoods of Weibull, lognormal and a one-knot spline with arm, age and sex equal flexsurv's to 1e-5).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

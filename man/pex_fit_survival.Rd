@@ -15,7 +15,9 @@ pex_fit_survival(
   distributions = names(.pex_mle_dists),
   unit = "years",
   clock = "time",
-  cure = "none"
+  cure = "none",
+  covariates = NULL,
+  at = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -65,6 +67,20 @@ or \code{"days"}. The formulas convert the model's years to it.}
 \item{cure}{\code{"none"} (the default) for the standard curves, or \code{"mixture"}
 or \code{"non_mixture"} for a cure model of each distribution, with the
 logistic link.}
+
+\item{covariates}{Names of columns of patient characteristics, such as age
+or sex, adjusted for as covariates on the location parameter, as
+flexsurv's are by default (D300): numbers as they are, other columns as a
+coefficient for each value but the first. Their coefficients become
+parameters \verb{<name>_<covariate>} (\verb{<name>_<location>(<covariate>)} in a
+cure model), which a simulation's formulas can use with each patient's
+values.}
+
+\item{at}{The covariates' values of the curves' formulas: a list or a data
+frame of one row, named by the covariates (a number, or a value of a
+column of values); by default the data's means, and for a column of values
+the share of each value, so that each group's curve is that of its
+average covariates.}
 
 \item{...}{Not used.}
 

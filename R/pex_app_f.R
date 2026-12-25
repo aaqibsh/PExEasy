@@ -746,7 +746,7 @@ pexeasy_app <- function(model = NULL) {
 .pex_input_values <- function(input, kinds) {
   values <- lapply(names(kinds), function(id) {
     v <- input[[id]]
-    if (is.null(v) && kinds[[id]] == "group") character(0) else v
+    if (is.null(v) && kinds[[id]] %in% c("group", "multi")) character(0) else v
   })
   names(values) <- names(kinds)
   values[!vapply(values, is.null, logical(1))]
@@ -763,6 +763,10 @@ pexeasy_app <- function(model = NULL) {
     switch(kinds[[id]],
            select = if (one_text(v)) shiny::updateSelectInput(session, id, selected = v),
            radio = if (one_text(v)) shiny::updateRadioButtons(session, id, selected = v),
+           # A select of several values (D300).
+           multi = if (length(v) == 0L || is.character(v)) {
+             shiny::updateSelectInput(session, id, selected = as.character(unlist(v)))
+           },
            group = if (length(v) == 0L || is.character(v)) {
              shiny::updateCheckboxGroupInput(session, id, selected = as.character(unlist(v)))
            },
