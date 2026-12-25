@@ -83,6 +83,7 @@ reference:
       - pex_price_curve
       - pex_headroom
       - pex_implementation
+      - pex_health_displaced
       - pex_severity
       - pex_dcea
       - pex_dcea_england

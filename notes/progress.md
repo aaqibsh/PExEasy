@@ -28112,6 +28112,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_implementation()` (R/pex_outcomes_f.R); the app's card (`vi_shares`, `vi_population`, `vi_result`). One test (run once: 4 passed).
 
+## 11.135 Health displaced by the budget impact (D267)
+
+`pex_health_displaced()`, `.pex_displaced_table()`, `.pex_displaced_text()` (R/pex_outcomes_f.R); `pex_budget_impact()` keeps the willingness to pay as an attribute; the report's budget section and the app's panel (`bi_k`, `res_budget_displaced`). One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

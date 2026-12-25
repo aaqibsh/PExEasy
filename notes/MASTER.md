@@ -71,7 +71,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | Chosen |
 | 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Chosen |
 | 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | Chosen |
-| 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Chosen |
+| 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Done |
 | 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Chosen |
 | 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | Done |
 | 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | Chosen |

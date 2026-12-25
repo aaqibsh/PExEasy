@@ -378,3 +378,79 @@ pex_implementation <- function(x, shares, wtp = NULL, population = 1) {
   out$evpi <- if (psa) pex_evpi(x, wtp, population)$evpi else NA_real_
   out
 }
+
+#' Health displaced by the budget impact
+#'
+#' The health that a budget impact displaces elsewhere in the health system
+#' (D267): each year's net budget impact divided by `k`, the cost at which
+#' the system produces a QALY with the money it would have spent otherwise,
+#' beside the QALYs the new mix gains that year, and their difference, the net
+#' health effect. NICE's budget impact test asks for a commercial discussion
+#' when the net budget impact is more than 20 million pounds in any of the
+#' first three years; the result says whether it is (for budgets in GBP).
+#'
+#' @param budget A budget impact from [pex_budget_impact()].
+#' @param k The cost per QALY of the health that the budget displaces; by
+#'   default the model's willingness to pay. Estimates for the NHS in England
+#'   are about 15,000 pounds (Claxton et al. 2015).
+#'
+#' @return A data frame with `year`, `impact`, `qaly_gained` (the new mix's
+#'   undiscounted QALYs minus the current mix's), `displaced` (`impact / k`)
+#'   and `net_health`, with the attribute `nice_test`: a list of the largest
+#'   impact in the first three years and whether it is above 20 million
+#'   (`NA` for a budget in another currency).
+#' @references Claxton K, Martin S, Soares M, et al. (2015). Methods for the
+#'   estimation of the National Institute for Health and Care Excellence
+#'   cost-effectiveness threshold. *Health Technology Assessment* 19(14).
+#' @seealso [pex_budget_impact()]
+#' @export
+#'
+#' @examples
+#' b <- pex_budget_impact(pex_run(pex_example("hiv")))
+#' pex_health_displaced(b, k = 15000)
+pex_health_displaced <- function(budget, k = NULL) {
+  fn <- "pex_health_displaced"
+  if (!inherits(budget, "pex_budget_impact")) {
+    stop(fn, "(): 'budget' must be a budget impact from pex_budget_impact().", call. = FALSE)
+  }
+  if (!is.null(attr(budget, "n_sim")) || "scenario" %in% names(budget$years)) {
+    stop(fn, "(): 'budget' must be the budget impact of a base case.", call. = FALSE)
+  }
+  k <- k %||% attr(budget, "wtp")
+  if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k <= 0) {
+    stop(fn, "(): 'k' must be a cost per QALY above 0.", call. = FALSE)
+  }
+  y <- budget$years
+  o <- budget$outcomes
+  gained <- if (is.null(o)) NA_real_ else o$qaly_difference[match(y$year, o$year)]
+  out <- data.frame(year = y$year, impact = y$impact, qaly_gained = gained,
+                    displaced = y$impact / k)
+  out$net_health <- out$qaly_gained - out$displaced
+  first <- y$impact[y$year <= 3]
+  top <- if (length(first)) max(first) else NA_real_
+  gbp <- identical(toupper(attr(budget, "currency") %||% ""), "GBP")
+  attr(out, "nice_test") <- list(max_impact = top,
+                                 exceeded = if (gbp) isTRUE(top > 2e7) else NA)
+  attr(out, "k") <- k
+  out
+}
+
+# The health displaced as a table of the report and the app (D267), with the
+# sentence on NICE's budget impact test for a budget in GBP.
+.pex_displaced_table <- function(d) {
+  f <- \(v, digits = 1) format(round(v, digits), big.mark = ",", nsmall = digits, trim = TRUE)
+  data.frame(Year = d$year, `Budget impact` = f(d$impact, 0), `QALYs gained` = f(d$qaly_gained),
+             `QALYs displaced` = f(d$displaced), `Net health effect` = f(d$net_health),
+             check.names = FALSE)
+}
+
+.pex_displaced_text <- function(d, currency) {
+  t <- attr(d, "nice_test")
+  k <- format(attr(d, "k"), big.mark = ",", scientific = FALSE, trim = TRUE)
+  paste0("The QALYs displaced are each year's budget impact divided by ", k, " ", currency,
+         " per QALY.", if (!is.na(t$exceeded)) {
+           paste0(" NICE's budget impact test: the net budget impact in the first three years ",
+                  "is at most ", format(round(t$max_impact), big.mark = ",", trim = TRUE),
+                  " GBP, ", if (t$exceeded) "above" else "not above", " 20 million.")
+         })
+}

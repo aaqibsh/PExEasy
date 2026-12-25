@@ -1689,6 +1689,12 @@ img, svg { max-width: 100%; height: auto; }
     },
     .pex_html_table(.pex_budget_outcomes_table(bia), "rrrrrrr",
                     caption = "Life years and QALYs of each year, undiscounted"),
+    # The health displaced (D267), at the willingness to pay.
+    if (!is.null(bia$outcomes)) {
+      d <- pex_health_displaced(bia)
+      c(paste0("<p>", .pex_xml(.pex_displaced_text(d, cur)), "</p>"),
+        .pex_html_table(.pex_displaced_table(d), "rrrrr", caption = "Health displaced"))
+    },
     if (!is.null(bia$states)) {
       .pex_html_table(.pex_budget_states_table(bia), "rlrrr",
                       caption = "People in each state at the end of each year")

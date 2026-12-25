@@ -682,7 +682,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL,
   }
   structure(out, class = "pex_budget_impact", categories = categories,
             currency = model$settings$currency, strategies = strategies, n_sim = n_sim,
-            scenario = scenario)
+            scenario = scenario, wtp = model$settings$wtp)
 }
 
 # The multiplier of each strategy's costs of each category in each of the `Y`

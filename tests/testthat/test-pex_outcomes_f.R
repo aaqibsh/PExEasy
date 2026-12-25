@@ -71,3 +71,12 @@ test_that("pex_implementation gives the value of perfect implementation (D266)",
   expect_equal(vp$evpi, pex_evpi(psa, 30000)$evpi)
   expect_error(pex_implementation(r, c(Monotherapy = 0.5)), "adding up")
 })
+
+test_that("pex_health_displaced divides the budget impact by k (D267)", {
+  b <- pex_budget_impact(pex_run(pex_example("hiv")))
+  d <- pex_health_displaced(b, k = 15000)
+  expect_equal(d$displaced, b$years$impact / 15000)
+  expect_equal(d$net_health, b$outcomes$qaly_difference - b$years$impact / 15000)
+  expect_false(attr(d, "nice_test")$exceeded)
+  expect_equal(attr(pex_health_displaced(b), "k"), pex_example("hiv")$settings$wtp)
+})

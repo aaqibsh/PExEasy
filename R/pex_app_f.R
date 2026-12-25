@@ -2647,6 +2647,12 @@ pexeasy_app <- function(model = NULL) {
         bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
         bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")),
         bslib::accordion_panel("Life years and QALYs", .pex_table_div("res_budget_outcomes")),
+        # The health displaced (D267): the budget impact over a cost per QALY.
+        bslib::accordion_panel(
+          "Health displaced",
+          shiny::numericInput("bi_k", "Cost per QALY displaced (empty: the willingness to pay)",
+                              NA, min = 0, width = "22rem"),
+          shiny::uiOutput("res_budget_displaced")),
         bslib::accordion_panel("People in each state at the end of each year",
                                .pex_table_div("res_budget_states")),
         bslib::accordion_panel(
@@ -5586,6 +5592,16 @@ pexeasy_app <- function(model = NULL) {
                })
     })
     output$res_budget <- shiny::renderTable(.pex_budget_table(budget_run()), align = "rrrrr")
+    output$res_budget_displaced <- shiny::renderUI({
+      b <- budget_run()
+      k <- input$bi_k
+      d <- tryCatch(pex_health_displaced(b, if (is.numeric(k) && is.finite(k)) k),
+                    error = function(e) sub("^pex_health_displaced\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(d)) return(shiny::p(class = "text-muted", d))
+      shiny::tagList(shiny::p(.pex_displaced_text(d, attr(b, "currency"))),
+                     shiny::HTML(.pex_html_table(.pex_displaced_table(d), "rrrrr")))
+    })
     .pex_readout_plot(input, output, "res_budget_plot", \() pex_plot_budget_impact(budget_run()))
     output$res_budget_strategy <- shiny::renderTable(.pex_budget_strategy_table(budget_run()),
                                                      align = "rlrrrr")
