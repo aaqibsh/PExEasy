@@ -27942,6 +27942,13 @@ and the time (`qtimecov_value()`, `role_a`/`role_b` per distribution);
 `.pex_qtimecov_check()` only the before-run check. Three test blocks run
 once after recompiling (22, 32 and 6 passed); changed tests 35 to 37.
 
+## 11.107b The engine's build in the workflows' cache (D239)
+
+`.github/actions/web-engine/action.yml`: the webR version found first, then
+`actions/cache/restore@v4` of `_engine/repo` keyed by it and the package's
+files; the source package and the container build only on a miss, then
+`actions/cache/save@v4`. Checked by the preview run of this commit.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

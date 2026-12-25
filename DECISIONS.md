@@ -9012,3 +9012,17 @@ later), **Open** (needs your input before going further).
   `qtimecov()` and repeated what the compiled code checks.
 - **Changed tests:** progress.md 35 to 37.
 
+### D239. The simulation engine's build kept in the workflows' cache — Adopted
+- **What:** D181 (2) in calls.md. The web-engine action restores
+  `_engine/repo` (PExEasy built for webR) from the cache, keyed by the
+  webR version and the hash of DESCRIPTION, NAMESPACE, .Rbuildignore, R/,
+  src/, inst/, the wasm build script and the action; on a miss it builds as
+  before and saves the build. The packages PExEasy needs are still taken
+  from repo.r-wasm.org at each run.
+- **Why:** the engine took about 100 of a preview's 400 seconds (25
+  December 2026); runs for the site's articles, runs again and publications
+  of a preview's commit rebuilt it with no change to the package.
+- **Note:** a change to any file of the package still rebuilds it, as the
+  engine is the whole package; caching the compiled code apart from the R
+  code was left out as fragile.
+

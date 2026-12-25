@@ -4,7 +4,8 @@
 # fault of pkgdepends first), then put with the packages it needs into
 # <app>/wasm by tools/build_pexeasy_engine.R. The app installs it from there at
 # the first simulation of a visit. Runs after tools/build_pexeasy_web.R, with R
-# set up.
+# set up. The build is kept in the workflows' cache, so a run whose package has
+# not changed skips it (D239).
 name: 'Simulation engine of the web app'
 description: 'Builds PExEasy for webR into the folder wasm of the built web app'
 inputs:
@@ -15,10 +16,9 @@ runs:
   using: composite
   steps:
     # The webR version is in the address from which webR's own files would
-    # load. The source package is the one R CMD build makes (.Rbuildignore
-    # applies), so that the build does not copy the site or the checkout.
-    - name: Find the app's webR and build the source package
-      id: prepare
+    # load.
+    - name: Find the app's webR
+      id: webr
       shell: bash
       env:
         APP: ${{ inputs.app }}
@@ -29,25 +29,53 @@ runs:
           echo "::error::No webR version found in $APP/shinylive/webr/webr.mjs"
           exit 1
         fi
+        echo "webr=$webr" >> "$GITHUB_OUTPUT"
+        echo "The app's webR: $webr"
+
+    # The build of PExEasy for webR is kept between runs, keyed by the webR
+    # version and every file that goes into the package or its build (D239):
+    # a run whose package is unchanged, such as one for the site's articles
+    # or a run again, takes it from the cache instead of building it again.
+    - name: Take the engine of this package from the cache
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: _engine/repo
+        key: pexeasy-engine-${{ steps.webr.outputs.webr }}-${{ hashFiles('DESCRIPTION', 'NAMESPACE', '.Rbuildignore', 'R/**', 'src/**', 'inst/**', 'tools/build_pexeasy_wasm.R', '.github/actions/web-engine/action.yml') }}
+
+    # The source package is the one R CMD build makes (.Rbuildignore applies),
+    # so that the build does not copy the site or the checkout.
+    - name: Build the source package
+      id: prepare
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
         rm -rf _engine
         mkdir _engine
         (cd _engine && R CMD build --no-build-vignettes --no-manual --no-resave-data ..)
         tarball="$(ls _engine/PExEasy_*.tar.gz)"
-        echo "webr=$webr" >> "$GITHUB_OUTPUT"
         echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
-        echo "The app's webR: $webr; the source package: $tarball"
+        echo "The source package: $tarball"
 
     # As r-wasm's build action runs it: Rscript in the webR container, in the
     # checkout. Only the repository is made, not a library image.
     - name: Build PExEasy for webR
+      if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       env:
-        WEBR: ${{ steps.prepare.outputs.webr }}
+        WEBR: ${{ steps.webr.outputs.webr }}
         TARBALL: ${{ steps.prepare.outputs.tarball }}
       run: |
         docker run --rm --entrypoint Rscript -v "$PWD":/github/workspace \
           -w /github/workspace "ghcr.io/r-wasm/webr:v$WEBR" \
           tools/build_pexeasy_wasm.R "$TARBALL" _engine/repo
+
+    - name: Keep the engine for later runs
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: _engine/repo
+        key: ${{ steps.cache.outputs.cache-primary-key }}
 
     - name: Put the engine and the packages it needs into the app
       shell: bash
