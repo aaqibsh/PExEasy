@@ -1627,6 +1627,8 @@ pexeasy_app <- function(model = NULL) {
                               title = "Questions in plain words, for those new to these models"),
           shiny::actionButton("seq_open", "Build treatment sequences",
                               title = "Lines of treatment one after another, in different orders"),
+          shiny::actionButton("dx_open", "Build diagnostic test strategies",
+                              title = "Tests in a row: true and false positives and negatives"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
                            width = "100%")))),
@@ -4711,6 +4713,25 @@ pexeasy_app <- function(model = NULL) {
         NULL
       })
       if (!is.null(m)) replace_model(m)
+    })
+    # Diagnostic test strategies (D290).
+    dx_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$dx_open, {
+      dx_error(NULL)
+      shiny::showModal(.pex_diagnostic_dialog())
+    })
+    output$dx_error <- shiny::renderUI({
+      if (!is.null(dx_error())) shiny::div(class = "alert alert-danger py-2", dx_error())
+    })
+    shiny::observeEvent(input$dx_create, {
+      m <- tryCatch(.pex_diagnostic_from_dialog(input), error = function(e) {
+        dx_error(sub("^[a-z_.]+\\(\\): ", "", conditionMessage(e)))
+        NULL
+      })
+      if (!is.null(m)) {
+        shiny::removeModal()
+        replace_model(m)
+      }
     })
     # Build a model step by step: a Markov model or a patient-level simulation
     # from questions in plain words (D124, D162).

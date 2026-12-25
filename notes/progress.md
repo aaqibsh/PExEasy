@@ -28204,6 +28204,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_cohort_mix()` (R/pex_subgroups_f.R); the subgroups page's panel (`mix_age`, `mix_sex`, `mix_male`, `mix_to`, `mix_ages`, `mix_apply`, `mix_note`). One test (run once: 2 passed; the population's QALYs equal the weighted mean of four separate runs).
 
+## 11.158 Diagnostic test strategies (D290)
+
+`pex_diagnostic_tree()`, `.pex_diagnostic_dialog()`, `.pex_diagnostic_from_dialog()` (R/pex_tree_f.R); the start card's button `dx_open` and the server (`dx_create`, `dx_error`). One test (run once: 5 passed; costs worked by hand for no test, one test and both rules).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

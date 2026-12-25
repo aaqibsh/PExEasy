@@ -30,7 +30,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 1 | A decision tree followed by a Markov model | The tree covers the first weeks, such as an acute event; its end branches start people in the Markov model's states. Today the tree's results are copied across by hand. | High | M | Done |
-| 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | Chosen |
+| 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | Done |
 | 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | Chosen |
 | 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Chosen |
 | 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Done |

@@ -1107,3 +1107,194 @@ pex_join_tree <- function(tree, model, ends) {
   }
   .pex_as_model(x)
 }
+
+# Diagnostic tests (D290) -------------------------------------------------------
+
+#' A decision tree of diagnostic test strategies
+#'
+#' Builds a decision tree in which people with or without the condition are
+#' tested and end as true or false positives or negatives (D290), for
+#' strategies of one test or several in a row. With `rule = "all"` a later
+#' test is done only after a positive result and a person is positive when
+#' every test is (confirming positives); with `"any"` a later test is done only
+#' after a negative result and a person is positive when any test is. Tests
+#' are taken as independent given the condition. Every number is a parameter
+#' (prevalence, each test's sensitivity, specificity and cost, and the cost and
+#' QALYs of each result), so that the analyses can vary it, and the tree can
+#' start a Markov model with [pex_join_tree()].
+#'
+#' Screening every few years in a Markov model is a detection probability
+#' that applies in screening years only, such as
+#' `ifelse(abs(time / 3 - round(time / 3)) < 1e-9, sens_A, 0)` for every three
+#' years from the start, in a transition from a not-yet-detected state.
+#'
+#' @param tests A data frame with `name`, `sensitivity`, `specificity` and
+#'   `cost` of each test.
+#' @param strategies A named list: for each strategy, the tests done in order
+#'   (`character(0)` for no testing, whose people are all negative).
+#' @param prevalence The share of the people tested who have the condition.
+#' @param rule `"all"` or `"any"`, one for every strategy or one each.
+#' @param outcomes A data frame with `result` (`"TP"`, `"FN"`, `"FP"` and
+#'   `"TN"`), `cost` and `qaly`: the consequences of each result; by default 0.
+#'
+#' @return A decision tree model.
+#' @seealso [pex_join_tree()], [pex_tree_rollback()]
+#' @export
+#'
+#' @examples
+#' tests <- data.frame(name = c("A", "B"), sensitivity = c(0.9, 0.8),
+#'                     specificity = c(0.8, 0.95), cost = c(10, 20))
+#' tree <- pex_diagnostic_tree(tests, list(None = character(0), A = "A",
+#'                                         "A then B" = c("A", "B")), 0.1)
+#' pex_run(tree)$summary
+pex_diagnostic_tree <- function(tests, strategies, prevalence, rule = "all", outcomes = NULL) {
+  fn <- "pex_diagnostic_tree"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  need <- c("name", "sensitivity", "specificity", "cost")
+  if (!is.data.frame(tests) || !all(need %in% names(tests)) || nrow(tests) == 0L ||
+      anyDuplicated(tests$name) || !all(grepl("^[A-Za-z][A-Za-z0-9_]*$", tests$name))) {
+    refuse("'tests' must be a data frame with columns ", paste(need, collapse = ", "),
+           " and different names of letters, digits and underscores.")
+  }
+  share <- \(v) is.numeric(v) && all(is.finite(v) & v >= 0 & v <= 1)
+  if (!share(tests$sensitivity) || !share(tests$specificity) || !is.numeric(tests$cost) ||
+      any(!is.finite(tests$cost))) {
+    refuse("sensitivities and specificities must be shares from 0 to 1 and costs numbers.")
+  }
+  if (!is.list(strategies) || is.null(names(strategies)) || length(strategies) < 2L ||
+      anyDuplicated(names(strategies)) || !all(nzchar(names(strategies)))) {
+    refuse("'strategies' must be a named list of two or more strategies.")
+  }
+  for (s in strategies) {
+    if (length(s) && (!is.character(s) || !all(s %in% tests$name))) {
+      refuse("each strategy must list tests of 'tests'.")
+    }
+  }
+  if (!share(prevalence) || length(prevalence) != 1L) refuse("'prevalence' must be a share.")
+  rule <- rep_len(rule, length(strategies))
+  if (!all(rule %in% c("all", "any"))) refuse("'rule' must be \"all\" or \"any\".")
+  res <- c("TP", "FN", "FP", "TN")
+  out <- outcomes %||% data.frame(result = res, cost = 0, qaly = 0)
+  if (!is.data.frame(out) || !all(c("result", "cost", "qaly") %in% names(out)) ||
+      !setequal(out$result, res)) {
+    refuse("'outcomes' must have a row for each of TP, FN, FP and TN with cost and qaly.")
+  }
+  out <- out[match(res, out$result), ]
+  lc <- tolower(res)
+  parameters <- data.frame(
+    name = c("prev", paste0("sens_", tests$name), paste0("spec_", tests$name),
+             paste0("c_test_", tests$name), paste0("c_", lc), paste0("q_", lc)),
+    value = c(prevalence, tests$sensitivity, tests$specificity, tests$cost, out$cost, out$qaly),
+    description = c("Prevalence of the condition among those tested",
+                    paste("Sensitivity of", tests$name), paste("Specificity of", tests$name),
+                    paste("Cost of", tests$name),
+                    paste("Cost of a", c("true positive", "false negative", "false positive",
+                                         "true negative")),
+                    paste("QALYs of a", c("true positive", "false negative", "false positive",
+                                          "true negative"))),
+    stringsAsFactors = FALSE)
+  prod_of <- \(x) if (length(x)) paste(x, collapse = " * ") else "1"
+  formulas <- lapply(seq_along(strategies), function(k) {
+    t <- strategies[[k]]
+    if (!length(t)) return(c(pos_d = "0", pos_n = "0", cost = "0"))
+    se <- paste0("sens_", t)
+    sp <- paste0("spec_", t)
+    fail_se <- paste0("(1 - ", se, ")")
+    fail_sp <- paste0("(1 - ", sp, ")")
+    cost <- vapply(seq_along(t), function(i) {
+      if (i == 1L) return(paste0("c_test_", t[1L]))
+      before <- seq_len(i - 1L)
+      reach <- if (rule[k] == "all") {
+        paste0("(prev * ", prod_of(se[before]), " + (1 - prev) * ", prod_of(fail_sp[before]), ")")
+      } else {
+        paste0("(prev * ", prod_of(fail_se[before]), " + (1 - prev) * ", prod_of(sp[before]), ")")
+      }
+      paste0(reach, " * c_test_", t[i])
+    }, "")
+    if (rule[k] == "all") {
+      c(pos_d = prod_of(se), pos_n = prod_of(fail_sp), cost = paste(cost, collapse = " + "))
+    } else {
+      c(pos_d = paste0("1 - ", prod_of(fail_se)), pos_n = paste0("1 - ", prod_of(sp)),
+        cost = paste(cost, collapse = " + "))
+    }
+  })
+  names(formulas) <- names(strategies)
+  nodes <- data.frame(name = c("Tested", "Condition", "No condition", "True positive",
+                               "False negative", "False positive", "True negative"),
+                      parent = c("", "Tested", "Tested", "Condition", "Condition",
+                                 "No condition", "No condition"))
+  nv <- list(c("", "Condition", "probability", "prev"),
+             c("", "No condition", "probability", "C"),
+             c("", "False negative", "probability", "C"),
+             c("", "True negative", "probability", "C"))
+  for (s in names(strategies)) {
+    f <- formulas[[s]]
+    nv <- c(nv, list(c(s, "True positive", "probability", f[["pos_d"]]),
+                     c(s, "False positive", "probability", f[["pos_n"]]),
+                     c(s, "Tested", "testing", f[["cost"]])))
+  }
+  ends <- c("True positive", "False negative", "False positive", "True negative")
+  for (i in seq_along(ends)) {
+    nv <- c(nv, list(c("", ends[i], "consequences", paste0("c_", lc[i])),
+                     c("", ends[i], "qaly", paste0("q_", lc[i]))))
+  }
+  nv <- as.data.frame(do.call(rbind, nv), stringsAsFactors = FALSE)
+  names(nv) <- c("strategy", "node", "value", "expression")
+  pex_model(name = "Diagnostic test strategies", type = "decision_tree",
+            strategies = data.frame(name = names(strategies)),
+            cost_categories = data.frame(name = c("testing", "consequences"),
+                                         description = c("Tests", "Results of the tests")),
+            parameters = parameters, nodes = nodes, node_values = nv)
+}
+
+# The app's dialog for diagnostic test strategies (D290).
+.pex_diagnostic_dialog <- function() {
+  shiny::modalDialog(
+    title = "Build diagnostic test strategies", size = "l",
+    shiny::p("Each strategy tests people in a row; the tree ends in true and false positives",
+             "and negatives, whose costs and QALYs you give. Every number becomes a",
+             "parameter you can change later."),
+    shiny::textAreaInput("dx_tests", "Tests, one per line: name; sensitivity; specificity; cost",
+                         "A; 0.9; 0.8; 10\nB; 0.8; 0.95; 20", rows = 3, width = "100%"),
+    shiny::textAreaInput("dx_strategies", paste("Strategies, one per line: name; tests in order",
+                                                "separated by spaces; all or any"),
+                         "No test; ; all\nTest A; A; all\nA then B; A B; all", rows = 4,
+                         width = "100%"),
+    shiny::numericInput("dx_prev", "Prevalence among those tested", 0.1, min = 0, max = 1,
+                        step = 0.01, width = "16rem"),
+    shiny::textAreaInput("dx_outcomes",
+                         "Cost and QALYs of each result: TP; cost; QALYs (and FN, FP, TN)",
+                         "TP; 0; 0\nFN; 0; 0\nFP; 0; 0\nTN; 0; 0", rows = 4, width = "100%"),
+    shiny::uiOutput("dx_error"),
+    footer = shiny::tagList(shiny::modalButton("Cancel"),
+                            shiny::actionButton("dx_create", "Create", class = "btn-primary")))
+}
+
+# The tree from the dialog's answers.
+.pex_diagnostic_from_dialog <- function(input) {
+  rows <- function(text, n, what) {
+    lines <- trimws(strsplit(text %||% "", "\n")[[1L]])
+    parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+    parts <- lapply(parts, \(p) c(p, rep("", max(0L, n - length(p)))))
+    if (!length(parts) || any(lengths(parts) != n)) {
+      stop("write each line of ", what, " with ", n, " parts separated by ';'.", call. = FALSE)
+    }
+    parts
+  }
+  num <- \(p, i) suppressWarnings(as.numeric(vapply(p, `[`, "", i)))
+  t <- rows(input$dx_tests, 4L, "the tests")
+  tests <- data.frame(name = vapply(t, `[`, "", 1L), sensitivity = num(t, 2L),
+                      specificity = num(t, 3L), cost = num(t, 4L))
+  s <- rows(input$dx_strategies, 3L, "the strategies")
+  strategies <- stats::setNames(lapply(s, \(p) strsplit(p[2L], "[ ,]+")[[1L]] |>
+                                         Filter(f = nzchar)), vapply(s, `[`, "", 1L))
+  rule <- vapply(s, \(p) if (nzchar(p[3L])) p[3L] else "all", "")
+  o <- rows(input$dx_outcomes, 3L, "the results")
+  outcomes <- data.frame(result = toupper(vapply(o, `[`, "", 1L)), cost = num(o, 2L),
+                         qaly = num(o, 3L))
+  if (anyNA(c(tests$sensitivity, tests$specificity, tests$cost, outcomes$cost,
+              outcomes$qaly))) {
+    stop("every number must be written in figures.", call. = FALSE)
+  }
+  pex_diagnostic_tree(tests, strategies, input$dx_prev, rule, outcomes)
+}

@@ -721,3 +721,26 @@ test_that("pex_join_tree starts a Markov model from a tree's end nodes (D288)", 
   expect_equal(rj$summary$qaly, rm$summary$qaly + rt$summary$qaly)
   expect_error(pex_join_tree(tree, mk, c(Survive = "Well")), "every end node")
 })
+
+test_that("pex_diagnostic_tree builds test strategies from sensitivity and specificity (D290)", {
+  tests <- data.frame(name = c("A", "B"), sensitivity = c(0.9, 0.8),
+                      specificity = c(0.8, 0.95), cost = c(10, 20))
+  out <- data.frame(result = c("TP", "FN", "FP", "TN"), cost = c(100, 500, 50, 0), qaly = 0)
+  tree <- pex_diagnostic_tree(tests, list(None = character(0), A = "A", AB = c("A", "B"),
+                                          AorB = c("A", "B")), 0.1,
+                              rule = c("all", "all", "all", "any"), outcomes = out)
+  s <- pex_run(tree)$summary
+  expect_equal(s$cost[s$strategy == "None"], 0.1 * 500)
+  expect_equal(s$cost[s$strategy == "A"], 33)
+  expect_equal(s$cost[s$strategy == "AB"], 15.4 + 7.2 + 14 + 0.45)
+  pos_d <- 1 - 0.1 * 0.2
+  pos_n <- 1 - 0.8 * 0.95
+  cost_any <- 10 + 20 * (0.1 * 0.1 + 0.9 * 0.8) +
+    0.1 * (pos_d * 100 + (1 - pos_d) * 500) + 0.9 * pos_n * 50
+  expect_equal(s$cost[s$strategy == "AorB"], cost_any)
+  d <- .pex_diagnostic_from_dialog(list(
+    dx_tests = "A; 0.9; 0.8; 10\nB; 0.8; 0.95; 20", dx_prev = 0.1,
+    dx_strategies = "No test; ; all\nTest A; A; all\nA then B; A B; all",
+    dx_outcomes = "TP; 100; 0\nFN; 500; 0\nFP; 50; 0\nTN; 0; 0"))
+  expect_equal(pex_run(d)$summary$cost, s$cost[1:3])
+})
