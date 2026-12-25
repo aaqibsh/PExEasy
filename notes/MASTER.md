@@ -10,6 +10,13 @@ Numbers never change, so items can be picked by number.
 86 re-scoped to speeding up the R engine, 88 after the testing pass; 8 and 9
 stay deferred. Done: 13, 20 and 47.
 
+**Your choice, later on 25 December 2026:** build 49 to 53 and then every other
+open item, except three kinds not planned: meta-analysis and evidence synthesis
+(a separate project: 8 to 11), other languages (74) and templates of published
+disease models (7). Infectious disease models stay out for good. 72 (a live
+Excel model) comes last, as you put it after the first release, and 89 needs
+your agreement to add the Mori package.
+
 **The release waits on:** the testing pass and the checks by hand (T1 to
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
@@ -20,7 +27,7 @@ Updated 25 December 2026, after 11.184: groups 3 to 9 of your choice are built. 
 
 Every feature not built yet, from the plan and new. Value: how much users
 would gain. Size: S is about one batch of work, M two to four, L five or more.
-Status: Chosen and Deferred are your choice of 25 December 2026, After testing
+Status: Chosen, Deferred and Not planned are your choices of 25 December 2026, After testing
 waits for the testing pass; Done items stay listed with their numbers. Items 1 to 75 have the numbers of `notes/PLAN.md` 8.7.
 
 ### New kinds of models
@@ -33,17 +40,17 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Done |
 | 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Done |
 | 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Done |
-| 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | Deferred |
+| 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | Not planned |
 | 76 | A rollback view of a tree | Each node of the tree's diagram shows its expected cost, outcome and probability. | Med | S | Done |
 
 ### Where the numbers come from
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 8 | Meta-analysis of an input | Several studies pooled (fixed or random effects); the pooled value and its distribution go straight into a parameter. | High | S-M | Deferred |
-| 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | Deferred |
-| 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | Deferred |
-| 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | Deferred |
+| 8 | Meta-analysis of an input | Several studies pooled (fixed or random effects); the pooled value and its distribution go straight into a parameter. | High | S-M | Not planned |
+| 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | Not planned |
+| 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | Not planned |
+| 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | Not planned |
 | 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | Done |
 | 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | Done |
 | 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | Done |
@@ -100,7 +107,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | Done |
 | 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Done |
 | 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Done |
-| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Deferred |
+| 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Chosen |
 
 ### Budget impact
 
@@ -123,12 +130,12 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | Done |
 | 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | Done |
-| 49 | PowerPoint slides of the key results | | Med | M | Deferred |
+| 49 | PowerPoint slides of the key results | | Med | M | Chosen |
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | Done |
 | 51 | A plain-language summary | For patients and the public. | Med | S | Done |
-| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Deferred |
+| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Chosen |
 | 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Done |
-| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Deferred |
+| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Chosen |
 
 ### Working in the app
 
@@ -137,14 +144,14 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | Done |
 | 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | Done |
 | 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Done |
-| 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Deferred |
+| 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Chosen |
 | 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | Done |
 | 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | Done |
 | 60 | A phone and tablet layout; a dark mode | | Low | M and S | Done |
-| 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Deferred |
+| 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Chosen |
 | 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | Done |
 | 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Done |
-| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Deferred |
+| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Not planned |
 
 ### Built-in data
 
@@ -155,8 +162,8 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
 | 67 | Unit costs by country | Licenses and yearly updates to check. | Low | M | Done |
-| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
-| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |
+| 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Chosen |
+| 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Chosen |
 | 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Done |
 
 ### New uses beyond decision models
@@ -173,10 +180,10 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After testing |
-| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Deferred |
+| 87 | Several browser workers for long simulations | The website runs one. | Low | L | Chosen |
 | 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
 | 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
-| 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Deferred |
+| 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Chosen |
 
 ### Not recommended
 

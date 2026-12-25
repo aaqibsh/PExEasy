@@ -141,6 +141,7 @@ const groups = [];
 // Status filter asks for them; they stay in MASTER.md, whose item numbers the
 // decisions and notes cite.
 const isDone = r => r.vals.Status === 'Done';
+const isOut = r => r.vals.Status === 'Not planned';
 const cell = (h, v) => {
   if (h === 'Status') return v ? `<span class="pill${v === 'Waiting on you' ? ' hot' : ''}">${esc(v)}</span>` : '';
   if (h === 'Value' && v === 'High') return '<strong>High</strong>';
@@ -188,11 +189,13 @@ const sums = doc.sections.map((s, si) => {
   if (!c) return '';
   const rs = rows.filter(r => r.sec === si);
   const finished = rs.filter(isDone).length;
+  const out = rs.filter(isOut).length;
+  const aside = [finished ? `${finished} done` : '', out ? `${out} not planned` : ''].filter(Boolean).join(', ');
   const counts = {};
   rs.forEach(r => { const v = r.vals[c.sum] || 'Other'; counts[v] = (counts[v] || 0) + 1; });
   const list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...list.map(e => e[1]));
-  return `<a class="sum" href="#${c.id}"><span class="n">${rs.length - finished}</span><span class="t">${esc(c.label)}${finished ? ` left (${finished} done)` : ''}</span>${list.map(([k, n]) => `<span class="r${k === 'Waiting on you' ? ' hot' : ''}"><span>${esc(k)}</span><span class="b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><span class="v">${n}</span></span>`).join('')}</a>`;
+  return `<a class="sum" href="#${c.id}"><span class="n">${rs.length - finished - out}</span><span class="t">${esc(c.label)}${aside ? ` left (${aside})` : ''}</span>${list.map(([k, n]) => `<span class="r${k === 'Waiting on you' ? ' hot' : ''}"><span>${esc(k)}</span><span class="b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><span class="v">${n}</span></span>`).join('')}</a>`;
 }).join('');
 
 $('next').innerHTML = doc.intro.map(b => block(b, -1, -1)).join('');
