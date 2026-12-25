@@ -12,7 +12,8 @@ pex_write_xlsx(
   psa = NULL,
   psa_scenarios = NULL,
   psa_subgroups = NULL,
-  dcea = NULL
+  dcea = NULL,
+  template = FALSE
 )
 }
 \arguments{
@@ -30,6 +31,8 @@ the most cost-effective at the threshold.}
 
 \item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: its summary
 and its groups.}
+
+\item{template}{\code{TRUE} for a template of the model's inputs (see Details).}
 }
 \value{
 \code{file}, invisibly.
@@ -47,6 +50,11 @@ the DSA, the scenarios, the PSA samples, the PSA of every scenario or
 subgroup and the distributional analysis when they are given.
 }
 \details{
+With \code{template = TRUE}, the workbook is a template to fill in and read
+back with \code{\link[=pex_read_xlsx]{pex_read_xlsx()}}: the About and Settings sheets and one sheet for
+every part of the inputs that this type of model uses, empty ones with
+their column names, and no results.
+
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
 The file is written in base R. A table with more rows or columns than a
@@ -60,5 +68,6 @@ pex_write_xlsx(pex_example("hiv"), file)
 }
 \seealso{
 \code{\link[=pex_report]{pex_report()}} for a report of the model and its analyses,
-\code{\link[=pex_write_json]{pex_write_json()}} for the model file that PExEasy opens again.
+\code{\link[=pex_write_json]{pex_write_json()}} for the model file that PExEasy opens again,
+\code{\link[=pex_read_xlsx]{pex_read_xlsx()}} to read a workbook's inputs back.
 }

@@ -13,6 +13,11 @@
 #' the DSA, the scenarios, the PSA samples, the PSA of every scenario or
 #' subgroup and the distributional analysis when they are given.
 #'
+#' With `template = TRUE`, the workbook is a template to fill in and read
+#' back with [pex_read_xlsx()]: the About and Settings sheets and one sheet for
+#' every part of the inputs that this type of model uses, empty ones with
+#' their column names, and no results.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -30,19 +35,26 @@
 #'   the most cost-effective at the threshold.
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
+#' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @return `file`, invisibly.
 #' @seealso [pex_report()] for a report of the model and its analyses,
-#'   [pex_write_json()] for the model file that PExEasy opens again.
+#'   [pex_write_json()] for the model file that PExEasy opens again,
+#'   [pex_read_xlsx()] to read a workbook's inputs back.
 #' @examples
 #' file <- tempfile(fileext = ".xlsx")
 #' pex_write_xlsx(pex_example("hiv"), file)
 #' @export
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
-                           psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL) {
+                           psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
+                           template = FALSE) {
   model <- .pex_read_model(model, "pex_write_xlsx")
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
+  }
+  if (isTRUE(template)) {
+    writeBin(.pex_xlsx(.pex_xlsx_template_sheets(model)), file)
+    return(invisible(file))
   }
   .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL)
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
@@ -169,15 +181,54 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     add("DCEA groups", extra$dcea$groups,
         "Each group's shares, gains, losses and net health benefit, for each strategy.")
   }
-  labels <- c(markov = "Markov cohort model", psm = "Partitioned survival model",
-              decision_tree = "Decision tree", des = "Patient-level simulation")
   items <- data.frame(
     Item = c("Model", "Description", "Type", "Written", "Results", names(about)),
-    Value = c(model$name, model$description, unname(labels[type]),
+    Value = c(model$name, model$description, unname(.pex_type_labels[type]),
               paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ", .pex_version()),
               if (is.null(res)) note else "The base case, with the analyses below.",
               unname(about)))
   c(list(About = items), sheets)
+}
+
+# The types of model as the About sheet names them, which pex_read_xlsx()
+# reads back (D322).
+.pex_type_labels <- c(markov = "Markov cohort model", psm = "Partitioned survival model",
+                      decision_tree = "Decision tree", des = "Patient-level simulation")
+
+# The parts of the inputs that a template of each type of model has (D322).
+.pex_template_sections <- list(
+  markov = c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
+             "correlations", "dirichlet", "calculations", "tables", "transitions",
+             "initial_shares", "state_values", "entry_values", "start_values", "scenarios",
+             "subgroups", "subgroup_values"),
+  psm = c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
+          "correlations", "calculations", "tables", "curves", "state_values", "entry_values",
+          "start_values", "scenarios", "subgroups", "subgroup_values"),
+  decision_tree = c("strategies", "cost_categories", "natural_outcomes", "parameters",
+                    "correlations", "calculations", "tables", "nodes", "node_values",
+                    "scenarios", "subgroups", "subgroup_values"),
+  des = c("strategies", "cost_categories", "parameters", "correlations", "calculations",
+          "tables", "items", "events", "reactions", "outcomes", "resources", "patient_data",
+          "scenarios"))
+
+# The sheets of a template (D322): About, which says how to fill it in,
+# Settings, and every part of the inputs of the model's type, the empty ones
+# with their column names. Confidential values are left out (D277).
+.pex_xlsx_template_sheets <- function(model) {
+  hidden <- model$parameters$name[model$parameters$confidential %in% TRUE]
+  shown <- if (length(hidden)) pex_redact(model) else model
+  parts <- .pex_template_sections[[model$type]]
+  about <- data.frame(
+    Item = c("Model", "Description", "Type", "Written", "How to use", parts),
+    Value = c(model$name, model$description, unname(.pex_type_labels[model$type]),
+              paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ", .pex_version()),
+              paste("Fill in the sheets, one row per item, keeping their names and their",
+                    "columns, then read the workbook back: Start > Import a model from",
+                    "files, or pex_read_xlsx() in R. Leave out the sheets you do not need."),
+              vapply(parts, \(s) paste("Inputs:", .pex_change_sections[[s]]), character(1))))
+  sheets <- list(About = about, Settings = .pex_xlsx_settings(model))
+  for (s in parts) sheets[[s]] <- shown[[s]]
+  sheets
 }
 
 # The model's settings, then those of its analyses: a value is a number when
@@ -296,7 +347,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                      "\" customWidth=\"1\"/>", collapse = ""), "</cols>",
     "<sheetData><row r=\"1\">", header, "</row>")
   chunks <- list(charToRaw(enc2utf8(head)))
-  for (first in seq(1L, n, by = 5000L)[n > 0L]) {
+  for (first in if (n > 0L) seq(1L, n, by = 5000L)) {
     rows <- first:min(n, first + 4999L)
     r <- rows + 1L
     cells <- lapply(seq_len(k), function(j) .pex_xlsx_cells(df[[j]][rows], paste0(cols[j], r)))

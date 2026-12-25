@@ -28324,6 +28324,10 @@ New R/pex_lay_f.R and tests/testthat/test-pex_lay_f.R (run once: 8 passed); the 
 
 New R/pex_submission_f.R and tests/testthat/test-pex_submission_f.R (run once: 8 passed; the incremental ICER equals the summary's); the app's card. Read for THR (with PSA, DSA and scenarios) and Sick-Sicker (a dominated strategy).
 
+## 11.189 Models imported from Excel, CSV and heemod's files (D322)
+
+New R/pex_import_f.R and tests/testthat/test-pex_import_f.R (run once: 19 passed: round trips of the workbook, template and CSV; a heemod set written in the test; heemod's THR files against heemod's numbers); `pex_write_xlsx(template = TRUE)`; the app's import and template. Read for every model type's round trip (Markov, THR, PSM, tree, time in state) and heemod's THR (base case and weighted profiles equal heemod's to 15 digits).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

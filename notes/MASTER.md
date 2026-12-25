@@ -133,7 +133,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 49 | PowerPoint slides of the key results | | Med | M | Chosen |
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | Done |
 | 51 | A plain-language summary | For patients and the public. | Med | S | Done |
-| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Chosen |
+| 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Done |
 | 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Done |
 | 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Chosen |
 

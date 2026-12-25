@@ -1760,7 +1760,14 @@ pexeasy_app <- function(model = NULL) {
                               title = "Tests in a row: true and false positives and negatives"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
-                           width = "100%")),
+                           width = "100%"),
+          # Models from other files (D322): PExEasy's workbook or its sheets as
+          # CSV files, or heemod's tabular files, all chosen at once.
+          shiny::fileInput("import_files",
+                           paste("Or import a model: an Excel workbook or CSV files laid out",
+                                 "as the template, or heemod's tabular files"),
+                           multiple = TRUE, accept = c(".xlsx", ".csv"), width = "100%"),
+          shiny::downloadLink("dl_template", "Download an Excel template of this model's inputs")),
         # Exercises for courses (D310): one step at a time, each checked.
         bslib::card(
           bslib::card_header("Exercises for courses"),
@@ -5179,6 +5186,41 @@ pexeasy_app <- function(model = NULL) {
       m <- read_model_file(input$open_file$datapath)
       if (!is.null(m)) replace_model(m, read_app_part(input$open_file$datapath))
     })
+    # A model imported from files (D322), with what did not carry over.
+    shiny::observeEvent(input$import_files, {
+      f <- input$import_files
+      out <- tryCatch(.pex_import_files(f$datapath, f$name), error = function(e) e)
+      if (inherits(out, "error")) {
+        shiny::showNotification(paste("These files could not be imported:",
+                                      sub("^import\\(\\): ", "", conditionMessage(out))),
+                                type = "error", duration = 15)
+        return()
+      }
+      # replace_model() asks first when the model has unsaved changes: the notes
+      # then wait in a notification rather than replace its question.
+      asks <- shiny::isolate(unsaved())
+      replace_model(out$model)
+      notes <- c(out$notes, if (isTRUE(out$heemod)) .pex_heemod_note)
+      if (length(notes) == 0L) {
+        if (!asks) shiny::showNotification("The model is imported.", type = "message")
+        return()
+      }
+      if (asks) {
+        shiny::showNotification(shiny::tagList(shiny::strong("Once the model is imported:"),
+                                               shiny::tags$ul(lapply(notes, shiny::tags$li))),
+                                type = "warning", duration = NULL)
+        return()
+      }
+      shiny::showModal(shiny::modalDialog(
+        title = "The model is imported",
+        shiny::p("Check these points; the model's checks (Build > 8. Check) show what is still",
+                 "missing."),
+        shiny::tags$ul(lapply(notes, shiny::tags$li)),
+        easyClose = TRUE, footer = shiny::modalButton("Close")))
+    })
+    output$dl_template <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_template.xlsx"),
+      content = function(file) pex_write_xlsx(model(), file, template = TRUE))
     shiny::observeEvent(input$fill_dsa, {
       set_model(pex_dsa_fill_ranges(model()))
       push_grid("parameters")
