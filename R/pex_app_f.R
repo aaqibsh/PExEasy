@@ -3047,6 +3047,24 @@ pexeasy_app <- function(model = NULL) {
       shiny::h5("Subgroups and their weights"),
       .pex_grid_div("grid_subgroups"),
       shiny::actionButton("sg_paste", "Paste a table"),
+      # Subgroups from a mix of ages and sexes (D289).
+      bslib::accordion(
+        open = FALSE, class = "mt-2",
+        bslib::accordion_panel(
+          "A cohort with a mix of ages and sexes",
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("mix_age", "Age parameter", character(0),
+                                        width = "12rem"),
+                     shiny::selectInput("mix_sex", "Sex parameter (1 men, 0 women)",
+                                        character(0), width = "16rem"),
+                     shiny::numericInput("mix_male", "Share of men", NA, min = 0, max = 1,
+                                         step = 0.05, width = "9rem"),
+                     shiny::numericInput("mix_to", "Horizon to age", NA, min = 1,
+                                         width = "9rem")),
+          shiny::textAreaInput("mix_ages", "One line per age: age; share", "", rows = 4,
+                               width = "100%", placeholder = "55; 0.3\n65; 0.5\n75; 0.2"),
+          shiny::actionButton("mix_apply", "Make the subgroups"),
+          shiny::uiOutput("mix_note"))),
       shiny::h5(class = "mt-4", "Values in each subgroup"),
       .pex_grid_div("grid_subgroup_values"),
       shiny::div(class = "pex-inline",
@@ -4882,6 +4900,44 @@ pexeasy_app <- function(model = NULL) {
     })
     output$eqg_note <- shiny::renderUI({
       n <- eqg_note()
+      if (!is.null(n)) shiny::p(class = "text-muted", n)
+    })
+    # Subgroups from a mix of ages and sexes (D289).
+    shiny::observe({
+      p <- model()$parameters$name
+      shiny::updateSelectInput(session, "mix_age", choices = p,
+                               selected = intersect(shiny::isolate(input$mix_age), p))
+      shiny::updateSelectInput(session, "mix_sex", choices = c("(none)" = "", p),
+                               selected = intersect(shiny::isolate(input$mix_sex), p))
+    })
+    mix_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$mix_apply, {
+      lines <- trimws(strsplit(input$mix_ages %||% "", "\n")[[1L]])
+      parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
+      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (length(parts) == 0L || any(lengths(parts) != 2L) || anyNA(c(num(1), num(2)))) {
+        mix_note("Write each line as age; share.")
+        return()
+      }
+      sex <- input$mix_sex %||% ""
+      male <- input$mix_male
+      to <- input$mix_to
+      m <- tryCatch(
+        pex_cohort_mix(model(), num(1), num(2), age = input$mix_age %||% "",
+                       male_share = if (nzchar(sex) && isTRUE(is.finite(male))) male,
+                       sex = if (nzchar(sex)) sex else "male",
+                       horizon_to = if (isTRUE(is.finite(to))) to else NA),
+        error = function(e) sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)))
+      if (is.character(m)) {
+        mix_note(m)
+        return()
+      }
+      set_model(m)
+      for (sec in c("subgroups", "subgroup_values")) push_grid(sec)
+      mix_note("Made: run the subgroups to see each and the population.")
+    })
+    output$mix_note <- shiny::renderUI({
+      n <- mix_note()
       if (!is.null(n)) shiny::p(class = "text-muted", n)
     })
     # A decision tree before the Markov model (D288).

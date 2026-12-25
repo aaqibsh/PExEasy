@@ -428,3 +428,74 @@ print.pex_subgroups <- function(x, ...) {
   }
   invisible(x)
 }
+
+#' A cohort with a mix of ages and sexes
+#'
+#' Writes subgroups for a cohort whose ages (and sexes) differ (D289): one
+#' subgroup for each age, or each age and sex, weighted by its share, with the
+#' model's age parameter (and sex parameter, 1 for men and 0 for women) set in
+#' each. [pex_run_subgroups()] then runs each and pools them by their weights,
+#' which a single cohort at the mean age does not do when risks or utilities
+#' change with age. With `horizon_to`, each subgroup's time horizon runs to
+#' that age.
+#'
+#' @param model A `pex_model` whose formulas use the age parameter (and the
+#'   sex parameter).
+#' @param ages The ages, or a data frame with columns `age` and `weight`.
+#' @param weights The share of each age; by default equal.
+#' @param age The name of the age parameter.
+#' @param male_share The share of men; `NULL` to leave sex out.
+#' @param sex The name of the sex parameter (1 for men, 0 for women).
+#' @param horizon_to An age to which each subgroup's time horizon runs, in a
+#'   model with cycles; `NA` keeps the model's horizon.
+#'
+#' @return The model with the subgroups.
+#' @seealso [pex_set_subgroups()], [pex_run_subgroups()]
+#' @export
+pex_cohort_mix <- function(model, ages, weights = NULL, age = "age_start", male_share = NULL,
+                           sex = "male", horizon_to = NA) {
+  fn <- "pex_cohort_mix"
+  model <- .pex_read_model(model, fn)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (is.data.frame(ages)) {
+    if (!all(c("age", "weight") %in% names(ages))) {
+      refuse("a data frame of ages needs columns age and weight.")
+    }
+    weights <- ages$weight
+    ages <- ages$age
+  }
+  if (!is.numeric(ages) || length(ages) == 0L || any(!is.finite(ages) | ages < 0)) {
+    refuse("'ages' must be ages of 0 or more.")
+  }
+  weights <- weights %||% rep(1, length(ages))
+  if (!is.numeric(weights) || length(weights) != length(ages) ||
+      any(!is.finite(weights) | weights < 0) || sum(weights) <= 0) {
+    refuse("'weights' must be one number of 0 or more for each age, not all 0.")
+  }
+  pars <- model$parameters$name
+  if (!is.character(age) || length(age) != 1L || !age %in% pars) {
+    refuse(.pex_q(age), " is not a parameter of the model: name the age parameter.")
+  }
+  if (!is.null(male_share)) {
+    if (!is.numeric(male_share) || length(male_share) != 1L || male_share < 0 ||
+        male_share > 1) {
+      refuse("'male_share' must be a share from 0 to 1.")
+    }
+    if (!sex %in% pars) refuse(.pex_q(sex), " is not a parameter of the model.")
+  }
+  horizon <- is.numeric(horizon_to) && length(horizon_to) == 1L && is.finite(horizon_to)
+  if (horizon && any(ages >= horizon_to)) refuse("every age must be below 'horizon_to'.")
+  data <- stats::setNames(data.frame(ages), age)
+  names_out <- paste("Age", ages)
+  w <- weights
+  if (!is.null(male_share)) {
+    data <- rbind(cbind(data, stats::setNames(data.frame(1), sex)),
+                  cbind(data, stats::setNames(data.frame(0), sex)))
+    names_out <- c(paste("Men", ages), paste("Women", ages))
+    w <- c(weights * male_share, weights * (1 - male_share))
+  }
+  if (horizon) data$time_horizon <- horizon_to - data[[age]]
+  keep <- w > 0
+  pex_set_subgroups(model, data[keep, , drop = FALSE], names = names_out[keep],
+                    weights = w[keep])
+}

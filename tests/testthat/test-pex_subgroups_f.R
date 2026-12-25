@@ -250,3 +250,29 @@ test_that("a partitioned survival model and a simulation run their subgroups", {
   expect_equal(r$cost[r$subgroup == "Population"],
                0.75 * r$cost[r$subgroup == "Low"] + 0.25 * r$cost[r$subgroup == "High"])
 })
+
+test_that("pex_cohort_mix pools subgroups of ages and sexes by weight (D289)", {
+  m <- pex_model(
+    name = "Age", strategies = "A",
+    states = data.frame(name = c("Well", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE)),
+    parameters = data.frame(name = c("age_start", "male"), value = c(60, 0)),
+    transitions = data.frame(strategy = "", from = c("Well", "Well", "Dead"),
+                             to = c("Well", "Dead", "Dead"),
+                             expression = c("C", paste(
+                               "1 - exp(-0.01 * exp(0.08 * (age_start + time - 50)) *",
+                               "(1 + 0.3 * male))"), "1")),
+    state_values = data.frame(strategy = "", state = "Well", value = "utility",
+                              expression = "1"),
+    settings = pex_settings(n_cycles = 30))
+  mix <- pex_cohort_mix(m, c(50, 70), c(1, 3), male_share = 0.5)
+  r <- pex_run_subgroups(mix)$runs
+  one <- \(a, s) {
+    x <- m
+    x$parameters$value[x$parameters$name == "age_start"] <- a
+    x$parameters$value[x$parameters$name == "male"] <- s
+    pex_run(x)$summary$qaly
+  }
+  pooled <- (one(50, 1) + one(50, 0) + 3 * one(70, 1) + 3 * one(70, 0)) / 8
+  expect_equal(r$qaly[r$subgroup == .pex_population_label], pooled)
+  expect_error(pex_cohort_mix(m, 50, age = "age0"), "age parameter")
+})

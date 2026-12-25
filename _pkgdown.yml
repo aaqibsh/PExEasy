@@ -57,6 +57,7 @@ reference:
       - pex_set_covariance
       - pex_set_samples
       - pex_set_subgroups
+      - pex_cohort_mix
   - title: Formulas and parameters
     contents:
       - pex_conversions

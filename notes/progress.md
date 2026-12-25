@@ -28200,6 +28200,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_join_tree()` (R/pex_tree_f.R); the states page's panel (`jt_file`, `jt_ends`, `jt_apply`, `jt_note`). One test (run once: 3 passed; the joined totals equal the Markov model from the tree's shares plus the tree's totals).
 
+## 11.157 A cohort with a mix of ages and sexes (D289)
+
+`pex_cohort_mix()` (R/pex_subgroups_f.R); the subgroups page's panel (`mix_age`, `mix_sex`, `mix_male`, `mix_to`, `mix_ages`, `mix_apply`, `mix_note`). One test (run once: 2 passed; the population's QALYs equal the weighted mean of four separate runs).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

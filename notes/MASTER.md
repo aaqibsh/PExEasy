@@ -33,7 +33,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 2 | Diagnostic tests and screening | Sensitivity, specificity and prevalence build the true and false positive and negative branches; tests in a row; screening every few years with a not-yet-detected state. | High | M-L | Chosen |
 | 3 | A Markov model run person by person | Each person keeps a history, such as the number of past events, instead of many tunnel states. | Med | M | Chosen |
 | 4 | Cycles that change length | Weekly cycles in the first year and yearly cycles after, for example. | Med | M | Chosen |
-| 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Chosen |
+| 5 | A cohort with a mix of ages and sexes | Give the mix; the tool runs and weights the groups. Today this means building subgroups by hand. | Med | S | Done |
 | 6 | A state-transition model from a partitioned survival model's patient data | The cross-check that NICE's technical support document 19 recommends. | Med | M | Chosen |
 | 7 | More templates and copies of published models | Diabetes, heart disease, kidney disease, COPD, depression and others. | Med | S each | Deferred |
 | 76 | A rollback view of a tree | Each node of the tree's diagram shows its expected cost, outcome and probability. | Med | S | Done |
