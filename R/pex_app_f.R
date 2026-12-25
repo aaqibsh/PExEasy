@@ -3663,6 +3663,12 @@ pexeasy_app <- function(model = NULL) {
                              shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    # Slides of the key results (D323).
+    bslib::card(bslib::card_header("Slides of the key results"),
+                shiny::p("A PowerPoint file: the model in brief, the base-case table, what it",
+                         "means, the efficiency frontier, and the PSA's, the one-way",
+                         "analysis's and the scenarios' results where they have run."),
+                shiny::downloadButton("dl_slides", "Download (.pptx)")),
     # Results laid out as in NICE's template for company submissions (D321).
     bslib::card(bslib::card_header("Submission tables"),
                 shiny::p("The base-case, pairwise and net health benefit tables, the PSA's,",
@@ -8430,6 +8436,12 @@ pexeasy_app <- function(model = NULL) {
     output$dl_sub_docx <- sub_download("docx", "docx")
     output$dl_sub_html <- sub_download("html", "html")
     output$dl_sub_md <- sub_download("markdown", "md")
+    output$dl_slides <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_slides.pptx"),
+      content = function(file) {
+        pex_slides(model(), file, results = base_run()$results, psa = fresh(psa_res()),
+                   dsa = fresh(dsa_res()), scenarios = fresh(scen_res()))
+      })
     # The checklist chosen (D319): CHEERS 2022, Philips or AdViSHE.
     cheers <- shiny::reactive({
       switch(input$chk_which %||% "cheers", philips = pex_philips(model()),

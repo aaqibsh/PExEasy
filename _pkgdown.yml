@@ -191,6 +191,7 @@ reference:
       - pex_methods
       - pex_lay_summary
       - pex_submission_tables
+      - pex_slides
       - pex_cheers
       - pex_philips
 
