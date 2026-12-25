@@ -84,7 +84,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 27 | Fits with patient characteristics | Age, sex and others as covariates, for adjusted curves and simulations' patients. Today a fit takes a treatment group only. | High | M-L | Done |
 | 28 | A test of proportional hazards | A test and plot that justify a hazard ratio or separate fits. | Med | S | Done |
 | 29 | Piecewise exponential fits | A constant hazard between chosen times. | Med | S | Done |
-| 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | Chosen |
+| 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | Done |
 | 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | Chosen |
 | 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | Chosen |
 | 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | Chosen |

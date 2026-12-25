@@ -28248,6 +28248,10 @@ R/pex_calibrate_f.R (`.pex_calibrate_sir()` rewritten for three methods, `.pex_l
 
 R/pex_fit_survival_f.R (`covariates`, `at`, `.pex_covariate_design()`, start values), R/pex_app_fit_f.R (`fit_covariates`), the input kind `multi` (R/pex_app_f.R). One test (run once: 7 passed; log-likelihoods of Weibull, lognormal and a one-knot spline with arm, age and sex equal flexsurv's to 1e-5).
 
+## 11.169 Long-term data and expert opinion in the extrapolation (D301)
+
+R/pex_fit_survival_f.R (`external`, `.pex_external_survival()`), R/pex_expr_f.R (`surv_blend()`, `blend_weight()`, sandbox), page 6a's `fit_external` (`.pex_parse_external()`), formula help row. One test (run once: 6 passed; a Weibull's 10-year survival 0.037 without and 0.236 with a target of 0.25, SE 0.01). Che, Green and Baio's formula (their equation 1, with the beta weight over [a, b]) checked against the paper.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

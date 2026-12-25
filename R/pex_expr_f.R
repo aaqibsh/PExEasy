@@ -122,6 +122,7 @@
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
+                  "surv_blend", "blend_weight",
                   .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
 
 .pex_waning_types <- c("linear", "exponential", "instant")
@@ -428,6 +429,60 @@ competing_prob <- function(prob, ...) {
     out[inf] <- (ways[[1L]][inf] == 1) / certain
   }
   out
+}
+
+#' Blended survival curves
+#'
+#' `surv_blend()` blends two survival curves over a window of time (D301; Che,
+#' Green and Baio, 2023): the first until `from`, the second after `to`, and
+#' between them \eqn{S(t) = S_1(t)^{1 - w(t)} S_2(t)^{w(t)}}{S(t) = S1(t)^(1 -
+#' w(t)) S2(t)^w(t)}, whose weight \eqn{w(t)}, from `blend_weight()`, rises
+#' from 0 to 1 as the beta distribution function of `(time - from) / (to -
+#' from)` with shapes `shape1` and `shape2` (1 and 1, a straight line). A
+#' trial's curve thus hands over to long-term data, such as a registry's
+#' curve from a lookup table or the general population's; the blended curve is
+#' a survival curve for a partitioned survival model, and a Markov model's
+#' probability in a cycle is `1 - S(time + cycle_length) / S(time)`, each from
+#' `surv_blend()`.
+#'
+#' @param s1,s2 The two curves' survival at `time`: the trial's, then the
+#'   long-term one's.
+#' @param time The time.
+#' @param from,to The window over which the weight rises from 0 to 1.
+#' @param shape1,shape2 The beta distribution's shapes.
+#' @return The blended survival (`surv_blend()`) or the weight of the second
+#'   curve (`blend_weight()`) at each time.
+#' @references Che Z, Green N, Baio G. Blended survival curves: a new approach
+#'   to extrapolation for time-to-event outcomes from clinical trials in health
+#'   technology assessment. Med Decis Making. 2023;43(3):299-310.
+#' @export
+#' @examples
+#' t <- 0:20
+#' trial <- surv_weibull(t, shape = 1.2, scale = 6)
+#' registry <- exp(-0.08 * t)
+#' round(surv_blend(trial, registry, t, from = 5, to = 12), 3)
+surv_blend <- function(s1, s2, time, from, to, shape1 = 1, shape2 = 1) {
+  if (!is.numeric(s1) || !is.numeric(s2) || any(s1 < 0 | s1 > 1, na.rm = TRUE) ||
+      any(s2 < 0 | s2 > 1, na.rm = TRUE)) {
+    stop("surv_blend(): s1 and s2 must be survival probabilities, from 0 to 1.", call. = FALSE)
+  }
+  w <- blend_weight(time, from, to, shape1, shape2)
+  # 0^0 is 1: a curve at 0 counts only where its weight is above 0.
+  s1^(1 - w) * s2^w
+}
+
+#' @rdname surv_blend
+#' @export
+blend_weight <- function(time, from, to, shape1 = 1, shape2 = 1) {
+  ok <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  if (!is.numeric(time) || !ok(from) || !ok(to) || !(to > from)) {
+    stop("blend_weight(): 'from' and 'to' must be numbers with 'to' after 'from'.",
+         call. = FALSE)
+  }
+  if (!ok(shape1) || !ok(shape2) || shape1 <= 0 || shape2 <= 0) {
+    stop("blend_weight(): the shapes must be numbers above 0.", call. = FALSE)
+  }
+  stats::pbeta(pmin(pmax((time - from) / (to - from), 0), 1), shape1, shape2)
 }
 
 #' @rdname pex_conversions
@@ -1141,6 +1196,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_or <- apply_or
   env$competing_prob <- competing_prob
   env$rescale_competing <- rescale_competing
+  env$surv_blend <- surv_blend
+  env$blend_weight <- blend_weight
   env$waning_hr <- .pex_waning_hr
   env$surv_from_tp <- .pex_surv_from_tp
   env$plogis <- stats::plogis

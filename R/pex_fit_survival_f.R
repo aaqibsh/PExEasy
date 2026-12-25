@@ -585,6 +585,17 @@
 #'   parameters `<name>_<covariate>` (`<name>_<location>(<covariate>)` in a
 #'   cure model), which a simulation's formulas can use with each patient's
 #'   values.
+#' @param external Survival known from outside the trial, kept near by the
+#'   fits (D301): a data frame with a row per time, `time` (in the data's
+#'   unit), `survival` and its standard error `se`, and, with groups, `group`
+#'   (the group it holds for; blank or left out for every group). A registry's
+#'   survival at 10 years, or an expert's range (an interval from `lower` to
+#'   `upper` at 95% is `survival = (lower + upper) / 2` and
+#'   `se = (upper - lower) / 3.92`), enters each fit's likelihood as a normal
+#'   term for the curve's survival at that time, at the covariates' values
+#'   `at`. The fits' log-likelihoods and AIC are those of the data alone, at
+#'   the estimates that also fit the external survival. Spline curves take no
+#'   external survival.
 #' @param at The covariates' values of the curves' formulas: a list or a data
 #'   frame of one row, named by the covariates (a number, or a value of a
 #'   column of values); by default the data's means, and for a column of values
@@ -698,7 +709,8 @@
 #' plot(splines, max_time = 15, type = "hazard")
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
-                             clock = "time", cure = "none", covariates = NULL, at = NULL) {
+                             clock = "time", cure = "none", covariates = NULL, at = NULL,
+                             external = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -794,6 +806,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   z <- .pex_covariate_design(data, covariates, group, at, fn)
   p <- ncol(z$x)
   zc <- sweep(z$x, 2L, z$means)
+  ext <- .pex_external_survival(external, levels, fn)
+  if (!is.null(ext) && length(intersect(.pex_spline_fits, distributions)) > 0L) {
+    refuse("spline curves take no external survival: fit them without 'external'.")
+  }
   # A non-mixture cure fit needs each distribution's log survival at every
   # time, the others at the censored times.
   s_rows <- if (cure == "non_mixture") seq_len(n) else dat$ce
@@ -830,6 +846,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       # Values the optimizer tries far from the maximum can make pgamma() and
       # others warn; they give an infinite value, which the optimizer avoids.
       v <- -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure))
+      if (!is.null(ext)) v <- v + penalty(theta)
       if (!is.finite(v)) return(Inf)
       # Where the likelihood keeps rising as a cure fraction falls towards 0,
       # there is no maximum. The groups whose cure fraction is below 0.0001 at
@@ -847,8 +864,30 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
       v
     }
+    # The external survival's normal terms (D301): each row's curve at its
+    # time, for its group at the covariates' values `at`.
+    penalty <- function(theta) {
+      m <- length(ext$time)
+      lin <- lapply(theta[seq_len(k)], rep_len, m)
+      lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[ext$gi] +
+        if (p > 0L) sum((z$at - z$means) * theta[k + n_coef + seq_len(p)]) else 0
+      pe <- lapply(seq_len(k), function(j) if (spec$log_scale[j]) exp(lin[[j]]) else lin[[j]])
+      names(pe) <- spec$pars
+      su <- exp(suppressWarnings(logfs(pe, ext$dat, seq_len(m))$S))
+      if (cure != "none") {
+        on_cure <- theta[k + n_coef + p + seq_len(n_coef + 1L)]
+        cured <- stats::plogis(on_cure[1L] + c(0, on_cure[-1L])[ext$gi])
+        su <- if (cure == "mixture") cured + (1 - cured) * su else cured^(1 - su)
+      }
+      0.5 * sum(((su - ext$survival) / ext$se)^2)
+    }
     start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none", p)
     fit <- tryCatch(.pex_mle(nll, start), pex_cure_floor = \(e) list(converged = FALSE))
+    # The log-likelihood of the data alone, at the estimates that also fit the
+    # external survival.
+    if (!is.null(ext) && isTRUE(fit$converged)) {
+      fit$log_likelihood <- fit$log_likelihood + penalty(fit$theta)
+    }
     if (length(best_low) > 0L) {
       fit <- list(converged = FALSE, note = .pex_cure_floor_note(levels, best_low))
     }
@@ -976,7 +1015,50 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                         group_name = group, levels = levels, unit = unit, cure = cure,
                         covariates = covariates, at = if (p > 0L) {
                           stats::setNames(z$at, colnames(z$x))
-                        }))
+                        }, external = external))
+}
+
+# The external survival of a fit (D301), checked: times, survivals, standard
+# errors, each row's group index (1 without groups; a blank group is a row
+# for each group) and the times as data for a distribution's survival.
+.pex_external_survival <- function(external, levels, fn) {
+  if (is.null(external)) return(NULL)
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.data.frame(external) || nrow(external) == 0L ||
+      !all(c("time", "survival", "se") %in% names(external))) {
+    refuse("'external' must be a data frame with the columns time, survival and se.")
+  }
+  num <- function(x) is.numeric(x) && all(is.finite(x))
+  if (!num(external$time) || any(external$time <= 0)) {
+    refuse("the times of 'external' must be numbers above 0.")
+  }
+  if (!num(external$survival) || any(external$survival <= 0 | external$survival >= 1)) {
+    refuse("the survivals of 'external' must be numbers between 0 and 1.")
+  }
+  if (!num(external$se) || any(external$se <= 0)) {
+    refuse("the standard errors of 'external' must be numbers above 0.")
+  }
+  g <- if ("group" %in% names(external)) as.character(external$group) else
+    rep(NA_character_, nrow(external))
+  g[!is.na(g) & !nzchar(trimws(g))] <- NA_character_
+  if (is.null(levels)) {
+    if (any(!is.na(g))) refuse("'external' names groups, but the fit has none.")
+    rows <- seq_len(nrow(external))
+    gi <- rep(1L, length(rows))
+  } else {
+    unknown <- setdiff(stats::na.omit(g), levels)
+    if (length(unknown) > 0L) {
+      refuse("the group ", .pex_q(unknown[1L]), " of 'external' is not a group of the data.")
+    }
+    each <- lapply(seq_len(nrow(external)), function(r) {
+      if (is.na(g[r])) seq_along(levels) else match(g[r], levels)
+    })
+    rows <- rep(seq_len(nrow(external)), lengths(each))
+    gi <- unlist(each)
+  }
+  t <- external$time[rows]
+  list(time = t, survival = external$survival[rows], se = external$se[rows], gi = gi,
+       dat = list(t = t, lt = log(t), ev = integer(0)))
 }
 
 # The design of a fit's covariates (D300): `x`, a column for each numeric

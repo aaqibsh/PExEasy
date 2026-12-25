@@ -287,6 +287,26 @@
        name = name, formula = hr_formula)
 }
 
+# The external survival typed on page 6a (D301): a line per time, "time,
+# survival, SE" and optionally ", group"; NULL for none. A line that does not
+# read stops the fit with its number.
+.pex_parse_external <- function(text) {
+  lines <- trimws(strsplit(text %||% "", "\n", fixed = TRUE)[[1L]])
+  lines <- lines[nzchar(lines)]
+  if (length(lines) == 0L) return(NULL)
+  rows <- lapply(seq_along(lines), function(i) {
+    parts <- trimws(strsplit(lines[i], ",", fixed = TRUE)[[1L]])
+    nums <- suppressWarnings(as.numeric(parts[1:3]))
+    if (length(parts) < 3L || length(parts) > 4L || anyNA(nums)) {
+      stop("pex_fit_survival(): line ", i, " of the external survival must read time, ",
+           "survival, SE and, with groups, the group.", call. = FALSE)
+    }
+    data.frame(time = nums[1L], survival = nums[2L], se = nums[3L],
+               group = if (length(parts) == 4L) parts[4L] else NA_character_)
+  })
+  do.call(rbind, rows)
+}
+
 # A message of pex_fit_survival() or pex_add_survival_fit() as the page shows
 # it: without the function's name, and a row of the data as its line in the
 # file (`lines` holds the line of each row the function was given).
@@ -556,7 +576,12 @@
                                       width = "14rem"),
                    # Patient characteristics as covariates (D300).
                    shiny::selectInput("fit_covariates", "Covariates (optional)", character(0),
-                                      multiple = TRUE, width = "16rem")),
+                                      multiple = TRUE, width = "16rem"),
+                   # Survival known from outside the trial (D301).
+                   shiny::textAreaInput("fit_external",
+                                        "Survival known from outside the trial (optional)",
+                                        rows = 2, width = "20rem",
+                                        placeholder = "10, 0.25, 0.03 (time, survival, SE)")),
         # A state-transition check of a partitioned survival model (D293).
         bslib::accordion(
           open = FALSE, class = "mt-2",
@@ -1169,7 +1194,7 @@
                          unit = value("fit_unit"), clock = clock, cure = cure,
                          covariates = if (length(input$fit_covariates) > 0L) {
                            input$fit_covariates
-                         })
+                         }, external = .pex_parse_external(input$fit_external))
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -1698,7 +1723,8 @@
 # used.
 .pex_fit_session_inputs <- c(
   fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
-  fit_group = "select", fit_groups = "group", fit_covariates = "multi", fit_name = "text",
+  fit_group = "select", fit_groups = "group", fit_covariates = "multi",
+  fit_external = "textarea", fit_name = "text",
   fit_cure = "select",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
   fit_spline_knots = "group", fit_plot_type = "select", fit_use = "select", fit_show = "group",

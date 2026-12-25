@@ -940,3 +940,21 @@ test_that("pex_fit_survival adjusts for covariates as flexsurv does (D300)", {
   expect_error(pex_fit_survival(df, "time", "event", "os", covariates = "sex",
                                 at = list(sex = "other")), "one of its values")
 })
+
+test_that("pex_fit_survival keeps fits near external survival, and surv_blend blends (D301)", {
+  set.seed(31)
+  tt <- rweibull(300, 1.1, 4)
+  df <- data.frame(time = pmin(tt, 3), event = as.numeric(tt <= 3))
+  free <- pex_fit_survival(df, "time", "event", "os", distributions = "weibull")
+  ext <- data.frame(time = 10, survival = 0.25, se = 0.01)
+  held <- pex_fit_survival(df, "time", "event", "os", distributions = "weibull", external = ext)
+  s10 <- \(f) .pex_fit_survival_values(f$weibull, 1L, 10)
+  expect_true(abs(s10(held) - 0.25) < abs(s10(free) - 0.25))
+  expect_true(abs(s10(held) - 0.25) < 0.03)
+  expect_lt(attr(held, "table")$log_likelihood, attr(free, "table")$log_likelihood)
+  expect_error(pex_fit_survival(df, "time", "event", "os", distributions = "spline_1",
+                                external = ext), "spline curves take no external")
+  s <- surv_blend(c(0.8, 0.5, 0.2), c(0.9, 0.6, 0.4), c(1, 5, 10), from = 2, to = 8)
+  expect_equal(s, c(0.8, 0.5^0.5 * 0.6^0.5, 0.4))
+  expect_equal(blend_weight(c(0, 5, 10), 2, 8, 2, 2), pbeta(c(0, 0.5, 1), 2, 2))
+})

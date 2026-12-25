@@ -17,7 +17,8 @@ pex_fit_survival(
   clock = "time",
   cure = "none",
   covariates = NULL,
-  at = NULL
+  at = NULL,
+  external = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -81,6 +82,18 @@ frame of one row, named by the covariates (a number, or a value of a
 column of values); by default the data's means, and for a column of values
 the share of each value, so that each group's curve is that of its
 average covariates.}
+
+\item{external}{Survival known from outside the trial, kept near by the
+fits (D301): a data frame with a row per time, \code{time} (in the data's
+unit), \code{survival} and its standard error \code{se}, and, with groups, \code{group}
+(the group it holds for; blank or left out for every group). A registry's
+survival at 10 years, or an expert's range (an interval from \code{lower} to
+\code{upper} at 95\% is \code{survival = (lower + upper) / 2} and
+\code{se = (upper - lower) / 3.92}), enters each fit's likelihood as a normal
+term for the curve's survival at that time, at the covariates' values
+\code{at}. The fits' log-likelihoods and AIC are those of the data alone, at
+the estimates that also fit the external survival. Spline curves take no
+external survival.}
 
 \item{...}{Not used.}
 

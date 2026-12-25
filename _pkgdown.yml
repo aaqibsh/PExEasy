@@ -74,6 +74,7 @@ reference:
   - title: Survival curves
     contents:
       - pex_survival
+      - surv_blend
       - pex_fit_survival
       - pex_fit_piecewise
       - pex_ph_test
