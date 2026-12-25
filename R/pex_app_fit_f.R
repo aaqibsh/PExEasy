@@ -495,7 +495,7 @@
 # The choices of Curve under Add to the model: the curve made from its
 # parameters (value "parameters"), then the fitted curves that converged, by
 # AIC.
-.pex_curve_choices <- function(fits, curve) {
+.pex_curve_choices <- function(fits, curve, averages = FALSE) {
   choices <- character(0)
   if (!is.null(curve)) {
     choices <- stats::setNames("parameters", paste0(curve$curve$label, ", from its parameters"))
@@ -505,6 +505,11 @@
     tab <- tab[tab$converged, , drop = FALSE]
     tab <- tab[order(tab$aic), , drop = FALSE]
     choices <- c(choices, stats::setNames(tab$distribution, tab$label))
+    # The average of the fitted curves (D253), with two or more.
+    if (averages && nrow(tab) >= 2L) {
+      choices <- c(choices, c("Average of the fitted curves (AIC weights)" = "average_aic",
+                              "Average of the fitted curves (BIC weights)" = "average_bic"))
+    }
   }
   choices
 }
@@ -1075,7 +1080,7 @@
     # A curve made from its parameters stays the first choice, but the best
     # fit is chosen.
     fitted <- .pex_curve_choices(f, NULL)
-    choices <- .pex_curve_choices(f, typed())
+    choices <- .pex_curve_choices(f, typed(), averages = TRUE)
     shiny::updateSelectInput(session, "fit_use", choices = choices,
                              selected = c(fitted, choices)[1L])
     shiny::updateCheckboxGroupInput(session, "fit_show", choices = fitted, selected = fitted,
@@ -1200,7 +1205,8 @@
     typed_warnings(caught)
     notes$curve <- NULL
     notes$add <- NULL
-    shiny::updateSelectInput(session, "fit_use", choices = .pex_curve_choices(fits(), curve),
+    shiny::updateSelectInput(session, "fit_use",
+                             choices = .pex_curve_choices(fits(), curve, averages = TRUE),
                              selected = "parameters")
   })
   # Another software's distributions (D204), keeping the one chosen where it
@@ -1247,6 +1253,16 @@
   # list(error), or an empty list.
   fitted_curve <- shiny::reactive({
     f <- fits()
+    # The average of the fitted curves (D253).
+    if (!is.null(f) && isTRUE(input$fit_use %in% c("average_aic", "average_bic"))) {
+      if (nzchar(.pex_typed_text(input$fit_km_at))) {
+        return(list(error = paste("A Kaplan-Meier curve with a tail takes one fitted curve:",
+                                  "leave its time empty to add the average.")))
+      }
+      return(tryCatch(
+        list(curve = pex_average_curves(f, weights = sub("average_", "", input$fit_use))),
+        error = function(e) list(error = .pex_fit_message(conditionMessage(e)))))
+    }
     if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(list())
     if (!nzchar(.pex_typed_text(input$fit_km_at))) return(list(curve = f[[input$fit_use]]))
     tryCatch({

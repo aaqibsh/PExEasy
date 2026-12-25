@@ -1382,3 +1382,139 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   if (cure == "mixture") (1 - theta) * h * s_u / (theta + (1 - theta) * s_u) else
     -log(theta) * h * s_u
 }
+
+#' Average fitted survival curves
+#'
+#' Combines curves of [pex_fit_survival()] into one curve whose survival at
+#' each time is their weighted mean (D253),
+#' \deqn{\bar S(t) = \sum_k w_k S_k(t),}{S(t) = sum of w_k S_k(t),}
+#' a way to carry the uncertainty about which distribution extrapolates best
+#' into the model (Jackson, Sharples and Thompson 2010; NICE DSU TSD 21). By
+#' default the weights are Akaike weights, \eqn{w_k \propto \exp(-\Delta_k /
+#' 2)} with \eqn{\Delta_k} a curve's AIC less the lowest; `"bic"` uses the
+#' BIC counting people, and numbers give the weights themselves.
+#'
+#' The curve keeps the parameters of every curve it averages, renamed with
+#' the distribution after the curve's name (`rfs_shape` of the Weibull curve
+#' becomes `rfs_weibull_shape`) so that they do not clash, with their
+#' distributions and correlations, so the PSA varies each curve as its fit
+#' does; the weights are fixed parameters (`rfs_w_weibull`), which a scenario
+#' can change. Its per-cycle probability is
+#' \eqn{1 - \bar S(t + h) / \bar S(t)}, and 1 where \eqn{\bar S(t)} is 0. Add
+#' it to a model with [pex_add_survival_fit()].
+#'
+#' @param fits A `pex_survival_fits` object from [pex_fit_survival()].
+#' @param distributions The distributions to average, two or more of
+#'   `names(fits)`; by default all.
+#' @param weights `"aic"` (the default), `"bic"`, or the weights, numbers of
+#'   at least 0 in the order of `distributions` (they are made to add up to
+#'   1).
+#'
+#' @return A `pex_survival_fit` whose `formulas` give the averaged survival
+#'   and probability of each group and whose `weights` is a data frame of the
+#'   distributions, their AIC and BIC and their weights.
+#' @references
+#' Jackson CH, Sharples LD, Thompson SG. Structural and parameter
+#' uncertainty in Bayesian cost-effectiveness models. *Journal of the Royal
+#' Statistical Society: Series C*. 2010;59(2):233-253.
+#'
+#' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
+#' Document 21: flexible methods for survival analysis*. 2020.
+#' @seealso [pex_fit_survival()], [pex_add_survival_fit()]
+#' @export
+#'
+#' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
+#' fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+#'                          group = "group",
+#'                          distributions = c("weibull", "lognormal", "loglogistic"))
+#' avg <- pex_average_curves(fits)
+#' avg$weights
+#' avg$formulas$survival[1]
+pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
+  fn <- "pex_average_curves(): "
+  if (!inherits(fits, "pex_survival_fits")) {
+    stop(fn, "'fits' must be the result of pex_fit_survival().", call. = FALSE)
+  }
+  distributions <- distributions %||% names(fits)
+  if (!is.character(distributions) || anyNA(distributions) || anyDuplicated(distributions) ||
+      length(distributions) < 2L || !all(distributions %in% names(fits))) {
+    stop(fn, "'distributions' must be two or more of the fitted curves: ",
+         paste(.pex_q(names(fits)), collapse = ", "), ".", call. = FALSE)
+  }
+  curves <- fits[distributions]
+  stat <- \(what) vapply(curves, \(x) x$statistics[[what]], numeric(1))
+  w <- if (is.character(weights) && length(weights) == 1L && weights %in% c("aic", "bic")) {
+    criterion <- stat(weights)
+    exp(-(criterion - min(criterion)) / 2)
+  } else if (is.numeric(weights) && length(weights) == length(distributions) &&
+             all(is.finite(weights) & weights >= 0) && sum(weights) > 0) {
+    weights
+  } else {
+    stop(fn, "'weights' must be \"aic\", \"bic\" or a weight of at least 0 for each ",
+         "distribution, not all 0.", call. = FALSE)
+  }
+  w <- unname(w / sum(w))
+  first <- curves[[1L]]$curve
+  name <- first$name
+  time_symbol <- if (identical(first$clock, "time_in_state")) "time_in_state" else "time"
+  # Each curve's parameters renamed with its distribution, in its formulas
+  # and correlations too.
+  parts <- lapply(seq_along(curves), function(k) {
+    x <- curves[[k]]
+    old <- x$parameters$name
+    new <- sub(paste0("^", name, "_"), paste0(name, "_", distributions[k], "_"), old)
+    map <- stats::setNames(new, old)
+    p <- x$parameters
+    p$name <- new
+    p$description <- paste0(p$description, " (in the average)")
+    cr <- x$correlations
+    if (nrow(cr) > 0L) {
+      cr$parameter_1 <- unname(map[cr$parameter_1])
+      cr$parameter_2 <- unname(map[cr$parameter_2])
+    }
+    list(parameters = p, correlations = cr,
+         survival = vapply(x$formulas$survival, .pex_rename_symbols, "", map = map,
+                           USE.NAMES = FALSE))
+  })
+  weight_names <- paste0(name, "_w_", distributions)
+  labels <- vapply(curves, \(x) x$curve$label, "")
+  weight_pars <- data.frame(
+    name = weight_names,
+    description = paste0("Weight of the ", labels, " curve in the average of ", name,
+                         if (is.character(weights)) paste0(" (", toupper(weights), ")")),
+    value = w, dist = "fixed", se = NA_real_, min = NA_real_, max = NA_real_,
+    dsa_low = NA_real_, dsa_high = NA_real_, source = "", stringsAsFactors = FALSE)
+  # The weighted sum of the curves' survival of each group, at time t and at
+  # t + h (the formulas' time symbol shifted by the cycle length).
+  shift <- function(text) {
+    e <- do.call("substitute", list(str2lang(text),
+                                    stats::setNames(list(str2lang(paste(time_symbol,
+                                                                         "+ cycle_length"))),
+                                                    time_symbol)))
+    paste(deparse(e, width.cutoff = 500L), collapse = " ")
+  }
+  groups <- curves[[1L]]$formulas$group
+  sums <- lapply(seq_along(groups), function(g) {
+    now <- vapply(parts, \(pt) pt$survival[g], "")
+    terms <- paste0(weight_names, " * (", now, ")")
+    later <- paste0(weight_names, " * (", vapply(now, shift, "", USE.NAMES = FALSE), ")")
+    c(now = paste(terms, collapse = " + "), later = paste(later, collapse = " + "))
+  })
+  survival <- vapply(sums, \(s) s[["now"]], "")
+  probability <- vapply(sums, function(s) {
+    paste0("ifelse(", s[["now"]], " > 0, 1 - (", s[["later"]], ") / (", s[["now"]], "), 1)")
+  }, "")
+  curve <- first
+  curve$distribution <- "average"
+  curve$label <- paste("Average of", .pex_and(labels))
+  structure(
+    list(parameters = do.call(rbind, c(lapply(parts, `[[`, "parameters"), list(weight_pars))),
+         correlations = do.call(rbind, lapply(parts, `[[`, "correlations")),
+         formulas = data.frame(group = groups, survival = survival, probability = probability,
+                               stringsAsFactors = FALSE),
+         curve = curve, statistics = NULL,
+         weights = data.frame(distribution = distributions, label = unname(labels),
+                              aic = unname(stat("aic")), bic = unname(stat("bic")), weight = w,
+                              stringsAsFactors = FALSE)),
+    class = "pex_survival_fit")
+}

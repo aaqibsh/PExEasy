@@ -816,3 +816,23 @@ test_that("plots of fitted curves record their panels for the app, with the data
   expect_equal(p$series[[1]]$name, "Cumulative hazard")
   expect_equal(p$x_text(2), "At 2 years")
 })
+
+test_that("pex_average_curves averages fitted curves with AIC weights (D253)", {
+  skip_if_not_installed("flexsurv")
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "lognormal", "loglogistic"))
+  avg <- pex_average_curves(fits)
+  aic <- vapply(fits, \(x) x$statistics$aic, 0)
+  w <- exp(-(aic - min(aic)) / 2)
+  expect_equal(avg$weights$weight, unname(w / sum(w)))
+  expect_false(anyDuplicated(avg$parameters$name) > 0)
+  times <- c(0.5, 2, 6)
+  each <- vapply(names(fits), \(d) .pex_fit_survival_values(fits[[d]], 2L, times),
+                 numeric(3))
+  expect_equal(.pex_fit_survival_values(avg, 2L, times), drop(each %*% (w / sum(w))))
+  m <- pex_add_survival_fit(pex_example("cancer_psm"), avg)
+  expect_true(all(avg$parameters$name %in% m$parameters$name))
+  expect_identical(pex_average_curves(fits, c("weibull", "loglogistic"), c(1, 3))$weights$weight,
+                   c(0.25, 0.75))
+  expect_error(pex_average_curves(fits, "weibull"), "two or more")
+})

@@ -9221,3 +9221,20 @@ later), **Open** (needs your input before going further).
   fit's (within 3% of the correlation scale); the base case and the
   cross-check's values are unchanged.
 
+### D253. An average of fitted survival curves — Adopted **[discuss]**
+- **What:** `pex_average_curves(fits, distributions, weights = "aic")`:
+  S̄(t) = Σ w_k S_k(t) of curves of `pex_fit_survival()`, Akaike weights
+  by default (exp(−Δ/2), normalized), BIC weights or given weights. Every
+  curve's parameters are kept, renamed `<name>_<distribution>_<parameter>`,
+  with distributions and correlations; weights are fixed parameters
+  `<name>_w_<distribution>`. The per-cycle probability is 1 − S̄(t+h)/S̄(t)
+  (1 where S̄(t) is 0). Page 6a lists "Average of the fitted curves (AIC /
+  BIC weights)" among the curves to add (not with a Kaplan-Meier tail).
+- **Why:** model averaging is a recognised way to carry the choice of
+  extrapolation into the decision (Jackson et al. 2010; NICE DSU TSD 21),
+  and PExEasy already fits the candidate curves.
+- **[discuss]:** (1) weights are fixed in the PSA (no resampling of the
+  weights); (2) curves of different groups share the weights of the whole
+  fit; (3) the long formulas are written out, not a new function, so that
+  the R script and the web version need nothing new.
+

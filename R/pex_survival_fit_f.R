@@ -1361,6 +1361,12 @@ print.pex_survival_fit <- function(x, ...) {
     cat("Standardized: each curve is the mean of the curves of ",
         prettyNum(cv$standardized, big.mark = ","), " people\n", sep = "")
   }
+  # An average of curves (D253): its weights.
+  if (!is.null(x$weights)) {
+    wt <- x$weights
+    cat("Weights: ", paste0(wt$label, " ", format(round(wt$weight, 3), nsmall = 3),
+                            collapse = ", "), "\n", sep = "")
+  }
   st <- x$statistics
   if (!is.null(st)) {
     cat(.pex_fit_data_text(st$n, st$events), "; log-likelihood ",

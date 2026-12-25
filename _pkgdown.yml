@@ -63,6 +63,7 @@ reference:
     contents:
       - pex_survival
       - pex_fit_survival
+      - pex_average_curves
       - pex_survival_fit
       - pex_survival_curve
       - pex_km_tail
