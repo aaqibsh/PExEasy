@@ -134,6 +134,7 @@ reference:
       - pex_run_psa
       - pex_psa_drivers
       - pex_voi_by
+      - pex_structural_psa
       - pex_run_psa_scenarios
       - pex_run_psa_subgroups
       - pex_psa

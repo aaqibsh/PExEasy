@@ -3087,3 +3087,18 @@ test_that("pex_evsi values a study of a survival endpoint (D296)", {
   expect_error(pex_evsi(psa, "rr_comb", "trial_survival"), "needs 'rate'")
   expect_error(pex_evsi(psa, "rr_comb", "survival", rate = 1), "only for the design")
 })
+
+test_that("pex_structural_psa mixes the scenarios' samples by their weights (D297)", {
+  m <- pex_add_discount_scenarios(pex_example("hiv"))
+  x <- pex_run_psa_scenarios(m, n_sim = 200, seed = 7)
+  w <- c("Base case" = 3, "Time horizon 10 years" = 1)
+  s <- pex_structural_psa(x, w, wtp = c(0, 6000))
+  expect_equal(as.vector(table(s$structure)[names(w)]), c(150, 50))
+  i <- which(s$structure == "Time horizon 10 years")
+  expect_equal(s$cost[i, ], x$runs[["Time horizon 10 years"]]$cost[i, ])
+  nb <- sapply(x$runs[names(w)], \(p) colMeans(6000 * p$qaly - p$cost))
+  expect_equal(attr(s, "structure_value")$value[2L],
+               max(sum(c(0.75, 0.25) * apply(nb, 2, max)) - max(nb %*% c(0.75, 0.25)), 0))
+  expect_s3_class(s, "pex_psa")
+  expect_true(is.data.frame(pex_ceac(s, wtp = c(0, 6000))))
+})

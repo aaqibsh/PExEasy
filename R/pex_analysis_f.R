@@ -6426,3 +6426,115 @@ pex_voi_by <- function(x, wtp = NULL, parameters = NULL, population = 1) {
   rownames(out) <- NULL
   structure(out, wtp = wtp, population = population)
 }
+
+#' Structural uncertainty: scenarios averaged inside the PSA
+#'
+#' Treats the base case and scenarios of [pex_run_psa_scenarios()] as rival
+#' model structures with weights, such as experts' beliefs in each (D297).
+#' Each sample of the result takes its costs, effects and parameters from one
+#' structure, each structure getting its weight's share of the samples in an
+#' order drawn with `seed`, so that the summaries, acceptability curves and
+#' EVPI of the result include the uncertainty about the structure (the
+#' parameter approach of Bojke et al. 2009). The runs share the parameters'
+#' draws, so a sample's structure is all that its choice changes.
+#'
+#' The value of knowing which structure is right comes from all the
+#' structures' samples, not only those drawn: the weighted mean of each
+#' structure's largest expected net benefit minus the largest weighted mean
+#' net benefit.
+#'
+#' @param x The result of [pex_run_psa_scenarios()].
+#' @param weights The structures' weights, named by the runs of `x` (the base
+#'   case's name and the scenarios'); runs left out are not used. They are
+#'   scaled to add up to 1. By default, equal weights for every run.
+#' @param wtp The willingness to pay of the value of knowing the structure; by
+#'   default the model's. Several values give one row each.
+#' @param seed The seed of the order of the structures among the samples.
+#'
+#' @return A PSA, as from [pex_run_psa()], with the field `structure` (each
+#'   sample's structure) and the attributes `structures` (a data frame of
+#'   `structure` and `weight`) and `structure_value` (a data frame of `wtp`
+#'   and `value`, per person).
+#' @references Bojke L, Claxton K, Sculpher M, Palmer S. Characterizing
+#'   structural uncertainty in decision analytic models: a review and
+#'   application of methods. Value Health. 2009;12(5):739-749.
+#' @seealso [pex_run_psa_scenarios()], [pex_evpi()]
+#' @export
+#'
+#' @examples
+#' m <- pex_add_discount_scenarios(pex_example("hiv"))
+#' x <- pex_run_psa_scenarios(m, n_sim = 200, seed = 1)
+#' s <- pex_structural_psa(x, c("Base case" = 0.6, "Time horizon 10 years" = 0.4))
+#' attr(s, "structure_value")
+pex_structural_psa <- function(x, weights = NULL, wtp = NULL, seed = 12345L) {
+  fn <- "pex_structural_psa"
+  if (!inherits(x, "pex_psa_scenarios")) {
+    stop(fn, "(): 'x' must be the result of pex_run_psa_scenarios().", call. = FALSE)
+  }
+  runs <- names(x$runs)
+  weights <- weights %||% stats::setNames(rep(1, length(runs)), runs)
+  if (!is.numeric(weights) || is.null(names(weights)) || any(!is.finite(weights)) ||
+      any(weights < 0) || sum(weights) <= 0 || anyDuplicated(names(weights))) {
+    stop(fn, "(): 'weights' must be numbers of at least 0 named by the runs of 'x', ",
+         "with a sum above 0.", call. = FALSE)
+  }
+  unknown <- setdiff(names(weights), runs)
+  if (length(unknown) > 0L) {
+    stop(fn, "(): ", .pex_q(unknown[1L]), " is not a run of 'x' (", .pex_and(.pex_q(runs)),
+         ").", call. = FALSE)
+  }
+  weights <- weights[weights > 0] / sum(weights)
+  if (length(weights) < 2L) {
+    stop(fn, "(): give at least two structures a weight above 0.", call. = FALSE)
+  }
+  wtp <- wtp %||% x$model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) == 0L || any(!is.finite(wtp)) || any(wtp < 0)) {
+    stop(fn, "(): 'wtp' must be numbers of at least 0.", call. = FALSE)
+  }
+  .pex_check_seed(seed, fn)
+  psas <- x$runs[names(weights)]
+  n <- nrow(psas[[1L]]$cost)
+  # Each structure's share of the samples, the remainders to the largest
+  # fractions, in an order drawn with the seed.
+  counts <- floor(weights * n)
+  extra <- n - sum(counts)
+  if (extra > 0) {
+    top <- order(-(weights * n - counts))[seq_len(extra)]
+    counts[top] <- counts[top] + 1
+  }
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+  }
+  drawn <- sample(rep(seq_along(weights), counts))
+  out <- psas[[1L]]
+  for (f in names(out)) {
+    v <- out[[f]]
+    if (is.data.frame(v) && nrow(v) == n) {
+      for (k in seq_along(psas)[-1L]) {
+        rows <- which(drawn == k)
+        v[rows, ] <- psas[[k]][[f]][rows, , drop = FALSE]
+      }
+      out[[f]] <- v
+    } else if ((is.matrix(v) || is.array(v)) && dim(v)[1L] == n) {
+      mixed <- matrix(v, n)
+      for (k in seq_along(psas)[-1L]) {
+        rows <- which(drawn == k)
+        mixed[rows, ] <- matrix(psas[[k]][[f]], n)[rows, , drop = FALSE]
+      }
+      out[[f]] <- array(mixed, dim(v), dimnames(v))
+    }
+  }
+  out["scenario"] <- list(NULL)
+  out$checks <- unique(do.call(rbind, lapply(psas, `[[`, "checks")))
+  out$structure <- names(weights)[drawn]
+  values <- vapply(wtp, function(w) {
+    nb <- vapply(psas, \(p) colMeans(w * p$qaly - p$cost), numeric(ncol(out$cost)))
+    max(sum(weights * apply(nb, 2L, max)) - max(nb %*% weights), 0)
+  }, numeric(1))
+  attr(out, "structures") <- data.frame(structure = names(weights), weight = unname(weights),
+                                        stringsAsFactors = FALSE)
+  attr(out, "structure_value") <- data.frame(wtp = wtp, value = values)
+  out
+}

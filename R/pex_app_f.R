@@ -3362,7 +3362,22 @@ pexeasy_app <- function(model = NULL) {
           .pex_table_div("psa_all_summary"),
           # The value of information of each scenario (D295).
           .pex_table_div("psa_all_voi"),
-          .pex_plot_output("psa_all_ceac", 560, readout = TRUE))),
+          .pex_plot_output("psa_all_ceac", 560, readout = TRUE),
+          # Structural uncertainty: the runs averaged as model structures (D297).
+          bslib::accordion(
+            open = FALSE,
+            bslib::accordion_panel(
+              "Average the scenarios as model structures",
+              shiny::p(class = "text-muted",
+                       "Each sample takes its results from one structure, as often as its",
+                       "weight says, so the results include the doubt about the structure.",
+                       "One line per structure, its name and weight (such as Base case =",
+                       "0.6); empty for equal weights of every run."),
+              shiny::textAreaInput("struct_weights", NULL, rows = 3, width = "100%",
+                                   placeholder = "Base case = 0.6"),
+              shiny::actionButton("struct_run", "Average the structures",
+                                  class = "btn-outline-primary mb-2"),
+              shiny::uiOutput("struct_result"))))),
       # Only for a model with subgroups (D187).
       shiny::conditionalPanel(
         "output.psa_has_subgroups",
@@ -7341,6 +7356,45 @@ pexeasy_app <- function(model = NULL) {
       })
     }
     psa_runs_outputs("psa_all", psa_all_res, "scenario", "Press Run every scenario.")
+    # The scenarios averaged as model structures (D297).
+    struct_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$struct_run, {
+      r <- psa_all_res()
+      if (is.null(r)) {
+        shiny::showNotification("Press Run every scenario first.", type = "error", duration = 10)
+        return()
+      }
+      lines <- trimws(strsplit(input$struct_weights %||% "", "\n")[[1L]])
+      lines <- lines[nzchar(lines)]
+      weights <- if (length(lines) > 0L) {
+        parts <- regmatches(lines, regexpr("=(?=[^=]*$)", lines, perl = TRUE), invert = TRUE)
+        stats::setNames(vapply(parts, \(p) .pex_as_number(trimws(p[2L])), 0),
+                        vapply(parts, \(p) trimws(p[1L]), ""))
+      }
+      out <- tryCatch(pex_structural_psa(r$res, weights),
+                      error = \(e) sub("^pex_structural_psa\\(\\): ", "", conditionMessage(e)))
+      struct_res(out)
+    })
+    output$struct_result <- shiny::renderUI({
+      s <- struct_res()
+      if (is.null(s)) return(NULL)
+      if (is.character(s)) return(shiny::p(class = "text-danger", s))
+      sm <- summary(s)$results
+      value <- attr(s, "structure_value")
+      shiny::tagList(
+        shiny::renderTable(data.frame(Structure = attr(s, "structures")$structure,
+                                      Weight = .pex_fmt(attr(s, "structures")$weight, 3)),
+                           align = "lr"),
+        shiny::renderTable(data.frame(Strategy = sm$strategy,
+                                      `Cost, mean` = .pex_fmt_cost(sm$cost_mean),
+                                      `QALYs, mean` = .pex_fmt_small(sm$qaly_mean),
+                                      check.names = FALSE), align = "lrr"),
+        shiny::p(paste0("The value of knowing which structure is right: ",
+                        .pex_fmt_cost(value$value[1L]), " per person at ",
+                        .pex_fmt_cost(value$wtp[1L]), " per QALY; the EVPI with the ",
+                        "structures averaged: ", .pex_fmt_cost(pex_evpi(s, value$wtp[1L])$evpi),
+                        " per person.")))
+    })
     psa_runs_outputs("psa_sub", psa_sub_res, "subgroup", "Press Run every subgroup.")
     psa <- shiny::reactive({
       r <- psa_res()
