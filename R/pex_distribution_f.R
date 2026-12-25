@@ -378,13 +378,13 @@ plot.pex_distribution <- function(x, ...) {
              "Density (peak = 1)")
   mid <- xs >= x$quantiles[["2.5%"]] & xs <= x$quantiles[["97.5%"]]
   graphics::polygon(c(xs[mid][1L], xs[mid], xs[mid][sum(mid)]), c(0, dens[mid], 0),
-                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.15), border = NA)
-  graphics::lines(xs, dens, col = .pex_pal[1L], lwd = 2)
+                    col = grDevices::adjustcolor(.pex_palette()[1L], alpha.f = 0.15), border = NA)
+  graphics::lines(xs, dens, col = .pex_palette()[1L], lwd = 2)
   graphics::abline(v = x$value, col = .pex_ink[["primary"]], lwd = 1.5)
   if (show_mean) graphics::abline(v = x$mean, col = .pex_ink[["primary"]], lty = 2, lwd = 1.5)
   k <- seq_along(labels)
   .pex_legend(legend = labels, ncol = lg$ncol,
-              col = c(.pex_pal[1L], grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.3),
+              col = c(.pex_palette()[1L], grDevices::adjustcolor(.pex_palette()[1L], alpha.f = 0.3),
                       .pex_ink[["primary"]], .pex_ink[["primary"]])[k],
               lty = c(1, NA, 1, 2)[k], pch = c(NA, 15, NA, NA)[k], pt.cex = 2,
               lwd = c(2, NA, 1.5, 1.5)[k])
@@ -649,9 +649,9 @@ plot.pex_elicitation <- function(x, ...) {
   k <- seq_along(fits)
   for (i in k) graphics::lines(xs, ys[[i]] / top, col = .pex_series_col(i + 1L), lwd = 1.5)
   graphics::lines(xs, mix / top, col = .pex_ink[["primary"]], lwd = 2)
-  graphics::lines(xs, fitted / top, col = .pex_pal[1L], lwd = 2.5, lty = 2)
+  graphics::lines(xs, fitted / top, col = .pex_palette()[1L], lwd = 2.5, lty = 2)
   .pex_legend(legend = labels, ncol = lg$ncol,
-              col = c(.pex_series_col(k + 1L), .pex_ink[["primary"]], .pex_pal[1L]),
+              col = c(.pex_series_col(k + 1L), .pex_ink[["primary"]], .pex_palette()[1L]),
               lty = c(rep(1, length(k)), 1, 2), lwd = c(rep(1.5, length(k)), 2, 2.5))
   ok <- is.finite(mix)
   .pex_readout_panel(list(list(name = "Pool of the experts", x = xs[ok], y = mix[ok] / top),

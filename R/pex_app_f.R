@@ -735,7 +735,7 @@ pexeasy_app <- function(model = NULL) {
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
-  evsi_followup = "numeric", evsi_rate = "numeric",
+  evsi_followup = "numeric", evsi_rate = "numeric", plot_palette = "select",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
   enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
   enbs_setup_high = "numeric", enbs_smooth = "checkbox")
@@ -1343,6 +1343,15 @@ pexeasy_app <- function(model = NULL) {
 # height) go to renderPlot().
 .pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
   panels <- shiny::reactiveVal(NULL)
+  # The plot in the colours of the setting Plot colours (D306), set for its
+  # drawing only, as R's options are shared by every session of the process.
+  plain <- draw
+  draw <- function() {
+    old <- options(pexeasy.palette = .pex_palettes[[input$plot_palette %||% "default"]] %||%
+                     .pex_pal)
+    on.exit(options(old), add = TRUE)
+    plain()
+  }
   alt <- .pex_plot_alt[[id]]
   if (is.null(alt)) alt <- "A plot of the results"
   output[[id]] <- shiny::renderPlot({
@@ -1785,7 +1794,12 @@ pexeasy_app <- function(model = NULL) {
           shiny::selectInput("set_perspective", "Perspective",
                              c("Payer (leaves out categories of society only)" = "payer",
                                "Societal (every cost category)" = "societal")),
-          shiny::selectInput("set_comparator", "Comparator", character(0))))),
+          shiny::selectInput("set_comparator", "Comparator", character(0)),
+          # The plots' colours, a choice of this browser's session (D306).
+          shiny::selectInput("plot_palette", "Plot colours",
+                             c("Default" = "default",
+                               "Colour-blind safe (Okabe and Ito)" = "colorblind",
+                               "Greys, for printing" = "grey"))))),
     bslib::nav_panel(
       "3. Health states", value = "states",
       .pex_intro(shiny::p(

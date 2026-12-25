@@ -10,10 +10,21 @@
 .pex_ink <- c(primary = "#191919", secondary = "#666666", grid = "#e7e7e7",
               axis = "#c2c2c2")
 
+# The palettes that pex_plot_style() and the app offer (D306): the default; a
+# colour-blind safe one, Okabe and Ito's six chromatic colours (their black and
+# yellow fail the palette checks of lightness and chroma); and four greys for
+# printing, past which series change line type. Plots read the current one
+# through .pex_palette(), the option pexeasy.palette.
+.pex_palettes <- list(
+  default = .pex_pal,
+  colorblind = c("#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9"),
+  grey = c("#1a1a1a", "#808080", "#4d4d4d", "#b3b3b3"))
+.pex_palette <- function() getOption("pexeasy.palette", .pex_pal)
+
 # Color and line type of series k: past 8 series the colors repeat with a
 # different line type, so no two series share both.
-.pex_series_col <- function(k) .pex_pal[(k - 1L) %% length(.pex_pal) + 1L]
-.pex_series_lty <- function(k) (k - 1L) %/% length(.pex_pal) + 1L
+.pex_series_col <- function(k) .pex_palette()[(k - 1L) %% length(.pex_palette()) + 1L]
+.pex_series_lty <- function(k) (k - 1L) %/% length(.pex_palette()) + 1L
 
 .pex_tick_labels <- function(at) {
   big <- max(abs(at)) >= 1e4
@@ -664,11 +675,11 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
   for (i in seq_len(k)) {
     if (is.finite(d$low_result[i])) {
       graphics::rect(base, y[i] + 0.02, d$low_result[i], y[i] + 0.02 + 2 * half,
-                     col = .pex_pal[1L], border = NA)
+                     col = .pex_palette()[1L], border = NA)
     }
     if (is.finite(d$high_result[i])) {
       graphics::rect(base, y[i] - 0.02 - 2 * half, d$high_result[i], y[i] - 0.02,
-                     col = .pex_pal[2L], border = NA)
+                     col = .pex_palette()[2L], border = NA)
     }
   }
   graphics::mtext(labels, side = 2, at = y, line = 0.5, las = 1, adj = 1,
@@ -683,7 +694,7 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
            at(d$low_result[i], d$low_value[i]), " and ", at(d$high_result[i], d$high_value[i]),
            " (base case ", .pex_readout_value(base, kind), ")")
   }, y = y)
-  .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
+  .pex_legend(legend = keys, fill = .pex_palette()[1:2], border = NA, ncol = lg$ncol)
   invisible(tornado)
 }
 
@@ -721,7 +732,7 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
   graphics::abline(h = 0, v = 0, col = .pex_ink[["axis"]], lwd = 1)
   graphics::abline(a = 0, b = wtp, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
   graphics::points(dq, dc, pch = 16, cex = 0.6,
-                   col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.35))
+                   col = grDevices::adjustcolor(.pex_palette()[1L], alpha.f = 0.35))
   graphics::points(mean(dq), mean(dc), pch = 21, cex = 1.6, lwd = 2, col = "white",
                    bg = .pex_ink[["primary"]])
   # The share of samples in each quadrant that the plot shows, in its outer
@@ -758,7 +769,7 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
            values(mean(dq), mean(dc)))
   }, mean(dq), mean(dc), radius = 0.12, idle = idle)
   .pex_legend(legend = keys,
-              col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]]),
+              col = c(.pex_palette()[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]]),
               pch = c(16, 16, NA), pt.cex = c(0.8, 1.5, 1), lty = c(NA, NA, 2),
               lwd = c(NA, NA, 1.5), ncol = lg$ncol)
   invisible(data.frame(inc_qaly = dq, inc_cost = dc))
@@ -773,7 +784,7 @@ pex_plot_frontier <- function(results) {
   s <- results$summary
   fr <- pex_icer(s$cost, s$qaly, s$strategy)
   on <- fr$status %in% c("reference", "frontier")
-  few <- nrow(fr) <= length(.pex_pal)
+  few <- nrow(fr) <= length(.pex_palette())
   ink <- .pex_ink[["primary"]]
   col <- if (few) .pex_series_col(match(fr$strategy, s$strategy)) else rep(ink, nrow(fr))
   # One name per point (strategies with the same costs and QALYs, which
@@ -971,9 +982,9 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
              paste0("Willingness to pay per QALY", cur),
              paste0(if (per_person) "EVPI per person" else "Population EVPI", cur))
   graphics::polygon(c(evpi$wtp, rev(evpi$wtp)), c(evpi$evpi, rep(0, nrow(evpi))),
-                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.1),
+                    col = grDevices::adjustcolor(.pex_palette()[1L], alpha.f = 0.1),
                     border = NA)
-  graphics::lines(evpi$wtp, evpi$evpi, col = .pex_pal[1L], lwd = 2)
+  graphics::lines(evpi$wtp, evpi$evpi, col = .pex_palette()[1L], lwd = 2)
   o <- order(evpi$wtp)
   .pex_readout_panel(list(list(name = if (per_person) "EVPI per person" else "Population EVPI",
                                x = evpi$wtp[o], y = evpi$evpi[o])),
@@ -1036,7 +1047,7 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   if (k > 0L) {
     y <- rev(seq_len(k))
     graphics::rect(0, y - 0.32, d$evppi, y + 0.32,
-                   col = ifelse(group, .pex_pal[2L], .pex_pal[1L]), border = NA)
+                   col = ifelse(group, .pex_palette()[2L], .pex_palette()[1L]), border = NA)
     graphics::mtext(d$parameter, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
                     col = .pex_ink[["primary"]])
     ok <- is.finite(upper)
@@ -1067,7 +1078,9 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
                    },
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
-  if (any(group)) .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
+  if (any(group)) {
+    .pex_legend(legend = keys, fill = .pex_palette()[1:2], border = NA, ncol = lg$ncol)
+  }
   invisible(evppi)
 }
 
@@ -1130,7 +1143,7 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
              if (isTRUE(.pex_study_groups(evsi) == 2)) "People per group" else
                "People in the study",
              paste0(if (per_person) "EVSI per person" else "Population EVSI", cur), xlog = TRUE)
-  if (!is.null(se)) .pex_se_band(d$n, pmax(0, d$evsi - 1.96 * se), upper, .pex_pal[1L])
+  if (!is.null(se)) .pex_se_band(d$n, pmax(0, d$evsi - 1.96 * se), upper, .pex_palette()[1L])
   usr <- graphics::par("usr")
   if (evppi > 0) {
     graphics::abline(h = evppi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
@@ -1148,8 +1161,8 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
                    },
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
-  graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)
-  graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_pal[1L])
+  graphics::lines(d$n, d$evsi, col = .pex_palette()[1L], lwd = 2)
+  graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_palette()[1L])
   people <- if (isTRUE(.pex_study_groups(evsi) == 2)) "per group" else "in the study"
   .pex_readout_panel(list(list(name = if (per_person) "EVSI per person" else "Population EVSI",
                                x = d$n, y = d$evsi)),
@@ -1168,7 +1181,8 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   # ENBS of each size as points, and its best size is read off the line.
   curve <- attr(enbs, "smooth")
   keys <- c("Population EVSI", "Study cost", "ENBS", if (!is.null(curve)) "ENBS smoothed")
-  cols <- c(.pex_pal[2L], .pex_ink[["secondary"]], .pex_pal[1L], .pex_pal[1L])[seq_along(keys)]
+  pal <- .pex_palette()
+  cols <- c(pal[2L], .pex_ink[["secondary"]], pal[1L], pal[1L])[seq_along(keys)]
   lg <- .pex_legend_grid(keys)
   op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
   on.exit(graphics::par(op))
@@ -1505,7 +1519,7 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
   y <- rev(seq_len(k))
   graphics::abline(v = 0, col = .pex_ink[["axis"]], lwd = 1)
   graphics::rect(0, y[ok] - 0.32, v[ok], y[ok] + 0.32, border = NA,
-                 col = ifelse(is_ref[ok], .pex_ink[["secondary"]], .pex_pal[1L]))
+                 col = ifelse(is_ref[ok], .pex_ink[["secondary"]], .pex_palette()[1L]))
   if (any(noted)) {
     graphics::text(at[noted], y[noted], note[noted], pos = 4, cex = 0.75,
                    col = .pex_ink[["secondary"]])
@@ -1586,7 +1600,7 @@ pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost
                   line = 1.5)
   # White borders leave a gap between neighboring bars.
   graphics::rect(breaks[-length(breaks)], 0, breaks[-1L], share, border = "white", lwd = 2,
-                 col = .pex_pal[1L])
+                 col = .pex_palette()[1L])
   count <- tabulate(bin, length(share))
   name <- .pex_readout_outcomes[[outcome]]
   .pex_readout_items(function(i) {
@@ -1651,7 +1665,7 @@ pex_plot_threshold <- function(threshold) {
   if (length(th) > 0L) {
     graphics::abline(v = th, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
   }
-  graphics::lines(d$value, d$inmb, col = .pex_pal[1L], lwd = 2)
+  graphics::lines(d$value, d$inmb, col = .pex_palette()[1L], lwd = 2)
   if (base_shown) {
     graphics::points(base$value, base$inmb, pch = 21, cex = 1.6, lwd = 2, col = "white",
                      bg = .pex_ink[["primary"]])
@@ -1661,7 +1675,7 @@ pex_plot_threshold <- function(threshold) {
                      "money")
   if (length(keys) > 1L) {
     .pex_legend(legend = keys,
-                col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]])[keep],
+                col = c(.pex_palette()[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]])[keep],
                 pch = c(NA, 16, NA)[keep], pt.cex = c(1, 1.5, 1)[keep],
                 lty = c(1, NA, 2)[keep], lwd = c(2, NA, 1.5)[keep], ncol = lg$ncol)
   }
@@ -2008,7 +2022,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   }
   if (!is.null(attr(impact, "n_sim"))) return(invisible(.pex_plot_budget_psa(y, years, currency)))
   keys <- c("Current mix", "New mix")
-  cols <- c(.pex_ink[["secondary"]], .pex_pal[1L])
+  cols <- c(.pex_ink[["secondary"]], .pex_palette()[1L])
   lg <- .pex_legend_grid(keys)
   op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
   on.exit(graphics::par(op))
@@ -2059,7 +2073,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
              xat = years)
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
   width <- 0.3
-  graphics::rect(y$year - width, 0, y$year + width, y$impact, col = .pex_pal[1L], border = NA)
+  graphics::rect(y$year - width, 0, y$year + width, y$impact, col = .pex_palette()[1L], border = NA)
   .pex_readout_items(function(i) {
     paste0("Year ", y$year[i], ": mean budget impact ", .pex_readout_value(y$impact[i], "money"),
            " (95% interval ", .pex_readout_value(y$impact_lower[i], "money"), " to ",
@@ -2385,7 +2399,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
     ".ah{fill:", ink[["secondary"]], "}",
     ".el{font:13px system-ui,sans-serif;fill:", ink[["primary"]],
     ";text-anchor:middle;paint-order:stroke;stroke:#ffffff;stroke-width:4px}",
-    ".sa{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
+    ".sa{fill:#eaf2fc;stroke:", .pex_palette()[1L], ";stroke-width:2}",
     ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".sl{font:15px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".st{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
@@ -2496,7 +2510,7 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
   pts <- sort(unique(h$patient))
   y <- match(h$patient, pts)
   events <- unique(h$event)
-  cols <- rep_len(.pex_pal, length(events))
+  cols <- rep_len(.pex_palette(), length(events))
   shapes <- rep_len(c(16, 17, 15, 18, 1, 2, 0, 5), length(events))
   ends <- tapply(h$time, h$patient, max)[as.character(pts)]
   old <- graphics::par(mar = c(4.5, 4.5, 2.5, 1))
@@ -2513,4 +2527,38 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
   .pex_readout_items(\(i) paste0("Patient ", h$patient[i], ": ", h$event[i], " at ",
                                  format(signif(h$time[i], 3)), " years"), h$time, y)
   invisible(h)
+}
+
+
+#' Colours of the plots
+#'
+#' Sets the colours that every plot of PExEasy draws its series in (D306): the
+#' default palette, a colour-blind safe one (Okabe and Ito's) or greys for
+#' printing, or colours of your own. Past as many series as colours, the
+#' colours repeat with another line type. The app's setting *Plot colours*
+#' does the same for its plots and their downloads.
+#'
+#' @param palette `"default"`, `"colorblind"`, `"grey"`, or two or more colours
+#'   (names or hex codes).
+#' @return The palette before, invisibly, to restore it with
+#'   `pex_plot_style(old)`.
+#' @export
+#' @examples
+#' old <- pex_plot_style("colorblind")
+#' pex_plot_style(old)
+pex_plot_style <- function(palette = "default") {
+  cols <- if (is.character(palette) && length(palette) == 1L &&
+              palette %in% names(.pex_palettes)) {
+    .pex_palettes[[palette]]
+  } else if (is.character(palette) && length(palette) >= 2L &&
+             !anyNA(palette) && is.matrix(tryCatch(grDevices::col2rgb(palette),
+                                                   error = function(e) NULL))) {
+    palette
+  } else {
+    stop("pex_plot_style(): 'palette' must be \"default\", \"colorblind\", \"grey\" or two ",
+         "or more colours.", call. = FALSE)
+  }
+  old <- .pex_palette()
+  options(pexeasy.palette = cols)
+  invisible(old)
 }

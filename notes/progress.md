@@ -28268,6 +28268,10 @@ R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_
 
 R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patient_spread()` (R/pex_outcomes_f.R), the app's simulated-patients card. One test (run once: 5 passed; the test's comparison of means first failed on tapply()'s array dimension, fixed in the new test before it passed).
 
+## 11.174 Plot colours (D306)
+
+`.pex_palettes`, `.pex_palette()`, `pex_plot_style()` (R/pex_plot_f.R); every `.pex_pal` use in plots, the calculator and the tree diagram now `.pex_palette()`; the app's `plot_palette`. One test (run once: 6 passed; a CEAC drawn in greys). Item 45's builder parts (shared resources and queues, characteristics that change over time) follow groups 8 and 9: treatment sequences already have the start page's dialog (D230).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

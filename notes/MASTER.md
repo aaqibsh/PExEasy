@@ -285,6 +285,7 @@ Engine (WARDEN's code), Data, Code health.
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(covariates =)` writes each group's formula at the covariates' means or `at`; standardized curves over the patients (as `pex_survival_fit(standardize =)`) and the simulation builder's use of the coefficients with each patient's values are not built. | Partial | Standardize categorical covariates; patient-level formulas in the builder |
 | L43 | Relative survival curves are combined by hand | `pex_fit_survival(background =)` and flexsurv fits with `bhazard` give relative survival; the model's formulas must multiply it by the population's survival (PSM) or add the background risk of death (Markov) themselves. | Partial | Combine with the model's life table automatically |
 | L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` gives the rank-preserving model's acceleration factor and adjusted times; inverse probability of censoring weights, two-stage estimation and a bootstrap of the adjusted hazard ratio (TSD 16's other methods) are not built. | Partial | Add IPCW and two-stage estimation |
+| L45 | Plots restyled by colour only | `pex_plot_style()` and *Plot colours* set every plot's palette; a plot's own title and axis ranges cannot be set (strategy names come from the model). | Partial | Title and axis options on the downloads |
 
 ### The simulation engine (WARDEN's code)
 

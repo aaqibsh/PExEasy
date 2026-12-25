@@ -980,3 +980,16 @@ test_that("the budget impact and the repeated runs are read at their years and g
   expect_match(read(panels, 0.9), paste0("^10 patients per run \\(3 runs\\): mean ",
                                          .pex_readout_value(s$mean[1], "qaly"), "; SD "))
 })
+
+test_that("pex_plot_style sets the colours of the plots (D306)", {
+  old <- pex_plot_style("colorblind")
+  on.exit(pex_plot_style(old), add = TRUE)
+  expect_identical(.pex_palette(), .pex_palettes$colorblind)
+  expect_identical(.pex_series_col(2L), .pex_palettes$colorblind[2L])
+  pex_plot_style(c("red", "#00ff00"))
+  expect_identical(.pex_series_col(3L), "red")
+  expect_error(pex_plot_style("rainbow"), "'palette' must be")
+  expect_error(pex_plot_style(c("red", "notacolour")), "'palette' must be")
+  pex_plot_style(old)
+  expect_identical(.pex_palette(), .pex_pal)
+})

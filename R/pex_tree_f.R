@@ -641,11 +641,11 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     "<style>",
     ".br{", line, "}",
     ".bz{fill:none;stroke:", ink[["axis"]], ";stroke-width:1.5;stroke-dasharray:5 4}",
-    ".dn,.cn{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
+    ".dn,.cn{fill:#eaf2fc;stroke:", .pex_palette()[1L], ";stroke-width:2}",
     ".en{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".tn{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".tp{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
-    ".tv{font:11px system-ui,sans-serif;fill:", .pex_pal[1L], ";text-anchor:middle;",
+    ".tv{font:11px system-ui,sans-serif;fill:", .pex_palette()[1L], ";text-anchor:middle;",
     "paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}",
     "</style>")
   paste0(
