@@ -164,7 +164,8 @@
 # S = theta^(1 - S_u) and f = -log(theta) f_u S (`u$S` at every time).
 # log(theta) = -log(1 + exp(-eta)) and log(1 - theta) = -log(1 + exp(eta)),
 # without overflow.
-.pex_cure_loglik <- function(u, eta, dat, cure) {
+.pex_cure_loglik <- function(u, eta, dat, cure, log_bh = NULL) {
+  if (!is.null(log_bh)) return(.pex_relative_loglik(u, eta, dat, cure, log_bh))
   if (cure == "none") return(sum(u$f) + sum(u$S))
   e <- dat$ev
   log_theta <- -.pex_log1pexp(-eta)
@@ -175,6 +176,31 @@
              sum(pmax(cured, not_cured) + log1p(exp(-abs(cured - not_cured)))))
   }
   sum(log(-log_theta[e]) + u$f) - sum(expm1(u$S) * log_theta)
+}
+
+# The log-likelihood of a relative survival fit (D302), with `log_bh` each
+# event's log background hazard and `u$S` the distribution's log survival at
+# every time: the curve's (a cure model's, as above) log survival S at every
+# time, and at each event the log of the density of all deaths, (h_b + h) S =
+# h_b S + f, as flexsurv's bhazard takes it.
+.pex_relative_loglik <- function(u, eta, dat, cure, log_bh) {
+  e <- dat$ev
+  log_s <- u$S
+  log_f <- u$f
+  if (cure != "none") {
+    log_theta <- -.pex_log1pexp(-eta)
+    log_rest <- -.pex_log1pexp(eta)
+    if (cure == "mixture") {
+      b <- log_rest + u$S
+      log_s <- pmax(log_theta, b) + log1p(exp(-abs(log_theta - b)))
+      log_f <- log_rest[e] + u$f
+    } else {
+      log_s <- -expm1(u$S) * log_theta
+      log_f <- log(-log_theta[e]) + u$f + log_s[e]
+    }
+  }
+  x <- log_bh + log_s[e]
+  sum(pmax(x, log_f) + log1p(exp(-abs(x - log_f)))) + sum(log_s[dat$ce])
 }
 
 # The basis of a Royston-Parmar spline of log time `x` with the given knots,
@@ -596,6 +622,13 @@
 #'   `at`. The fits' log-likelihoods and AIC are those of the data alone, at
 #'   the estimates that also fit the external survival. Spline curves take no
 #'   external survival.
+#' @param background The name of a column holding each person's hazard of
+#'   death in the general population at their time (per unit of the data's
+#'   times), for relative survival (D302): the fits then estimate the excess
+#'   hazard on top of it, with or without cure, as flexsurv's `bhazard` does
+#'   (Lambert et al., 2007), and each curve is a relative survival curve, to
+#'   be combined with the population's survival in the model (its print says
+#'   so). Spline curves take no background hazards.
 #' @param at The covariates' values of the curves' formulas: a list or a data
 #'   frame of one row, named by the covariates (a number, or a value of a
 #'   column of values); by default the data's means, and for a column of values
@@ -710,7 +743,7 @@
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
                              clock = "time", cure = "none", covariates = NULL, at = NULL,
-                             external = NULL) {
+                             external = NULL, background = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -804,15 +837,27 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   # value but the first of the others, centred for the fit; the estimates go
   # back to the raw columns below.
   z <- .pex_covariate_design(data, covariates, group, at, fn)
-  p <- ncol(z$x)
+  n_cov <- ncol(z$x)
   zc <- sweep(z$x, 2L, z$means)
   ext <- .pex_external_survival(external, levels, fn)
+  # Relative survival (D302): each person's background hazard at their time.
+  log_bh <- NULL
+  if (!is.null(background)) {
+    bh <- column("background", background)
+    if (!is.numeric(bh) || any(!is.finite(bh)) || any(bh < 0)) {
+      refuse(.pex_q(background), " must hold hazards, numbers of at least 0.")
+    }
+    if (length(intersect(.pex_spline_fits, distributions)) > 0L) {
+      refuse("spline curves take no background hazards: fit them without 'background'.")
+    }
+    log_bh <- log(bh[dat$ev])
+  }
   if (!is.null(ext) && length(intersect(.pex_spline_fits, distributions)) > 0L) {
     refuse("spline curves take no external survival: fit them without 'external'.")
   }
   # A non-mixture cure fit needs each distribution's log survival at every
   # time, the others at the censored times.
-  s_rows <- if (cure == "non_mixture") seq_len(n) else dat$ce
+  s_rows <- if (cure == "non_mixture" || !is.null(background)) seq_len(n) else dat$ce
   # The fits that start the requested ones are fitted too.
   spline_helpers <- sub("_[0-9]$", "", splines)
   needed <- c(distributions, unname(.pex_spline_sources[unique(spline_helpers)]))
@@ -833,19 +878,20 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       lin <- lapply(theta[seq_len(k)], rep_len, n)
       # The reference group has no coefficient.
       lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[gi]
-      if (p > 0L) lin[[loc]] <- lin[[loc]] + drop(zc %*% theta[k + n_coef + seq_len(p)])
+      if (n_cov > 0L) lin[[loc]] <- lin[[loc]] + drop(zc %*% theta[k + n_coef + seq_len(n_cov)])
       p <- lapply(seq_len(k), function(j) if (spec$log_scale[j]) exp(lin[[j]]) else lin[[j]])
       names(p) <- spec$pars
       # A cure fit's last estimates: the first group's logit of the cure
       # fraction, then the other groups' coefficients on it.
       eta <- NULL
       if (cure != "none") {
-        on_cure <- theta[k + n_coef + p + seq_len(n_coef + 1L)]
+        on_cure <- theta[k + n_coef + n_cov + seq_len(n_coef + 1L)]
         eta <- on_cure[1L] + c(0, on_cure[-1L])
       }
       # Values the optimizer tries far from the maximum can make pgamma() and
       # others warn; they give an infinite value, which the optimizer avoids.
-      v <- -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure))
+      v <- -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure,
+                                              log_bh))
       if (!is.null(ext)) v <- v + penalty(theta)
       if (!is.finite(v)) return(Inf)
       # Where the likelihood keeps rising as a cure fraction falls towards 0,
@@ -870,18 +916,18 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       m <- length(ext$time)
       lin <- lapply(theta[seq_len(k)], rep_len, m)
       lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[ext$gi] +
-        if (p > 0L) sum((z$at - z$means) * theta[k + n_coef + seq_len(p)]) else 0
+        if (n_cov > 0L) sum((z$at - z$means) * theta[k + n_coef + seq_len(n_cov)]) else 0
       pe <- lapply(seq_len(k), function(j) if (spec$log_scale[j]) exp(lin[[j]]) else lin[[j]])
       names(pe) <- spec$pars
       su <- exp(suppressWarnings(logfs(pe, ext$dat, seq_len(m))$S))
       if (cure != "none") {
-        on_cure <- theta[k + n_coef + p + seq_len(n_coef + 1L)]
+        on_cure <- theta[k + n_coef + n_cov + seq_len(n_coef + 1L)]
         cured <- stats::plogis(on_cure[1L] + c(0, on_cure[-1L])[ext$gi])
         su <- if (cure == "mixture") cured + (1 - cured) * su else cured^(1 - su)
       }
       0.5 * sum(((su - ext$survival) / ext$se)^2)
     }
-    start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none", p)
+    start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none", n_cov)
     fit <- tryCatch(.pex_mle(nll, start), pex_cure_floor = \(e) list(converged = FALSE))
     # The log-likelihood of the data alone, at the estimates that also fit the
     # external survival.
@@ -913,7 +959,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     if (all(diff(knots) > 0)) {
       basis <- .pex_spline_basis(dat$lt, knots)
       lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat)
-      start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k, p)
+      start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k, n_cov)
       # BFGS works on each estimate times the spread of its basis column, as
       # the cubic columns of log time in days reach the hundreds.
       spread <- c(1, 1, apply(basis$B[, -(1:2), drop = FALSE], 2L, stats::sd), rep(1, n_coef),
@@ -947,7 +993,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       label <- .pex_fit_label(dist, cure_spec)
     }
     n_par <- length(spec$pars)
-    k <- n_par + n_coef + p + if (cure != "none") n_coef + 1L else 0L
+    k <- n_par + n_coef + n_cov + if (cure != "none") n_coef + 1L else 0L
     row <- data.frame(distribution = dist, label = label,
                       parameters = k, log_likelihood = NA_real_, aic = NA_real_,
                       bic = NA_real_, bic_events = NA_real_, converged = fit$converged,
@@ -970,14 +1016,14 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     # intercept by the coefficients times the means: back to the raw columns.
     theta <- fit$theta
     v <- fit$cov
-    if (p > 0L) {
+    if (n_cov > 0L) {
       a <- diag(length(theta))
-      a[match(spec$location, spec$pars), n_par + n_coef + seq_len(p)] <- -z$means
+      a[match(spec$location, spec$pars), n_par + n_coef + seq_len(n_cov)] <- -z$means
       theta <- drop(a %*% theta)
       v <- a %*% v %*% t(a)
       patterns$design <- cbind(patterns$design,
-                               matrix(z$at, nrow(patterns$design), p, byrow = TRUE))
-      patterns$owner <- c(patterns$owner, rep(spec$location, p))
+                               matrix(z$at, nrow(patterns$design), n_cov, byrow = TRUE))
+      patterns$owner <- c(patterns$owner, rep(spec$location, n_cov))
       patterns$column <- c(patterns$column, colnames(z$x))
     }
     all_coefs <- c(coefs, colnames(z$x))
@@ -988,24 +1034,26 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       # In flexsurvcure's order: theta, the base parameters, the coefficients
       # on theta, then those on the location, which pex_survival_fit() reads
       # (D110).
-      first <- n_par + n_coef + p + 1L
-      ord <- c(first, seq_len(n_par), first + seq_len(n_coef), n_par + seq_len(n_coef + p))
+      first <- n_par + n_coef + n_cov + 1L
+      ord <- c(first, seq_len(n_par), first + seq_len(n_coef), n_par + seq_len(n_coef + n_cov))
       est$pars <- c("theta", spec$pars)
       est$log_scale <- c(FALSE, spec$log_scale)
       est$estimates <- theta[ord]
       est$cov <- v[ord, ord, drop = FALSE]
       est$cure <- cure_spec
-      if (!is.null(levels) || p > 0L) {
+      if (!is.null(levels) || n_cov > 0L) {
         groups_design <- patterns$design[, seq_len(n_coef), drop = FALSE]
         on_location <- paste0(spec$location, "(", all_coefs, ")")
         est$coefs <- c(coefs, on_location)
         est$patterns <- list(labels = patterns$labels,
                              design = cbind(groups_design, patterns$design),
-                             owner = c(rep("theta", n_coef), rep(spec$location, n_coef + p)),
+                             owner = c(rep("theta", n_coef), rep(spec$location, n_coef + n_cov)),
                              column = c(coefs, all_coefs))
       }
     }
-    list(row = row, curve = .pex_fit_curve(est, name, unit, clock, fn))
+    curve <- .pex_fit_curve(est, name, unit, clock, fn)
+    if (!is.null(background)) curve$curve$relative <- TRUE
+    list(row = row, curve = curve)
   })
   table <- do.call(rbind, lapply(per_curve, `[[`, "row"))
   curves <- stats::setNames(lapply(per_curve, `[[`, "curve"), distributions)
@@ -1013,9 +1061,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
             table = table,
             data = list(time = t, event = d, group = if (is.null(levels)) NULL else gi,
                         group_name = group, levels = levels, unit = unit, cure = cure,
-                        covariates = covariates, at = if (p > 0L) {
+                        covariates = covariates, at = if (n_cov > 0L) {
                           stats::setNames(z$at, colnames(z$x))
-                        }, external = external))
+                        }, external = external, background = background))
 }
 
 # The external survival of a fit (D301), checked: times, survivals, standard

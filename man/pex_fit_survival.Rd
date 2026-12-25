@@ -18,7 +18,8 @@ pex_fit_survival(
   cure = "none",
   covariates = NULL,
   at = NULL,
-  external = NULL
+  external = NULL,
+  background = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -94,6 +95,14 @@ term for the curve's survival at that time, at the covariates' values
 \code{at}. The fits' log-likelihoods and AIC are those of the data alone, at
 the estimates that also fit the external survival. Spline curves take no
 external survival.}
+
+\item{background}{The name of a column holding each person's hazard of
+death in the general population at their time (per unit of the data's
+times), for relative survival (D302): the fits then estimate the excess
+hazard on top of it, with or without cure, as flexsurv's \code{bhazard} does
+(Lambert et al., 2007), and each curve is a relative survival curve, to
+be combined with the population's survival in the model (its print says
+so). Spline curves take no background hazards.}
 
 \item{...}{Not used.}
 

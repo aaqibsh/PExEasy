@@ -577,6 +577,10 @@
                    # Patient characteristics as covariates (D300).
                    shiny::selectInput("fit_covariates", "Covariates (optional)", character(0),
                                       multiple = TRUE, width = "16rem"),
+                   # Each person's background hazard, for relative survival (D302).
+                   shiny::selectInput("fit_background",
+                                      "Background hazard column (optional, relative survival)",
+                                      character(0), width = "16rem"),
                    # Survival known from outside the trial (D301).
                    shiny::textAreaInput("fit_external",
                                         "Survival known from outside the trial (optional)",
@@ -962,6 +966,8 @@
     shiny::updateSelectInput(session, "fit_group", choices = c("No groups" = "", names(x)),
                              selected = "")
     shiny::updateSelectInput(session, "fit_covariates", choices = names(x), selected = character(0))
+    shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(x)),
+                             selected = "")
   })
   output$fit_file_note <- shiny::renderUI(notes$file)
 
@@ -1194,7 +1200,10 @@
                          unit = value("fit_unit"), clock = clock, cure = cure,
                          covariates = if (length(input$fit_covariates) > 0L) {
                            input$fit_covariates
-                         }, external = .pex_parse_external(input$fit_external))
+                         }, external = .pex_parse_external(input$fit_external),
+                         background = if (chosen(value("fit_background"))) {
+                           value("fit_background")
+                         })
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -1689,6 +1698,8 @@
     shiny::updateSelectInput(session, "fit_covariates", choices = names(d),
                              selected = intersect(as.character(unlist(values$fit_covariates)),
                                                   names(d)))
+    shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(d)),
+                             selected = column("fit_background"))
     # Saved ticks wait for their groups; none saved leaves the page's rule (new
     # groups are ticked).
     ticks <- as.character(unlist(values$fit_groups))
@@ -1724,6 +1735,7 @@
 .pex_fit_session_inputs <- c(
   fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
   fit_group = "select", fit_groups = "group", fit_covariates = "multi",
+  fit_background = "select",
   fit_external = "textarea", fit_name = "text",
   fit_cure = "select",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",

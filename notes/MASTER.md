@@ -85,7 +85,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 28 | A test of proportional hazards | A test and plot that justify a hazard ratio or separate fits. | Med | S | Done |
 | 29 | Piecewise exponential fits | A constant hazard between chosen times. | Med | S | Done |
 | 30 | Long-term data or expert opinion in the extrapolation | Survival at 10 years kept near a registry value or an expert's range; the trial's curve blended into registry data. | High | M | Done |
-| 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | Chosen |
+| 31 | Relative-survival fits in the app, with cure | Curves fitted on top of the general population's mortality. Today only fits made in flexsurv can be read. | Med | M | Done |
 | 32 | Adjustment for treatment switching | For trials where control patients switch to the new drug (NICE's technical support document 16). | High | L | Chosen |
 | 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Low | S-M | Chosen |
 | 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Med | S | Done |
@@ -283,6 +283,7 @@ Engine (WARDEN's code), Data, Code health.
 | L40 | Cycles of different lengths in one run | Item 4 is met by short cycles and yearly sums (`pex_by_year()`); one run with weekly then yearly cycles is not built, as the cycle length enters the engine in about 25 places. | Missing | Build after the testing pass |
 | L41 | Person-by-person runs keep time in state but no counts of past events | `pex_microsim()` gives each person's own time in a state; counts of earlier events as formula variables, and rates, Simpson's rule, floors and utility norms, are not run person by person. | Missing | Add history variables |
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(covariates =)` writes each group's formula at the covariates' means or `at`; standardized curves over the patients (as `pex_survival_fit(standardize =)`) and the simulation builder's use of the coefficients with each patient's values are not built. | Partial | Standardize categorical covariates; patient-level formulas in the builder |
+| L43 | Relative survival curves are combined by hand | `pex_fit_survival(background =)` and flexsurv fits with `bhazard` give relative survival; the model's formulas must multiply it by the population's survival (PSM) or add the background risk of death (Markov) themselves. | Partial | Combine with the model's life table automatically |
 
 ### The simulation engine (WARDEN's code)
 

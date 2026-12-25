@@ -958,3 +958,28 @@ test_that("pex_fit_survival keeps fits near external survival, and surv_blend bl
   expect_equal(s, c(0.8, 0.5^0.5 * 0.6^0.5, 0.4))
   expect_equal(blend_weight(c(0, 5, 10), 2, 8, 2, 2), pbeta(c(0, 0.5, 1), 2, 2))
 })
+
+test_that("pex_fit_survival fits relative survival as flexsurv's bhazard (D302)", {
+  skip_if_not_installed("flexsurv")
+  set.seed(32)
+  n <- 500
+  u <- runif(n)
+  t_pop <- log(1 - 0.09 / 0.01 * log(u)) / 0.09
+  t_ex <- rweibull(n, 0.8, 3)
+  tt <- pmin(t_pop, t_ex)
+  df <- data.frame(time = pmin(tt, 8), event = as.numeric(tt <= 8))
+  df$bh <- 0.01 * exp(0.09 * df$time)
+  fits <- pex_fit_survival(df, "time", "event", "rs", distributions = "weibull",
+                           background = "bh")
+  fs <- flexsurv::flexsurvreg(survival::Surv(time, event) ~ 1, data = df, dist = "weibull",
+                              bhazard = bh)
+  expect_equal(attr(fits, "table")$log_likelihood, fs$loglik, tolerance = 1e-5)
+  expect_equal(fits$weibull$parameters$value[1:2], unname(fs$res[, "est"]), tolerance = 1e-3)
+  expect_true(isTRUE(fits$weibull$curve$relative))
+  skip_if_not_installed("flexsurvcure")
+  cure <- pex_fit_survival(df, "time", "event", "rs", distributions = "weibull",
+                           background = "bh", cure = "mixture")
+  fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ 1, data = df,
+                                   dist = "weibull", mixture = TRUE, bhazard = bh)
+  expect_equal(attr(cure, "table")$log_likelihood, fc$loglik, tolerance = 1e-4)
+})
