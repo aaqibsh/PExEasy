@@ -508,7 +508,9 @@
     # The average of the fitted curves (D253), with two or more.
     if (averages && nrow(tab) >= 2L) {
       choices <- c(choices, c("Average of the fitted curves (AIC weights)" = "average_aic",
-                              "Average of the fitted curves (BIC weights)" = "average_bic"))
+                              "Average of the fitted curves (BIC weights)" = "average_bic",
+                              "The curve with the lowest AIC, the others as scenarios" =
+                                "average_best"))
     }
   }
   choices
@@ -797,6 +799,10 @@
         shiny::uiOutput("fit_km_note")),
       .pex_table_div("fit_params"),
       .pex_table_div("fit_formulas"),
+      # A scenario for each curve of an average (D254).
+      shiny::conditionalPanel(
+        "(input.fit_use || '').indexOf('average_') === 0",
+        shiny::checkboxInput("fit_scenarios", "And a scenario with each curve alone", TRUE)),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fit_add", "Add the parameters to the model")),
       shiny::div(class = "pex-inline",
@@ -1115,7 +1121,7 @@
     smooth <- type == "hazard_smooth"
     fitted <- type == "cloglog_fit"
     # The average of the curves when it is the curve to add (D253).
-    average <- if (isTRUE(input$fit_use %in% c("average_aic", "average_bic"))) {
+    average <- if (isTRUE(input$fit_use %in% c("average_aic", "average_bic", "average_best"))) {
       fitted_curve()$curve
     }
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time),
@@ -1258,7 +1264,8 @@
   fitted_curve <- shiny::reactive({
     f <- fits()
     # The average of the fitted curves (D253).
-    if (!is.null(f) && isTRUE(input$fit_use %in% c("average_aic", "average_bic"))) {
+    if (!is.null(f) && isTRUE(input$fit_use %in% c("average_aic", "average_bic",
+                                                    "average_best"))) {
       if (nzchar(.pex_typed_text(input$fit_km_at))) {
         return(list(error = paste("A Kaplan-Meier curve with a tail takes one fitted curve:",
                                   "leave its time empty to add the average.")))
@@ -1309,13 +1316,19 @@
            },
            ".")
   }
+  # An average's scenario of each curve alone, when asked for (D254).
+  with_scenarios <- function(m, curve) {
+    if (is.null(curve$weights) || !isTRUE(input$fit_scenarios)) return(m)
+    pex_add_curve_scenarios(m, curve)
+  }
   shiny::observeEvent(input$fit_add, {
     curve <- chosen_curve()
     if (is.null(curve)) return()
-    m <- tryCatch(pex_add_survival_fit(model(), curve), error = function(e) {
-      notes$add <- .pex_fit_note(error = .pex_fit_message(conditionMessage(e)))
-      NULL
-    })
+    m <- tryCatch(with_scenarios(pex_add_survival_fit(model(), curve), curve),
+                  error = function(e) {
+                    notes$add <- .pex_fit_note(error = .pex_fit_message(conditionMessage(e)))
+                    NULL
+                  })
     if (is.null(m)) return()
     set_model(m)
     show_model()
@@ -1350,8 +1363,9 @@
                      .pex_read_numbers(ci, "the 95% interval of the hazard ratio")
                    })
       }
-      m <- .pex_place_formula(pex_add_survival_fit(model(), curve), input$fit_strategy, formula,
-                              state = input$fit_state, from = input$fit_from, to = input$fit_to)
+      m <- .pex_place_formula(with_scenarios(pex_add_survival_fit(model(), curve), curve),
+                              input$fit_strategy, formula, state = input$fit_state,
+                              from = input$fit_from, to = input$fit_to)
       if (!is.null(hr)) {
         hr <- c(hr, .pex_place_hr(m, input$fit_strategy, other, formula, hr$value, hr$interval,
                                   state = input$fit_state, from = input$fit_from,

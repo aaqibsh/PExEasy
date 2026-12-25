@@ -840,3 +840,20 @@ test_that("pex_average_curves averages fitted curves with AIC weights (D253)", {
   expect_invisible(plot(fits, average = avg, max_time = 15))
   expect_invisible(plot(fits, average = avg, type = "hazard", max_time = 15))
 })
+
+test_that("pex_add_curve_scenarios adds a scenario of each curve alone (D254)", {
+  skip_if_not_installed("flexsurv")
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "pfs",
+                           distributions = c("weibull", "lognormal", "gompertz"))
+  best <- pex_average_curves(fits, weights = "best")
+  aic <- vapply(fits, \(x) x$statistics$aic, 0)
+  expect_identical(best$weights$weight, as.numeric(seq_along(aic) == which.min(aic)))
+  expect_error(pex_add_curve_scenarios(pex_example("cancer_psm"), best),
+               "add the curve with pex_add_survival_fit")
+  m <- pex_add_curve_scenarios(pex_add_survival_fit(pex_example("cancer_psm"), best), best)
+  sc <- m$scenarios[startsWith(m$scenarios$scenario, "pfs: "), ]
+  expect_identical(length(unique(sc$scenario)), 2L)
+  one <- sc[sc$scenario == unique(sc$scenario)[1L], ]
+  expect_identical(sum(one$value == "1"), 1L)
+  expect_identical(nrow(pex_validate(m)[grepl("Scenario", pex_validate(m)$section), ]), 0L)
+})

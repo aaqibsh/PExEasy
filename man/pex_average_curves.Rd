@@ -12,9 +12,9 @@ pex_average_curves(fits, distributions = NULL, weights = "aic")
 \item{distributions}{The distributions to average, two or more of
 \code{names(fits)}; by default all.}
 
-\item{weights}{\code{"aic"} (the default), \code{"bic"}, or the weights, numbers of
-at least 0 in the order of \code{distributions} (they are made to add up to
-1).}
+\item{weights}{\code{"aic"} (the default), \code{"bic"}, \code{"best"}, or the weights,
+numbers of at least 0 in the order of \code{distributions} (they are made to
+add up to 1).}
 }
 \value{
 A \code{pex_survival_fit} whose \code{formulas} give the averaged survival
@@ -29,7 +29,10 @@ a way to carry the uncertainty about which distribution extrapolates best
 into the model (Jackson, Sharples and Thompson 2010; NICE DSU TSD 21). By
 default the weights are Akaike weights, \eqn{w_k \propto \exp(-\Delta_k /
 2)} with \eqn{\Delta_k} a curve's AIC less the lowest; \code{"bic"} uses the
-BIC counting people, and numbers give the weights themselves.
+BIC counting people, \code{"best"} gives the curve with the lowest AIC all the
+weight, and numbers give the weights themselves. With
+\code{\link[=pex_add_curve_scenarios]{pex_add_curve_scenarios()}}, a scenario for each curve alone then shows
+how the results depend on the extrapolation, as HTA bodies ask (D254).
 }
 \details{
 The curve keeps the parameters of every curve it averages, renamed with
@@ -60,5 +63,6 @@ Rutherford MJ, Lambert PC, Sweeting MJ, et al. \emph{NICE DSU Technical Support
 Document 21: flexible methods for survival analysis}. 2020.
 }
 \seealso{
-\code{\link[=pex_fit_survival]{pex_fit_survival()}}, \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}}
+\code{\link[=pex_fit_survival]{pex_fit_survival()}}, \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}},
+\code{\link[=pex_add_curve_scenarios]{pex_add_curve_scenarios()}}
 }

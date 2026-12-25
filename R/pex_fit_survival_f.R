@@ -1416,7 +1416,10 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 #' into the model (Jackson, Sharples and Thompson 2010; NICE DSU TSD 21). By
 #' default the weights are Akaike weights, \eqn{w_k \propto \exp(-\Delta_k /
 #' 2)} with \eqn{\Delta_k} a curve's AIC less the lowest; `"bic"` uses the
-#' BIC counting people, and numbers give the weights themselves.
+#' BIC counting people, `"best"` gives the curve with the lowest AIC all the
+#' weight, and numbers give the weights themselves. With
+#' [pex_add_curve_scenarios()], a scenario for each curve alone then shows
+#' how the results depend on the extrapolation, as HTA bodies ask (D254).
 #'
 #' The curve keeps the parameters of every curve it averages, renamed with
 #' the distribution after the curve's name (`rfs_shape` of the Weibull curve
@@ -1430,9 +1433,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 #' @param fits A `pex_survival_fits` object from [pex_fit_survival()].
 #' @param distributions The distributions to average, two or more of
 #'   `names(fits)`; by default all.
-#' @param weights `"aic"` (the default), `"bic"`, or the weights, numbers of
-#'   at least 0 in the order of `distributions` (they are made to add up to
-#'   1).
+#' @param weights `"aic"` (the default), `"bic"`, `"best"`, or the weights,
+#'   numbers of at least 0 in the order of `distributions` (they are made to
+#'   add up to 1).
 #'
 #' @return A `pex_survival_fit` whose `formulas` give the averaged survival
 #'   and probability of each group and whose `weights` is a data frame of the
@@ -1444,7 +1447,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 #'
 #' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
 #' Document 21: flexible methods for survival analysis*. 2020.
-#' @seealso [pex_fit_survival()], [pex_add_survival_fit()]
+#' @seealso [pex_fit_survival()], [pex_add_survival_fit()],
+#'   [pex_add_curve_scenarios()]
 #' @export
 #'
 #' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
@@ -1467,15 +1471,17 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
   }
   curves <- fits[distributions]
   stat <- \(what) vapply(curves, \(x) x$statistics[[what]], numeric(1))
-  w <- if (is.character(weights) && length(weights) == 1L && weights %in% c("aic", "bic")) {
+  w <- if (identical(weights, "best")) {
+    as.numeric(seq_along(curves) == which.min(stat("aic")))
+  } else if (is.character(weights) && length(weights) == 1L && weights %in% c("aic", "bic")) {
     criterion <- stat(weights)
     exp(-(criterion - min(criterion)) / 2)
   } else if (is.numeric(weights) && length(weights) == length(distributions) &&
              all(is.finite(weights) & weights >= 0) && sum(weights) > 0) {
     weights
   } else {
-    stop(fn, "'weights' must be \"aic\", \"bic\" or a weight of at least 0 for each ",
-         "distribution, not all 0.", call. = FALSE)
+    stop(fn, "'weights' must be \"aic\", \"bic\", \"best\" or a weight of at least 0 ",
+         "for each distribution, not all 0.", call. = FALSE)
   }
   w <- unname(w / sum(w))
   first <- curves[[1L]]$curve
@@ -1505,7 +1511,10 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
   weight_pars <- data.frame(
     name = weight_names,
     description = paste0("Weight of the ", labels, " curve in the average of ", name,
-                         if (is.character(weights)) paste0(" (", toupper(weights), ")")),
+                         if (is.character(weights)) {
+                           paste0(" (", c(aic = "AIC", bic = "BIC",
+                                          best = "the lowest AIC")[[weights]], ")")
+                         }),
     value = w, dist = "fixed", se = NA_real_, min = NA_real_, max = NA_real_,
     dsa_low = NA_real_, dsa_high = NA_real_, source = "", stringsAsFactors = FALSE)
   # The weighted sum of the curves' survival of each group, at time t and at
@@ -1542,3 +1551,56 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
                               stringsAsFactors = FALSE)),
     class = "pex_survival_fit")
 }
+
+#' Scenarios of each curve of an average
+#'
+#' Adds to a model a scenario for each curve of an average of fitted curves
+#' (D254): the scenario gives that curve all the weight and the others none,
+#' so that the model uses it alone, as the scenario analyses of the
+#' extrapolation that HTA bodies ask for. A curve that the base case already
+#' uses alone has none. A scenario of the same name is replaced.
+#'
+#' @param model A `pex_model` to which the curve was added with
+#'   [pex_add_survival_fit()].
+#' @param curve A curve from [pex_average_curves()].
+#'
+#' @return The model with the scenarios, named after the curve and the
+#'   distribution, such as "rfs: Weibull".
+#' @seealso [pex_average_curves()], [pex_apply_scenario()]
+#' @export
+#'
+#' @examplesIf requireNamespace("flexsurv", quietly = TRUE)
+#' fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "pfs",
+#'                          distributions = c("weibull", "lognormal",
+#'                                            "gompertz"))
+#' best <- pex_average_curves(fits, weights = "best")
+#' m <- pex_add_survival_fit(pex_example("cancer_psm"), best)
+#' m <- pex_add_curve_scenarios(m, best)
+#' m$scenarios
+pex_add_curve_scenarios <- function(model, curve) {
+  model <- .pex_read_model(model, "pex_add_curve_scenarios")
+  if (!inherits(curve, "pex_survival_fit") || is.null(curve$weights)) {
+    stop("pex_add_curve_scenarios(): 'curve' must be a curve from pex_average_curves().",
+         call. = FALSE)
+  }
+  name <- curve$curve$name
+  wt <- curve$weights
+  weight_names <- paste0(name, "_w_", wt$distribution)
+  missing <- setdiff(weight_names, model$parameters$name)
+  if (length(missing) > 0L) {
+    stop("pex_add_curve_scenarios(): the model has no parameter ", .pex_q(missing[1L]),
+         ": add the curve with pex_add_survival_fit() first.", call. = FALSE)
+  }
+  alone <- which(!(wt$weight == 1))
+  if (length(alone) == 0L) return(model)
+  scenario <- paste0(name, ": ", wt$label[alone])
+  x <- unclass(model)
+  x$scenarios <- rbind(
+    x$scenarios[!x$scenarios$scenario %in% scenario, , drop = FALSE],
+    data.frame(scenario = rep(scenario, each = length(weight_names)),
+               input = rep(weight_names, length(alone)),
+               value = as.character(as.integer(as.vector(outer(seq_along(weight_names), alone,
+                                                               `==`))))))
+  .pex_as_model(x)
+}
+

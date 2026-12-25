@@ -9238,3 +9238,15 @@ later), **Open** (needs your input before going further).
   fit; (3) the long formulas are written out, not a new function, so that
   the R script and the web version need nothing new.
 
+### D254. A scenario of each extrapolation — Adopted
+- **What:** `pex_add_curve_scenarios(model, curve)` adds, for a curve of
+  `pex_average_curves()`, a scenario per distribution that sets its weight
+  parameter to 1 and the others to 0 (none for a curve the base case uses
+  alone; same-named scenarios replaced; the curve must be in the model).
+  `weights = "best"` puts all the weight on the lowest AIC. Page 6a: choice
+  "The curve with the lowest AIC, the others as scenarios" and a box "And a
+  scenario with each curve alone" (on by default) for any average.
+- **Why:** the weights as parameters make each distribution a scenario of
+  one model, with no formula to rewrite; NICE and others expect scenario
+  analyses of the extrapolation.
+

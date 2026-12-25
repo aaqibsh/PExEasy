@@ -28042,6 +28042,11 @@ no validation problems. No new test (the example's tests stand).
 its hazard from its survival by a small step), `_pkgdown.yml`. One test
 (run once: 6 passed); the probability formula equals 1 − S̄(t+h)/S̄(t).
 
+## 11.122 A scenario of each extrapolation (D254)
+
+`pex_add_curve_scenarios()`, `weights = "best"`, page 6a's choice and box,
+`_pkgdown.yml`. One test (run once: 5 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
