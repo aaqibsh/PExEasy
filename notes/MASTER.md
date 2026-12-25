@@ -69,7 +69,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 20 | Outcomes counted in plain units | Strokes, hospital stays, cases detected; cost per event avoided; a cost-consequence table. Today cohort models and trees count costs, QALYs and life years only. | High | M | Done |
 | 21 | DALYs (disability-adjusted life years) | Cost per DALY averted, as WHO and many low- and middle-income countries use. | High | M | Done |
-| 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Chosen |
+| 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Done |
 | 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | Chosen |
 | 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Done |
 | 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Chosen |

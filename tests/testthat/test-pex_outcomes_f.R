@@ -108,3 +108,14 @@ test_that("pex_add_dalys counts disability weights and years after death (D279)"
   expect_equal(pex_outcomes(r)$better[1L], "fewer")
   expect_error(pex_add_dalys(m, c(Death = 0.5)), "living state")
 })
+
+test_that("pex_cost_benefit gives the net benefit, ratio, return and payback (D280)", {
+  r <- pex_run(pex_example("hiv"))
+  cb <- pex_cost_benefit(r, investment = "drug", value_per_qaly = 20000)
+  s <- r$summary
+  expect_equal(cb$net_benefit, 20000 * (s$qaly[2L] - s$qaly[1L]) - (s$cost[2L] - s$cost[1L]))
+  expect_equal(cb$roi, cb$net_benefit / cb$investment)
+  expect_true(cb$payback_year > 0 && cb$payback_year <= 20)
+  expect_lt(pex_cost_benefit(r, "drug")$roi, 0)
+  expect_error(pex_cost_benefit(r, "travel"), "cost categories")
+})

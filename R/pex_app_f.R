@@ -2475,6 +2475,17 @@ pexeasy_app <- function(model = NULL) {
                   shiny::uiOutput("res_nnt"))),
     # Both perspectives (D278), when a cost category is society's.
     shiny::uiOutput("res_perspectives"),
+    # Cost-benefit and return on investment (D280).
+    shiny::conditionalPanel(
+      "input.set_type != 'des'",
+      bslib::card(bslib::card_header("Return on investment"),
+                  shiny::div(class = "pex-inline",
+                             shiny::selectInput("roi_invest", "The programme's cost categories",
+                                                character(0), multiple = TRUE, width = "20rem"),
+                             shiny::numericInput("roi_value",
+                                                 "Money value of a QALY (0: costs only)", 0,
+                                                 min = 0, width = "18rem")),
+                  shiny::uiOutput("res_roi"))),
     bslib::card(
       bslib::card_header("Severity of the condition"),
       shiny::p(class = "text-muted",
@@ -5590,6 +5601,34 @@ pexeasy_app <- function(model = NULL) {
                    stats::setNames(paste0("outcome:", unique(outs)), unique(outs)))
       shiny::updateSelectInput(session, "nnt_what", choices = choices,
                                selected = shiny::isolate(input$nnt_what) %||% choices[1L])
+    })
+    shiny::observe({
+      cats <- model()$cost_categories$name
+      shiny::updateSelectInput(session, "roi_invest", choices = cats,
+                               selected = intersect(shiny::isolate(input$roi_invest), cats))
+    })
+    output$res_roi <- shiny::renderUI({
+      res <- need_results()
+      inv <- input$roi_invest
+      if (length(inv) == 0L || length(res$model$strategies$name) < 2L) {
+        return(shiny::p(class = "text-muted",
+                        "Choose the cost categories of the programme (two or more strategies)."))
+      }
+      v <- input$roi_value
+      tab <- tryCatch(pex_cost_benefit(res, inv, if (is.numeric(v) && is.finite(v)) v else 0),
+                      error = function(e) conditionMessage(e))
+      if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
+      cur <- res$model$settings$currency
+      money <- \(x) .pex_money(x, cur)
+      ratio <- \(x) ifelse(is.na(x), "", formatC(x, format = "f", digits = 2))
+      shiny::renderTable(data.frame(
+        Strategy = tab$strategy, `Against` = tab$compared_to, Investment = money(tab$investment),
+        Savings = money(tab$savings), `Health in money` = money(tab$health_value),
+        `Net benefit` = money(tab$net_benefit), `Benefit-cost ratio` = ratio(tab$bcr),
+        `Return` = ratio(tab$roi),
+        `Payback (years)` = ifelse(is.na(tab$payback_year), "never",
+                                   format(tab$payback_year, trim = TRUE)),
+        check.names = FALSE), align = "llrrrrrrr")
     })
     output$res_perspectives <- shiny::renderUI({
       r <- base_run()$results

@@ -28164,6 +28164,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_add_dalys()` (R/pex_outcomes_f.R); the costs page's panel (`daly_rows`, `daly_add`, `daly_note`). One test (run once: 3 passed; DALYs equal the years after death to the horizon plus the weighted years in AIDS). Item 66 closed without bundling the GBD weights (IHME's non-commercial agreement).
 
+## 11.148 Cost-benefit analysis and return on investment (D280)
+
+`pex_cost_benefit()` (R/pex_outcomes_f.R); the results page's card (`roi_invest`, `roi_value`, `res_roi`). One test (run once: 5 passed; the net benefit equals the INMB, HIV payback in year 4).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

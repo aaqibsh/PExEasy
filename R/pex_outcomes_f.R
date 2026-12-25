@@ -637,3 +637,88 @@ pex_add_dalys <- function(model, weights, name = "dalys", discount = TRUE) {
   x$state_values <- rbind(x$state_values, .pex_df(rows, "state_values"))
   .pex_as_model(x)
 }
+
+#' Cost-benefit analysis and return on investment
+#'
+#' Compares each strategy with the comparator in money (D280), as public
+#' health programmes are often judged: the investment (the extra costs of the
+#' cost categories named as the programme's), the savings (the lower costs of
+#' the other categories), the health gained valued in money (the extra QALYs
+#' times `value_per_qaly`), the net benefit, the benefit-cost ratio, the
+#' return on investment, (benefits - investment) / investment, and the payback
+#' year, when the benefits so far first reach the investment so far. With
+#' `value_per_qaly = 0` the return is financial only.
+#'
+#' @param results The results of [pex_run()] for a cohort model or a tree.
+#' @param investment The cost categories of the programme.
+#' @param value_per_qaly The money value of a QALY.
+#' @param comparator The strategy compared with; by default the model's.
+#' @param discounted Whether the costs and QALYs are discounted.
+#'
+#' @return A data frame with a row for each other strategy: `strategy`,
+#'   `compared_to`, `investment`, `savings`, `health_value`, `benefits`,
+#'   `net_benefit`, `bcr`, `roi` and `payback_year` (years from the start,
+#'   `NA` if the benefits never reach the investment or for a tree).
+#' @seealso [pex_perspectives()], [pex_headroom()]
+#' @export
+#'
+#' @examples
+#' r <- pex_run(pex_example("hiv"))
+#' pex_cost_benefit(r, investment = "drug", value_per_qaly = 20000)
+pex_cost_benefit <- function(results, investment, value_per_qaly = 0, comparator = NULL,
+                             discounted = TRUE) {
+  fn <- "pex_cost_benefit"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!inherits(results, "pex_results")) refuse("'results' must be the results of pex_run().")
+  model <- results$model
+  if (model$type == "des") refuse("a simulation's costs are its outcomes: use a cohort model.")
+  cats <- model$cost_categories$name
+  if (!is.character(investment) || length(investment) == 0L || !all(investment %in% cats)) {
+    refuse("'investment' must name cost categories of the model.")
+  }
+  if (!is.numeric(value_per_qaly) || length(value_per_qaly) != 1L || !is.finite(value_per_qaly) ||
+      value_per_qaly < 0) {
+    refuse("'value_per_qaly' must be a number of 0 or more.")
+  }
+  strategies <- model$strategies$name
+  comp <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comp, strategies, fn, "comparator")
+  cc <- results$costs_by_category
+  col <- if (discounted) "cost" else "cost_undisc"
+  qcol <- if (discounted) "qaly" else "qaly_undisc"
+  sum_of <- \(s, inv) sum(cc[[col]][cc$strategy == s & (cc$category %in% investment) == inv])
+  qaly <- \(s) results$summary[[qcol]][results$summary$strategy == s]
+  # Each cycle's investment and benefits, for the payback year.
+  by_cycle <- function(s) {
+    cy <- results$cycles_by_category
+    if (is.null(cy)) return(NULL)
+    ccol <- if (discounted) "cost_disc" else "cost"
+    d <- cy[cy$strategy == s, , drop = FALSE]
+    inv <- tapply(d[[ccol]] * (d$category %in% investment), d$cycle, sum)
+    other <- tapply(d[[ccol]] * !(d$category %in% investment), d$cycle, sum)
+    q <- results$cycles[[s]][[if (discounted) "qaly_disc" else "qaly"]]
+    list(inv = inv, other = other, q = q, end = results$cycles[[s]]$time +
+           model$settings$cycle_length)
+  }
+  base <- by_cycle(comp)
+  rows <- lapply(setdiff(strategies, comp), function(s) {
+    inv <- sum_of(s, TRUE) - sum_of(comp, TRUE)
+    savings <- sum_of(comp, FALSE) - sum_of(s, FALSE)
+    health <- value_per_qaly * (qaly(s) - qaly(comp))
+    benefits <- savings + health
+    payback <- NA_real_
+    now <- by_cycle(s)
+    if (!is.null(now) && !is.null(base)) {
+      gain <- cumsum((base$other - now$other) + value_per_qaly * (now$q - base$q))
+      spent <- cumsum(now$inv - base$inv)
+      hit <- which(gain >= spent & spent > 0)
+      if (length(hit)) payback <- now$end[hit[1L]]
+    }
+    data.frame(strategy = s, compared_to = comp, investment = inv, savings = savings,
+               health_value = health, benefits = benefits, net_benefit = benefits - inv,
+               bcr = if (inv > 0) benefits / inv else NA_real_,
+               roi = if (inv > 0) (benefits - inv) / inv else NA_real_,
+               payback_year = payback, stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}

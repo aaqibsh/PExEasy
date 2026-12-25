@@ -90,6 +90,7 @@ reference:
       - pex_compare
       - pex_outcomes
       - pex_add_dalys
+      - pex_cost_benefit
       - pex_nnt
       - pex_price_curve
       - pex_headroom
