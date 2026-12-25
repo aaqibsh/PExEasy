@@ -2967,6 +2967,13 @@ test_that("a simulation's PSA run in parts, as the website's workers run it, is 
     expect_identical(merged[[f]], psa[[f]])
   }
   expect_error(.pex_des_merge_jobs(jobs[1], 6, st$prep$strategies), "did not run each sample")
+  # A worker builds its own sandbox, as the one it is sent can lack functions.
+  m <- pex_example("chronic_sim")
+  m$settings$patients <- 10L
+  st <- .pex_psa_start(m, .pex_psa_begin(m), 2, 7)
+  job <- list(prep = st$prep, pm = st$pm, rows = 1:2)
+  job$prep$sandbox <- new.env(parent = emptyenv())
+  expect_null(.pex_des_worker_job(job)$error)
 })
 
 test_that("the checks of draws carry the engine's arguments, as the web build needs", {

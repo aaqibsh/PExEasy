@@ -2450,10 +2450,14 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
 # Some samples of a simulation's PSA, run in a browser worker of its own
 # (D331): `job` holds the run's prepared model (`prep`), its matrix of values
 # (`pm`) and the samples to run (`rows`); the result holds those rows of the
-# outcomes that a PSA keeps, or the simulation's error.
+# outcomes that a PSA keeps, or the simulation's error. The formulas' sandbox
+# is the worker's own: the website's R defines its functions in the global
+# environment, which a worker's R does not share.
 .pex_des_worker_job <- function(job) {
   rows <- job$rows
-  out <- tryCatch(.pex_des_engine(job$prep, job$pm, \(i) paste("PSA sample", i), psa = TRUE,
+  prep <- job$prep
+  prep$sandbox <- .pex_sandbox()
+  out <- tryCatch(.pex_des_engine(prep, job$pm, \(i) paste("PSA sample", i), psa = TRUE,
                                   simulations = rows),
                   error = identity)
   if (inherits(out, "error")) return(list(rows = rows, error = conditionMessage(out)))

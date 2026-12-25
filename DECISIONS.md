@@ -9600,5 +9600,6 @@ Item 87. On the website a simulation's PSA (the PSA button; not the PSA of every
 - Workers: one fewer than the browser's cores, at most 4, 1 on a device with under 4 GB (`navigator.deviceMemory`), at least 10 samples each; one when the PSA would take under 15 seconds at the base case's speed, as starting the workers takes about 4.
 - The job (prepared model and the samples' values) is sent once as base64 text of `serialize()`, with each worker's samples apart; the results come back the same way.
 - A failure of the workers runs the PSA in one, and in one for the rest of the visit; an error of the simulation in a worker is shown as a run in one shows it.
+- A worker builds its own formula sandbox (`.pex_sandbox()`): the one sent holds functions that the website's R defines in its global environment, which a worker does not have.
 - Shinylive gives the app's frame a cross-origin embedder policy, which stops workers started from files served without one, as webR starts its own; for the one call that makes a webR, `Worker` starts it from a script in memory that imports webR's worker file, which takes the frame's policy.
 - The desktop keeps its cores (future, D88); nothing changes there.
