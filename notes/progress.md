@@ -28184,6 +28184,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_ecea()` (R/pex_dcea_f.R); the results page's card (`ec_groups`, `ec_threshold`, `ec_sd`, `res_ecea`). One test (run once: 4 passed).
 
+## 11.153 The distributional analysis over the PSA samples (D285)
+
+`pex_dcea_psa()` and its print method (R/pex_dcea_f.R); the app's output `dcea_psa`. One test (run once: 3 passed; a sample's net health checked by hand).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

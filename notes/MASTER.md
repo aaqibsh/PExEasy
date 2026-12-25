@@ -100,7 +100,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 38 | The value of a trial with a survival endpoint | The EVSI of a trial that follows people for a chosen time. | Med | M | Chosen |
 | 39 | The value of implementation | What getting everyone onto the best option is worth. | Low | S | Done |
 | 40 | Structural uncertainty | Weighted scenarios, such as other model structures, averaged inside the probabilistic analysis. | Med | M | Chosen |
-| 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Chosen |
+| 41 | Uncertainty for the distributional analysis | The distributional analysis repeated over the probabilistic samples. | Low | M | Done |
 | 42 | Better samplers | IMIS and MCMC for calibration, Sobol points for the probabilistic analysis. | Low | S-M | Chosen |
 | 43 | Calibrating a patient-level simulation | Refused today, as the runs are slow. | Med | M-L | Deferred |
 

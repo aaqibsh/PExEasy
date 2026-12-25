@@ -96,3 +96,19 @@ test_that("pex_ecea gives spending and catastrophic cases averted by group (D284
                     s$catastrophic_comparator[1:3] < g$patients))
   expect_equal(e$oop_averted[4L], sum(e$oop_averted[1:3]))
 })
+
+test_that("pex_dcea_psa repeats the distributional analysis per sample (D285)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 50)
+  d <- pex_dcea_psa(psa, patients = 1000)
+  expect_equal(nrow(d$samples), 50L)
+  expect_equal(sum(d$quadrants$share), 1)
+  i <- 7L
+  one <- m
+  inc_c <- psa$cost[i, 2L] - psa$cost[i, 1L]
+  inc_q <- psa$qaly[i, 2L] - psa$qaly[i, 1L]
+  g <- pex_dcea_england()
+  net <- 1000 * (g$patients / sum(g$patients) * inc_q -
+                   g$opportunity_cost / sum(g$opportunity_cost) * inc_c / m$settings$wtp)
+  expect_equal(d$samples$net_health[i], sum(net))
+})

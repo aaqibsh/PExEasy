@@ -2596,6 +2596,8 @@ pexeasy_app <- function(model = NULL) {
                              "Each group's results from the subgroup of its name", FALSE)),
       shiny::actionButton("dcea_run", "Share the net health benefit"),
       shiny::uiOutput("dcea_text"),
+      # The same over the PSA's samples (D285).
+      shiny::uiOutput("dcea_psa"),
       .pex_plot_output("dcea_plane", 380, readout = TRUE),
       .pex_table_div("dcea_table"), .pex_table_div("dcea_inequality")),
     tree_only(bslib::card(
@@ -5586,6 +5588,34 @@ pexeasy_app <- function(model = NULL) {
       x <- fresh(dcea_res())
       if (inherits(x, "pex_dcea")) x
     }
+    output$dcea_psa <- shiny::renderUI({
+      x <- dcea_current()
+      psa <- fresh(psa_res())
+      if (is.null(x) || !inherits(psa, "pex_psa")) return(NULL)
+      threshold <- input$dcea_threshold
+      d <- tryCatch(pex_dcea_psa(psa, .pex_dcea_read(input$dcea_groups),
+                                 intervention = input$dcea_strategy,
+                                 patients = input$dcea_patients,
+                                 threshold = if (isTRUE(is.finite(threshold))) threshold,
+                                 aversion = input$dcea_aversion, kolm = input$dcea_kolm),
+                    error = function(e) NULL)
+      if (is.null(d)) return(NULL)
+      shiny::tagList(
+        shiny::h6(class = "mt-3", paste("Over the", nrow(d$samples), "PSA samples")),
+        shiny::renderTable(data.frame(
+          Quadrant = d$quadrants$quadrant,
+          `Share of samples` = sprintf("%.1f%%", 100 * d$quadrants$share),
+          check.names = FALSE), align = "lr"),
+        shiny::renderTable(data.frame(
+          Measure = c("Net health benefit (QALYs)", "Welfare, Atkinson (QALYs)",
+                      "Welfare, Kolm (QALYs)", "Reduction in the slope index")[
+                        match(d$summary$measure, c("net_health", "welfare_atkinson",
+                                                   "welfare_kolm", "sii_reduction"))],
+          Mean = .pex_report_num(d$summary$mean),
+          `95% interval` = paste0(.pex_report_num(d$summary$lower), " to ",
+                                  .pex_report_num(d$summary$upper)),
+          check.names = FALSE), align = "lrr"))
+    })
     output$dcea_text <- shiny::renderUI({
       x <- fresh(dcea_res())
       if (is.null(x)) return(NULL)

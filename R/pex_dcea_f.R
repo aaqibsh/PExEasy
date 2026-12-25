@@ -627,3 +627,92 @@ pex_ecea <- function(results, groups, strategy = NULL, comparator = NULL, thresh
   attr(out, "strategies") <- c(strategy = strategy, comparator = comparator)
   out
 }
+
+#' The distributional analysis over the probabilistic samples
+#'
+#' Repeats [pex_dcea()] for each sample of a probabilistic analysis (D285):
+#' each sample's incremental cost and QALYs per patient are shared among the
+#' groups as in the base case, giving the uncertainty of the net health
+#' benefit, of the change in equally distributed health (social welfare) and
+#' of the reduction in inequality, and the probability of each quadrant of the
+#' equity-efficiency plane.
+#'
+#' @param psa The result of [pex_run_psa()].
+#' @param groups,patients,threshold,aversion,kolm As for [pex_dcea()].
+#' @param intervention,comparator The strategies compared; by default the
+#'   model's comparator and the first other strategy.
+#'
+#' @return A list of class `pex_dcea_psa` with `samples` (each sample's
+#'   `net_health`, `welfare_atkinson`, `welfare_kolm`, `sii_reduction` and
+#'   `quadrant`), `summary` (the mean and 2.5% and 97.5% quantiles of each
+#'   measure) and `quadrants` (the share of samples in each quadrant).
+#' @seealso [pex_dcea()], [pex_run_psa()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' psa <- pex_run_psa(m, n_sim = 200)
+#' pex_dcea_psa(psa, patients = 1000)$quadrants
+pex_dcea_psa <- function(psa, groups = pex_dcea_england(), intervention = NULL,
+                         comparator = NULL, patients = NULL, threshold = NULL,
+                         aversion = 10.95, kolm = 0.15) {
+  fn <- "pex_dcea_psa"
+  fail <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!inherits(psa, "pex_psa")) fail("'psa' must be the result of pex_run_psa().")
+  model <- psa$model
+  groups <- .pex_dcea_groups(groups, fn)
+  strategies <- psa$strategies
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, fn, "comparator")
+  intervention <- intervention %||% setdiff(strategies, comparator)[1L]
+  .pex_assert_strategy(intervention, strategies, fn, "intervention")
+  number <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  patients <- patients %||% model$analysis$population_people
+  if (!number(patients) || patients <= 0) {
+    fail("'patients' must be the number of patients treated, above 0.")
+  }
+  threshold <- threshold %||% model$settings$wtp
+  if (!number(threshold) || threshold <= 0) fail("'threshold' must be a cost per QALY above 0.")
+  if (!number(aversion) || aversion < 0 || !number(kolm) || kolm < 0) {
+    fail("'aversion' and 'kolm' must be numbers from 0 up.")
+  }
+  k_i <- match(intervention, strategies)
+  k_c <- match(comparator, strategies)
+  inc_cost <- psa$cost[, k_i] - psa$cost[, k_c]
+  inc_qaly <- psa$qaly[, k_i] - psa$qaly[, k_c]
+  w <- groups$population / sum(groups$population)
+  share_p <- groups$patients / sum(groups$patients)
+  share_c <- groups$opportunity_cost / sum(groups$opportunity_cost)
+  before <- .pex_dcea_measures(groups$health, w, aversion, kolm)
+  total <- sum(groups$population)
+  rows <- vapply(seq_along(inc_cost), function(i) {
+    net <- patients * (share_p * inc_qaly[i] - share_c * inc_cost[i] / threshold)
+    after <- .pex_dcea_measures(groups$health + net / groups$population, w, aversion, kolm)
+    c(sum(net), total * (after[["ede_atkinson"]] - before[["ede_atkinson"]]),
+      total * (after[["ede_kolm"]] - before[["ede_kolm"]]), before[["sii"]] - after[["sii"]])
+  }, numeric(4L))
+  samples <- data.frame(sample = seq_along(inc_cost), net_health = rows[1L, ],
+                        welfare_atkinson = rows[2L, ], welfare_kolm = rows[3L, ],
+                        sii_reduction = rows[4L, ])
+  samples$quadrant <- mapply(.pex_dcea_quadrant, samples$net_health, samples$sii_reduction)
+  measures <- c("net_health", "welfare_atkinson", "welfare_kolm", "sii_reduction")
+  summary <- data.frame(
+    measure = measures, mean = vapply(measures, \(m) mean(samples[[m]]), 0),
+    lower = vapply(measures, \(m) stats::quantile(samples[[m]], 0.025, names = FALSE), 0),
+    upper = vapply(measures, \(m) stats::quantile(samples[[m]], 0.975, names = FALSE), 0),
+    row.names = NULL)
+  quadrants <- as.data.frame(table(quadrant = samples$quadrant) / nrow(samples),
+                             responseName = "share", stringsAsFactors = FALSE)
+  structure(list(samples = samples, summary = summary, quadrants = quadrants,
+                 strategies = c(intervention = intervention, comparator = comparator)),
+            class = "pex_dcea_psa")
+}
+
+#' @export
+print.pex_dcea_psa <- function(x, ...) {
+  cat("Distributional analysis over", nrow(x$samples), "samples:",
+      x$strategies[["intervention"]], "against", x$strategies[["comparator"]], "\n")
+  print(x$summary, row.names = FALSE)
+  print(x$quadrants, row.names = FALSE)
+  invisible(x)
+}

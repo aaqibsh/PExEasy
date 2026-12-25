@@ -102,6 +102,7 @@ reference:
       - pex_dcea_england
       - pex_dcea_groups
       - pex_ecea
+      - pex_dcea_psa
       - pex_plot_dcea
       - pex_horizon
       - pex_by_state
