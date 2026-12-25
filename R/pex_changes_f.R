@@ -74,6 +74,7 @@
   patient_weight = "Weight of each patient in the draw",
   constrained = "Patients share the resources (constrained)",
   state_item = "Item that holds each patient's health state",
+  arrival = "Arrival time of each patient",
   mortality_table = "Lowest risk of death: the general population's, from the table",
   start_age = "Age at the start",
   utility_norms = "Utilities by age: the general population's, from the table")

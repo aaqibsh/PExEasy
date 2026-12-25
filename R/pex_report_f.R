@@ -1005,6 +1005,12 @@ img, svg { max-width: 100%; height: auto; }
                                  "event at which a reaction set it"))[[s$accumulate]],
               pct(s$discount_costs), pct(s$discount_effects), .pex_money(s$wtp, s$currency),
               .pex_comparator(model))) |>
+    rbind(if (length(s$arrival) == 1L && !is.na(s$arrival)) {
+      data.frame(Setting = "Arrival of the patients",
+                 Value = paste0("Each patient arrives ", s$arrival, " years after the start ",
+                                "(an open population); results are discounted from the start ",
+                                "and given by its years, survival by the time since arrival"))
+    }) |>
     rbind(if (nrow(model$resources) > 0L || s$constrained) {
       data.frame(Setting = "Resources", Value = if (nrow(model$resources) == 0L) {
         "None; the events of all the patients of a strategy are processed in time order (constrained)"

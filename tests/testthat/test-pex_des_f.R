@@ -3159,3 +3159,24 @@ test_that("a simulation keeps its first patients' histories and their spread (D3
   ms <- pex_patient_spread(pex_microsim(pex_example("hiv"), n = 200, seed = 1))
   expect_true(all(ms$p2.5 <= ms$p50 & ms$p50 <= ms$p97.5))
 })
+
+test_that("patients who arrive over time move a simulation's clock, not its formulas (D330)", {
+  m0 <- pex_test_des(discount = 0.035)
+  m2 <- m0
+  m2$settings$arrival <- "2"
+  r0 <- pex_run(m0)
+  r2 <- pex_run(m2)
+  expect_equal(r2$summary$cost, r0$summary$cost / 1.035^2)
+  expect_equal(r2$summary$qaly, r0$summary$qaly / 1.035^2)
+  expect_equal(r2$summary$cost_undisc, r0$summary$cost_undisc)
+  expect_equal(r2$survival, r0$survival)
+  expect_equal(r2$cycles$A$cost[4:7], r0$cycles$A$cost[2:5])
+  expect_equal(r2$patients$arrival, c(2, 2))
+  bad <- m2
+  bad$settings$accumulate <- "backward"
+  expect_match(pex_validate(bad)$message, "accumulate forward", all = FALSE)
+  bad <- m2
+  bad$settings$arrival <- "-1"
+  expect_error(pex_run(bad), "arrival time of a patient")
+  expect_error(pex_settings(arrival = 2), "'arrival'")
+})

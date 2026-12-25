@@ -185,7 +185,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
 | 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Done |
 | 91 | Truncated gamma and lognormal distributions | From the tools comparison: six surveyed tools truncate more than the normal distribution. | Med | S | Done |
-| 92 | An open population in simulations | From the tools comparison: patients who arrive over time, as in Simul8 and simmer; PExEasy's simulations start everyone at time 0. | Med | M | Chosen |
+| 92 | An open population in simulations | From the tools comparison: patients who arrive over time, as in Simul8 and simmer; PExEasy's simulations start everyone at time 0. | Med | M | Done |
 
 ### Not recommended
 

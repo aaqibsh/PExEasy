@@ -243,6 +243,29 @@
 .pex_warden_suffixes <- c("_undisc", "_lastupdate", "_cycle_l", "_cycle_starttime",
                           "_max_cycles")
 
+# A translated formula reading the time since the patient arrived (D330): the
+# engine's clock (curtime), the time of the previous event (prevtime, 0 before
+# a patient's first event, so at most the arrival then) and an event's time
+# (get_event()), less the arrival.
+.pex_des_since_arrival <- function(e) {
+  arrival <- as.name("arrival")
+  if (is.name(e)) {
+    if (identical(e, as.name("curtime"))) return(call("(", call("-", e, arrival)))
+    if (identical(e, as.name("prevtime"))) {
+      return(call("max", call("-", e, arrival), 0))
+    }
+    return(e)
+  }
+  if (!is.call(e)) return(e)
+  if (identical(e[[1L]], as.name("get_event"))) return(call("(", call("-", e, arrival)))
+  for (j in seq_along(e)[-1L]) {
+    if (!is.null(e[[j]]) && !identical(e[[j]], quote(expr = ))) {
+      e[[j]] <- .pex_des_since_arrival(e[[j]])
+    }
+  }
+  e
+}
+
 .pex_des_reserved <- function() {
   unique(c(.pex_reserved_names(), names(.pex_des_builtins), .pex_warden_names,
            .pex_des_sim_funs, "at", "patient_data"))
@@ -319,6 +342,28 @@
                !s$patient_weight %in% model$patient_data$variable) {
       log$add("error", "Settings", "patient_weight", .pex_q(s$patient_weight), " is not a ",
               "variable of the patient data, so it cannot give the weights of the draw.")
+    }
+  }
+  # Patients who arrive over time (D330): their first events move by their
+  # arrival time, so nothing may count before it, and the name is theirs.
+  if (length(s$arrival) == 1L && !is.na(s$arrival)) {
+    if (identical(s$accumulate, "backward")) {
+      log$add("error", "Settings", "arrival", "Patients who arrive over time need values ",
+              "that accumulate forward: accumulated backward, a patient's first event would ",
+              "count the time before the patient arrived.")
+    }
+    taken <- c(model$parameters$name, model$calculations$name, unique(model$tables$name),
+               .pex_norm_items(model$items)$name)
+    if ("arrival" %in% taken) {
+      log$add("error", "Settings", "arrival", "Patients who arrive over time keep their ",
+              "arrival time in the name 'arrival', which the model already uses: rename it.")
+    }
+    it <- .pex_norm_items(model$items)
+    run_start <- it$name[it$level == "run" & endsWith(it$name, .pex_cycle_endings[["start"]])]
+    for (nm in run_start) {
+      log$add("error", "Items", nm, "With patients who arrive over time, ", .pex_q(nm),
+              " (when the cycles of an outcome start) is a time of each patient: give it ",
+              "the level 'patient' or 'patient_strategy'.")
     }
   }
   # The item that holds each patient's health state (D176): its values are
@@ -1142,12 +1187,26 @@
   streams <- .pex_des_streams(it)
   patient_vars <- unique(model$patient_data$variable)
   item_expr <- vector("list", nrow(it))
+  # Each patient's arrival time (D330), after the items of the patient.
+  arrival <- model$settings$arrival
+  arrives <- length(arrival) == 1L && !is.na(arrival)
   builtins <- list(run = c("patients", "run", "psa"),
-                   patient = c("patients", "run", "psa", "patient"),
-                   patient_strategy = c("patients", "run", "psa", "patient", "strategy"))
+                   patient = c("patients", "run", "psa", "patient", if (arrives) "arrival"),
+                   patient_strategy = c("patients", "run", "psa", "patient", "strategy",
+                                        if (arrives) "arrival"))
   visible <- base
   for (lv in .pex_des_levels) {
     above <- character()
+    if (lv == "patient" && arrives) {
+      arrival_expr <- attempt("Settings", "arrival", {
+        where <- "The arrival time (Settings)"
+        e <- .pex_parse(arrival, where)
+        .pex_check_des_ast(e, c(visible, setdiff(builtins$patient, "arrival")), ev, where,
+                           FALSE, streams, patient_vars, resources)
+        check_strategies(e, where)
+        e
+      })
+    }
     for (k in which(it$level == lv)) {
       where <- paste0("Item ", .pex_q(it$name[k]))
       item_expr[k] <- list(attempt("Items", it$name[k], {
@@ -1182,7 +1241,7 @@
   }
   for (k in seq_len(nrow(rx))) {
     at_start <- !nzchar(rx$event[k])
-    symbols <- c(base, it$name, if (at_start) {
+    symbols <- c(base, it$name, if (arrives) "arrival", if (at_start) {
       c("strategy", "patient", "patients", "run", "psa", "discount_costs", "discount_effects",
         scheduled_by(rx$strategy[k]))
     } else {
@@ -1217,7 +1276,8 @@
     }
   }
   list(calc_expr = calc_expr, item_expr = item_expr, react_expr = react_expr,
-       cond_expr = cond_expr, resource_expr = resource_expr, failed = failed)
+       cond_expr = cond_expr, resource_expr = resource_expr,
+       arrival_expr = if (arrives) arrival_expr, failed = failed)
 }
 
 # The kinds of the resources (their names are checked with those of items
@@ -1787,17 +1847,25 @@
   oc <- model$outcomes
   events <- model$events$name
   strategies <- model$strategies$name
+  arrives <- !is.null(comp$arrival_expr)
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
   translate <- function(e, always = FALSE) {
-    .pex_des_rename(e) |> .pex_qtimecov_checked() |> .pex_helpers_checked() |>
-      .pex_compiled_checked() |> .pex_draws_checked(always)
+    e <- .pex_des_rename(e)
+    if (arrives) e <- .pex_des_since_arrival(e)
+    e |> .pex_qtimecov_checked() |> .pex_helpers_checked() |> .pex_compiled_checked() |>
+      .pex_draws_checked(always)
   }
+  # A time a formula gives the engine is the time since the patient arrived,
+  # moved to the engine's clock (D330).
+  to_clock <- function(time) if (arrives) call("+", as.name("arrival"), call("(", time)) else time
+  cycle_start <- function(name) endsWith(name, .pex_cycle_endings[["start"]])
   item_block <- function(level) {
     rows <- which(it$level == level)
     if (length(rows) == 0L) return(NULL)
     block(lapply(rows, \(k) {
-      assign_to(it$name[k], translate(comp$item_expr[[k]], always = level == "run"))
+      value <- translate(comp$item_expr[[k]], always = level == "run")
+      assign_to(it$name[k], if (cycle_start(it$name[k])) to_clock(value) else value)
     }))
   }
   # A row of the reactions as code: its action, under its condition and, in
@@ -1807,11 +1875,11 @@
     target <- rx$target[k]
     at_start <- !nzchar(rx$event[k])
     event_time <- function(new) {
-      time <- .pex_des_time_checked(e, target, new = new)
+      time <- to_clock(.pex_des_time_checked(e, target, new = new))
       as.call(c(list(as.name("c")), stats::setNames(list(time), target)))
     }
     s <- switch(rx$action[k],
-      set = assign_to(target, e),
+      set = assign_to(target, if (cycle_start(target)) to_clock(e) else e),
       schedule = if (at_start) assign_to(target, e) else call("new_event", event_time(FALSE)),
       change_time = call("modify_event", event_time(TRUE), create_if_missing = FALSE),
       remove = call("remove_event", target),
@@ -1906,7 +1974,8 @@
     rows <- which(!nzchar(rx$event) & rx$strategy %in% c("", s))
     statements <- unlist(lapply(lapply(rows, statement, with_strategy = FALSE), in_block),
                          recursive = FALSE)
-    list(expr = block(c(statements, list(event_check), outcome_check)), evts = events,
+    moved <- if (arrives) lapply(events, \(ev) assign_to(ev, to_clock(as.name(ev))))
+    list(expr = block(c(statements, moved, list(event_check), outcome_check)), evts = events,
          other_inp = NULL)
   })
   names(init) <- strategies
@@ -1951,6 +2020,8 @@
   # defaults.
   needed <- .pex_cycle_items(oc)
   absent <- needed[!needed %in% it$name]
+  absent_start <- if (arrives) absent[cycle_start(absent)] else character()
+  absent <- setdiff(absent, absent_start)
   cycle_items <- lapply(absent, function(nm) {
     part <- names(.pex_cycle_endings)[endsWith(nm, .pex_cycle_endings)][1L]
     assign_to(nm, .pex_cycle_defaults[[part]])
@@ -1977,10 +2048,27 @@
     resource_names = model$resources$name, resource_kinds = model$resources$kind,
     resource_expr = comp$resource_expr, constrained = constrained,
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
-    common_pt = item_block("patient"), unique_pt = item_block("patient_strategy"),
+    common_pt = if (arrives) {
+      # The arrival time first among the patient's values, one number of
+      # years, 0 or more, and the default start of an outcome's cycles (D330).
+      patient <- item_block("patient")
+      block(c(list(assign_to("arrival", translate(comp$arrival_expr)),
+                   quote(if (!(is.numeric(arrival) && length(arrival) == 1L &&
+                               is.finite(arrival) && arrival >= 0)) {
+                     stop("the arrival time of a patient must be one number of years, ",
+                          "0 or more, not ", deparse(arrival, nlines = 1L, control = NULL),
+                          ".", call. = FALSE)
+                   })),
+              lapply(absent_start, \(nm) assign_to(nm, quote(arrival))),
+              if (!is.null(patient)) as.list(patient)[-1L]))
+    } else {
+      item_block("patient")
+    },
+    unique_pt = item_block("patient_strategy"), arrival = arrives,
     init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
     cost_outcomes = oc$variable[oc$kind == "cost"],
-    output_items = it$name[it$output], patients = as.integer(s$patients),
+    output_items = c(it$name[it$output], if (arrives) "arrival"),
+    patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
     r_c = s$discount_costs, r_e = s$discount_effects,
     patient_rows = s$patient_rows, patient_weight = s$patient_weight,
@@ -2383,6 +2471,9 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     patients[[nm]] <- v[last]
   }
   events <- prep$events
+  # Each row's patient's arrival time (D330): survival and the share of
+  # patients in each state are given by the time since it.
+  arrival <- if (isTRUE(prep$arrival)) md[["arrival"]] else numeric(length(arm))
   counts <- table(factor(arm, strategies), factor(md[["evtname"]], events))
   oc <- prep$outcomes
   K <- length(strategies)
@@ -2403,14 +2494,15 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                           accrual = rep(oc$accrual, K), value = value(""),
                           value_undisc = value("_undisc"), stringsAsFactors = FALSE),
     late_start = if (!prep$backward) {
-      tabulate(match(arm[first][md[["evttime"]][first] > 0], strategies), K)
+      tabulate(match(arm[first][md[["evttime"]][first] > arrival[first]], strategies), K)
     } else {
       integer(K)
     },
     years = .pex_des_by_year(prep, md),
     by_state = .pex_des_by_state(prep, md, sv),
     state_trace = .pex_des_state_trace(prep, md, sv),
-    survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last]),
+    survival = .pex_des_survival(strategies, arm[last],
+                                 md[["evttime"]][last] - arrival[last]),
     # The first patients' events, for their histories (D305).
     histories = .pex_des_histories(md)
   )
@@ -2668,7 +2760,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   if (!is.list(sv)) return(NULL)
   strategies <- prep$strategies
   o <- sv$o
-  t <- md[["evttime"]][o]
+  t <- md[["evttime"]][o] - if (isTRUE(prep$arrival)) md[["arrival"]][o] else 0
   st <- sv$st[o]
   arm <- match(md[["arm"]][o], strategies)
   first <- !duplicated(sv$group[o])

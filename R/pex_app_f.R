@@ -1865,6 +1865,15 @@ pexeasy_app <- function(model = NULL) {
                      "time order, so that they share the resources of 3. Events (the",
                      "constrained simulation engine); otherwise the patients are simulated one",
                      "after another."),
+            shiny::textInput("set_arrival",
+                             "Arrival time of each patient (years; blank: all at 0)", "",
+                             width = "100%", updateOn = "blur",
+                             placeholder = "For example 5 * (patient - 1) / patients"),
+            shiny::p(class = "text-muted small",
+                     "For an open population: the patients' events happen that much later, so",
+                     "results are discounted from the start and given by its years, and",
+                     "patients who share resources meet in time. Formulas keep each patient's",
+                     "own time; arrival holds the patient's arrival time."),
             shiny::selectizeInput("set_state_item", "Item that holds each patient's health state",
                                   c("None" = ""), width = "100%",
                                   options = list(allowEmptyOption = TRUE, placeholder = "None")),
@@ -4304,6 +4313,11 @@ pexeasy_app <- function(model = NULL) {
       }
       texts <- list(set_name = gsub("[\r\n]", "", m$name),
                     set_currency = gsub("[\r\n]", "", s$currency),
+                    set_arrival = if (length(s$arrival) == 1L && !is.na(s$arrival)) {
+                      gsub("[\r\n]", "", s$arrival)
+                    } else {
+                      ""
+                    },
                     set_disc_after = later_text(s$discount_after, 1),
                     set_disc_costs_after = later_text(s$discount_costs_after, 100),
                     set_disc_effects_after = later_text(s$discount_effects_after, 100),
@@ -4726,6 +4740,11 @@ pexeasy_app <- function(model = NULL) {
       if (is_echo("set_simulation_seed")) return()
       if (shows(input$set_simulation_seed, model()$settings$simulation_seed)) return()
       change_settings(simulation_seed = input$set_simulation_seed)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_arrival, {
+      if (is_echo("set_arrival")) return()
+      a <- trimws(input$set_arrival %||% "")
+      change_settings(arrival = if (nzchar(a)) a else NA_character_)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_accumulate, {
       if (is_echo("set_accumulate")) return()

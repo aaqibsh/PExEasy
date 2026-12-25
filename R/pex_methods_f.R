@@ -1164,6 +1164,13 @@ li { margin: 0.2em 0; }"
              "numbers, moving from one event to the next (",
              .pex_and(model$events$name), "): there were no cycles, and each patient's ",
              "simulation ended at the event that ended it."),
+      if (length(s$arrival) == 1L && !is.na(s$arrival)) {
+        paste0("The patients arrived over time, each at ", s$arrival, " years after the ",
+               "start of the analysis (an open population): each patient's events happened ",
+               "that much later, so results were discounted from the start of the analysis ",
+               "and counted by its years, while survival and the shares of patients in ",
+               "each state were counted from each patient's arrival.")
+      },
       if (isTRUE(s$constrained)) {
         paste0("The events of all the patients of a strategy were processed in time order ",
                "(the constrained simulation engine)",

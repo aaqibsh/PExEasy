@@ -27,6 +27,7 @@ pex_settings(
   patient_weight = NA,
   constrained = FALSE,
   state_item = NA,
+  arrival = NA,
   mortality_table = NA,
   start_age = NA,
   utility_norms = NA,
@@ -145,6 +146,21 @@ at most 50 different values. The base case then gives the life years,
 QALYs and costs of each health state (\code{\link[=pex_by_state]{pex_by_state()}}): a time between
 two events counts for the state the patient is in during it, and a
 value counted at an event for the state after the event.}
+
+\item{arrival}{\code{NA} (every patient starts at time 0) or, in a simulation, a
+formula of each patient's arrival time in years, such as
+\code{"5 * (patient - 1) / patients"} (arrivals spread evenly over 5 years) or
+\code{"runif(1, 0, 5)"}, for an open population (D330). It is worked out
+once for each patient, before the items of the level \code{"patient"}
+(which, like formulas, can read it as \code{arrival}), and is the same in
+every strategy. Formulas keep each patient's own clock: \code{time},
+\code{previous_time}, \code{get_event()} and the times that formulas schedule or
+set as the start of an outcome's cycles are times since the patient
+arrived. On the analysis's clock the patient's events happen that much
+later: results are discounted from the start of the analysis and given
+by its years, and patients who share resources meet on it. Survival and
+the share of patients in each state are given by the time since
+arrival. Values must accumulate forward from each event (\code{accumulate}).}
 
 \item{mortality_table}{\code{NA} (none) or, in a Markov or partitioned survival
 model, the name of a lookup table of the yearly probability of death by

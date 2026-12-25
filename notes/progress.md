@@ -28356,6 +28356,10 @@ R/pex_model_f.R (`.pex_hta_presets` in `local()`, help text), a test in test-pex
 
 R/pex_model_f.R, pex_analysis_f.R, pex_calibrate_f.R, pex_distribution_f.R, pex_app_f.R, pex_report_f.R, pex_methods_f.R; a test in test-pex_analysis_f.R (passes, with the truncated normal's). Also the tools comparison: notes/tools-comparison.md and .csv (25 tools, 88 features), PExEasy's column (notes/tools/pexeasy_column.py) and a private comparison page (artifact d121d3b5-3a79-4db2-b03a-d5ad82d51a9b); items 91 and 92 come from it.
 
+## 11.197 Patients who arrive over time in a simulation (D330)
+
+R/pex_model_f.R (setting, help), pex_io_f.R (files), pex_des_f.R (checks, compile, translation with .pex_des_since_arrival(), results), pex_app_f.R (box), pex_methods_f.R, pex_report_f.R, pex_changes_f.R; a test in test-pex_des_f.R (passes).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

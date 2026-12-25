@@ -219,6 +219,20 @@
 #'   QALYs and costs of each health state ([pex_by_state()]): a time between
 #'   two events counts for the state the patient is in during it, and a
 #'   value counted at an event for the state after the event.
+#' @param arrival `NA` (every patient starts at time 0) or, in a simulation, a
+#'   formula of each patient's arrival time in years, such as
+#'   `"5 * (patient - 1) / patients"` (arrivals spread evenly over 5 years) or
+#'   `"runif(1, 0, 5)"`, for an open population (D330). It is worked out
+#'   once for each patient, before the items of the level `"patient"`
+#'   (which, like formulas, can read it as `arrival`), and is the same in
+#'   every strategy. Formulas keep each patient's own clock: `time`,
+#'   `previous_time`, `get_event()` and the times that formulas schedule or
+#'   set as the start of an outcome's cycles are times since the patient
+#'   arrived. On the analysis's clock the patient's events happen that much
+#'   later: results are discounted from the start of the analysis and given
+#'   by its years, and patients who share resources meet on it. Survival and
+#'   the share of patients in each state are given by the time since
+#'   arrival. Values must accumulate forward from each event (`accumulate`).
 #' @param mortality_table `NA` (none) or, in a Markov or partitioned survival
 #'   model, the name of a lookup table of the yearly probability of death by
 #'   age, such as a country's life table from [pex_add_life_table()]: the
@@ -269,7 +283,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
                          patient_weight = NA, constrained = FALSE, state_item = NA,
-                         mortality_table = NA, start_age = NA, utility_norms = NA,
+                         arrival = NA, mortality_table = NA, start_age = NA,
+                         utility_norms = NA,
                          perspective = c("payer", "societal")) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
@@ -291,6 +306,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
          call. = FALSE)
   }
   if (is.na(state_item) || !nzchar(state_item)) state_item <- NA_character_
+  if (length(arrival) != 1L || !is.atomic(arrival) ||
+      !(is.na(arrival) || is.character(arrival))) {
+    stop("pex_settings(): 'arrival' must be NA or a formula of each patient's arrival time ",
+         "in years.", call. = FALSE)
+  }
+  if (is.na(arrival) || !nzchar(trimws(arrival))) arrival <- NA_character_
   if (!is.logical(constrained) || length(constrained) != 1L || is.na(constrained)) {
     stop("pex_settings(): 'constrained' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -370,6 +391,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     patient_weight = .pex_utf8(patient_weight),
     constrained = constrained,
     state_item = .pex_utf8(state_item),
+    arrival = .pex_utf8(arrival),
     mortality_table = .pex_utf8(trimws(mortality_table)),
     start_age = .pex_utf8(start_age),
     utility_norms = .pex_utf8(trimws(utility_norms)),
