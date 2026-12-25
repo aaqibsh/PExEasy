@@ -67,3 +67,14 @@ test_that("pex_general_qalys sums the years lived at each age times its utility"
   expect_error(pex_general_qalys("GBR", 60, 1.2), "from 0 to 1")
   expect_error(pex_general_qalys("Atlantis", 60, 0.8), "pex_general_qalys\\(\\): there is no")
 })
+
+test_that("a cause-deleted life table removes the cause's share of the hazard (D286)", {
+  a <- pex_life_table("Japan", "female", start_age = 50)
+  b <- pex_life_table("Japan", "female", start_age = 50, cause_share = 0.3)
+  i <- a$q < 1
+  expect_equal(-log(1 - b$q[i]), 0.7 * -log(1 - a$q[i]))
+  s <- data.frame(age = c(0, 70), share = c(0.1, 0.4))
+  d <- pex_life_table("Japan", "female", start_age = 50, cause_share = s)
+  expect_equal(-log(1 - d$q[d$age == 80]), 0.6 * -log(1 - a$q[a$age == 80]))
+  expect_error(pex_life_table("Japan", cause_share = 1), "cause_share")
+})

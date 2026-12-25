@@ -159,7 +159,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Low | S | Deferred |
 | 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; ten agencies today. | Med | S each | Deferred |
-| 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Chosen |
+| 85 | Death from other causes with the disease removed | Cause-deleted life tables. | Low | M | Done |
 
 ### New uses beyond decision models
 

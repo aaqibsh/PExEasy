@@ -28188,6 +28188,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `pex_dcea_psa()` and its print method (R/pex_dcea_f.R); the app's output `dcea_psa`. One test (run once: 3 passed; a sample's net health checked by hand).
 
+## 11.154 Cause-deleted life tables (D286)
+
+`.pex_delete_cause()` and `cause_share` in `pex_life_table()` and `pex_add_life_table()` (R/pex_life_table_f.R); the app's `lt_cause`. One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

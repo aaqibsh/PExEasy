@@ -10,7 +10,8 @@ pex_life_table(
   country,
   sex = c("both", "male", "female"),
   male_share = 0.5,
-  start_age = 0
+  start_age = 0,
+  cause_share = NULL
 )
 
 pex_life_table_countries()
@@ -21,7 +22,8 @@ pex_add_life_table(
   sex = c("both", "male", "female"),
   male_share = 0.5,
   start_age = 0,
-  name = "life_table"
+  name = "life_table",
+  cause_share = NULL
 )
 }
 \arguments{
@@ -37,6 +39,13 @@ from 0 to 1.}
 
 \item{start_age}{The first age of the table, a whole number from 0 to 100:
 for \code{sex = "both"}, the age at which the share of men is \code{male_share}.}
+
+\item{cause_share}{The share of all deaths due to the condition modelled,
+which the table then leaves out (a cause-deleted life table, D286): one
+number, or a data frame with columns \code{age} and \code{share}, each row's share
+holding from its age to the next row's. Every age's hazard of death is
+multiplied by 1 - share, so that a model whose own states hold the
+condition's deaths does not count them twice. \code{NULL} for none.}
 
 \item{model}{A \code{pex_model}.}
 

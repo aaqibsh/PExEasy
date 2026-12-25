@@ -2084,6 +2084,9 @@ pexeasy_app <- function(model = NULL) {
                      shiny::numericInput("lt_start_age", "From age", 0, min = 0, max = 100,
                                          step = 1, width = "7rem"),
                      shiny::textInput("lt_name", "Table name", "life_table", width = "9rem"),
+                     # A cause-deleted table (D286).
+                     shiny::numericInput("lt_cause", "Share of deaths from the condition",
+                                         0, min = 0, max = 0.99, step = 0.01, width = "15rem"),
                      shiny::actionButton("add_life_table", "Add the life table",
                                          class = "pex-btn-inline")),
           shiny::p(class = "text-muted mt-3",
@@ -6733,7 +6736,8 @@ pexeasy_app <- function(model = NULL) {
       new <- tryCatch(
         pex_add_life_table(model(), input$lt_country, input$lt_sex,
                            male_share = input$lt_male_share %||% 0.5,
-                           start_age = input$lt_start_age, name = name),
+                           start_age = input$lt_start_age, name = name,
+                           cause_share = if (isTRUE(input$lt_cause > 0)) input$lt_cause),
         error = function(e) {
           shiny::showNotification(sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)),
                                   type = "warning")

@@ -88,6 +88,12 @@
 #'   from 0 to 1.
 #' @param start_age The first age of the table, a whole number from 0 to 100:
 #'   for `sex = "both"`, the age at which the share of men is `male_share`.
+#' @param cause_share The share of all deaths due to the condition modelled,
+#'   which the table then leaves out (a cause-deleted life table, D286): one
+#'   number, or a data frame with columns `age` and `share`, each row's share
+#'   holding from its age to the next row's. Every age's hazard of death is
+#'   multiplied by 1 - share, so that a model whose own states hold the
+#'   condition's deaths does not count them twice. `NULL` for none.
 #' @param model A `pex_model`.
 #' @param name The lookup table's name in the model. A table of that name is
 #'   replaced.
@@ -106,7 +112,7 @@
 #'                         name = "uk_female")
 #' head(m$tables[m$tables$name == "uk_female", ])
 pex_life_table <- function(country, sex = c("both", "male", "female"), male_share = 0.5,
-                           start_age = 0) {
+                           start_age = 0, cause_share = NULL) {
   lt <- .pex_life_tables()
   k <- .pex_life_table_column(lt, country, "pex_life_table")
   sex <- match.arg(sex)
@@ -128,7 +134,29 @@ pex_life_table <- function(country, sex = c("both", "male", "female"), male_shar
     alive_female <- (1 - male_share) * cumprod(c(1, 1 - q_female[-length(q_female)]))
     (alive_male * q_male + alive_female * q_female) / (alive_male + alive_female)
   })
-  data.frame(age = lt$age[rows], q = q)
+  data.frame(age = lt$age[rows], q = .pex_delete_cause(lt$age[rows], q, cause_share))
+}
+
+# A cause-deleted life table (D286): each age's hazard -log(1 - q) times one
+# less the share of deaths due to the cause; a closing q of 1 stays 1.
+.pex_delete_cause <- function(age, q, share) {
+  if (is.null(share)) return(q)
+  fail <- function() {
+    stop("pex_life_table(): 'cause_share' must be a share from 0 to below 1, or a data ",
+         "frame with columns age and share whose first age is at or below the table's.",
+         call. = FALSE)
+  }
+  s <- if (is.numeric(share) && length(share) == 1L) {
+    rep(share, length(age))
+  } else if (is.data.frame(share) && all(c("age", "share") %in% names(share)) &&
+             is.numeric(share$age) && is.numeric(share$share) && nrow(share) > 0L &&
+             !is.unsorted(share$age, strictly = TRUE) && share$age[1L] <= age[1L]) {
+    share$share[findInterval(age, share$age)]
+  } else {
+    fail()
+  }
+  if (anyNA(s) || any(s < 0 | s >= 1)) fail()
+  ifelse(q >= 1, 1, 1 - (1 - q)^(1 - s))
 }
 
 #' @rdname pex_life_table
@@ -138,14 +166,15 @@ pex_life_table_countries <- function() .pex_life_tables()$countries
 #' @rdname pex_life_table
 #' @export
 pex_add_life_table <- function(model, country, sex = c("both", "male", "female"),
-                               male_share = 0.5, start_age = 0, name = "life_table") {
+                               male_share = 0.5, start_age = 0, name = "life_table",
+                               cause_share = NULL) {
   model <- .pex_read_model(model, "pex_add_life_table")
   if (!is.character(name) || length(name) != 1L || is.na(name) ||
       !grepl("^[A-Za-z][A-Za-z0-9_.]*$", name)) {
     stop("pex_add_life_table(): 'name' must start with a letter and use only letters, ",
          "numbers, '_' and '.'.", call. = FALSE)
   }
-  lt <- pex_life_table(country, sex, male_share, start_age)
+  lt <- pex_life_table(country, sex, male_share, start_age, cause_share)
   x <- unclass(model)
   tables <- x$tables[x$tables$name != name, , drop = FALSE]
   x$tables <- rbind(tables, data.frame(name = name, x = as.numeric(lt$age), y = lt$q))
