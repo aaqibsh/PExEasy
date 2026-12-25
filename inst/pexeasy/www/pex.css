@@ -698,3 +698,19 @@ html:not(.pex-view-guided) .pex-guided {
   color: #555555;
   overflow-wrap: anywhere;
 }
+
+/* Exercises for courses (D310): the feedback of a check. */
+.pex-ex-pass,
+.pex-ex-fail {
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid;
+  border-radius: 2px;
+}
+.pex-ex-pass {
+  border-color: #008a17;
+  background: #eef8ef;
+}
+.pex-ex-fail {
+  border-color: #c0392b;
+  background: #fbeeec;
+}

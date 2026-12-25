@@ -1760,7 +1760,21 @@ pexeasy_app <- function(model = NULL) {
                               title = "Tests in a row: true and false positives and negatives"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
-                           width = "100%")))),
+                           width = "100%")),
+        # Exercises for courses (D310): one step at a time, each checked.
+        bslib::card(
+          bslib::card_header("Exercises for courses"),
+          shiny::p("Guided exercises with a check at each step. Starting one opens its",
+                   "example, if it has one, in place of this model."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("ex_pick", "Exercise",
+                                        stats::setNames(pex_exercises()$id,
+                                                        pex_exercises()$title)),
+                     shiny::actionButton("ex_start", "Start", class = "pex-btn-inline")),
+          shiny::fileInput("ex_file", "Or open an exercise file (.json)", accept = ".json",
+                           width = "100%"),
+          shiny::uiOutput("ex_step"),
+          shiny::uiOutput("ex_feedback")))),
     bslib::nav_panel(
       "2. Settings",
       .pex_intro(
@@ -4808,6 +4822,60 @@ pexeasy_app <- function(model = NULL) {
     }, ignoreInit = TRUE)
     # Start: examples, new model, open file
     shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
+    # Exercises for courses (D310): the exercise, its step and the last check.
+    ex <- shiny::reactiveVal(NULL)
+    ex_k <- shiny::reactiveVal(1L)
+    ex_result <- shiny::reactiveVal(NULL)
+    start_exercise <- function(x) {
+      if (nzchar(x$example)) replace_model(pex_example(x$example))
+      ex(x)
+      ex_k(1L)
+      ex_result(NULL)
+    }
+    shiny::observeEvent(input$ex_start, start_exercise(pex_exercise(input$ex_pick)))
+    shiny::observeEvent(input$ex_file, {
+      x <- tryCatch(pex_exercise(file = input$ex_file$datapath),
+                    error = function(e) conditionMessage(e))
+      if (is.character(x)) {
+        shiny::showNotification(x, type = "error", duration = 10)
+      } else {
+        start_exercise(x)
+      }
+    })
+    shiny::observeEvent(input$ex_check, {
+      x <- ex()
+      if (is.null(x)) return()
+      ex_result(tryCatch(pex_check_step(full_model(), x, ex_k(), input$ex_answer),
+                         error = function(e) list(pass = FALSE, feedback = conditionMessage(e))))
+    })
+    shiny::observeEvent(input$ex_next, {
+      ex_k(min(ex_k() + 1L, length(ex()$steps)))
+      ex_result(NULL)
+    })
+    output$ex_step <- shiny::renderUI({
+      x <- ex()
+      if (is.null(x)) return(NULL)
+      k <- ex_k()
+      s <- x$steps[[k]]
+      shiny::tagList(
+        shiny::h6(paste0(x$title, ": step ", k, " of ", length(x$steps))),
+        if (k == 1L && nzchar(x$intro)) shiny::p(x$intro),
+        shiny::p(s$text),
+        if (identical(s$check$type, "answer")) {
+          shiny::numericInput("ex_answer", "Your answer", NA, width = "14rem")
+        },
+        shiny::actionButton("ex_check", "Check", class = "btn-primary mb-2"))
+    })
+    output$ex_feedback <- shiny::renderUI({
+      r <- ex_result()
+      if (is.null(r)) return(NULL)
+      last <- ex_k() == length(ex()$steps)
+      shiny::tagList(
+        shiny::div(class = if (r$pass) "pex-ex-pass" else "pex-ex-fail", role = "status",
+                   r$feedback),
+        if (r$pass && !last) shiny::actionButton("ex_next", "Next step", class = "mt-2"),
+        if (r$pass && last) shiny::p(class = "mt-2", shiny::strong("Exercise complete.")))
+    })
     # Start a new model: a dialog asks for the type, states, strategies and
     # time settings (D64).
     nm_states_default <- c(markov = "Healthy\nSick\nDead",
