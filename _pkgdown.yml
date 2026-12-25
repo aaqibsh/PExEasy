@@ -80,6 +80,7 @@ reference:
       - pex_compare
       - pex_outcomes
       - pex_nnt
+      - pex_price_curve
       - pex_severity
       - pex_dcea
       - pex_dcea_england

@@ -1365,6 +1365,7 @@ pexeasy_app <- function(model = NULL) {
   dc_plot = "The distribution a parameter's values are drawn from in the probabilistic analysis",
   dcea_plane = "The equity-efficiency impact plane of the distributional analysis",
   dsa_plot = "Tornado diagram of the one-way sensitivity analysis",
+  pr_plot = "The probability of being cost-effective at each price of a strategy",
   fit_plot = "Fitted survival curves over the Kaplan-Meier curve",
   ow_plot = "Each strategy's net benefit over one parameter's range",
   pc_plot = "The parameters' values in the PSA's samples",
@@ -2875,6 +2876,22 @@ pexeasy_app <- function(model = NULL) {
                     .pex_plot_output("psa_ce", 400, readout = TRUE)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480, readout = TRUE)),
+        # Prices (D264): the samples run again at two prices of a parameter.
+        bslib::card(bslib::card_header("Prices"),
+                    shiny::p(class = "text-muted",
+                             "The probability of being cost-effective at each price of a",
+                             "parameter that is a price, and the value-based price: the price",
+                             "at which the strategy's expected net benefit equals the best of",
+                             "the others'. The samples run again at two prices."),
+                    shiny::div(class = "pex-inline",
+                               shiny::selectInput("pr_param", "Price", character(0),
+                                                  width = "14rem"),
+                               shiny::textInput("pr_wtp", "Per QALY (empty: the model's)", "",
+                                                width = "14rem"),
+                               shiny::actionButton("pr_run", "Show the prices",
+                                                   class = "mt-4")),
+                    shiny::uiOutput("pr_text"),
+                    .pex_plot_output("pr_plot", 380, readout = TRUE)),
         .pex_expert(bslib::card(bslib::card_header("Expected loss"),
                     shiny::p(class = "text-muted",
                              "The net monetary benefit given up, on average over the",
@@ -3623,7 +3640,8 @@ pexeasy_app <- function(model = NULL) {
       shown_parameters <<- p
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
-                       cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L))
+                       cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L),
+                       pr_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
@@ -6564,6 +6582,30 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "psa_ceac", function() {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
+    })
+    # Prices (D264), for the PSA as it ran: computed on the button, cleared
+    # by a new PSA.
+    price_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(psa_res(), price_res(NULL), ignoreNULL = FALSE)
+    shiny::observeEvent(input$pr_run, {
+      p <- psa()
+      parts <- trimws(strsplit(input$pr_wtp %||% "", ",", fixed = TRUE)[[1L]])
+      wtp <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
+      price_res(tryCatch(pex_price_curve(p, input$pr_param, wtp = wtp),
+                         error = function(e) sub("^pex_price_curve\\(\\): ", "",
+                                                 conditionMessage(e))))
+    })
+    output$pr_text <- shiny::renderUI({
+      x <- price_res()
+      if (is.null(x)) return(NULL)
+      if (is.character(x)) return(shiny::p(class = "text-danger", x))
+      shiny::tags$pre(paste(utils::capture.output(print(x)), collapse = "\n"))
+    })
+    .pex_readout_plot(input, output, "pr_plot", function() {
+      x <- price_res()
+      shiny::validate(shiny::need(inherits(x, "pex_price_curve"),
+                                  "Choose the price and press Show the prices."))
+      plot(x)
     })
     # The budget impact of the samples, with the budget table and the cost
     # categories as they are now: they change no result, so they may have
