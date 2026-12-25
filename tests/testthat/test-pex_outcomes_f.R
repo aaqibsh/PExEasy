@@ -80,3 +80,17 @@ test_that("pex_health_displaced divides the budget impact by k (D267)", {
   expect_false(attr(d, "nice_test")$exceeded)
   expect_equal(attr(pex_health_displaced(b), "k"), pex_example("hiv")$settings$wtp)
 })
+
+test_that("pex_input_map maps each input to the formulas that use it (D271)", {
+  m <- pex_example("hiv")
+  map <- pex_input_map(m)
+  direct <- map[map$input == "rr_comb" & map$via == "", ]
+  expect_gt(nrow(direct), 0)
+  expect_true(all(grepl("rr_comb", direct$formula)))
+  via <- map[map$via != "", ]
+  expect_true(all(mapply(grepl, via$via, via$formula)))
+  extra <- m$parameters[1, ]
+  extra$name <- "unused_one"
+  m$parameters <- rbind(m$parameters, extra)
+  expect_true("unused_one" %in% attr(pex_input_map(.pex_as_model(unclass(m))), "unused"))
+})

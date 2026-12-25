@@ -9350,3 +9350,7 @@ later), **Open** (needs your input before going further).
 ### D270. A rollback view of a decision tree — Adopted
 - **What:** `pex_tree_rollback(model, strategy)`: the base case's tree engine (keep_cycles, now with each node's own values) gives each node's reach; the expected value at a node is the sum over it and the nodes after it of reach times own value, divided by its reach (the usual rollback, own value plus the branches' probability-weighted values), the first node's equal to the strategy's results. `pex_diagram_svg(values = TRUE)` writes cost | QALYs under each node (halo against the lines; wider and taller drawing). Page 3. Tree has a checkbox; the report has a table per strategy.
 - **Why:** a tree's expected values at its nodes are how trees are read and checked.
+
+### D271. Where each input is used — Adopted
+- **What:** `pex_input_map(model, input)`: every formula (calculations, transitions, curves, starting shares, state, entry and start values, node values, a simulation's items and reactions) parsed, its symbols among the inputs; the calculations each input reaches transitively; for each input, the formulas that use it directly, then those that use a calculation it reaches (`via`, the first such calculation). The attribute `unused` lists inputs used nowhere. The app's panel on 5. Parameters shows one input's rows.
+- **Why:** checking a model starts from where each number goes; an input that feeds nothing is often a mistake.

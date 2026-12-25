@@ -454,3 +454,118 @@ pex_health_displaced <- function(budget, k = NULL) {
                   " GBP, ", if (t$exceeded) "above" else "not above", " 20 million.")
          })
 }
+
+#' Where each input of a model is used
+#'
+#' Maps each parameter, calculation and lookup table of a model to the
+#' formulas that use it (D271): directly, or through the calculations that use
+#' it, which are named in `via`. Inputs that no formula uses are listed too,
+#' as the attribute `unused`: an input that feeds nothing changes no result.
+#'
+#' @param model A `pex_model`.
+#' @param input Names of inputs to map; by default all.
+#'
+#' @return A data frame with `input`, `kind` (`"parameter"`, `"calculation"`
+#'   or `"table"`), `section` (the model's section of the formula), `used_in`
+#'   (what the formula gives, such as "Transition A to B (Monotherapy)"),
+#'   `via` (the calculation through which the input reaches it, `""` when
+#'   direct) and `formula`, with the attribute `unused`.
+#' @seealso [pex_validate()]
+#' @export
+#'
+#' @examples
+#' map <- pex_input_map(pex_example("hiv"))
+#' map[map$input == "rr_comb", c("used_in", "via")]
+#' attr(map, "unused")
+pex_input_map <- function(model, input = NULL) {
+  model <- .pex_read_model(model, "pex_input_map")
+  pars <- model$parameters$name
+  calcs <- model$calculations$name
+  tabs <- unique(model$tables$name)
+  inputs <- c(pars, calcs, tabs)
+  kind <- c(rep("parameter", length(pars)), rep("calculation", length(calcs)),
+            rep("table", length(tabs)))
+  strat <- \(s) ifelse(nzchar(s), paste0(" (", s, ")"), " (all strategies)")
+  # Every formula with what it gives.
+  rows <- list()
+  add <- function(section, used_in, formula) {
+    if (length(formula)) {
+      rows[[length(rows) + 1L]] <<- data.frame(section = section, used_in = used_in,
+                                               formula = formula, stringsAsFactors = FALSE)
+    }
+  }
+  x <- model$calculations
+  add("calculations", paste("Calculation", x$name), x$expression)
+  x <- model$transitions
+  add("transitions", paste0("Transition ", x$from, " to ", x$to, strat(x$strategy)), x$expression)
+  for (sec in c("curves", "initial_shares")) {
+    x <- model[[sec]]
+    if (!is.null(x) && nrow(x)) {
+      what <- if (sec == "curves") "Curve of " else "Share at the start in "
+      add(sec, paste0(what, x$state, strat(x$strategy)), x$expression)
+    }
+  }
+  for (sec in c("state_values", "entry_values", "start_values")) {
+    x <- model[[sec]]
+    if (!is.null(x) && nrow(x)) {
+      at <- switch(sec, state_values = " in ", entry_values = " on entering ",
+                   start_values = " at the start in ")
+      add(sec, paste0(x$value, at, x$state, strat(x$strategy)), x$expression)
+    }
+  }
+  x <- model$node_values
+  if (!is.null(x) && nrow(x)) {
+    add("node_values", paste0(x$value, " at node ", x$node, strat(x$strategy)), x$expression)
+  }
+  x <- model$items
+  if (!is.null(x) && nrow(x)) add("items", paste("Item", x$name), x$expression)
+  x <- model$reactions
+  if (!is.null(x) && nrow(x)) {
+    add("reactions", paste0("Reaction to ", x$event, strat(x$strategy)), x$expression)
+  }
+  f <- do.call(rbind, rows)
+  f <- f[nzchar(trimws(f$formula)), , drop = FALSE]
+  symbols <- lapply(f$formula, function(text) {
+    e <- tryCatch(.pex_parse(text, "pex_input_map"), error = function(err) NULL)
+    if (is.null(e)) character(0) else intersect(all.names(e), inputs)
+  })
+  # The calculations that each input reaches, directly or through others.
+  calc_rows <- which(f$section == "calculations")
+  calc_of <- sub("^Calculation ", "", f$used_in[calc_rows])
+  reaches <- lapply(inputs, function(nm) {
+    found <- character(0)
+    frontier <- nm
+    while (length(frontier)) {
+      hit <- calc_of[vapply(calc_rows, \(k) any(frontier %in% symbols[[k]]), TRUE)]
+      new <- setdiff(hit, c(found, nm))
+      found <- c(found, new)
+      frontier <- new
+    }
+    found
+  })
+  names(reaches) <- inputs
+  out <- do.call(rbind, lapply(seq_along(inputs), function(i) {
+    nm <- inputs[i]
+    direct <- which(vapply(symbols, \(s) nm %in% s, TRUE))
+    via_rows <- lapply(reaches[[nm]], function(cl) {
+      k <- which(vapply(symbols, \(s) cl %in% s, TRUE))
+      if (length(k)) data.frame(k = k, via = cl) else NULL
+    })
+    via <- do.call(rbind, via_rows)
+    if (!is.null(via)) via <- via[!via$k %in% direct & !duplicated(via$k), , drop = FALSE]
+    k <- c(direct, via$k)
+    if (!length(k)) return(NULL)
+    data.frame(input = nm, kind = kind[i], section = f$section[k], used_in = f$used_in[k],
+               via = c(rep("", length(direct)), via$via), formula = f$formula[k],
+               stringsAsFactors = FALSE)
+  }))
+  if (is.null(out)) {
+    out <- data.frame(input = character(), kind = character(), section = character(),
+                      used_in = character(), via = character(), formula = character())
+  }
+  unused <- setdiff(inputs, out$input)
+  if (!is.null(input)) out <- out[out$input %in% input, , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "unused") <- unused
+  out
+}

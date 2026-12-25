@@ -138,7 +138,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 54 | The model drawn with the mouse | States and arrows added on the diagram; a click on an arrow sets its probability. | High | L | Chosen |
 | 55 | Formula help while typing | Names suggested, mistakes underlined, the value shown. | High | M | Chosen |
-| 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Chosen |
+| 56 | A map of where each input is used | The formulas and results that each parameter feeds. | Med | S-M | Done |
 | 57 | Notes and review comments on any row | A reviewer's points and their answers, kept in the model file. | Med | S-M | Deferred |
 | 58 | Named versions | Versions kept under names, with two versions' results side by side. | Med | S-M | Chosen |
 | 59 | Units on inputs | Months or weeks typed in, converted by the tool. | Med | S-M | Done |

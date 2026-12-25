@@ -1928,6 +1928,11 @@ pexeasy_app <- function(model = NULL) {
           shiny::uiOutput("dc_text"),
           .pex_plot_output("dc_plot", 300, readout = TRUE),
           shiny::actionButton("dc_apply", "Give the parameter this distribution")),
+        # Where each input is used (D271).
+        bslib::accordion_panel(
+          "Where each input is used",
+          shiny::selectInput("um_input", "Input", character(0), width = "16rem"),
+          shiny::uiOutput("um_result")),
         # A converter of common numbers (D258): the result and the formula
         # that gives it, to paste into a calculation.
         bslib::accordion_panel(
@@ -4634,6 +4639,29 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # The input map (D271): the inputs to choose from follow the model.
+    shiny::observe({
+      m <- model()
+      inputs <- c(m$parameters$name, m$calculations$name, unique(m$tables$name))
+      inputs <- inputs[nzchar(inputs)]
+      shiny::updateSelectInput(session, "um_input", choices = inputs,
+                               selected = intersect(shiny::isolate(input$um_input), inputs))
+    })
+    output$um_result <- shiny::renderUI({
+      nm <- input$um_input %||% ""
+      if (!nzchar(nm)) return(NULL)
+      map <- tryCatch(pex_input_map(model()), error = function(e) NULL)
+      if (is.null(map)) return(shiny::p(class = "text-muted", "The model cannot be read yet."))
+      rows <- map[map$input == nm, , drop = FALSE]
+      if (nrow(rows) == 0L) {
+        return(shiny::p(class = "text-warning", .pex_q(nm), " is used by no formula, so it ",
+                        "changes no result."))
+      }
+      shiny::HTML(.pex_html_table(
+        data.frame(`Used in` = rows$used_in,
+                   Through = ifelse(nzchar(rows$via), rows$via, "(directly)"),
+                   Formula = rows$formula, check.names = FALSE), "lll"))
     })
     output$cv_result <- shiny::renderUI({
       kind <- input$cv_kind %||% "rate_to_prob"

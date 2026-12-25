@@ -28128,6 +28128,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_tree_rollback()` (R/pex_tree_f.R), the tree engine's node values in `diag`, the diagram's `rollback`, `pex_diagram_svg(values)`, the tree page's `tree_values`, the report's table. One test (run once: 3 passed); the diagram looked at in Chromium (values readable, nothing cut off).
 
+## 11.139 Where each input is used (D271)
+
+`pex_input_map()` (R/pex_outcomes_f.R); the panel on 5. Parameters (`um_input`, `um_result`). One test (run once: 4 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
