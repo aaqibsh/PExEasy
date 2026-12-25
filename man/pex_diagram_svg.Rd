@@ -4,7 +4,7 @@
 \alias{pex_diagram_svg}
 \title{State-transition, event or tree diagram as SVG}
 \usage{
-pex_diagram_svg(model, strategy = NULL)
+pex_diagram_svg(model, strategy = NULL, values = FALSE)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -13,6 +13,9 @@ pex_diagram_svg(model, strategy = NULL)
 the first by default. All strategies of a partitioned survival model
 have the same diagram, as do those of a simulation when no reaction is
 for one strategy.}
+
+\item{values}{For a decision tree, \code{TRUE} writes each node's expected cost
+and QALYs under it, from \code{\link[=pex_tree_rollback]{pex_tree_rollback()}} (D270).}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

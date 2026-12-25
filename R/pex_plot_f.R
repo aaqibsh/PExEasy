@@ -2153,6 +2153,8 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'   the first by default. All strategies of a partitioned survival model
 #'   have the same diagram, as do those of a simulation when no reaction is
 #'   for one strategy.
+#' @param values For a decision tree, `TRUE` writes each node's expected cost
+#'   and QALYs under it, from [pex_tree_rollback()] (D270).
 #'
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
@@ -2168,11 +2170,17 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' events <- pex_diagram_svg(pex_example("ipd_sim"), strategy = "int")
 #' tree <- pex_diagram_svg(pex_example("migraine_tree"),
 #'                         strategy = "Sumatriptan")
-pex_diagram_svg <- function(model, strategy = NULL) {
+pex_diagram_svg <- function(model, strategy = NULL, values = FALSE) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
   if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
-  if (model$type == "decision_tree") return(.pex_tree_diagram_svg(model, strategy))
+  if (model$type == "decision_tree") {
+    # A tree's expected values at each node (D270), where the tree runs.
+    rb <- if (isTRUE(values) && strategy %in% model$strategies$name) {
+      tryCatch(pex_tree_rollback(model, strategy), error = function(e) NULL)
+    }
+    return(.pex_tree_diagram_svg(model, strategy, rb))
+  }
   st <- model$states
   S <- nrow(st)
   if (S == 0L) return(.pex_svg_note("Add health states to see the diagram."))

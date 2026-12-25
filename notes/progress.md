@@ -28124,6 +28124,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `.pex_pwexp_cumhaz()`, `tp_pwexp()`, `surv_pwexp()`, `.pex_vector_args` and the checker (R/pex_expr_f.R), a help row; `.pex_pw_split()`, `.pex_pw_data()`, `.pex_pw_cuts()`, `pex_fit_piecewise()`, `pex_ph_test()` with its print method (R/pex_fit_survival_f.R); page 6a's panel (`pw_cuts`, `pw_fit`, `pw_add`, `pw_result`). One test (run once: 6 passed); on exponential data with a hazard ratio of 0.5 the test gives p = 0.97 and a hazard ratio of 0.47.
 
+## 11.138 A rollback view of a decision tree (D270)
+
+`pex_tree_rollback()` (R/pex_tree_f.R), the tree engine's node values in `diag`, the diagram's `rollback`, `pex_diagram_svg(values)`, the tree page's `tree_values`, the report's table. One test (run once: 3 passed); the diagram looked at in Chromium (values readable, nothing cut off).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

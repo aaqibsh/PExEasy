@@ -1257,6 +1257,20 @@ img, svg { max-width: 100%; height: auto; }
     unlist(lapply(intersect(res$model$strategies$name, res$paths$strategy), function(k) {
       .pex_html_table(.pex_paths_table(res, k), "lrrrr", caption = paste("Paths of", k))
     })),
+    # Each node's expected values (D270).
+    {
+      rb <- tryCatch(pex_tree_rollback(res$model), error = function(e) NULL)
+      if (!is.null(rb)) {
+        c("<h3>Expected values at each node</h3>",
+          unlist(lapply(unique(rb$strategy), function(k) {
+            r <- rb[rb$strategy == k, , drop = FALSE]
+            .pex_html_table(data.frame(Node = r$node, Probability = .pex_fmt(r$probability, 4),
+                                       Reach = .pex_fmt(r$reach, 4), Cost = .pex_fmt(r$cost, 2),
+                                       QALYs = .pex_fmt_small(r$qaly, 4), check.names = FALSE),
+                            "lrrrr", caption = paste("Rolled back:", k))
+          })))
+      }
+    },
     .pex_report_severity(res),
     .pex_report_budget(res))
 }

@@ -463,7 +463,8 @@
         ly = on_path[, n_cat + 2L], stringsAsFactors = FALSE)
       cost_min <- if (n_cat > 0L) apply(node_values[, cats, drop = FALSE], 1L, min) else
         numeric(n)
-      out$diag[[st$name]] <- list(reach = reach[1L, ], cost_min = cost_min)
+      out$diag[[st$name]] <- list(reach = reach[1L, ], cost_min = cost_min,
+                                  values = node_values)
     }
   }
   out$cost_undisc <- out$cost
@@ -496,13 +497,70 @@
   data.frame(name = nodes$name, depth = depth, row = row, stringsAsFactors = FALSE)
 }
 
+#' Expected values at each node of a decision tree
+#'
+#' Rolls a decision tree back (D270): for each node of each strategy, the
+#' probability of its branch, the share of the cohort that reaches it, and
+#' the expected cost, QALYs and life years of the people who reach it, its
+#' own values and those of the nodes after it, weighted by their branches'
+#' probabilities. The first node's are the strategy's results.
+#' `pex_diagram_svg(model, values = TRUE)` writes them under each node.
+#'
+#' @param model A decision tree model.
+#' @param strategy The strategies; by default all.
+#'
+#' @return A data frame with `strategy`, `node`, `probability`, `reach`,
+#'   `cost`, `qaly` and `ly`, in the order of the nodes; a node that no one
+#'   reaches has `NA` values.
+#' @seealso [pex_diagram_svg()]
+#' @export
+#'
+#' @examples
+#' pex_tree_rollback(pex_example("migraine_tree"))
+pex_tree_rollback <- function(model, strategy = NULL) {
+  model <- .pex_read_model(model, "pex_tree_rollback")
+  if (model$type != "decision_tree") {
+    stop("pex_tree_rollback(): the model must be a decision tree.", call. = FALSE)
+  }
+  strategies <- model$strategies$name
+  strategy <- strategy %||% strategies
+  if (!is.character(strategy) || !all(strategy %in% strategies)) {
+    stop("pex_tree_rollback(): 'strategy' must name strategies of the model.", call. = FALSE)
+  }
+  prep <- .pex_prepare(model)
+  out <- .pex_tree_engine(prep, rbind(.pex_base_values(model)), keep_cycles = TRUE)
+  n_cat <- length(prep$cats)
+  parent <- integer(length(prep$nodes))
+  for (i in seq_along(prep$children)) parent[prep$children[[i]]] <- i
+  do.call(rbind, lapply(strategy, function(s) {
+    d <- out$diag[[s]]
+    reach <- d$reach
+    own <- d$values * reach
+    # Each node's value times its reach, with those of the nodes after it,
+    # children before parents.
+    acc <- own
+    for (i in rev(.pex_tree(model$nodes)$walk)) {
+      ch <- prep$children[[i]]
+      if (length(ch)) acc[i, ] <- acc[i, ] + colSums(acc[ch, , drop = FALSE])
+    }
+    v <- acc / ifelse(reach > 0, reach, NA_real_)
+    prob <- ifelse(parent > 0, reach / reach[pmax(parent, 1L)], 1)
+    prob[parent > 0 & reach[pmax(parent, 1L)] == 0] <- NA_real_
+    data.frame(strategy = s, node = prep$nodes, probability = prob, reach = reach,
+               cost = rowSums(v[, seq_len(n_cat), drop = FALSE]), qaly = v[, n_cat + 1L],
+               ly = v[, n_cat + 2L], stringsAsFactors = FALSE)
+  }))
+}
+
 # A strategy's tree from left to right (pex_diagram_svg()): a square for the
 # decision, whose branch to the root carries the strategy's name, a circle
 # for each chance node and a triangle for each end node. Each branch has the
 # name of the node it leads to above it and its probability below; it is grey
 # and dashed where the probability is missing or 0. Hovering over a node or
-# its branch shows the node's description and values in the strategy.
-.pex_tree_diagram_svg <- function(model, strategy) {
+# its branch shows the node's description and values in the strategy. With
+# `rollback`, the strategy's rows of pex_tree_rollback(), each node has its
+# expected cost and QALYs under it (D270).
+.pex_tree_diagram_svg <- function(model, strategy, rollback = NULL) {
   nodes <- model$nodes
   if (nrow(nodes) == 0L) return(.pex_svg_note("Add nodes to see the tree."))
   lay <- .pex_tree_layout(nodes)
@@ -553,6 +611,14 @@
       texts <- paste0(label(mid, y[i] - 7, nm, "tn", 22L),
                       if (!is.na(p)) label(mid, y[i] + 17, p, "tp", 24L))
     }
+    if (!is.null(rollback)) {
+      k <- match(nm, rollback$node)
+      if (!is.na(k) && is.finite(rollback$cost[k])) {
+        texts <- paste0(texts, label(x[i], y[i] + 31, paste0(
+          format(round(rollback$cost[k], 2), big.mark = ",", nsmall = 2, trim = TRUE), " | ",
+          format(round(rollback$qaly[k], 3), nsmall = 3, trim = TRUE), " QALYs"), "tv", 28L))
+      }
+    }
     shape <- if (length(tr$children[[i]]) > 0L) {
       sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r)
     } else {
@@ -564,8 +630,9 @@
   }, character(1))
   decision <- sprintf("<rect x=\"%.1f\" y=\"%.1f\" width=\"24\" height=\"24\" class=\"dn\"/>",
                       -12, y[root] - 12)
-  xr <- c(-36, max(x) + 36)
-  yr <- c(min(y) - 36, max(y) + 36)
+  # Room for the expected values under the last nodes (D270).
+  xr <- c(-36, max(x) + if (is.null(rollback)) 36 else 96)
+  yr <- c(min(y) - 36, max(y) + if (is.null(rollback)) 36 else 44)
   ink <- .pex_ink
   line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5")
   style <- paste0(
@@ -576,6 +643,8 @@
     ".en{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".tn{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".tp{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
+    ".tv{font:11px system-ui,sans-serif;fill:", .pex_pal[1L], ";text-anchor:middle;",
+    "paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}",
     "</style>")
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",

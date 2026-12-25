@@ -1810,6 +1810,7 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(
         bslib::card_header("Tree diagram"),
         shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::checkboxInput("tree_values", "Show each node's expected cost and QALYs", FALSE),
         shiny::uiOutput("tree_diagram", class = "pex-diagram"))),
     bslib::nav_panel(
       "4. Strategies",
@@ -5244,7 +5245,8 @@ pexeasy_app <- function(model = NULL) {
       .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
     })
     output$tree_diagram <- shiny::renderUI({
-      .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy))
+      .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy,
+                                        values = isTRUE(input$tree_values)))
     })
     output$np_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$np_strategy))

@@ -679,3 +679,13 @@ test_that("the methods describe a tree's structure, equations and formulas", {
   }
   expect_match(pex_methods(m, format = "html"), "&pi;", fixed = TRUE)
 })
+
+test_that("pex_tree_rollback gives each node's expected values (D270)", {
+  m <- pex_example("migraine_tree")
+  rb <- pex_tree_rollback(m)
+  s <- pex_run(m)$summary
+  first <- rb[!duplicated(rb$strategy), ]
+  expect_equal(first$cost, s$cost[match(first$strategy, s$strategy)])
+  expect_equal(first$qaly, s$qaly[match(first$strategy, s$strategy)])
+  expect_match(pex_diagram_svg(m, values = TRUE), "QALYs</text>")
+})
