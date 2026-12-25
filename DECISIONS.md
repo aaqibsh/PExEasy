@@ -9110,3 +9110,16 @@ later), **Open** (needs your input before going further).
 - **Check:** the appended `pex_model()` call rebuilds a model with the same
   results; the cohort script is unchanged.
 
+### D246. The EVPPI over a range of thresholds — Adopted **[discuss]**
+- **What:** D50's open point in calls.md. `pex_evppi_curve(psa, wtp,
+  parameters, population, seed, se)` runs `pex_evppi()` at each threshold
+  (11 from 0 to three times the model's by default) and returns a long data
+  frame with the EVPI at each as an attribute; `pex_plot_evppi_curve()` draws
+  the `n` largest (6) and the EVPI dashed, with the plots' readout.
+- **Why:** a single threshold hides where each parameter matters; voi and
+  BCEA give the EVPPI against the threshold.
+- **[discuss]:** (1) the regressions are fitted again at each threshold, so
+  a threshold's numbers equal `pex_evppi()`'s there, rather than fitting
+  costs and QALYs once (faster, but a different estimate); (2) not yet in
+  the app, report or methods.
+

@@ -110,6 +110,7 @@ reference:
     contents:
       - pex_evpi
       - pex_evppi
+      - pex_evppi_curve
       - pex_evsi
       - pex_enbs
       - pex_population

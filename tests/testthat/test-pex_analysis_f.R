@@ -2993,3 +2993,19 @@ test_that("a scenario's PSA leaves out only the DSA warnings and writes its numb
     "Parameter 'c_big': its uniform distribution is drawn from its minimum to its maximum ",
     "(50,000 to 100,000) whatever its value, so the PSA does not use the scenario's value (60,000)."))
 })
+
+test_that("pex_evppi_curve gives pex_evppi's EVPPI at each threshold", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
+  pars <- c("rr_comb", "c_med_A")
+  curve <- pex_evppi_curve(psa, wtp = c(5000, 0, 5000, 10000), parameters = pars)
+  expect_s3_class(curve, "pex_evppi_curve")
+  expect_identical(unique(curve$wtp), c(0, 5000, 10000))
+  at <- pex_evppi(psa, 5000, parameters = pars)
+  got <- curve[curve$wtp == 5000, ]
+  expect_equal(got$evppi[match(at$parameter, got$parameter)], at$evppi)
+  expect_equal(attr(curve, "evpi")$evpi, pex_evpi(psa, c(0, 5000, 10000))$evpi)
+  expect_identical(length(unique(pex_evppi_curve(psa, parameters = "rr_comb")$wtp)), 11L)
+  expect_error(pex_evppi_curve(psa, wtp = 1000), "two or more thresholds")
+  expect_invisible(pex_plot_evppi_curve(curve))
+})
+

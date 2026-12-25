@@ -11,6 +11,7 @@
 \alias{pex_plot_expected_loss}
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
+\alias{pex_plot_evppi_curve}
 \alias{pex_plot_evsi}
 \alias{pex_plot_enbs}
 \alias{pex_plot_convergence}
@@ -41,6 +42,8 @@ pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)
 pex_plot_evpi(evpi, currency = NULL)
 
 pex_plot_evppi(evppi, n = 15L, currency = NULL)
+
+pex_plot_evppi_curve(curve, n = 6L, currency = NULL)
 
 pex_plot_evsi(evsi, currency = NULL)
 
@@ -118,6 +121,10 @@ the model setting.}
 \item{evpi}{A data frame from \code{\link[=pex_evpi]{pex_evpi()}}.}
 
 \item{evppi}{A data frame from \code{\link[=pex_evppi]{pex_evppi()}}.}
+
+\item{curve}{A data frame from \code{\link[=pex_evppi_curve]{pex_evppi_curve()}}; its plot draws the
+EVPPI of the \code{n} parameters or groups with the largest at any threshold,
+and the EVPI dashed.}
 
 \item{evsi}{A data frame from \code{\link[=pex_evsi]{pex_evsi()}}.}
 

@@ -459,6 +459,9 @@
 #' @param log_y Draw the vertical axis on a log scale.
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
+#' @param curve A data frame from [pex_evppi_curve()]; its plot draws the
+#'   EVPPI of the `n` parameters or groups with the largest at any threshold,
+#'   and the EVPI dashed.
 #' @param evsi A data frame from [pex_evsi()].
 #' @param enbs A data frame from [pex_enbs()].
 #' @param conv A data frame from [pex_convergence()].
@@ -1066,6 +1069,40 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   }
   if (any(group)) .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
   invisible(evppi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_evppi_curve <- function(curve, n = 6L, currency = NULL) {
+  evpi <- attr(curve, "evpi")
+  if (!inherits(curve, "pex_evppi_curve") || is.null(evpi)) {
+    stop("'curve' must be the result of pex_evppi_curve().", call. = FALSE)
+  }
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  per_person <- is.null(attr(curve, "population")) || attr(curve, "population") == 1
+  # The parameters with the largest EVPPI at any threshold.
+  top <- tapply(curve$evppi, curve$parameter, max)
+  keep <- names(sort(top, decreasing = TRUE))[seq_len(min(as.integer(n), length(top)))]
+  lg <- .pex_legend_grid(c(keep, "EVPI"))
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(range(curve$wtp), c(0, max(evpi$evpi, curve$evppi, 1e-12)),
+             "Expected value of partial perfect information",
+             paste0("Willingness to pay per QALY", cur),
+             paste0(if (per_person) "EVPPI per person" else "Population EVPPI", cur))
+  graphics::lines(evpi$wtp, evpi$evpi, col = .pex_ink[["primary"]], lty = 2, lwd = 2)
+  series <- lapply(seq_along(keep), function(k) {
+    d <- curve[curve$parameter == keep[k], , drop = FALSE]
+    d <- d[order(d$wtp), , drop = FALSE]
+    graphics::lines(d$wtp, d$evppi, col = .pex_series_col(k), lty = .pex_series_lty(k), lwd = 2)
+    list(name = keep[k], x = d$wtp, y = d$evppi)
+  })
+  .pex_readout_panel(c(series, list(list(name = "EVPI", x = evpi$wtp, y = evpi$evpi))),
+                     \(x) paste("At", .pex_wtp_label(x, currency), "per QALY"), "money")
+  .pex_legend(legend = c(keep, "EVPI"), col = c(.pex_series_col(seq_along(keep)),
+                                                .pex_ink[["primary"]]),
+              lty = c(.pex_series_lty(seq_along(keep)), 2), lwd = 2, ncol = lg$ncol)
+  invisible(curve)
 }
 
 #' @rdname pex_plots

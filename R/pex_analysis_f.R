@@ -3225,6 +3225,63 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   .pex_voi_population(out, "evppi", population)
 }
 
+#' The EVPPI over a range of thresholds
+#'
+#' Estimates the EVPPI of each parameter or group with [pex_evppi()] at each
+#' willingness-to-pay threshold of `wtp` (D246), so that its value at a
+#' threshold is the one [pex_evppi()] gives there. The value of learning a
+#' parameter is highest where the decision is most uncertain, near the
+#' thresholds at which the optimal strategy changes, and it can rank the
+#' parameters differently at different thresholds.
+#'
+#' Each threshold fits the regressions again: with many parameters, groups of
+#' five or more (fitted by Gaussian process regression) and many thresholds it
+#' can take minutes; give the parameters of interest in `parameters`.
+#'
+#' @inheritParams pex_evppi
+#' @param wtp The thresholds, two or more of at least 0; by default 11 from 0
+#'   to three times the model's threshold.
+#'
+#' @return A data frame of class `pex_evppi_curve` with a row per threshold
+#'   and parameter (or group): `wtp`, `parameter`, `description`,
+#'   `n_parameters`, `evppi` and, with `se = TRUE`, `se`, as [pex_evppi()]
+#'   gives them, with attributes `evpi` (the EVPI at each threshold, as
+#'   [pex_evpi()] gives it) and `population`.
+#' @seealso [pex_evppi()], [pex_plot_evppi_curve()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' curve <- pex_evppi_curve(psa, wtp = seq(0, 15000, 2500),
+#'                          parameters = c("rr_comb", "c_med_A", "c_med_C"))
+#' head(curve)
+#' pex_plot_evppi_curve(curve)
+pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
+                            seed = psa$seed, se = FALSE) {
+  .pex_assert_psa(psa)
+  if (is.null(wtp)) {
+    base <- psa$model$settings$wtp
+    if (!is.numeric(base) || length(base) != 1L || !is.finite(base) || base <= 0) {
+      stop("pex_evppi_curve(): give the thresholds in 'wtp'.", call. = FALSE)
+    }
+    wtp <- seq(0, 3 * base, length.out = 11L)
+  }
+  if (!is.numeric(wtp) || anyNA(wtp) || any(!is.finite(wtp) | wtp < 0) ||
+      length(unique(wtp)) < 2L) {
+    stop("pex_evppi_curve(): 'wtp' must be two or more thresholds of at least 0.",
+         call. = FALSE)
+  }
+  wtp <- sort(unique(wtp))
+  rows <- lapply(wtp, function(w) {
+    e <- pex_evppi(psa, w, parameters, population, seed, se)
+    data.frame(wtp = w, as.data.frame(unclass(e), stringsAsFactors = FALSE))
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  structure(out, evpi = pex_evpi(psa, wtp, population), population = population,
+            class = c("pex_evppi_curve", "data.frame"))
+}
+
 # The parameters of `group` whose samples in `params` (a PSA's) vary: the
 # EVPPI is regressed on these alone, so a group of five or more parameters
 # of which four or fewer vary has splines, not a Gaussian process.

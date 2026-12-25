@@ -27984,6 +27984,13 @@ as D244's Check.
 with `.pex_script_analyses(results =)`. No new test (the scripts' tests
 evaluate the whole script); smoke as D245's Check.
 
+## 11.114 The EVPPI over a range of thresholds (D246)
+
+`pex_evppi_curve()` (R/pex_analysis_f.R), `pex_plot_evppi_curve()`
+(R/pex_plot_f.R, in `pex_plots`), `_pkgdown.yml`. One test (run once: 7
+passed); HIV, 3 parameters at 7 thresholds in 0.3 s; the plot checked by
+eye.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
