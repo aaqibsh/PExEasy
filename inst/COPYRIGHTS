@@ -170,3 +170,18 @@ by others, so that the app also runs in a web browser:
   stored as integers (times 1e8); the open age group 100 and over given a
   year's probability, 1 - exp(-m), from its death rate m. Built by
   tools/build_life_tables.R.
+
+- R/pex_utility_norms_f.R, read by pex_utility_norms(): the general
+  population's EQ-5D by age and sex. "uk_5l": the predictions of Hernandez
+  Alava M, Wailoo A (2026). EQ-5D-5L age adjustment estimates using the
+  health survey for England. Policy Research Unit in Economic Evaluation of
+  Health and Social Care Interventions, report 081
+  (<https://doi.org/10.15131/shef.data.31889488>; the report CC BY 4.0, its
+  supplementary predictions with no licence stated). "uk_3l": the expected
+  EQ-5D-3L of Hernandez Alava M, Pudney S, Wailoo A (2022). Estimating
+  EQ-5D by age and sex for the UK. NICE Decision Support Unit report (its
+  spreadsheet, no licence stated). "ara_brazier": the four coefficients of
+  Ara R, Brazier JE (2010). Populating an economic model with health state
+  utility values: moving toward better practice. Value in Health 13(5),
+  509-518 (<https://doi.org/10.1111/j.1524-4733.2010.00700.x>). Changes:
+  ages 16 to 100 only.

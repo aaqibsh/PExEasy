@@ -1544,8 +1544,13 @@ pexeasy_app <- function(model = NULL) {
                                   "Risk of death at least the general population's, from table",
                                   c("None" = ""), width = "100%",
                                   options = list(allowEmptyOption = TRUE, placeholder = "None")),
+            shiny::selectizeInput("set_utility_norms",
+                                  paste("Utilities fall with age as the general",
+                                        "population's, from table"),
+                                  c("None" = ""), width = "100%",
+                                  options = list(allowEmptyOption = TRUE, placeholder = "None")),
             shiny::conditionalPanel(
-              "input.set_mortality_table != ''",
+              "input.set_mortality_table != '' || input.set_utility_norms != ''",
               shiny::textInput("set_start_age", "Age at the start", "", width = "100%",
                                placeholder = "A number or a parameter, such as age_start",
                                updateOn = "blur")),
@@ -1553,7 +1558,9 @@ pexeasy_app <- function(model = NULL) {
                      "A table of the yearly probability of death by age, such as a country's",
                      "life table (5. Parameters, Lookup tables): in each cycle, the risk of",
                      "death from each health state, or each survival curve's fall, is then at",
-                     "least the general population's at the cohort's age."))),
+                     "least the general population's at the cohort's age. A table of the",
+                     "general population's utilities by age (utility norms, on the same",
+                     "page): each cycle's utilities then fall in proportion to them."))),
           des_only(bslib::card(
             bslib::card_header("Simulation"),
             shiny::numericInput("set_patients", "Patients (each goes through every strategy)",
@@ -1748,6 +1755,24 @@ pexeasy_app <- function(model = NULL) {
                                          step = 1, width = "7rem"),
                      shiny::textInput("lt_name", "Table name", "life_table", width = "9rem"),
                      shiny::actionButton("add_life_table", "Add the life table",
+                                         class = "pex-btn-inline")),
+          shiny::p(class = "text-muted mt-3",
+                   "The general population's utilities by age (EQ-5D), as NICE's Decision",
+                   "Support Unit recommends them for the UK, from age 0 to 100. Choose the",
+                   "table under Settings for utilities that fall with age, or write",
+                   shiny::code("lookup(utility_norms, age)", .noWS = "after"), "."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("un_source", "Utility norms of", .pex_norms_choices,
+                                        width = "24rem"),
+                     shiny::selectInput("un_sex", "For", c("Men and women" = "both",
+                                                           "Men" = "male", "Women" = "female"),
+                                        width = "10rem"),
+                     shiny::conditionalPanel(
+                       "input.un_sex == 'both'",
+                       shiny::numericInput("un_male_share", "Share of men", 0.5, min = 0, max = 1,
+                                           step = 0.05, width = "8rem")),
+                     shiny::textInput("un_name", "Table name", "utility_norms", width = "9rem"),
+                     shiny::actionButton("add_utility_norms", "Add the utility norms",
                                          class = "pex-btn-inline"))),
         .pex_expert(bslib::accordion_panel(
           "Correlations between parameters (probabilistic analysis)",
@@ -2025,9 +2050,10 @@ pexeasy_app <- function(model = NULL) {
           "Work them out from a life table",
           shiny::p(class = "text-muted",
                    "From the country's life table of 2023 and the general population's",
-                   "utilities by age, discounted at the model's rate for effects. Paste a row",
-                   "for each age with one utility, or with the utilities of men and of women:",
-                   "each holds from its age to the next row's."),
+                   "utilities by age, discounted at the model's rate for effects: the UK's",
+                   "EQ-5D norms that NICE's Decision Support Unit recommends, or your own.",
+                   "For your own, paste a row for each age with one utility, or with the",
+                   "utilities of men and of women: each holds from its age to the next row's."),
           bslib::layout_columns(
             col_widths = c(4, 4, 4),
             shiny::selectInput("sev_country", "Country", .pex_life_table_choices()),
@@ -2035,8 +2061,13 @@ pexeasy_app <- function(model = NULL) {
                                 step = 1),
             shiny::numericInput("sev_male", "Share of men", 0.5, min = 0, max = 1,
                                 step = 0.05)),
-          shiny::textAreaInput("sev_utility", "Utilities by age", "", rows = 5,
-                               width = "100%", placeholder = "18 0.93\n45 0.88\n65 0.80"),
+          shiny::selectInput("sev_norms", "Utilities by age",
+                             c(.pex_norms_choices, "My own, pasted below" = "own"),
+                             width = "100%"),
+          shiny::conditionalPanel(
+            "input.sev_norms == 'own'",
+            shiny::textAreaInput("sev_utility", "Your utilities by age", "", rows = 5,
+                                 width = "100%", placeholder = "18 0.93\n45 0.88\n65 0.80")),
           shiny::uiOutput("sev_error"),
           shiny::actionButton("sev_compute", "Work them out"))),
       .pex_table_div("res_severity"), .pex_table_div("res_severity_comparison")),
@@ -3750,20 +3781,30 @@ pexeasy_app <- function(model = NULL) {
       if (is_echo("set_start_age")) return()
       change_settings(start_age = input$set_start_age)
     }, ignoreInit = TRUE)
-    table_choices <- NULL
-    shiny::observe({
-      m <- model()
-      w <- m$settings$mortality_table
-      if (length(w) != 1L) w <- NA_character_
-      choices <- c("None" = "", unique(c(m$tables$name, if (!is.na(w)) w)))
-      selected <- if (is.na(w)) "" else w
-      if (identical(choices, table_choices) && is.null(echoes[["set_mortality_table"]]) &&
-          identical(shiny::isolate(input$set_mortality_table), selected)) return()
-      table_choices <<- choices
-      expect_echo("set_mortality_table", selected)
-      shiny::updateSelectizeInput(session, "set_mortality_table", choices = choices,
-                                  selected = selected)
-    })
+    # Utilities that fall with age as the general population's (D226).
+    shiny::observeEvent(input$set_utility_norms, {
+      if (is_echo("set_utility_norms")) return()
+      w <- input$set_utility_norms
+      change_settings(utility_norms = if (nzchar(w)) w else NA_character_)
+    }, ignoreInit = TRUE)
+    # Both boxes offer the model's lookup tables.
+    offer_tables <- function(id, setting) {
+      offered <- NULL
+      shiny::observe({
+        m <- model()
+        w <- m$settings[[setting]]
+        if (length(w) != 1L) w <- NA_character_
+        choices <- c("None" = "", unique(c(m$tables$name, if (!is.na(w)) w)))
+        selected <- if (is.na(w)) "" else w
+        if (identical(choices, offered) && is.null(echoes[[id]]) &&
+            identical(shiny::isolate(input[[id]]), selected)) return()
+        offered <<- choices
+        expect_echo(id, selected)
+        shiny::updateSelectizeInput(session, id, choices = choices, selected = selected)
+      })
+    }
+    offer_tables("set_mortality_table", "mortality_table")
+    offer_tables("set_utility_norms", "utility_norms")
     # The box of the health state's item offers the items of each patient,
     # sent again as the weight box is (D118).
     state_choices <- NULL
@@ -4761,7 +4802,11 @@ pexeasy_app <- function(model = NULL) {
       g <- tryCatch({
         if (!nzchar(input$sev_country)) stop("Choose a country.", call. = FALSE)
         pex_general_qalys(input$sev_country, input$sev_age,
-                          .pex_parse_utilities(input$sev_utility),
+                          if (identical(input$sev_norms, "own")) {
+                            .pex_parse_utilities(input$sev_utility)
+                          } else {
+                            input$sev_norms
+                          },
                           male_share = input$sev_male, discount = s$discount_effects,
                           timing = s$discount_timing)
       }, error = function(e) {
@@ -5313,6 +5358,26 @@ pexeasy_app <- function(model = NULL) {
         paste0("Table ", name, " holds the yearly probabilities of death from age ",
                input$lt_start_age, " to 100. In a formula, rescale_prob(lookup(", name,
                ", age), 1, cycle_length) is a cycle's probability at the age 'age'."),
+        duration = 15)
+    })
+
+    # The general population's utilities by age as a lookup table (D226).
+    shiny::observeEvent(input$add_utility_norms, {
+      name <- trimws(input$un_name %||% "")
+      new <- tryCatch(
+        pex_add_utility_norms(model(), input$un_source, input$un_sex,
+                              male_share = input$un_male_share %||% 0.5, name = name),
+        error = function(e) {
+          shiny::showNotification(sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)),
+                                  type = "warning")
+          NULL
+        })
+      if (is.null(new)) return()
+      set_model(new)
+      push_grid("tables")
+      shiny::showNotification(
+        paste0("Table ", name, " holds the general population's utilities from age 0 to 100. ",
+               "Choose it under Settings (Time) for utilities that fall with age."),
         duration = 15)
     })
 

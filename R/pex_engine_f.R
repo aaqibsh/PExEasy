@@ -120,6 +120,8 @@
   # every alive state to the dead states.
   mt <- model$settings$mortality_table
   has_floor <- length(mt) == 1L && !is.na(mt)
+  un <- model$settings$utility_norms
+  has_norms <- length(un) == 1L && !is.na(un)
   value_cells <- function(df, exprs, wheres, keys, s) {
     lapply(keys, function(key) {
       rows <- which(df$strategy == s & df$value == key)
@@ -222,8 +224,18 @@
     }
     rate <- -log1p(-tb$y)
     floor <- list(table = mt, x = tb$x, rate = rate,
-                  cum = c(0, cumsum(rate[-length(rate)] * diff(tb$x))),
-                  age = comp$age_expr)
+                  cum = c(0, cumsum(rate[-length(rate)] * diff(tb$x))))
+  }
+  # The general population's utilities by age (D226): the table's ages,
+  # values and their integrals from its first age.
+  norms <- NULL
+  if (has_norms) {
+    tb <- tables[[un]]
+    if (is.null(tb) || is.null(comp$age_expr) || any(!(tb$y > 0 & tb$y <= 1))) {
+      stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+    }
+    norms <- list(table = un, x = tb$x, y = tb$y,
+                  cum = c(0, cumsum(tb$y[-length(tb$y)] * diff(tb$x))))
   }
   s <- model$settings
   list(
@@ -242,7 +254,7 @@
     correction = s$correction, sandbox = .pex_sandbox(),
     # Transitions given as yearly rates (D186), only in a Markov model.
     rates = model$type == "markov" && identical(s$transitions, "rates"),
-    floor = floor
+    floor = floor, norms = norms, age = comp$age_expr
   )
 }
 
@@ -487,23 +499,30 @@
   # keeps the others. Several dead states keep their proportions, the first
   # taking all where none had any.
   fl <- prep$floor
+  nr <- prep$norms
   floored <- !is.null(fl)
-  if (floored) {
+  normed <- !is.null(nr)
+  if (floored || normed) {
     e0 <- new.env(parent = prep$sandbox)
     for (p in prep$par_names) assign(p, unname(pm[, p]), envir = e0)
     for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = e0)
-    age0 <- .pex_eval(fl$age, e0, R, .pex_age_where, label)
-    bad <- which(!is.finite(age0) | age0 < fl$x[1L])
-    if (length(bad) > 0L) {
-      k <- bad[1L]
-      stop(.pex_age_where, " is ", format(age0[k], digits = 6), ", ",
-           if (is.finite(age0[k])) {
-             paste0("below the first age of the table ", .pex_q(fl$table), " (",
-                    format(fl$x[1L]), ")")
-           } else {
-             "not a number"
-           }, " (", label(k), ").", call. = FALSE)
+    age0 <- .pex_eval(prep$age, e0, R, .pex_age_where, label)
+    for (tb in list(fl, nr)) {
+      if (is.null(tb)) next
+      bad <- which(!is.finite(age0) | age0 < tb$x[1L])
+      if (length(bad) > 0L) {
+        k <- bad[1L]
+        stop(.pex_age_where, " is ", format(age0[k], digits = 6), ", ",
+             if (is.finite(age0[k])) {
+               paste0("below the first age of the table ", .pex_q(tb$table), " (",
+                      format(tb$x[1L]), ")")
+             } else {
+               "not a number"
+             }, " (", label(k), ").", call. = FALSE)
+      }
     }
+  }
+  if (floored) {
     gp_cum <- function(t) {
       a <- age0 + t * h
       k <- findInterval(a, fl$x)
@@ -525,6 +544,17 @@
         P[low, dead_j] <- share * g[low]
       }
       P
+    }
+  }
+  if (normed) {
+    # The general population's utilities by age (D226): each run's value at
+    # the age at the start, and u_cum(t), the integral of the table's values
+    # from its first age to the cohort's age t cycles later.
+    u0 <- nr$y[findInterval(age0, nr$x)]
+    u_cum <- function(t) {
+      a <- age0 + t * h
+      k <- findInterval(a, nr$x)
+      nr$cum[k] + nr$y[k] * (a - nr$x[k])
     }
   }
   L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
@@ -921,6 +951,7 @@
     }
 
     if (floored) H_prev <- gp_cum(0)
+    if (normed) U_prev <- u_cum(0)
     for (b0 in seq.int(1L, N, by = nb_max)) {
       tb <- b0:min(N, b0 + nb_max - 1L)
       nb <- length(tb)
@@ -975,6 +1006,11 @@
           H_now <- gp_cum(t)
           g <- ifelse(is.infinite(H_prev), 1, -expm1(H_prev - H_now))
           H_prev <- H_now
+        }
+        if (normed) {
+          U_now <- u_cum(t)
+          u_fac <- (U_now - U_prev) / (h * u0)
+          U_prev <- U_now
         }
         if (st$any_td) {
           rows_t <- (ti - 1L) * R + seq_len(R)
@@ -1098,6 +1134,7 @@
         dfe <- df_e[t]
 
         q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
+        if (normed) q_t <- q_t * u_fac
         l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h else numeric(R)
         if (st$has_entry) {
           if (psm) {
@@ -1138,6 +1175,7 @@
           # The same values by state; values on entry count for the state entered.
           l_s <- occ[1L, ] * h * !prep$dead
           q_s <- value_by_state(1L, occ, occ_t) * h
+          if (normed) q_s <- q_s * u_fac[1L]
           c_s <- 0
           for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_h[c]
           if (st$has_entry) {

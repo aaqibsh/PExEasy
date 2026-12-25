@@ -44,6 +44,7 @@ reference:
       - pex_settings
       - pex_hta_presets
       - pex_life_table
+      - pex_utility_norms
       - pex_analysis_settings
       - pex_validate
       - pex_checklist

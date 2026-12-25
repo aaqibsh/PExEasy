@@ -188,9 +188,17 @@
 #'   Each curve of a partitioned survival model falls in each cycle by at
 #'   least the table's risk of death. The table's yearly probabilities are
 #'   constant hazards within their ages.
-#' @param start_age The cohort's age at the start for `mortality_table`: a
-#'   number or a formula of the parameters, such as `"age_start"`, so that the
-#'   analyses can vary it. `NA` without `mortality_table`.
+#' @param start_age The cohort's age at the start for `mortality_table` and
+#'   `utility_norms`: a number or a formula of the parameters, such as
+#'   `"age_start"`, so that the analyses can vary it. `NA` without either.
+#' @param utility_norms `NA` (none) or, in a Markov or partitioned survival
+#'   model, the name of a lookup table of the general population's utility by
+#'   age, such as [pex_add_utility_norms()]'s: utilities then fall with age as
+#'   the general population's. Each cycle's utilities of the health states
+#'   are multiplied by the table's mean over the cohort's ages in the cycle,
+#'   divided by its value at the age at the start (`start_age`); the table's
+#'   values hold from their ages to the next. Values counted on entering a
+#'   state or at the start are not changed.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -211,7 +219,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
                          patient_weight = NA, constrained = FALSE, state_item = NA,
-                         mortality_table = NA, start_age = NA) {
+                         mortality_table = NA, start_age = NA, utility_norms = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -241,6 +249,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   }
   if (is.na(mortality_table) || !nzchar(trimws(mortality_table))) {
     mortality_table <- NA_character_
+  }
+  if (length(utility_norms) != 1L || !is.atomic(utility_norms) ||
+      !(is.na(utility_norms) || is.character(utility_norms))) {
+    stop("pex_settings(): 'utility_norms' must be NA or the name of a lookup table of ",
+         "the model.", call. = FALSE)
+  }
+  if (is.na(utility_norms) || !nzchar(trimws(utility_norms))) {
+    utility_norms <- NA_character_
   }
   if (length(start_age) != 1L || !is.atomic(start_age) ||
       !(is.na(start_age) || is.character(start_age) || is.numeric(start_age))) {
@@ -292,7 +308,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     constrained = constrained,
     state_item = .pex_utf8(state_item),
     mortality_table = .pex_utf8(trimws(mortality_table)),
-    start_age = .pex_utf8(start_age)
+    start_age = .pex_utf8(start_age),
+    utility_norms = .pex_utf8(trimws(utility_norms))
   )
 }
 
@@ -2119,20 +2136,37 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("error", "Settings", "comparator", "Comparator strategy ",
             .pex_q(s$comparator), " does not exist.")
   }
-  # The general population's risk of death as the lowest (D225); the formula
-  # of the age at the start is checked with the others (.pex_compile()).
+  # The general population's risk of death as the lowest (D225) and its
+  # utilities by age (D226); the formula of the age at the start is checked
+  # with the others (.pex_compile()).
   mt <- s$mortality_table
-  if (length(mt) == 1L && !is.na(mt)) {
-    if (!model$type %in% c("markov", "psm")) {
+  un <- s$utility_norms
+  has_mt <- length(mt) == 1L && !is.na(mt)
+  has_un <- length(un) == 1L && !is.na(un)
+  if (!has_mt && !has_un) return(invisible())
+  if (!model$type %in% c("markov", "psm")) {
+    tree <- model$type != "des"
+    if (has_mt) {
       log$add("error", "Settings", "mortality_table", "The general population's risk of ",
               "death as the lowest is for Markov and partitioned survival models; ",
-              if (model$type == "des") {
-                "a simulation draws death from other causes in its formulas."
-              } else {
+              if (tree) {
                 "a decision tree has no time."
+              } else {
+                "a simulation draws death from other causes in its formulas."
               })
-      return(invisible())
     }
+    if (has_un) {
+      log$add("error", "Settings", "utility_norms", "Utilities that fall with age as the ",
+              "general population's are for Markov and partitioned survival models; ",
+              if (tree) {
+                "a decision tree has no time."
+              } else {
+                "a simulation gives utilities by age in its formulas."
+              })
+    }
+    return(invisible())
+  }
+  if (has_mt) {
     y <- model$tables$y[model$tables$name == mt]
     if (length(y) == 0L) {
       log$add("error", "Settings", "mortality_table", "There is no lookup table ",
@@ -2146,10 +2180,28 @@ pex_set_samples <- function(model, samples, set = "Samples",
       log$add("error", "Settings", "mortality_table", "The general population's risk of ",
               "death needs a state marked as dead (3. Health states).")
     }
-    if (length(s$start_age) != 1L || is.na(s$start_age)) {
-      log$add("error", "Settings", "start_age", "Give the cohort's age at the start, a ",
-              "number or a parameter, for the general population's risk of death.")
+  }
+  if (has_un) {
+    y <- model$tables$y[model$tables$name == un]
+    if (length(y) == 0L) {
+      log$add("error", "Settings", "utility_norms", "There is no lookup table ",
+              .pex_q(un), " for the general population's utilities: add utility norms ",
+              "(5. Parameters, Lookup tables) or choose another table.")
+    } else if (any(!is.finite(y) | y <= 0 | y > 1)) {
+      log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un),
+              " must hold the general population's utilities, above 0 and at most 1.")
     }
+  }
+  if (length(s$start_age) != 1L || is.na(s$start_age)) {
+    log$add("error", "Settings", "start_age", "Give the cohort's age at the start, a ",
+            "number or a parameter, for the general population's ",
+            if (has_mt && has_un) {
+              "risk of death and utilities."
+            } else if (has_mt) {
+              "risk of death."
+            } else {
+              "utilities."
+            })
   }
 }
 
@@ -3066,6 +3118,24 @@ pex_set_samples <- function(model, samples, set = "Samples",
   "of age", if (model$type == "markov" && !.pex_rates_model(model)) {
     "; the other moves from the state kept their proportions"
   }, ".")
+}
+
+# Utilities that fall with age as the general population's (D226), for the
+# report's settings (NULL without them) and the methods.
+.pex_norms_text <- function(model) {
+  un <- model$settings$utility_norms
+  if (!model$type %in% c("markov", "psm") || length(un) != 1L || is.na(un)) return(NULL)
+  paste0("As the general population's, from the table ", un, " at the age at the start ",
+         model$settings$start_age, " plus the time since")
+}
+.pex_norms_sentence <- function(model) {
+  if (is.null(.pex_norms_text(model))) return(NULL)
+  s <- model$settings
+  paste0("Utilities fell with age as the general population's: each cycle's utilities of the ",
+         "health states were multiplied by the mean utility of the general population of ",
+         "the table ", s$utility_norms, " over the cohort's ages in the cycle, divided by ",
+         "its utility at the age at the start (", s$start_age, "); values counted on ",
+         "entering a state were not changed.")
 }
 
 # Transitions given as yearly rates (D186): the move from a state to itself

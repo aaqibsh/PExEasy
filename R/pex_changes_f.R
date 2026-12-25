@@ -67,7 +67,8 @@
   constrained = "Patients share the resources (constrained)",
   state_item = "Item that holds each patient's health state",
   mortality_table = "Lowest risk of death: the general population's, from the table",
-  start_age = "Age at the start")
+  start_age = "Age at the start",
+  utility_norms = "Utilities by age: the general population's, from the table")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",

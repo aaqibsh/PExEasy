@@ -224,6 +224,7 @@ print.pex_cheers <- function(x, ...) {
     },
     if (.pex_rates_model(model)) "transitions as yearly rates (the matrix exponential)",
     if (!is.null(.pex_floor_text(model))) "risk of death at least the general population's",
+    if (!is.null(.pex_norms_text(model))) "utilities that fall with age",
     if (type == "psm") "survival curves extrapolated by their formulas",
     if (nrow(model$calibration_targets) > 0L) {
       paste("calibrated to", nrow(model$calibration_targets), "targets")
@@ -619,6 +620,7 @@ li { margin: 0.2em 0; }"
               "people could move more than once in a cycle.")
       },
       .pex_floor_sentence(model),
+      .pex_norms_sentence(model),
       if (!tree) c(trapezoid = paste("People were counted in each cycle with the trapezoidal rule",
                           "(half-cycle correction): the average of the cohort at the start and",
                           "at the end of the cycle."),

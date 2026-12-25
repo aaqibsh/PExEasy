@@ -5788,11 +5788,13 @@ print.pex_scenarios <- function(x, ...) {
 #' @param country,age,male_share The general population: a country's name or
 #'   code, as for [pex_life_table()], the age at the start (a whole number
 #'   from 0 to 100) and the share of men at that age.
-#' @param utility The general population's utility by age: one number for
-#'   every age, or a data frame with a column `age` and either a column
-#'   `utility` or columns `male` and `female`. Each row's utility holds from
-#'   its age to the next row's, and the last row's for every later age; the
-#'   first row must be at or below `age`.
+#' @param utility The general population's utility by age: the name of a
+#'   source of [pex_utility_norms()] (`"uk_5l"`, `"uk_3l"` or
+#'   `"ara_brazier"`, by sex), one number for every age, or a data frame with
+#'   a column `age` and either a column `utility` or columns `male` and
+#'   `female`. Each row's utility holds from its age to the next row's, and
+#'   the last row's for every later age; the first row must be at or below
+#'   `age`.
 #' @param discount Annual discount rate, e.g. `0.035` for 3.5%.
 #' @param timing When each year's QALYs are discounted: at its `"start"` (the
 #'   first year is not discounted), `"middle"` or `"end"`, as the model's

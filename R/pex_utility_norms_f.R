@@ -1,0 +1,226 @@
+# Utilities of the general population by age and sex (D226): the EQ-5D
+# index values that NICE's Decision Support Unit recommends for the QALY
+# shortfall (Technical Support Document 23, updated September 2026), from
+# the Health Survey for England, and Ara and Brazier's regression (2010).
+
+#' Utilities of the general population by age
+#'
+#' The general population's mean utility (EQ-5D index value) at each age
+#' from `start_age` to 100, for men, women or both: a lookup table for
+#' utilities that fall with age ([pex_settings()]'s `utility_norms`) or the
+#' utilities of [pex_general_qalys()].
+#'
+#' The UK tables are those that NICE's Decision Support Unit recommends for
+#' the QALY shortfall (Technical Support Document 23, updated September
+#' 2026): `"uk_5l"`, the EQ-5D-5L valued with the UK value set of 2026 in the
+#' Health Survey for England of 2017 and 2018 (Hernández Alava and Wailoo
+#' 2026), as NICE adopted that value set in August 2026, and `"uk_3l"`, the
+#' EQ-5D-3L in the Health Survey for England of 2014 (Hernández Alava, Pudney
+#' and Wailoo 2022). Both are their models' means for each year of age from
+#' 16 (the youngest age surveyed) to 100. `"ara_brazier"` is Ara and
+#' Brazier's (2010) regression on the EQ-5D-3L of the Health Survey for
+#' England of 2003 and 2006, 0.9508566 + 0.0212126 male - 0.0002587 age -
+#' 0.0000332 age^2, at each whole age. As the Decision Support Unit does,
+#' every source takes the value at 16 for younger ages.
+#'
+#' With `sex = "both"`, each age's utility is the mean of men's and women's
+#' weighted by `male_share`, the same at every age.
+#'
+#' Sources: Hernández Alava M, Wailoo A (2026). EQ-5D-5L age adjustment
+#' estimates using the health survey for England. Policy Research Unit in
+#' Economic Evaluation of Health and Social Care Interventions, report 081
+#' (\doi{10.15131/shef.data.31889488}), and its supplementary predictions.
+#' Hernández Alava M, Pudney S, Wailoo A (2022). Estimating EQ-5D by age and
+#' sex for the UK. NICE Decision Support Unit report, and its spreadsheet.
+#' Ara R, Brazier JE (2010). Populating an economic model with health state
+#' utility values: moving toward better practice. Value in Health 13(5),
+#' 509-518 (\doi{10.1111/j.1524-4733.2010.00700.x}). Wailoo A (2024, updated
+#' 2026). A guide to calculating severity shortfall for NICE evaluations. NICE
+#' Decision Support Unit Technical Support Document 23
+#' (\doi{10.15131/shef.data.33850720}).
+#'
+#' @param source `"uk_5l"`, `"uk_3l"` or `"ara_brazier"` (see Details).
+#' @param sex `"both"` (men and women in the share `male_share`), `"male"` or
+#'   `"female"`.
+#' @param male_share With `sex = "both"`, the share of men, from 0 to 1.
+#' @param start_age The first age of the table, a whole number from 0 to 100.
+#' @param model A `pex_model`.
+#' @param name The lookup table's name in the model. A table of that name is
+#'   replaced.
+#'
+#' @return `pex_utility_norms()`: a data frame with columns `age` (from
+#'   `start_age` to 100) and `utility`. `pex_add_utility_norms()`: the model
+#'   with the table.
+#' @seealso [pex_settings()] (`utility_norms`), [pex_general_qalys()],
+#'   [pex_life_table()]
+#' @export
+#'
+#' @examples
+#' pex_utility_norms("uk_3l", "both", male_share = 0.6, start_age = 60)[1:3, ]
+#' m <- pex_add_utility_norms(pex_example("hiv"), "uk_5l", start_age = 30)
+#' head(m$tables[m$tables$name == "utility_norms", ])
+pex_utility_norms <- function(source = c("uk_5l", "uk_3l", "ara_brazier"),
+                              sex = c("both", "male", "female"), male_share = 0.5,
+                              start_age = 0) {
+  source <- match.arg(source)
+  sex <- match.arg(sex)
+  fail <- function(...) stop("pex_utility_norms(): ", ..., call. = FALSE)
+  if (!is.numeric(start_age) || length(start_age) != 1L || !is.finite(start_age) ||
+      start_age != round(start_age) || start_age < 0 || start_age > 100) {
+    fail("'start_age' must be a whole number from 0 to 100.")
+  }
+  if (sex == "both" && (!is.numeric(male_share) || length(male_share) != 1L ||
+                        !is.finite(male_share) || male_share < 0 || male_share > 1)) {
+    fail("'male_share' must be a number from 0 to 1.")
+  }
+  age <- seq.int(start_age, 100L)
+  # Every source from 16, the youngest age surveyed, whose value younger
+  # ages take.
+  at <- pmax(age, 16L)
+  by_sex <- function(male) {
+    if (source == "ara_brazier") {
+      b <- .pex_ara_brazier
+      b[["intercept"]] + b[["male"]] * male + b[["age"]] * at + b[["age2"]] * at^2
+    } else {
+      .pex_norms_uk[[paste0(source, if (male == 1) "_male" else "_female")]][at - 15L]
+    }
+  }
+  utility <- switch(sex, male = by_sex(1), female = by_sex(0),
+                    both = male_share * by_sex(1) + (1 - male_share) * by_sex(0))
+  data.frame(age = age, utility = utility)
+}
+
+#' @rdname pex_utility_norms
+#' @export
+pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazier"),
+                                  sex = c("both", "male", "female"), male_share = 0.5,
+                                  start_age = 0, name = "utility_norms") {
+  model <- .pex_read_model(model, "pex_add_utility_norms")
+  if (!is.character(name) || length(name) != 1L || is.na(name) ||
+      !grepl("^[A-Za-z][A-Za-z0-9_.]*$", name)) {
+    stop("pex_add_utility_norms(): 'name' must start with a letter and use only letters, ",
+         "numbers, '_' and '.'.", call. = FALSE)
+  }
+  un <- pex_utility_norms(source, sex, male_share, start_age)
+  x <- unclass(model)
+  tables <- x$tables[x$tables$name != name, , drop = FALSE]
+  x$tables <- rbind(tables, data.frame(name = name, x = as.numeric(un$age), y = un$utility))
+  rownames(x$tables) <- NULL
+  .pex_as_model(x)
+}
+
+# The app's choices of sources.
+.pex_norms_choices <- c(
+  "UK, EQ-5D-5L (Health Survey for England 2017-18)" = "uk_5l",
+  "UK, EQ-5D-3L (Health Survey for England 2014)" = "uk_3l",
+  "UK, EQ-5D-3L (Ara and Brazier 2010)" = "ara_brazier")
+
+# Ara and Brazier (2010), model 1: the general population's EQ-5D-3L (UK
+# value set) by sex (male 1, female 0) and age, Health Survey for England
+# 2003 and 2006 (HEDS Discussion Paper 09/11, page 7).
+.pex_ara_brazier <- c(intercept = 0.9508566, male = 0.0212126, age = -0.0002587,
+                      age2 = -0.0000332)
+
+# Each year of age's mean EQ-5D, ages 16 to 100, as their sources store them:
+# uk_5l from Hernandez Alava and Wailoo (2026), sheet "Predictions"; uk_3l
+# from Hernandez Alava, Pudney and Wailoo (2022), sheet "Expected EQ-5D-3L"
+# (NICE's severity calculator holds the same values).
+.pex_norms_uk <- list(
+  age = 16:100,
+  uk_5l_male = c(
+    0.95193332759043714, 0.95090560143127845, 0.94984532231111662, 0.94875233730404374,
+    0.94762652066660658, 0.94646777458532327, 0.94527602990012538, 0.94405124680178909,
+    0.94279341550140905, 0.94150255686993789, 0.94017872304581518, 0.93882199800868826,
+    0.93743249811724294, 0.93601037260914888, 0.93455580406115168, 0.93306900880734989,
+    0.93155023731373032, 0.92999977450705529, 0.92841794005625033, 0.92680508860447641,
+    0.92516160995013164, 0.92348792917509437, 0.92178450671858325, 0.92005183839509908,
+    0.91829045535500031, 0.91650092398635352, 0.91468384575681727, 0.91283985699442372,
+    0.91096962860624509, 0.90907386573406379, 0.90715330734630062, 0.90520872576559996,
+    0.90324092613162121, 0.90125074579874731, 0.89923905366857959, 0.89720674945726731,
+    0.89515476289788032, 0.89308405287823389, 0.89099560651473564, 0.88889043816303193,
+    0.88676958836640773, 0.8846341227430905, 0.88248513081380242, 0.88032372477109999,
+    0.87815103819222728, 0.8759682246974082, 0.87377645655568981, 0.87157692324063663,
+    0.86937082993835646, 0.8671593960105235, 0.86494385341522995, 0.862725445088669,
+    0.86050542329080992, 0.85828504791837723, 0.85606558478858807, 0.85384830389723576,
+    0.85163447765482647, 0.84942537910458871, 0.84722228012627687, 0.84502644962976758,
+    0.84283915174253266, 0.84066164399511722, 0.8384951755088127, 0.83634098518972988,
+    0.83420029993350164, 0.832074332844846, 0.82996428147619683, 0.82787132608958847,
+    0.82579662794593023, 0.82374132762574592, 0.82170654338537685, 0.81969336955255878,
+    0.8177028749651698, 0.81573610145683673, 0.8137940623929425, 0.81187774126043666,
+    0.80998809031469055, 0.80812602928646238, 0.80629244415186097, 0.80448818596799754,
+    0.80271406977681659, 0.80097087357938324, 0.79925933738268562, 0.79758016232078621,
+    0.79593400985192675
+  ),
+  uk_5l_female = c(
+    0.92385148697011243, 0.9232171339980344, 0.92255696204296078, 0.92187042591949053,
+    0.92115696564136307, 0.92041600616611796, 0.9196469571586332, 0.91884921277550069,
+    0.91802215147231148, 0.91716513583602566, 0.91627751244470523, 0.91535861175700795,
+    0.9144077480339422, 0.91342421929550888, 0.91240730731495523, 0.91135627765350447,
+    0.91027037973851399, 0.90914884698815435, 0.90799089698579472, 0.90679573170740646,
+    0.90556253780538942, 0.90429048695234204, 0.90297873624837688, 0.90162642869568832,
+    0.90023269374414405, 0.89879664791175706, 0.89731739548393696, 0.89579402929548402,
+    0.89422563159930224, 0.89261127502582949, 0.89095002363717979, 0.88924093407995763,
+    0.88748305684066398, 0.88567543760753675, 0.88381711874256341, 0.88190714086728261,
+    0.8799445445658185, 0.87792837220841125, 0.87585766989846459, 0.8737314895458701,
+    0.87154889106906397, 0.86930894472791775, 0.86701073358918157, 0.86465335612576022,
+    0.8622359289506234, 0.85975758968563132, 0.85721749996497509, 0.85461484857232395,
+    0.85194885471009452, 0.84921877139855151, 0.84642388900168819, 0.84356353887603175,
+    0.84063709713767532, 0.83764398854195043, 0.83458369046923786, 0.83145573700944775,
+    0.82825972313673191, 0.82499530896496731, 0.82166222407353162, 0.81826027189185213,
+    0.81478933413015364, 0.81124937524280138, 0.80764044690958814, 0.80396269251930152,
+    0.80021635163891691, 0.79640176445080202, 0.79251937613941226, 0.78856974120809586,
+    0.78455352770583675, 0.78047152134304054, 0.77632462947484093, 0.77211388492984834,
+    0.76784044966182896, 0.7635056182014609, 0.75911082088510118, 0.7546576268373919,
+    0.75014774668457307, 0.7455830349755217, 0.74096549228783926, 0.73629726699673015,
+    0.73158065668498118, 0.72681810917304357, 0.72201222314903934, 0.71716574837945579,
+    0.71228158548234688
+  ),
+  uk_3l_male = c(
+    0.94464086367223365, 0.94333138608604639, 0.94198997076931312, 0.9406161238889591,
+    0.93920935112836179, 0.93776915804191585, 0.93629505042565797, 0.9347865347022688,
+    0.93324311831953022, 0.93166431016177687, 0.93004962097422483, 0.92839856380026731,
+    0.92671065443199574, 0.92498541192227313, 0.92322235885464288, 0.9214210221791197,
+    0.91958093346535175, 0.91770162949985601, 0.91578265282666838, 0.91382355230580303,
+    0.91182388369045175, 0.90978321022395769, 0.90770110325769915, 0.9055771428911138,
+    0.9034109186351984, 0.90120203010090827, 0.89895008771398732, 0.89665471345785075,
+    0.89431554164623805, 0.8919322197274524, 0.88950440912208806, 0.88703178609623312,
+    0.88451404267222233, 0.88195088757908124, 0.87934204724487242, 0.8766872669178013,
+    0.87398631142650451, 0.87123896677377421, 0.86844504102538878, 0.86560436561714504,
+    0.86271679664746304, 0.85978221622828555, 0.85680053389657107, 0.8537716880885966,
+    0.85069564767920225, 0.84757241358798718, 0.84440202045433277, 0.84118453838295104,
+    0.83792007476147012, 0.834608776151337, 0.83125083025307378, 0.82784646794662797,
+    0.82439596540725901, 0.82089964629704903, 0.81735788403175902, 0.81377110412234288,
+    0.81013978659000796, 0.80646446845324027, 0.80274574628473194, 0.79898427871327504,
+    0.79518078961910266, 0.7913360700952079, 0.78745098179652229, 0.7835264596559548,
+    0.77956351478707164, 0.77556323742667665, 0.77152679991059259, 0.76745545967532069,
+    0.76335056227763065, 0.7592135444235103, 0.75504593699730127, 0.75084936808125757,
+    0.74662556595518814, 0.74237636206531343, 0.73810369395095132, 0.73380960811718754,
+    0.72949626284126556, 0.72516593090007575, 0.72082100220583567, 0.71646398633685437,
+    0.71209751495019313, 0.70772434373599324, 0.70334735566289686, 0.69896956146944778,
+    0.69459410235675989
+  ),
+  uk_3l_female = c(
+    0.91032568106526324, 0.91087275609971652, 0.91123900111657263, 0.91143329598075806,
+    0.91146388954291657, 0.91133843299119155, 0.91106401274719695, 0.91064718268122458,
+    0.91009399546364411, 0.9094100329195185, 0.90860043514095679, 0.90766992884679776,
+    0.90662285356648509, 0.90546318758799416, 0.90419457185147389, 0.90282033279311869,
+    0.90134350382897011, 0.89976684554163122, 0.8980928645973949, 0.89632383142779259,
+    0.89446179671453496, 0.89250860672047283, 0.89046591751173476, 0.88833520811782929,
+    0.88611779267735891, 0.8838148316172727, 0.88142734191339522, 0.87895620647944872,
+    0.87640218273104487, 0.87376591037025508, 0.87104791843546558, 0.86824863166037813,
+    0.8653683761852824, 0.86240738466318589, 0.85936580080309843, 0.85624368339278534,
+    0.85304100984367404, 0.84975767930139345, 0.84639351536665686, 0.84294826847292703,
+    0.83942161796957326, 0.83581317396204891, 0.83212247896402158, 0.82834900942041512,
+    0.82449217716494849, 0.82055133088099752, 0.81652575764045987, 0.81241468460171218,
+    0.80821728095468726, 0.80393266020849752, 0.79955988292476654, 0.79509796000782273,
+    0.790545856670962, 0.78590249720592842, 0.78116677069035201, 0.77633753777485359,
+    0.77141363869754775, 0.76639390267838015, 0.76127715884873504, 0.75606224887254814,
+    0.75074804141329965, 0.74533344859619988, 0.73981744460605992, 0.73419908654822019,
+    0.72847753768191992, 0.72265209311213519, 0.71672220799670971, 0.71068752829018167,
+    0.7045479240038226, 0.69830352491295433, 0.69195475858767741, 0.68550239056211104,
+    0.67894756639068377, 0.67229185526889201, 0.66553729482150259, 0.65868643658508863,
+    0.65174239163600534, 0.64470887574184876, 0.63759025334671304, 0.63039157943784974,
+    0.62311864015044738, 0.61577798539722217, 0.60837696463245394, 0.60092374972811924,
+    0.59342735648422795
+  )
+)

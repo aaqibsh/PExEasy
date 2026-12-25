@@ -220,6 +220,18 @@ pex_general_qalys <- function(country, age, utility, male_share = 0.5, discount 
 .pex_general_utility <- function(utility, age) {
   fail <- function(...) stop("pex_general_qalys(): ", ..., call. = FALSE)
   valid <- function(v) is.numeric(v) && all(is.finite(v) & v >= 0 & v <= 1)
+  # A source of utility norms (D226), by sex from age 0.
+  if (is.character(utility)) {
+    if (length(utility) != 1L || !utility %in% .pex_norms_choices) {
+      fail("'utility' must be \"uk_5l\", \"uk_3l\" or \"ara_brazier\", a number from 0 ",
+           "to 1, or a data frame.")
+    }
+    norm <- function(sex) {
+      u <- pex_utility_norms(utility, sex)
+      list(age = u$age, value = u$utility)
+    }
+    return(list(male = norm("male"), female = norm("female")))
+  }
   if (!is.data.frame(utility)) {
     if (!is.numeric(utility) || length(utility) != 1L || !valid(utility)) {
       fail("'utility' must be a number from 0 to 1, or a data frame with a column age ",

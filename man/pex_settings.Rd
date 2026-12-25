@@ -25,7 +25,8 @@ pex_settings(
   constrained = FALSE,
   state_item = NA,
   mortality_table = NA,
-  start_age = NA
+  start_age = NA,
+  utility_norms = NA
 )
 }
 \arguments{
@@ -136,9 +137,18 @@ Each curve of a partitioned survival model falls in each cycle by at
 least the table's risk of death. The table's yearly probabilities are
 constant hazards within their ages.}
 
-\item{start_age}{The cohort's age at the start for \code{mortality_table}: a
-number or a formula of the parameters, such as \code{"age_start"}, so that the
-analyses can vary it. \code{NA} without \code{mortality_table}.}
+\item{start_age}{The cohort's age at the start for \code{mortality_table} and
+\code{utility_norms}: a number or a formula of the parameters, such as
+\code{"age_start"}, so that the analyses can vary it. \code{NA} without either.}
+
+\item{utility_norms}{\code{NA} (none) or, in a Markov or partitioned survival
+model, the name of a lookup table of the general population's utility by
+age, such as \code{\link[=pex_add_utility_norms]{pex_add_utility_norms()}}'s: utilities then fall with age as
+the general population's. Each cycle's utilities of the health states
+are multiplied by the table's mean over the cohort's ages in the cycle,
+divided by its value at the age at the start (\code{start_age}); the table's
+values hold from their ages to the next. Values counted on entering a
+state or at the start are not changed.}
 }
 \value{
 A list of settings.

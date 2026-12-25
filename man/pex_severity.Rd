@@ -45,11 +45,13 @@ and the weight is 1 when none applies.}
 code, as for \code{\link[=pex_life_table]{pex_life_table()}}, the age at the start (a whole number
 from 0 to 100) and the share of men at that age.}
 
-\item{utility}{The general population's utility by age: one number for
-every age, or a data frame with a column \code{age} and either a column
-\code{utility} or columns \code{male} and \code{female}. Each row's utility holds from
-its age to the next row's, and the last row's for every later age; the
-first row must be at or below \code{age}.}
+\item{utility}{The general population's utility by age: the name of a
+source of \code{\link[=pex_utility_norms]{pex_utility_norms()}} (\code{"uk_5l"}, \code{"uk_3l"} or
+\code{"ara_brazier"}, by sex), one number for every age, or a data frame with
+a column \code{age} and either a column \code{utility} or columns \code{male} and
+\code{female}. Each row's utility holds from its age to the next row's, and
+the last row's for every later age; the first row must be at or below
+\code{age}.}
 
 \item{discount}{Annual discount rate, e.g. \code{0.035} for 3.5\%.}
 

@@ -8681,3 +8681,36 @@ later), **Open** (needs your input before going further).
   with no sex mix of its own (the table carries it); (4) the medians of
   curves lowered by it come from the trace, not from the formulas; (5)
   simulations and trees refuse it.
+
+### D226. Utilities that fall with age, from the general population's norms — Adopted **[discuss]**
+
+- **What:** built-in norms, `pex_utility_norms(source, sex, male_share,
+  start_age)`: `"uk_5l"` (Hernández Alava and Wailoo 2026, EQ-5D-5L with the
+  UK value set of 2026, HSE 2017-18), `"uk_3l"` (Hernández Alava, Pudney and
+  Wailoo 2022, EQ-5D-3L, HSE 2014) and `"ara_brazier"` (Ara and Brazier
+  2010), ages 0 to 100, ages below 16 at 16's value as TSD 23 says;
+  `pex_add_utility_norms()`; the setting `utility_norms` (a lookup table),
+  with D225's `start_age`: each cycle's utilities of the states are
+  multiplied by the table's mean over the cycle's ages divided by its value
+  at the age at the start. `pex_general_qalys()` and the severity card take
+  the sources. Values read by script from the sources and checked against
+  the DSU report's Table 1 (30, 50 and 70; men at 90), Ara and Brazier's
+  paper, TSD 23's worked example (11.965 against its 11.96, which used
+  England's life tables of 2017-19) and the DSU calculator's 5L case
+  (12.693 against 12.689).
+- **Why:** HTA bodies ask for utilities adjusted for age (NICE DSU TSD 12
+  and its 2022 report), and NICE's severity modifier needs the general
+  population's QALYs; D223 left the norms to the user for want of a
+  verified source.
+- **[discuss]:** (1) the spreadsheets of the 3L and 5L tables state no
+  licence; their numbers are model predictions, included with credit (the
+  5L report is CC BY 4.0), and the user may want to confirm with the DSU;
+  (2) Szende et al.'s (2014) norms of other countries are CC BY-NC, so they
+  are not included: other countries' norms are typed as a lookup table; (3)
+  the default source is `"uk_5l"`, as NICE adopted the 5L value set in
+  August 2026: utilities on the 3L scale should choose `"uk_3l"`; (4) with
+  `sex = "both"` the share of men is the same at every age, not the
+  survivors'; (5) the multiplicative method only (no additive adjustment
+  and no cap), and values counted on entering a state or at the start,
+  simulations and trees are left out; (6) no `pex_verify()` check of
+  utilities above the norms yet.

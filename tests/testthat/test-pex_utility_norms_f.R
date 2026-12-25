@@ -1,0 +1,62 @@
+test_that("the utility norms are the sources' values by age and sex (D226)", {
+  uk3 <- pex_utility_norms("uk_3l", "female")
+  expect_equal(uk3$age, 0:100)
+  expect_equal(uk3$utility[uk3$age == 30], 0.9041945718514739)
+  expect_equal(uk3$utility[uk3$age == 100], 0.593427356484228)
+  expect_equal(uk3$utility[uk3$age == 5], uk3$utility[uk3$age == 16])
+  uk5 <- pex_utility_norms("uk_5l", "male", start_age = 16)
+  expect_equal(uk5$utility[1:2], c(0.9519333275904371, 0.9509056014312784))
+  both <- pex_utility_norms("uk_5l", "both", male_share = 0.25, start_age = 60)
+  expect_equal(both$utility[1], 0.25 * 0.8781510381922273 + 0.75 * 0.8622359289506234)
+  ab <- pex_utility_norms("ara_brazier", "male", start_age = 30)
+  expect_equal(ab$utility[1], 0.9508566 + 0.0212126 - 0.0002587 * 30 - 0.0000332 * 900)
+  expect_equal(round(pex_utility_norms("ara_brazier", "female")$utility[91], 3), 0.659)
+  expect_error(pex_utility_norms("uk_3l", start_age = 2.5), "whole number")
+  expect_error(pex_utility_norms("uk_3l", male_share = 2), "male_share")
+})
+
+test_that("pex_add_utility_norms() adds or replaces a lookup table", {
+  m <- pex_add_utility_norms(pex_test_two_state(), "uk_3l", "male", start_age = 50)
+  tb <- m$tables[m$tables$name == "utility_norms", ]
+  expect_equal(tb$x, 50:100)
+  expect_equal(tb$y, pex_utility_norms("uk_3l", "male", start_age = 50)$utility)
+  m <- pex_add_utility_norms(m, "uk_5l", name = "utility_norms")
+  expect_equal(sum(m$tables$name == "utility_norms"), 101L)
+  expect_error(pex_add_utility_norms(m, name = "1x"), "start with a letter")
+})
+
+test_that("utilities fall with age in proportion to the norms (D226)", {
+  norms_model <- function(age, un = "un") {
+    x <- unclass(pex_test_two_state(p = "0", n_cycles = 3, discount_effects = 0,
+                                    correction = "start", utility_norms = un,
+                                    start_age = age))
+    x$tables <- data.frame(name = "un", x = c(0, 51, 52), y = c(0.9, 0.8, 0.7))
+    .pex_as_model(x)
+  }
+  base <- pex_run(norms_model("50", NA))
+  r <- pex_run(norms_model("50"))
+  u <- base$summary$qaly_undisc / 3
+  expect_equal(r$summary$qaly_undisc, u * (1 + 0.8 / 0.9 + 0.7 / 0.9))
+  r <- pex_run(norms_model("50.5"))
+  expect_equal(r$summary$qaly_undisc, u * (0.85 + 0.75 + 0.7) / 0.9)
+  expect_equal(r$summary$ly_undisc, base$summary$ly_undisc)
+  bad <- norms_model("age_start")
+  expect_match(pex_validate(bad)$message, "unknown name 'age_start'", all = FALSE)
+  x <- unclass(bad)
+  x$tables <- x$tables[0, ]
+  x$settings$start_age <- NA_character_
+  msgs <- pex_validate(.pex_as_model(x))$message
+  expect_true(any(grepl("no lookup table 'un'", msgs)))
+  expect_true(any(grepl("for the general population's utilities", msgs)))
+  expect_match(.pex_norms_sentence(norms_model("50")), "fell with age")
+  expect_null(.pex_norms_text(pex_test_two_state()))
+})
+
+test_that("pex_general_qalys() takes a source of utility norms (D226)", {
+  skip_if_not(nzchar(system.file("pexeasy", "life_tables.rds", package = "PExEasy")) ||
+                !is.null(getOption("pexeasy.data")))
+  g <- pex_general_qalys("GBR", 62, "uk_3l", male_share = 0.67)
+  expect_gt(g, 11.5)
+  expect_lt(g, 12.5)
+  expect_error(pex_general_qalys("GBR", 62, "uk_4l"), "uk_5l")
+})

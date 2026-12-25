@@ -125,6 +125,8 @@ pex_verify <- function(model, effects = NULL, country = NULL, age = NULL,
     for (sec in c("entry_values", "start_values")) {
       m[[sec]] <- m[[sec]][m[[sec]]$value != "qaly", , drop = FALSE]
     }
+    # Utilities that fall with age (D226) would make QALYs lower.
+    m$settings$utility_norms <- NA_character_
     r <- run(m)
     if (is.character(r)) {
       could_not(check, r)
