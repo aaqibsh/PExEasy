@@ -1148,3 +1148,25 @@ test_that("warden_results class is set and print works", {
 })
 
     
+
+test_that("the engine gives each patient's number as pat_i, and as i (item 90)", {
+  lys <- function(death) {
+    tte <- eval(bquote(add_tte(arm = c("aa", "bb"), evts = c("start", "death"), input = {
+      start <- 0
+      death <- .(death)
+    })))
+    react <- add_reactevt(name_evt = "start", input = {}) |>
+      add_reactevt(name_evt = "death", input = {
+        curtime <- Inf
+      })
+    res <- run_sim(npats = 3, n_sim = 1, psa_bool = FALSE, arm_list = c("aa", "bb"),
+                   common_all_inputs = add_item(input = {
+                     drc <- 0
+                     drq <- 0
+                   }), init_event_list = tte, evt_react_list = react, ipd = 1)
+    unname(res[[1]][[1]]$total_lys)
+  }
+  expect_equal(lys(quote(pat_i)), c(2, 2))
+  expect_equal(lys(quote(i)), c(2, 2))
+})
+

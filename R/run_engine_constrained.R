@@ -210,6 +210,8 @@ run_engine_constrained <- function(arm_list,
         input_list_pt <- new.env(parent = input_list_arm_base)
         list2env(as.list(input_list_arm_base), input_list_pt) 
         
+        # The patient's number: pat_i (item 90); i, its older name, still works.
+        input_list_pt$pat_i <- i
         input_list_pt$i <- i
         
         .set_last_ctx("Error in setup:common_pt_inputs", sens=input_list$sens,

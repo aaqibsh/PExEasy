@@ -55,7 +55,7 @@
 # the runs of a probabilistic analysis, where an item can draw its own
 # values, as WARDEN's articles do with `psa_bool`.
 .pex_des_builtins <- c(strategy = "arm", time = "curtime", previous_time = "prevtime",
-                       patient = "i", patients = "npats", run = "simulation",
+                       patient = "pat_i", patients = "npats", run = "simulation",
                        discount_costs = "drc", discount_effects = "drq", psa = "psa_bool")
 
 # Functions whose arguments include formulas of time: in `a` and `b` of
@@ -218,7 +218,7 @@
 # columns it adds for each outcome. A parameter, item or event with one of
 # these names would overwrite WARDEN's own.
 .pex_warden_names <- c(
-  "arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i",
+  "arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "pat_i",
   "prevtime", "sens", "simulation", "sens_name_used", "list_env", "uc_lists", "npats", "ipd",
   "psa_bool", "init_event_list", "precision_times", "evt_react_list", "input_out", "n_sim",
   "sensitivity_bool", "n_sensitivity", "length_sensitivities", "sensitivity_names",
@@ -1406,7 +1406,7 @@
   }
   # The patient's value (checked: the name of a variable, in quotes).
   if (identical(fn, as.name("patient_value"))) {
-    return(call("[", call("[[", as.name("patient_data"), expr[[2L]]), as.name("i")))
+    return(call("[", call("[[", as.name("patient_data"), expr[[2L]]), as.name("pat_i")))
   }
   if (is.symbol(fn) && as.character(fn) %in% names(.pex_des_timed)) {
     return(.pex_des_rename_timed(expr))
@@ -1755,7 +1755,7 @@
   names(pass) <- ifelse(names(args) == "...", "", names(args))
   draw <- call("function", as.pairlist(args),
                as.call(c(list(as.name("{")), checks, list(as.call(c(list(fn), pass))))))
-  call_to <- call("(", if (always) draw else call("if", quote(i == 1L), draw, fn))
+  call_to <- call("(", if (always) draw else call("if", quote(pat_i == 1L), draw, fn))
   as.call(c(list(call_to), as.list(e)[-1L]))
 }
 

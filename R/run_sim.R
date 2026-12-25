@@ -53,7 +53,7 @@
 #'  This time has been selected as it's relatively small yet not so small as to be ignored by which.min (see .Machine for more details)
 #'  
 #'  A list of protected objects that should not be used by the user as input names  or in the global environment to avoid the risk of overwriting them is as follows:
-#'  c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd").
+#'  c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "pat_i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd").
 #'  
 #'  The engine uses the L'Ecuyer-CMRG for the random number generator. 
 #'  From the state that `set.seed(seed)` gives, each simulation draws its own
@@ -226,7 +226,7 @@ run_sim <- function(arm_list=c("int","noint"),
   RNGkind("L'Ecuyer-CMRG")
   
   #Stop simulation if forbidden objects are used.
-  list_forbidden_names <-  c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd") 
+  list_forbidden_names <-  c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "pat_i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd") 
   matched_list_forbidden <- which(list_forbidden_names %in% c(
     ls(parent.frame()),
     names(common_all_inputs),

@@ -1156,7 +1156,7 @@ test_that("patient data are checked, saved and read for each simulated patient",
   expect_match(pex_to_r_script(m), "patient_data <- list(w = c(10, 20), z = c(1, 0))",
                fixed = TRUE)
   expect_identical(deparse1(.pex_des_rename(quote(patient_value("w") + 1))),
-                   "patient_data[[\"w\"]][i] + 1")
+                   "patient_data[[\"w\"]][pat_i] + 1")
   late <- m
   late$reactions$expression[3] <- "5 + patient_value(\"z\")"
   expect_identical(nrow(des_checks(late)), 0L)
@@ -2740,7 +2740,7 @@ test_that("the first patient's draws stop at parameters that are not one number 
   }
   expect_identical(nrow(des_checks(item("draw_tte(1, \"mvnorm\", c(1, 2), diag(2))"))), 0L)
   expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)))),
-               "^\\(if \\(i == 1L\\) function\\(n, rate = 1\\)")
+               "^\\(if \\(pat_i == 1L\\) function\\(n, rate = 1\\)")
   expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)), always = TRUE)),
                "^\\(function\\(n, rate = 1\\)")
   expect_match(pex_to_r_script(row(3, "5 + rexp(1, c(0.1, 0.2))")),

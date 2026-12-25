@@ -28332,11 +28332,20 @@ New R/pex_import_f.R and tests/testthat/test-pex_import_f.R (run once: 19 passed
 
 New R/pex_slides_f.R and tests/testthat/test-pex_slides_f.R (run once: 6 passed); the app's card. Read for HIV with a PSA, a one-way analysis and scenarios (8 slides) and a decision tree (5): python-pptx opens both; LibreOffice renders them (the table, the plane with the acceptability curves, the tornado).
 
+## 11.191 The patient's number as pat_i (D324)
+
+Engines, forbidden names, translation; a test in test-model_runs.R (pat_i and i give the same patients; run once: 2 passed). Changed tests (rename): test-pex_des_f.R lines 1159 and 2743 (run once, pass). The patient-data example runs and its R script uses `pat_i`.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+11.191 (rename, item 90; test-pex_des_f.R lines 1159 and 2743): the
+translation writes the patient's number as `pat_i`, so the expected text
+reads `patient_data[["w"]][pat_i]` and `if (pat_i == 1L)`. Both run once
+and pass.
 
 11.188 (rename; test-pex_lay_f.R): the summary's money helper is
 `.pex_lay_money()`, as `.pex_money()` was already the analysis's helper,

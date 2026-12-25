@@ -183,7 +183,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 87 | Several browser workers for long simulations | The website runs one. | Low | L | Chosen |
 | 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
 | 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |
-| 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Chosen |
+| 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Done |
 
 ### Not recommended
 

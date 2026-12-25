@@ -114,6 +114,8 @@ run_engine <- function(arm_list,
     input_list_pt <- new.env(parent = input_list)
     list2env(as.list(input_list), input_list_pt) 
     
+    # The patient's number: pat_i (item 90); i, its older name, still works.
+    input_list_pt$pat_i <- i
     input_list_pt$i <- i
     input_list_pt$n_sens_before <- n_sens_before_common_pt
 
