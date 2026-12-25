@@ -1941,6 +1941,16 @@ pexeasy_app <- function(model = NULL) {
           shiny::uiOutput("dc_text"),
           .pex_plot_output("dc_plot", 300, readout = TRUE),
           shiny::actionButton("dc_apply", "Give the parameter this distribution")),
+        # Utilities from EQ-5D answers (D287).
+        bslib::accordion_panel(
+          "Utilities from EQ-5D answers",
+          shiny::div(class = "pex-inline",
+                     shiny::textInput("eq_states", "Health states (such as 11223 21232)", "",
+                                      width = "22rem"),
+                     shiny::selectInput("eq_set", "Value set",
+                                        c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l"),
+                                        width = "18rem")),
+          shiny::uiOutput("eq_result")),
         # A drug's cost per cycle from its dosing (D274), added as a parameter.
         bslib::accordion_panel(
           "Drug cost from dosing",
@@ -4819,6 +4829,16 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(lab)) return()
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
+    })
+    # Utilities from EQ-5D answers (D287).
+    output$eq_result <- shiny::renderUI({
+      st <- strsplit(trimws(input$eq_states %||% ""), "[ ,;]+")[[1L]]
+      st <- st[nzchar(st)]
+      if (length(st) == 0L) return(NULL)
+      u <- tryCatch(pex_eq5d(st, input$eq_set %||% "uk_3l"),
+                    error = function(e) sub("^pex_eq5d\\(\\): ", "", conditionMessage(e)))
+      if (is.character(u)) return(shiny::p(class = "text-danger", u))
+      shiny::p(paste0(st, ": ", formatC(u, format = "f", digits = 3), collapse = "; "))
     })
     # Groups of another country for the distributional analysis (D283).
     eqg_note <- shiny::reactiveVal(NULL)

@@ -69,3 +69,10 @@ test_that("other countries' norms take each age group's value (D281)", {
   g <- pex_general_qalys("Spain", 60, "spain_3l", discount = 0)
   expect_true(g > 10 && g < 30)
 })
+
+test_that("pex_eq5d values EQ-5D states with a value set (D287)", {
+  expect_equal(pex_eq5d(c("11111", "11112", "21232", "33333")), c(1, 0.848, 0.088, -0.594))
+  custom <- list(levels = 3L, constant = 0, worst = 0, decrements = matrix(0.1, 5, 2))
+  expect_equal(pex_eq5d("12111", custom), 0.9)
+  expect_error(pex_eq5d("1234"), "five digits")
+})

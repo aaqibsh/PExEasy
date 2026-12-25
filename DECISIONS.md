@@ -9414,3 +9414,7 @@ later), **Open** (needs your input before going further).
 ### D286. Cause-deleted life tables — Adopted
 - **What:** `.pex_delete_cause(age, q, share)`: each age's hazard -log(1 - q) times 1 - share (one number, or a data frame of age and share, each share holding from its age), q = 1 - (1 - q)^(1 - share), a closing q of 1 kept; `cause_share` in `pex_life_table()` and `pex_add_life_table()`; the app's box *Share of deaths from the condition* on the life table card.
 - **Why:** general population mortality includes the deaths from the condition, which a model already counts in its own transitions; removing the cause's share under proportional hazards is the usual correction.
+
+### D287. Utilities from EQ-5D answers — Adopted
+- **What:** `pex_eq5d(states, value_set)`: states as five-digit text or a five-column matrix; a value set is `levels` (3 or 5), a 5 x (levels - 1) matrix of decrements (MO, SC, UA, PD, AD by level from 2), a `constant` off any state but 11111 and a `worst` term off any state with a dimension at the worst level. Built in: `.pex_eq5d_sets$uk_3l`, Dolan (1997) (constant 0.081, N3 0.269; checked: 33333 = -0.594, 11112 = 0.848). Other countries' additive sets are given as lists (most EQ-5D-5L value sets are additive). The 5L-3L mapping is not included (gap L39). The parameters page's panel values typed states.
+- **Why:** utilities usually come from EQ-5D answers; an additive evaluator covers most published value sets, and bundling only verified coefficients avoids wrong values.

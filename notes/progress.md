@@ -28192,6 +28192,10 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 `.pex_delete_cause()` and `cause_share` in `pex_life_table()` and `pex_add_life_table()` (R/pex_life_table_f.R); the app's `lt_cause`. One test (run once: 3 passed).
 
+## 11.155 Utilities from EQ-5D answers (D287)
+
+`.pex_eq5d_sets`, `pex_eq5d()` (R/pex_utility_norms_f.R); the parameters page's panel (`eq_states`, `eq_set`, `eq_result`). One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

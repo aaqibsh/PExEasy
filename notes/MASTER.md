@@ -153,7 +153,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 63 | Population utility norms of more countries | Quality of life that falls with age outside the UK; the UK's only today. | High | S-M | Done |
-| 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Chosen |
+| 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Med | M | Done |
 | 65 | Cost-effectiveness thresholds by country | | Med | S | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Med | S | Done |
 | 67 | Unit costs by country | Licences and yearly updates to check. | Low | M | Chosen |
@@ -279,6 +279,7 @@ Engine (WARDEN's code), Data, Code health.
 | L36 | Prices, headroom and the value of implementation are not in the report, methods or R script | They are computed on a button in the app and in R; the report shows the NNT, the health displaced and the rollback, but not these three. | Missing | Add to the report and methods (11.104's rule) |
 | L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check at the testing pass (D273) |
 | L38 | Simulations count every cost category | The payer's and society's perspectives (D278) weight cohort models and trees; a simulation's costs are its outcomes, all counted. | Missing | Mark outcomes by perspective in simulations |
+| L39 | EQ-5D: one built-in value set and no 5L-3L mapping | `pex_eq5d()` has the UK 3L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Missing | Add verified value sets and the mapping |
 
 ### The simulation engine (WARDEN's code)
 

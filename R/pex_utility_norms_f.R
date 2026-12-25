@@ -274,3 +274,75 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
     0.59342735648422795
   )
 )
+
+# EQ-5D value sets (D287): decrements by dimension (rows MO, SC, UA, PD, AD)
+# and level (columns 2 to the last), a constant taken off any state but full
+# health and, for the 3L, a term taken off when any dimension is at level 3.
+.pex_eq5d_sets <- list(
+  # Dolan (1997), the UK's EQ-5D-3L time trade-off value set (MVH study).
+  uk_3l = list(levels = 3L, constant = 0.081, worst = 0.269,
+               decrements = rbind(MO = c(0.069, 0.314), SC = c(0.104, 0.214),
+                                  UA = c(0.036, 0.094), PD = c(0.123, 0.386),
+                                  AD = c(0.071, 0.236))))
+
+#' Utilities from EQ-5D answers
+#'
+#' The index value of each EQ-5D health state (D287), such as `"11223"`, from
+#' a value set: an additive model of decrements for each dimension's level,
+#' with a constant taken off any state other than full health and, for value
+#' sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
+#' at its worst level. Built in: `"uk_3l"`, the UK's EQ-5D-3L time trade-off
+#' value set (Dolan 1997; 33333 is -0.594). Other countries' additive value
+#' sets can be given as a list in the same form, from their publications.
+#'
+#' @param states The health states: five-digit text such as `"11223"`, or a
+#'   matrix or data frame of five columns (mobility, self-care, usual
+#'   activities, pain or discomfort, anxiety or depression).
+#' @param value_set A built-in value set's name, or a list with `levels` (3 or
+#'   5), `decrements` (a 5 x (levels - 1) matrix, the rows in the order of the
+#'   dimensions, the columns levels 2 up), `constant` and `worst` (the
+#'   decrement when any dimension is at the worst level; 0 if none).
+#'
+#' @return The index values, one for each state.
+#' @references Dolan P (1997). Modeling valuations for EuroQol health states.
+#'   Medical Care 35(11), 1095-1108.
+#' @seealso [pex_utility_norms()]
+#' @export
+#'
+#' @examples
+#' pex_eq5d(c("11111", "11112", "21232", "33333"))
+pex_eq5d <- function(states, value_set = "uk_3l") {
+  fn <- "pex_eq5d"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  vs <- if (is.character(value_set) && length(value_set) == 1L) {
+    .pex_eq5d_sets[[value_set]] %||%
+      refuse("'value_set' must be one of ", paste(.pex_q(names(.pex_eq5d_sets)),
+                                                  collapse = ", "), " or a list.")
+  } else {
+    value_set
+  }
+  L <- vs$levels
+  ok <- is.list(vs) && length(L) == 1L && L %in% c(3L, 5L) && is.matrix(vs$decrements) &&
+    all(dim(vs$decrements) == c(5L, L - 1L)) && all(is.finite(vs$decrements)) &&
+    is.numeric(vs$constant %||% 0) && is.numeric(vs$worst %||% 0)
+  if (!ok) refuse("a value set needs levels (3 or 5), a 5 x (levels - 1) matrix of ",
+                  "decrements, a constant and a worst-level term.")
+  m <- if (is.character(states)) {
+    if (any(!grepl("^[1-9]{5}$", states))) {
+      refuse("each state must be five digits, such as \"11223\".")
+    }
+    matrix(as.integer(unlist(strsplit(states, ""))), ncol = 5L, byrow = TRUE)
+  } else {
+    as.matrix(states)
+  }
+  if (ncol(m) != 5L || any(!m %in% seq_len(L))) {
+    refuse("each state needs five levels from 1 to ", L, ".")
+  }
+  storage.mode(m) <- "integer"
+  dec <- cbind(0, vs$decrements)
+  loss <- dec[cbind(rep(1:5, each = nrow(m)), as.vector(m))]
+  loss <- rowSums(matrix(loss, ncol = 5L))
+  ill <- rowSums(m > 1L) > 0L
+  worst <- rowSums(m == L) > 0L
+  1 - loss - ill * (vs$constant %||% 0) - worst * (vs$worst %||% 0)
+}

@@ -47,6 +47,7 @@ reference:
       - pex_thresholds
       - pex_life_table
       - pex_utility_norms
+      - pex_eq5d
       - pex_analysis_settings
       - pex_validate
       - pex_input_map
