@@ -276,6 +276,8 @@ Engine (WARDEN's code), Data, Code health.
 | L23 | Languages cover menus, titles and buttons only | Notes, messages and reports are in English. | Not built yet | Item 74 |
 | L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
 | L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
+| L36 | Prices, headroom and the value of implementation are not in the report, methods or R script | They are computed on a button in the app and in R; the report shows the NNT, the health displaced and the rollback, but not these three. | Missing | Add to the report and methods (11.104's rule) |
+| L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check at the testing pass (D273) |
 
 ### The simulation engine (WARDEN's code)
 
