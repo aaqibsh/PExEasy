@@ -752,3 +752,17 @@ test_that("median_to_rate gives the exponential rate with that median (D258)", {
                                                      expression = "median_to_rate(4)"))
   expect_false(any(pex_validate(m)$severity == "error"))
 })
+
+test_that(".pex_formula_probe checks a formula and shows its value (D308)", {
+  m <- pex_example("hiv")
+  ok <- .pex_formula_probe(m, "n_AB * 2 + cycle")
+  expect_true(ok$ok)
+  expect_identical(ok$value, "= 701 (in the first cycle, with the base values)")
+  expect_identical(.pex_formula_probe(m, "tot_A")$value,
+                   "= 1,734 (in the first cycle, with the base values)")
+  bad <- .pex_formula_probe(m, "p_nothing + 1")
+  expect_false(bad$ok)
+  expect_match(bad$message, "p_nothing")
+  expect_false(.pex_formula_probe(m, "1 +")$ok)
+  expect_identical(.pex_formula_probe(m, "C")$value, "")
+})

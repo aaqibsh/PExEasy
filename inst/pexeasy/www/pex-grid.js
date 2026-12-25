@@ -34,6 +34,119 @@
     return x === null || x === undefined ? [] : [x];
   }
 
+  // Formula help while typing (D308). A formula cell sends its text to R
+  // (input pex_formula_probe) a moment after each change, and R answers with
+  // "pex-formula-probe": a mistake underlines the cell and is shown in the
+  // box under it, as is the formula's value in the first cycle. The box also
+  // suggests the model's names and functions that start with the word being
+  // typed; a click on one puts it in. R sends the names with
+  // "pex-formula-names".
+  var formulaNames = [];
+  var probe = {node: null, nonce: 0, timer: null, status: ""};
+  var hint = null;
+
+  function hintBox() {
+    if (hint) return hint;
+    hint = document.createElement("div");
+    hint.id = "pex-formula-hint";
+    hint.className = "pex-formula-hint";
+    hint.setAttribute("role", "status");
+    hint.hidden = true;
+    document.body.appendChild(hint);
+    return hint;
+  }
+
+  function currentWord(node) {
+    var match = /[A-Za-z_.][A-Za-z0-9_.]*$/.exec(node.value.slice(0, node.selectionStart || 0));
+    return match ? match[0] : "";
+  }
+
+  function insertName(node, name) {
+    var at = node.selectionStart || 0;
+    var start = at - currentWord(node).length;
+    node.value = node.value.slice(0, start) + name + node.value.slice(at);
+    node.setSelectionRange(start + name.length, start + name.length);
+    node.dispatchEvent(new Event("input", {bubbles: true}));
+  }
+
+  function showHint(node) {
+    var box = hintBox();
+    if (document.activeElement !== node) {
+      box.hidden = true;
+      return;
+    }
+    var word = currentWord(node).toLowerCase();
+    var names = word === "" ? [] : formulaNames.filter(function (n) {
+      return n.toLowerCase().indexOf(word) === 0 && n.toLowerCase() !== word;
+    }).slice(0, 8);
+    var status = document.createElement("div");
+    status.className = node.classList.contains("pex-formula-bad") ? "pex-formula-error" : "";
+    status.textContent = probe.node === node ? probe.status : "";
+    var list = document.createElement("div");
+    list.className = "pex-formula-names";
+    names.forEach(function (n) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "pex-formula-name";
+      button.textContent = n;
+      button.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        insertName(node, n);
+      });
+      list.appendChild(button);
+    });
+    box.replaceChildren(status, list);
+    box.hidden = status.textContent === "" && names.length === 0;
+    var r = node.getBoundingClientRect();
+    box.style.left = (r.left + window.scrollX) + "px";
+    box.style.top = (r.bottom + window.scrollY + 2) + "px";
+    box.style.minWidth = r.width + "px";
+  }
+
+  function sendProbe(el, node) {
+    clearTimeout(probe.timer);
+    probe.timer = setTimeout(function () {
+      if (!window.Shiny || !window.Shiny.setInputValue) return;
+      probe.node = node;
+      probe.nonce += 1;
+      window.Shiny.setInputValue("pex_formula_probe", {
+        text: node.value, section: el._pex.context.section || "", nonce: probe.nonce
+      }, {priority: "event"});
+    }, 250);
+  }
+
+  function formulaHelp(el, node) {
+    node.setAttribute("aria-describedby", "pex-formula-hint");
+    node.addEventListener("focus", function () {
+      sendProbe(el, node);
+      showHint(node);
+    });
+    node.addEventListener("input", function () {
+      sendProbe(el, node);
+      showHint(node);
+    });
+    node.addEventListener("keyup", function (ev) {
+      if (/^(Arrow|Home|End)/.test(ev.key)) showHint(node);
+    });
+    node.addEventListener("blur", function () {
+      if (hint) hint.hidden = true;
+    });
+  }
+
+  if (window.Shiny && window.Shiny.addCustomMessageHandler) {
+    window.Shiny.addCustomMessageHandler("pex-formula-names", function (m) {
+      formulaNames = asArray(m.names).concat(asArray(m.functions)).map(text);
+    });
+    window.Shiny.addCustomMessageHandler("pex-formula-probe", function (m) {
+      if (m.nonce !== probe.nonce || !probe.node) return;
+      var bad = m.ok === false;
+      probe.node.classList.toggle("pex-formula-bad", bad);
+      probe.node.setAttribute("aria-invalid", bad ? "true" : "false");
+      probe.status = text(bad ? m.message : m.value);
+      showHint(probe.node);
+    });
+  }
+
   function text(v) {
     return v === null || v === undefined ? "" : String(v);
   }
@@ -395,6 +508,7 @@
         });
         node.addEventListener("input", function () { markNumber(node, node.value); });
       }
+      if (col.type === "formula") formulaHelp(el, node);
     }
     // Lists and check boxes take a pasted block too, so a block copied from a
     // spreadsheet can start at any column.

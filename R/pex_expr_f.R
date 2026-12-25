@@ -1562,3 +1562,82 @@ surv_spline_normal <- function(time, gamma, knots) {
   attributes(val) <- NULL
   as.double(val)
 }
+
+# What the app shows under a formula cell as it is typed (D308): whether the
+# formula can be read and names only what the model has, and its value in the
+# first cycle with every parameter at its base value, or why it has none. A
+# simulation's formulas are only read: their names are the simulation's own.
+# Returns list(ok, message) for a mistake, or list(ok = TRUE, value).
+.pex_formula_probe <- function(model, text, curve = FALSE) {
+  where <- "This formula"
+  if (!nzchar(trimws(text)) || text %in% c("C", "#")) return(list(ok = TRUE, value = ""))
+  fail <- function(err) list(ok = FALSE, message = conditionMessage(err))
+  e <- tryCatch(.pex_parse(text, where), error = function(err) err)
+  if (inherits(e, "error")) return(fail(e))
+  if (identical(model$type, "des")) return(list(ok = TRUE, value = ""))
+  tree <- identical(model$type, "decision_tree")
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  tbl <- unique(model$tables$name)
+  symbols <- c(par, calc, if (!tree) .pex_time_vars)
+  checked <- tryCatch(.pex_check_ast(e, symbols, tbl, where, curve = curve),
+                      error = function(err) err)
+  if (inherits(checked, "error")) return(fail(checked))
+  # The first cycle's environment, as the engine builds it for a base case.
+  env <- new.env(parent = .pex_sandbox())
+  scale <- .pex_par_scale(model)
+  for (k in seq_along(par)) {
+    v <- suppressWarnings(as.numeric(model$parameters$value[k]))
+    if (par[k] %in% names(scale)) v <- v * scale[[par[k]]]
+    assign(par[k], v, envir = env)
+  }
+  if (!tree) {
+    h <- model$settings$cycle_length %||% 1
+    for (nm in .pex_time_vars) {
+      assign(nm, switch(nm, cycle = 1, time = 0, cycle_length = h, cycle_in_state = 1,
+                        time_in_state = 0), envir = env)
+    }
+  }
+  for (nm in tbl) {
+    rows <- model$tables$name == nm
+    tb <- tryCatch(.pex_table(model$tables$x[rows], model$tables$y[rows], nm),
+                   error = function(err) NULL)
+    if (!is.null(tb)) assign(nm, tb, envir = env)
+  }
+  quiet <- function(x) {
+    withCallingHandlers(eval(x, env), warning = function(w) invokeRestart("muffleWarning"))
+  }
+  calc_expr <- lapply(model$calculations$expression, function(x) {
+    tryCatch(.pex_parse(x, where), error = function(err) NULL)
+  })
+  order <- .pex_calc_order(calc, lapply(calc_expr, all.vars))$order
+  for (k in order) {
+    if (is.null(calc_expr[[k]])) next
+    v <- tryCatch(quiet(calc_expr[[k]]), error = function(err) NULL)
+    if (!is.null(v)) assign(calc[k], v, envir = env)
+  }
+  missing <- setdiff(intersect(all.vars(e), c(par, calc)), ls(env))
+  if (length(missing) > 0L) {
+    return(list(ok = TRUE, value = paste0("No value yet: ", .pex_q(missing[1L]),
+                                         " has none.")))
+  }
+  v <- tryCatch(quiet(e), error = function(err) err)
+  if (inherits(v, "error")) {
+    return(list(ok = TRUE, value = paste("No value:", conditionMessage(v))))
+  }
+  if (!is.numeric(v) && !is.logical(v) || length(v) == 0L) return(list(ok = TRUE, value = ""))
+  v <- as.numeric(v)
+  shown <- if (length(v) == 1L || all(v == v[1L], na.rm = TRUE)) {
+    format(signif(v[1L], 6), big.mark = ",")
+  } else {
+    paste(format(signif(range(v, na.rm = TRUE), 6), big.mark = ","), collapse = " to ")
+  }
+  when <- if (tree) "with the base values" else "in the first cycle, with the base values"
+  list(ok = TRUE, value = paste0("= ", shown, " (", when, ")"))
+}
+
+# The names the grid suggests in formula cells (D308): the model's, then
+# these functions.
+.pex_formula_functions <- function() {
+  sort(unique(c(setdiff(.pex_math_funs, .pex_operators), .pex_stats_funs, .pex_he_funs)))
+}

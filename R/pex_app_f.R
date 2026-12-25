@@ -8281,6 +8281,30 @@ pexeasy_app <- function(model = NULL) {
                  Was = ch$old, Now = ch$new)
     })
 
+    # Formula help while typing (D308): the grid sends a formula cell's text
+    # as it changes (pex-grid.js) and shows the answer under the cell; the
+    # names it suggests come with each change of the model's names.
+    shiny::observeEvent(input$pex_formula_probe, {
+      q <- input$pex_formula_probe
+      text <- q$text
+      if (!is.character(text) || length(text) != 1L || is.na(text) ||
+          nchar(text) > .pex_max_formula_chars) {
+        return()
+      }
+      ans <- .pex_formula_probe(model(), text, identical(q$section, "curves"))
+      session$sendCustomMessage("pex-formula-probe", c(ans, list(nonce = q$nonce)))
+    })
+    shown_names <- NULL
+    shiny::observe({
+      m <- model()
+      names <- list(names = unique(c(m$parameters$name, m$calculations$name,
+                                     unique(m$tables$name))),
+                    functions = .pex_formula_functions())
+      if (identical(names, shown_names)) return()
+      shown_names <<- names
+      session$sendCustomMessage("pex-formula-names", names)
+    })
+
     # The page marks the Save button and asks before it is closed while the
     # model has changes that are not saved (pex-app.js).
     shown_unsaved <- NULL

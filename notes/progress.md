@@ -28276,6 +28276,10 @@ R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patie
 
 `pex_compare_versions()` (R/pex_changes_f.R); the Changes card's versions. One test (run once: 4 passed).
 
+## 11.176 Formula help while typing (D308)
+
+`.pex_formula_probe()`, `.pex_formula_functions()` (R/pex_expr_f.R); server observer and names; pex-grid.js hint box; pex.css. One test (run once: 7 passed). The browser check of group 8's interface items (55, 60, 54) is one walk at the end of the group.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
