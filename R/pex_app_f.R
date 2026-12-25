@@ -1948,7 +1948,9 @@ pexeasy_app <- function(model = NULL) {
                      shiny::textInput("eq_states", "Health states (such as 11223 21232)", "",
                                       width = "22rem"),
                      shiny::selectInput("eq_set", "Value set",
-                                        c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l"),
+                                        c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l",
+                                          "England, EQ-5D-5L (Devlin et al. 2018)" =
+                                            "england_5l"),
                                         width = "18rem")),
           shiny::uiOutput("eq_result")),
         # A drug's cost per cycle from its dosing (D274), added as a parameter.

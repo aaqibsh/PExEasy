@@ -28194,7 +28194,7 @@ New R/pex_cost_f.R with `.pex_cheapest_vials()` and `pex_drug_cost()`; the app's
 
 ## 11.155 Utilities from EQ-5D answers (D287)
 
-`.pex_eq5d_sets`, `pex_eq5d()` (R/pex_utility_norms_f.R); the parameters page's panel (`eq_states`, `eq_set`, `eq_result`). One test (run once: 3 passed).
+`.pex_eq5d_sets`, `pex_eq5d()` (R/pex_utility_norms_f.R); the parameters page's panel (`eq_states`, `eq_set`, `eq_result`). One test (run once: 3 passed). England's 5L set added afterwards from Devlin et al. (2018), Table 2, read from PubMed Central by a helper and checked against the paper's worked values; the test's new line was run once (4 passed).
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

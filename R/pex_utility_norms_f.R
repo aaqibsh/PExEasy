@@ -283,7 +283,14 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
   uk_3l = list(levels = 3L, constant = 0.081, worst = 0.269,
                decrements = rbind(MO = c(0.069, 0.314), SC = c(0.104, 0.214),
                                   UA = c(0.036, 0.094), PD = c(0.123, 0.386),
-                                  AD = c(0.071, 0.236))))
+                                  AD = c(0.071, 0.236))),
+  # Devlin et al. (2018), England's EQ-5D-5L value set (Table 2, CC BY 4.0).
+  england_5l = list(levels = 5L, constant = 0, worst = 0,
+                    decrements = rbind(MO = c(0.058, 0.076, 0.207, 0.274),
+                                       SC = c(0.050, 0.080, 0.164, 0.203),
+                                       UA = c(0.050, 0.063, 0.162, 0.184),
+                                       PD = c(0.063, 0.084, 0.276, 0.335),
+                                       AD = c(0.078, 0.104, 0.285, 0.289))))
 
 #' Utilities from EQ-5D answers
 #'
@@ -292,8 +299,11 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' with a constant taken off any state other than full health and, for value
 #' sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
 #' at its worst level. Built in: `"uk_3l"`, the UK's EQ-5D-3L time trade-off
-#' value set (Dolan 1997; 33333 is -0.594). Other countries' additive value
-#' sets can be given as a list in the same form, from their publications.
+#' value set (Dolan 1997; 33333 is -0.594), and `"england_5l"`, England's
+#' EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285). Check which
+#' value set your HTA body's reference case asks for. Other countries'
+#' additive value sets can be given as a list in the same form, from their
+#' publications.
 #'
 #' @param states The health states: five-digit text such as `"11223"`, or a
 #'   matrix or data frame of five columns (mobility, self-care, usual
@@ -305,7 +315,10 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #'
 #' @return The index values, one for each state.
 #' @references Dolan P (1997). Modeling valuations for EuroQol health states.
-#'   Medical Care 35(11), 1095-1108.
+#'   Medical Care 35(11), 1095-1108. Devlin NJ, Shah KK, Feng Y, Mulhern B,
+#'   van Hout B (2018). Valuing health-related quality of life: an EQ-5D-5L
+#'   value set for England. Health Economics 27(1), 7-22
+#'   (\doi{10.1002/hec.3564}).
 #' @seealso [pex_utility_norms()]
 #' @export
 #'

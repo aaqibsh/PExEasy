@@ -25,15 +25,21 @@ a value set: an additive model of decrements for each dimension's level,
 with a constant taken off any state other than full health and, for value
 sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
 at its worst level. Built in: \code{"uk_3l"}, the UK's EQ-5D-3L time trade-off
-value set (Dolan 1997; 33333 is -0.594). Other countries' additive value
-sets can be given as a list in the same form, from their publications.
+value set (Dolan 1997; 33333 is -0.594), and \code{"england_5l"}, England's
+EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285). Check which
+value set your HTA body's reference case asks for. Other countries'
+additive value sets can be given as a list in the same form, from their
+publications.
 }
 \examples{
 pex_eq5d(c("11111", "11112", "21232", "33333"))
 }
 \references{
 Dolan P (1997). Modeling valuations for EuroQol health states.
-Medical Care 35(11), 1095-1108.
+Medical Care 35(11), 1095-1108. Devlin NJ, Shah KK, Feng Y, Mulhern B,
+van Hout B (2018). Valuing health-related quality of life: an EQ-5D-5L
+value set for England. Health Economics 27(1), 7-22
+(\doi{10.1002/hec.3564}).
 }
 \seealso{
 \code{\link[=pex_utility_norms]{pex_utility_norms()}}
