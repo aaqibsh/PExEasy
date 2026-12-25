@@ -14,9 +14,7 @@ stay deferred. Done: 13, 20 and 47.
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
 
-Updated 25 December 2026, after 11.125 and your choice of what to build. The private page "PExEasy master list"
-is built from this file by `notes/master/build.R` and republished after every
-change.
+Updated 25 December 2026, after 11.184: groups 3 to 9 of your choice are built. Done items stay in this file, as decisions and notes cite their numbers, but the private page "PExEasy master list" hides them unless "Show done items" is ticked (or the Status filter asks for Done). The page is built from this file by `notes/master/build.R` and republished after every change.
 
 ## 1. Build: features and tasks for the tool
 
@@ -124,7 +122,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. Today only by right-clicking the image or through the report. | High | S | Done |
-| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | Chosen |
+| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Med | S-M | Done |
 | 49 | PowerPoint slides of the key results | | Med | M | Deferred |
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Med | S-M | Deferred |
 | 51 | A plain-language summary | For patients and the public. | Med | S | Deferred |
@@ -174,7 +172,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | Chosen |
+| 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After testing |
 | 87 | Several browser workers for long simulations | The website runs one. | Low | L | Deferred |
 | 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After testing |
 | 89 | The engine's parallel runs on the Mori package |  | Low | M | Deferred |

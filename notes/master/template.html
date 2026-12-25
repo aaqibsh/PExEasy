@@ -42,6 +42,8 @@ nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px max
 .links a:hover{background:var(--panel)}
 .find{display:flex;align-items:center;gap:8px;flex:1 1 280px}
 .find input{flex:1;width:100%}
+.toggle{display:flex;align-items:center;gap:8px;flex:none;font-weight:600;cursor:pointer;min-height:44px}
+.toggle input{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--blue)}
 select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
 button{cursor:pointer;font-weight:600}
 button:hover{background:var(--panel)}
@@ -76,6 +78,7 @@ tbody tr:hover{background:var(--panel)}
 <nav aria-label="Sections and search">
 <div class="links" id="links"></div>
 <label class="find"><span>Search</span><input id="q" type="search" placeholder="Words in any item" autocomplete="off"></label>
+<label class="toggle"><input id="done" type="checkbox"> Show done items</label>
 <button id="clear" type="button">Clear</button>
 </nav>
 <main id="main"></main>
@@ -134,6 +137,10 @@ const TAGS = ['Value', 'Size', 'Status', 'Who', 'When', 'Kind'];
 
 const rows = [];
 const groups = [];
+// Done rows are hidden unless "Show done items" is ticked, or the section's
+// Status filter asks for them; they stay in MASTER.md, whose item numbers the
+// decisions and notes cite.
+const isDone = r => r.vals.Status === 'Done';
 const cell = (h, v) => {
   if (h === 'Status') return v ? `<span class="pill${v === 'Waiting on you' ? ' hot' : ''}">${esc(v)}</span>` : '';
   if (h === 'Value' && v === 'High') return '<strong>High</strong>';
@@ -180,11 +187,12 @@ const sums = doc.sections.map((s, si) => {
   const c = SEC[si];
   if (!c) return '';
   const rs = rows.filter(r => r.sec === si);
+  const finished = rs.filter(isDone).length;
   const counts = {};
   rs.forEach(r => { const v = r.vals[c.sum] || 'Other'; counts[v] = (counts[v] || 0) + 1; });
   const list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...list.map(e => e[1]));
-  return `<a class="sum" href="#${c.id}"><span class="n">${rs.length}</span><span class="t">${esc(c.label)}</span>${list.map(([k, n]) => `<span class="r${k === 'Waiting on you' ? ' hot' : ''}"><span>${esc(k)}</span><span class="b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><span class="v">${n}</span></span>`).join('')}</a>`;
+  return `<a class="sum" href="#${c.id}"><span class="n">${rs.length - finished}</span><span class="t">${esc(c.label)}${finished ? ` left (${finished} done)` : ''}</span>${list.map(([k, n]) => `<span class="r${k === 'Waiting on you' ? ' hot' : ''}"><span>${esc(k)}</span><span class="b"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><span class="v">${n}</span></span>`).join('')}</a>`;
 }).join('');
 
 $('next').innerHTML = doc.intro.map(b => block(b, -1, -1)).join('');
@@ -197,10 +205,12 @@ document.querySelectorAll('.grp').forEach(el => { groups[+el.dataset.g].el = el;
 const sels = [...document.querySelectorAll('.filters select')];
 const totals = doc.sections.map((s, si) => rows.filter(r => r.sec === si).length);
 const KEY = 'pexeasy-master-filters';
-const state = () => ({q: $('q').value, f: Object.fromEntries(sels.map(s => [s.id, s.value]))});
+const state = () => ({q: $('q').value, d: $('done').checked,
+                      f: Object.fromEntries(sels.map(s => [s.id, s.value]))});
 const setState = st => {
   if (!st || typeof st !== 'object') return;
   if (typeof st.q === 'string') $('q').value = st.q;
+  if (typeof st.d === 'boolean') $('done').checked = st.d;
   if (st.f) for (const s of sels) {
     const v = st.f[s.id];
     if (typeof v === 'string' && [...s.options].some(o => o.value === v)) s.value = v;
@@ -216,21 +226,33 @@ const apply = () => {
   const terms = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const active = terms.length > 0 || sels.some(s => s.value);
   const shown = totals.map(() => 0);
+  const folded = totals.map(() => 0);
+  const showDone = $('done').checked;
   for (const r of rows) {
     let ok = terms.every(t => r.text.includes(t));
+    let asked = false;
     if (ok) for (const s of sels) {
-      if (+s.dataset.s === r.sec && s.value && r.vals[s.dataset.c] !== s.value) { ok = false; break; }
+      if (+s.dataset.s !== r.sec || !s.value) continue;
+      if (r.vals[s.dataset.c] !== s.value) { ok = false; break; }
+      if (s.dataset.c === 'Status') asked = true;
     }
+    if (ok && isDone(r) && !showDone && !asked) { ok = false; folded[r.sec]++; }
     r.el.hidden = !ok;
     if (ok) shown[r.sec]++;
   }
   for (const g of groups) g.el.hidden = g.rows.length ? g.rows.every(k => rows[k].el.hidden) : active;
-  totals.forEach((n, i) => { const el = $('c' + i); if (el) el.textContent = shown[i] === n ? `${n} items` : `${shown[i]} of ${n} shown`; });
+  totals.forEach((n, i) => {
+    const el = $('c' + i);
+    if (!el) return;
+    const done = folded[i] ? `; ${folded[i]} done hidden` : '';
+    el.textContent = shown[i] === n ? `${n} items` : `${shown[i]} of ${n} shown${done}`;
+  });
   save();
 };
 
 $('q').addEventListener('input', apply);
 sels.forEach(s => s.addEventListener('change', apply));
+$('done').addEventListener('change', apply);
 $('clear').addEventListener('click', () => { $('q').value = ''; sels.forEach(s => { s.value = ''; }); apply(); });
 apply();
 const start = d => { setState(d && typeof d === 'object' && 'q' in d ? d : load()); apply(); };
