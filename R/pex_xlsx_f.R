@@ -10,7 +10,8 @@
 #' comparison with the comparator, the full incremental analysis, the costs by
 #' category, the results by state, the cohort trace and each cycle's results,
 #' or a decision tree's paths, or a simulation's patients); its checks; and
-#' the DSA, the scenarios and the PSA samples when they are given.
+#' the DSA, the scenarios, the PSA samples, the PSA of every scenario or
+#' subgroup and the distributional analysis when they are given.
 #'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
@@ -23,6 +24,12 @@
 #' @param file Path of the workbook to write, usually ending in `.xlsx`.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
+#' @param psa_scenarios,psa_subgroups Optional results of
+#'   [pex_run_psa_scenarios()] and [pex_run_psa_subgroups()] on this version
+#'   of the model: each run's means, net benefits and probabilities of being
+#'   the most cost-effective at the threshold.
+#' @param dcea Optional result of [pex_dcea()] for this model: its summary
+#'   and its groups.
 #' @return `file`, invisibly.
 #' @seealso [pex_report()] for a report of the model and its analyses,
 #'   [pex_write_json()] for the model file that PExEasy opens again.
@@ -30,28 +37,36 @@
 #' file <- tempfile(fileext = ".xlsx")
 #' pex_write_xlsx(pex_example("hiv"), file)
 #' @export
-pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL) {
+pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
+                           psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL) {
   model <- .pex_read_model(model, "pex_write_xlsx")
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
   }
   .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL)
+  .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
+  .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
   res <- pex_run(model)
-  writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa), file)
+  writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
+                              extra = list(psa_scenarios = psa_scenarios,
+                                           psa_subgroups = psa_subgroups, dcea = dcea)),
+           file)
   invisible(file)
 }
 
 # The bytes of the workbook of `model`, with its base-case results `res`
-# (NULL when there are none, and `note` says why) and the analyses given.
+# (NULL when there are none, and `note` says why) and the analyses given;
+# `extra` holds the PSAs of every scenario and subgroup and the distributional
+# analysis.
 .pex_xlsx_workbook <- function(model, res, dsa = NULL, scenarios = NULL, psa = NULL,
-                               note = NULL) {
-  .pex_xlsx(.pex_xlsx_sheets(model, res, dsa, scenarios, psa, note))
+                               note = NULL, extra = list()) {
+  .pex_xlsx(.pex_xlsx_sheets(model, res, dsa, scenarios, psa, note, extra))
 }
 
 # The sheets of the workbook, a named list of data frames: About first, which
 # says what each other sheet holds and which were left out for their size.
-.pex_xlsx_sheets <- function(model, res, dsa, scenarios, psa, note) {
+.pex_xlsx_sheets <- function(model, res, dsa, scenarios, psa, note, extra = list()) {
   sheets <- list()
   about <- character()
   add <- function(name, df, what) {
@@ -124,6 +139,26 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     } else {
       add("PSA samples", samples, "Each PSA sample's parameters and results.")
     }
+  }
+  if (!is.null(extra$psa_scenarios)) {
+    add("PSA by scenario", summary(extra$psa_scenarios)$table,
+        paste("The PSA of the base case and of every scenario: each strategy's means, net",
+              "benefit against the comparator and probability of being the most",
+              "cost-effective at the threshold."))
+  }
+  if (!is.null(extra$psa_subgroups)) {
+    add("PSA by subgroup", summary(extra$psa_subgroups)$table,
+        paste("The PSA of the base case, of every subgroup and of their population: each",
+              "strategy's means, net benefit and probability of being the most",
+              "cost-effective at the threshold."))
+  }
+  if (!is.null(extra$dcea)) {
+    add("DCEA", extra$dcea$summary,
+        paste("The distributional cost-effectiveness analysis: each strategy's health gained,",
+              "lost elsewhere and net, weighted for equity, and its place on the",
+              "equity-efficiency impact plane."))
+    add("DCEA groups", extra$dcea$groups,
+        "Each group's shares, gains, losses and net health benefit, for each strategy.")
   }
   labels <- c(markov = "Markov cohort model", psm = "Partitioned survival model",
               decision_tree = "Decision tree", des = "Patient-level simulation")

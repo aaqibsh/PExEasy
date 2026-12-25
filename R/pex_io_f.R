@@ -694,11 +694,24 @@ pex_to_r_script <- function(model, path = NULL) {
   if (is.finite(a$general_qalys) && nrow(model$strategies) > 1L) {
     lines <- c(lines, "# print(pex_severity(results))")
   }
+  # The PSA of every scenario (D185) and of every subgroup (D187), with the
+  # PSA's samples and seed.
+  runs_args <- paste(psa[!startsWith(psa, "scenario = ")], collapse = ", ")
   if (nrow(model$scenarios) > 0L) {
     lines <- c(lines, "# scenarios <- pex_run_scenarios(model)", "# print(scenarios)")
+    if (length(.pex_psa_scenario_choices(model)) > 1L) {
+      lines <- c(lines, paste0("# psa_all <- pex_run_psa_scenarios(model, ", runs_args, ")"),
+                 "# print(psa_all)")
+    }
   }
   if (nrow(model$subgroups) > 0L) {
-    lines <- c(lines, "# subgroups <- pex_run_subgroups(model)", "# print(subgroups)")
+    lines <- c(lines, "# subgroups <- pex_run_subgroups(model)", "# print(subgroups)",
+               paste0("# psa_sub <- pex_run_psa_subgroups(model, ", runs_args, ")"),
+               "# print(psa_sub)")
+  }
+  if (length(others) > 0L) {
+    lines <- c(lines, "# dcea <- pex_dcea(model, groups = pex_dcea_england())",
+               "# print(dcea)")
   }
   if (model$type != "decision_tree" && nrow(model$calibration_targets) > 0L &&
       nrow(model$calibration_parameters) > 0L) {

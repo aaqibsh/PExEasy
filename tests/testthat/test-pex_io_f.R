@@ -812,6 +812,13 @@ test_that("the R script gives the budget impact of the PSA samples", {
   expect_false(any(grepl("pex_budget_impact(psa", script_lines(pex_example("thr")), fixed = TRUE)))
 })
 
+test_that("the R script runs the PSA of every scenario and subgroup and a DCEA", {
+  lines <- strsplit(pex_to_r_script(pex_example("hiv")), "\n", fixed = TRUE)[[1]]
+  expect_true(any(startsWith(lines, "# psa_all <- pex_run_psa_scenarios(model, ")))
+  expect_true("# dcea <- pex_dcea(model, groups = pex_dcea_england())" %in% lines)
+  expect_false(any(grepl("pex_run_psa_subgroups", lines, fixed = TRUE)))
+})
+
 test_that("the R script gives the budget impact of each scenario", {
   script_lines <- function(m) strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
   b <- pex_add_scenarios(pex_test_budget(), data.frame(scenario = "Riskier", input = "p_A",

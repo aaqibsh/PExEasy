@@ -42,6 +42,24 @@ test_that("the report's and the methods' parameter tables show the sources when 
   expect_match(paste(pex_methods(m), collapse = "\n"), "Trial X (2021)", fixed = TRUE)
 })
 
+test_that("the report ends with the CHEERS checklist and shows the PSAs of every run and a DCEA", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  all <- pex_run_psa_scenarios(m, n_sim = 20, seed = 1)
+  d <- pex_dcea(m, patients = 1000)
+  html <- pex_report(m, psa_scenarios = all, dcea = d)
+  at <- vapply(c(">PSA of every scenario</h2>", ">Distributional cost-effectiveness analysis</h2>",
+                 ">CHEERS 2022 checklist</h2>"), \(h) regexpr(h, html, fixed = TRUE)[[1]], 1)
+  expect_true(all(at > 0) && !is.unsorted(at))
+  expect_match(html, "Equity-efficiency impact plane", fixed = TRUE)
+  expect_false(grepl("CHEERS 2022 checklist</h2>", pex_report(m, short = TRUE), fixed = TRUE))
+  expect_error(pex_report(m, psa_scenarios = pex_run_psa(m, n_sim = 10)),
+               "'psa_scenarios' must be the result of pex_run_psa_scenarios()", fixed = TRUE)
+  other <- m
+  other$parameters$value[1] <- other$parameters$value[1] + 1
+  expect_error(pex_report(other, psa_scenarios = all), "run on another version of the model")
+})
+
 test_that("the report lists the checklist after the checks", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_test_three_state())

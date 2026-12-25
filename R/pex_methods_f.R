@@ -68,6 +68,15 @@
 #'   standard errors, as by [pex_report()] with `evppi_se = TRUE`: how they
 #'   were estimated is described with those of the studies in `evsi` and
 #'   `enbs` that have them.
+#' @param verify Optional result of [pex_verify()] for this model: the
+#'   black-box checks made and what they found.
+#' @param psa_scenarios,psa_subgroups Optional results of
+#'   [pex_run_psa_scenarios()] and [pex_run_psa_subgroups()] for this model:
+#'   how the PSA of every scenario, or of every subgroup and their
+#'   population, was run.
+#' @param dcea Optional result of [pex_dcea()] for this model: how the health
+#'   gained and lost was shared among the groups, and the measures of
+#'   inequality.
 #'
 #' @return The text, invisibly when it is written to a file; for a Word
 #'   document, its bytes (a raw vector), invisibly.
@@ -90,7 +99,8 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                         format = NULL, replicate = NULL, subgroups = NULL,
                         calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE,
-                        oneway = NULL) {
+                        oneway = NULL, verify = NULL, psa_scenarios = NULL,
+                        psa_subgroups = NULL, dcea = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
@@ -101,6 +111,9 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_methods")
+  if (!is.null(verify)) .pex_report_verify(verify, model, "pex_methods")
+  .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_methods")
+  .pex_check_dcea_result(dcea, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
   blocks <- c(.pex_methods_head(model),
@@ -113,11 +126,14 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_analyses(model, analyses, wtp, population, evppi_se),
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
+              .pex_methods_psa_runs(psa_scenarios, psa_subgroups),
+              .pex_methods_dcea(dcea),
+              .pex_methods_verify(verify),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
               .pex_methods_severity(res),
               .pex_methods_results(res),
               .pex_methods_cheers(model, analyses),
-              .pex_methods_references(model, analyses, population, calibration))
+              .pex_methods_references(model, analyses, population, calibration, dcea))
   # Sections leave out what does not apply as NULL.
   blocks <- Filter(Negate(is.null), blocks)
   if (format == "docx") {
@@ -1902,6 +1918,76 @@ li { margin: 0.2em 0; }"
 
 # The subgroups (D87): each run as a model of its own, and the population as
 # their means weighted by their shares (Zaric 2003).
+# How the PSA of every scenario (D185) and of every subgroup (D187) was run.
+.pex_methods_psa_runs <- function(psa_scenarios, psa_subgroups) {
+  if (is.null(psa_scenarios) && is.null(psa_subgroups)) return(NULL)
+  samples <- function(x) formatC(x$runs[[1L]]$n_sim, format = "d", big.mark = ",")
+  c(list(.pex_doc_h(2, "Probabilistic analysis of every scenario and subgroup")),
+    if (!is.null(psa_scenarios)) {
+      n <- length(psa_scenarios$runs) - 1L
+      list(.pex_doc_p(
+        "The probabilistic analysis of the base case and of each of the ", n, " scenario",
+        if (n != 1L) "s", " drew ", samples(psa_scenarios), " samples each, with the same ",
+        "seed: the parameters a scenario does not change took the same values in every ",
+        "sample of every analysis, so that the analyses differ by the scenarios, not by the ",
+        "samples. Each analysis gives the probability that each strategy is the most ",
+        "cost-effective at each threshold."))
+    },
+    if (!is.null(psa_subgroups)) {
+      n <- nrow(psa_subgroups$model$subgroups)
+      list(.pex_doc_p(
+        "The probabilistic analysis of the base case, of each of the ", n, " subgroup",
+        if (n != 1L) "s", " and of the population they make up drew ",
+        samples(psa_subgroups), " samples each: the parameters the subgroups do not change ",
+        "took the same values in every analysis, and the population's costs and effects in ",
+        "each sample were the subgroups', weighted by their shares, which were taken as ",
+        "known."))
+    })
+}
+
+# How the distributional cost-effectiveness analysis (D229) shared the health
+# gained by the patients and lost elsewhere among the groups.
+.pex_methods_dcea <- function(d) {
+  if (is.null(d)) return(NULL)
+  s <- d$settings
+  groups <- unique(d$groups$group)
+  list(
+    .pex_doc_h(2, "Distributional cost-effectiveness analysis"),
+    .pex_doc_p(
+      "The health gained and lost was shared among ", length(groups), " groups (",
+      .pex_and(groups), "), from the worst off to the best off in lifetime health, as in ",
+      "aggregate distributional cost-effectiveness analysis (Love-Koh et al. 2019). For ",
+      .pex_num_label(s$patients, 6), " patients treated, each strategy's incremental QALYs ",
+      "per patient went to the groups by their shares of the patients, and its incremental ",
+      "cost, divided by ", .pex_money(s$threshold, s$currency), ", the cost of a QALY lost ",
+      "elsewhere in the health system, was taken from the groups by their shares of that ",
+      "health opportunity cost; each group's net health benefit is the difference."),
+    .pex_doc_p(
+      "Inequality in lifetime health before and after the decision was measured by the gap ",
+      "between the last and the first group, the slope index of inequality, the Atkinson ",
+      "index with inequality aversion ", format(s$aversion), " and the Kolm index with ",
+      "aversion ", format(s$kolm), "; the change in each index's equally distributed ",
+      "equivalent health, times the population, is the net health benefit weighted for ",
+      "equity (Robson et al. 2017 for the aversions of the general public in England)."))
+}
+
+# The black-box checks of pex_verify() (D224) and what they found.
+.pex_methods_verify <- function(x) {
+  if (is.null(x)) return(NULL)
+  found <- table(factor(x$status, c("pass", "check", "fail", "not run")))
+  list(
+    .pex_doc_h(2, "Verification"),
+    .pex_doc_p(
+      "The model was checked as reviewers check models by hand (black-box checks): run ",
+      "again with every utility set to 1, every cost set to 0 and no discounting, and its ",
+      "base case checked for likely mistakes. Of the ", nrow(x), " checks, ",
+      found[["pass"]], " passed, ", found[["check"]], " found something to check, ",
+      found[["fail"]], " failed and ", found[["not run"]], " were not run."),
+    .pex_doc_table(data.frame(Check = x$check, Status = unname(.pex_verify_status[x$status]),
+                              Found = x$message),
+                   "lll", caption = "Verification checks"))
+}
+
 .pex_methods_subgroups <- function(sg) {
   if (is.null(sg)) return(NULL)
   model <- sg$model
@@ -2850,7 +2936,8 @@ li { margin: 0.2em 0; }"
     lapply(.pex_summary_tables(sm), function(t) .pex_doc_table(t$df, t$align, t$caption)))
 }
 
-.pex_methods_references <- function(model, analyses, population, calibration = NULL) {
+.pex_methods_references <- function(model, analyses, population, calibration = NULL,
+                                    dcea = NULL) {
   url <- .pex_doc_url
   b <- .pex_budget(model)
   refs <- list(
@@ -2889,9 +2976,17 @@ li { margin: 0.2em 0; }"
                          "calibrating health policy models: a tutorial. Pharmacoeconomics.",
                          "2017;35(6):613-624. "),
                    url("https://doi.org/10.1007/s40273-017-0494-4")),
+    love_koh = list(paste("Love-Koh J, Cookson R, Gutacker N, Patton T, Griffin S. Aggregate",
+                          "distributional cost-effectiveness analysis of health technologies.",
+                          "Value Health. 2019;22(5):518-526. "),
+                    url("https://doi.org/10.1016/j.jval.2019.03.006")),
     nice = list(paste("National Institute for Health and Care Excellence. NICE health",
                       "technology evaluations: the manual (PMG36). London: NICE; 2022. "),
                 url("https://www.nice.org.uk/process/pmg36")),
+    robson = list(paste("Robson M, Asaria M, Cookson R, Tsuchiya A, Ali S. Eliciting the",
+                        "level of health inequality aversion in England. Health Econ.",
+                        "2017;26(10):1328-1334. "),
+                  url("https://doi.org/10.1002/hec.3430")),
     rothery = list(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
                          "analytical methods: report 2 of the ISPOR Value of Information",
                          "Analysis Emerging Good Practices Task Force. Value Health.",
@@ -2934,8 +3029,10 @@ li { margin: 0.2em 0; }"
             husereau = TRUE,
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),
+            love_koh = !is.null(dcea),
             menzies = !is.null(calibration) && identical(calibration$method, "SIR"),
             nice = isTRUE(is.finite(model$analysis_settings$general_qalys)),
+            robson = !is.null(dcea),
             rothery = voi && population != 1, sanchez = des, strong = voi,
             strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
             sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),

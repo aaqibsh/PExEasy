@@ -22,6 +22,20 @@ test_that("pex_methods writes the methods of the HIV model in Markdown", {
                                         "Software and references")))
 })
 
+test_that("pex_methods describes the checks, the PSAs of every run and a DCEA", {
+  m <- pex_example("hiv")
+  md <- pex_methods(m, verify = pex_verify(m),
+                    psa_scenarios = pex_run_psa_scenarios(m, n_sim = 20, seed = 1),
+                    dcea = pex_dcea(m, patients = 1000))
+  for (h in c("## Verification", "## Probabilistic analysis of every scenario and subgroup",
+              "## Distributional cost-effectiveness analysis")) {
+    expect_match(md, h, fixed = TRUE)
+  }
+  expect_match(md, "Love-Koh J, Cookson R", fixed = TRUE)
+  expect_match(md, "Robson M, Asaria M", fixed = TRUE)
+  expect_false(grepl("Love-Koh J", pex_methods(m), fixed = TRUE))
+})
+
 test_that("pex_cheers fills in the CHEERS 2022 checklist from the model", {
   m <- pex_example("thr")
   x <- pex_cheers(m)

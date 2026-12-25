@@ -21,7 +21,11 @@ pex_methods(
   evsi = NULL,
   enbs = NULL,
   evppi_se = FALSE,
-  oneway = NULL
+  oneway = NULL,
+  verify = NULL,
+  psa_scenarios = NULL,
+  psa_subgroups = NULL,
+  dcea = NULL
 )
 }
 \arguments{
@@ -83,6 +87,18 @@ were estimated is described with those of the studies in \code{evsi} and
 
 \item{oneway}{Optional results of \code{\link[=pex_oneway]{pex_oneway()}} for this model, one
 result or a list of them.}
+
+\item{verify}{Optional result of \code{\link[=pex_verify]{pex_verify()}} for this model: the
+black-box checks made and what they found.}
+
+\item{psa_scenarios, psa_subgroups}{Optional results of
+\code{\link[=pex_run_psa_scenarios]{pex_run_psa_scenarios()}} and \code{\link[=pex_run_psa_subgroups]{pex_run_psa_subgroups()}} for this model:
+how the PSA of every scenario, or of every subgroup and their
+population, was run.}
+
+\item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: how the health
+gained and lost was shared among the groups, and the measures of
+inequality.}
 }
 \value{
 The text, invisibly when it is written to a file; for a Word

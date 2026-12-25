@@ -84,3 +84,14 @@ test_that("the workbook of a model without results says why", {
   wb <- xlsx_part(file, "xl/workbook.xml")
   expect_false(grepl("name=\"Results\"", wb, fixed = TRUE))
 })
+
+test_that("the workbook adds the PSA of every scenario and the distributional analysis", {
+  m <- pex_example("hiv")
+  sheets <- .pex_xlsx_sheets(m, pex_run(m), NULL, NULL, NULL, NULL,
+                             list(psa_scenarios = pex_run_psa_scenarios(m, n_sim = 20, seed = 1),
+                                  dcea = pex_dcea(m, patients = 1000)))
+  expect_true(all(c("PSA by scenario", "DCEA", "DCEA groups") %in% names(sheets)))
+  expect_false("PSA by subgroup" %in% names(sheets))
+  expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), dcea = list()),
+               "'dcea' must be the result of pex_dcea()", fixed = TRUE)
+})

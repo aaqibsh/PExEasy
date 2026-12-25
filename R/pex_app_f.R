@@ -6475,7 +6475,10 @@ pexeasy_app <- function(model = NULL) {
           }
           writeBin(.pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
                                       scenarios = fresh(scen_res()), psa = fresh(psa_res()),
-                                      note = note), file)
+                                      note = note,
+                                      extra = list(psa_scenarios = fresh(psa_all_res()),
+                                                   psa_subgroups = fresh(psa_sub_res()),
+                                                   dcea = fresh(dcea_res()))), file)
         }, error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
           writeBin(.pex_xlsx(list(About = data.frame(
@@ -6520,7 +6523,9 @@ pexeasy_app <- function(model = NULL) {
                          subgroups = fresh(sg_res()), calibration = current_calibration(),
                          evsi = current_evsi(), enbs = current_enbs(),
                          evppi_se = isTRUE(input$evppi_se), short = short, format = format,
-                         verify = if (!short) fresh(verify_res())),
+                         verify = if (!short) fresh(verify_res()),
+                         psa_scenarios = fresh(psa_all_res()),
+                         psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res())),
               message = paste("Writing the", what)),
             error = function(e) failed_download(file, what, e, format))
         })
@@ -6547,7 +6552,9 @@ pexeasy_app <- function(model = NULL) {
                           format = format, replicate = fresh(rep_res()),
                           subgroups = fresh(sg_res()), calibration = current_calibration(),
                           evsi = current_evsi(), enbs = current_enbs(),
-                          evppi_se = isTRUE(input$evppi_se)),
+                          evppi_se = isTRUE(input$evppi_se), verify = fresh(verify_res()),
+                          psa_scenarios = fresh(psa_all_res()),
+                          psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res())),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, format))
         })

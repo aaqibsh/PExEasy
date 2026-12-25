@@ -27895,6 +27895,24 @@ lists 14 parameters without a source; a source edit keeps the results; a
 conversion appends its note; a model without sources writes no column in its
 R script.
 
+## 11.104 Everything the app computes in the report, methods and R script (D235)
+
+PLAN.md 8.3 item 13. `pex_report()`, `pex_methods()` and `pex_write_xlsx()`
+gain `psa_scenarios`, `psa_subgroups` and `dcea` (checked by
+`.pex_check_psa_runs()` and `.pex_check_dcea_result()`); the report's new
+sections `.pex_report_psa_runs()` and `.pex_report_dcea()`, and
+`.pex_report_cheers()` at the end of the full report; the methods'
+`.pex_methods_psa_runs()`, `.pex_methods_dcea()` and `.pex_methods_verify()`
+(with `verify`), and two references (Love-Koh et al. 2019, Robson et al.
+2017); the workbook's sheets "PSA by scenario", "PSA by subgroup", "DCEA"
+and "DCEA groups"; the app passes its results to the three downloads; the
+script writes `pex_run_psa_scenarios()`, `pex_run_psa_subgroups()` and
+`pex_dcea()` lines. Tests written, not run. One quick check: the HIV report
+with every scenario's PSA (50 samples), a DCEA and the checks has the four
+sections in order (0.9 s); the methods have the three sections and both
+references; the workbook the three sheets; the subgroups' report its
+section; the Word report 431 KB.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

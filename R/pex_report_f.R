@@ -74,6 +74,14 @@
 #'   the analyses given, as in the full report.
 #' @param format `"html"` for a web page or `"docx"` for a Word document. By
 #'   default `"docx"` when `file` ends in `.docx`, and `"html"` otherwise.
+#' @param psa_scenarios,psa_subgroups Optional results of
+#'   [pex_run_psa_scenarios()] and [pex_run_psa_subgroups()] for this model:
+#'   each run's means, net benefits and probabilities of being the most
+#'   cost-effective at the threshold, and their acceptability curves.
+#' @param dcea Optional result of [pex_dcea()] for this model: who gains and
+#'   who loses, by group, and the equity-efficiency impact plane.
+#'
+#' The full report ends with the CHEERS 2022 checklist of [pex_cheers()].
 #'
 #' @return The HTML text, invisibly; for a Word document, its bytes (a raw
 #'   vector), invisibly.
@@ -91,7 +99,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
                        evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
-                       oneway = NULL, format = NULL, verify = NULL) {
+                       oneway = NULL, format = NULL, verify = NULL, psa_scenarios = NULL,
+                       psa_subgroups = NULL, dcea = NULL) {
   model <- .pex_read_model(model, "pex_report")
   format <- .pex_doc_format(format, file, c("html", "docx"), "html", "pex_report")
   .pex_need("jsonlite", "pex_report")
@@ -106,6 +115,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                                   replicate, subgroups, evsi, enbs, population, oneway = oneway)
   .pex_check_calibration_result(calibration, model, "pex_report")
   verify_html <- if (!is.null(verify)) .pex_report_verify(verify, model, "pex_report")
+  .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_report")
+  .pex_check_dcea_result(dcea, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -131,7 +142,10 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs,
                       evppi_se)
     },
-    if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
+    if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others),
+    if (!is.null(psa_scenarios)) .pex_report_psa_runs(psa_scenarios, "scenario", wtp),
+    if (!is.null(psa_subgroups)) .pex_report_psa_runs(psa_subgroups, "subgroup", wtp),
+    if (!is.null(dcea)) .pex_report_dcea(dcea))
   if (short) {
     n <- nrow(checks)
     body <- c(
@@ -167,8 +181,132 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       check.names = FALSE)),
     verify_html,
     .pex_report_results(res),
-    analyses_html)
+    analyses_html,
+    .pex_report_cheers(model))
   .pex_report_write(body, model$name, "report", format, file)
+}
+
+# The PSAs of every scenario (D185) and of every subgroup (D187) given to
+# pex_report() or pex_methods() (`fn`), each checked to be of this version of
+# the model.
+.pex_check_psa_runs <- function(psa_scenarios, psa_subgroups, model, fn) {
+  given <- list(psa_scenarios = psa_scenarios, psa_subgroups = psa_subgroups)
+  for (arg in names(given)) {
+    x <- given[[arg]]
+    if (is.null(x)) next
+    maker <- sub("psa_", "pex_run_psa_", arg, fixed = TRUE)
+    if (!inherits(x, paste0("pex_", arg))) {
+      stop(fn, "(): '", arg, "' must be the result of ", maker, "().", call. = FALSE)
+    }
+    if (!.pex_same_results(x$model, model)) {
+      stop(fn, "(): '", arg, "' was run on another version of the model; run it again.",
+           call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+# A distributional analysis (D229) given to pex_report(), pex_methods() or
+# pex_write_xlsx() (`fn`): its strategies must be the model's.
+.pex_check_dcea_result <- function(dcea, model, fn) {
+  if (is.null(dcea)) return(invisible(NULL))
+  if (!inherits(dcea, "pex_dcea")) {
+    stop(fn, "(): 'dcea' must be the result of pex_dcea().", call. = FALSE)
+  }
+  if (!all(dcea$settings$strategies %in% model$strategies$name)) {
+    stop(fn, "(): 'dcea' was run on another model; run pex_dcea() on this one.",
+         call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# The PSAs of every scenario (`key` "scenario") or of every subgroup and their
+# population ("subgroup"): each run's means, net benefits and probabilities of
+# being the most cost-effective at the threshold, the warnings of the runs'
+# models and samples, and their acceptability curves over `wtp` side by side.
+.pex_report_psa_runs <- function(x, key, wtp) {
+  sm <- summary(x)
+  t <- sm$table
+  inmb <- .pex_fmt_cost(t$inmb_mean)
+  inmb[is.na(t$inmb_mean)] <- "Comparator"
+  tb <- data.frame(ifelse(duplicated(t[[key]]), "", t[[key]]), t$strategy,
+                   .pex_fmt_cost(t$cost_mean), .pex_fmt_small(t$qaly_mean), inmb,
+                   .pex_fmt(t$prob_cost_effective, 3))
+  names(tb) <- c(if (key == "scenario") "Scenario" else "Subgroup", "Strategy", "Cost, mean",
+                 "QALYs, mean", "Net benefit against the comparator",
+                 "Probability most cost-effective")
+  n <- formatC(sm$n_sim, format = "d", big.mark = ",")
+  text <- if (key == "scenario") {
+    paste0("The probabilistic analysis of the base case and of each scenario, with ", n,
+           " samples each: the parameters a scenario does not change take the same values in ",
+           "every sample of every analysis, so the analyses differ by the scenarios, not by ",
+           "the samples.")
+  } else {
+    paste0("The probabilistic analysis of the base case, of each subgroup and of the ",
+           "population they make up, with ", n, " samples each: the parameters the subgroups ",
+           "do not change take the same values in every analysis, and the population's ",
+           "results in each sample are the subgroups', weighted by their shares.")
+  }
+  chk <- sm$checks
+  c(paste0("<h2>PSA of every ", key, "</h2>"),
+    paste0("<p>", .pex_xml(text), "</p>"),
+    .pex_html_table(tb, "llrrrr",
+                    caption = paste0("At ", .pex_money(sm$wtp, sm$currency), " per QALY")),
+    if (nrow(chk) > 0L) {
+      c(paste0("<p>Warnings of the ", key, "s' models and samples:</p>"), "<ul>",
+        paste0("<li>", .pex_xml(paste0(chk[[key]], ": ", chk$message)), "</li>"), "</ul>")
+    },
+    .pex_html_plot(function() pex_plot_ceac(pex_ceac(x, wtp), currency = sm$currency),
+                   paste("Acceptability curves of the base case and of every", key),
+                   height = 5.5))
+}
+
+# A distributional cost-effectiveness analysis (D229): its settings, each
+# strategy's net health and equity, each group's gains and losses, and the
+# equity-efficiency impact plane.
+.pex_report_dcea <- function(d) {
+  s <- d$settings
+  sm <- d$summary
+  num <- \(v) .pex_report_num(signif(v, 4))
+  out <- c("<h2>Distributional cost-effectiveness analysis</h2>",
+           paste0("<p>", .pex_xml(paste0(
+             "Who gains and who loses: the health the patients gain and the health lost ",
+             "elsewhere in the health system, by group, for ", .pex_num_label(s$patients, 6),
+             " patients treated, with a QALY lost elsewhere for every ",
+             .pex_money(s$threshold, s$currency), " spent. Net health benefits are weighted ",
+             "for equity with inequality aversions of ", format(s$aversion), " (Atkinson) and ",
+             format(s$kolm), " (Kolm); the slope index of inequality falls when the ",
+             "decision narrows the gap in lifetime health.")), "</p>"),
+           .pex_html_table(data.frame(
+             Strategy = sm$strategy, `Compared with` = sm$comparator,
+             `QALYs gained` = num(sm$qalys_gained), `QALYs lost elsewhere` = num(sm$qalys_lost),
+             `Net health benefit` = num(sm$net_health),
+             `Weighted (Atkinson)` = num(sm$welfare_atkinson),
+             `Weighted (Kolm)` = num(sm$welfare_kolm),
+             `Fall in the slope index` = num(sm$sii_reduction), Quadrant = sm$quadrant,
+             check.names = FALSE), "llrrrrrrl", caption = "Net health and equity"))
+  for (k in seq_len(nrow(sm))) {
+    g <- d$groups[d$groups$strategy == sm$strategy[k], , drop = FALSE]
+    out <- c(out, .pex_html_table(data.frame(
+      Group = g$group, `QALYs gained` = num(g$qalys_gained), `QALYs lost` = num(g$qalys_lost),
+      `Net health benefit` = num(g$net_health), `Per 100,000 people` = num(g$per_100k),
+      check.names = FALSE), "lrrrr",
+      caption = paste(sm$strategy[k], "versus", sm$comparator[k], "by group")))
+  }
+  c(out, .pex_html_plot(function() pex_plot_dcea(d), "Equity-efficiency impact plane"))
+}
+
+# The CHEERS 2022 checklist (D189) at the end of the full report.
+.pex_report_cheers <- function(model) {
+  x <- pex_cheers(model)
+  c("<h2>CHEERS 2022 checklist</h2>",
+    paste("<p>The items of the CHEERS 2022 reporting checklist (Husereau et al. 2022) and",
+          "what the model gives for each: <i>model</i> where the model gives the item,",
+          "<i>partly</i> where it gives part of it, <i>results</i> where the results of the",
+          "analyses do, and <i>authors</i> where the authors give it.</p>"),
+    .pex_html_table(data.frame(Item = x$item, Section = x$section, Topic = x$topic,
+                               From = x$source, Note = x$note),
+                    "rllll", caption = "CHEERS 2022 checklist"))
 }
 
 # The report or its short summary (`kind`) from its body, as a web page or a

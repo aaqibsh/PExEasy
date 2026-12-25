@@ -4,7 +4,16 @@
 \alias{pex_write_xlsx}
 \title{Write a PExEasy model and its results to an Excel workbook}
 \usage{
-pex_write_xlsx(model, file, dsa = NULL, scenarios = NULL, psa = NULL)
+pex_write_xlsx(
+  model,
+  file,
+  dsa = NULL,
+  scenarios = NULL,
+  psa = NULL,
+  psa_scenarios = NULL,
+  psa_subgroups = NULL,
+  dcea = NULL
+)
 }
 \arguments{
 \item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}).}
@@ -13,6 +22,14 @@ pex_write_xlsx(model, file, dsa = NULL, scenarios = NULL, psa = NULL)
 
 \item{dsa, scenarios, psa}{Optional results of \code{\link[=pex_run_dsa]{pex_run_dsa()}},
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}} and \code{\link[=pex_run_psa]{pex_run_psa()}} on this version of the model.}
+
+\item{psa_scenarios, psa_subgroups}{Optional results of
+\code{\link[=pex_run_psa_scenarios]{pex_run_psa_scenarios()}} and \code{\link[=pex_run_psa_subgroups]{pex_run_psa_subgroups()}} on this version
+of the model: each run's means, net benefits and probabilities of being
+the most cost-effective at the threshold.}
+
+\item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: its summary
+and its groups.}
 }
 \value{
 \code{file}, invisibly.
@@ -26,7 +43,8 @@ part of the inputs that has rows, named as the model's sections
 comparison with the comparator, the full incremental analysis, the costs by
 category, the results by state, the cohort trace and each cycle's results,
 or a decision tree's paths, or a simulation's patients); its checks; and
-the DSA, the scenarios and the PSA samples when they are given.
+the DSA, the scenarios, the PSA samples, the PSA of every scenario or
+subgroup and the distributional analysis when they are given.
 }
 \details{
 Numbers are written in full; missing values are left blank, and values

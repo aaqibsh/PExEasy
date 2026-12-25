@@ -8925,3 +8925,22 @@ later), **Open** (needs your input before going further).
   the source, which changes that test; (5) the builder's answers have no
   source either, for the same reason as the templates.
 
+### D235. Everything the app computes in the report, methods, workbook and R script — Adopted **[discuss]**
+- **What:** `pex_report()`, `pex_methods()` and `pex_write_xlsx()` take the
+  PSA of every scenario (D185) and of every subgroup (D187) and a
+  distributional analysis (D229); the full report ends with the CHEERS 2022
+  checklist (D189); `pex_methods()` takes the verification checks (D224).
+  The app passes what it has run. The session's R script writes the calls of
+  the PSA of every scenario and subgroup and of `pex_dcea()` with England's
+  groups (commented, as its other analyses).
+- **Why:** PLAN.md 8.3 item 13 and 8.5 item 5: a report that leaves out an
+  analysis the app shows is incomplete for a reviewer; the user, 25 December
+  2026: "Work on all the other tool-improving things you've mentioned".
+- **[discuss]:** (1) the distributional analysis's inputs (its groups,
+  patients, threshold and aversions) are still not saved with the model, so
+  the script writes England's groups as a template; (2) the DCEA result has
+  no model of its own, so its check is only that its strategies are the
+  model's; (3) the CHEERS checklist is in every full report (not optional),
+  and not in the short summary; (4) the value of information by scenario or
+  subgroup is still not offered (D185 (2)).
+

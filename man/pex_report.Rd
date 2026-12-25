@@ -23,7 +23,10 @@ pex_report(
   short = FALSE,
   oneway = NULL,
   format = NULL,
-  verify = NULL
+  verify = NULL,
+  psa_scenarios = NULL,
+  psa_subgroups = NULL,
+  dcea = NULL
 )
 }
 \arguments{
@@ -100,6 +103,16 @@ default \code{"docx"} when \code{file} ends in \code{.docx}, and \code{"html"} o
 
 \item{verify}{Optional results of \code{\link[=pex_verify]{pex_verify()}} for this model, shown
 after the checklist (not in the short summary).}
+
+\item{psa_scenarios, psa_subgroups}{Optional results of
+\code{\link[=pex_run_psa_scenarios]{pex_run_psa_scenarios()}} and \code{\link[=pex_run_psa_subgroups]{pex_run_psa_subgroups()}} for this model:
+each run's means, net benefits and probabilities of being the most
+cost-effective at the threshold, and their acceptability curves.}
+
+\item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: who gains and
+who loses, by group, and the equity-efficiency impact plane.
+
+The full report ends with the CHEERS 2022 checklist of \code{\link[=pex_cheers]{pex_cheers()}}.}
 }
 \value{
 The HTML text, invisibly; for a Word document, its bytes (a raw
