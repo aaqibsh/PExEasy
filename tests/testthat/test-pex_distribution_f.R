@@ -33,3 +33,22 @@ test_that("a beta or gamma prior is updated with new data (D259)", {
   expect_equal(c(gp$value, gp$se), c(10 / 50, sqrt(10) / 50))
   expect_error(pex_distribution("gamma", prior = b, events = 1, time = 2), "only beta and gamma")
 })
+
+test_that("pex_elicit fits each expert and pools them (D260)", {
+  j <- data.frame(expert = rep(c("A", "B"), each = 3), probability = rep(c(0.05, 0.5, 0.95), 2),
+                  value = c(0.10, 0.20, 0.35, 0.15, 0.30, 0.45))
+  e <- pex_elicit(j, "beta")
+  expect_s3_class(e$pooled, "pex_distribution")
+  cdf <- function(v, s, x) {
+    k <- v * (1 - v) / s^2 - 1
+    pbeta(x, v * k, (1 - v) * k)
+  }
+  q50 <- e$quantiles[["50%"]]
+  expect_equal(mean(cdf(e$experts$value, e$experts$se, q50)), 0.5, tolerance = 1e-6)
+  n <- pex_elicit(data.frame(expert = "A", probability = c(0.25, 0.5, 0.75),
+                             value = c(10 - 0.6745, 10, 10 + 0.6745)), "normal")
+  expect_equal(c(n$pooled$value, n$pooled$se), c(10, 1), tolerance = 1e-3)
+  chips <- data.frame(expert = "A", upper = c(0.1, 0.2, 0.3, 0.4), chips = c(2, 5, 2, 1))
+  expect_equal(pex_elicit(chips, "beta")$judgments$probability, c(0.2, 0.7, 0.9))
+  expect_error(pex_elicit(j[1, ], "beta"), "two or more")
+})

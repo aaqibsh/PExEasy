@@ -1864,7 +1864,8 @@ pexeasy_app <- function(model = NULL) {
                        "Events out of a number of people (beta)" = "events_n",
                        "Events in a time at risk (gamma)" = "events_time",
                        "A minimum, most likely value and maximum" = "range",
-                       "The parameter's distribution updated with new data" = "update"),
+                       "The parameter's distribution updated with new data" = "update",
+                       "Experts' judgments, pooled" = "elicit"),
                        width = "20rem")),
           shiny::div(class = "pex-inline",
                      shiny::conditionalPanel(
@@ -1900,6 +1901,14 @@ pexeasy_app <- function(model = NULL) {
                        shiny::numericInput("dc_min", "Minimum", NA, width = "8rem"),
                        shiny::numericInput("dc_mode", "Most likely", NA, width = "8rem"),
                        shiny::numericInput("dc_max", "Maximum", NA, width = "8rem")),
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'elicit'",
+                       shiny::textInput("dc_eprobs", "Each expert gives the percentiles",
+                                        "5, 50, 95", width = "16rem"),
+                       shiny::textAreaInput("dc_experts",
+                                            "One line per expert: a name, then the values",
+                                            "", width = "28rem", rows = 4,
+                                            placeholder = "A: 0.10, 0.20, 0.35")),
                      shiny::conditionalPanel(
                        "input.dc_from == 'update'", class = "pex-inline",
                        shiny::numericInput("dc_uevents", "New events", NA, width = "8rem"),
@@ -4581,6 +4590,35 @@ pexeasy_app <- function(model = NULL) {
                         error = function(e) sub("^pex_distribution\\(\\): ", "",
                                                 conditionMessage(e))))
       }
+      # Experts' judgments pooled (D260): lines "name: values" at the
+      # percentiles given; the pool's distribution, with the whole elicitation
+      # kept for the plot.
+      if (from == "elicit") {
+        if (!dist %in% c("normal", "lognormal", "beta", "gamma")) {
+          return("Pooling experts needs a normal, lognormal, beta or gamma distribution.")
+        }
+        probs <- .pex_as_number(trimws(strsplit(input$dc_eprobs %||% "", ",")[[1L]])) / 100
+        lines <- trimws(strsplit(input$dc_experts %||% "", "\n")[[1L]])
+        lines <- lines[nzchar(lines)]
+        if (length(lines) == 0L) return("Enter each expert's values.")
+        if (length(probs) < 2L || anyNA(probs)) return("Enter two or more percentiles.")
+        rows <- lapply(seq_along(lines), function(i) {
+          parts <- strsplit(lines[i], ":", fixed = TRUE)[[1L]]
+          name <- if (length(parts) > 1L) trimws(parts[1L]) else paste("Expert", i)
+          vals <- .pex_as_number(trimws(strsplit(parts[length(parts)], ",")[[1L]]))
+          if (length(vals) != length(probs) || anyNA(vals)) return(NULL)
+          data.frame(expert = name, probability = probs, value = vals)
+        })
+        if (any(vapply(rows, is.null, TRUE))) {
+          return(paste("Each line needs one value for each of the", length(probs), "percentiles."))
+        }
+        e <- tryCatch(pex_elicit(do.call(rbind, rows), dist),
+                      error = function(e) sub("^pex_elicit\\(\\): ", "", conditionMessage(e)))
+        if (is.character(e)) return(e)
+        d <- e$pooled
+        attr(d, "elicitation") <- e
+        return(d)
+      }
       args <- switch(from,
         se = list(value = num("dc_value"), se = num("dc_se")),
         mean_sd = list(mean = num("dc_mean"), sd = num("dc_sd")),
@@ -4607,7 +4645,7 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "dc_plot", function() {
       d <- dc()
       shiny::validate(shiny::need(inherits(d, "pex_distribution"), if (is.character(d)) d))
-      plot(d)
+      plot(attr(d, "elicitation") %||% d)
     })
     # A parameter chosen fills the boxes with its own distribution.
     shiny::observeEvent(input$dc_param, {

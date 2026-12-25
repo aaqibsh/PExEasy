@@ -46,7 +46,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 9 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B. | Med | S | Deferred |
 | 10 | Network meta-analysis in the tool | Today the samples of a network meta-analysis made elsewhere can be loaded. | Med | L | Deferred |
 | 11 | Population-adjusted comparisons (MAIC, STC) | A trial's patients reweighted to match a published trial, then weighted curves (NICE's technical support document 18). Common in cancer submissions. | High | M | Deferred |
-| 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | Chosen |
+| 12 | Expert elicitation | Experts give a best guess and a range, or place chips in bins (the SHELF method); the tool fits a distribution and pools the experts. | High | M | Done |
 | 13 | A distribution calculator with a picture | From a mean and SD, an interval, a median and IQR, or events out of n; the distribution's shape is drawn before it is used. | High | S | Done |
 | 14 | A converter for common numbers | Rates and probabilities over any time span, odds ratios and relative risks applied to a baseline risk, median survival to a rate. | Med | S | Done |
 | 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Low | S | Done |

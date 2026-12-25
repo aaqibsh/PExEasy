@@ -431,3 +431,232 @@ pex_set_distribution <- function(model, parameter, distribution) {
   for (col in c("dist", "value", "se", "min", "max")) x$parameters[[col]][j] <- distribution[[col]]
   .pex_as_model(x)
 }
+
+# Expert elicitation (D260) ------------------------------------------------------
+
+# The distribution of family `dist` whose quantiles at probabilities `p` are
+# closest to the values `v` (least squares, relative to their range): in the
+# parameters' terms, its value and standard error. A normal or lognormal is a
+# straight line of the values (or their logs) on the normal quantiles of `p`.
+.pex_dist_fit_quantiles <- function(dist, p, v) {
+  refuse <- function(...) stop("pex_elicit(): ", ..., call. = FALSE)
+  o <- order(p)
+  p <- p[o]
+  v <- v[o]
+  span <- diff(range(v))
+  if (length(unique(p)) < 2L || !(span > 0)) {
+    refuse("each expert needs two or more judgments with different probabilities and values.")
+  }
+  if (is.unsorted(v)) refuse("the values must rise with the probabilities.")
+  if (dist %in% c("normal", "lognormal")) {
+    if (dist == "lognormal" && any(v <= 0)) refuse("a lognormal distribution needs values above 0.")
+    y <- if (dist == "lognormal") log(v) else v
+    cf <- stats::lm.fit(cbind(1, stats::qnorm(p)), y)$coefficients
+    if (!(cf[[2L]] > 0)) refuse("the values must rise with the probabilities.")
+    return(list(value = if (dist == "lognormal") exp(cf[[1L]]) else cf[[1L]], se = cf[[2L]]))
+  }
+  mid <- stats::approx(p, v, 0.5, rule = 2)$y
+  sd0 <- span / max(diff(range(stats::qnorm(p))), 0.5)
+  if (dist == "beta") {
+    if (any(v <= 0 | v >= 1)) refuse("a beta distribution needs values between 0 and 1.")
+    k0 <- max(mid * (1 - mid) / sd0^2 - 1, 0.5)
+    quant <- \(th) stats::qbeta(p, stats::plogis(th[1L]) * exp(th[2L]),
+                                (1 - stats::plogis(th[1L])) * exp(th[2L]))
+    start <- c(stats::qlogis(mid), log(k0))
+  } else {
+    if (any(v <= 0)) refuse("a gamma distribution needs values above 0.")
+    quant <- \(th) stats::qgamma(p, exp(th[1L]), exp(th[2L]))
+    start <- c(log(mid^2 / sd0^2), log(mid / sd0^2))
+  }
+  loss <- function(th) {
+    q <- suppressWarnings(quant(th))
+    if (any(!is.finite(q))) return(1e10)
+    sum(((q - v) / span)^2)
+  }
+  th <- stats::optim(start, loss, control = list(reltol = 1e-12, maxit = 4000))$par
+  if (dist == "beta") {
+    m <- stats::plogis(th[1L])
+    list(value = m, se = sqrt(m * (1 - m) / (exp(th[2L]) + 1)))
+  } else {
+    list(value = exp(th[1L] - th[2L]), se = sqrt(exp(th[1L])) / exp(th[2L]))
+  }
+}
+
+# The distribution function of a parameter's distribution (normal, lognormal,
+# beta or gamma, as .pex_quantile() takes it).
+.pex_dist_cdf <- function(par, x) {
+  v <- par$value
+  s <- par$se
+  switch(par$dist,
+         normal = stats::pnorm(x, v, s),
+         lognormal = stats::plnorm(x, log(v), s),
+         beta = {
+           k <- v * (1 - v) / s^2 - 1
+           stats::pbeta(x, v * k, (1 - v) * k)
+         },
+         gamma = stats::pgamma(x, v^2 / s^2, v / s^2))
+}
+
+#' Pool experts' judgments into a distribution
+#'
+#' Fits a distribution to each expert's judgments, pools the experts with a
+#' linear opinion pool (each with the same weight, unless `weights` are given)
+#' and fits one distribution of the same family to the pool, for the
+#' probabilistic analysis (D260), as the Sheffield Elicitation Framework
+#' (SHELF) does with its quantile method. Each judgment is a value that the
+#' expert believes the parameter is below with the given probability, such as
+#' a median (0.5) and the 5th and 95th percentiles. Chips placed in bins
+#' (the roulette method) are read as the same: each bin's upper edge with the
+#' share of the expert's chips at or below it (edges with none or all of the
+#' chips left out).
+#'
+#' @param judgments A data frame with a row per judgment: `expert`,
+#'   `probability` (between 0 and 1) and `value`; two or more per expert. Or,
+#'   for chips in bins, a row per bin: `expert`, `upper` (the bin's upper edge)
+#'   and `chips`.
+#' @param dist The family: `"normal"`, `"lognormal"`, `"beta"` or `"gamma"`.
+#' @param weights Optional weights of the experts, in the order they first
+#'   appear (made to add up to 1).
+#'
+#' @return An object of class `pex_elicitation`: `experts` (each expert's
+#'   fitted `value` and `se`, in the parameters' terms), `pooled` (the
+#'   `pex_distribution` fitted to the pool, which [pex_set_distribution()]
+#'   gives to a parameter), `quantiles` (the pool's quantiles it was fitted
+#'   to), `dist`, `weights` and `judgments`.
+#' @seealso [pex_distribution()], [pex_set_distribution()]
+#' @references Oakley JE, O'Hagan A (2019). SHELF: the Sheffield Elicitation
+#'   Framework (version 4). School of Mathematics and Statistics, University
+#'   of Sheffield.
+#' @export
+#'
+#' @examples
+#' j <- data.frame(expert = rep(c("A", "B"), each = 3),
+#'                 probability = rep(c(0.05, 0.5, 0.95), 2),
+#'                 value = c(0.10, 0.20, 0.35, 0.15, 0.30, 0.45))
+#' e <- pex_elicit(j, "beta")
+#' e
+#' plot(e)
+pex_elicit <- function(judgments, dist = "beta", weights = NULL) {
+  refuse <- function(...) stop("pex_elicit(): ", ..., call. = FALSE)
+  if (is.data.frame(judgments) && all(c("expert", "upper", "chips") %in% names(judgments))) {
+    judgments <- .pex_chips_to_judgments(judgments)
+  }
+  cols <- c("expert", "probability", "value")
+  if (!is.data.frame(judgments) || !all(cols %in% names(judgments))) {
+    refuse("'judgments' must be a data frame with columns expert, probability and value ",
+           "(or expert, upper and chips).")
+  }
+  if (!is.character(dist) || length(dist) != 1L ||
+      !dist %in% c("normal", "lognormal", "beta", "gamma")) {
+    refuse("'dist' must be \"normal\", \"lognormal\", \"beta\" or \"gamma\".")
+  }
+  ex <- as.character(judgments$expert)
+  p <- judgments$probability
+  v <- judgments$value
+  if (!is.numeric(p) || !is.numeric(v) || anyNA(ex) || any(!is.finite(p) | !is.finite(v)) ||
+      any(p <= 0 | p >= 1)) {
+    refuse("each judgment needs an expert, a probability between 0 and 1 and a value.")
+  }
+  experts <- unique(ex)
+  w <- if (is.null(weights)) rep(1, length(experts)) else weights
+  if (!is.numeric(w) || length(w) != length(experts) || any(!is.finite(w) | w < 0) ||
+      sum(w) <= 0) {
+    refuse("'weights' must be a number of at least 0 for each expert, not all 0.")
+  }
+  w <- w / sum(w)
+  fits <- lapply(experts, function(e) {
+    k <- ex == e
+    c(list(dist = dist, min = NA_real_, max = NA_real_), .pex_dist_fit_quantiles(dist, p[k], v[k]))
+  })
+  # The pool's quantiles: where the weighted sum of the experts' distribution
+  # functions reaches each probability.
+  probs <- c(0.05, 0.25, 0.5, 0.75, 0.95)
+  pool_cdf <- function(x) sum(w * vapply(fits, \(f) .pex_dist_cdf(f, x), numeric(1)))
+  ends <- range(unlist(lapply(fits, \(f) .pex_quantile(f, c(1e-4, 1 - 1e-4)))))
+  q <- vapply(probs, function(pr) {
+    stats::uniroot(\(x) pool_cdf(x) - pr, ends, tol = 1e-10 * max(1, abs(ends)))$root
+  }, numeric(1))
+  fit <- .pex_dist_fit_quantiles(dist, probs, q)
+  pooled <- pex_distribution(dist, value = fit$value, se = fit$se)
+  pooled$from <- paste0("the pooled judgments of ", length(experts),
+                        if (length(experts) == 1L) " expert" else " experts")
+  structure(list(experts = data.frame(expert = experts, weight = w,
+                                      value = vapply(fits, `[[`, 0, "value"),
+                                      se = vapply(fits, `[[`, 0, "se"), stringsAsFactors = FALSE),
+                 pooled = pooled, quantiles = stats::setNames(q, paste0(100 * probs, "%")),
+                 dist = dist, weights = w, judgments = judgments),
+            class = "pex_elicitation")
+}
+
+# Chips in bins (the roulette method) as judgments: at each bin's upper edge,
+# the share of the expert's chips at or below it, between 0 and 1 only.
+.pex_chips_to_judgments <- function(bins) {
+  chips <- bins$chips
+  if (!is.numeric(chips) || !is.numeric(bins$upper) || any(!is.finite(chips) | chips < 0) ||
+      any(!is.finite(bins$upper))) {
+    stop("pex_elicit(): each bin needs an upper edge and a number of chips of at least 0.",
+         call. = FALSE)
+  }
+  ex <- as.character(bins$expert)
+  out <- lapply(unique(ex), function(e) {
+    k <- which(ex == e)
+    k <- k[order(bins$upper[k])]
+    p <- cumsum(chips[k]) / sum(chips[k])
+    keep <- p > 0 & p < 1 - 1e-12
+    data.frame(expert = rep(e, sum(keep)), probability = p[keep], value = bins$upper[k][keep],
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, out)
+}
+
+#' @rdname pex_elicit
+#' @param x A `pex_elicitation` object.
+#' @param ... Not used.
+#' @export
+print.pex_elicitation <- function(x, ...) {
+  f <- \(v) format(signif(v, 4), big.mark = ",")
+  e <- x$experts
+  cat("Experts' ", .pex_dist_labels[[x$dist]], " distributions (value, standard error):\n",
+      sep = "")
+  cat(paste0("  ", e$expert, ": ", f(e$value), ", ", f(e$se), collapse = "\n"), "\n", sep = "")
+  print(x$pooled)
+  invisible(x)
+}
+
+#' @rdname pex_elicit
+#' @export
+plot.pex_elicitation <- function(x, ...) {
+  fits <- lapply(seq_len(nrow(x$experts)), function(i) {
+    list(dist = x$dist, value = x$experts$value[i], se = x$experts$se[i], min = NA_real_,
+         max = NA_real_)
+  })
+  pooled <- x$pooled[c("dist", "value", "se", "min", "max")]
+  lims <- range(unlist(lapply(c(fits, list(pooled)), \(f) .pex_quantile(f, c(0.002, 0.998)))))
+  xs <- seq(lims[1L], lims[2L], length.out = 400L)
+  dens <- function(f) {
+    cdf <- .pex_dist_cdf(f, xs)
+    c(diff(cdf) / diff(xs), NA)
+  }
+  ys <- lapply(fits, dens)
+  mix <- Reduce(`+`, Map(`*`, ys, x$weights))
+  fitted <- dens(pooled)
+  top <- max(unlist(ys), mix, fitted, na.rm = TRUE)
+  labels <- c(x$experts$expert, "Pool of the experts", "Distribution for the PSA")
+  lg <- .pex_legend_grid(labels)
+  op <- .pex_par(c(4 + 1.2 * lg$nrow, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(lims, c(0, 1.05), "Experts' judgments", "Value", "Density (peak = 1)")
+  k <- seq_along(fits)
+  for (i in k) graphics::lines(xs, ys[[i]] / top, col = .pex_series_col(i + 1L), lwd = 1.5)
+  graphics::lines(xs, mix / top, col = .pex_ink[["primary"]], lwd = 2)
+  graphics::lines(xs, fitted / top, col = .pex_pal[1L], lwd = 2.5, lty = 2)
+  .pex_legend(legend = labels, ncol = lg$ncol,
+              col = c(.pex_series_col(k + 1L), .pex_ink[["primary"]], .pex_pal[1L]),
+              lty = c(rep(1, length(k)), 1, 2), lwd = c(rep(1.5, length(k)), 2, 2.5))
+  ok <- is.finite(mix)
+  .pex_readout_panel(list(list(name = "Pool of the experts", x = xs[ok], y = mix[ok] / top),
+                          list(name = "Distribution for the PSA", x = xs[ok],
+                               y = fitted[ok] / top)),
+                     \(v) paste("At", format(signif(v, 4), big.mark = ",")), "number")
+  invisible(x)
+}

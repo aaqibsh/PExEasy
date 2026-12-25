@@ -9306,3 +9306,7 @@ later), **Open** (needs your input before going further).
 ### D259. An input updated with new data — Adopted
 - **What:** `pex_distribution(dist, prior =, events =, n = / time =)`: the conjugate update of a beta prior with events out of n, or of a gamma prior with events in a time at risk, the prior's shapes from its mean and standard error (`.pex_dist_update()`); zero events allowed with a prior. The calculator's form *update* uses the chosen parameter's own distribution as the prior.
 - **Why:** the usual way to combine a published estimate with new local data, kept within the two conjugate cases that need no sampling.
+
+### D260. Experts' judgments pooled into a distribution — Adopted
+- **What:** `pex_elicit(judgments, dist, weights)`: each expert's quantiles fitted by least squares on the quantile scale (normal and lognormal by a straight line on the normal quantiles; beta and gamma by `optim()`), a linear opinion pool of the experts' distribution functions (equal weights unless given), its 5th to 95th percentiles found by `uniroot()`, and one distribution of the family fitted to them, the parameter's new distribution (`pex_set_distribution()`). Chips in bins are read as each bin's upper edge with the share of chips at or below it (SHELF's roulette method). The calculator card's form *elicit* takes the percentiles and one line per expert.
+- **Why:** SHELF's quantile and roulette methods are the usual ways to elicit an input without data; the linear pool is SHELF's default. Base R only, no new dependency.
