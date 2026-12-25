@@ -974,6 +974,117 @@ pexeasy_app <- function(model = NULL) {
     "strategy in time order.")
 )
 
+# The sources of the glossary's definitions (D309), shown in the glossary and
+# behind the "i" buttons. Each is a citation and, where there is one, its
+# link; the articles were checked in PubMed.
+.pex_term_sources <- list(
+  briggs = c(paste("Briggs AH, Weinstein MC, Fenwick EAL, et al. Model parameter estimation",
+                   "and uncertainty: a report of the ISPOR-SMDM Modeling Good Research",
+                   "Practices Task Force-6. Value Health. 2012;15(6):835-842."),
+             "https://doi.org/10.1016/j.jval.2012.04.014"),
+  drummond = c(paste("Drummond MF, Sculpher MJ, Claxton K, Stoddart GL, Torrance GW.",
+                     "Methods for the economic evaluation of health care programmes. 4th",
+                     "ed. Oxford: Oxford University Press; 2015."), ""),
+  elbasha = c(paste("Elbasha EH, Chhatwal J. Theoretical foundations and practical",
+                    "applications of within-cycle correction methods. Med Decis Making.",
+                    "2016;36(1):115-131."), "https://doi.org/10.1177/0272989X15585121"),
+  fenwick = c(paste("Fenwick E, Claxton K, Sculpher M. Representing uncertainty: the role",
+                    "of cost-effectiveness acceptability curves. Health Econ.",
+                    "2001;10(8):779-787."), "https://doi.org/10.1002/hec.635"),
+  guyot = c(paste("Guyot P, Ades AE, Ouwens MJNM, Welton NJ. Enhanced secondary analysis",
+                  "of survival data: reconstructing the data from published Kaplan-Meier",
+                  "survival curves. BMC Med Res Methodol. 2012;12:9."),
+            "https://doi.org/10.1186/1471-2288-12-9"),
+  karnon = c(paste("Karnon J, Stahl J, Brennan A, Caro JJ, Mar J, M\u00f6ller J. Modeling",
+                   "using discrete event simulation: a report of the ISPOR-SMDM Modeling",
+                   "Good Research Practices Task Force-4. Value Health. 2012;15(6):821-827."),
+             "https://doi.org/10.1016/j.jval.2012.04.013"),
+  lambert = c(paste("Lambert PC, Thompson JR, Weston CL, Dickman PW. Estimating and",
+                    "modeling the cure fraction in population-based cancer survival",
+                    "analysis. Biostatistics. 2007;8(3):576-594."),
+              "https://doi.org/10.1093/biostatistics/kxl030"),
+  latimer = c(paste("Latimer NR. Survival analysis for economic evaluations alongside",
+                    "clinical trials - extrapolation with patient-level data:",
+                    "inconsistencies, limitations, and a practical guide. Med Decis",
+                    "Making. 2013;33(6):743-754."), "https://doi.org/10.1177/0272989X12472398"),
+  ohagan = c(paste("O'Hagan A, Stevenson M, Madan J. Monte Carlo probabilistic sensitivity",
+                   "analysis for patient level simulation models: efficient estimation of",
+                   "mean and variance using ANOVA. Health Econ. 2007;16(10):1009-1023."),
+             "https://doi.org/10.1002/hec.1199"),
+  rothery = c(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
+                    "analytical methods: report 2 of the ISPOR Value of Information Analysis",
+                    "Emerging Good Practices Task Force. Value Health. 2020;23(3):277-286."),
+              "https://doi.org/10.1016/j.jval.2020.01.004"),
+  royston = c(paste("Royston P, Parmar MKB. Flexible parametric proportional-hazards and",
+                    "proportional-odds models for censored survival data. Stat Med.",
+                    "2002;21(15):2175-2197."), "https://doi.org/10.1002/sim.1203"),
+  sanchez = c(paste("Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for",
+                    "Health Technology Assessments in R using Discrete EveNts. R package",
+                    "version 2.0.6."), "https://CRAN.R-project.org/package=WARDEN"),
+  sanders = c(paste("Sanders GD, Neumann PJ, Basu A, et al. Recommendations for conduct,",
+                    "methodological practices, and reporting of cost-effectiveness analyses:",
+                    "Second Panel on Cost-Effectiveness in Health and Medicine. JAMA.",
+                    "2016;316(10):1093-1103."), "https://doi.org/10.1001/jama.2016.12195"),
+  siebert = c(paste("Siebert U, Alagoz O, Bayoumi AM, et al. State-transition modeling: a",
+                    "report of the ISPOR-SMDM Modeling Good Research Practices Task",
+                    "Force-3. Value Health. 2012;15(6):812-820."),
+              "https://doi.org/10.1016/j.jval.2012.06.014"),
+  stinnett = c(paste("Stinnett AA, Mullahy J. Net health benefits: a new framework for the",
+                     "analysis of uncertainty in cost-effectiveness analysis. Med Decis",
+                     "Making. 1998;18(2 Suppl):S68-S80."),
+               "https://doi.org/10.1177/0272989X98018002S09"),
+  strong = c(paste("Strong M, Oakley JE, Brennan A. Estimating multiparameter partial",
+                   "expected value of perfect information from a probabilistic sensitivity",
+                   "analysis sample: a nonparametric regression approach. Med Decis Making.",
+                   "2014;34(3):311-326."), "https://doi.org/10.1177/0272989X13505910"),
+  woods = c(paste("Woods BS, Sideris E, Palmer S, Latimer N, Soares M. Partitioned survival",
+                  "and state transition models for healthcare decision making in oncology:",
+                  "where are we now? Value Health. 2020;23(12):1613-1621."),
+            "https://doi.org/10.1016/j.jval.2020.08.2094"))
+
+# Each glossary term's source; the complement (C) is PExEasy's own notation.
+.pex_glossary_sources <- c(
+  "Markov cohort model" = "siebert", "Health state" = "siebert", "Cycle" = "siebert",
+  "Time horizon" = "sanders", "Strategy" = "drummond", "Transition probability" = "siebert",
+  "Partitioned survival model" = "woods", "Decision tree" = "drummond",
+  "Time in a state (tunnel states)" = "siebert", "Survival curve" = "latimer",
+  "Fitting a survival curve (AIC)" = "latimer",
+  "Patient data rebuilt from a published curve" = "guyot",
+  "Spline curve (Royston-Parmar)" = "royston", "Cure fraction (mixture cure model)" = "lambert",
+  "Rate and probability" = "siebert", "Utility" = "drummond", "QALY" = "drummond",
+  "Discounting" = "sanders", "Within-cycle correction" = "elbasha", "ICER" = "drummond",
+  "Net monetary benefit (NMB)" = "stinnett", "Dominated" = "drummond",
+  "Willingness-to-pay threshold" = "sanders", "DSA" = "briggs", "Threshold analysis" = "briggs",
+  "Scenario analysis" = "briggs", "PSA" = "briggs", "Correlated parameters" = "briggs",
+  "Set of samples" = "briggs", "Standard error from a confidence interval" = "briggs",
+  "CEAC" = "fenwick", "EVPI" = "rothery", "EVPPI" = "strong", "Monte Carlo error" = "ohagan",
+  "Population value of information" = "rothery", "Patient-level simulation" = "karnon",
+  "Event" = "karnon", "Item" = "sanchez", "Reaction" = "sanchez", "Resource" = "karnon")
+
+# A term's source as a line of text with its link, or NULL.
+.pex_term_source <- function(term) {
+  key <- .pex_glossary_sources[term]
+  if (is.na(key)) return(NULL)
+  src <- .pex_term_sources[[key]]
+  shiny::tags$span(class = "pex-term-source", "Source: ", src[1L],
+                   if (nzchar(src[2L])) {
+                     shiny::tagList(" ", shiny::tags$a(href = src[2L], target = "_blank",
+                                                       rel = "noopener noreferrer", src[2L]))
+                   })
+}
+
+# A label followed by an "i" button (D309) whose popover gives the glossary's
+# definition of `term` and its source.
+.pex_term <- function(label, term) {
+  definition <- c(.pex_glossary, .pex_des_glossary)[[term]]
+  shiny::tags$span(
+    label, " ",
+    bslib::popover(
+      shiny::tags$button(type = "button", class = "pex-info",
+                         `aria-label` = paste0("What is this? (", term, ")"), "i"),
+      shiny::tags$p(definition), .pex_term_source(term), title = term))
+}
+
 # What the formulas of a simulation's items and reactions can use (D86).
 .pex_des_formula_help <- function() {
   rows <- list(
@@ -1675,14 +1786,17 @@ pexeasy_app <- function(model = NULL) {
           cycles_only(bslib::card(
             bslib::card_header("Time"),
             shiny::div(class = "pex-inline",
-                       shiny::numericInput("set_cycle_length", "Cycle length", 1, min = 0,
+                       shiny::numericInput("set_cycle_length",
+                                           .pex_term("Cycle length", "Cycle"), 1, min = 0,
                                            width = "9rem", updateOn = "blur"),
                        shiny::selectInput("set_cycle_unit", "Unit", .pex_choices$cycle_unit,
                                           width = "9rem")),
-            shiny::numericInput("set_horizon", "Time horizon (years)", 20, min = 0,
+            shiny::numericInput("set_horizon",
+                                .pex_term("Time horizon (years)", "Time horizon"), 20, min = 0,
                                 updateOn = "blur"),
             shiny::textOutput("horizon_note"),
-            shiny::selectInput("set_correction", "Within-cycle correction",
+            shiny::selectInput("set_correction",
+                               .pex_term("Within-cycle correction", "Within-cycle correction"),
                                c("Trapezoidal (half-cycle)" = "trapezoid",
                                  "Simpson's 1/3 rule" = "simpson",
                                  "None: count people at the start of each cycle" = "start",
@@ -1752,7 +1866,9 @@ pexeasy_app <- function(model = NULL) {
                                         width = "15rem"),
                      shiny::actionButton("apply_preset", "Use", class = "pex-btn-inline")),
           not_tree_only(
-            shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
+            shiny::numericInput("set_disc_costs",
+                                .pex_term("Discount rate for costs (% per year)",
+                                          "Discounting"), 3.5,
                                 min = 0, step = 0.5, updateOn = "blur"),
             shiny::numericInput("set_disc_effects",
                                 "Discount rate for QALYs and life years (% per year)",
@@ -1778,7 +1894,8 @@ pexeasy_app <- function(model = NULL) {
                        shiny::textInput("set_disc_effects_after",
                                         "Then for QALYs and life years (% per year)", "",
                                         width = "16rem", updateOn = "blur"))),
-          shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
+          shiny::numericInput("set_wtp", .pex_term("Willingness to pay per QALY",
+                                                    "Willingness-to-pay threshold"), 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           # A country's threshold (D273) sets the willingness to pay.
           shiny::div(class = "pex-inline",
@@ -3145,7 +3262,7 @@ pexeasy_app <- function(model = NULL) {
                                        width = "16rem",
                                        options = list(allowEmptyOption = TRUE,
                                                       placeholder = "Base case")),
-                 shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
+                 shiny::numericInput("psa_n", .pex_term("Number of samples", "PSA"), 1000, min = 10,
                                      max = 20000, step = 500, width = "10rem",
                                      updateOn = "blur"),
                  shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
@@ -3206,7 +3323,7 @@ pexeasy_app <- function(model = NULL) {
                              "Value of information, on a log scale: a curve that stops has",
                              "reached 0 (the strategy is best in every sample)."),
                     .pex_plot_output("psa_loss", 440, readout = TRUE)), "value_of_information"),
-        .pex_expert(bslib::card(bslib::card_header("Value of information"),
+        .pex_expert(bslib::card(bslib::card_header(.pex_term("Value of information", "EVPI")),
                     shiny::p(class = "text-muted",
                              "What removing all uncertainty would be worth (EVPI), per",
                              "person or, with the people treated each year, for everyone",
@@ -3226,7 +3343,8 @@ pexeasy_app <- function(model = NULL) {
                                                    updateOn = "blur")),
                     shiny::uiOutput("voi_note"),
                     .pex_plot_output("psa_evpi", 400, readout = TRUE)), "value_of_information"),
-        .pex_expert(bslib::card(bslib::card_header("Value of information by parameter"),
+        .pex_expert(bslib::card(bslib::card_header(.pex_term("Value of information by parameter",
+                                                             "EVPPI")),
                     shiny::p(class = "text-muted",
                              "What removing the uncertainty in one parameter, or in a group",
                              "of parameters together, would be worth (EVPPI) at the PSA's",
@@ -3559,7 +3677,8 @@ pexeasy_app <- function(model = NULL) {
                 shiny::tags$dl(class = "pex-glossary",
                                lapply(names(glossary), function(term) {
                                  shiny::tagList(shiny::tags$dt(term),
-                                                shiny::tags$dd(glossary[[term]]))
+                                                shiny::tags$dd(glossary[[term]], " ",
+                                                               .pex_term_source(term)))
                                }))),
     shiny::div(
       bslib::card(bslib::card_header("Writing formulas"),

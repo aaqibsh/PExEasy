@@ -3279,3 +3279,15 @@ test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   .pex_plot_file(function() stop("Run the PSA first."), png_file, "png", 600, 400)
   expect_gt(file.size(png_file), 500)
 })
+
+test_that("glossary terms have sources and \"i\" buttons show them (D309)", {
+  terms <- names(c(.pex_glossary, .pex_des_glossary))
+  expect_setequal(setdiff(terms, names(.pex_glossary_sources)), "Complement (C)")
+  expect_true(all(names(.pex_glossary_sources) %in% terms))
+  expect_true(all(.pex_glossary_sources %in% names(.pex_term_sources)))
+  html <- as.character(.pex_term("Cycle length", "Cycle"))
+  expect_match(html, "pex-info", fixed = TRUE)
+  expect_match(html, "Siebert U", fixed = TRUE)
+  expect_match(html, "https://doi.org/10.1016/j.jval.2012.06.014", fixed = TRUE)
+  expect_null(.pex_term_source("Complement (C)"))
+})

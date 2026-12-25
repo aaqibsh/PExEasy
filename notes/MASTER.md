@@ -145,7 +145,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 60 | A phone and tablet layout; a dark mode | | Low | M and S | Chosen |
 | 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Deferred |
 | 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | Chosen |
-| 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Chosen |
+| 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Done |
 | 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Deferred |
 
 ### Built-in data

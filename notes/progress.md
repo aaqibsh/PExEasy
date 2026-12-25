@@ -28280,6 +28280,10 @@ R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patie
 
 `.pex_formula_probe()`, `.pex_formula_functions()` (R/pex_expr_f.R); server observer and names; pex-grid.js hint box; pex.css. One test (run once: 7 passed). The browser check of group 8's interface items (55, 60, 54) is one walk at the end of the group.
 
+## 11.177 The "i" buttons with referenced definitions (D309)
+
+R/pex_app_f.R: sources, glossary lines, `.pex_term()`; pex.css. Sources checked in PubMed: Siebert 2012 (10.1016/j.jval.2012.06.014), Woods 2020 (10.1016/j.jval.2020.08.2094), Latimer 2013 (10.1177/0272989X12472398), Royston and Parmar 2002 (10.1002/sim.1203), Guyot 2012 (10.1186/1471-2288-12-9), Sanders 2016 (10.1001/jama.2016.12195), Stinnett and Mullahy 1998 (10.1177/0272989X98018002S09), Fenwick 2001 (10.1002/hec.635), O'Hagan 2007 (10.1002/hec.1199), Karnon 2012 (10.1016/j.jval.2012.04.013), Lambert 2007 (10.1093/biostatistics/kxl030); the others come from the methods text's list. One test (run once: 7 passed); the page builds.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
