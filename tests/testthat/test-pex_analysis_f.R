@@ -3042,3 +3042,14 @@ test_that("pex_eligible, pex_uptake and pex_set_budget's uptake fill a budget (D
   expect_equal(b$new[b$strategy == "Combination"], c(20, 20))
   expect_equal(b$new[b$strategy == "Monotherapy"], c(80, 30))
 })
+
+test_that("pex_severity applies the Dutch and Norwegian rules (D282)", {
+  m <- pex_example("hiv")
+  r <- pex_run(m)
+  q <- r$summary$qaly[1L]
+  nl <- suppressWarnings(pex_severity(r, general_qalys = q / (1 - 0.5), weights = "netherlands"))
+  expect_equal(c(nl$weight, nl$wtp), c(2.5, 20000))
+  no <- suppressWarnings(pex_severity(r, general_qalys = q + 13, weights = "norway"))
+  expect_equal(c(no$weight, no$wtp), c(2.2, 275000))
+  expect_warning(pex_severity(r, general_qalys = q + 13, weights = "norway"), "NOK")
+})

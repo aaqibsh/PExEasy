@@ -97,6 +97,7 @@ reference:
       - pex_implementation
       - pex_health_displaced
       - pex_severity
+      - pex_severity_weights
       - pex_dcea
       - pex_dcea_england
       - pex_plot_dcea

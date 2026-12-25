@@ -5913,6 +5913,46 @@ print.pex_scenarios <- function(x, ...) {
 .pex_nice_severity <- data.frame(weight = c(1.2, 1.7), proportional = c(0.85, 0.95),
                                  absolute = c(12, 18))
 
+#' Severity rules of HTA agencies as QALY weights
+#'
+#' The severity rules of NICE, the Netherlands and Norway as the weights of
+#' [pex_severity()] (D282). NICE weights QALYs by 1.2 or 1.7. The Netherlands
+#' (Zorginstituut Nederland, Cost-effectiveness in practice, 2015) has
+#' reference values of 20,000, 50,000 and 80,000 euros per QALY for a burden
+#' of disease (proportional shortfall) from 0.1, 0.41 and 0.71: weights 1, 2.5
+#' and 4 at 20,000 euros. Norway (Meld. St. 34 (2015-2016) and the Norwegian
+#' Medicines Agency's guidelines) has six classes of absolute shortfall, from
+#' 0, 4, 8, 12, 16 and 20 QALYs, with thresholds of 275,000 to 825,000 kroner
+#' per QALY: weights 1 to 3 at 275,000 kroner. Each agency says how to compute
+#' its shortfall (discounting, life tables and utilities): give
+#' [pex_severity()] the general population's QALYs computed that way.
+#'
+#' @param agency `"nice"`, `"netherlands"` or `"norway"`.
+#'
+#' @return A data frame with columns `weight`, `proportional` and `absolute`,
+#'   with attributes `wtp` (the threshold the weights multiply, `NULL` for
+#'   NICE, which keeps the model's) and `currency`.
+#' @seealso [pex_severity()]
+#' @export
+#'
+#' @examples
+#' pex_severity_weights("norway")
+#' sev <- pex_severity(pex_run(pex_example("hiv")), general_qalys = 20,
+#'                     weights = "netherlands")
+pex_severity_weights <- function(agency = c("nice", "netherlands", "norway")) {
+  agency <- match.arg(agency)
+  switch(agency,
+         nice = structure(.pex_nice_severity, currency = "GBP"),
+         netherlands = structure(data.frame(weight = c(1, 2.5, 4),
+                                            proportional = c(0.1, 0.41, 0.71),
+                                            absolute = NA_real_),
+                                 wtp = 20000, currency = "EUR"),
+         norway = structure(data.frame(weight = c(1, 1.4, 1.8, 2.2, 2.6, 3),
+                                       proportional = NA_real_,
+                                       absolute = c(0, 4, 8, 12, 16, 20)),
+                            wtp = 275000, currency = "NOK"))
+}
+
 #' Severity of the condition: the QALY shortfall and NICE's QALY weight
 #'
 #' `pex_severity()` gives how many of the general population's expected QALYs
@@ -5959,7 +5999,9 @@ print.pex_scenarios <- function(x, ...) {
 #'   setting (or the first strategy).
 #' @param wtp Willingness to pay per QALY of the INMB; defaults to the model
 #'   setting.
-#' @param weights `NULL` for NICE's weights, or a data frame of other weights
+#' @param weights `NULL` for NICE's weights, an agency of
+#'   [pex_severity_weights()] (`"netherlands"`, `"norway"`; its threshold then
+#'   becomes the default `wtp`), or a data frame of other weights
 #'   with columns `weight`, `proportional` and `absolute`: each row's weight
 #'   applies from that proportional or that absolute shortfall on (`NA` for a
 #'   shortfall that does not count), the highest weight that applies is used,
@@ -6011,6 +6053,21 @@ pex_severity <- function(results, general_qalys = NULL, comparator = NULL, wtp =
     stop("pex_severity(): give the expected QALYs of the general population of the same ",
          "age and sex, a number above 0 (the argument general_qalys or the model's ",
          "analysis setting general_qalys).", call. = FALSE)
+  }
+  # An agency's rule brings its threshold and currency (D282).
+  if (is.character(weights)) {
+    if (length(weights) != 1L || !weights %in% c("nice", "netherlands", "norway")) {
+      stop("pex_severity(): 'weights' must be \"nice\", \"netherlands\", \"norway\" or a ",
+           "data frame.", call. = FALSE)
+    }
+    rule <- pex_severity_weights(weights)
+    wtp <- wtp %||% attr(rule, "wtp")
+    if (!is.null(attr(rule, "wtp")) && !identical(attr(rule, "currency"),
+                                                  model$settings$currency)) {
+      warning("pex_severity(): the rule's threshold is in ", attr(rule, "currency"),
+              " but the model's currency is ", model$settings$currency, ".", call. = FALSE)
+    }
+    weights <- rule
   }
   w <- .pex_severity_weights(weights)
   s <- results$summary

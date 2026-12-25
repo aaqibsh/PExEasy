@@ -35,7 +35,9 @@ setting (or the first strategy).}
 \item{wtp}{Willingness to pay per QALY of the INMB; defaults to the model
 setting.}
 
-\item{weights}{\code{NULL} for NICE's weights, or a data frame of other weights
+\item{weights}{\code{NULL} for NICE's weights, an agency of
+\code{\link[=pex_severity_weights]{pex_severity_weights()}} (\code{"netherlands"}, \code{"norway"}; its threshold then
+becomes the default \code{wtp}), or a data frame of other weights
 with columns \code{weight}, \code{proportional} and \code{absolute}: each row's weight
 applies from that proportional or that absolute shortfall on (\code{NA} for a
 shortfall that does not count), the highest weight that applies is used,

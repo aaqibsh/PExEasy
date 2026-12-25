@@ -75,7 +75,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Chosen |
 | 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | Done |
 | 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | Chosen |
-| 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | Chosen |
+| 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | Done |
 
 ### Survival curves
 

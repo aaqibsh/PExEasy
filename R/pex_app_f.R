@@ -2496,6 +2496,12 @@ pexeasy_app <- function(model = NULL) {
                "same age and sex, discounted as the model's, and run the model over a lifetime."),
       shiny::numericInput("sev_general", "Expected QALYs of the general population", NA,
                           min = 0, step = 0.1, width = "20rem"),
+      # Other agencies' rules (D282).
+      shiny::selectInput("sev_rule", "Severity rule",
+                         c("NICE: QALY weights 1.2 and 1.7" = "nice",
+                           "Netherlands: 20,000, 50,000 or 80,000 euros per QALY" = "netherlands",
+                           "Norway: 275,000 to 825,000 kroner per QALY" = "norway"),
+                         width = "26rem"),
       bslib::accordion(
         open = FALSE, class = "mb-2",
         bslib::accordion_panel(
@@ -5991,7 +5997,9 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(is.finite(g) && g > 0, paste(
         "Give the expected QALYs of the general population of the same age and sex to see",
         "the QALY shortfall and the weight.")))
-      pex_severity(res, general_qalys = g)
+      rule <- input$sev_rule %||% "nice"
+      suppressWarnings(pex_severity(res, general_qalys = g,
+                                    weights = if (rule == "nice") NULL else rule))
     })
     output$res_severity <- shiny::renderTable(.pex_severity_table(severity_run()), align = "lr")
     output$res_severity_comparison <- shiny::renderTable({
