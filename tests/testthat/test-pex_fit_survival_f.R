@@ -857,3 +857,20 @@ test_that("pex_add_curve_scenarios adds a scenario of each curve alone (D254)", 
   expect_identical(sum(one$value == "1"), 1L)
   expect_identical(nrow(pex_validate(m)[grepl("Scenario", pex_validate(m)$section), ]), 0L)
 })
+
+test_that("pex_fit_piecewise fits constant hazards and pex_ph_test tests them (D269)", {
+  expect_equal(surv_pwexp(3, c(0, 2), c(0.1, 0.3)), exp(-0.5))
+  expect_equal(tp_pwexp(1, 2, c(0, 2), c(0.1, 0.3)), 1 - exp(-0.4))
+  set.seed(4)
+  d <- data.frame(time = c(rexp(150, 0.2), rexp(150, 0.1)), event = rbinom(300, 1, 0.9),
+                  arm = rep(c("A", "B"), each = 150))
+  fit <- pex_fit_piecewise(d, "time", "event", "os", cuts = c(2, 5), group = "arm")
+  a <- d[d$arm == "A", ]
+  expect_equal(fit$parameters$value[1], sum(a$event == 1 & a$time <= 2) / sum(pmin(a$time, 2)))
+  m <- pex_add_survival_fit(pex_example("hiv"), fit)
+  m$calculations <- rbind(m$calculations, data.frame(name = "s_os", description = "",
+                                                     expression = fit$formulas$survival[1]))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_identical(fit$ph_test$df, 2L)
+  expect_gte(fit$ph_test$statistic, 0)
+})

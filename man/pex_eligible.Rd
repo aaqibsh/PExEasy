@@ -26,8 +26,8 @@ prevalence, the share diagnosed and the share treated, each year's
 population growing by \code{growth}: for \code{\link[=pex_set_budget]{pex_set_budget()}}'s \code{eligible}.
 }
 \examples{
-pex_eligible(1e6, c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8), years = 5,
-             growth = 0.005)
+pex_eligible(1e6, c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8),
+             years = 5, growth = 0.005)
 }
 \seealso{
 \code{\link[=pex_set_budget]{pex_set_budget()}}, \code{\link[=pex_uptake]{pex_uptake()}}

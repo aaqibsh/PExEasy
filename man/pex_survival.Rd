@@ -21,6 +21,8 @@
 \alias{surv_lognormal}
 \alias{surv_gamma}
 \alias{surv_gengamma}
+\alias{tp_pwexp}
+\alias{surv_pwexp}
 \alias{surv_spline}
 \alias{surv_spline_odds}
 \alias{surv_spline_normal}
@@ -64,6 +66,10 @@ surv_gamma(time, shape, rate)
 
 surv_gengamma(time, mu, sigma, Q)
 
+tp_pwexp(time, cycle_length, cuts, rates)
+
+surv_pwexp(time, cuts, rates)
+
 surv_spline(time, gamma, knots)
 
 surv_spline_odds(time, gamma, knots)
@@ -94,6 +100,10 @@ value of \code{time}.}
 
 \item{knots}{Knots of a spline curve on log time, increasing, as many as
 coefficients: a vector, or a matrix with one row per value of \code{time}.}
+
+\item{cuts, rates}{For a piecewise exponential curve (D269): the times at
+which each constant hazard starts, the first 0, and the hazards, both as
+\code{c()} of the same number of values.}
 }
 \value{
 A numeric vector of probabilities: of the event in the cycle for

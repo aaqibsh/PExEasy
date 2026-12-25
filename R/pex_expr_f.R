@@ -24,15 +24,19 @@
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
                         "tp_gamma", "tp_gengamma", "tp_spline", "tp_spline_odds",
-                        "tp_spline_normal")
+                        "tp_spline_normal", "tp_pwexp")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
                      "surv_gamma", "surv_gengamma", "surv_spline", "surv_spline_odds",
-                     "surv_spline_normal")
-# Spline curves take their coefficients and knots as c(...), the only place
-# where formulas allow c() (see .pex_check_ast()).
+                     "surv_spline_normal", "surv_pwexp")
+# Spline curves take their coefficients and knots as c(...), and piecewise
+# exponential curves their times and rates (D269), the only places where
+# formulas allow c() (see .pex_check_ast()).
 .pex_spline_funs <- c("tp_spline", "tp_spline_odds", "tp_spline_normal",
                       "surv_spline", "surv_spline_odds", "surv_spline_normal")
+.pex_vector_args <- c(
+  stats::setNames(rep(list(c("gamma", "knots")), length(.pex_spline_funs)), .pex_spline_funs),
+  list(tp_pwexp = c("cuts", "rates"), surv_pwexp = c("cuts", "rates")))
 
 # Arguments of the formulas' functions that can be negative (see
 # .pex_signed_parameters()): the survival helpers', the times of waning_hr(),
@@ -977,6 +981,59 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   out
 }
 
+# The cumulative hazard of a piecewise exponential curve (D269): the rates
+# hold from each time in `cuts` (the first 0) to the next, the last for ever.
+# `cuts` and `rates` are vectors (one curve) or matrices with one row per
+# value, as c() gives them, recycled with `time`.
+.pex_pwexp_cumhaz <- function(time, cuts, rates, fn) {
+  if (!is.matrix(cuts)) cuts <- matrix(cuts, nrow = 1L)
+  if (!is.matrix(rates)) rates <- matrix(rates, nrow = 1L)
+  .pex_check_finite(cuts, "cuts", fn)
+  .pex_check_finite(rates, "rates", fn)
+  k <- ncol(cuts)
+  if (ncol(rates) != k) {
+    stop(fn, "(): 'cuts' and 'rates' need the same number of values (", k, " and ",
+         ncol(rates), ").", call. = FALSE)
+  }
+  if (any(cuts[, 1L] != 0) || (k > 1L && any(cuts[, -1L] <= cuts[, -k]))) {
+    stop(fn, "(): 'cuts' must start at 0 and increase.", call. = FALSE)
+  }
+  if (any(rates < 0)) stop(fn, "(): the 'rates' must be 0 or more.", call. = FALSE)
+  lens <- c(length(time), nrow(cuts), nrow(rates))
+  if (any(lens == 0L)) return(numeric(0))
+  n <- max(lens)
+  if (any(n %% lens != 0L)) {
+    stop(fn, "(): the lengths of 'time' and of the rows of 'cuts' and 'rates' do not match.",
+         call. = FALSE)
+  }
+  column <- function(m, j) if (nrow(m) == 1L) m[1L, j] else rep_len(m[, j], n)
+  t <- rep_len(time, n)
+  h <- numeric(n)
+  for (j in seq_len(k)) {
+    end <- if (j < k) column(cuts, j + 1L) else Inf
+    h <- h + column(rates, j) * pmax(pmin(t, end) - column(cuts, j), 0)
+  }
+  h
+}
+
+#' @rdname pex_survival
+#' @param cuts,rates For a piecewise exponential curve (D269): the times at
+#'   which each constant hazard starts, the first 0, and the hazards, both as
+#'   `c()` of the same number of values.
+#' @export
+tp_pwexp <- function(time, cycle_length, cuts, rates) {
+  time <- .pex_check_tp(time, cycle_length, "tp_pwexp")
+  -expm1(-(.pex_pwexp_cumhaz(time + cycle_length, cuts, rates, "tp_pwexp") -
+             .pex_pwexp_cumhaz(time, cuts, rates, "tp_pwexp")))
+}
+
+#' @rdname pex_survival
+#' @export
+surv_pwexp <- function(time, cuts, rates) {
+  time <- .pex_check_time(time, "surv_pwexp")
+  exp(-.pex_pwexp_cumhaz(time, cuts, rates, "surv_pwexp"))
+}
+
 #' @rdname pex_survival
 #' @export
 surv_spline <- function(time, gamma, knots) {
@@ -1110,6 +1167,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$surv_spline <- surv_spline
   env$surv_spline_odds <- surv_spline_odds
   env$surv_spline_normal <- surv_spline_normal
+  env$tp_pwexp <- tp_pwexp
+  env$surv_pwexp <- surv_pwexp
   env$c <- .pex_formula_c
   env$lookup <- .pex_lookup
   lockEnvironment(env, bindings = TRUE)
@@ -1312,26 +1371,30 @@ surv_spline_normal <- function(time, gamma, knots) {
           fail("unknown table '", as.character(args[[1L]]), "' in lookup().")
         }
         walk(args[[2L]])
-      } else if (fname %in% .pex_spline_funs) {
-        # The coefficients and the knots, each as c() of two or more
-        # formulas, the same number in both.
+      } else if (fname %in% names(.pex_vector_args)) {
+        # A spline's coefficients and knots, or a piecewise curve's times and
+        # rates (D269), each as c() of two or more formulas, the same number in
+        # both.
         m <- tryCatch(as.list(match.call(get(fname, mode = "function"), e))[-1L],
                       error = function(err) NULL)
         if (is.null(m)) fail(fname, "(): an argument is unknown, extra or given twice.")
-        for (nm in c("gamma", "knots")) {
+        vec <- .pex_vector_args[[fname]]
+        examples <- c(gamma = "c(gamma0, gamma1, gamma2)", knots = "c(-1.2, 0.5, 2.1)",
+                      cuts = "c(0, 1, 3)", rates = "c(rate1, rate2, rate3)")
+        for (nm in vec) {
           a <- m[[nm]]
           if (!is.call(a) || !identical(a[[1L]], as.name("c")) || length(a) < 3L) {
             fail(fname, "(): write '", nm, "' as c() of at least two values, e.g. ",
-                 if (nm == "gamma") "c(gamma0, gamma1, gamma2)" else "c(-1.2, 0.5, 2.1)", ".")
+                 examples[[nm]], ".")
           }
           if (any(as.character(a)[-1L] == "")) fail("a function argument is missing.")
         }
-        if (length(m$gamma) != length(m$knots)) {
-          fail(fname, "(): 'gamma' and 'knots' need the same number of values (",
-               length(m$gamma) - 1L, " and ", length(m$knots) - 1L, ").")
+        if (length(m[[vec[1L]]]) != length(m[[vec[2L]]])) {
+          fail(fname, "(): '", vec[1L], "' and '", vec[2L], "' need the same number of values (",
+               length(m[[vec[1L]]]) - 1L, " and ", length(m[[vec[2L]]]) - 1L, ").")
         }
         for (nm in names(m)) {
-          values <- if (nm %in% c("gamma", "knots")) as.list(m[[nm]])[-1L] else list(m[[nm]])
+          values <- if (nm %in% vec) as.list(m[[nm]])[-1L] else list(m[[nm]])
           for (a in values) walk(a)
         }
       } else if (fname %in% .pex_stats_funs) {

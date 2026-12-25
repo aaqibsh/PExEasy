@@ -28120,6 +28120,10 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 `pex_eligible()`, `pex_uptake()` and `pex_set_budget(uptake, strategy)` (R/pex_analysis_f.R); the dialog's rows (`bs_pop`, `bs_frac`, `bs_growth`, `bs_years`, `bs_fill_eligible`; `bs_up_strategy`, `bs_up_peak`, `bs_up_years`, `bs_up_shape`, `bs_fill_uptake`). One test (run once: 5 passed).
 
+## 11.137 Piecewise exponential curves and a test of proportional hazards (D269)
+
+`.pex_pwexp_cumhaz()`, `tp_pwexp()`, `surv_pwexp()`, `.pex_vector_args` and the checker (R/pex_expr_f.R), a help row; `.pex_pw_split()`, `.pex_pw_data()`, `.pex_pw_cuts()`, `pex_fit_piecewise()`, `pex_ph_test()` with its print method (R/pex_fit_survival_f.R); page 6a's panel (`pw_cuts`, `pw_fit`, `pw_add`, `pw_result`). One test (run once: 6 passed); on exponential data with a hazard ratio of 0.5 the test gives p = 0.97 and a hazard ratio of 0.47.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

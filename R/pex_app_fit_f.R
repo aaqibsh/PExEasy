@@ -805,6 +805,23 @@
         shiny::checkboxInput("fit_scenarios", "And a scenario with each curve alone", TRUE)),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fit_add", "Add the parameters to the model")),
+      # A piecewise exponential curve and the test of proportional hazards
+      # (D269), from the same file, columns, groups, name and unit.
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Piecewise exponential curve and test of proportional hazards",
+          shiny::p(class = "text-muted",
+                   "A constant hazard between the times given, in the unit of the data. With",
+                   "two groups or more, the test says whether one hazard ratio fits the whole",
+                   "time (a small p-value says it does not)."),
+          shiny::div(class = "pex-inline",
+                     shiny::textInput("pw_cuts", "New hazard from (such as 6 12 24)", "",
+                                      width = "16rem"),
+                     shiny::actionButton("pw_fit", "Fit", class = "mt-4"),
+                     shiny::actionButton("pw_add", "Add the parameters to the model",
+                                         class = "mt-4")),
+          shiny::uiOutput("pw_result"))),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("fit_strategy", "Strategy", character(0), width = "14rem"),
                  shiny::conditionalPanel(
@@ -1321,6 +1338,46 @@
     if (is.null(curve$weights) || !isTRUE(input$fit_scenarios)) return(m)
     pex_add_curve_scenarios(m, curve)
   }
+  # The piecewise exponential curve (D269).
+  pw_fit <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$pw_fit, {
+    d <- file_data()
+    group <- NULL
+    if (!is.null(d) && chosen(input$fit_group) && input$fit_group %in% names(d)) {
+      d <- d[as.character(d[[input$fit_group]]) %in% input$fit_groups, , drop = FALSE]
+      if (length(unique(d[[input$fit_group]])) > 1L) group <- input$fit_group
+    }
+    name <- trimws(input$fit_name %||% "")
+    out <- tryCatch({
+      if (is.null(d)) stop("Choose a file with one row per person.", call. = FALSE)
+      if (!nzchar(name)) stop("Name the parameters, for example os.", call. = FALSE)
+      pex_fit_piecewise(d, input$fit_time, input$fit_event, name,
+                        cuts = .pex_number_list(input$pw_cuts), group = group,
+                        unit = input$fit_unit %||% "years")
+    }, error = function(e) sub("^pex_fit_piecewise\\(\\): ", "", conditionMessage(e)))
+    pw_fit(out)
+  })
+  output$pw_result <- shiny::renderUI({
+    x <- pw_fit()
+    if (is.null(x)) return(NULL)
+    if (is.character(x)) return(shiny::p(class = "text-danger", x))
+    text <- c(utils::capture.output(print(x)),
+              if (!is.null(x$ph_test)) c("", utils::capture.output(print(x$ph_test))))
+    shiny::tags$pre(paste(text, collapse = "\n"))
+  })
+  shiny::observeEvent(input$pw_add, {
+    x <- pw_fit()
+    if (!inherits(x, "pex_survival_fit")) {
+      shiny::showNotification("Fit the piecewise curve first.", type = "warning")
+      return()
+    }
+    m <- tryCatch(pex_add_survival_fit(model(), x), error = function(e) conditionMessage(e))
+    if (is.character(m)) return(shiny::showNotification(m, type = "error"))
+    set_model(m)
+    show_model()
+    shiny::showNotification(paste("Added; use the formulas shown in the transitions or curves."),
+                            type = "message")
+  })
   shiny::observeEvent(input$fit_add, {
     curve <- chosen_curve()
     if (is.null(curve)) return()

@@ -6131,8 +6131,8 @@ print.pex_severity <- function(x, ...) {
 #' @export
 #'
 #' @examples
-#' pex_eligible(1e6, c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8), years = 5,
-#'              growth = 0.005)
+#' pex_eligible(1e6, c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8),
+#'              years = 5, growth = 0.005)
 pex_eligible <- function(population, fractions = 1, years = 5, growth = 0) {
   fn <- "pex_eligible(): "
   if (!is.numeric(population) || length(population) != 1L || !is.finite(population) ||

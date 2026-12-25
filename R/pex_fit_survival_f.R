@@ -1604,3 +1604,223 @@ pex_add_curve_scenarios <- function(model, curve) {
   .pex_as_model(x)
 }
 
+
+# Piecewise exponential curves and a test of proportional hazards (D269) -------
+
+# Each interval's events and time at risk for times `t` with events `e`, the
+# intervals starting at `cuts` (the first 0), the last for ever.
+.pex_pw_split <- function(t, e, cuts) {
+  ends <- c(cuts[-1L], Inf)
+  at_risk <- pmax(outer(t, ends, pmin) - matrix(cuts, length(t), length(cuts), byrow = TRUE), 0)
+  hit <- outer(t, cuts, `>`) & outer(t, ends, `<=`) & (e == 1)
+  list(d = colSums(hit), E = colSums(at_risk))
+}
+
+# The columns time, event and group of `data`, checked, for `fn`.
+.pex_pw_data <- function(data, time, event, group, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.data.frame(data)) refuse("'data' must be a data frame.")
+  for (arg in c("time", "event", if (!is.null(group)) "group")) {
+    v <- get(arg)
+    if (!is.character(v) || length(v) != 1L || !v %in% names(data)) {
+      refuse("'", arg, "' must be the name of a column of 'data'.")
+    }
+  }
+  t <- data[[time]]
+  e <- data[[event]]
+  if (!is.numeric(t) || any(!is.finite(t) | t < 0)) {
+    refuse("the times must be numbers of 0 or more.")
+  }
+  if (!all(e %in% c(0, 1))) refuse("the events must be 1 (event) or 0 (censored).")
+  g <- if (is.null(group)) rep("all", length(t)) else as.character(data[[group]])
+  if (anyNA(g)) refuse("each person needs a group.")
+  list(t = t, e = e, g = g)
+}
+
+# The cuts of the intervals: 0 and the times given within the data, checked.
+.pex_pw_cuts <- function(cuts, t, fn) {
+  if (!is.numeric(cuts) || any(!is.finite(cuts)) || any(cuts <= 0)) {
+    stop(fn, "(): 'cuts' must be times above 0, where a new hazard starts.", call. = FALSE)
+  }
+  c(0, sort(unique(cuts[cuts < max(t)])))
+}
+
+#' Fit a piecewise exponential curve
+#'
+#' Fits a survival curve whose hazard is constant between chosen times (D269):
+#' each interval's hazard is its events divided by its time at risk, the
+#' maximum likelihood estimate, with a gamma distribution (shape the events,
+#' rate the time at risk) for the probabilistic analysis. The curve, in a
+#' group of the data or each group, uses [surv_pwexp()] and [tp_pwexp()] and
+#' is added to a model with [pex_add_survival_fit()]. With groups, the result
+#' also has [pex_ph_test()]'s test of proportional hazards over the same
+#' intervals.
+#'
+#' @inheritParams pex_fit_survival
+#' @param cuts The times, in the unit of the data, at which a new hazard
+#'   starts after time 0; those beyond the last time are left out.
+#'
+#' @return A `pex_survival_fit` object, as [pex_fit_survival()] gives, with the
+#'   distribution `"piecewise"`, the `cuts` in `curve`, and with groups
+#'   `ph_test`. An interval without events has a hazard of 0, fixed.
+#' @seealso [pex_ph_test()], [pex_add_survival_fit()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' d <- data.frame(time = rexp(200, 0.1), event = rbinom(200, 1, 0.8),
+#'                 arm = rep(c("A", "B"), 100))
+#' fit <- pex_fit_piecewise(d, "time", "event", "os", cuts = c(5, 10),
+#'                          group = "arm")
+#' fit
+pex_fit_piecewise <- function(data, time, event, name, cuts, group = NULL, unit = "years",
+                              clock = "time") {
+  fn <- "pex_fit_piecewise"
+  .pex_check_curve_args(name, unit, clock, fn)
+  x <- .pex_pw_data(data, time, event, group, fn)
+  cuts <- .pex_pw_cuts(cuts, x$t, fn)
+  groups <- unique(x$g)
+  per_year <- c(years = "", months = " * 12", weeks = " * 365.25 / 7", days = " * 365.25")[[unit]]
+  rows <- lapply(groups, function(g) {
+    k <- x$g == g
+    s <- .pex_pw_split(x$t[k], x$e[k], cuts)
+    stem <- if (is.null(group)) name else paste0(name, "_", make.names(g))
+    pn <- paste0(stem, "_rate", seq_along(cuts))
+    rate <- ifelse(s$E > 0, s$d / s$E, 0)
+    p <- data.frame(name = pn, description = paste0("Hazard per ", sub("s$", "", unit), " from ",
+                                                    .pex_num_text(cuts), if (!is.null(group)) {
+                                                      paste0(" (", g, ")")
+                                                    }),
+                    value = rate, dist = ifelse(s$d > 0, "gamma", "fixed"),
+                    se = ifelse(s$d > 0, sqrt(s$d) / s$E, NA_real_), min = NA_real_,
+                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = "",
+                    unit = "", stringsAsFactors = FALSE)
+    args <- paste0("c(", paste(.pex_num_text(cuts), collapse = ", "), "), c(",
+                   paste(pn, collapse = ", "), ")")
+    list(parameters = p, ll = sum(ifelse(s$d > 0, s$d * log(rate), 0) - rate * s$E),
+         survival = paste0("surv_pwexp(", clock, per_year, ", ", args, ")"),
+         probability = paste0("tp_pwexp(", clock, per_year, ", cycle_length", per_year, ", ",
+                              args, ")"), n = sum(k), events = sum(x$e[k]))
+  })
+  parameters <- do.call(rbind, lapply(rows, `[[`, "parameters"))
+  formulas <- data.frame(survival = vapply(rows, `[[`, "", "survival"),
+                         probability = vapply(rows, `[[`, "", "probability"),
+                         stringsAsFactors = FALSE)
+  if (!is.null(group)) formulas <- cbind(stats::setNames(data.frame(groups), group), formulas)
+  ll <- sum(vapply(rows, `[[`, 0, "ll"))
+  k_par <- nrow(parameters)
+  n <- length(x$t)
+  events <- sum(x$e)
+  structure(list(parameters = parameters,
+                 correlations = .pex_df(NULL, "correlations"),
+                 formulas = formulas,
+                 curve = list(name = name, distribution = "piecewise",
+                              label = "Piecewise exponential", unit = unit, clock = clock,
+                              cuts = cuts),
+                 statistics = list(n = n, events = events, log_likelihood = ll,
+                                   aic = -2 * ll + 2 * k_par, bic = -2 * ll + log(n) * k_par,
+                                   bic_events = -2 * ll + log(max(events, 1)) * k_par),
+                 ph_test = if (length(groups) > 1L) {
+                   pex_ph_test(data, time, event, group, cuts = cuts[-1L])
+                 }),
+            class = "pex_survival_fit")
+}
+
+#' Test of proportional hazards
+#'
+#' Tests whether the hazard ratio between groups stays the same over time, as
+#' a model with one hazard ratio for the whole time assumes (D269): with each
+#' group's hazard constant within intervals, a likelihood ratio test of the
+#' model with one hazard ratio per interval against the model with one for
+#' all (Poisson regressions of the events with the time at risk as offset,
+#' which is the piecewise exponential model). A small p-value says the hazard
+#' ratio changes: fit the groups separately or let the ratio vary. Read it
+#' with the log cumulative hazard plot (`plot(fits, type = "cloglog")` of
+#' [pex_fit_survival()]), whose curves are parallel under proportional
+#' hazards.
+#'
+#' @inheritParams pex_fit_survival
+#' @param group The name of the column of groups, two or more; the first group
+#'   in the data is the reference.
+#' @param cuts The times at which a new interval starts after 0; by default the
+#'   tertiles of the times of the events, three intervals.
+#'
+#' @return An object of class `pex_ph_test`: `intervals` (each interval's
+#'   start, events per group and the hazard ratio of each group against the
+#'   reference with its 95% interval), `overall` (the one hazard ratio of each
+#'   group with its 95% interval), `statistic`, `df` and `p_value`.
+#' @seealso [pex_fit_piecewise()], [pex_fit_survival()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' d <- data.frame(time = rexp(200, 0.1), event = 1, arm = rep(c("A", "B"), 100))
+#' pex_ph_test(d, "time", "event", "arm")
+pex_ph_test <- function(data, time, event, group, cuts = NULL) {
+  fn <- "pex_ph_test"
+  x <- .pex_pw_data(data, time, event, group, fn)
+  groups <- unique(x$g)
+  if (length(groups) < 2L) stop(fn, "(): 'group' needs two groups or more.", call. = FALSE)
+  if (is.null(cuts)) {
+    et <- x$t[x$e == 1]
+    cuts <- unique(stats::quantile(et, c(1, 2) / 3, names = FALSE))
+  }
+  cuts <- .pex_pw_cuts(cuts, x$t, fn)
+  cells <- do.call(rbind, lapply(groups, function(g) {
+    k <- x$g == g
+    s <- .pex_pw_split(x$t[k], x$e[k], cuts)
+    data.frame(group = g, interval = seq_along(cuts), d = s$d, E = s$E)
+  }))
+  cells <- cells[cells$E > 0, , drop = FALSE]
+  cells$group <- factor(cells$group, levels = groups)
+  cells$interval <- factor(cells$interval)
+  pois <- stats::poisson()
+  ph <- stats::glm(d ~ interval + group, family = pois, data = cells, offset = log(E))
+  nph <- stats::glm(d ~ interval * group, family = pois, data = cells, offset = log(E))
+  statistic <- max(ph$deviance - nph$deviance, 0)
+  df <- ph$df.residual - nph$df.residual
+  others <- groups[-1L]
+  co <- stats::coef(summary(ph))
+  overall <- do.call(rbind, lapply(others, function(g) {
+    r <- co[paste0("group", g), ]
+    data.frame(group = g, hr = exp(r[[1L]]), lower = exp(r[[1L]] - 1.96 * r[[2L]]),
+               upper = exp(r[[1L]] + 1.96 * r[[2L]]))
+  }))
+  # Each interval's hazard ratio from its events and time at risk.
+  intervals <- do.call(rbind, lapply(seq_along(cuts), function(j) {
+    ref <- cells[cells$interval == j & cells$group == groups[1L], ]
+    do.call(rbind, lapply(others, function(g) {
+      oth <- cells[cells$interval == j & cells$group == g, ]
+      ok <- nrow(ref) == 1L && nrow(oth) == 1L && ref$d > 0 && oth$d > 0
+      hr <- if (ok) (oth$d / oth$E) / (ref$d / ref$E) else NA_real_
+      se <- if (ok) sqrt(1 / oth$d + 1 / ref$d) else NA_real_
+      data.frame(start = cuts[j], group = g,
+                 events = if (nrow(oth)) oth$d else 0,
+                 events_reference = if (nrow(ref)) ref$d else 0,
+                 hr = hr, lower = hr * exp(-1.96 * se), upper = hr * exp(1.96 * se))
+    }))
+  }))
+  structure(list(intervals = intervals, overall = overall, statistic = statistic, df = df,
+                 p_value = stats::pchisq(statistic, df, lower.tail = FALSE),
+                 reference = groups[1L], cuts = cuts),
+            class = "pex_ph_test")
+}
+
+#' @rdname pex_ph_test
+#' @param x A `pex_ph_test` object.
+#' @param ... Not used.
+#' @export
+print.pex_ph_test <- function(x, ...) {
+  f <- \(v) format(signif(v, 3), trim = TRUE)
+  cat("Test of proportional hazards against ", .pex_q(x$reference), ": chi-squared ",
+      f(x$statistic), " on ", x$df, " df, p = ", format.pval(x$p_value, digits = 3), "\n",
+      sep = "")
+  o <- x$overall
+  cat(paste0("  One hazard ratio of ", o$group, ": ", f(o$hr), " (", f(o$lower), " to ",
+             f(o$upper), ")"), sep = "\n")
+  cat("By interval:\n")
+  i <- x$intervals
+  print(data.frame(from = i$start, group = i$group, events = i$events, hr = signif(i$hr, 3),
+                   lower = signif(i$lower, 3), upper = signif(i$upper, 3)), row.names = FALSE)
+  invisible(x)
+}
