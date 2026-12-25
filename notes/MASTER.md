@@ -108,8 +108,8 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 81 | An eligible population funnel | Population, prevalence, diagnosed and treated give the yearly numbers of people. | Med | S | Chosen |
-| 82 | Market uptake curves | S-shaped or other uptake over the years gives the yearly market shares. | Low | S | Chosen |
+| 81 | An eligible population funnel | Population, prevalence, diagnosed and treated give the yearly numbers of people. | Med | S | Done |
+| 82 | Market uptake curves | S-shaped or other uptake over the years gives the yearly market shares. | Low | S | Done |
 
 ### Patient-level simulations
 

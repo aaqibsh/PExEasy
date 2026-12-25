@@ -5707,16 +5707,65 @@ pexeasy_app <- function(model = NULL) {
         shiny::textInput("bs_scenario", "Scenario of the budget table (blank: the table itself)",
                          width = "100%"),
         shiny::textInput("bs_eligible", "People eligible each year", width = "100%"),
+        # The eligible people from a funnel (D268).
+        shiny::div(class = "pex-inline",
+                   shiny::textInput("bs_pop", "Or from a population", width = "9rem"),
+                   shiny::textInput("bs_frac", "times fractions (%, such as 1 60 80)",
+                                    width = "13rem"),
+                   shiny::textInput("bs_growth", "growing (% a year)", "0", width = "9rem"),
+                   shiny::textInput("bs_years", "for years", "5", width = "6rem"),
+                   shiny::actionButton("bs_fill_eligible", "Fill", class = "mt-4")),
         shiny::tags$table(
           class = "table table-sm",
           shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Strategy"),
                                            shiny::tags$th("Current mix (%)"),
                                            shiny::tags$th("New mix (%)"))),
           shiny::tags$tbody(lapply(seq_along(strategies), row))),
+        # The new mix from the new technology's uptake (D268).
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("bs_up_strategy", "Or the new mix: the uptake of",
+                                      strategies, width = "12rem"),
+                   shiny::textInput("bs_up_peak", "peak (%)", width = "6rem"),
+                   shiny::textInput("bs_up_years", "after years", width = "6rem"),
+                   shiny::selectInput("bs_up_shape", "shape",
+                                      c("S-shaped" = "s", "Straight line" = "linear",
+                                        "At the peak at once" = "constant"), width = "10rem"),
+                   shiny::actionButton("bs_fill_uptake", "Fill", class = "mt-4")),
         footer = shiny::tagList(shiny::modalButton("Cancel"),
                                 shiny::actionButton("bs_fill", "Fill the table",
                                                     class = "btn-primary")),
         easyClose = TRUE))
+    })
+    # The funnel and the uptake fill the dialog's boxes (D268).
+    shiny::observeEvent(input$bs_fill_eligible, {
+      num <- \(id) .pex_number_list(input[[id]])
+      e <- tryCatch(pex_eligible(num("bs_pop"), num("bs_frac") / 100, years = num("bs_years"),
+                                 growth = (num("bs_growth") %||% 0) / 100),
+                    error = function(e) sub("^pex_eligible\\(\\): ", "", conditionMessage(e)))
+      if (is.character(e)) return(shiny::showNotification(e, type = "warning"))
+      shiny::updateTextInput(session, "bs_eligible", value = paste(round(e), collapse = " "))
+    })
+    shiny::observeEvent(input$bs_fill_uptake, {
+      strategies <- model()$strategies$name
+      years <- max(1L, length(.pex_number_list(input$bs_eligible)),
+                   .pex_number_list(input$bs_years) %||% 1L)
+      peak <- .pex_number_list(input$bs_up_peak)
+      ttp <- .pex_number_list(input$bs_up_years) %||% years
+      u <- tryCatch(pex_uptake(years, peak / 100, ttp, input$bs_up_shape),
+                    error = function(e) sub("^pex_uptake\\(\\): ", "", conditionMessage(e)))
+      if (is.character(u)) return(shiny::showNotification(u, type = "warning"))
+      cur <- vapply(seq_along(strategies), function(i) {
+        v <- .pex_number_list(input[[paste0("bs_current_", i)]])
+        if (length(v) == 0L) rep(0, years) else rep_len(v, years)
+      }, numeric(years))
+      cur <- matrix(cur, nrow = years)
+      j <- match(input$bs_up_strategy, strategies)
+      new <- cur * (1 - u)
+      new[, j] <- new[, j] + 100 * u
+      for (i in seq_along(strategies)) {
+        shiny::updateTextInput(session, paste0("bs_new_", i),
+                               value = paste(signif(new[, i], 6), collapse = " "))
+      }
     })
     shiny::observeEvent(input$bs_fill, {
       m <- model()

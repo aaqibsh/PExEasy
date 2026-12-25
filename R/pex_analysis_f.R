@@ -990,7 +990,11 @@ print.pex_budget_impact <- function(x, ...) {
 #'   up to 1 in each year: a vector named by strategy (the same shares every
 #'   year), or a matrix or data frame with a column named by each strategy
 #'   and a row for each year (one row for every year). A strategy not named
-#'   has a share of 0.
+#'   has a share of 0. `new` may be left out for `uptake`.
+#' @param uptake,strategy Instead of `new` (D268): the share that the new
+#'   technology `strategy` takes in each year, such as from [pex_uptake()],
+#'   from the other strategies in proportion to their current shares: the new
+#'   mix is the current mix times `1 - uptake`, plus `uptake` of `strategy`.
 #' @param scenario `NULL` to set the budget table, or the name of a scenario
 #'   of the budget table (the `budget_scenarios` argument of [pex_model()])
 #'   whose rows to set in place of its rows so far.
@@ -1013,7 +1017,8 @@ print.pex_budget_impact <- function(x, ...) {
 #'                                 c(0.5, 0.5), c(0.3, 0.7), c(0.2, 0.8)),
 #'                     scenario = "More people eligible")
 #' pex_budget_impact(pex_run(m))$scenarios
-pex_set_budget <- function(model, eligible, current, new, scenario = NULL) {
+pex_set_budget <- function(model, eligible, current, new = NULL, scenario = NULL,
+                           uptake = NULL, strategy = NULL) {
   model <- .pex_read_model(model, "pex_set_budget")
   fn <- "pex_set_budget(): "
   if (!is.null(scenario) && (!is.character(scenario) || length(scenario) != 1L ||
@@ -1060,6 +1065,22 @@ pex_set_budget <- function(model, eligible, current, new, scenario = NULL) {
     x
   }
   current <- shares(current, "current")
+  if (is.null(new)) {
+    # The new mix from the new technology's uptake (D268).
+    if (!is.numeric(uptake) || length(uptake) == 0L || any(!is.finite(uptake)) ||
+        any(uptake < 0 | uptake > 1) || !is.character(strategy) || length(strategy) != 1L ||
+        !strategy %in% strategies) {
+      stop(fn, "give 'new', or the new technology's 'uptake' (shares from 0 to 1 by year) ",
+           "and its 'strategy'.", call. = FALSE)
+    }
+    Yu <- max(nrow(current), length(uptake))
+    cur <- matrix(0, Yu, length(strategies), dimnames = list(NULL, strategies))
+    cur[, colnames(current)] <- current[rep_len(seq_len(nrow(current)), Yu), , drop = FALSE]
+    u <- rep_len(uptake, Yu)
+    new <- cur * (1 - u)
+    new[, strategy] <- new[, strategy] + u
+    new <- new[, colSums(new) > 0 | colnames(new) %in% colnames(current), drop = FALSE]
+  }
   new <- shares(new, "new")
   given <- c(eligible = length(eligible), current = nrow(current), new = nrow(new))
   Y <- max(given)
@@ -6090,4 +6111,86 @@ print.pex_severity <- function(x, ...) {
     print(.pex_severity_comparison_table(x), row.names = FALSE, right = FALSE)
   }
   invisible(x)
+}
+
+#' People eligible for a budget impact
+#'
+#' The number of people eligible to start a strategy in each year (D268),
+#' from a population and the fractions of it that are eligible, such as the
+#' prevalence, the share diagnosed and the share treated, each year's
+#' population growing by `growth`: for [pex_set_budget()]'s `eligible`.
+#'
+#' @param population The population in year 1.
+#' @param fractions The fractions from 0 to 1 applied one after another, such
+#'   as `c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8)`.
+#' @param years The number of years.
+#' @param growth The yearly growth of the population, such as 0.005 for 0.5%.
+#'
+#' @return A numeric vector of the people eligible in each year.
+#' @seealso [pex_set_budget()], [pex_uptake()]
+#' @export
+#'
+#' @examples
+#' pex_eligible(1e6, c(prevalence = 0.01, diagnosed = 0.6, treated = 0.8), years = 5,
+#'              growth = 0.005)
+pex_eligible <- function(population, fractions = 1, years = 5, growth = 0) {
+  fn <- "pex_eligible(): "
+  if (!is.numeric(population) || length(population) != 1L || !is.finite(population) ||
+      population < 0) {
+    stop(fn, "'population' must be a number of people, 0 or more.", call. = FALSE)
+  }
+  if (!is.numeric(fractions) || length(fractions) == 0L || any(!is.finite(fractions)) ||
+      any(fractions < 0 | fractions > 1)) {
+    stop(fn, "'fractions' must be fractions from 0 to 1.", call. = FALSE)
+  }
+  years <- .pex_check_num(years, "years", "pex_eligible", lower = 1)
+  if (length(years) != 1L || years != round(years)) {
+    stop(fn, "'years' must be a whole number of years.", call. = FALSE)
+  }
+  if (!is.numeric(growth) || length(growth) != 1L || !is.finite(growth) || growth <= -1) {
+    stop(fn, "'growth' must be a yearly growth above -1 (-100%).", call. = FALSE)
+  }
+  population * prod(fractions) * (1 + growth)^(seq_len(years) - 1L)
+}
+
+#' Market uptake of a new technology
+#'
+#' The share of the market that a new technology takes in each year (D268),
+#' rising from `start` to `peak` over `years_to_peak` years and staying there:
+#' in a straight line, along an S-shaped curve (slow, then fast, then slow:
+#' \eqn{start + (peak - start) (1 - \cos(\pi t / T)) / 2} in year \eqn{t}
+#' for \eqn{T} years to the peak), or at the peak from year 1. For
+#' [pex_set_budget()]'s `uptake`.
+#'
+#' @param years The number of years.
+#' @param peak The share at the peak, from 0 to 1.
+#' @param years_to_peak The years taken to reach the peak.
+#' @param shape `"s"`, `"linear"` or `"constant"`.
+#' @param start The share before year 1, from 0 to 1.
+#'
+#' @return A numeric vector of the shares in each year.
+#' @seealso [pex_set_budget()], [pex_eligible()]
+#' @export
+#'
+#' @examples
+#' pex_uptake(5, peak = 0.6, years_to_peak = 4)
+#' pex_uptake(5, peak = 0.6, years_to_peak = 4, shape = "linear")
+pex_uptake <- function(years, peak, years_to_peak = years, shape = "s", start = 0) {
+  fn <- "pex_uptake(): "
+  ok <- \(v) is.numeric(v) && length(v) == 1L && is.finite(v)
+  if (!ok(years) || years < 1 || years != round(years)) {
+    stop(fn, "'years' must be a whole number of years.", call. = FALSE)
+  }
+  if (!ok(peak) || !ok(start) || peak < 0 || peak > 1 || start < 0 || start > 1) {
+    stop(fn, "'peak' and 'start' must be shares from 0 to 1.", call. = FALSE)
+  }
+  if (!ok(years_to_peak) || years_to_peak <= 0) {
+    stop(fn, "'years_to_peak' must be a number of years above 0.", call. = FALSE)
+  }
+  if (!is.character(shape) || length(shape) != 1L || !shape %in% c("s", "linear", "constant")) {
+    stop(fn, "'shape' must be \"s\", \"linear\" or \"constant\".", call. = FALSE)
+  }
+  f <- pmin(seq_len(years) / years_to_peak, 1)
+  f <- switch(shape, s = (1 - cos(pi * f)) / 2, linear = f, constant = rep(1, years))
+  start + (peak - start) * f
 }

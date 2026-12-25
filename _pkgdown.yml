@@ -129,6 +129,8 @@ reference:
     contents:
       - pex_budget_impact
       - pex_set_budget
+      - pex_eligible
+      - pex_uptake
   - title: Plots and diagrams
     contents:
       - pex_plots

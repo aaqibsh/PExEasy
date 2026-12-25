@@ -4,7 +4,15 @@
 \alias{pex_set_budget}
 \title{Fill a model's budget table from the eligible people and market shares}
 \usage{
-pex_set_budget(model, eligible, current, new, scenario = NULL)
+pex_set_budget(
+  model,
+  eligible,
+  current,
+  new = NULL,
+  scenario = NULL,
+  uptake = NULL,
+  strategy = NULL
+)
 }
 \arguments{
 \item{model}{A \code{pex_model} from \code{\link[=pex_model]{pex_model()}}.}
@@ -17,11 +25,16 @@ without and with the new technology, as fractions from 0 to 1 that add
 up to 1 in each year: a vector named by strategy (the same shares every
 year), or a matrix or data frame with a column named by each strategy
 and a row for each year (one row for every year). A strategy not named
-has a share of 0.}
+has a share of 0. \code{new} may be left out for \code{uptake}.}
 
 \item{scenario}{\code{NULL} to set the budget table, or the name of a scenario
 of the budget table (the \code{budget_scenarios} argument of \code{\link[=pex_model]{pex_model()}})
 whose rows to set in place of its rows so far.}
+
+\item{uptake, strategy}{Instead of \code{new} (D268): the share that the new
+technology \code{strategy} takes in each year, such as from \code{\link[=pex_uptake]{pex_uptake()}},
+from the other strategies in proportion to their current shares: the new
+mix is the current mix times \code{1 - uptake}, plus \code{uptake} of \code{strategy}.}
 }
 \value{
 The model, with its budget table or the scenario's rows set.

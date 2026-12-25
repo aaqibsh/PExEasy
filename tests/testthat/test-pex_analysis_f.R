@@ -3030,3 +3030,15 @@ test_that("pex_evsi studies events, gamma means and normal trials (D247)", {
   expect_error(pex_evsi(psa, "c_med_A", "trial_normal", sd = 1), "two parameters")
 })
 
+
+test_that("pex_eligible, pex_uptake and pex_set_budget's uptake fill a budget (D268)", {
+  expect_equal(pex_eligible(1e6, c(0.01, 0.5), years = 3, growth = 0.1), 5000 * 1.1^(0:2))
+  u <- pex_uptake(5, peak = 0.6, years_to_peak = 4)
+  expect_equal(u[c(2, 4, 5)], c(0.3, 0.6, 0.6))
+  expect_equal(pex_uptake(3, 0.5, 2, "linear"), c(0.25, 0.5, 0.5))
+  m <- pex_set_budget(pex_example("hiv"), eligible = c(100, 50), current = c(Monotherapy = 1),
+                      uptake = c(0.2, 0.4), strategy = "Combination")
+  b <- m$budget
+  expect_equal(b$new[b$strategy == "Combination"], c(20, 20))
+  expect_equal(b$new[b$strategy == "Monotherapy"], c(80, 30))
+})
