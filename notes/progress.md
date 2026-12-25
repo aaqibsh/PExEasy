@@ -27972,6 +27972,12 @@ list and help, `.pex_templates`, the app's list of simulations. One new
 test (not run); smoke: no errors or warnings, 15 PERT ranges, a 300-person
 run.
 
+## 11.112 Names of a pasted matrix matched to parameters (D244)
+
+`.pex_matrix_guess()`, `.pex_matrix_map_id()`, `mx_names`/`mx_map` and the
+Apply handler in the app. One test of the helpers (not run); Chromium check
+as D244's Check.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

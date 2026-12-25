@@ -9087,3 +9087,15 @@ later), **Open** (needs your input before going further).
 - **Why:** every other model type had a template; building it with the
   builder keeps it a model the builder can make and the checks accept.
 
+### D244. Names of a pasted matrix matched to parameters — Adopted
+- **What:** D208 (4) and D65's second point in calls.md. In *Paste a
+  matrix*, each name of the parsed matrix that is not a parameter gets a
+  list of the model's parameters (`.pex_matrix_map_id()`), preselected by
+  `.pex_matrix_guess()` (the one parameter of that name in other letter
+  cases, or ending in "_" and that name); Apply passes the mapped names to
+  `pex_set_covariance(parameters = )`, and asks for a choice where one is
+  missing or two names map to one parameter.
+- **Check:** Chromium, HIV example: "RR" and "cost_a" mapped to rr_comb
+  and c_med_A give their correlation of 0.3; Apply without a choice says
+  which name needs one.
+

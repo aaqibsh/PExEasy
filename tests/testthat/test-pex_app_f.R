@@ -3257,3 +3257,10 @@ test_that("every plot of the app has a text for screen readers", {
   expect_true(all(c("psa_ceac", "res_trace", "dsa_plot", "fit_plot") %in% names(.pex_plot_alt)))
 })
 
+test_that("a pasted matrix's names are guessed and mapped to the model's parameters", {
+  pars <- c("os_weibull_shape", "os_weibull_scale", "pfs_weibull_scale", "rr")
+  expect_identical(.pex_matrix_guess(c("shape", "scale", "RR", "other"), pars),
+                   c("os_weibull_shape", "", "rr", ""))
+  expect_identical(.pex_matrix_map_id("log(scale)"), "mx_map_log_scale_")
+})
+

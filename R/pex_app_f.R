@@ -398,6 +398,22 @@ pexeasy_app <- function(model = NULL) {
 
 # A pasted covariance or correlation matrix (D65) -------------------------------------
 
+# The parameter that each name of a pasted matrix that is not a parameter
+# probably stands for (D244): the one parameter of that name in other letter
+# cases, or whose name ends in "_" and that name, as "os_weibull_shape" for
+# flexsurv's "shape", else "".
+.pex_matrix_guess <- function(unknown, pars) {
+  low <- tolower(pars)
+  vapply(unknown, function(nm) {
+    hit <- pars[low == tolower(nm)]
+    if (length(hit) != 1L) hit <- pars[endsWith(low, paste0("_", tolower(nm)))]
+    if (length(hit) == 1L) hit else ""
+  }, "", USE.NAMES = FALSE)
+}
+
+# The input of the list that maps a name of a pasted matrix to a parameter.
+.pex_matrix_map_id <- function(name) paste0("mx_map_", gsub("[^A-Za-z0-9_]", "_", name))
+
 # The matrix in pasted text, with the parameter names in its first row and
 # first column. Cells are separated by tabs (as copied from a spreadsheet), or
 # else by semicolons, commas or spaces (as R prints a matrix); a label or an
@@ -4161,13 +4177,15 @@ pexeasy_app <- function(model = NULL) {
         shiny::p("Paste the matrix with the parameter names in its first row and first",
                  "column: copied from a spreadsheet, a CSV file or R (for example",
                  shiny::code("vcov(fit)", .noWS = "after"),
-                 "). The names must be those of the parameters table. A lognormal",
+                 "). Names that are not those of the parameters table, such as",
+                 "flexsurv's shape and scale, are matched to parameters below. A lognormal",
                  "parameter's row is of its logarithm, as flexsurv gives the shape and",
                  "scale of a curve."),
         shiny::textAreaInput("mx_text", NULL, "", rows = 8, width = "100%",
                              placeholder = paste0("           shape    scale\n",
                                                   "shape     0.0049  -0.0013\n",
                                                   "scale    -0.0013   0.0036")),
+        shiny::uiOutput("mx_map"),
         shiny::radioButtons(
           "mx_type", NULL, width = "100%",
           choiceNames = list("Covariance matrix: sets the standard errors and the correlations",
@@ -4185,13 +4203,48 @@ pexeasy_app <- function(model = NULL) {
     output$mx_error <- shiny::renderUI({
       if (!is.null(mx_error())) shiny::div(class = "alert alert-danger py-2", mx_error())
     })
+    # The names of the pasted matrix that are not parameters of the model,
+    # each with a list to choose the parameter it stands for (D244).
+    mx_names <- shiny::debounce(shiny::reactive({
+      text <- input$mx_text
+      if (is.null(text) || !nzchar(trimws(text))) return(NULL)
+      x <- tryCatch(.pex_parse_matrix(text), error = function(e) NULL)
+      if (is.null(x)) NULL else rownames(x)
+    }), 500)
+    output$mx_map <- shiny::renderUI({
+      pars <- model()$parameters$name
+      unknown <- setdiff(mx_names(), pars)
+      if (length(unknown) == 0L) return(NULL)
+      guess <- .pex_matrix_guess(unknown, pars)
+      shiny::tagList(
+        shiny::p(paste("These names are not parameters of the model: choose the parameter",
+                       "each one stands for.")),
+        lapply(seq_along(unknown), function(i) {
+          shiny::selectInput(.pex_matrix_map_id(unknown[i]), paste(unknown[i], "is"),
+                             c("Choose a parameter" = "", pars), selected = guess[[i]],
+                             width = "22rem")
+        }))
+    })
     shiny::observeEvent(input$mx_apply, {
-      m <- tryCatch(
-        pex_set_covariance(model(), .pex_parse_matrix(input$mx_text), type = input$mx_type),
-        error = function(e) {
-          mx_error(conditionMessage(e))
-          NULL
-        })
+      m <- tryCatch({
+        x <- .pex_parse_matrix(input$mx_text)
+        mapped <- rownames(x)
+        for (nm in setdiff(mapped, model()$parameters$name)) {
+          to <- input[[.pex_matrix_map_id(nm)]]
+          if (is.null(to) || !nzchar(to)) {
+            stop("Choose the parameter that ", .pex_q(nm), " stands for.", call. = FALSE)
+          }
+          mapped[mapped == nm] <- to
+        }
+        if (anyDuplicated(mapped)) {
+          stop("Two names of the matrix stand for the same parameter, ",
+               .pex_q(mapped[duplicated(mapped)][1L]), ".", call. = FALSE)
+        }
+        pex_set_covariance(model(), x, parameters = mapped, type = input$mx_type)
+      }, error = function(e) {
+        mx_error(conditionMessage(e))
+        NULL
+      })
       if (is.null(m)) return()
       shiny::removeModal()
       set_model(m)
