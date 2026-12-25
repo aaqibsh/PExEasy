@@ -28370,6 +28370,10 @@ Also fixed (found testing this): since 11.34, every simulation whose formulas dr
 
 tools/build_pexeasy_web.R: the files are cached in the background after the app's page is asked for, not at the worker's install, which made every first visit download the whole build (108 MB) before the app started (found when the preview took over five minutes to start once). The listener that starts it comes before Shinylive's, as requests that Shinylive's answers reach no later listener (seen with a trace in the worker). Checked on a local build in Chromium: worker ready at once, 218 files cached in the background, offline reload starts the app.
 
+## 11.200 The language support withdrawn (D231)
+
+At the user's request (25 December 2026) the app is in English only: removed R/pex_app_language_f.R, its test, inst/pexeasy/www/pex-i18n.js, the list in the navbar, its block in pex-app.js and its CSS; NEWS bullet removed; D231 marked Withdrawn; master items 74, T15, L3 and L23 updated. Checked: the desktop and web UIs build without the list or the script.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

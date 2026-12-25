@@ -467,12 +467,6 @@ html:not(.pex-view-guided) .pex-guided {
   font-weight: 600;
 }
 
-/* The list of languages at the top of the page (D231). */
-.pex-language {
-  width: auto;
-  margin-left: 0.5rem;
-}
-
 .pex-view-switch {
   padding: 0.25rem 0.5rem;
 }

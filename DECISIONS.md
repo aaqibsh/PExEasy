@@ -8831,7 +8831,7 @@ later), **Open** (needs your input before going further).
   values; (5) 20% ranges as placeholders for the evidence's; (6) at most
   120 sequences in the app and 1,000 in `pex_all_sequences()`.
 
-### D231. The app in other languages — Adopted **[discuss]**
+### D231. The app in other languages — Withdrawn
 
 - **What:** a list at the top of the page (English, Español, Français,
   Português) translates the menus, card titles, sections, buttons, dialog
@@ -8860,6 +8860,7 @@ later), **Open** (needs your input before going further).
   match the untranslated results; (5) English by default rather than the
   browser's language; (6) the dictionary keyed by the English text, so one
   text has one translation wherever it appears (Fit: ajustar, ajuster).
+- **Withdrawn (25 December 2026):** at the user's request the app is in English only: the list of languages, `pex-i18n.js`, its R file and test were removed (11.200); other languages are not planned (item 74).
 
 ### D232. Calls on every open point, under the user's delegation — Adopted
 - **What:** `notes/calls.md` gives a call on each of the 11 test questions

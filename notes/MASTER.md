@@ -151,7 +151,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 61 | Works offline after the first visit | Helps where the internet is slow. | Med | M | Done |
 | 62 | A teaching mode | Guided exercises with checks, for courses. | High | M | Done |
 | 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Med | M | Done |
-| 74 | Languages, phase 2 | Labels, notes, messages and reports in Spanish, French and Portuguese. Today menus, titles and buttons. | Med | L | Not planned |
+| 74 | Languages | Cancelled on 25 Dec 2026: the app is in English only; its menus in Spanish, French and Portuguese were removed. | Med | L | Not planned |
 
 ### Built-in data
 
@@ -223,7 +223,7 @@ or both. Status: To do, Waiting on you, Optional, Not the goal.
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
 | T13 | The changed tests and Claude's calls reviewed | `notes/progress.md` "Changed tests" (38) and `notes/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
-| T15 | A native reader for each language | Or the list of languages says "beta". | You | Before release | Waiting on you |
+| T15 | A native reader for each language | Not needed: the languages were cancelled (item 74). | You | Before release | Not the goal |
 | T16 | Pilot testing with other modelers | Just before the release. | You | Before release | Waiting on you |
 | T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
 
@@ -255,7 +255,7 @@ Engine (WARDEN's code), Data, Code health.
 |---|---|---|---|---|
 | L1 | Over 250 test blocks have not run together since 11.9 | A change may have broken an older feature unseen. | Untested | T1 |
 | L2 | Screens added since 11.9 were checked in Chromium only, or not at all | A screen may fail in Firefox or Safari. | Untested | T4 |
-| L3 | No tests of the browser code | The grid, digitizer, language and website scripts are checked only by click-throughs. | Untested | T7 |
+| L3 | No tests of the browser code | The grid, digitizer and website scripts are checked only by click-throughs. | Untested | T7 |
 | L4 | The workbook and Word files have not been opened in Excel or Word | They follow the file formats, unproved in the programs. | Untested | T10, T11 |
 | L5 | The translations have not been read by native readers | Wording may be wrong. | Untested | T15 |
 | L6 | Several cores' probabilistic analyses of simulations are untested at their edges | | Untested | T7 |
@@ -280,7 +280,7 @@ Engine (WARDEN's code), Data, Code health.
 | L20 | The website's first visit downloads 52 to 62 MB, and simulations download their engine at the first run | Long runs are better in R on a computer. | By design | Item 61; D182 |
 | L21 | Several cores only on a computer | The website runs simulations on one. | By design | Item 87 |
 | L22 | The website is built from the R sources, not the package | A new package dependency would break it; a test scans for them. | By design | Keep (D113) |
-| L23 | Languages cover menus, titles and buttons only | Notes, messages and reports are in English. | Not built yet | Item 74 |
+| L23 | The app is in English only | Other languages were cancelled. | By design | Item 74 |
 | L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
 | L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
 | L36 | Prices, headroom and the value of implementation are not in the report, methods or R script | They are computed on a button in the app and in R; the report shows the NNT, the health displaced and the rollback, but not these three. | Missing | Add to the report and methods (11.104's rule) |

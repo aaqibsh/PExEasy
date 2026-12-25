@@ -3795,7 +3795,6 @@ pexeasy_app <- function(model = NULL) {
     header = shiny::tags$head(
       shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
       shiny::tags$script(src = "pexeasy/pex-grid.js"),
-      shiny::tags$script(src = "pexeasy/pex-i18n.js"),
       shiny::tags$script(src = "pexeasy/pex-app.js"),
       shiny::tags$script(src = "pexeasy/pex-digitize.js"),
       # The web version (tools/build_pexeasy_web.R) sets this option.
@@ -3813,7 +3812,6 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_panel("Help", help),
     bslib::nav_spacer(),
     bslib::nav_item(.pex_view_switch()),
-    bslib::nav_item(.pex_language_switch()),
     # Light or dark (D311): it starts light; plots and diagrams keep a white
     # background, so their colors and downloads are the same in both.
     bslib::nav_item(bslib::input_dark_mode(id = "dark_mode", mode = "light")),
