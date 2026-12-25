@@ -6326,3 +6326,46 @@ pex_psa_drivers <- function(psa, strategy = NULL, comparator = NULL,
   rownames(out) <- NULL
   structure(out, r2 = r2, outcome = outcome, strategies = c(strategy, comparator))
 }
+
+#' The value of information of each scenario or subgroup
+#'
+#' The EVPI, and the EVPPI of chosen parameters, of each scenario of
+#' [pex_run_psa_scenarios()] or each subgroup (and the population) of
+#' [pex_run_psa_subgroups()] (D295), at one willingness to pay: whether more
+#' research is worth more in some settings or groups than in others.
+#'
+#' @param x The result of [pex_run_psa_scenarios()] or
+#'   [pex_run_psa_subgroups()].
+#' @param wtp The willingness to pay; by default the model's.
+#' @param parameters Parameters (or a list of groups) whose EVPPI to give, as
+#'   in [pex_evppi()]; `NULL` for the EVPI only.
+#' @param population The number of people the decision concerns.
+#'
+#' @return A data frame with `run` (the scenario or subgroup), `evpi` and, for
+#'   each parameter or group, its EVPPI in a column of its name.
+#' @seealso [pex_evpi()], [pex_evppi()]
+#' @export
+pex_voi_by <- function(x, wtp = NULL, parameters = NULL, population = 1) {
+  fn <- "pex_voi_by"
+  if (!inherits(x, c("pex_psa_scenarios", "pex_psa_subgroups"))) {
+    stop(fn, "(): 'x' must be the result of pex_run_psa_scenarios() or ",
+         "pex_run_psa_subgroups().", call. = FALSE)
+  }
+  wtp <- wtp %||% x$model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp)) {
+    stop(fn, "(): 'wtp' must be one number.", call. = FALSE)
+  }
+  rows <- lapply(names(x$runs), function(nm) {
+    psa <- x$runs[[nm]]
+    out <- data.frame(run = nm, evpi = pex_evpi(psa, wtp, population)$evpi,
+                      stringsAsFactors = FALSE)
+    if (!is.null(parameters)) {
+      ev <- pex_evppi(psa, wtp, parameters, population)
+      for (k in seq_len(nrow(ev))) out[[ev$parameter[k]]] <- ev$evppi[k]
+    }
+    out
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  structure(out, wtp = wtp, population = population)
+}

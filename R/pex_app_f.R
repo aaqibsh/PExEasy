@@ -3350,6 +3350,8 @@ pexeasy_app <- function(model = NULL) {
                                          class = "btn-outline-primary")),
           shiny::uiOutput("psa_all_note"),
           .pex_table_div("psa_all_summary"),
+          # The value of information of each scenario (D295).
+          .pex_table_div("psa_all_voi"),
           .pex_plot_output("psa_all_ceac", 560, readout = TRUE))),
       # Only for a model with subgroups (D187).
       shiny::conditionalPanel(
@@ -3369,6 +3371,8 @@ pexeasy_app <- function(model = NULL) {
                                          class = "btn-outline-primary")),
           shiny::uiOutput("psa_sub_note"),
           .pex_table_div("psa_sub_summary"),
+          # The value of information of each subgroup (D295).
+          .pex_table_div("psa_sub_voi"),
           .pex_plot_output("psa_sub_ceac", 560, readout = TRUE)))))
 
   # Only the web version can make links that open the model (D73).
@@ -7312,6 +7316,15 @@ pexeasy_app <- function(model = NULL) {
                                   .pex_fmt(t$prob_cost_effective, 3),
                                 check.names = FALSE))
       }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
+      # The value of information of each scenario or subgroup (D295).
+      output[[paste0(id, "_voi")]] <- shiny::renderTable({
+        x <- runs()
+        v <- pex_voi_by(x, population = voi_population())
+        named <- data.frame(v$run)
+        names(named) <- paste0(toupper(substring(key, 1L, 1L)), substring(key, 2L))
+        cbind(named, data.frame(EVPI = .pex_fmt_cost(v$evpi), check.names = FALSE))
+      }, caption = "The value of perfect information of each, for the population of the VOI",
+      caption.placement = "top")
       .pex_readout_plot(input, output, paste0(id, "_ceac"), function() {
         p <- runs()
         pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)

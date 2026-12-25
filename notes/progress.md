@@ -28224,6 +28224,10 @@ New R/pex_microsim_f.R (`pex_microsim()`, print method) and test file; the resul
 
 `pex_psa_drivers()` (R/pex_analysis_f.R); the PSA page's panel (`drv_outcome`, `psa_drivers`). One test (run once: 3 passed).
 
+## 11.163 The value of information of each scenario and subgroup (D295)
+
+`pex_voi_by()` (R/pex_analysis_f.R); the app's `psa_all_voi` and `psa_sub_voi`. One test (run once: 3 passed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

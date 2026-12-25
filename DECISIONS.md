@@ -9446,3 +9446,7 @@ later), **Open** (needs your input before going further).
 ### D294. Which inputs drive the uncertainty — Adopted
 - **What:** `pex_psa_drivers(psa, strategy, comparator, outcome, wtp)`: y = the incremental INMB at the threshold (or cost or QALYs); the parameters that vary, standardized; one least-squares fit (`lm.fit`) for the standardized coefficients and the total R squared; each parameter's squared correlation with y; each one's partial R squared as the full R squared minus that without it; sorted by the coefficient's size. Needs more samples than parameters. The PSA page's panel shows the ten largest.
 - **Why:** a linear metamodel of the PSA is the usual way to show which inputs matter, beside the EVPPI's value of each.
+
+### D295. The value of information of each scenario and subgroup — Adopted
+- **What:** `pex_voi_by(x, wtp, parameters, population)`: for each run of a scenario or subgroup PSA, `pex_evpi()` and, with `parameters`, `pex_evppi()`'s values as columns. The app's tables `psa_all_voi` and `psa_sub_voi` (EVPI for the VOI population) under the PSA of every scenario and of every subgroup.
+- **Why:** research may matter more in some settings or groups; the PSAs of every scenario and subgroup already hold the samples.

@@ -3065,3 +3065,12 @@ test_that("pex_psa_drivers ranks the parameters that drive the INMB (D294)", {
   y <- psa$model$settings$wtp * dq - dc
   expect_equal(d$r2_alone[1L], cor(psa$params[, top], y)^2)
 })
+
+test_that("pex_voi_by gives the EVPI and EVPPI of each scenario (D295)", {
+  m <- pex_add_discount_scenarios(pex_example("hiv"))
+  x <- pex_run_psa_scenarios(m, n_sim = 200, seed = 5)
+  v <- pex_voi_by(x, wtp = 20000, parameters = "rr_comb")
+  expect_equal(v$run, names(x$runs))
+  expect_equal(v$evpi[1L], pex_evpi(x$runs[[1L]], 20000)$evpi)
+  expect_true(all(v$rr_comb <= v$evpi + 1e-8))
+})
