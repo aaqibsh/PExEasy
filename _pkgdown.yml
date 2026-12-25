@@ -146,6 +146,8 @@ reference:
       - pex_psa
       - pex_qaly_auc
       - pex_trial_cea
+      - pex_league_table
+      - pex_mcda
       - pex_sample_parameters
       - pex_ceac
       - pex_expected_loss

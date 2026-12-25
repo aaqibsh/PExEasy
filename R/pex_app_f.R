@@ -3075,7 +3075,10 @@ pexeasy_app <- function(model = NULL) {
                  "the health state, the last columns give the share of the patients in each",
                  "state at the end of the year."),
         shiny::selectInput("res_years_strategy", "Strategy", character(0)),
-        shiny::div(class = "pex-scroll", shiny::tableOutput("res_years"))))))
+        shiny::div(class = "pex-scroll", shiny::tableOutput("res_years"))))),
+    # Choices across programmes, which need no model (D315, D316).
+    shiny::h5(class = "mt-4", "Priorities across programmes"),
+    .pex_priority_panel())
 
   sensitivity <- bslib::navset_card_underline(
     id = "sensitivity_tab",
@@ -7787,6 +7790,7 @@ pexeasy_app <- function(model = NULL) {
                                })
     })
     .pex_external_server(input, output, session, psa_res)
+    .pex_priority_server(input, output, session)
 
     # Repeated runs of a simulation (Results > Repeated runs)
     shiny::observeEvent(input$run_rep, {

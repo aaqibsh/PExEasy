@@ -72,7 +72,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 22 | Cost-benefit and return on investment | Benefits in money, the benefit-cost ratio and the payback year, for public health programmes. | Med | S-M | Done |
 | 23 | Extended cost-effectiveness analysis | Out-of-pocket and catastrophic spending averted, by income group. | Med | M | Done |
 | 24 | Health displaced by the budget impact | QALYs lost elsewhere at a chosen threshold; a flag for NICE's 20 million pound budget impact test. | Med | S | Done |
-| 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Chosen |
+| 25 | Multi-criteria decision analysis | Scores and weights on criteria beyond cost-effectiveness. | Low | M | Done |
 | 26 | Number needed to treat and absolute risk reduction | At chosen years, from the model's results. | Med | S | Done |
 | 83 | The distributional analysis for other countries | Each group's baseline health for countries other than England. | Low | S-M | Done |
 | 84 | Severity rules of other agencies | The Netherlands' reference value from the burden of disease, Norway's absolute shortfall. | Low | S | Done |
@@ -167,7 +167,7 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 |---|---|---|---|---|---|
 | 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Med | M | Done |
 | 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Med | S | Done |
-| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Chosen |
+| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Med | M | Done |
 | 71 | Headroom for early HTA | The highest price that could ever be cost-effective. | Med | S | Done |
 
 ### Speed and the code

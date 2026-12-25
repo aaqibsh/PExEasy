@@ -28300,6 +28300,10 @@ R/pex_plot_f.R (`interactive`), R/pex_model_f.R (`.pex_add_state()`, `.pex_set_t
 
 New R/pex_trial_f.R (`pex_qaly_auc()`, `.pex_adjusted_means()`, `pex_trial_cea()`, `print.pex_trial_cea()`) and tests/testthat/test-pex_trial_f.R (run once: 9 passed; the adjusted differences equal `lm()`'s). Sources checked in PubMed: Manca 2005 (10.1002/hec.944), Briggs, Wonderling and Mooney 1997 (10.1002/(SICI)1099-1050(199707)6:4<327::AID-HEC282>3.0.CO;2-W), Ramsey 2015 (10.1016/j.jval.2015.02.001).
 
+## 11.182 League tables, expansion paths and MCDA (D315, D316)
+
+New R/pex_priority_f.R (`pex_league_table()`, `pex_mcda()`), R/pex_app_priority_f.R (panel, server, `.pex_read_table_text()`), the Results page's *Priorities across programmes*; tests/testthat/test-pex_priority_f.R (run once: 12 passed after a fix: the first comparison subtracted Inf from Inf); the panel's server checked with `testServer()`; the page builds. Source checked in PubMed: Thokala 2016 (10.1016/j.jval.2015.12.003).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
