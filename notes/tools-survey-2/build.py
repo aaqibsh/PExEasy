@@ -132,11 +132,30 @@ def build():
                 merge_log.append({"master_id": fid, "tool": p["tool"], "key": p["key"],
                                   "tool_feature": p["name"], "status": p["status"],
                                   "how": p["how"], "source_url": p["source_url"],
-                                  "evidence": p["evidence"]})
+                                  "evidence": p["evidence"], "link": "main", "words": ""})
             else:
                 exclusions.append({"tool": p["tool"], "key": p["key"],
                                    "tool_feature": p["name"], "reason": r["excluded_reason"]})
     seen = collections.Counter([m["key"] for m in merge_log] + [e["key"] for e in exclusions])
+    # Other capabilities that a bundled tool feature's own text names
+    # (protocol deviation 3): each counts toward its tool's marks.
+    main_of = {m["key"]: m["master_id"] for m in merge_log}
+    for f in sorted(glob.glob(os.path.join(WORK, "also-covers-*.csv"))):
+        for r in read_csv(f):
+            if r["key"] not in main_of:
+                problems.append(f"{os.path.basename(f)}: {r['key']} is not a mapped tool feature")
+                continue
+            if r["id"] not in ids:
+                problems.append(f"{os.path.basename(f)}: unknown id {r['id']}")
+                continue
+            if r["id"] == main_of[r["key"]]:
+                continue
+            p = pool_rows[r["key"]]
+            merge_log.append({"master_id": r["id"], "tool": p["tool"], "key": p["key"],
+                              "tool_feature": p["name"], "status": p["status"],
+                              "how": p["how"], "source_url": p["source_url"],
+                              "evidence": p["evidence"], "link": "also",
+                              "words": clean(r.get("words"))})
     missing = [k for k in pool_rows if seen[k] == 0]
     twice = [k for k, c in seen.items() if c > 1]
     if missing or twice:
@@ -203,14 +222,16 @@ def build():
                   for r in own] + matrix
     write_csv(os.path.join(HERE, "merge-log.csv"), merge_log,
               ["master_id", "tool", "key", "tool_feature", "status", "how", "source_url",
-               "evidence"])
+               "evidence", "link", "words"])
     write_csv(os.path.join(HERE, "exclusions.csv"), exclusions,
               ["tool", "key", "tool_feature", "reason"])
     write_csv(os.path.join(HERE, "matrix.csv"), matrix,
               ["tool", "master_id", "mark", "source_url", "evidence", "note"])
     counts = collections.Counter((r["tool"], r["mark"]) for r in matrix)
-    print(f"{len(ids)} master features; {len(merge_log)} tool features merged, "
-          f"{len(exclusions)} excluded; matrix {len(matrix)} rows")
+    n_also = sum(m["link"] == "also" for m in merge_log)
+    print(f"{len(ids)} master features; {len(merge_log) - n_also} tool features merged "
+          f"(and {n_also} links of bundled features), {len(exclusions)} excluded; "
+          f"matrix {len(matrix)} rows")
     for t in tools:
         print(f"  {t['slug']:22s}" + "  ".join(f"{m} {counts[(t['slug'], m)]}"
                                                for m in MARKS + ["Out of scope"]))

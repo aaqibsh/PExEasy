@@ -95,8 +95,12 @@ out. In the second, one agent joined the six groups, merged duplicates across
 them, settled the areas and gave each master feature an id
 (`reconcile-brief.md`), and mapped each limit stated by a tool's
 documentation to the master features it concerns, as absent or restricted.
-Every decision is in the logs: `merge-log.csv` (each tool feature and the
-master feature it went to), `exclusions.csv` (each tool feature left out,
+A tool feature that bundles several capabilities was mapped to its main one;
+after the join, agents listed the other master features that its own text
+names (`bundle-brief.md`, protocol deviation 3), and each such link counts
+toward its tool's marks like a mapping. Every decision is in the logs:
+`merge-log.csv` (each tool feature and the master feature it went to, with
+the links of bundled features marked "also"), `exclusions.csv` (each tool feature left out,
 with its reason) and the agents' working files in `work/`.
 
 ### 2.5 Rating
@@ -132,6 +136,9 @@ hand in `to-test.md`.
    the rules were unchanged.
 2. The re-check of a random sample of features by a separate agent, added
    before consolidation started.
+3. The links of bundled tool features to every master feature their text
+   names, added after two group agents reported that such features cost
+   their tools marks, and before the groups were joined.
 
 ### 2.8 Reproducibility
 
@@ -175,7 +182,7 @@ To be added.
 | File | What it holds |
 |---|---|
 | `PROTOCOL.md` | The protocol, its note on timing and its deviations |
-| `agent-brief.md`, `consolidate-brief.md`, `reconcile-brief.md`, `pexeasy-brief.md`, `verify-brief.md` | The agents' briefs, verbatim |
+| `agent-brief.md`, `consolidate-brief.md`, `reconcile-brief.md`, `bundle-brief.md`, `pexeasy-brief.md`, `verify-brief.md` | The agents' briefs, verbatim |
 | `starting-sources.json` | The first survey's source pages, given as starting points |
 | `tool-selection.md` | Tools included, added and excluded, with reasons |
 | `inventories/` | The raw inventories, one JSON file per tool (excluded tools in `excluded/`) |

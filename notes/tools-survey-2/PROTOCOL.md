@@ -139,3 +139,11 @@ read in that sense.
    the extracted features, two per tool, is re-checked against its source
    page by a separate agent that did not extract it (`verify-brief.md`), to
    estimate how often a feature is not supported by its source.
+3. 26 December 2026, after two of the six group agents reported and before
+   the groups were joined. A tool feature that bundles several capabilities
+   was mapped to one master feature only, so its tool got no mark for the
+   others although its documentation names them; this would bias the
+   comparison against the tools surveyed. After the join, agents list, for
+   each mapped tool feature, the other master features its own text names
+   (`bundle-brief.md`); each such link counts toward its tool's marks like
+   a mapping and is shown as such in the merge log.
