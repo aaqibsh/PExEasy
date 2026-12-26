@@ -3203,3 +3203,14 @@ test_that("the EVSI's other methods agree with the regression (item 142)", {
   expect_error(pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, method = "importance",
                         se = TRUE), "regression method")
 })
+
+test_that("antithetic sampling draws mirrored pairs (item 177)", {
+  u <- .pex_psa_uniforms(5, 2, "antithetic")
+  expect_equal(u[1, ] + u[2, ], c(1, 1))
+  expect_equal(u[3, ] + u[4, ], c(1, 1))
+  expect_equal(nrow(u), 5)
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 100, seed = 1, sampling = "antithetic")
+  expect_equal(psa$sampling, "antithetic")
+  expect_equal(.pex_psa_draws(psa, psa$model), 50 * ncol(psa$params) +
+                 .pex_samples_draws(psa$model, 100))
+})

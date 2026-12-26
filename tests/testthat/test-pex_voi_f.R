@@ -25,3 +25,46 @@ test_that("pex_evic() values each subgroup's best strategy (item 127)", {
   expect_identical(e$subgroups$best, c("NP1", "Standard"))
   expect_equal(e$evic, sum(e$subgroups$weight * (e$subgroups$nb_best - e$subgroups$nb_for_all)))
 })
+
+test_that("the EVPPI by binning and linear regression is near the regression's (item 171)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 2000, seed = 1)
+  pars <- c("rr_comb", "c_med_A", "c_med_C")
+  reg <- pex_evppi(psa, wtp = 6300, parameters = pars)
+  bin <- pex_evppi(psa, wtp = 6300, parameters = pars, method = "binning")
+  lin <- pex_evppi(psa, wtp = 6300, parameters = pars, method = "linear")
+  expect_equal(bin$evppi[match(reg$parameter, bin$parameter)], reg$evppi, tolerance = 0.1)
+  expect_equal(lin$evppi[match(reg$parameter, lin$parameter)], reg$evppi, tolerance = 0.1)
+  expect_error(pex_evppi(psa, parameters = list(c("rr_comb", "c_med_A")), method = "binning"),
+               "single parameters")
+  expect_error(pex_evppi(psa, method = "linear", se = TRUE), "regression method only")
+})
+
+test_that("calculations that do not change over the cycles are EVPPI inputs (item 173)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+  ev <- pex_evppi(psa, wtp = 6300, parameters = list("p_AB", Mix = c("p_AB", "rr_comb")))
+  expect_true(all(ev$evppi >= 0))
+  expect_error(pex_evppi(psa, wtp = 6300, parameters = "rr"), "changes over the cycles")
+  dr <- pex_psa_drivers(psa, calculations = "p_AB")
+  expect_true("p_AB" %in% dr$parameter)
+})
+
+test_that("PSA subsets, output values, variance VOI and metamodels (items 172, 174, 178)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+  keep <- psa$params[, "rr_comb"] > 0.55
+  sub <- pex_psa_subset(psa, keep)
+  expect_equal(nrow(sub$cost), sum(keep))
+  expect_equal(sub$params, psa$params[keep, , drop = FALSE])
+  expect_error(pex_psa_subset(psa, 1), "two samples")
+  v <- pex_psa_values(psa, "cost", "Combination", "Monotherapy")
+  expect_equal(v, unname(psa$cost[, 2] - psa$cost[, 1]))
+  vv <- pex_evppi_variance(psa, "inc_cost", parameters = c("rr_comb", "c_med_A", "c_med_C"))
+  expect_true(all(vv$share >= 0 & vv$share <= 1))
+  expect_equal(vv$parameter[1L], "c_med_A")
+  mm <- pex_metamodel(psa, "rr_comb", wtp = 6300)
+  expect_s3_class(mm, "pex_metamodel")
+  expect_true(all(mm$best %in% psa$strategies))
+  mm2 <- pex_metamodel(psa, c("rr_comb", "c_med_A"))
+  pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_silent(plot(mm2))
+})

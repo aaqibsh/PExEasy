@@ -22,10 +22,22 @@
 #' @param wtp The willingness to pay per QALY; by default the model's.
 #' @param max_cost The most the strategy may cost (discounted); values that
 #'   cost more are not chosen.
+#' @param psa For the expected objective over the uncertainty (item 181): a
+#'   number of PSA samples to draw, or a PSA from [pex_run_psa()] whose
+#'   samples are used; each value of the decision variables is then run with
+#'   every sample (the decision variables at that value) and the objective is
+#'   the mean over the samples, which differs from the objective at the mean
+#'   when the model is not linear in the uncertain parameters. Each value takes
+#'   as many runs as samples.
+#' @param seed The seed of the PSA samples drawn with a number in `psa`.
 #' @param n_grid Points of the grid per parameter; by default 41, 15 or 7
 #'   for one, two or three parameters.
 #'
-#' @return An object of class `pex_optimum`: `best` (the values), `value` (the
+#' @return An object of class `pex_optimum` (`plot(x, type = "tradeoff")` draws
+#'   the cost against the QALYs of every value of the grid with their
+#'   trade-off curve): `frontier`, the values of the grid that no other makes
+#'   cheaper and more effective at once (item 181); `best` (the values),
+#'   `value` (the
 #'   objective there), `cost` and `qaly` there, `grid` (a data frame of the
 #'   grid's values, cost, QALYs, objective and `feasible`), and the settings.
 #'   `plot()` draws the objective over one parameter, or a map over two.
@@ -37,7 +49,7 @@
 #' opt
 pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
                          objective = c("nmb", "qaly", "cost"), wtp = NULL, max_cost = Inf,
-                         n_grid = NULL) {
+                         n_grid = NULL, psa = NULL, seed = 1L) {
   fn <- "pex_optimize(): "
   model <- .pex_read_model(model, "pex_optimize", analysis = TRUE)
   objective <- match.arg(objective)
@@ -76,16 +88,40 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
   prep <- .pex_prepare(model)
   base <- .pex_base_values(model)
   k <- match(strategy, strategies)
+  # The PSA's samples (item 181): each value is run with every sample.
+  samples <- NULL
+  if (!is.null(psa)) {
+    samples <- if (inherits(psa, "pex_psa")) {
+      psa$params
+    } else if (is.numeric(psa) && length(psa) == 1L && psa >= 2 && psa == round(psa)) {
+      pex_sample_parameters(model, as.integer(psa), seed)
+    } else {
+      fail("'psa' must be a number of samples, 2 or more, or a PSA from pex_run_psa().")
+    }
+    samples <- samples[, names(base), drop = FALSE]
+  }
   # The objective of runs (rows of values of the parameters), with the cost
-  # and QALYs: values that cost more than max_cost get -Inf.
+  # and QALYs: values that cost more than max_cost get -Inf. With samples,
+  # the mean cost and QALYs over them.
   evaluate <- function(vals) {
     vals <- matrix(vals, ncol = d)
-    pm <- matrix(base, nrow(vals), length(base), byrow = TRUE,
-                 dimnames = list(NULL, names(base)))
-    pm[, parameters] <- vals
+    if (is.null(samples)) {
+      pm <- matrix(base, nrow(vals), length(base), byrow = TRUE,
+                   dimnames = list(NULL, names(base)))
+      pm[, parameters] <- vals
+    } else {
+      S <- nrow(samples)
+      pm <- samples[rep(seq_len(S), nrow(vals)), , drop = FALSE]
+      pm[, parameters] <- vals[rep(seq_len(nrow(vals)), each = S), , drop = FALSE]
+    }
     out <- .pex_engine(prep, pm, run_labels = "a value of the decision variable")
     cost <- unname(out$cost[, k])
     qaly <- unname(out$qaly[, k])
+    if (!is.null(samples)) {
+      run <- rep(seq_len(nrow(vals)), each = nrow(samples))
+      cost <- as.vector(tapply(cost, run, mean))
+      qaly <- as.vector(tapply(qaly, run, mean))
+    }
     obj <- switch(objective, nmb = wtp * qaly - cost, qaly = qaly, cost = -cost)
     feasible <- cost <= max_cost * (1 + 1e-12)
     obj[!feasible] <- -Inf
@@ -128,10 +164,15 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
                         feasible = g$feasible, check.names = FALSE)
   if (objective == "cost") grid_df$objective <- -grid_df$objective
   value <- if (objective == "cost") -e_cand$obj else e_cand$obj
+  # The trade-off between cost and QALYs over the grid (item 181): the values
+  # that no other makes cheaper and more effective at once, by cost.
+  ord <- order(grid_df$cost, -grid_df$qaly)
+  front <- ord[grid_df$qaly[ord] > cummax(c(-Inf, grid_df$qaly[ord][-length(ord)]))]
   structure(list(best = cand, value = value, cost = e_cand$cost, qaly = e_cand$qaly,
-                 grid = grid_df, parameters = parameters, lower = lower, upper = upper,
+                 grid = grid_df, frontier = grid_df[front, , drop = FALSE],
+                 parameters = parameters, lower = lower, upper = upper,
                  strategy = strategy, objective = objective, wtp = wtp, max_cost = max_cost,
-                 currency = model$settings$currency),
+                 currency = model$settings$currency, n_samples = nrow(samples) %||% 0L),
             class = "pex_optimum")
 }
 
@@ -162,11 +203,29 @@ print.pex_optimum <- function(x, ...) {
   invisible(x)
 }
 
+#' @param x A result of `pex_optimize()`.
+#' @param type For `plot()`, `"objective"` (the objective over the grid) or
+#'   `"tradeoff"` (the cost against the QALYs, item 181).
+#' @param ... Not used.
+#' @rdname pex_optimize
 #' @export
-plot.pex_optimum <- function(x, ...) {
+plot.pex_optimum <- function(x, type = c("objective", "tradeoff"), ...) {
+  type <- match.arg(type)
   op <- .pex_par(c(4.3, 5, 2.5, 1))
   on.exit(graphics::par(op))
   g <- x$grid
+  # The cost against the QALYs of every value, the trade-off curve through
+  # those no other dominates (item 181).
+  if (type == "tradeoff") {
+    .pex_frame(range(g$qaly), range(g$cost), paste0("Cost and QALYs of ", x$strategy),
+               "QALYs", "Cost")
+    graphics::points(g$qaly, g$cost, pch = 16, cex = 0.6,
+                     col = grDevices::adjustcolor(.pex_ink[["secondary"]], alpha.f = 0.6))
+    f <- x$frontier
+    graphics::lines(f$qaly, f$cost, col = .pex_series_col(1L), lwd = 2)
+    graphics::points(x$qaly, x$cost, pch = 19, col = .pex_series_col(2L), cex = 1.3)
+    return(invisible(x))
+  }
   if (length(x$parameters) == 1L) {
     v <- g[[x$parameters]]
     ok <- is.finite(g$objective)

@@ -9,7 +9,8 @@ pex_psa_drivers(
   strategy = NULL,
   comparator = NULL,
   outcome = c("inmb", "cost", "qaly"),
-  wtp = NULL
+  wtp = NULL,
+  calculations = NULL
 )
 }
 \arguments{
@@ -21,6 +22,10 @@ comparator and the first other strategy.}
 \item{outcome}{\code{"inmb"}, \code{"cost"} or \code{"qaly"} (incremental).}
 
 \item{wtp}{The willingness to pay of the INMB; by default the model's.}
+
+\item{calculations}{Names of calculations that do not change over the
+cycles, regressed on beside the parameters, their values computed from
+each sample's parameters (item 173).}
 }
 \value{
 A data frame with \code{parameter}, \code{coefficient} (standardized),

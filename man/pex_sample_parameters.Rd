@@ -8,7 +8,7 @@ pex_sample_parameters(
   model,
   n_sim,
   seed = NULL,
-  sampling = c("random", "latin", "sobol")
+  sampling = c("random", "latin", "sobol", "antithetic")
 )
 }
 \arguments{
@@ -20,8 +20,8 @@ pex_sample_parameters(
 the same seed always gives the same samples.}
 
 \item{sampling}{How the uniform numbers are drawn: \code{"random"} (independent
-draws, simple Monte Carlo), \code{"latin"} (a Latin hypercube) or \code{"sobol"}
-(randomly shifted Sobol points).}
+draws, simple Monte Carlo), \code{"latin"} (a Latin hypercube), \code{"sobol"}
+(randomly shifted Sobol points) or \code{"antithetic"} (mirrored pairs).}
 }
 \value{
 A numeric matrix with one row per sample and one column per
@@ -102,6 +102,16 @@ uncertain parameters, each parameter's coordinates shifted by a random
 samples are random and their means unbiased, yet spread more evenly than
 random ones, in every pair of parameters too; a number of samples that is a
 power of 2 keeps that balance best (D299).
+
+With \code{sampling = "antithetic"}, each uniform number drawn is followed by
+its mirror, one minus it, for every parameter at once (item 177): the
+samples come in pairs whose errors in the PSA's means largely cancel when
+the results move with the parameters in one direction, so the means are
+more precise for the same number of samples; the pairs also show whether
+the random numbers sway a result. An odd number of samples ends on an
+unpaired one. The Gaussian copula and the Dirichlet division keep each
+pair's mirroring for the normal scores (a sample's scores are the other's
+with the sign changed).
 }
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))

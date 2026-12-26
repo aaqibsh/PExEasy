@@ -10,8 +10,9 @@ pex_plot_calibration(x, show = "targets")
 \item{x}{The result of \code{\link[=pex_run]{pex_run()}} for a model with calibration targets,
 or of \code{\link[=pex_calibrate]{pex_calibrate()}}.}
 
-\item{show}{\code{"targets"} (the default) or, for a Bayesian calibration,
-\code{"parameters"}.}
+\item{show}{\code{"targets"} (the default), for a Bayesian calibration
+\code{"parameters"}, or for an MCMC calibration \code{"trace"} or
+\code{"autocorrelation"}.}
 }
 \value{
 The targets drawn, invisibly, with the model's shares (\code{model}, or
@@ -33,6 +34,13 @@ With \code{show = "parameters"}, a Bayesian calibration draws a panel for each
 calibrated parameter instead: the densities of its prior samples (gray)
 and of its posterior samples (colored), with the posterior mean, the
 calibrated value, as a vertical line.
+
+With \code{show = "trace"} or \code{show = "autocorrelation"}, a calibration by
+\code{method = "MCMC"} draws its convergence diagnostics (item 180): each
+parameter's chains over the steps after the burn-in, which should overlap
+and wander over the same range, with each parameter's R-hat, or the
+autocorrelation of each parameter's states at lags up to 50, averaged over
+the chains, which should fall towards 0.
 }
 \examples{
 pex_plot_calibration(pex_run(pex_example("thr")))

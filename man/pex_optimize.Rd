@@ -2,6 +2,7 @@
 % Please edit documentation in R/pex_optimize_f.R
 \name{pex_optimize}
 \alias{pex_optimize}
+\alias{plot.pex_optimum}
 \title{The best value of a decision variable}
 \usage{
 pex_optimize(
@@ -13,8 +14,12 @@ pex_optimize(
   objective = c("nmb", "qaly", "cost"),
   wtp = NULL,
   max_cost = Inf,
-  n_grid = NULL
+  n_grid = NULL,
+  psa = NULL,
+  seed = 1L
 )
+
+\method{plot}{pex_optimum}(x, type = c("objective", "tradeoff"), ...)
 }
 \arguments{
 \item{model}{A \code{pex_model}: a Markov or partitioned survival model or a
@@ -37,9 +42,30 @@ cost more are not chosen.}
 
 \item{n_grid}{Points of the grid per parameter; by default 41, 15 or 7
 for one, two or three parameters.}
+
+\item{psa}{For the expected objective over the uncertainty (item 181): a
+number of PSA samples to draw, or a PSA from \code{\link[=pex_run_psa]{pex_run_psa()}} whose
+samples are used; each value of the decision variables is then run with
+every sample (the decision variables at that value) and the objective is
+the mean over the samples, which differs from the objective at the mean
+when the model is not linear in the uncertain parameters. Each value takes
+as many runs as samples.}
+
+\item{seed}{The seed of the PSA samples drawn with a number in \code{psa}.}
+
+\item{x}{A result of \code{pex_optimize()}.}
+
+\item{type}{For \code{plot()}, \code{"objective"} (the objective over the grid) or
+\code{"tradeoff"} (the cost against the QALYs, item 181).}
+
+\item{...}{Not used.}
 }
 \value{
-An object of class \code{pex_optimum}: \code{best} (the values), \code{value} (the
+An object of class \code{pex_optimum} (\code{plot(x, type = "tradeoff")} draws
+the cost against the QALYs of every value of the grid with their
+trade-off curve): \code{frontier}, the values of the grid that no other makes
+cheaper and more effective at once (item 181); \code{best} (the values),
+\code{value} (the
 objective there), \code{cost} and \code{qaly} there, \code{grid} (a data frame of the
 grid's values, cost, QALYs, objective and \code{feasible}), and the settings.
 \code{plot()} draws the objective over one parameter, or a map over two.

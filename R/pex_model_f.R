@@ -19,7 +19,7 @@
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
              "gamma_known", "survival", "trial_survival"),
-  sampling = c("random", "latin", "sobol")
+  sampling = c("random", "latin", "sobol", "antithetic")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
@@ -716,8 +716,9 @@ pex_apply_preset <- function(model, preset) {
 #' @param psa_scenario Name of the scenario whose probabilistic analysis the
 #'   app runs ([pex_run_psa()]); `NA` runs that of the base case.
 #' @param psa_sampling How the probabilistic analysis draws its samples:
-#'   `"random"` (simple Monte Carlo), `"latin"` (a Latin hypercube) or
-#'   `"sobol"` (randomly shifted Sobol points); see [pex_sample_parameters()].
+#'   `"random"` (simple Monte Carlo), `"latin"` (a Latin hypercube),
+#'   `"sobol"` (randomly shifted Sobol points) or `"antithetic"` (mirrored
+#'   pairs); see [pex_sample_parameters()].
 #' @param psa_target_se A target for the Monte Carlo standard error of the
 #'   mean incremental net monetary benefit: with a number, the app's PSA, and
 #'   the R script's, takes as many samples as it needs, starting from

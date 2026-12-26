@@ -43,3 +43,17 @@ test_that("pex_optimize() keeps a budget, takes two parameters and refuses wrong
   on.exit(grDevices::dev.off())
   expect_invisible(plot(o))
 })
+
+test_that("pex_optimize takes the mean over PSA samples and keeps the trade-off (item 181)", {
+  m <- dose_model()
+  m$parameters$dist[m$parameters$name == "p0"] <- "beta"
+  m$parameters$se[m$parameters$name == "p0"] <- 0.03
+  o <- pex_optimize(m, "dose", 0, 5, psa = 100, seed = 1)
+  expect_equal(o$n_samples, 100L)
+  expect_true(o$best > 0 && o$best < 5)
+  f <- pex_optimize(m, "dose", 0, 5)$frontier
+  expect_true(all(diff(f$cost) >= 0) && all(diff(f$qaly) > 0))
+  pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_silent(plot(o, type = "tradeoff"))
+})

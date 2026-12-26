@@ -2091,6 +2091,7 @@ img, svg { max-width: 100%; height: auto; }
                   "with a distribution, drawn ", seed,
                   if (identical(psa$sampling, "latin")) " as a Latin hypercube",
                   if (identical(psa$sampling, "sobol")) " as randomly shifted Sobol points",
+                  if (identical(psa$sampling, "antithetic")) " as antithetic (mirrored) pairs",
                   ". Intervals are the 2.5th and ",
                   "97.5th percentiles of the samples.</p>"),
            .pex_report_psa_sets(psa),

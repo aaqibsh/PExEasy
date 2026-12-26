@@ -3169,11 +3169,17 @@ pex_compare_psm <- function(psm, stm) {
 #' @param seed The seed of the resampling; the session's random numbers are
 #'   restored afterwards.
 #' @param progress Optional function of the resamples done and their number.
+#' @param also Other endpoints of the same patients to refit on each resample
+#'   (item 179), such as overall survival beside progression-free survival: a
+#'   list of lists, each with `time`, `event`, `name` and `distribution`.
+#'   Their parameters join the samples, so that the PSA keeps the correlation
+#'   between the endpoints that the shared patients give them.
 #' @param ... Other arguments of [pex_fit_survival()], such as `unit`, `clock`,
 #'   `cure`, `covariates` or `background`.
 #'
 #' @return A list of class `pex_bootstrap`: `curve`, the curve fitted to the
-#'   data; `samples`, a matrix of the parameters' values (named as the curve's
+#'   data (`curves`, every endpoint's with `also`); `samples`, a matrix of the
+#'   parameters' values (named as the curve's
 #'   parameters), a row per resample whose fit converged; `failed`, the number
 #'   of resamples whose fit did not; and `table`, each parameter's estimate,
 #'   its standard error by the normal approximation and its standard deviation
@@ -3189,21 +3195,42 @@ pex_compare_psm <- function(psm, stm) {
 #' boot <- pex_bootstrap_fit(d, "time", "event", "os", "weibull", n_boot = 50)
 #' boot$table
 pex_bootstrap_fit <- function(data, time, event, name, distribution, group = NULL,
-                              n_boot = 500L, seed = 1L, progress = NULL, ...) {
+                              n_boot = 500L, seed = 1L, progress = NULL, also = NULL, ...) {
   fn <- "pex_bootstrap_fit"
   if (!is.character(distribution) || length(distribution) != 1L) {
     stop(fn, "(): 'distribution' must be one distribution's name.", call. = FALSE)
   }
   n_boot <- .pex_check_n(n_boot, "n_boot", 1e5)
   .pex_check_seed(seed, fn)
-  fit <- pex_fit_survival(data, time, event, name, group = group,
-                          distributions = distribution, ...)
-  curve <- fit[[distribution]]
-  if (is.null(curve)) {
-    stop(fn, "(): the ", distribution, " curve does not converge on the data, so it cannot ",
+  # The endpoints refitted on each resample (item 179).
+  endpoints <- c(list(list(time = time, event = event, name = name,
+                           distribution = distribution)), also)
+  ok_spec <- vapply(endpoints, function(e) {
+    is.list(e) && all(c("time", "event", "name", "distribution") %in% names(e))
+  }, logical(1))
+  if (!all(ok_spec)) {
+    stop(fn, "(): each endpoint in 'also' must be a list with time, event, name and ",
+         "distribution.", call. = FALSE)
+  }
+  fit_all <- function(d) {
+    lapply(endpoints, function(e) {
+      pex_fit_survival(d, e$time, e$event, e$name, group = group,
+                       distributions = e$distribution, ...)[[e$distribution]]
+    })
+  }
+  curves <- fit_all(data)
+  bad <- which(vapply(curves, is.null, logical(1)))
+  if (length(bad) > 0L) {
+    stop(fn, "(): the ", endpoints[[bad[1L]]]$distribution, " curve of ",
+         .pex_q(endpoints[[bad[1L]]]$name), " does not converge on the data, so it cannot ",
          "be resampled.", call. = FALSE)
   }
-  par <- curve$parameters
+  curve <- curves[[1L]]
+  par <- do.call(rbind, lapply(curves, `[[`, "parameters"))
+  if (anyDuplicated(par$name)) {
+    stop(fn, "(): two endpoints have the parameter ", .pex_q(par$name[duplicated(par$name)][1L]),
+         ": give them different names.", call. = FALSE)
+  }
   strata <- if (is.null(group)) rep(1L, nrow(data)) else as.integer(factor(data[[group]]))
   rows_of <- split(seq_len(nrow(data)), strata)
   if (!is.null(seed)) {
@@ -3215,12 +3242,11 @@ pex_bootstrap_fit <- function(data, time, event, name, distribution, group = NUL
   for (b in seq_len(n_boot)) {
     rows <- unlist(lapply(rows_of, \(r) r[sample.int(length(r), length(r), replace = TRUE)]),
                    use.names = FALSE)
-    refit <- tryCatch(suppressWarnings(
-      pex_fit_survival(data[rows, , drop = FALSE], time, event, name, group = group,
-                       distributions = distribution, ...)[[distribution]]),
-      error = \(e) NULL)
-    if (!is.null(refit)) {
-      values[b, ] <- refit$parameters$value[match(par$name, refit$parameters$name)]
+    refit <- tryCatch(suppressWarnings(fit_all(data[rows, , drop = FALSE])),
+                      error = \(e) NULL)
+    if (!is.null(refit) && !any(vapply(refit, is.null, logical(1)))) {
+      refit_par <- do.call(rbind, lapply(refit, `[[`, "parameters"))
+      values[b, ] <- refit_par$value[match(par$name, refit_par$name)]
     }
     if (is.function(progress)) progress(b, n_boot)
   }
@@ -3242,8 +3268,8 @@ pex_bootstrap_fit <- function(data, time, event, name, distribution, group = NUL
             " resamples, which are left out: the samples may understate the uncertainty.",
             call. = FALSE)
   }
-  structure(list(curve = curve, samples = samples, failed = sum(!ok), table = table),
-            class = "pex_bootstrap")
+  structure(list(curve = curve, curves = curves, samples = samples, failed = sum(!ok),
+                 table = table), class = "pex_bootstrap")
 }
 
 #' @export

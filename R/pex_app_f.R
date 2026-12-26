@@ -3355,6 +3355,20 @@ pexeasy_app <- function(model = NULL) {
         shiny::actionButton("opt_run", "Find the best value", class = "align-self-start"),
         shiny::verbatimTextOutput("opt_text"),
         .pex_plot_output("opt_plot", 360, readout = TRUE))),
+      # Several parameters at extreme percentiles at once (item 175).
+      cycles_or_tree(bslib::card(
+        bslib::card_header("Stress test"),
+        shiny::p(class = "text-muted",
+                 "Every parameter with a distribution at once at the extreme percentile that",
+                 "is worst for the strategy against the comparator, and at the one that is",
+                 "best: how the result holds up when the unlikely happens to many inputs."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("st_strategy", "Strategy", character(0), width = "14rem"),
+                   shiny::numericInput("st_percentile", "Lower percentile", 0.025, 0.001, 0.49,
+                                       0.005, width = "10rem"),
+                   shiny::actionButton("st_run", "Run the stress test",
+                                       class = "align-self-end")),
+        shiny::verbatimTextOutput("st_text"))),
       bslib::card(
         bslib::card_header("Threshold"),
         shiny::p(class = "text-muted",
@@ -3577,7 +3591,8 @@ pexeasy_app <- function(model = NULL) {
                  shiny::selectInput("psa_sampling", "Sampling",
                                     c("Random (Monte Carlo)" = "random",
                                       "Latin hypercube" = "latin",
-                                      "Sobol points" = "sobol"), width = "13rem"),
+                                      "Sobol points" = "sobol",
+                                      "Antithetic pairs" = "antithetic"), width = "13rem"),
                  # Item 124: the others stay at their values.
                  shiny::selectizeInput("psa_only", "Sample only these inputs (all by default)",
                                        character(0), multiple = TRUE, width = "18rem"),
@@ -3710,7 +3725,14 @@ pexeasy_app <- function(model = NULL) {
                              "of parameters together, would be worth (EVPPI) at the PSA's",
                              "willingness-to-pay threshold. These are estimates from the PSA",
                              "samples: more samples give more precise values."),
-                    shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
+                    shiny::div(class = "pex-inline",
+                               shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
+                               # Other methods (item 171).
+                               shiny::selectInput("evppi_method", "Method",
+                                                  c("Regression" = "regression",
+                                                    "Linear regression" = "linear",
+                                                    "Binning (single parameters)" = "binning"),
+                                                  width = "15rem")),
                     .pex_plot_output("psa_evppi", 420, readout = TRUE),
                     shiny::uiOutput("psa_evppi_note"),
                     .pex_table_div("evppi_table"),
@@ -7937,7 +7959,7 @@ pexeasy_app <- function(model = NULL) {
         })
       }
       if (isFALSE(seed)) return()
-      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol"))) {
+      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol", "antithetic"))) {
         input$psa_sampling
       } else {
         "random"
@@ -8616,7 +8638,7 @@ pexeasy_app <- function(model = NULL) {
         FALSE
       })
       if (isFALSE(seed)) return(NULL)
-      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol"))) {
+      sampling <- if (isTRUE(input$psa_sampling %in% c("latin", "sobol", "antithetic"))) {
         input$psa_sampling
       } else {
         "random"
@@ -9247,6 +9269,16 @@ pexeasy_app <- function(model = NULL) {
     psa_evppi <- shiny::reactive({
       p <- psa()
       targets <- evppi_targets()$targets
+      method <- if (isTRUE(input$evppi_method %in% c("linear", "binning"))) {
+        input$evppi_method
+      } else {
+        "regression"
+      }
+      if (method != "regression") {
+        # Binning is for single parameters: groups are left out.
+        if (method == "binning") targets <- Filter(\(g) length(g) == 1L, targets)
+        return(pex_evppi(p, parameters = targets, method = method))
+      }
       if (!isTRUE(input$evppi_se)) return(pex_evppi(p, parameters = targets))
       shiny::withProgress(pex_evppi(p, parameters = targets, se = TRUE),
                           message = "Estimating the standard errors")
@@ -10009,6 +10041,28 @@ pexeasy_app <- function(model = NULL) {
                    else Inf), message = "Searching"),
         error = function(e) conditionMessage(e))
       opt_res(list(res = out, version = results_version()))
+    })
+    # The stress test (item 175), kept with the version it ran on.
+    st_res <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      s <- model()$strategies$name
+      kept <- intersect(shiny::isolate(input$st_strategy), s)
+      shiny::updateSelectInput(session, "st_strategy", choices = s,
+                               selected = if (length(kept) > 0L) kept[1L] else
+                                 s[min(2L, length(s))])
+    })
+    shiny::observeEvent(input$st_run, {
+      pct <- suppressWarnings(as.numeric(input$st_percentile))
+      out <- tryCatch(shiny::withProgress(pex_stress_test(
+        model(), percentile = pct, strategy = input$st_strategy,
+        wtp = model()$settings$wtp), message = "Running the stress test"),
+        error = function(e) conditionMessage(e))
+      st_res(list(res = out, version = results_version()))
+    })
+    output$st_text <- shiny::renderPrint({
+      r <- fresh(st_res())
+      shiny::validate(shiny::need(!is.null(r), "Choose a strategy and run the stress test."))
+      if (is.character(r)) cat(sub("^pex_stress_test\\(\\): ", "", r)) else print(r)
     })
     output$opt_text <- shiny::renderPrint({
       r <- fresh(opt_res())

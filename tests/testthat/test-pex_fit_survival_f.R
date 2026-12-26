@@ -1248,3 +1248,19 @@ test_that("pex_add_curve_scenarios adds every combination of several averages (i
   one <- m$scenarios[m$scenarios$scenario == "pfs: Weibull; os: Gompertz", ]
   expect_equal(sum(as.numeric(one$value)), 2)
 })
+
+test_that("pex_bootstrap_fit refits several endpoints on the same resamples (item 179)", {
+  set.seed(1)
+  n <- 150
+  pfs <- rweibull(n, 1.2, 3)
+  os <- pfs + rweibull(n, 1.1, 2)
+  d <- data.frame(pfs = pmin(pfs, 5), pfs_e = as.numeric(pfs <= 5), os = pmin(os, 5),
+                  os_e = as.numeric(os <= 5))
+  b <- pex_bootstrap_fit(d, "pfs", "pfs_e", "pfs", "weibull", n_boot = 20,
+                         also = list(list(time = "os", event = "os_e", name = "os",
+                                          distribution = "weibull")))
+  expect_equal(colnames(b$samples), c("pfs_shape", "pfs_scale", "os_shape", "os_scale"))
+  expect_length(b$curves, 2L)
+  expect_error(pex_bootstrap_fit(d, "pfs", "pfs_e", "pfs", "weibull", n_boot = 5,
+                                 also = list(list(time = "os"))), "time, event, name")
+})

@@ -14,7 +14,7 @@ pex_run_psa(
   progress = NULL,
   cores = 1L,
   scenario = NULL,
-  sampling = c("random", "latin", "sobol"),
+  sampling = c("random", "latin", "sobol", "antithetic"),
   target_se = NULL,
   max_sim = 100000L,
   parameters = NULL
@@ -59,8 +59,9 @@ parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}
 
 \item{sampling}{\code{"random"} (simple Monte Carlo), \code{"latin"} (a Latin
-hypercube, which covers each distribution evenly) or \code{"sobol"} (randomly
-shifted Sobol points, even in every pair of parameters too); see
+hypercube, which covers each distribution evenly), \code{"sobol"} (randomly
+shifted Sobol points, even in every pair of parameters too) or
+\code{"antithetic"} (mirrored pairs of samples); see
 \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}.}
 
 \item{target_se}{With a number, the PSA takes as many samples as needed

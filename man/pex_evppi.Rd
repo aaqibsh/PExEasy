@@ -10,7 +10,9 @@ pex_evppi(
   parameters = NULL,
   population = 1,
   seed = psa$seed,
-  se = FALSE
+  se = FALSE,
+  method = c("regression", "linear", "binning"),
+  bins = NULL
 )
 }
 \arguments{
@@ -33,6 +35,23 @@ the PSA's. \code{NULL} continues the session's random numbers.}
 
 \item{se}{Whether to estimate the standard error of each EVPPI: \code{TRUE} or
 \code{FALSE}.}
+
+\item{method}{\code{"regression"} (the default, above), \code{"linear"}, a linear
+regression of the incremental net benefit on the parameters of each
+group, fast but blind to curvature and interactions, or \code{"binning"}, for
+single parameters, Strong and Oakley's (2013) estimate: the samples
+sorted by the parameter and cut into \code{bins} groups of equal size, each
+group's mean net benefit taking the place of the regression's fitted
+values (items 171). Neither gives standard errors.}
+
+\item{bins}{For \code{method = "binning"}, the number of groups; by default
+the square root of the number of samples, rounded.
+
+A name in \code{parameters} can also be a calculation that does not change over
+the cycles, such as a relative effect built from several parameters: its
+value in each sample is computed from the sample's parameters, and its
+EVPPI is the value of learning it, whatever the parameters behind it
+(item 173).}
 }
 \value{
 A data frame with \code{parameter} (the parameter or the group's
@@ -136,6 +155,10 @@ Strong M, Oakley JE, Brennan A. Estimating multiparameter
 partial expected value of perfect information from a probabilistic
 sensitivity analysis sample: a nonparametric regression approach. Med
 Decis Making. 2014;34(3):311-326. \doi{10.1177/0272989X13505910}
+
+Strong M, Oakley JE. An efficient method for computing single-parameter
+partial expected value of perfect information. Med Decis Making.
+2013;33(6):755-766. \doi{10.1177/0272989X12465123}
 }
 \seealso{
 \code{\link[=pex_evpi]{pex_evpi()}}, \code{\link[=pex_plot_evppi]{pex_plot_evppi()}}

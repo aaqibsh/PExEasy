@@ -423,3 +423,18 @@ test_that("pex_calibrate calibrates a simulation to its state trace (D326)", {
   expect_true(fit$parameters$calibrated > 0.05 && fit$parameters$calibrated < 0.4)
   expect_false(is.null(attr(fit$traces$calibrated, "time")))
 })
+
+test_that("an MCMC calibration keeps its chains for trace and autocorrelation plots (item 180)", {
+  m <- pex_example("thr")
+  m$calibration_targets$weight <- 1 / 0.0005^2
+  mcmc <- suppressWarnings(pex_calibrate(m, method = "MCMC",
+                                         control = list(n_sim = 2000, chains = 4, n_post = 200)))
+  expect_equal(dim(mcmc$mcmc$chains)[2:3], c(4L, 2L))
+  pdf(NULL)
+  on.exit(grDevices::dev.off())
+  tr <- pex_plot_calibration(mcmc, show = "trace")
+  ac <- pex_plot_calibration(mcmc, show = "autocorrelation")
+  expect_length(tr, 2L)
+  expect_equal(ac[[1L]]$autocorrelation[1L], 1)
+  expect_error(pex_plot_calibration(pex_run(m), show = "trace"), "MCMC")
+})

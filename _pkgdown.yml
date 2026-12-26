@@ -83,6 +83,7 @@ reference:
       - pex_event_effects
       - pex_set_covariance
       - pex_set_rank_correlations
+      - pex_nearest_correlation
       - pex_set_samples
       - pex_set_subgroups
       - pex_cohort_mix
@@ -179,6 +180,8 @@ reference:
       - pex_tornado
       - pex_threshold
       - pex_optimize
+      - pex_stress_test
+      - pex_best_strategy
       - pex_oneway
       - pex_twoway
       - pex_multiway
@@ -189,6 +192,8 @@ reference:
       - pex_compare_scenarios
       - pex_run_psa
       - pex_psa_drivers
+      - pex_psa_subset
+      - pex_metamodel
       - pex_voi_by
       - pex_structural_psa
       - pex_run_psa_scenarios
@@ -209,6 +214,7 @@ reference:
       - pex_evppi_curve
       - pex_evsi
       - pex_evppi_nested
+      - pex_evppi_variance
       - pex_voi_check
       - pex_evic
       - pex_enbs

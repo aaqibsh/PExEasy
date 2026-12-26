@@ -304,18 +304,18 @@ buildable ones of most use, in batches 10 to 15, tests written but not run. Item
 | 168 | Distributions and dependence fitted to several data series | Each column's distribution and their rank correlations, ready for the PSA (survey E75, E76). | Low | S | Done |
 | 169 | Multi-state fits checked against the data | Aalen-Johansen state occupancy against the fitted model's, and each way out's cumulative incidence (survey E35, E44). | Low | M | Done |
 | 170 | Contrasts of standardized curves | Differences and ratios of standardized curves, with intervals (survey E38). | Low | S | Done |
-| 171 | More EVPPI methods | A linear metamodel by choice and single-parameter binning (survey I08, I09). | Low | S | Chosen |
-| 172 | Value of information for estimation | The expected fall in an output's variance from learning inputs (survey I29). | Low | S | Chosen |
-| 173 | Calculations as inputs of sensitivity analyses | A calculation's EVPPI and its place among the PSA's drivers (survey H51). | Med | S | Chosen |
-| 174 | One- and two-way curves from the PSA | The expected net benefit as a function of one or two inputs, from the PSA's metamodel (survey G18). | Med | S | Chosen |
-| 175 | A stress test at extreme percentiles | Several inputs at their unfavorable percentiles at once (survey G11). | Med | S | Chosen |
-| 176 | The nearest valid correlation matrix | An inconsistent correlation matrix replaced by the nearest valid one (survey H16). | Low | S | Chosen |
-| 177 | Antithetic sampling | Mirrored PSA samples for smaller Monte Carlo error (survey H30). | Low | S | Chosen |
-| 178 | PSA samples filtered and outputs fitted | Results of a subset of samples, distributions fitted to an output's samples, chosen numbers of samples for slow analyses (survey K10, K11, L49). | Low | S | Chosen |
-| 179 | Endpoints resampled together | A bootstrap that refits several endpoints on the same resampled patients, keeping their correlation (survey H19). | Med | M | Chosen |
-| 180 | Convergence plots of a Bayesian calibration | Trace and autocorrelation plots (survey H21). | Low | S | Chosen |
-| 181 | Optimization over the PSA and trade-offs | A decision variable optimized for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Med | M | Chosen |
-| 182 | A minimum effect and a maximum cost in the choice of strategy | Constraints beside the threshold (survey J18). | Low | S | Chosen |
+| 171 | More EVPPI methods | A linear metamodel by choice and single-parameter binning (survey I08, I09). | Low | S | Done |
+| 172 | Value of information for estimation | The expected fall in an output's variance from learning inputs (survey I29). | Low | S | Done |
+| 173 | Calculations as inputs of sensitivity analyses | A calculation's EVPPI and its place among the PSA's drivers (survey H51). | Med | S | Done |
+| 174 | One- and two-way curves from the PSA | The expected net benefit as a function of one or two inputs, from the PSA's metamodel (survey G18). | Med | S | Done |
+| 175 | A stress test at extreme percentiles | Several inputs at their unfavorable percentiles at once (survey G11). | Med | S | Done |
+| 176 | The nearest valid correlation matrix | An inconsistent correlation matrix replaced by the nearest valid one (survey H16). | Low | S | Done |
+| 177 | Antithetic sampling | Mirrored PSA samples for smaller Monte Carlo error (survey H30). | Low | S | Done |
+| 178 | PSA samples filtered and outputs fitted | Results of a subset of samples, distributions fitted to an output's samples, chosen numbers of samples for slow analyses (survey K10, K11, L49). | Low | S | Done |
+| 179 | Endpoints resampled together | A bootstrap that refits several endpoints on the same resampled patients, keeping their correlation (survey H19). | Med | M | Done |
+| 180 | Convergence plots of a Bayesian calibration | Trace and autocorrelation plots (survey H21). | Low | S | Done |
+| 181 | Optimization over the PSA and trade-offs | A decision variable optimized for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Med | M | Done |
+| 182 | A minimum effect and a maximum cost in the choice of strategy | Constraints beside the threshold (survey J18). | Low | S | Done |
 | 183 | The best choices as a table and a reduced tree | The best option at each decision node (survey A24). | Low | S | Chosen |
 | 184 | Decision rules and risk attitudes | Maximin, maximax and minimax regret, and certainty equivalents from a risk tolerance (survey A26, A27). | Low | S | Chosen |
 | 185 | Summation nodes and probabilities that need not add up to 1 | Nodes whose branches all happen (survey A06, A11). | Low | S | Chosen |

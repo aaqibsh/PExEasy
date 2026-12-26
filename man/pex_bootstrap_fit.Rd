@@ -14,6 +14,7 @@ pex_bootstrap_fit(
   n_boot = 500L,
   seed = 1L,
   progress = NULL,
+  also = NULL,
   ...
 )
 }
@@ -44,12 +45,19 @@ restored afterwards.}
 
 \item{progress}{Optional function of the resamples done and their number.}
 
+\item{also}{Other endpoints of the same patients to refit on each resample
+(item 179), such as overall survival beside progression-free survival: a
+list of lists, each with \code{time}, \code{event}, \code{name} and \code{distribution}.
+Their parameters join the samples, so that the PSA keeps the correlation
+between the endpoints that the shared patients give them.}
+
 \item{...}{Other arguments of \code{\link[=pex_fit_survival]{pex_fit_survival()}}, such as \code{unit}, \code{clock},
 \code{cure}, \code{covariates} or \code{background}.}
 }
 \value{
 A list of class \code{pex_bootstrap}: \code{curve}, the curve fitted to the
-data; \code{samples}, a matrix of the parameters' values (named as the curve's
+data (\code{curves}, every endpoint's with \code{also}); \code{samples}, a matrix of the
+parameters' values (named as the curve's
 parameters), a row per resample whose fit converged; \code{failed}, the number
 of resamples whose fit did not; and \code{table}, each parameter's estimate,
 its standard error by the normal approximation and its standard deviation

@@ -28550,6 +28550,10 @@ Built: `pex_fit_survival(link, cure_covariates, on_shape, time_upper, fixed, sta
 
 Built: `tp_fp()`, `surv_fp()`, `.pex_fp_cumhaz()`, `apply_or_surv()` (formulas, sandbox); new `R/pex_survival_tools_f.R` (`pex_general_survival()`, `.pex_general_values()`, `pex_hazard_table()`, `pex_simulate_survival()`, `.pex_one_curve()`, `pex_multistate_data()`, `pex_pfs_os_data()`, `pex_export_curves()`, `.pex_survival_draws()`); `plot.pex_survival_fits(general)`; `pex_survival_predict()` types; `pex_add_curve_scenarios(...)`; `pex_fit_distribution(data.frame)`, `print.pex_distribution_fit_set()`, `pex_set_rank_correlations()`; `pex_aalen_johansen()`, `.pex_aj()`, `pex_check_multistate()`, `plot.pex_multistate_check()`, `pex_cumulative_incidence()`; page 6a's general population inputs. Tests written, not run: test-pex_expr_f.R, test-pex_survival_tools_f.R (new), test-pex_survival_predict_f.R, test-pex_distribution_f.R, test-pex_multistate_f.R, test-pex_fit_survival_f.R.
 
+## Batch 12 of the survey's other gaps (items 171-182; D360)
+
+Built: `pex_evppi(method, bins)` with `.pex_linear_fit()`, `.pex_binned_fit()`, `.pex_psa_calculations()`; `.pex_base_env(values)`; `pex_psa_drivers(calculations)`; in `R/pex_voi_f.R` `pex_psa_subset()`, `pex_psa_values()`, `pex_evppi_variance()`, `pex_metamodel()` and its plot; new `R/pex_stress_f.R` (`pex_stress_test()`, print, `pex_nearest_correlation()`, `pex_best_strategy()`); antithetic sampling (`.pex_psa_uniforms()`, draws, app, report, methods); `pex_bootstrap_fit(also)`; MCMC chains and `.pex_plot_chains()`; `pex_optimize(psa, seed)` and the frontier; app: EVPPI method select, stress test card. Tests written, not run: test-pex_voi_f.R, test-pex_stress_f.R (new), test-pex_calibrate_f.R, test-pex_optimize_f.R, test-pex_analysis_f.R, test-pex_fit_survival_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

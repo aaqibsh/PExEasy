@@ -1981,13 +1981,22 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' random ones, in every pair of parameters too; a number of samples that is a
 #' power of 2 keeps that balance best (D299).
 #'
+#' With `sampling = "antithetic"`, each uniform number drawn is followed by
+#' its mirror, one minus it, for every parameter at once (item 177): the
+#' samples come in pairs whose errors in the PSA's means largely cancel when
+#' the results move with the parameters in one direction, so the means are
+#' more precise for the same number of samples; the pairs also show whether
+#' the random numbers sway a result. An odd number of samples ends on an
+#' unpaired one. The Gaussian copula and the Dirichlet division keep each
+#' pair's mirroring for the normal scores (a sample's scores are the other's
+#' with the sign changed).
 #' @param model A `pex_model`.
 #' @param n_sim Number of samples.
 #' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
 #'   the same seed always gives the same samples.
 #' @param sampling How the uniform numbers are drawn: `"random"` (independent
-#'   draws, simple Monte Carlo), `"latin"` (a Latin hypercube) or `"sobol"`
-#'   (randomly shifted Sobol points).
+#'   draws, simple Monte Carlo), `"latin"` (a Latin hypercube), `"sobol"`
+#'   (randomly shifted Sobol points) or `"antithetic"` (mirrored pairs).
 #'
 #' @return A numeric matrix with one row per sample and one column per
 #'   parameter.
@@ -2001,7 +2010,7 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #'                            sampling = "latin")
 #' sort(ceiling(10 * pgamma(x[, "n_AA"], 1251)))
 pex_sample_parameters <- function(model, n_sim, seed = NULL,
-                                  sampling = c("random", "latin", "sobol")) {
+                                  sampling = c("random", "latin", "sobol", "antithetic")) {
   model <- .pex_read_model(model, "pex_sample_parameters")
   n_sim <- .pex_check_n(n_sim, "n_sim", max = 1e6)
   sampling <- .pex_match_arg(sampling, "sampling", "pex_sample_parameters")
@@ -2090,6 +2099,16 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 # order, so that it always takes 2 n k random numbers (.pex_psa_draws()).
 .pex_psa_uniforms <- function(n, k, sampling = "random") {
   if (sampling == "sobol") return(.pex_sobol(n, k))
+  # Mirrored pairs (item 177): ceiling(n / 2) rows of uniforms, each followed
+  # by one minus it.
+  if (sampling == "antithetic") {
+    half <- ceiling(n / 2)
+    u <- matrix(stats::runif(half * k), half, k)
+    both <- matrix(0, 2L * half, k)
+    both[2L * seq_len(half) - 1L, ] <- u
+    both[2L * seq_len(half), ] <- 1 - u
+    return(both[seq_len(n), , drop = FALSE])
+  }
   u <- matrix(stats::runif(n * k), n, k)
   if (sampling == "latin" && k > 0L) {
     parts <- matrix(vapply(seq_len(k), \(j) order(stats::runif(n)), integer(n)), n, k)
@@ -2427,7 +2446,8 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 # its samples.
 .pex_psa_draws <- function(psa, model) {
   n <- nrow(psa$params)
-  (if (identical(psa$sampling, "latin")) 2 else 1) * n * ncol(psa$params) +
+  switch(psa$sampling %||% "random", latin = 2 * n, antithetic = ceiling(n / 2), n) *
+    ncol(psa$params) +
     .pex_samples_draws(model, n)
 }
 
@@ -2513,8 +2533,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #'   parameters take the same values in every sample as in the base case's
 #'   PSA, so the two analyses differ by the scenario, not by the samples.
 #' @param sampling `"random"` (simple Monte Carlo), `"latin"` (a Latin
-#'   hypercube, which covers each distribution evenly) or `"sobol"` (randomly
-#'   shifted Sobol points, even in every pair of parameters too); see
+#'   hypercube, which covers each distribution evenly), `"sobol"` (randomly
+#'   shifted Sobol points, even in every pair of parameters too) or
+#'   `"antithetic"` (mirrored pairs of samples); see
 #'   [pex_sample_parameters()].
 #' @param target_se With a number, the PSA takes as many samples as needed
 #'   for the Monte Carlo standard error of the mean incremental net monetary
@@ -2582,7 +2603,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #' summary(short)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL, cores = 1L, scenario = NULL,
-                        sampling = c("random", "latin", "sobol"), target_se = NULL,
+                        sampling = c("random", "latin", "sobol", "antithetic"), target_se = NULL,
                         max_sim = 100000L, parameters = NULL) {
   model <- .pex_read_model(model, "pex_run_psa", analysis = TRUE)
   if (!is.null(parameters)) model <- .pex_psa_only(model, parameters, "pex_run_psa")
@@ -3007,7 +3028,7 @@ print.pex_psa_summary <- function(x, ...) {
 #' pex_plot_ceac(pex_ceac(all, wtp = seq(0, 20000, 500)))
 pex_run_psa_scenarios <- function(model, scenarios = NULL, n_sim = 1000L, seed = 12345L,
                                   chunk_size = 5000L, progress = NULL, cores = 1L,
-                                  sampling = c("random", "latin", "sobol")) {
+                                  sampling = c("random", "latin", "sobol", "antithetic")) {
   fn <- "pex_run_psa_scenarios"
   model <- .pex_read_model(model, fn)
   sampling <- .pex_match_arg(sampling, "sampling", fn)
@@ -3695,6 +3716,21 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 #'   the PSA's. `NULL` continues the session's random numbers.
 #' @param se Whether to estimate the standard error of each EVPPI: `TRUE` or
 #'   `FALSE`.
+#' @param method `"regression"` (the default, above), `"linear"`, a linear
+#'   regression of the incremental net benefit on the parameters of each
+#'   group, fast but blind to curvature and interactions, or `"binning"`, for
+#'   single parameters, Strong and Oakley's (2013) estimate: the samples
+#'   sorted by the parameter and cut into `bins` groups of equal size, each
+#'   group's mean net benefit taking the place of the regression's fitted
+#'   values (items 171). Neither gives standard errors.
+#' @param bins For `method = "binning"`, the number of groups; by default
+#'   the square root of the number of samples, rounded.
+#'
+#' A name in `parameters` can also be a calculation that does not change over
+#' the cycles, such as a relative effect built from several parameters: its
+#' value in each sample is computed from the sample's parameters, and its
+#' EVPPI is the value of learning it, whatever the parameters behind it
+#' (item 173).
 #'
 #' @return A data frame with `parameter` (the parameter or the group's
 #'   label), `description` (a group's parameters), `n_parameters`, `evppi`
@@ -3706,6 +3742,10 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 #'   partial expected value of perfect information from a probabilistic
 #'   sensitivity analysis sample: a nonparametric regression approach. Med
 #'   Decis Making. 2014;34(3):311-326. \doi{10.1177/0272989X13505910}
+#'
+#'   Strong M, Oakley JE. An efficient method for computing single-parameter
+#'   partial expected value of perfect information. Med Decis Making.
+#'   2013;33(6):755-766. \doi{10.1177/0272989X12465123}
 #' @seealso [pex_evpi()], [pex_plot_evppi()]
 #' @export
 #'
@@ -3719,11 +3759,19 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 #' # With the standard errors of the estimates
 #' pex_evppi(psa, wtp = 6300, parameters = c("rr_comb", "c_med_A"), se = TRUE)
 pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed = psa$seed,
-                      se = FALSE) {
+                      se = FALSE, method = c("regression", "linear", "binning"), bins = NULL) {
   .pex_assert_psa(psa)
   .pex_check_population(population, "pex_evppi")
   if (!isTRUE(se) && !isFALSE(se)) {
     stop("pex_evppi(): 'se' must be TRUE or FALSE.", call. = FALSE)
+  }
+  method <- match.arg(method)
+  if (method != "regression" && se) {
+    stop("pex_evppi(): standard errors come with the regression method only.", call. = FALSE)
+  }
+  if (!is.null(bins) && !(is.numeric(bins) && length(bins) == 1L && bins >= 2 &&
+                          bins == round(bins))) {
+    stop("pex_evppi(): 'bins' must be a whole number of groups, 2 or more.", call. = FALSE)
   }
   # Only the standard errors use the seed: the PSA's, which pex_run_psa()
   # takes as set.seed() does, is checked only for them.
@@ -3747,12 +3795,21 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
     stop("pex_evppi(): every group in 'parameters' needs a parameter.", call. = FALSE)
   }
   p <- model$parameters
-  unknown <- setdiff(unlist(groups), p$name)
+  calcs <- intersect(setdiff(unlist(groups), p$name), model$calculations$name)
+  unknown <- setdiff(unlist(groups), c(p$name, calcs))
   if (length(unknown) > 0L) {
     stop("pex_evppi(): ", paste(.pex_q(unknown), collapse = ", "),
          if (length(unknown) == 1L) " is not a parameter" else " are not parameters",
          if (.pex_psa_from_samples(psa)) " of the PSA." else " of the model.", call. = FALSE)
   }
+  if (method == "binning" && any(lengths(groups) > 1L)) {
+    stop("pex_evppi(): the binning method is for single parameters; use another method for ",
+         "groups.", call. = FALSE)
+  }
+  # The samples of the parameters, and the values of the calculations named
+  # (item 173).
+  inputs <- psa$params
+  if (length(calcs) > 0L) inputs <- cbind(inputs, .pex_psa_calculations(psa, calcs, "pex_evppi"))
   labels <- names(parameters) %||% character(length(groups))
   unnamed <- is.na(labels) | !nzchar(labels)
   labels[unnamed] <- vapply(groups[unnamed], paste, "", collapse = " + ")
@@ -3769,9 +3826,13 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
     start <- .pex_seed_past(seed, .pex_psa_draws(psa, model))
   }
   values <- vapply(seq_along(groups), function(i) {
-    xs <- psa$params[, .pex_evppi_varying(psa$params, groups[[i]]), drop = FALSE]
+    xs <- inputs[, .pex_evppi_varying(inputs, groups[[i]]), drop = FALSE]
     d <- ncol(xs)
-    fit <- if (d <= 1L) {
+    fit <- if (method == "linear") {
+      .pex_linear_fit(xs, inb)
+    } else if (method == "binning") {
+      .pex_binned_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, bins)
+    } else if (d <= 1L) {
       .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, posterior = se)
     } else {
       label <- .pex_q(labels[i])
@@ -3813,7 +3874,10 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   }, numeric(2))
   single <- lengths(groups) == 1L
   description <- vapply(groups, paste, "", collapse = ", ")
-  description[single] <- p$description[match(unlist(groups[single]), p$name)]
+  one <- unlist(groups[single])
+  description[single] <- ifelse(one %in% p$name, p$description[match(one, p$name)],
+                                model$calculations$description[
+                                  match(one, model$calculations$name)])
   out <- data.frame(parameter = labels, description = description,
                     n_parameters = lengths(groups), evppi = values[1L, ])
   if (se) out$se <- values[2L, ]
@@ -3879,6 +3943,63 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
   rownames(out) <- NULL
   structure(out, evpi = pex_evpi(psa, wtp, population), population = population,
             class = c("pex_evppi_curve", "data.frame"))
+}
+
+# The values in each sample of a PSA of the calculations `names` (item 173),
+# computed from the samples' parameters at the first cycle; a calculation
+# whose value differs in the second, third, middle or last cycle has no single
+# value per sample and is refused.
+.pex_psa_calculations <- function(psa, names, fn) {
+  model <- psa$model
+  P <- psa$params
+  values <- as.list(as.data.frame(P[, intersect(colnames(P), model$parameters$name),
+                                    drop = FALSE]))
+  at <- function(cycle) {
+    env <- .pex_base_env(model, cycle, values)
+    vapply(names, function(nm) {
+      v <- get0(nm, envir = env, inherits = FALSE)
+      if (is.null(v) || !is.numeric(v)) {
+        stop(fn, "(): the calculation ", .pex_q(nm), " cannot be computed from the PSA's ",
+             "samples.", call. = FALSE)
+      }
+      rep_len(as.numeric(v), nrow(P))
+    }, numeric(nrow(P)))
+  }
+  first <- matrix(at(1L), nrow(P), length(names), dimnames = list(NULL, names))
+  if (!identical(model$type, "decision_tree")) {
+    last <- max(2L, as.integer(model$settings$n_cycles %||% 2L))
+    for (cycle in unique(c(2L, 3L, round(last / 2), last))) {
+      later <- matrix(at(cycle), nrow(P), length(names))
+      moved <- which(colSums(abs(later - first) > 1e-12 * pmax(1, abs(first))) > 0)
+      if (length(moved) > 0L) {
+        stop(fn, "(): the calculation ", .pex_q(names[moved[1L]]), " changes over the ",
+             "cycles, so it has no single value in each sample.", call. = FALSE)
+      }
+    }
+  }
+  first
+}
+
+# The EVPPI's fitted values by a linear regression of each column of `y` on
+# `xs` (item 171).
+.pex_linear_fit <- function(xs, y) {
+  X <- cbind(1, as.matrix(xs))
+  X <- X[, c(TRUE, apply(X[, -1L, drop = FALSE], 2L, stats::sd) > 0), drop = FALSE]
+  fit <- stats::lm.fit(X, as.matrix(y))
+  as.matrix(y) - fit$residuals
+}
+
+# Strong and Oakley's (2013) single-parameter EVPPI (item 171): the samples
+# sorted by `x` and cut into `bins` groups of (nearly) equal size, each
+# sample's fitted value its group's mean of each column of `y`.
+.pex_binned_fit <- function(x, y, bins = NULL) {
+  y <- as.matrix(y)
+  n <- length(x)
+  bins <- min(bins %||% round(sqrt(n)), n)
+  group <- integer(n)
+  group[order(x)] <- ceiling(seq_len(n) * bins / n)
+  means <- rowsum(y, group) / as.vector(table(group))
+  means[match(group, as.integer(rownames(means))), , drop = FALSE]
 }
 
 # The parameters of `group` whose samples in `params` (a PSA's) vary: the
@@ -5907,7 +6028,7 @@ print.pex_threshold <- function(x, ...) {
 #' pex_plot_twoway(tw_psa, show = "probability")
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                        n = 31L, n_sim = 0L, seed = 12345L,
-                       sampling = c("random", "latin", "sobol"), progress = NULL) {
+                       sampling = c("random", "latin", "sobol", "antithetic"), progress = NULL) {
   model <- .pex_read_model(model, "pex_twoway", analysis = TRUE)
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
@@ -7146,6 +7267,9 @@ pex_uptake <- function(years, peak, years_to_peak = years, shape = "s", start = 
 #'   comparator and the first other strategy.
 #' @param outcome `"inmb"`, `"cost"` or `"qaly"` (incremental).
 #' @param wtp The willingness to pay of the INMB; by default the model's.
+#' @param calculations Names of calculations that do not change over the
+#'   cycles, regressed on beside the parameters, their values computed from
+#'   each sample's parameters (item 173).
 #'
 #' @return A data frame with `parameter`, `coefficient` (standardized),
 #'   `r2_alone` and `r2_partial`, ordered by the size of the coefficient, with
@@ -7157,7 +7281,8 @@ pex_uptake <- function(years, peak, years_to_peak = years, shape = "s", start = 
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 300)
 #' head(pex_psa_drivers(psa))
 pex_psa_drivers <- function(psa, strategy = NULL, comparator = NULL,
-                            outcome = c("inmb", "cost", "qaly"), wtp = NULL) {
+                            outcome = c("inmb", "cost", "qaly"), wtp = NULL,
+                            calculations = NULL) {
   fn <- "pex_psa_drivers"
   if (!inherits(psa, "pex_psa")) stop(fn, "(): 'psa' must be the result of pex_run_psa().",
                                       call. = FALSE)
@@ -7175,6 +7300,15 @@ pex_psa_drivers <- function(psa, strategy = NULL, comparator = NULL,
   dq <- psa$qaly[, i] - psa$qaly[, k]
   y <- switch(outcome, inmb = wtp * dq - dc, cost = dc, qaly = dq)
   x <- as.matrix(psa$params)
+  # Calculations as inputs beside the parameters (item 173).
+  if (!is.null(calculations)) {
+    unknown <- setdiff(calculations, model$calculations$name)
+    if (!is.character(calculations) || length(unknown) > 0L) {
+      stop(fn, "(): ", .pex_q(as.character(unknown)[1L]), " is not a calculation of the model.",
+           call. = FALSE)
+    }
+    x <- cbind(x, .pex_psa_calculations(psa, calculations, fn))
+  }
   vary <- apply(x, 2L, stats::sd) > 0
   x <- x[, vary, drop = FALSE]
   if (ncol(x) == 0L || stats::sd(y) == 0) {

@@ -817,9 +817,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     picked <- round(seq(1, len * chains, length.out = n_post))
     posterior <- matrix(keep, ncol = d)[picked, , drop = FALSE]
     post_shares <- matrix(keep_sh, ncol = n_tg)[picked, , drop = FALSE]
+    dimnames(keep) <- list(NULL, NULL, parameters)
     info <- list(acceptance = accepted / (len * chains), rhat = stats::setNames(rhat, parameters),
                  steps = steps, burn = burn, unique = nrow(unique(posterior)),
-                 infeasible = sum(!is.finite(ll_all)))
+                 infeasible = sum(!is.finite(ll_all)), chains = keep)
     if (anyNA(rhat) || max(rhat) > 1.1) {
       warn("the chains do not agree (R-hat ",
            if (anyNA(rhat)) "not estimable" else paste0("up to ", format(round(max(rhat), 2))),
@@ -1654,6 +1655,46 @@ pex_compare_targets <- function(results) {
              difference = share - tg$share, stringsAsFactors = FALSE)
 }
 
+# The chains of an MCMC calibration (item 180): each parameter's states over
+# the steps after the burn-in, a line per chain, or their autocorrelation at
+# lags 0 to 50, the mean over the chains.
+.pex_plot_chains <- function(mcmc, show) {
+  keep <- mcmc$chains
+  pars <- dimnames(keep)[[3L]]
+  d <- length(pars)
+  nc <- min(d, 3L)
+  op <- graphics::par(mfrow = c(ceiling(d / nc), nc), mar = c(4.2, 4.2, 2.5, 1))
+  on.exit(graphics::par(op))
+  out <- list()
+  for (k in seq_len(d)) {
+    m <- matrix(keep[, , k], dim(keep)[1L])
+    if (show == "trace") {
+      .pex_frame(c(1, nrow(m)), range(m),
+                 paste0(pars[k], " (R-hat ", format(round(mcmc$rhat[[k]], 3)), ")"),
+                 "Step after the burn-in", "Value")
+      for (j in seq_len(ncol(m))) {
+        graphics::lines(seq_len(nrow(m)), m[, j],
+                        col = grDevices::adjustcolor(.pex_series_col(j), alpha.f = 0.6))
+      }
+      out[[pars[k]]] <- m
+    } else {
+      lags <- 0:min(50L, nrow(m) - 2L)
+      ac <- rowMeans(vapply(seq_len(ncol(m)), function(j) {
+        v <- m[, j] - mean(m[, j])
+        den <- sum(v^2)
+        if (den == 0) return(rep(NA_real_, length(lags)))
+        vapply(lags, \(l) sum(v[seq_len(length(v) - l)] * v[l + seq_len(length(v) - l)]) / den, 0)
+      }, numeric(length(lags))), na.rm = TRUE)
+      .pex_frame(range(lags), c(min(0, ac, na.rm = TRUE), 1), pars[k], "Lag",
+                 "Autocorrelation")
+      graphics::abline(h = 0, col = .pex_ink[["secondary"]], lty = 2)
+      graphics::segments(lags, 0, lags, ac, col = .pex_series_col(1L), lwd = 2)
+      out[[pars[k]]] <- data.frame(lag = lags, autocorrelation = ac)
+    }
+  }
+  invisible(out)
+}
+
 #' Plot the calibration targets over the model's shares
 #'
 #' Draws a panel for each state with targets: the share of each strategy's
@@ -1670,10 +1711,18 @@ pex_compare_targets <- function(results) {
 #' and of its posterior samples (colored), with the posterior mean, the
 #' calibrated value, as a vertical line.
 #'
+#' With `show = "trace"` or `show = "autocorrelation"`, a calibration by
+#' `method = "MCMC"` draws its convergence diagnostics (item 180): each
+#' parameter's chains over the steps after the burn-in, which should overlap
+#' and wander over the same range, with each parameter's R-hat, or the
+#' autocorrelation of each parameter's states at lags up to 50, averaged over
+#' the chains, which should fall towards 0.
+#'
 #' @param x The result of [pex_run()] for a model with calibration targets,
 #'   or of [pex_calibrate()].
-#' @param show `"targets"` (the default) or, for a Bayesian calibration,
-#'   `"parameters"`.
+#' @param show `"targets"` (the default), for a Bayesian calibration
+#'   `"parameters"`, or for an MCMC calibration `"trace"` or
+#'   `"autocorrelation"`.
 #'
 #' @return The targets drawn, invisibly, with the model's shares (`model`, or
 #'   `start` and `calibrated` for a calibration); for `show = "parameters"`,
@@ -1685,8 +1734,17 @@ pex_compare_targets <- function(results) {
 #' pex_plot_calibration(pex_run(pex_example("thr")))
 pex_plot_calibration <- function(x, show = "targets") {
   fn <- "pex_plot_calibration(): "
-  if (!is.character(show) || length(show) != 1L || !show %in% c("targets", "parameters")) {
-    stop(fn, "'show' must be \"targets\" or \"parameters\".", call. = FALSE)
+  shows <- c("targets", "parameters", "trace", "autocorrelation")
+  if (!is.character(show) || length(show) != 1L || !show %in% shows) {
+    stop(fn, "'show' must be \"targets\", \"parameters\", \"trace\" or ",
+         "\"autocorrelation\".", call. = FALSE)
+  }
+  if (show %in% c("trace", "autocorrelation")) {
+    if (!inherits(x, "pex_calibration") || is.null(x$mcmc$chains)) {
+      stop(fn, "show = \"", show, "\" draws the chains of pex_calibrate(method = \"MCMC\").",
+           call. = FALSE)
+    }
+    return(.pex_plot_chains(x$mcmc, show))
   }
   if (show == "parameters") {
     if (!inherits(x, "pex_calibration") || !isTRUE(x$method %in% .pex_bayes_methods)) {

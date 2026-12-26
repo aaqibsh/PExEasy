@@ -313,3 +313,258 @@ print.pex_evic <- function(x, ...) {
                    check.names = FALSE), row.names = FALSE, right = FALSE)
   invisible(x)
 }
+
+#' Part of a PSA, and the values of its outputs
+#'
+#' `pex_psa_subset()` keeps some samples of a PSA (item 178): those where an
+#' input or an output meets a condition, such as the samples in which a
+#' relative risk is above 0.6, to analyze the results of that part, or the
+#' first samples, to try a slow analysis (an EVPPI of a large group, an EVSI)
+#' on fewer of them. Every PSA analysis takes the result. `pex_psa_values()`
+#' gives the samples of an output of a strategy, or of its difference from
+#' another, for a plot or [pex_fit_distribution()], which fits distributions
+#' to them.
+#'
+#' @param psa A PSA from [pex_run_psa()] or [pex_psa()].
+#' @param rows The samples to keep: whole numbers, or `TRUE` and `FALSE` for
+#'   each sample.
+#' @param outcome `"cost"`, `"qaly"`, `"ly"` (life years) or `"nmb"` (net
+#'   monetary benefit at `wtp`).
+#' @param strategy A strategy of the PSA; by default the first that is not the
+#'   comparator.
+#' @param comparator With a comparator, the difference of the strategy's
+#'   output from the comparator's; `NULL` for the strategy's own values.
+#' @param wtp The threshold of the net monetary benefit; by default the
+#'   model's.
+#'
+#' @return `pex_psa_subset()`: a PSA of the samples kept. `pex_psa_values()`:
+#'   a numeric vector, a value per sample.
+#' @seealso [pex_run_psa()], [pex_fit_distribution()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 500, seed = 1)
+#' high <- pex_psa_subset(psa, psa$params[, "rr_comb"] > 0.55)
+#' pex_evpi(high, wtp = 6300)
+#' costs <- pex_psa_values(psa, "cost", "Combination")
+#' pex_fit_distribution(costs)
+pex_psa_subset <- function(psa, rows) {
+  fn <- "pex_psa_subset"
+  if (!inherits(psa, "pex_psa")) stop(fn, "(): 'psa' must be a PSA.", call. = FALSE)
+  n <- nrow(psa$cost)
+  if (is.logical(rows)) {
+    if (length(rows) != n || anyNA(rows)) {
+      stop(fn, "(): 'rows' must give TRUE or FALSE for each of the ", n, " samples.",
+           call. = FALSE)
+    }
+    rows <- which(rows)
+  }
+  if (!is.numeric(rows) || anyNA(rows) || any(rows != round(rows)) || any(rows < 1 | rows > n) ||
+      anyDuplicated(rows)) {
+    stop(fn, "(): 'rows' must be samples of the PSA, 1 to ", n, ", each once.", call. = FALSE)
+  }
+  if (length(rows) < 2L) stop(fn, "(): keep two samples or more.", call. = FALSE)
+  rows <- as.integer(rows)
+  cut <- function(x) {
+    if (is.matrix(x) || is.data.frame(x)) {
+      if (nrow(x) == n) return(x[rows, , drop = FALSE])
+    } else if (is.array(x) && dim(x)[1L] == n) {
+      idx <- c(list(rows), rep(list(TRUE), length(dim(x)) - 1L))
+      return(do.call(`[`, c(list(x), idx, list(drop = FALSE))))
+    } else if (is.list(x) && !is.data.frame(x)) {
+      return(lapply(x, cut))
+    }
+    x
+  }
+  keep <- setdiff(names(psa), c("model", "checks"))
+  for (nm in keep) psa[[nm]] <- cut(psa[[nm]])
+  psa$n_sim <- length(rows)
+  psa
+}
+
+#' @rdname pex_psa_subset
+#' @export
+pex_psa_values <- function(psa, outcome = c("cost", "qaly", "ly", "nmb"), strategy = NULL,
+                           comparator = NULL, wtp = NULL) {
+  fn <- "pex_psa_values"
+  if (!inherits(psa, "pex_psa")) stop(fn, "(): 'psa' must be a PSA.", call. = FALSE)
+  outcome <- match.arg(outcome)
+  strategies <- psa$strategies
+  strategy <- strategy %||% setdiff(strategies, .pex_comparator(psa$model))[1L]
+  .pex_assert_strategy(strategy, strategies, fn, "strategy")
+  wtp <- wtp %||% psa$model$settings$wtp
+  value <- function(s) {
+    i <- match(s, strategies)
+    switch(outcome, nmb = wtp * psa$qaly[, i] - psa$cost[, i],
+           ly = if (is.null(psa$ly)) stop(fn, "(): this PSA has no life years.", call. = FALSE)
+           else psa$ly[, i], psa[[outcome]][, i])
+  }
+  v <- value(strategy)
+  if (!is.null(comparator)) {
+    .pex_assert_strategy(comparator, strategies, fn, "comparator")
+    v <- v - value(comparator)
+  }
+  unname(v)
+}
+
+#' The value of learning inputs for estimating an output
+#'
+#' The expected fall in the variance of an output, such as a strategy's
+#' incremental net benefit or its incremental cost, if some inputs were
+#' known (item 172): the variance of the output's expected value given the
+#' inputs, estimated by the same regressions as [pex_evppi()] (Jackson et
+#' al. 2019). Where the EVPPI values information for a decision, this values
+#' it for an estimate, such as the budget impact or the incremental cost, with
+#' no decision involved.
+#'
+#' @inheritParams pex_evppi
+#' @param outcome `"inmb"` (incremental net monetary benefit against the
+#'   comparator, at `wtp`), `"inc_cost"`, `"inc_qaly"`, `"cost"` or `"qaly"`
+#'   (the strategy's own).
+#' @param strategy A strategy; by default the first that is not the
+#'   comparator.
+#'
+#' @return A data frame with `parameter`, `n_parameters`, `variance_reduction`
+#'   (in the output's squared units) and `share` (of the output's variance),
+#'   the largest first, with attributes `outcome`, `strategy` and `variance`.
+#' @references Jackson CH, Baio G, Heath A, Strong M, Welton NJ, Wilson ECF.
+#'   Value of information analysis in models to inform health policy. Annu
+#'   Rev Stat Appl. 2022;9:95-118.
+#' @seealso [pex_evppi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' pex_evppi_variance(psa, outcome = "inc_cost",
+#'                    parameters = c("rr_comb", "c_med_A", "c_med_C"))
+pex_evppi_variance <- function(psa, outcome = c("inmb", "inc_cost", "inc_qaly", "cost", "qaly"),
+                               parameters = NULL, strategy = NULL, wtp = NULL) {
+  fn <- "pex_evppi_variance"
+  .pex_assert_psa(psa)
+  outcome <- match.arg(outcome)
+  model <- psa$model
+  comparator <- .pex_comparator(model)
+  strategy <- strategy %||% setdiff(psa$strategies, comparator)[1L]
+  y <- switch(outcome,
+              inmb = pex_psa_values(psa, "nmb", strategy, comparator, wtp),
+              inc_cost = pex_psa_values(psa, "cost", strategy, comparator),
+              inc_qaly = pex_psa_values(psa, "qaly", strategy, comparator),
+              cost = pex_psa_values(psa, "cost", strategy),
+              qaly = pex_psa_values(psa, "qaly", strategy))
+  if (stats::var(y) == 0) stop(fn, "(): the output does not vary in this PSA.", call. = FALSE)
+  n <- length(y)
+  if (is.null(parameters)) parameters <- .pex_evppi_targets(model, n)$targets
+  if (is.character(parameters)) parameters <- as.list(unname(parameters))
+  groups <- lapply(parameters, unique)
+  calcs <- intersect(setdiff(unlist(groups), model$parameters$name), model$calculations$name)
+  unknown <- setdiff(unlist(groups), c(model$parameters$name, calcs))
+  if (length(unknown) > 0L) {
+    stop(fn, "(): ", .pex_q(unknown[1L]), " is not a parameter of the model.", call. = FALSE)
+  }
+  inputs <- psa$params
+  if (length(calcs) > 0L) inputs <- cbind(inputs, .pex_psa_calculations(psa, calcs, fn))
+  labels <- names(parameters) %||% character(length(groups))
+  unnamed <- is.na(labels) | !nzchar(labels)
+  labels[unnamed] <- vapply(groups[unnamed], paste, "", collapse = " + ")
+  reduction <- vapply(groups, function(g) {
+    xs <- inputs[, .pex_evppi_varying(inputs, g), drop = FALSE]
+    d <- ncol(xs)
+    if (d == 0L) return(0)
+    fit <- if (d == 1L) .pex_smooth_fit(xs[, 1L], matrix(y)) else if (d <= 4L)
+      .pex_tensor_fit(xs, matrix(y)) else .pex_gp_fit(xs, matrix(y))
+    stats::var(as.vector(fit))
+  }, numeric(1))
+  total <- stats::var(y)
+  out <- data.frame(parameter = labels, n_parameters = lengths(groups),
+                    variance_reduction = pmin(reduction, total),
+                    share = pmin(reduction / total, 1))
+  out <- out[order(-out$variance_reduction), , drop = FALSE]
+  rownames(out) <- NULL
+  structure(out, outcome = outcome, strategy = strategy, variance = total)
+}
+
+#' Net benefit as a function of one or two inputs, from the PSA
+#'
+#' Fits the PSA's net monetary benefit of each strategy against one or two
+#' inputs with the regressions of [pex_evppi()] (item 174): the expected net
+#' benefit given the inputs, the others averaged over their uncertainty, as a
+#' one-way or two-way sensitivity analysis drawn from the PSA without running
+#' the model again (a metamodel). With one input, `plot()` draws each
+#' strategy's curve; with two, each sample at its two values, colored by the
+#' strategy the metamodel finds best there.
+#'
+#' @inheritParams pex_evppi
+#' @param parameters One or two parameters (or calculations that do not change
+#'   over the cycles).
+#' @param x A result of `pex_metamodel()`.
+#' @param ... Not used.
+#'
+#' @return A data frame of class `pex_metamodel` with a row per sample: the
+#'   inputs, then each strategy's expected net benefit given them, and `best`,
+#'   the strategy with the highest; attributes `parameters`, `strategies` and
+#'   `wtp`.
+#' @seealso [pex_evppi()], [pex_run_dsa()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' mm <- pex_metamodel(psa, "rr_comb", wtp = 6300)
+#' plot(mm)
+pex_metamodel <- function(psa, parameters, wtp = NULL) {
+  fn <- "pex_metamodel"
+  .pex_assert_psa(psa)
+  model <- psa$model
+  if (!is.character(parameters) || !length(parameters) %in% 1:2 || anyDuplicated(parameters)) {
+    stop(fn, "(): 'parameters' must be one or two names.", call. = FALSE)
+  }
+  calcs <- intersect(setdiff(parameters, model$parameters$name), model$calculations$name)
+  unknown <- setdiff(parameters, c(model$parameters$name, calcs))
+  if (length(unknown) > 0L) {
+    stop(fn, "(): ", .pex_q(unknown[1L]), " is not a parameter of the model.", call. = FALSE)
+  }
+  inputs <- psa$params
+  if (length(calcs) > 0L) inputs <- cbind(inputs, .pex_psa_calculations(psa, calcs, fn))
+  xs <- inputs[, parameters, drop = FALSE]
+  if (any(apply(xs, 2L, stats::sd) == 0)) {
+    stop(fn, "(): the inputs must vary in the PSA.", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  nmb <- wtp * psa$qaly - psa$cost
+  fit <- if (ncol(xs) == 1L) .pex_smooth_fit(xs[, 1L], nmb) else .pex_tensor_fit(xs, nmb)
+  fit <- matrix(fit, nrow(nmb), dimnames = list(NULL, psa$strategies))
+  out <- data.frame(xs, fit, check.names = FALSE)
+  out$best <- psa$strategies[max.col(fit, ties.method = "first")]
+  structure(out, parameters = parameters, strategies = psa$strategies, wtp = wtp,
+            class = c("pex_metamodel", "data.frame"))
+}
+
+#' @rdname pex_metamodel
+#' @export
+plot.pex_metamodel <- function(x, ...) {
+  pars <- attr(x, "parameters")
+  st <- attr(x, "strategies")
+  op <- .pex_par(c(4.3 + 1.2, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  if (length(pars) == 1L) {
+    o <- order(x[[pars]])
+    y <- as.matrix(x[o, st, drop = FALSE])
+    .pex_frame(range(x[[pars]]), range(y), "Expected net benefit given the input",
+               pars, paste0("Net monetary benefit (WTP ", format(attr(x, "wtp"), big.mark = ","),
+                            ")"))
+    for (k in seq_along(st)) {
+      graphics::lines(x[[pars]][o], y[, k], col = .pex_series_col(k), lwd = 2)
+    }
+    .pex_legend(legend = st, col = .pex_series_col(seq_along(st)), lwd = 2,
+                ncol = min(length(st), 4L))
+  } else {
+    col <- .pex_series_col(match(x$best, st))
+    .pex_frame(range(x[[pars[1L]]]), range(x[[pars[2L]]]), "The best strategy given two inputs",
+               pars[1L], pars[2L])
+    graphics::points(x[[pars[1L]]], x[[pars[2L]]], pch = 16, cex = 0.6,
+                     col = grDevices::adjustcolor(col, alpha.f = 0.6))
+    shown <- unique(match(x$best, st))
+    .pex_legend(legend = st[shown], col = .pex_series_col(shown), pch = 16,
+                ncol = min(length(shown), 4L))
+  }
+  invisible(x)
+}

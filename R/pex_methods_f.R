@@ -2339,6 +2339,12 @@ li { margin: 0.2em 0; }"
                              "random order of their own for each parameter, so that each ",
                              "distribution was covered evenly.")
                     },
+                    if (identical(psa$sampling, "antithetic")) {
+                      paste0(" The samples came in antithetic pairs: each uniform random ",
+                             "number was followed by one minus it, for every parameter at ",
+                             "once, so that the errors of each pair largely cancel in the ",
+                             "means.")
+                    },
                     if (named) {
                       list(" Each value ", if (length(sizes) > 0L) {
                         "of a parameter with a named distribution "

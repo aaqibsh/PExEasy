@@ -1864,13 +1864,16 @@ surv_spline_normal <- function(time, gamma, knots) {
 # cycle_in_state and time_in_state as cycle and time, as for someone in the
 # state from the start; none in a tree) and the calculations, in their order.
 # A calculation that cannot be computed is left out.
-.pex_base_env <- function(model, cycles = 1L) {
+.pex_base_env <- function(model, cycles = 1L, values = NULL) {
   par <- model$parameters$name
   calc <- model$calculations$name
   env <- new.env(parent = .pex_sandbox())
   scale <- .pex_par_scale(model)
   for (k in seq_along(par)) {
-    v <- suppressWarnings(as.numeric(model$parameters$value[k]))
+    # `values` gives some parameters vectors of values, such as a PSA's
+    # samples (item 173).
+    v <- if (par[k] %in% names(values)) values[[par[k]]] else
+      suppressWarnings(as.numeric(model$parameters$value[k]))
     if (par[k] %in% names(scale)) v <- v * scale[[par[k]]]
     assign(par[k], v, envir = env)
   }
