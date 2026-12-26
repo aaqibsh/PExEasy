@@ -1,0 +1,1298 @@
+{
+ "tool": "Microsoft Excel (with VBA)",
+ "slug": "excel",
+ "version": "Excel for Microsoft 365 (current channel docs, Dec 2026); Excel 2024/2021 noted where docs apply",
+ "date_read": "2026-12-26",
+ "maintainer": "Microsoft Corporation",
+ "kind": "general spreadsheet (desktop, web and mobile) with VBA, Office Scripts, Office.js and Python scripting",
+ "licence_price": "Proprietary. Microsoft 365 Personal US$99.99/year (US$9.99/month), Family US$129.99/year, Premium US$199.99/year; Office Home 2024 one-time US$179.99 (US list prices, Dec 2026). Business/enterprise plans separate; Inquire and Spreadsheet Compare need Microsoft 365 Apps for enterprise; Copilot and Python in Excel depend on plan.",
+ "platforms": "Windows, macOS, web browser (Excel for the web), iPad/iPhone, Android; VBA and many add-ins desktop only",
+ "sources": [
+  {
+   "url": "https://support.microsoft.com/en-us/excel/introduction-to-what-if-analysis",
+   "title": "Introduction to What-If Analysis",
+   "what": "Data tables, scenarios, Goal Seek"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/calculate-multiple-results-by-using-a-data-table",
+   "title": "Calculate multiple results by using a data table",
+   "what": "One- and two-variable data tables"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios",
+   "title": "Switch between sets of values using scenarios",
+   "what": "Scenario Manager"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value",
+   "title": "Use Goal Seek",
+   "what": "Goal Seek"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/define-and-solve-a-problem-by-using-solver",
+   "title": "Define and solve a problem by using Solver",
+   "what": "Solver add-in"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "title": "Use the Analysis ToolPak",
+   "what": "Statistical tools, random numbers, sampling"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
+   "title": "Excel functions (alphabetical)",
+   "what": "Function index; 70 function pages read (distributions, lookup, LAMBDA, arrays, matrices, finance)"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel",
+   "title": "Change formula recalculation, iteration, or precision",
+   "what": "Calculation modes, iteration, precision, threads"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/excel-specifications-and-limits",
+   "title": "Excel specifications and limits",
+   "what": "Size and calculation limits"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/display-the-relationships-between-formulas-and-cells",
+   "title": "Display the relationships between formulas and cells",
+   "what": "Formula auditing"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/topic/5991e8fa-f1c1-401a-ae3f-469384ae3e3b",
+   "title": "Analyze a workbook with Spreadsheet Inquire",
+   "what": "Inquire add-in"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/basic-tasks-in-spreadsheet-compare",
+   "title": "Basic tasks in Spreadsheet Compare",
+   "what": "Version comparison"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/get-started/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring",
+   "title": "Co-authoring",
+   "what": "Collaboration"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/show-changes-that-were-made-in-a-workbook",
+   "title": "Show changes made in a workbook",
+   "what": "Change history"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/protection-and-security-in-excel",
+   "title": "Protection and security in Excel",
+   "what": "Protection options"
+  },
+  {
+   "url": "https://learn.microsoft.com/en-us/office/vba/api/overview/excel",
+   "title": "Excel VBA reference (Microsoft Learn)",
+   "what": "VBA object model"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/office-scripts/introduction-to-office-scripts-in-excel",
+   "title": "Introduction to Office Scripts",
+   "what": "TypeScript automation"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/excel/python/introduction-to-python-in-excel",
+   "title": "Introduction to Python in Excel",
+   "what": "Python in cells"
+  },
+  {
+   "url": "https://support.microsoft.com/en-us/topic/d7110502-0334-4b4f-a175-a73abdfc118a",
+   "title": "Get started with Copilot in Excel",
+   "what": "AI assistant"
+  },
+  {
+   "url": "https://learn.microsoft.com/en-us/office/client-developer/excel/multithreaded-recalculation-in-excel",
+   "title": "Multithreaded recalculation in Excel (Microsoft Learn)",
+   "what": "Threads"
+  },
+  {
+   "url": "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+   "title": "Compare Microsoft 365 plans and pricing",
+   "what": "Consumer prices"
+  },
+  {
+   "url": "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "title": "NICE DSU TSD 15 patient-level simulation",
+   "what": "Excel/VBA example models for HE simulation"
+  },
+  {
+   "url": "https://doi.org/10.17037/DATA.00002980",
+   "title": "Briggs, Decision Modelling for Health Economic Evaluation - Exercises (LSHTM)",
+   "what": "Excel templates for HE models"
+  }
+ ],
+ "features": [
+  {
+   "name": "What-if analysis tools overview",
+   "description": "Excel's three what-if tools: scenarios and data tables take sets of inputs to project results; Goal Seek works back from a result to an input.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/introduction-to-what-if-analysis",
+   "evidence": "There are three types of what-if analysis tools in Excel: scenarios, data tables, and goal-seek."
+  },
+  {
+   "name": "One-variable data table",
+   "description": "Recalculates one or more formulas for a list of values of one input cell and shows all results in one table.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/calculate-multiple-results-by-using-a-data-table",
+   "evidence": "Use a one-variable data table if you want to see how different values of one variable in one or more formulas will change the results"
+  },
+  {
+   "name": "Two-variable data table",
+   "description": "Recalculates a formula over a grid of values for a row input cell and a column input cell; at most two variables.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/calculate-multiple-results-by-using-a-data-table",
+   "evidence": "limited to only one or two variables (one for the row input cell and one for the column input cell), a data table can include as many different variable values"
+  },
+  {
+   "name": "Data table calculation option",
+   "description": "Option to recalculate everything except data tables (Partial), recalculating tables only on F9, to speed up large workbooks.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel",
+   "evidence": "To recalculate all dependent formulas—except data tables—every time you make a change ... select Partial."
+  },
+  {
+   "name": "Scenario Manager",
+   "description": "Save named sets of up to 32 changing-cell values and switch between them to see results.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios",
+   "evidence": "A scenario is a set of values that Excel saves and can substitute automatically on your worksheet."
+  },
+  {
+   "name": "Merge scenarios from workbooks",
+   "description": "Collect scenarios from several people's workbooks or sheets and merge them into one worksheet.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios",
+   "evidence": "you can collect the information in separate workbooks, and then merge the scenarios from the different workbooks into one."
+  },
+  {
+   "name": "Scenario summary report",
+   "description": "Summary report comparing the results of all saved scenarios (first 251 shown).",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios",
+   "evidence": "you can create a scenario summary report that includes information from all the scenarios."
+  },
+  {
+   "name": "Goal Seek",
+   "description": "Finds the value of one input cell that makes a formula reach a target value, e.g. a threshold price.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value",
+   "evidence": "Goal Seek works only with one variable input value."
+  },
+  {
+   "name": "Solver optimization add-in",
+   "description": "Add-in that maximizes, minimizes or targets an objective cell by changing up to 200 variable cells subject to constraints; activated under Excel add-ins.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/define-and-solve-a-problem-by-using-solver",
+   "evidence": "Use Solver to find an optimal (maximum or minimum) value for a formula in one cell—called the objective cell—subject to constraints"
+  },
+  {
+   "name": "Solver solving methods",
+   "description": "Solver methods: GRG Nonlinear for smooth nonlinear problems, Simplex LP for linear problems and Evolutionary for non-smooth problems.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/define-and-solve-a-problem-by-using-solver",
+   "evidence": "Generalized Reduced Gradient (GRG) Nonlinear: Use for problems that are smooth nonlinear. LP Simplex ... Evolutionary: Use for problems that are non-smooth."
+  },
+  {
+   "name": "Solver reports and saved models",
+   "description": "Solver writes reports to new sheets, saves solutions as scenarios and saves or loads problem models in a cell range.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/define-and-solve-a-problem-by-using-solver",
+   "evidence": "select a report type in the Reports box ... The report is created on a new worksheet in your workbook."
+  },
+  {
+   "name": "RAND uniform random numbers",
+   "description": "RAND returns a uniform random number in [0,1) that changes at every recalculation; can be frozen as a value with F9.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/rand-function",
+   "evidence": "RAND returns an evenly distributed random real number greater than or equal to 0 and less than 1. A new random real number is returned every time the ..."
+  },
+  {
+   "name": "RANDARRAY random arrays",
+   "description": "RANDARRAY returns an array of random numbers of chosen size, range and integer or decimal type.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/randarray-function",
+   "evidence": "The RANDARRAY function returns an array of random numbers."
+  },
+  {
+   "name": "RANDBETWEEN random integers",
+   "description": "Random integer between two bounds, recalculated with the worksheet.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/randbetween-function",
+   "evidence": "Returns a random integer number between the numbers you specify."
+  },
+  {
+   "name": "Normal inverse functions",
+   "description": "NORM.INV and NORM.S.INV return quantiles of normal and standard normal distributions, usable with RAND for sampling.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/norm-inv-function",
+   "evidence": "Returns the inverse of the normal cumulative distribution for the specified mean and standard deviation."
+  },
+  {
+   "name": "BETA.INV inverse beta",
+   "description": "Inverse beta CDF with optional bounds A and B.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/beta-inv-function",
+   "evidence": "Returns the inverse of the beta cumulative probability density function (BETA.DIST)."
+  },
+  {
+   "name": "GAMMA.INV inverse gamma",
+   "description": "Inverse gamma CDF for skewed variables.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/gamma-inv-function",
+   "evidence": "Returns the inverse of the gamma cumulative distribution."
+  },
+  {
+   "name": "LOGNORM.INV inverse lognormal",
+   "description": "Inverse lognormal CDF where ln(x) is normal with given mean and SD.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/lognorm-inv-function",
+   "evidence": "Returns the inverse of the lognormal cumulative distribution function of x"
+  },
+  {
+   "name": "Other inverse distributions",
+   "description": "BINOM.INV, T.INV and CHISQ.INV inverse functions.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/binom-inv-function",
+   "evidence": "Returns the smallest value for which the cumulative binomial distribution is greater than or equal to a criterion value."
+  },
+  {
+   "name": "Distribution density and CDF functions",
+   "description": "NORM.DIST, BETA.DIST, GAMMA.DIST, LOGNORM.DIST, EXPON.DIST, BINOM.DIST, POISSON.DIST and NEGBINOM.DIST densities and cumulative probabilities.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/gamma-dist-function",
+   "evidence": "Returns the gamma distribution. You can use this function to study variables that may have a skewed distribution."
+  },
+  {
+   "name": "WEIBULL.DIST function",
+   "description": "Weibull density or cumulative distribution, e.g. for time-to-event reliability.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/weibull-dist-function",
+   "evidence": "Returns the Weibull distribution. Use this distribution in reliability analysis, such as calculating a device's mean time to failure."
+  },
+  {
+   "name": "EXPON.DIST function",
+   "description": "Exponential density or cumulative distribution for time between events.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/expon-dist-function",
+   "evidence": "Use EXPON.DIST to model the time between events"
+  },
+  {
+   "name": "Analysis ToolPak random number generation",
+   "description": "ToolPak tool fills a range with independent random numbers from one of several distributions.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "evidence": "The Random Number Generation analysis tool fills a range with independent random numbers that are drawn from one of several distributions."
+  },
+  {
+   "name": "Analysis ToolPak sampling",
+   "description": "Draws a sample from an input range treated as a population, randomly or periodically.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "evidence": "The Sampling analysis tool creates a sample from a population by treating the input range as a population."
+  },
+  {
+   "name": "Summary statistics functions",
+   "description": "AVERAGE, STDEV.S, PERCENTILE.INC, CONFIDENCE.NORM and CORREL for summarizing simulation output columns.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/percentile-inc-function",
+   "evidence": "Returns the k-th percentile of values in a range, where k is in the range 0 to 1, inclusive."
+  },
+  {
+   "name": "FREQUENCY counts",
+   "description": "FREQUENCY counts values falling in bins and returns a vertical array, e.g. for histograms.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/frequency-function",
+   "evidence": "The FREQUENCY function calculates how often values occur within a range of values, and then returns a vertical array of numbers."
+  },
+  {
+   "name": "Analysis ToolPak statistical tools",
+   "description": "Add-in with ANOVA, correlation, covariance, descriptive statistics, F-test, histogram, rank and percentile, t-tests and z-test producing output tables.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "evidence": "You provide the data and parameters for each analysis, and the tool uses the appropriate statistical or engineering macro functions"
+  },
+  {
+   "name": "ToolPak regression",
+   "description": "Least-squares linear regression of one dependent variable on one or more independent variables.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "evidence": "The Regression analysis tool performs linear regression analysis by using the \"least squares\" method"
+  },
+  {
+   "name": "ToolPak smoothing and Fourier tools",
+   "description": "Exponential smoothing, moving average and Fourier analysis tools.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis",
+   "evidence": "Exponential Smoothing ... Fourier Analysis ... Moving Average"
+  },
+  {
+   "name": "LINEST and LOGEST regression",
+   "description": "Array functions returning least-squares line or exponential curve statistics for fitting data.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/linest-function",
+   "evidence": "The LINEST function calculates the statistics for a line by using the \"least squares\" method"
+  },
+  {
+   "name": "TREND and GROWTH prediction",
+   "description": "Predict y-values along a fitted linear trend or exponential growth curve for new x-values.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/trend-function",
+   "evidence": "The TREND function returns values along a linear trend."
+  },
+  {
+   "name": "Forecast Sheet (ETS)",
+   "description": "Creates a forecast table and chart from time series using the AAA exponential smoothing (ETS) algorithm with a confidence interval and detected seasonality.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-a-forecast-in-excel-for-windows",
+   "evidence": "The forecast predicts future values using your existing time-based data and the AAA version of the Exponential Smoothing (ETS) algorithm."
+  },
+  {
+   "name": "Math functions for formulas",
+   "description": "EXP, LN, GAMMALN and ERF for building parametric formulas.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/gammaln-function",
+   "evidence": "Returns the natural logarithm of the gamma function"
+  },
+  {
+   "name": "Matrix functions",
+   "description": "MMULT, MINVERSE, MDETERM and MUNIT return matrix products, inverses, determinants and unit matrices as dynamic arrays.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/mmult-function",
+   "evidence": "The MMULT function returns the matrix product of two arrays."
+  },
+  {
+   "name": "Defined names",
+   "description": "Name cells, ranges, constants, functions or tables, with worksheet or workbook scope, for readable formulas.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/define-and-use-names-in-formulas",
+   "evidence": "You can define a name for a cell range, function, constant, or table."
+  },
+  {
+   "name": "Name Manager",
+   "description": "One dialog to create, edit, delete, filter and find names with errors and check their values, references, comments and scope.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-name-manager-in-excel",
+   "evidence": "you may want to find names with errors, confirm the value and reference of a name, view or edit descriptive comments, or determine the scope."
+  },
+  {
+   "name": "Data validation rules",
+   "description": "Restrict cell entries to whole numbers, decimals, list items, dates, times, text lengths or custom formulas, with input messages and error alerts.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/apply-data-validation-to-cells",
+   "evidence": "Use data validation to restrict the type of data or the values that users enter into a cell, like a dropdown list."
+  },
+  {
+   "name": "Drop-down lists",
+   "description": "In-cell drop-down lists of allowed values for data entry.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-a-drop-down-list",
+   "evidence": "The great thing about drop-down lists is that they make data entry easier for people."
+  },
+  {
+   "name": "Excel tables and structured references",
+   "description": "Tables with headers, filters and banding; formulas use table and column names that adjust as rows change.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/using-structured-references-with-excel-tables",
+   "evidence": "That combination of table and column names is called a structured reference."
+  },
+  {
+   "name": "XLOOKUP and INDEX/MATCH lookups",
+   "description": "XLOOKUP, INDEX, MATCH and CHOOSE retrieve values from tables, e.g. age-specific inputs.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/xlookup-function",
+   "evidence": "Use the XLOOKUP function to find things in a table or range by row."
+  },
+  {
+   "name": "OFFSET and INDIRECT references",
+   "description": "Build references from offsets or text strings; both are volatile and recalculate every time.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/offset-function",
+   "evidence": "Returns a reference to a range that is a specified number of rows and columns from a cell or range of cells."
+  },
+  {
+   "name": "IF, IFS and SWITCH logic",
+   "description": "Conditional formulas returning values by tested conditions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/ifs-function",
+   "evidence": "The IFS function checks whether one or more conditions are met, and returns a value that corresponds to the first TRUE condition."
+  },
+  {
+   "name": "LET named intermediate results",
+   "description": "LET assigns names to intermediate calculations inside one formula.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/let-function",
+   "evidence": "The LET function assigns names to calculation results."
+  },
+  {
+   "name": "LAMBDA custom functions",
+   "description": "Define reusable custom functions without VBA, named via Name Manager and called like native functions; ISOMITTED handles optional arguments.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/lambda-function",
+   "evidence": "Use a LAMBDA function to create custom, reusable functions and call them by a friendly name."
+  },
+  {
+   "name": "LAMBDA helper functions",
+   "description": "MAP, REDUCE, SCAN, MAKEARRAY, BYROW and BYCOL apply a LAMBDA across arrays, e.g. accumulating values cycle by cycle.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/scan-function",
+   "evidence": "Scans an array by applying a LAMBDA to each value and returns an array that has each intermediate value."
+  },
+  {
+   "name": "Dynamic arrays and spilling",
+   "description": "Formulas return arrays of variable size that spill into neighboring cells.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/dynamic-array-formulas-and-spilled-array-behavior",
+   "evidence": "Formulas that can return arrays of variable size are called dynamic array formulas."
+  },
+  {
+   "name": "SEQUENCE, SORT, FILTER, UNIQUE",
+   "description": "Dynamic array functions that generate sequences (e.g. cycle numbers), sort, filter and deduplicate data.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/sequence-function",
+   "evidence": "The SEQUENCE function allows you to generate a list of sequential numbers in an array, such as 1, 2, 3, 4."
+  },
+  {
+   "name": "Array shaping functions",
+   "description": "HSTACK, VSTACK, TAKE, DROP, TOCOL and TRIMRANGE combine, slice and reshape arrays.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/vstack-function",
+   "evidence": "Appends arrays vertically and in sequence to return a larger array."
+  },
+  {
+   "name": "SUMPRODUCT weighted sums",
+   "description": "Sum of products of corresponding arrays, e.g. state membership times costs.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/sumproduct-function",
+   "evidence": "The SUMPRODUCT function returns the sum of the products of corresponding ranges or arrays."
+  },
+  {
+   "name": "NPV, XNPV and PV discounting",
+   "description": "Net present value of periodic or dated cash flows and present value at a constant rate.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/npv-function",
+   "evidence": "Calculates the net present value of an investment by using a discount rate and a series of future payments"
+  },
+  {
+   "name": "GROUPBY and PIVOTBY summaries",
+   "description": "Formula-based grouped summaries along one or two axes, with PERCENTOF shares.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/groupby-function",
+   "evidence": "The GROUPBY function allows you to create a summary of your data via a formula."
+  },
+  {
+   "name": "AGGREGATE function",
+   "description": "Applies aggregate functions while optionally ignoring hidden rows and error values.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/functions/aggregate-function",
+   "evidence": "The AGGREGATE function can apply different aggregate functions to a list or database with the option to ignore hidden rows and error values."
+  },
+  {
+   "name": "Import text and CSV files",
+   "description": "Open or import delimited text and CSV files (up to 1,048,576 rows by 16,384 columns) and export sheets as text.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/5250ac4c-663c-47ce-937b-339e391393ba",
+   "evidence": "There are two ways to import data from a text file with Excel: you can open it in Excel, or you can import it as an external data range."
+  },
+  {
+   "name": "Power Query (Get & Transform)",
+   "description": "Import, connect, shape and refresh external data, then load it to sheets; on Windows, Mac and web.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/about-power-query-in-excel",
+   "evidence": "With Power Query (known as Get & Transform in Excel), you can import or connect to external data, and then shape that data"
+  },
+  {
+   "name": "Power Pivot data model",
+   "description": "Add-in to build data models of related tables from large data volumes.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/power-pivot-powerful-data-analysis-and-data-modeling-in-excel",
+   "evidence": "Power Pivot is an Excel add-in you can use to perform powerful data analysis and create sophisticated data models."
+  },
+  {
+   "name": "Workbook links (external references)",
+   "description": "Link cells or names in other workbooks, e.g. separate input and calculation files; manage and refresh links in the Workbook Links pane.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-workbook-links",
+   "evidence": "A workbook link (previously called an external reference) is a way to combine data from other workbooks or other sheets in the same workbook."
+  },
+  {
+   "name": "Chart types",
+   "description": "Column, line, pie, bar, area, XY scatter, bubble, stock, surface, radar, treemap, sunburst, histogram, box and whisker, waterfall, funnel, combo and map charts, with recommended charts.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/available-chart-types-in-office",
+   "evidence": "For a description of each chart type for Excel in Windows, select an option from the following drop-down list."
+  },
+  {
+   "name": "Histogram and Pareto charts",
+   "description": "Statistic charts of frequency data with configurable bins.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-a-histogram",
+   "evidence": "A histogram is a column chart that shows frequency data."
+  },
+  {
+   "name": "Box and whisker charts",
+   "description": "Charts of quartiles, mean and outliers for one or more series.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-a-box-and-whisker-chart",
+   "evidence": "A box and whisker chart shows distribution of data into quartiles, highlighting the mean and outliers."
+  },
+  {
+   "name": "Chart error bars",
+   "description": "Error bars as standard error, percentage, standard deviation or custom values on area, bar, column, line, scatter and bubble charts.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/e6d12c87-8533-4cd6-a3f5-864049a145f0",
+   "evidence": "They can be shown on all data points or data markers in a data series as a standard error amount, a percentage, or a standard deviation."
+  },
+  {
+   "name": "Chart trendlines",
+   "description": "Trendlines and moving averages on chart series, with forward and backward projection.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/office/excelexp/add-a-trend-or-moving-average-line-to-a-chart",
+   "evidence": "Set a value in the Forward and Backward fields to project your data into the future."
+  },
+  {
+   "name": "Sparklines",
+   "description": "Tiny line, column or win/loss charts in cells to show trends.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/1474e169-008c-4783-926b-5c60e620f5ca",
+   "evidence": "A sparkline is a tiny chart in a worksheet cell that provides a visual representation of data."
+  },
+  {
+   "name": "Conditional formatting",
+   "description": "Rules that format cells by value (highlight rules, data bars, color scales, icon sets) in ranges, tables and PivotTables.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel",
+   "evidence": "you create rules that determine the format of cells based on their values"
+  },
+  {
+   "name": "PivotTables and PivotCharts",
+   "description": "Summarize, analyze and chart data, including from external sources such as SQL Server, Access or text files.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/overview-of-pivottables-and-pivotcharts",
+   "evidence": "You can use a PivotTable to summarize, analyze, explore, and present summary data."
+  },
+  {
+   "name": "Form controls: check boxes and option buttons",
+   "description": "Developer-tab check boxes and option buttons linked to cells for switches in a front-end.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/9f201e46-8f6b-4a9d-a320-f44b28088cb0",
+   "evidence": "You can insert form controls such as check boxes or option buttons to make data entry easier."
+  },
+  {
+   "name": "List box and combo box controls",
+   "description": "Form-control list and combo boxes that return a selection to a linked cell.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/add-a-list-box-or-combo-box-to-a-worksheet-in-excel",
+   "evidence": "When you want to display a list of values that users can choose from, add a list box to your worksheet."
+  },
+  {
+   "name": "Scroll bar and spin button controls",
+   "description": "Controls to change a linked cell's value through a range, e.g. to explore an input interactively.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/add-a-scroll-bar-or-spin-button-to-a-worksheet",
+   "evidence": "Use a scroll bar or spin button to quickly enter or change a range of values."
+  },
+  {
+   "name": "Form and ActiveX controls",
+   "description": "Worksheet forms with Form controls (little or no VBA) or ActiveX controls with more properties and events.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/overview-of-forms-form-controls-and-activex-controls-on-a-worksheet",
+   "evidence": "You can also do this yourself with little or no need for Microsoft Visual Basic for Applications (VBA) code."
+  },
+  {
+   "name": "Buttons that run macros",
+   "description": "Form control buttons or ActiveX command buttons run assigned macros when clicked.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/assign-a-macro-to-a-form-or-a-control-button",
+   "evidence": "You can use a Form control button or a command button (an ActiveX control) to run a macro that performs an action when a user clicks it."
+  },
+  {
+   "name": "Macro Recorder",
+   "description": "Records actions as VBA code to replay; no coding needed for recorded tasks.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/automate-tasks-with-the-macro-recorder",
+   "evidence": "When you record a macro, the macro recorder records all the steps in Visual Basic for Applications (VBA) code."
+  },
+  {
+   "name": "VBA programming and object model",
+   "description": "Visual Basic Editor and the Excel VBA object model reference for programming custom solutions such as simulation loops.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/vba/api/overview/excel",
+   "evidence": "This reference contains conceptual overviews, programming tasks, samples, and references to help you develop Excel solutions."
+  },
+  {
+   "name": "VBA user-defined functions",
+   "description": "Custom worksheet functions written as VBA Function procedures.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/create-custom-functions-in-excel",
+   "evidence": "Custom functions, like macros, use the Visual Basic for Applications (VBA) programming language."
+  },
+  {
+   "name": "WorksheetFunction in VBA",
+   "description": "Call Excel worksheet functions from VBA code.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/vba/api/excel.worksheetfunction",
+   "evidence": "Used as a container for Microsoft Excel worksheet functions that can be called from Visual Basic."
+  },
+  {
+   "name": "Office Scripts",
+   "description": "Record or write TypeScript scripts to automate workbooks on web, Windows and Mac, run from buttons or Power Automate and share across an organization.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/office-scripts/introduction-to-office-scripts-in-excel",
+   "evidence": "Use the code editor in the Office Scripts task pane to work with TypeScript for advanced scripts."
+  },
+  {
+   "name": "Office Add-ins (Office.js)",
+   "description": "Web-based add-ins that read and write workbook data, add task panes and custom functions across web, Windows, Mac and iPad.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/dev/add-ins/excel/excel-add-ins-overview",
+   "evidence": "Excel add-ins run in Excel on the web, Windows, Mac, and iPad, so you can build one solution for multiple platforms."
+  },
+  {
+   "name": "JavaScript custom functions",
+   "description": "Developers add new worksheet functions written in JavaScript as part of an add-in.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/dev/add-ins/excel/custom-functions-overview",
+   "evidence": "Custom functions enable developers to add new functions to Excel by defining those functions in JavaScript as part of an add-in."
+  },
+  {
+   "name": "XLL C API",
+   "description": "Excel XLL SDK with a C API for compiled DLL add-ins and functions.",
+   "area": "computing and performance",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/client-developer/excel/welcome-to-the-excel-software-development-kit",
+   "evidence": "C application programming interface (API)—Includes header and source files that enable DLLs to access Excel 2013 functionality"
+  },
+  {
+   "name": "Python in Excel",
+   "description": "Type Python in cells (=PY); code runs in Microsoft's cloud with Anaconda libraries for analysis and plots, results returned to the sheet.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/python/introduction-to-python-in-excel",
+   "evidence": "You type Python directly into a cell, the Python calculations run in the Microsoft cloud, and your results are returned to the worksheet."
+  },
+  {
+   "name": "Copilot in Excel",
+   "description": "AI assistant that edits sheets, generates data and formulas, and creates charts and PivotTables using Excel's built-in features; needs a Copilot license.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/d7110502-0334-4b4f-a175-a73abdfc118a",
+   "evidence": "Copilot uses Excel tools like tables, charts, PivotTables, and formulas to complete your requests."
+  },
+  {
+   "name": "Calculation modes",
+   "description": "Automatic, partial (all but data tables) or manual recalculation, with recalculate-before-save.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel",
+   "evidence": "To turn off automatic recalculation and update formulas only when you manually recalculate (for example, by pressing F9) ... select Manual."
+  },
+  {
+   "name": "Iterative calculation",
+   "description": "Allow circular references by iterating to a maximum number of iterations or change.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/remove-or-allow-a-circular-reference-in-excel",
+   "evidence": "A circular reference happens when a formula refers to itself, directly or indirectly."
+  },
+  {
+   "name": "Precision as displayed",
+   "description": "Option to calculate with displayed rather than stored values; original values cannot be restored.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel",
+   "evidence": "you can change the precision of calculations so that Excel uses the displayed value instead of the stored value"
+  },
+  {
+   "name": "Real-time co-authoring",
+   "description": "Several people edit a cloud-stored workbook at once and see each other's changes within seconds; needs Microsoft 365.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring",
+   "evidence": "When you co-author, you can see each other's changes quickly—in a matter of seconds."
+  },
+  {
+   "name": "Show Changes history",
+   "description": "Changes pane lists who changed which cells, when, and previous values, for the past 365 days, filterable by sheet, range and editor.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/show-changes-that-were-made-in-a-workbook",
+   "evidence": "Use Show Changes in Excel to see who changed a workbook, what they changed, and when they made the change."
+  },
+  {
+   "name": "Threaded comments and notes",
+   "description": "Threaded comments with replies and resolve, and notes for simple cell annotations.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/the-difference-between-threaded-comments-and-notes",
+   "evidence": "Comments have a Reply box. When people reply, you can see several comments connected together"
+  },
+  {
+   "name": "Version history",
+   "description": "View, compare and restore earlier versions of files stored in OneDrive or SharePoint.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/office/collab-files/view-previous-versions-of-office-files",
+   "evidence": "Version history in Microsoft 365 only works for files stored in OneDrive or SharePoint in Microsoft 365."
+  },
+  {
+   "name": "AutoSave",
+   "description": "Saves cloud-stored files automatically every few seconds for Microsoft 365 subscribers.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/office/collab-files/what-is-autosave",
+   "evidence": "AutoSave is a new feature available in Excel, Word, and PowerPoint for Microsoft 365 subscribers that saves your file automatically, every few seconds"
+  },
+  {
+   "name": "Worksheet protection",
+   "description": "Lock cells and protect a sheet (optionally with a password) so only unlocked cells can be edited; not a security feature.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/protect-a-worksheet",
+   "evidence": "Worksheet level protection isn't intended as a security feature. It simply prevents users from modifying locked cells within the worksheet."
+  },
+  {
+   "name": "Workbook structure protection",
+   "description": "Password-protect the workbook structure against adding, moving, deleting, hiding or renaming sheets.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/protect-a-workbook",
+   "evidence": "you can protect the structure of your Excel workbook with a password."
+  },
+  {
+   "name": "File encryption with password",
+   "description": "Encrypt a workbook so a password is needed to open it; optional password to modify.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/protect-an-excel-file",
+   "evidence": "Select the Protect Workbook box and choose Encrypt with Password."
+  },
+  {
+   "name": "Editable ranges in protected sheets",
+   "description": "Lock only specific cells and let chosen users or passwords edit specific ranges of a protected sheet.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/lock-or-unlock-specific-areas-of-a-protected-worksheet",
+   "evidence": "optionally, enable specific users to edit only in specific ranges of a protected sheet."
+  },
+  {
+   "name": "Macro security and trusted documents",
+   "description": "Trust Center macro settings (disable, notify, signed only) and trusted documents or locations control which macros run.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-macro-security-settings-in-excel",
+   "evidence": "you might allow macros to run based on whether they are digitally signed by a trusted developer."
+  },
+  {
+   "name": "Python in Excel data security",
+   "description": "Python code runs in isolated containers within the organization's compliance boundary; data not persisted; GDPR and EU Data Boundary compliant.",
+   "area": "collaboration, versioning and governance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/33cc88a4-4a87-485e-9ff9-f35958278327",
+   "evidence": "Python in Excel runs the Python code used by Excel in a secure container on the Microsoft Cloud with enterprise-level security."
+  },
+  {
+   "name": "Document Inspector",
+   "description": "Find and remove hidden data and personal information before sharing a workbook.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/office/collab-files/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks",
+   "evidence": "Document Inspector helps you find and remove hidden data and personal information stored in documents that you plan to share."
+  },
+  {
+   "name": "Trace precedents and dependents",
+   "description": "Tracer arrows show which cells feed a formula and which formulas depend on a cell.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/display-the-relationships-between-formulas-and-cells",
+   "evidence": "you can use the Trace Precedents and Trace Dependents commands to graphically display and trace the relationships between these cells and formulas with tracer arrows"
+  },
+  {
+   "name": "Evaluate Formula",
+   "description": "Steps through a nested formula showing intermediate results in calculation order.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/evaluate-a-nested-formula-one-step-at-a-time",
+   "evidence": "by using the Evaluate Formula dialog box, you can see the different parts of a nested formula evaluated in the order the formula is calculated."
+  },
+  {
+   "name": "Watch Window",
+   "description": "Watch chosen cells' formulas and values while working elsewhere in large workbooks.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/watch-a-formula-and-its-result-by-using-the-watch-window",
+   "evidence": "The Watch Window helps you inspect, audit, and verify formula calculations and results in large worksheets."
+  },
+  {
+   "name": "Error checking rules",
+   "description": "Background error checking flags common formula problems and error values; rules can be turned on or off.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/detect-formula-errors-in-excel",
+   "evidence": "The following are some tools that you can use to find and investigate the causes of these errors and determine solutions."
+  },
+  {
+   "name": "Circular reference finder",
+   "description": "Formulas > Error Checking > Circular References lists cells in circular chains.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/remove-or-allow-a-circular-reference-in-excel",
+   "evidence": "Go to Formulas > Error Checking > Circular References."
+  },
+  {
+   "name": "Inquire workbook analysis",
+   "description": "Report on a workbook's structure, formulas, cells, ranges and warnings to judge risk; Windows Microsoft 365 Apps for enterprise only.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/5991e8fa-f1c1-401a-ae3f-469384ae3e3b",
+   "evidence": "Analyzing a workbook provides a comprehensive analysis of its logic structure and error status."
+  },
+  {
+   "name": "Inquire compare files",
+   "description": "Compare Files shows cell-by-cell differences between two open workbooks using Spreadsheet Compare.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/ebaf3d62-2af5-4cb1-af7d-e958cc5fad42",
+   "evidence": "The Compare Files command uses Microsoft Spreadsheet Compare to show you the differences, cell by cell, between two workbooks."
+  },
+  {
+   "name": "Inquire relationship diagrams",
+   "description": "Diagrams of links between workbooks, between worksheets and of a cell's precedents and dependents.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/see-links-between-workbooks",
+   "evidence": "quickly build a diagram that shows how workbooks are linked to each other."
+  },
+  {
+   "name": "Inquire clean formatting and passwords",
+   "description": "Inquire commands to clean excess cell formatting and manage passwords of protected workbooks to analyze.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/ebaf3d62-2af5-4cb1-af7d-e958cc5fad42",
+   "evidence": "Clean excess cell formatting ... Manage passwords"
+  },
+  {
+   "name": "Spreadsheet Compare",
+   "description": "Separate application that reports differences and problems (e.g. hard-coded totals, broken formulas) between workbook versions.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/basic-tasks-in-spreadsheet-compare",
+   "evidence": "maybe you want to find potential problems, like manually-entered (instead of calculated) totals, or broken formulas."
+  },
+  {
+   "name": "Check Performance cleanup",
+   "description": "Finds and removes empty formatted cells that slow a workbook.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/topic/edcc579f-b82f-495b-8d31-e786cd11717b",
+   "evidence": "You can use the Check Performance feature to find and remove these cells."
+  },
+  {
+   "name": "Accessibility Checker",
+   "description": "Checks workbooks for accessibility issues before sharing.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/accessibility/office-accessibility/improve-accessibility-with-the-accessibility-checker",
+   "evidence": "run the Accessibility Checker to make your content easier for people to read and edit."
+  },
+  {
+   "name": "Multi-threaded recalculation",
+   "description": "Uses all processors by default for recalculation; configurable, up to 1,024 threads.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/client-developer/excel/multithreaded-recalculation-in-excel",
+   "evidence": "You can configure Excel to use up to 1024 concurrent threads when recalculating"
+  },
+  {
+   "name": "Volatile functions",
+   "description": "RAND, RANDBETWEEN, OFFSET, INDIRECT, NOW and TODAY recalculate at every recalculation, slowing large models.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/office/client-developer/excel/excel-recalculation",
+   "evidence": "Excel reevaluates cells that contain volatile functions, together with all dependents, every time that it recalculates."
+  },
+  {
+   "name": "Worksheet size and calculation limits",
+   "description": "1,048,576 rows by 16,384 columns, 15-digit precision, 64 nested functions, 32,767 iterations, 100 undo levels.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/excel-specifications-and-limits",
+   "evidence": "Total number of rows and columns on a worksheet | 1,048,576 rows by 16,384 columns"
+  },
+  {
+   "name": "IEEE 754 floating-point arithmetic",
+   "description": "Numbers stored per IEEE 754 with 15 digits of precision, which can cause rounding differences.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/floating-point-arithmetic-inaccurate-result",
+   "evidence": "Microsoft Excel was designed around the IEEE 754 specification to determine how it stores and calculates floating-point numbers."
+  },
+  {
+   "name": "Excel for the web",
+   "description": "Browser version for .xlsx, .xls and .csv; some features differ, and macros in .xlsm files do not run.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/differences-between-using-a-workbook-in-the-browser-and-in-excel",
+   "evidence": "A workbook in this format can be opened but macros do not run in a browser window."
+  },
+  {
+   "name": "Microsoft 365 subscriptions",
+   "description": "Excel desktop in Microsoft 365 Personal (US$99.99/year), Family (US$129.99/year) or Premium (US$199.99/year); business plans separate.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+   "evidence": "Microsoft 365 Personal ... $99.99 ... Microsoft 365 Family $129.99/year"
+  },
+  {
+   "name": "Office Home 2024 one-time purchase",
+   "description": "Perpetual Office Home 2024 with Excel for US$179.99.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+   "evidence": "Office Home 2024 $179.99"
+  },
+  {
+   "name": "Python in Excel availability",
+   "description": "Python in Excel for Enterprise and Business users on Windows and web; preview for Family and Personal; paid add-on for premium compute.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/python/python-in-excel-availability",
+   "evidence": "Python in Excel is available to Enterprise and Business users on Windows running"
+  },
+  {
+   "name": "Excel video training",
+   "description": "Microsoft's free video training on Excel basics, formulas and data.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/excel-video-training",
+   "evidence": "Excel video training"
+  },
+  {
+   "name": "Function reference",
+   "description": "Alphabetical reference page for every worksheet function with syntax, remarks and examples.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.microsoft.com/en-us/excel/excel-functions-alphabetical",
+   "evidence": "Excel functions (alphabetical)"
+  },
+  {
+   "name": "Briggs decision modelling exercises",
+   "description": "Excel templates and solutions for the 'Decision Modelling for Health Economic Evaluation' exercises (LSHTM, CC BY-NC).",
+   "area": "learning resources",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://doi.org/10.17037/DATA.00002980",
+   "evidence": "Excel template and solutions for the exercises in 'Decision Modelling for Health Economic Evaluation'"
+  },
+  {
+   "name": "NICE DSU TSD 15 Excel examples",
+   "description": "NICE DSU guidance with Excel and VBA example code for patient-level state-transition and discrete event simulation.",
+   "area": "learning resources",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "evidence": "The example models cover both DES (R, Visual Basic module within Microsoft Excel®, TreeAge Pro®) and patient-level state-transition (Microsoft Excel® and TreeAge Pro®)"
+  }
+ ],
+ "limits": [
+  {
+   "what": "A data table cannot accommodate more than two variables.",
+   "source_url": "https://support.microsoft.com/en-us/excel/calculate-multiple-results-by-using-a-data-table"
+  },
+  {
+   "what": "A scenario holds at most 32 changing cells; a summary report shows only the first 251 scenarios.",
+   "source_url": "https://support.microsoft.com/en-us/excel/excel-specifications-and-limits"
+  },
+  {
+   "what": "Goal Seek works with only one variable input value.",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value"
+  },
+  {
+   "what": "Solver handles at most 200 adjustable cells.",
+   "source_url": "https://support.microsoft.com/en-us/excel/excel-specifications-and-limits"
+  },
+  {
+   "what": "Add-ins are not supported in Excel for the web, so Solver cannot be used there.",
+   "source_url": "https://support.microsoft.com/en-us/excel/define-and-solve-a-problem-by-using-solver"
+  },
+  {
+   "what": "VBA macros cannot be created, run or edited in Excel for the web.",
+   "source_url": "https://support.microsoft.com/en-us/excel/work-with-vba-macros-in-excel-for-the-web"
+  },
+  {
+   "what": "Analysis ToolPak tools work on one worksheet at a time.",
+   "source_url": "https://support.microsoft.com/en-us/excel/use-the-analysis-toolpak-to-perform-complex-data-analysis"
+  },
+  {
+   "what": "Worksheet-level protection is not intended as a security feature.",
+   "source_url": "https://support.microsoft.com/en-us/excel/protect-a-worksheet"
+  },
+  {
+   "what": "Microsoft cannot retrieve forgotten passwords.",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/protect-an-excel-file"
+  },
+  {
+   "what": "Spreadsheet Inquire and Spreadsheet Compare are available only in Excel for Windows with Microsoft 365 Apps for enterprise (or Office Professional Plus).",
+   "source_url": "https://support.microsoft.com/en-us/excel/turn-on-the-inquire-add-in"
+  },
+  {
+   "what": "Python in Excel needs internet access and is not available on iPad, iPhone or Android.",
+   "source_url": "https://support.microsoft.com/en-us/excel/python/introduction-to-python-in-excel"
+  },
+  {
+   "what": "Excel stores and calculates numbers with 15 significant digits of precision.",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel"
+  },
+  {
+   "what": "Version history works only for files stored in OneDrive or SharePoint.",
+   "source_url": "https://support.microsoft.com/en-us/office/collab-files/view-previous-versions-of-office-files"
+  },
+  {
+   "what": "Co-authoring requires a Microsoft 365 subscription.",
+   "source_url": "https://support.microsoft.com/en-us/excel/get-started/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring"
+  },
+  {
+   "what": "Only one watch per cell in the Watch Window.",
+   "source_url": "https://support.microsoft.com/en-us/excel/watch-a-formula-and-its-result-by-using-the-watch-window"
+  },
+  {
+   "what": "Setting precision as displayed permanently loses the underlying values.",
+   "source_url": "https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel"
+  },
+  {
+   "what": "Workbooks with digital signatures or IRM at workbook level cannot be viewed in a browser.",
+   "source_url": "https://support.microsoft.com/en-us/excel/differences-between-using-a-workbook-in-the-browser-and-in-excel"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "Markov cohort traces can be built with formulas (e.g. MMULT or SUMPRODUCT per cycle row).",
+   "why_unverified": "Common modeller practice known from memory; Microsoft documents the functions, not health economic models.",
+   "how_to_test": "Build a 3-state, 20-cycle trace with SUMPRODUCT of the previous row and a transition matrix; check rows sum to 1."
+  },
+  {
+   "claim": "PSA can be run by a data table recalculating a RAND-driven model, or by a VBA loop.",
+   "why_unverified": "Not described in Microsoft docs; known from modelling literature and memory.",
+   "how_to_test": "Make inputs depend on BETA.INV(RAND(),a,b); use a one-variable data table over 1:1000 with a blank input cell and confirm each row holds a new draw; time it with Manual calculation."
+  },
+  {
+   "claim": "Half-cycle correction, discounting and tunnel states are implemented by hand in Excel.",
+   "why_unverified": "No Microsoft documentation; modelling practice.",
+   "how_to_test": "In a trace, apply trapezoid weights and 1/(1+r)^t factors; compare with a reference model."
+  },
+  {
+   "claim": "Business and Enterprise Microsoft 365 prices.",
+   "why_unverified": "The business plan comparison page blocked automated access.",
+   "how_to_test": "Open microsoft.com/microsoft-365/business/compare-all-microsoft-365-business-products in a browser."
+  },
+  {
+   "claim": "Random number generator algorithm behind RAND (e.g. Mersenne Twister) and seeding.",
+   "why_unverified": "The RAND page does not name the algorithm or offer a seed.",
+   "how_to_test": "Search Microsoft Learn for RAND algorithm notes; check that RAND has no seed argument and that VBA Rnd/Randomize differ."
+  },
+  {
+   "claim": "Trendline types (linear, exponential, logarithmic, polynomial, power) with equation and R-squared display.",
+   "why_unverified": "The trendline page read lists moving average and forecast options but its text did not list all types.",
+   "how_to_test": "Add a trendline to a scatter chart and open Format Trendline; check the type list and 'Display equation' and 'Display R-squared' boxes."
+  },
+  {
+   "claim": "Survival curve fitting (e.g. Weibull) can be done with Solver minimizing squared errors or with LINEST on transformed data.",
+   "why_unverified": "Microsoft docs describe Solver and LINEST generally, not survival fitting.",
+   "how_to_test": "Fit log(-log S(t)) against log t with LINEST for KM data and compare with a Solver least-squares fit."
+  }
+ ]
+}

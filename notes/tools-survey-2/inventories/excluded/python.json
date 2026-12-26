@@ -1,0 +1,810 @@
+{
+ "tool": "Python with its scientific libraries (NumPy, SciPy, pandas, Matplotlib, Jupyter, SimPy, lifelines, SALib, Streamlit)",
+ "slug": "python",
+ "version": "Python 3.15.3 (8 Dec 2026); NumPy 2.5; SciPy 1.18.0; pandas 3.1.2; Matplotlib 3.11.2; SimPy 4.1 (docs 4.1.2.dev); lifelines 0.30.3; nbconvert 7.18.0; pyheor 0.6.0",
+ "date_read": "2026-12-26",
+ "maintainer": "Python Software Foundation and the respective open-source projects (NumPy, SciPy, pandas, Matplotlib, Project Jupyter, SimPy team, C. Davidson-Pilon for lifelines, SALib developers, Snowflake for Streamlit)",
+ "kind": "general-purpose programming language with open-source libraries",
+ "licence_price": "Free and open source (PSF License for Python; BSD for NumPy/SciPy/pandas; MIT for SimPy; others per project; pyheor AGPL-3.0); no list price.",
+ "platforms": "Windows, macOS, Linux; notebooks in a browser (Jupyter, JupyterLite); web apps (Streamlit).",
+ "sources": [
+  {
+   "url": "https://www.python.org/downloads/",
+   "title": "Download Python",
+   "what": "Current release and dates"
+  },
+  {
+   "url": "https://docs.python.org/3/license.html",
+   "title": "History and License",
+   "what": "PSF License"
+  },
+  {
+   "url": "https://docs.python.org/3/library/random.html",
+   "title": "random",
+   "what": "Standard-library random variates"
+  },
+  {
+   "url": "https://docs.python.org/3/library/statistics.html",
+   "title": "statistics",
+   "what": "Standard-library statistics and its stated scope"
+  },
+  {
+   "url": "https://docs.python.org/3/library/concurrent.futures.html",
+   "title": "concurrent.futures",
+   "what": "Process and thread pools"
+  },
+  {
+   "url": "https://docs.python.org/3/library/unittest.html",
+   "title": "unittest",
+   "what": "Unit testing"
+  },
+  {
+   "url": "https://docs.python.org/3/library/venv.html",
+   "title": "venv",
+   "what": "Virtual environments"
+  },
+  {
+   "url": "https://numpy.org/doc/stable/reference/random/generator.html",
+   "title": "NumPy random Generator",
+   "what": "Distributions for random draws"
+  },
+  {
+   "url": "https://numpy.org/doc/stable/reference/random/parallel.html",
+   "title": "NumPy parallel random number generation",
+   "what": "SeedSequence spawning"
+  },
+  {
+   "url": "https://numpy.org/doc/stable/reference/routines.linalg.html",
+   "title": "NumPy linear algebra",
+   "what": "matrix_power"
+  },
+  {
+   "url": "https://numpy.org/doc/stable/license.html",
+   "title": "NumPy license",
+   "what": "BSD licence"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "title": "SciPy statistical functions",
+   "what": "Distributions, fitting, survival functions, Sobol indices, random variables"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/stats.qmc.html",
+   "title": "scipy.stats.qmc",
+   "what": "LHS, Sobol, Halton"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.sobol_indices.html",
+   "title": "scipy.stats.sobol_indices",
+   "what": "Global sensitivity indices"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.fit.html",
+   "title": "scipy.stats.fit",
+   "what": "Maximum likelihood fitting"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html",
+   "title": "scipy.stats.ecdf",
+   "what": "Empirical survival with right censoring"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.CensoredData.html",
+   "title": "scipy.stats.CensoredData",
+   "what": "Censored data for fitting"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+   "title": "scipy.stats.bootstrap",
+   "what": "Bootstrap CIs"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.expm.html",
+   "title": "scipy.linalg.expm",
+   "what": "Matrix exponential"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/optimize.html",
+   "title": "scipy.optimize",
+   "what": "Optimizers, least squares, root finding"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/integrate.html",
+   "title": "scipy.integrate",
+   "what": "Trapezoid, Simpson, quad, ODEs"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/reference/interpolate.html",
+   "title": "scipy.interpolate",
+   "what": "Splines"
+  },
+  {
+   "url": "https://docs.scipy.org/doc/scipy/release.html",
+   "title": "SciPy release notes",
+   "what": "Version 1.18.0"
+  },
+  {
+   "url": "https://pandas.pydata.org/docs/user_guide/io.html",
+   "title": "pandas IO tools",
+   "what": "Excel and other formats"
+  },
+  {
+   "url": "https://pandas.pydata.org/docs/user_guide/reshaping.html",
+   "title": "pandas reshaping and pivot tables",
+   "what": "pivot_table, crosstab"
+  },
+  {
+   "url": "https://matplotlib.org/stable/plot_types/index.html",
+   "title": "Matplotlib plot types",
+   "what": "Available charts"
+  },
+  {
+   "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html",
+   "title": "matplotlib.pyplot.savefig",
+   "what": "Export formats"
+  },
+  {
+   "url": "https://matplotlib.org/stable/gallery/lines_bars_and_markers/barh.html",
+   "title": "Matplotlib horizontal bar chart",
+   "what": "barh example"
+  },
+  {
+   "url": "https://docs.jupyter.org/en/latest/",
+   "title": "Project Jupyter documentation",
+   "what": "Notebooks, JupyterHub, JupyterLite, Voila"
+  },
+  {
+   "url": "https://nbconvert.readthedocs.io/en/latest/",
+   "title": "nbconvert",
+   "what": "Notebook conversion"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/",
+   "title": "SimPy documentation",
+   "what": "DES framework, licence"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/topical_guides/resources.html",
+   "title": "SimPy shared resources",
+   "what": "Resources, containers, stores"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/topical_guides/process_interaction.html",
+   "title": "SimPy process interaction",
+   "what": "Interrupts"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/topical_guides/events.html",
+   "title": "SimPy events",
+   "what": "AllOf/AnyOf conditions"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/topical_guides/real-time-simulations.html",
+   "title": "SimPy real-time simulations",
+   "what": "RealtimeEnvironment"
+  },
+  {
+   "url": "https://simpy.readthedocs.io/en/latest/topical_guides/monitoring.html",
+   "title": "SimPy monitoring",
+   "what": "Monitoring patterns"
+  },
+  {
+   "url": "https://lifelines.readthedocs.io/en/latest/",
+   "title": "lifelines documentation",
+   "what": "Censoring types, cure models, contents"
+  },
+  {
+   "url": "https://lifelines.readthedocs.io/en/latest/Survival%20analysis%20with%20lifelines.html",
+   "title": "Survival analysis with lifelines",
+   "what": "Univariate estimators and model selection"
+  },
+  {
+   "url": "https://lifelines.readthedocs.io/en/latest/Survival%20Regression.html",
+   "title": "Survival regression (lifelines)",
+   "what": "Cox, AFT and other regressions"
+  },
+  {
+   "url": "https://lifelines.readthedocs.io/en/latest/lifelines.utils.html",
+   "title": "lifelines.utils",
+   "what": "RMST and helpers"
+  },
+  {
+   "url": "https://lifelines.readthedocs.io/en/latest/lifelines.plotting.html",
+   "title": "lifelines.plotting",
+   "what": "At-risk counts, QQ, RMST plots"
+  },
+  {
+   "url": "https://salib.readthedocs.io/en/latest/",
+   "title": "SALib documentation",
+   "what": "Global sensitivity methods"
+  },
+  {
+   "url": "https://salib.readthedocs.io/en/latest/api.html",
+   "title": "SALib API",
+   "what": "Sampler and analyzer functions"
+  },
+  {
+   "url": "https://docs.streamlit.io/",
+   "title": "Streamlit documentation",
+   "what": "App framework"
+  },
+  {
+   "url": "https://docs.streamlit.io/deploy",
+   "title": "Streamlit deploy",
+   "what": "Hosting options"
+  },
+  {
+   "url": "https://pypi.org/project/pyheor/",
+   "title": "pyheor on PyPI",
+   "what": "HE-specific package description (read via PyPI JSON API)"
+  }
+ ],
+ "features": [
+  {
+   "name": "Matrix powers for Markov cohort traces",
+   "description": "NumPy's linalg.matrix_power raises a transition matrix to an integer power; cohort traces, rewards and time dependence are programmed by the user.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://numpy.org/doc/stable/reference/routines.linalg.html",
+   "evidence": "Raise a square matrix to the (integer) power n ."
+  },
+  {
+   "name": "Matrix exponential for rate matrices",
+   "description": "scipy.linalg.expm computes matrix exponentials (batched), usable to convert transition-rate matrices into per-cycle probabilities.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.expm.html",
+   "evidence": "Compute the matrix exponential of an array."
+  },
+  {
+   "name": "Trapezoid and Simpson integration",
+   "description": "scipy.integrate offers composite trapezoidal and Simpson's rules (and cumulative versions) on sampled values, usable for within-cycle corrections and areas under curves.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/integrate.html",
+   "evidence": "simpson (y[, x, dx, axis]) | Integrate y(x) using samples along the given axis and the composite Simpson's rule."
+  },
+  {
+   "name": "Adaptive quadrature and ODE solvers",
+   "description": "quad computes definite integrals and solve_ivp solves initial value problems for ODE systems (e.g. continuous-time compartment models).",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/integrate.html",
+   "evidence": "quad (func, a, b[, args, full_output, ...]) | Compute a definite integral. ... solve_ivp ... Solve an initial value problem for a system of ODEs."
+  },
+  {
+   "name": "Process-based discrete-event simulation (SimPy)",
+   "description": "SimPy models active entities (e.g. patients) as Python generator functions in a discrete-event environment.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/",
+   "evidence": "SimPy is a process-based discrete-event simulation framework based on standard Python."
+  },
+  {
+   "name": "Constrained resources in DES",
+   "description": "SimPy provides Resource, PriorityResource and PreemptiveResource for queues of entities competing for limited capacity.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/resources.html",
+   "evidence": "Resource | PriorityResource | PreemptiveResource | Containers | Stores"
+  },
+  {
+   "name": "Containers and stores for stock items",
+   "description": "SimPy Containers model bulk quantities; Store, FilterStore and PriorityStore hold distinct objects with filtering or priority.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/resources.html",
+   "evidence": "there is a FilterStore that lets you use a custom function to filter the objects ... PriorityStore where items come out of the store in priority order"
+  },
+  {
+   "name": "Process interrupts and waiting on events",
+   "description": "SimPy processes can be interrupted, wait for other processes, or wait for several events (AllOf/AnyOf).",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/process_interaction.html",
+   "evidence": "You can call interrupt() on a Process . This will throw an Interrupt exception into that process"
+  },
+  {
+   "name": "Real-time DES runs",
+   "description": "RealtimeEnvironment runs a SimPy model synchronized to wall-clock time, e.g. for interactive demonstrations.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/real-time-simulations.html",
+   "evidence": "you only need to replace SimPy's default Environment with a simpy.rt.RealtimeEnvironment"
+  },
+  {
+   "name": "Monitoring of processes and resources",
+   "description": "SimPy documents patterns to monitor processes, resource usage and trace all events, with data stored as the user chooses.",
+   "area": "results and outcomes",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/monitoring.html",
+   "evidence": "What do you want to monitor? Your processes ? Resource usage ? Trace all events of the simulation ?"
+  },
+  {
+   "name": "HE-specific Python package (pyheor)",
+   "description": "pyheor offers Markov cohort, partitioned survival, microsimulation and DES model classes with sensitivity analyses, CE planes, CEAC/CEAF and report exports; first released October 2026.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://pypi.org/project/pyheor/",
+   "evidence": "MarkovModel ... PSMModel ... MicroSimModel ... DESModel ... Base-case analysis, sensitivity analysis, strategy comparisons, CE planes, CEACs, traces and report exports are available."
+  },
+  {
+   "name": "Random draws from common distributions",
+   "description": "numpy.random.Generator draws from beta, gamma, lognormal, Dirichlet, multivariate normal, binomial, Poisson and many other distributions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://numpy.org/doc/stable/reference/random/generator.html",
+   "evidence": "beta (a, b[, size]) | Draw samples from a Beta distribution. ... dirichlet (alpha[, size]) | Draw samples from the Dirichlet distribution."
+  },
+  {
+   "name": "Over 100 continuous distributions with fitting",
+   "description": "scipy.stats provides 109 continuous distributions (including gompertz, weibull_min, lognorm, fisk, gengamma, truncnorm, triang) with pdf, cdf, ppf, rvs and fit methods.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "evidence": "Continuous distributions # | alpha | An alpha continuous random variable. ... gompertz | A Gompertz (or truncated Gumbel) continuous random variable."
+  },
+  {
+   "name": "Multivariate and Dirichlet distributions",
+   "description": "scipy.stats includes multivariate normal, matrix normal, Dirichlet, Dirichlet-multinomial and Wishart random variables.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "evidence": "multivariate_normal | A multivariate normal random variable. ... dirichlet | A Dirichlet random variable."
+  },
+  {
+   "name": "Truncation and mixtures of distributions",
+   "description": "The newer random-variable interface can truncate any distribution, build mixtures and make custom distributions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "evidence": "Mixture (components, *[, weights]) | Representation of a mixture distribution. ... truncate (X[, lb, ub]) | Truncate the support of a random variable."
+  },
+  {
+   "name": "Maximum likelihood fit of distributions",
+   "description": "scipy.stats.fit returns maximum likelihood estimates for a chosen distribution with optional parameter bounds.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.fit.html",
+   "evidence": "Given a distribution, data, and bounds on the parameters of the distribution, return maximum likelihood estimates of the parameters."
+  },
+  {
+   "name": "Goodness-of-fit tests",
+   "description": "scipy.stats offers goodness_of_fit, Kolmogorov-Smirnov and chi-squared tests for checking fitted distributions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "evidence": "goodness_of_fit (dist, data, *[, ...]) | Perform a goodness of fit test comparing data to a distribution family."
+  },
+  {
+   "name": "Spline and shape-preserving interpolation",
+   "description": "scipy.interpolate offers CubicSpline, PCHIP, B-splines and smoothing splines, e.g. to interpolate life tables or curves.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/interpolate.html",
+   "evidence": "PchipInterpolator (x, y[, axis, extrapolate]) | PCHIP shape-preserving interpolator (C1 smooth)."
+  },
+  {
+   "name": "Read and write Excel and other formats",
+   "description": "pandas reads and writes CSV, JSON, HTML, XML, Excel, Parquet, SQL and reads Stata, SAS and SPSS files.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pandas.pydata.org/docs/user_guide/io.html",
+   "evidence": "MS Excel | read_excel | to_excel ... Stata | read_stata | to_stata | binary | SAS | read_sas"
+  },
+  {
+   "name": "Pivot tables and cross-tabulations",
+   "description": "pandas pivot_table and crosstab summarize results by groups (e.g. by strategy and state).",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pandas.pydata.org/docs/user_guide/reshaping.html",
+   "evidence": "pivot_table() : Group u ... crosstab() : Calculate a cross-tabulatio"
+  },
+  {
+   "name": "Standard-library random and statistics modules",
+   "description": "Python's random module samples uniform, normal, lognormal, exponential, gamma and beta variates; statistics computes basic descriptive statistics.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.python.org/3/library/random.html",
+   "evidence": "there are functions to compute uniform, normal (Gaussian), lognormal, negative exponential, gamma, and beta distributions"
+  },
+  {
+   "name": "Kaplan-Meier from right-censored data (SciPy)",
+   "description": "scipy.stats.ecdf returns the empirical survival function for uncensored and right-censored samples.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html",
+   "evidence": "instances of scipy.stats.CensoredData containing uncensored and right-censored observations are supported"
+  },
+  {
+   "name": "Censored-data maximum likelihood fits",
+   "description": "CensoredData objects (left, right, interval censoring) can be passed to distribution fit methods.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.CensoredData.html",
+   "evidence": "Instances may be passed to the fit method of continuous univariate SciPy distributions for maximum likelihood estimation."
+  },
+  {
+   "name": "Log-rank test",
+   "description": "scipy.stats.logrank compares the survival distributions of two samples.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.html",
+   "evidence": "logrank (x, y[, alternative]) | Compare the survival distributions of two samples via the logrank test."
+  },
+  {
+   "name": "Kaplan-Meier and Nelson-Aalen estimators (lifelines)",
+   "description": "lifelines estimates survival and cumulative hazard non-parametrically with Greenwood confidence intervals and median survival.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/Survival%20analysis%20with%20lifelines.html",
+   "evidence": "In lifelines , this estimator is available as the NelsonAalenFitter ... exponential Greenwood confidence interval"
+  },
+  {
+   "name": "Parametric survival fits (lifelines)",
+   "description": "Weibull, exponential, log-normal, log-logistic, piecewise exponential, generalized gamma and spline univariate models with survival, hazard and cumulative hazard predictions.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/Survival%20analysis%20with%20lifelines.html",
+   "evidence": "WeibullFitter , ExponentialFitter , LogNormalFitter , LogLogisticFitter , NelsonAalenFitter , PiecewiseExponentialFitter , GeneralizedGammaFitter , SplineFitter"
+  },
+  {
+   "name": "Left and interval censoring",
+   "description": "lifelines fits models to right-, left- and interval-censored data.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/",
+   "evidence": "handles right, left and interval censored data"
+  },
+  {
+   "name": "Cure models",
+   "description": "lifelines documents time-lagged conversion rate and cure models.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/",
+   "evidence": "Time-lagged conversion rates and cure models"
+  },
+  {
+   "name": "Model selection by AIC and QQ plots",
+   "description": "lifelines compares parametric models with AIC and QQ plots and offers find_best_parametric_model.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/Survival%20analysis%20with%20lifelines.html",
+   "evidence": "lifelines has provided qq-plots, Selecting a parametric model using QQ plots , and also tools to compare AIC and other measures"
+  },
+  {
+   "name": "Cox proportional hazards regression",
+   "description": "CoxPHFitter fits Cox models with strata and penalties, predicts survival functions and checks the proportional hazards assumption.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/Survival%20Regression.html",
+   "evidence": "check the proportional hazards assumption with the check_assumptions() method"
+  },
+  {
+   "name": "Accelerated failure time and other regressions",
+   "description": "Weibull, log-normal and log-logistic AFT, generalized gamma, piecewise exponential regression and Aalen additive models.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/Survival%20Regression.html",
+   "evidence": "The Weibull AFT model is implemented under WeibullAFTFitter ... There are also the LogNormalAFTFitter and LogLogisticAFTFitter models"
+  },
+  {
+   "name": "Restricted mean survival time",
+   "description": "restricted_mean_survival_time and rmst_plot compute and plot RMST.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/lifelines.utils.html",
+   "evidence": "restricted_mean_survival_time()"
+  },
+  {
+   "name": "At-risk tables under survival plots",
+   "description": "add_at_risk_counts adds number-at-risk tables to plots.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://lifelines.readthedocs.io/en/latest/lifelines.plotting.html",
+   "evidence": "add_at_risk_counts()"
+  },
+  {
+   "name": "Root finding for threshold values",
+   "description": "brentq/root_scalar find the input value where a function crosses zero, e.g. a threshold price.",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/optimize.html",
+   "evidence": "brentq (f, a, b[, args, xtol, rtol, maxiter, ...]) | Find a root of a function in a bracketing interval using Brent's method."
+  },
+  {
+   "name": "Horizontal bar charts for tornado diagrams",
+   "description": "Matplotlib's barh draws horizontal bar charts; tornado diagrams must be assembled by the user.",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://matplotlib.org/stable/gallery/lines_bars_and_markers/barh.html",
+   "evidence": "Horizontal bar chart"
+  },
+  {
+   "name": "Contour plots for two-way analyses",
+   "description": "Matplotlib contour/contourf draw maps of gridded results.",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://matplotlib.org/stable/plot_types/index.html",
+   "evidence": "contour(X, Y, Z) | contourf(X, Y, Z)"
+  },
+  {
+   "name": "Latin hypercube, Sobol and Halton sampling",
+   "description": "scipy.stats.qmc engines generate Latin hypercube, scrambled Sobol and Halton samples, plus QMC multivariate normal.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/stats.qmc.html",
+   "evidence": "Sobol (d, *[, scramble, bits, rng, ...]) | ... Halton ... LatinHypercube (d, *[, scramble, strength, ...]) | Latin hypercube sampling (LHS)."
+  },
+  {
+   "name": "Independent random streams for parallel runs",
+   "description": "NumPy SeedSequence spawning creates independent generators for parallel or per-run streams.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://numpy.org/doc/stable/reference/random/parallel.html",
+   "evidence": "NumPy allows you to spawn new (with very high probability) independent BitGenerator and Generator instances via their spawn() method."
+  },
+  {
+   "name": "Bootstrap confidence intervals",
+   "description": "scipy.stats.bootstrap computes bootstrap confidence intervals for a statistic.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+   "evidence": "Compute a two-sided bootstrap confidence interval of a statistic."
+  },
+  {
+   "name": "Global sensitivity indices of Sobol (SciPy)",
+   "description": "scipy.stats.sobol_indices computes first-order and total Sobol indices of a model function.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.sobol_indices.html",
+   "evidence": "Global sensitivity indices of Sobol'."
+  },
+  {
+   "name": "Global sensitivity analysis library (SALib)",
+   "description": "SALib implements Sobol, Morris, FAST, RBD-FAST, delta moment-independent, DGSM, Shapley effects, fractional factorial, HDMR, PAWN and regional sensitivity analysis.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://salib.readthedocs.io/en/latest/",
+   "evidence": "Python implementations of commonly used sensitivity analysis methods, including Sobol, Morris, and FAST methods."
+  },
+  {
+   "name": "Grouped parameters in sensitivity analysis",
+   "description": "SALib supports group sampling so related parameters are analysed together.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://salib.readthedocs.io/en/latest/",
+   "evidence": "Group sampling"
+  },
+  {
+   "name": "Common plot types",
+   "description": "Matplotlib draws line, scatter, bar, step (stairs), fill_between, histogram, box, violin, error bar, ECDF and pie charts.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://matplotlib.org/stable/plot_types/index.html",
+   "evidence": "plot(x, y) | scatter(x, y) | bar(x, height) | ... stairs(values) | ... hist(x) | boxplot(X) | errorbar(x, y, yerr, xerr) | ... ecdf(x)"
+  },
+  {
+   "name": "Export plots to PNG, PDF and SVG",
+   "description": "savefig writes figures to raster or vector formats depending on backend.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html",
+   "evidence": "'png', 'pdf', 'svg', ..."
+  },
+  {
+   "name": "Local optimizers and least squares",
+   "description": "scipy.optimize minimize, least_squares (with bounds) and curve_fit support calibration to targets.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/optimize.html",
+   "evidence": "least_squares (fun, x0[, jac, bounds, ...]) | Solve a nonlinear least-squares problem with bounds on the variables."
+  },
+  {
+   "name": "Global optimizers",
+   "description": "differential_evolution, dual_annealing, shgo and direct search for global minima, e.g. for difficult calibrations.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/optimize.html",
+   "evidence": "differential_evolution (func, bounds[, args, ...]) | Finds the global minimum of a multivariate function."
+  },
+  {
+   "name": "Computational notebooks (Jupyter)",
+   "description": "Jupyter Notebook and JupyterLab mix code, results and narrative in browser-based notebooks; JupyterHub serves them to groups.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.jupyter.org/en/latest/",
+   "evidence": "the popular Jupyter Notebook and JupyterLab web-based notebook authoring and editing applications"
+  },
+  {
+   "name": "Notebook export to HTML, PDF, LaTeX",
+   "description": "nbconvert converts notebooks to HTML, LaTeX, PDF, Markdown and other formats and can execute notebooks programmatically.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://nbconvert.readthedocs.io/en/latest/",
+   "evidence": "convert a Jupyter .ipynb notebook document file into another static format including HTML, LaTeX, PDF, Markdown, reStructuredText, and more"
+  },
+  {
+   "name": "Notebook dashboards and in-browser Jupyter",
+   "description": "The Jupyter ecosystem lists Voila (notebooks as dashboards) and JupyterLite (Jupyter in the browser).",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "partial",
+   "source_url": "https://docs.jupyter.org/en/latest/",
+   "evidence": "JupyterLite | nbclassic | Jupyter Console | Qt console | Voila"
+  },
+  {
+   "name": "Web apps from Python scripts (Streamlit)",
+   "description": "Streamlit turns Python scripts into interactive web apps and dashboards without front-end code.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.streamlit.io/",
+   "evidence": "Turn your data into interactive apps and dashboards, written in plain Python ... There's no frontend or API layer to write"
+  },
+  {
+   "name": "Free app hosting (Streamlit Community Cloud)",
+   "description": "Apps can be deployed free on Streamlit Community Cloud (non-commercial use), in Snowflake, or on other platforms.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.streamlit.io/deploy",
+   "evidence": "Deploy your app on our free platform ... a great place for your non-commerical, personal, and educational apps."
+  },
+  {
+   "name": "Unit testing framework (unittest)",
+   "description": "The standard library's unittest supports automated tests, shared setup/teardown and test collections.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.python.org/3/library/unittest.html",
+   "evidence": "It supports test automation, sharing of setup and shutdown code for tests, aggregation of tests into collections"
+  },
+  {
+   "name": "Isolated virtual environments",
+   "description": "venv creates environments with their own package sets, helping reproduce a model's dependencies.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.python.org/3/library/venv.html",
+   "evidence": "supports creating lightweight virtual environments, each with their own independent set of Python packages"
+  },
+  {
+   "name": "Process and thread pools",
+   "description": "concurrent.futures runs callables in thread, interpreter or process pools, e.g. PSA runs on several cores.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.python.org/3/library/concurrent.futures.html",
+   "evidence": "separate processes, using ProcessPoolExecutor"
+  },
+  {
+   "name": "Parallel evaluation in SALib",
+   "description": "SALib provides wrappers for parallel model evaluation and analysis.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://salib.readthedocs.io/en/latest/",
+   "evidence": "Parallel evaluation and analysis"
+  },
+  {
+   "name": "Free open-source licences",
+   "description": "Python is under the PSF License; NumPy under a BSD licence; SimPy under MIT.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.python.org/3/license.html",
+   "evidence": "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2"
+  },
+  {
+   "name": "Regular releases (3.15.3, December 2026)",
+   "description": "python.org lists Python 3.15.3 released 8 December 2026 after 3.15.0 in October 2026.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.python.org/downloads/",
+   "evidence": "Python 3.15.3 | Dec. 8, 2026"
+  },
+  {
+   "name": "Tutorials and example galleries",
+   "description": "Library docs include quickstarts, tutorials and example galleries (e.g. SimPy in 10 Minutes, Matplotlib gallery, lifelines quickstart).",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://simpy.readthedocs.io/en/latest/topical_guides/resources.html",
+   "evidence": "SimPy in 10 Minutes | Topical Guides"
+  }
+ ],
+ "limits": [
+  {
+   "what": "SciPy: only the fit method of univariate continuous distributions understands CensoredData; pdf/cdf cannot take it.",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.CensoredData.html"
+  },
+  {
+   "what": "scipy.stats.ecdf supports only uncensored and right-censored data; other censoring raises NotImplementedError.",
+   "source_url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html"
+  },
+  {
+   "what": "The standard-library statistics module is not meant to compete with NumPy/SciPy or full statistics packages.",
+   "source_url": "https://docs.python.org/3/library/statistics.html"
+  },
+  {
+   "what": "Streamlit Community Cloud is intended for non-commercial, personal and educational apps.",
+   "source_url": "https://docs.streamlit.io/deploy"
+  },
+  {
+   "what": "Matplotlib output formats depend on the backend in use.",
+   "source_url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "HTA agencies accept models built in Python.",
+   "why_unverified": "The HTA acceptance living document (Oct 2026) reports agency positions on R only; no Python statements found.",
+   "how_to_test": "Ask the target agency (e.g. NICE, ZIN, CDA-AMC) whether a Python model with pinned environment would be accepted."
+  },
+  {
+   "claim": "SimPy is used in published health economic (cost-effectiveness) models, not only operational healthcare models.",
+   "why_unverified": "Seen only in search results (ISPOR Europe 2023 abstract, NIHR Open Research tutorial); not opened as full sources.",
+   "how_to_test": "Search PubMed/Value in Health for 'SimPy' AND cost-effectiveness and read the methods sections."
+  },
+  {
+   "claim": "pyheor's DES and microsimulation classes support PSA and common random numbers as stated.",
+   "why_unverified": "Package first released October 2026 (v0.6.0); only its PyPI description was read.",
+   "how_to_test": "pip install pyheor, run its PSM oncology example and a small DES with PSA; compare a 3-state Markov result with heemod or PExEasy."
+  },
+  {
+   "claim": "No core library provides ready-made ICER, CEAC, EVPI or EVPPI functions.",
+   "why_unverified": "Absence not stated in docs; inferred from the function lists read.",
+   "how_to_test": "Search PyPI for 'cost-effectiveness acceptability' and 'EVPPI'; check whether any maintained package beyond pyheor offers them."
+  }
+ ]
+}

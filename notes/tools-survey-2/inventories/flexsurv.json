@@ -1,0 +1,793 @@
+{
+ "tool": "flexsurv with flexsurvcure",
+ "slug": "flexsurv",
+ "version": "flexsurv 2.4.0 (CRAN, published 2026-12-08); flexsurvcure 1.3.3 (CRAN, 2025-02-15)",
+ "date_read": "2026-12-26",
+ "maintainer": "flexsurv: Christopher Jackson (MRC Biostatistics Unit, Cambridge); flexsurvcure: Jordan Amdahl",
+ "kind": "R package (two packages)",
+ "licence_price": "Free; GPL (>= 2) for both (CRAN)",
+ "platforms": "R on Windows, macOS, Linux (flexsurv needs compilation from source: NeedsCompilation yes; CRAN binaries available)",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=flexsurv",
+   "title": "CRAN: flexsurv: Flexible Parametric Survival and Multi-State Models (2.4.0)",
+   "what": "Description, version, licence, authors, vignette list"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "title": "flexsurv reference manual (CRAN)",
+   "what": "All functions: flexsurvreg, flexsurvspline, distributions, summaries, standsurv, multi-state, mixture, right truncation"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/news/news.html",
+   "title": "flexsurv NEWS (CRAN)",
+   "what": "Release notes to 2.4.0 (custom_pexp, t0 in pmatrix.fs, robust SEs, BIC/AICc, splines2ns)"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "title": "flexsurv: A Platform for Parametric Survival Modelling in R (user guide vignette; Jackson 2016 J Stat Softw)",
+   "what": "Model framework, censoring/truncation, relative survival, built-in and custom distributions, plotting, splines, computation, limits"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/multistate.pdf",
+   "title": "Flexible parametric multi-state modelling with flexsurv (vignette)",
+   "what": "Cause-specific hazards and mixture multi-state models, predictions, goodness of fit"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/standsurv.html",
+   "title": "Calculating standardized survival measures in flexsurv (vignette)",
+   "what": "standsurv: marginal survival/hazard/RMST, contrasts, expected survival, relative survival"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/distributions.pdf",
+   "title": "flexsurv: Distributions reference (vignette)",
+   "what": "Parameterisations and covariate effect interpretation (PH/AFT) of each built-in distribution"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv-examples.pdf",
+   "title": "flexsurv: Supplementary examples (vignette)",
+   "what": "Custom distributions, hazard ratio plots, restricted mean, spline prognostic model, right truncation"
+  },
+  {
+   "url": "https://cran.r-project.org/package=flexsurvcure",
+   "title": "CRAN: flexsurvcure: Flexible Parametric Cure Models (1.3.3)",
+   "what": "Description, version, licence"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "title": "flexsurvcure reference manual (CRAN)",
+   "what": "flexsurvcure(), mixsurv and nmixsurv distribution functions"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurvcure/news/news.html",
+   "title": "flexsurvcure NEWS (CRAN)",
+   "what": "Release notes 0.0.1 to 1.3.3 (probit link, quantile fixes)"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/flexsurvcure/vignettes/flexsurvcure.html",
+   "title": "Parametric Cure Models (flexsurvcure vignette)",
+   "what": "Mixture and non-mixture cure model examples, plots and summaries"
+  },
+  {
+   "url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "title": "Zorginstituut Nederland (2022): permitted R packages appendix",
+   "what": "Third-party HTA body list (flexsurv 2.1, flexsurvcure TBA)"
+  }
+ ],
+ "features": [
+  {
+   "name": "Parametric survival regression with familiar syntax",
+   "description": "flexsurvreg() fits parametric survival models by maximum likelihood with survreg-like Surv() formula syntax, returning estimates and confidence intervals.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "The main model-fitting function, flexsurvreg, uses the familiar syntax of survreg from the standard survival package"
+  },
+  {
+   "name": "Exponential survival model",
+   "description": "Built-in exponential distribution (rate is the location parameter, proportional hazards).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "dist table: \"exp\" Exponential, location rate, PH"
+  },
+  {
+   "name": "Weibull AFT survival model",
+   "description": "Built-in Weibull in accelerated failure time form, parameterised as dweibull (shape, scale).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "dist table: \"weibull\" Weibull, location scale, AFT"
+  },
+  {
+   "name": "Weibull PH survival model",
+   "description": "Built-in Weibull in proportional hazards parameterisation (weibullPH) with its own distribution functions.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Density, distribution function, hazards, quantile function and random generation for the Weibull distribution in its proportional hazards parameterisation."
+  },
+  {
+   "name": "Gamma survival model",
+   "description": "Built-in gamma distribution (rate location, AFT).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "dist table: \"gamma\" Gamma, location rate, AFT"
+  },
+  {
+   "name": "Log-logistic survival model",
+   "description": "Built-in log-logistic distribution with density, distribution, hazard, quantile and random functions.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Density, distribution function, hazards, quantile function and random generation for the log-logistic distribution."
+  },
+  {
+   "name": "Log-normal survival model",
+   "description": "Built-in log-normal distribution (meanlog location, AFT).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "dist table: \"lnorm\" Log-normal, location meanlog, AFT"
+  },
+  {
+   "name": "Gompertz survival model",
+   "description": "Built-in Gompertz distribution with unrestricted shape (rate location, PH).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Density, distribution function, hazards, quantile function and random generation for the Gompertz distribution with unrestricted shape."
+  },
+  {
+   "name": "Generalized gamma (Prentice) survival model",
+   "description": "Three-parameter generalized gamma in the stable Prentice parameterisation, which includes Weibull, gamma and log-normal as special cases.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "generalized gamma distribution, using the parameterisation originating from Prentice (1974)."
+  },
+  {
+   "name": "Generalized gamma (Stacy original) model",
+   "description": "Generalized gamma in the original Stacy parameterisation (gengamma.orig).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "generalized gamma distribution, using the original parameterisation from Stacy (1962)."
+  },
+  {
+   "name": "Generalized F survival model",
+   "description": "Four-parameter generalized F distribution in the Prentice reparameterisation, plus the original parameterisation (genf.orig).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "generalized F distribution, using the reparameterisation by Prentice (1975)."
+  },
+  {
+   "name": "Royston-Parmar spline survival models",
+   "description": "flexsurvspline() models log cumulative hazard, log cumulative odds or probit survival as a natural cubic spline of log time, with chosen knots and an orthogonal splines2 basis option.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Flexible parametric modelling of time-to-event data using the spline model of Royston and Parmar (2002)."
+  },
+  {
+   "name": "Piecewise exponential survival model",
+   "description": "custom_pexp() builds a piecewise-constant hazard model with any time cuts for use in flexsurvreg().",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/news/news.html",
+   "evidence": "Utility custom_pexp() to enable a piecewise-constant hazard model with any time cuts to be used as a custom distribution in flexsurvreg()."
+  },
+  {
+   "name": "User-defined custom distributions",
+   "description": "Any distribution can be fitted from user density or hazard functions (ideally with cumulative versions), including models with an arbitrary number of parameters.",
+   "area": "evidence and survival analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "Any parametric time-to-event distribution may be fitted if the user supplies a probability density or hazard function, and ideally also their cumulative versions."
+  },
+  {
+   "name": "Covariates on the location parameter",
+   "description": "Covariates enter the location parameter by a (log-)linear model, giving an AFT or PH model depending on the distribution; the reference vignette explains each coefficient.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "covariates are placed on the location parameter of the distribution... This gives an accelerated failure time model or a proportional hazards model"
+  },
+  {
+   "name": "Covariates on ancillary parameters",
+   "description": "Any other parameter (e.g. Weibull shape) can depend on covariates via the formula or the anc argument.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "A safer way to model covariates on ancillary parameters is through the anc argument to flexsurvreg."
+  },
+  {
+   "name": "Time-varying covariate effects through splines",
+   "description": "In spline models, covariate effects as well as baseline survival can be flexible functions of time (non-proportional hazards).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "in which both baseline survival and covariate effects can be arbitrarily flexible parametric functions of time."
+  },
+  {
+   "name": "Left truncation (delayed entry)",
+   "description": "Counting-process Surv(start, stop, event) responses give left-truncated data.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Surv objects of type=\"right\",\"counting\", \"interval1\" or \"interval2\" are supported, corresponding to right-censored, left-truncated or interval-censored observations."
+  },
+  {
+   "name": "Interval-censored data",
+   "description": "Interval-censored responses (Surv type interval1 or interval2) are supported in fitting.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "if all responses were interval-censored between lower and upper bounds tmin and tmax, then we would write Surv(tmin, tmax, type = \"interval2\")."
+  },
+  {
+   "name": "Right truncation (retrospective ascertainment)",
+   "description": "rtrunc gives individual right-truncation times for data observed only if the event happened by a date.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Optional variable giving individual-specific right-truncation times. Used for analysing data with \"retrospective ascertainment\"."
+  },
+  {
+   "name": "Relative survival with background hazard",
+   "description": "bhazard supplies expected (population) hazards so the model describes relative survival and excess mortality.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "These models are implemented in flexsurv by supplying the variable in the data that represents the expected mortality rate h*(t) in the bhazard argument"
+  },
+  {
+   "name": "Case weights with robust standard errors",
+   "description": "weights maximises a weighted likelihood; sandwich (robust) SEs are given for exponential, Weibull, Gompertz and hazard spline models.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "The res and res.t component of the model object will then also include a \"robust\" standard error defined by a sandwich estimator"
+  },
+  {
+   "name": "Fix parameters at chosen values",
+   "description": "fixedpars holds selected baseline or covariate parameters at their initial values during estimation.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Vector of indices of parameters whose values will be fixed at their initial values during the optimisation."
+  },
+  {
+   "name": "Initial values and optimiser control",
+   "description": "Users can set initial values and pass optim() options (method, tolerance, iteration limit, scaling) to reach convergence.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "control options, such as convergence tolerance, iteration limit or function or parameter scaling, may need to be adjusted to achieve convergence."
+  },
+  {
+   "name": "Analytic derivatives and Hessians for speed",
+   "description": "Analytic gradients (and Hessians for Weibull, Gompertz, exponential and hazard/odds splines) speed convergence; users may supply derivatives for custom models.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/news/news.html",
+   "evidence": "Analytic Hessian calculation for models where this is possible, that is, Weibull, Gompertz, exponential, and spline models in hazard and odds scales."
+  },
+  {
+   "name": "Survival, hazard and cumulative hazard estimates",
+   "description": "summary() returns fitted survival, hazard or cumulative hazard at chosen times and covariate values, with confidence intervals from simulation of the estimates.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Return fitted survival, cumulative hazard or hazard at a series of times from a fitted flexsurvreg or flexsurvspline model."
+  },
+  {
+   "name": "Mean, median and quantile survival",
+   "description": "summary() and predict() give mean survival, median and other quantiles of the survival time distribution with intervals.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "\"mean\" for mean survival. \"median\" for median survival... \"quantile\" for quantiles of the survival time distribution."
+  },
+  {
+   "name": "Restricted mean survival time",
+   "description": "Restricted mean survival up to chosen horizons from summary(), predict() and the rmst_* distribution functions.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "\"rmst\" for restricted mean survival."
+  },
+  {
+   "name": "Custom functions of parameters with intervals",
+   "description": "Any vectorised function of the parameters (e.g. a median) can be summarised or plotted against time with simulated confidence intervals.",
+   "area": "results and outcomes",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "Any function of the parameters of a fitted model can be summarised or plotted by supplying the argument fn to summary.flexsurvreg or plot.flexsurvreg."
+  },
+  {
+   "name": "Conditional survival from a start time",
+   "description": "The start argument gives predictions conditional on survival to a given time.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "representing a left-truncation point (if the result is conditional on survival up to that time)."
+  },
+  {
+   "name": "Hazard ratio over time with intervals",
+   "description": "hr_flexsurvreg() returns the hazard ratio between covariate values as a function of time with confidence intervals.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Hazard ratio as a function of time from a parametric survival model"
+  },
+  {
+   "name": "Standardised (marginal) survival and hazards",
+   "description": "standsurv() averages survival, hazard, RMST or quantiles over a covariate distribution, with difference or ratio contrasts (average treatment effect, in the treated) and delta-method or bootstrap intervals.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Contrasts can be calculated resulting in estimates of the average treatment effect or the average treatment effect in the treated"
+  },
+  {
+   "name": "Expected survival from population rate tables",
+   "description": "standsurv() computes marginal expected (general population) survival and hazards from a ratetable for comparison with fitted curves.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/standsurv.html",
+   "evidence": "Calculating expected survival and hazard in standsurv"
+  },
+  {
+   "name": "Marginal relative survival and excess hazard",
+   "description": "After a relative survival fit, standsurv() returns marginal relative survival, excess hazards and all-cause survival and hazards.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "\"relsurvival\" for marginal relative survival (can only be specified if a relative survival model has been fitted in flexsurv)."
+  },
+  {
+   "name": "Fitted curves versus Kaplan-Meier plot",
+   "description": "plot() overlays fitted survival, cumulative hazard or hazard on nonparametric estimates; lines() adds further models.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Plot fitted survival, cumulative hazard or hazard from a parametric model against nonparametric estimates to diagnose goodness-of-fit."
+  },
+  {
+   "name": "Hazard plot against kernel estimate",
+   "description": "type = \"hazard\" plots model hazards against kernel density estimates from muhaz.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "The argument type = \"hazard\" can be set to plot hazards from parametric models against kernel density estimates obtained from muhaz"
+  },
+  {
+   "name": "Model comparison by AIC, AICc and BIC",
+   "description": "AIC, second-order AICc, BIC and log-likelihood for comparing fitted models (also AIC for multi-state models).",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Second-order or \"corrected\" Akaike information criterion, often known as AICc"
+  },
+  {
+   "name": "Cox-Snell and response residuals",
+   "description": "residuals() gives response or Cox-Snell residuals, also via coxsnell_flexsurvreg().",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Currently only \"response\" and \"coxsnell\" are supported."
+  },
+  {
+   "name": "Parameter draws from asymptotic normal",
+   "description": "normboot.flexsurvreg() simulates alternative parameter estimates at given covariate values, usable for probabilistic analysis.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Produce a matrix of alternative parameter estimates under sampling uncertainty, at covariate values supplied by the user."
+  },
+  {
+   "name": "Simulate data from a fitted model",
+   "description": "simulate() draws censored time-to-event data from a fitted flexsurvreg or flexsurvspline model.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Simulate censored time-to-event data from a fitted flexsurvreg model"
+  },
+  {
+   "name": "Tidy, glance, augment and predict methods",
+   "description": "broom-style tidy(), glance(), augment() and a tidymodels-compatible predict() return tidy data frames.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Augment accepts a model object and a dataset and adds information about each observation in the dataset."
+  },
+  {
+   "name": "Model accessors (coefficients, covariance, data)",
+   "description": "coef(), vcov(), logLik(), nobs(), model.frame() and model.matrix() extract estimates, covariance and data.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Variance-covariance matrix from a flexsurvreg model"
+  },
+  {
+   "name": "Distribution functions for all built-ins",
+   "description": "Density, distribution, quantile, random, hazard and cumulative hazard functions for each built-in distribution, including hazards for base R distributions.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Hazard and cumulative hazard functions for distributions which are built into flexsurv, and whose distribution functions are in base R."
+  },
+  {
+   "name": "Mean and restricted mean distribution functions",
+   "description": "mean_* and rmst_* functions give mean and restricted mean survival for every built-in distribution.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Mean and restricted mean survival time functions for distributions which are built into flexsurv."
+  },
+  {
+   "name": "Generic quantile and restricted mean functions",
+   "description": "qgeneric() and rmst_generic() give quantiles and restricted means of any distribution from its distribution function.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Generic function to find the restricted mean of a distribution, given the equivalent probability distribution function, using numeric integration."
+  },
+  {
+   "name": "Natural cubic spline basis functions",
+   "description": "basis(), dbasis(), fss() and dfss() compute the Royston-Parmar spline basis and its derivative.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Natural cubic spline basis"
+  },
+  {
+   "name": "Multi-state models from transition-specific fits",
+   "description": "fmsm() joins separately fitted survival models, possibly from different families, into a cause-specific hazards multi-state model.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/multistate.pdf",
+   "evidence": "Since flexsurv version 2.0, different parametric families can be used for different transitions"
+  },
+  {
+   "name": "Transition probability matrices (Markov)",
+   "description": "pmatrix.fs() gives transition probability matrices of time-inhomogeneous Markov multi-state models from any start time, with confidence intervals.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "The transition probability matrix for time-inhomogeneous Markov multi-state models fitted to time-to-event data with flexsurvreg."
+  },
+  {
+   "name": "Semi-Markov transition probabilities by simulation",
+   "description": "pmatrix.simfs() estimates transition probabilities of semi-Markov (clock-reset) models by simulation.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "The transition probability matrix for semi-Markov multi-state models fitted to time-to-event data with flexsurvreg."
+  },
+  {
+   "name": "Expected length of stay in states",
+   "description": "totlos.fs() and totlos.simfs() give expected time spent in each state up to a horizon (Markov analytic, semi-Markov by simulation).",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Total length of stay in particular states for a fully-parametric, time-inhomogeneous Markov multi-state model"
+  },
+  {
+   "name": "Simulate individual paths through states",
+   "description": "sim.fmsm() simulates state changes and transition times; simfs_bytrans() reformats them one row per transition.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Simulate changes of state and transition times from a semi-Markov multi-state model fitted using flexsurvreg."
+  },
+  {
+   "name": "Final state probabilities and times",
+   "description": "simfinal_fmsm() and pfinal_fmsm() give probabilities of each absorbing state and mean and quantiles of time to reach it.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Estimates the probability of each final outcome (\"absorbing\" state), and the mean and quantiles of the time to that outcome"
+  },
+  {
+   "name": "Link to mstate package",
+   "description": "msfit.flexsurvreg() gives cumulative transition hazards in a piecewise-constant form usable for prediction with mstate.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "using a piecewise-constant approximation that will allow prediction using the functions in the mstate package."
+  },
+  {
+   "name": "Bootstrap intervals for any model output",
+   "description": "bootci.fmsm() gives confidence intervals for multi-state outputs by redrawing parameters from their asymptotic normal distribution.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Calculate a confidence interval for a model output by repeatedly replacing the parameters in a fitted model object with a draw from the multivariate normal distribution"
+  },
+  {
+   "name": "Mixture models for competing risks",
+   "description": "flexsurvmix() models the probability of each competing event and the time to it given that event, by EM or direct maximisation, allowing partial knowledge of events.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "We specify a model for the probability that they will experience each event before the others, and a model for the time to the event conditionally"
+  },
+  {
+   "name": "Mixture multi-state models and pathways",
+   "description": "fmixmsm() builds multi-state models from mixture models, with pathway probabilities and mean and quantiles of time to final states.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Probability of each pathway taken through a mixture multi-state model"
+  },
+  {
+   "name": "Competing-risk outputs from mixture models",
+   "description": "Functions give state occupancy (cumulative incidence) probabilities, event probabilities, densities, means, quantiles, restricted means and simulated event times.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "They are the probabilities that an individual has experienced an event of a particular kind by time t."
+  },
+  {
+   "name": "Goodness of fit against Aalen-Johansen",
+   "description": "ajfit(), ajfit_flexsurvmix() and ajfit_fmsm() compare fitted state probabilities with Aalen-Johansen nonparametric estimates.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Given a fitted flexsurvmix model, return the Aalen-Johansen estimates of the probability of occupying each state"
+  },
+  {
+   "name": "Right-truncated uncensored data models",
+   "description": "flexsurvrtrunc() fits time from initial to final event when only cases with both events before a date are seen; survrtrunc() gives the nonparametric estimate.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Flexible parametric models for right-truncated, uncensored data defined by times of initial and final events."
+  },
+  {
+   "name": "Mixture cure models",
+   "description": "flexsurvcure() fits mixture cure models with a cure fraction and any flexsurv base distribution for the uncured.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "evidence": "In a parametric mixture model, it is assumed that there exists a group of individuals who experience no excess mortality"
+  },
+  {
+   "name": "Non-mixture cure models",
+   "description": "mixture = FALSE fits non-mixture cure models, rescaling a distribution so survival tends to the cure fraction.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "evidence": "a parametric non-mixture model simply rescales an existing parametric distribution such that the probability of survival asymptotically approaches the cure fraction parameter"
+  },
+  {
+   "name": "Cure fraction link functions",
+   "description": "The cure fraction can use logistic (default), log-log, probit or identity links.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "evidence": "Defaults to \"logistic\", but also supports \"loglog\", \"probit\", and \"identity\"."
+  },
+  {
+   "name": "Covariates on cure fraction and base distribution",
+   "description": "Covariates enter the cure fraction by default and the base distribution's parameters through the formula or anc.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/vignettes/flexsurvcure.html",
+   "evidence": "More complex models may be fitted by adding covariates to the parametric distribution used to model the uncured individuals."
+  },
+  {
+   "name": "Relative survival cure models",
+   "description": "flexsurvcure() accepts expected hazards (bhazard) to fit cure models on the relative survival scale.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "evidence": "Optional variable giving expected hazards for relative survival models."
+  },
+  {
+   "name": "Cure model distribution functions",
+   "description": "mixsurv and nmixsurv functions give density, distribution, quantile, random, hazard, mean and restricted mean of cure models.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+   "evidence": "Probability density, distribution, quantile, random generation, hazard cumulative hazard, mean, and restricted mean functions for generic mixture cure models."
+  },
+  {
+   "name": "User guide vignette (JSS paper)",
+   "description": "The main vignette, also published in the Journal of Statistical Software (2016), explains methods and design with worked examples.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "A version of this vignette is published as Jackson (2016) in Journal of Statistical Software."
+  },
+  {
+   "name": "Multi-state, standardisation and examples vignettes",
+   "description": "Further vignettes cover multi-state modelling, standardised survival, supplementary examples (custom models, hazard ratio plots, RMST, right truncation) and a cure model vignette.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=flexsurv",
+   "evidence": "Vignettes: Calculating standardized survival measures in flexsurv... Multi-state modelling with flexsurv... Supplementary examples of using flexsurv"
+  },
+  {
+   "name": "Distributions reference vignette",
+   "description": "Lists survivor functions, parameterisations and the meaning of covariate effects for each built-in distribution.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/distributions.pdf",
+   "evidence": "flexsurv: Distributions reference"
+  },
+  {
+   "name": "Example datasets",
+   "description": "Bundled breast cancer survival data (bc) and bronchiolitis obliterans multi-state data (bos) for examples.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+   "evidence": "Survival times of 686 patients with primary node positive breast cancer."
+  },
+  {
+   "name": "Free open-source GPL licences",
+   "description": "flexsurv and flexsurvcure are free software under GPL (>= 2) on CRAN.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=flexsurv",
+   "evidence": "License: GPL-2 | GPL-3 [expanded from: GPL (≥ 2)]"
+  },
+  {
+   "name": "GitHub development and issue tracking",
+   "description": "Development versions are on GitHub, where issues are reported and contributions welcomed.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf",
+   "evidence": "Development versions are available on https://github.com/chjackson/flexsurv, and contributions are welcome."
+  },
+  {
+   "name": "Listed by Dutch HTA body for R models",
+   "description": "Zorginstituut Nederland's 2022 appendix lists flexsurv (2.1) and flexsurvcure (version to be announced) among R packages accepted for cost-effectiveness models (third-party document).",
+   "area": "other",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "evidence": "flexsurv https://cran.r-project.org/web/packages/flexsurv/index.html 2.1 ... flexsurvcurve ... TBA"
+  }
+ ],
+ "limits": [
+  {
+   "what": "Time-dependent covariates are not supported (the vignette warns against counting-process use).",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf"
+  },
+  {
+   "what": "strata() in formulas is ignored (covariates go to the location parameter) and frailty() is not handled.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "Shared frailty (random effects) models are not implemented; listed as a potential extension.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf"
+  },
+  {
+   "what": "Subdistribution hazard (Fine-Gray type) competing risks models are not implemented.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/multistate.pdf"
+  },
+  {
+   "what": "pfinal_fmsm() only works for Markov competing risks models, not semi-Markov models.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "ajfit_fmsm() supports only models with no covariates or factor covariates, with the same covariates on all transitions.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "Mean and quantiles of time to final state in mixture multi-state models do not support models with cycles.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "flexsurvrtrunc() does not support covariates.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "Robust standard errors with weights are only available for exponential, Weibull, Gompertz and hazard spline models.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "Relative survival models return a partial log-likelihood (a constant must be added for the full likelihood).",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "The plot() method is for casual exploratory use; publication figures should be built from summary() output.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/vignettes/flexsurv.pdf"
+  },
+  {
+   "what": "Splines on the identity time scale do not force the cumulative hazard to 0 at time 0.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  },
+  {
+   "what": "Right-truncated models can have weakly identifiable parameters and badly behaved likelihoods.",
+   "source_url": "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "flexsurvcure with link = \"identity\" can give cure fraction estimates outside 0-1.",
+   "why_unverified": "No constraint is documented for the identity link; behaviour not checked.",
+   "how_to_test": "Fit flexsurvcure(Surv(rectime, censrec) ~ group, data = bc, dist = \"weibullPH\", link = \"identity\") and inspect the theta estimates and intervals for each group."
+  },
+  {
+   "claim": "normboot.flexsurvreg() draws can be fed directly into a Markov or partitioned survival model PSA.",
+   "why_unverified": "The function is documented for confidence intervals; its use for PSA is an inference.",
+   "how_to_test": "Draw 1,000 parameter sets with normboot.flexsurvreg(fit, B = 1000), compute survival with psurvspline/pweibull per draw and check the spread against summary(fit, ci = TRUE)."
+  }
+ ]
+}

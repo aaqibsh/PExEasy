@@ -1,0 +1,107 @@
+{
+ "proposed": [
+  {
+   "tool": "Python with its scientific libraries (NumPy, SciPy, pandas, Matplotlib; SimPy for discrete-event simulation; lifelines for survival)",
+   "why": "Named with R, MATLAB and Julia as the modern programming languages that make HTA models clinically realistic, transparent, reproducible and reusable, unlike Excel or TreeAge; its open libraries cover patient-level DES (SimPy), survival fitting (lifelines) and global sensitivity analysis (SALib). No HTA agency statement on Python models was found.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/31104737/",
+   "inventoried": true
+  },
+  {
+   "tool": "MATLAB (MathWorks)",
+   "why": "One of the four programs (with TreeAge Pro, Excel and R) compared for implementing decision-analytic cost-effectiveness models, where programming languages such as MATLAB and R were found more efficient and transparent for complex analyses; also named by Incerti et al. 2019.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28488257/",
+   "inventoried": true
+  },
+  {
+   "tool": "Shiny (R web-app framework)",
+   "why": "The usual way to give R health economic models a point-and-click browser interface: a published tutorial wraps a DARTH Markov model in Shiny, noting R is the most popular programming language among health economists, and a PharmacoEconomics case study compared an Excel model with an R model whose interface was built in Shiny.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32904933/",
+   "inventoried": true
+  },
+  {
+   "tool": "DICE simulation (Discretely Integrated Condition Event), usually implemented in Excel",
+   "why": "An HE-specific modelling framework covering Markov, DES, hybrid and cohort or microsimulation models in Excel tables; used in published economic evaluations, in work with NICE staff (NICE Markov model translation, smoking cessation model) and offered as code alongside the NICE DSU patient-level simulation TSD.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "inventoried": true
+  },
+  {
+   "tool": "ICER Analytics (ICER's subscription platform for interactive models)",
+   "why": "ICER told the HTA acceptance living document that nearly all its models are built in Excel because of ICER Analytics, the subscription service where users view and interact with ICER's cost-effectiveness models; comparable to the BaseCase and heRo3 platforms already covered.",
+   "source_url": "https://dark-peak-analytics.github.io/HTA_acceptance_living_document/",
+   "inventoried": false
+  },
+  {
+   "tool": "Julia (programming language)",
+   "why": "Listed with R, Python and MATLAB as a modern language suited to HTA models; little evidence of actual use in published health economic models was found, so it ranks last.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/31104737/",
+   "inventoried": false
+  }
+ ],
+ "sources": [
+  {
+   "url": "https://dark-peak-analytics.github.io/HTA_acceptance_living_document/",
+   "title": "Hart R. Use of R models for HTA submission: living document on individual country guidance (last updated 8 Oct 2026; doi 10.5281/zenodo.15056439)",
+   "what": "Software accepted by 22 HTA agencies: Excel and TreeAge preferred widely; R increasingly accepted; NICE and KCE name 'Excel, DATA/TreeAge, R or WinBUGs' (WinBUGS left out here as an evidence-synthesis tool); ICER builds models in Excel for ICER Analytics; no agency statement on Python or MATLAB"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/28488257/",
+   "title": "Hollman C, Paulden M, Pechlivanoglou P, McCabe C. A comparison of four software programs for implementing decision analytic cost-effectiveness models. PharmacoEconomics 2017;35:817-30 (doi 10.1007/s40273-017-0510-8)",
+   "what": "TreeAge Pro, Excel, R and MATLAB compared; a small number of programs account for most cost-effectiveness modelling"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/31104737/",
+   "title": "Incerti D, Thom H, Baio G, Jansen JP. R you still using Excel? The advantages of modern software tools for health technology assessment. Value Health 2019;22:575-9 (doi 10.1016/j.jval.2019.01.003)",
+   "what": "Models historically built in TreeAge or more commonly Excel; recommends R, Python, MATLAB and Julia"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/19757868/",
+   "title": "Menn P, Holle R. Comparing three software tools for implementing Markov models for health economic evaluations. PharmacoEconomics 2009;27:745-53 (doi 10.2165/11313760-000000000-00000)",
+   "what": "TreeAge, Excel and Arena compared (all already covered by the earlier survey)"
+  },
+  {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13499873/",
+   "title": "Vivoda K et al. A critical systematic review of modelling approaches and methodologies used in hyperlipidaemia economic evaluations. PharmacoEconomics 2026;44:1019-41 (doi 10.1007/s40273-026-01631-2)",
+   "what": "Software in 154 models: Excel 50 (29%), TreeAge 39 (22%), Stata 6, R 6, SAS 4, not reported 51 (29%); Stata and SAS left out here as general statistics packages"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/39952464/",
+   "title": "Henderson RH et al. Mapping the landscape of open source health economic models: an ISPOR Special Interest Group report. Value Health 2025;28:813-20 (doi 10.1016/j.jval.2025.01.019)",
+   "what": "182 open-source models; R the predominant platform (64%); full software breakdown behind a paywall (not read)"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32904933/",
+   "title": "Smith R, Schneider P. Making health economic models Shiny: a tutorial. Wellcome Open Res 2020;5:69 (doi 10.12688/wellcomeopenres.15807.2)",
+   "what": "Shiny wraps R HE models in browser interfaces; R most popular programming language among health economists"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32236891/",
+   "title": "Hart R et al. R and Shiny for cost-effectiveness analyses: why and when? A hypothetical case study. PharmacoEconomics 2020;38:765-76 (doi 10.1007/s40273-020-00903-9)",
+   "what": "HE models typically built in Excel; duplicate model built in R with a Shiny interface"
+  },
+  {
+   "url": "https://www.sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "title": "NICE DSU: Patient-level simulation TSD (TSD 15) page",
+   "what": "Example model code offered for Excel/VBA, R, Simul8, TreeAge and DICE"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "title": "Caro JJ. Discretely Integrated Condition Event (DICE) simulation for pharmacoeconomics. PharmacoEconomics 2016;34:665-72 (doi 10.1007/s40273-016-0394-z)",
+   "what": "DICE method"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "title": "Caro JJ, Maconachie R, Woods M, Naidoo B, McGuire A. Leveraging DICE simulation to simplify hybrid models. Value Health 2020;23:1049-55 (doi 10.1016/j.jval.2020.03.009)",
+   "what": "A NICE model translated to DICE, with NICE co-authors"
+  },
+  {
+   "url": "https://www.nice.org.uk/process/pmg24/chapter/instructions-for-companies",
+   "title": "NICE PMG24: Instructions for companies (last updated 31 March 2026)",
+   "what": "Requires an executable model with full access to the programming code; names no software"
+  },
+  {
+   "url": "https://pypi.org/project/pyheor/",
+   "title": "pyheor on PyPI (v0.6.0, first release 5 Oct 2026)",
+   "what": "A new HE-specific Python package; not proposed separately because no evidence of use yet (its features are listed in python.json)"
+  }
+ ]
+}

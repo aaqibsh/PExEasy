@@ -1,0 +1,486 @@
+{
+  "tool": "simmer (Discrete-Event Simulation for R), with companions simmer.plot and simmer.bricks",
+  "slug": "simmer",
+  "version": "simmer 4.4.7 (CRAN, 2024-09-28); simmer.plot 0.1.19 (2025-07-21); simmer.bricks 0.2.2 (2023-07-15)",
+  "date_read": "2026-12-26",
+  "maintainer": "Iñaki Ucar (authors Iñaki Ucar, Bart Smeets); organisation r-simmer on GitHub",
+  "kind": "R package (general discrete-event simulation framework)",
+  "licence_price": "simmer GPL (>= 2); simmer.plot and simmer.bricks MIT; all free on CRAN",
+  "platforms": "Any platform running R (>= 3.4.0); compiled C++ core (Rcpp); simmer.plot needs ggplot2 and DiagrammeR",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=simmer",
+      "title": "CRAN: simmer 4.4.7",
+      "what": "Version, date, licence, description, 10 vignettes"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html",
+      "title": "simmer reference manual",
+      "what": "All activities, sources, resources, monitors, getters and simulation control"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/news/news.html",
+      "title": "simmer changelog",
+      "what": "Release history and added activities"
+    },
+    {
+      "url": "https://r-simmer.org/",
+      "title": "simmer website",
+      "what": "Overview, extensions list (plot, bricks, optim, json, mon), help channels"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-01-introduction.html",
+      "title": "Vignette: Introduction to simmer",
+      "what": "Basic usage, ambulatory consultation example, replication, parallel replicas"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-02-jss.html",
+      "title": "Vignette: JSS paper (Ucar, Smeets, Azcorra 2019, J Stat Softw 90(2))",
+      "what": "Architecture, activities, monitoring, performance benchmarks"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-03-trajectories.html",
+      "title": "Vignette: Advanced Trajectory Usage",
+      "what": "Dynamic arguments, interaction with environment, joining and subsetting trajectories"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-06-queueing.html",
+      "title": "Vignette: Queueing Systems",
+      "what": "M/M/1 and other queue models"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-07-ctmc.html",
+      "title": "Vignette: Continuous-Time Markov Chains",
+      "what": "Implementing CTMC models"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-04-bank-1.html",
+      "title": "Vignette: The Bank Tutorial Part I (and Part II, SimPy examples, philosophers, 5G)",
+      "what": "Worked examples"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer.plot/refman/simmer.plot.html",
+      "title": "simmer.plot reference manual",
+      "what": "Plots of monitored statistics and trajectory diagrams"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/simmer.bricks/refman/simmer.bricks.html",
+      "title": "simmer.bricks reference manual",
+      "what": "Helper bricks: visit, delayed_release, do_parallel, interleave, wait_n"
+    },
+    {
+      "url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "title": "Degeling et al. (2025) Discrete Event Simulation in R using the simmer Package for Health Economic Modelling: A Tutorial, Appl Health Econ Health Policy 23(6):961-975 (PMC12535931, read via PubMed Central)",
+      "what": "Health economic use of simmer: colon cancer DES, deterministic and probabilistic analysis"
+    }
+  ],
+  "features": [
+    {
+      "name": "Process-oriented trajectory-based DES",
+      "description": "Models are trajectories (chains of activities) followed by arrivals in a simulation environment run with run(); a generic DES framework like SimPy.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+trajectory",
+      "evidence": "This method initialises a trajectory object, which comprises a chain of activities that can be attached to a generator."
+    },
+    {
+      "name": "Arrival generators",
+      "description": "add_generator creates arrivals from an interarrival-time function; helpers at, from, to, from_to and when_activated cover fixed times, windows and on-demand generation.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+generators",
+      "evidence": "These convenience functions facilitate the definition of generators of arrivals for some common cases."
+    },
+    {
+      "name": "Arrivals from a data frame",
+      "description": "add_dataframe attaches precomputed arrivals with times and attribute columns (e.g. a patient population) in batches.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+add_dataframe",
+      "evidence": "Attach a new source of arrivals to a trajectory from a data frame."
+    },
+    {
+      "name": "Resources with servers and queues",
+      "description": "add_resource defines resources with server capacity and a priority queue of given size; arrivals are served, queued or rejected.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+add_resource",
+      "evidence": "Resources are conceived with queuing systems in mind, and therefore they comprise two internal self-managed parts: a server ... and a priority queue of a certain size"
+    },
+    {
+      "name": "Time-varying capacity schedules",
+      "description": "schedule creates timetables (periodic, composable) for resource capacity, queue size or global values.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+schedule",
+      "evidence": "Resource convenience function to generate a scheduling object from a timetable specification."
+    },
+    {
+      "name": "Preemption and priorities",
+      "description": "Preemptive resources with FIFO/LIFO preemption order; arrivals carry priority, preemptible and restart values that can be changed during simulation.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+add_resource",
+      "evidence": "preemptive whether arrivals in the server can be preempted or not based on seize priorities."
+    },
+    {
+      "name": "Seize, release and resource selection",
+      "description": "seize/release by name or after select() with policies (shortest queue, round robin, random, first available and others); capacity and queue size can be changed dynamically.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+select",
+      "evidence": "Activity for selecting a resource for a subsequent seize/release or setting its parameters (capacity or queue size)."
+    },
+    {
+      "name": "Branching, cloning and synchronizing",
+      "description": "branch chooses one of several sub-trajectories by a dynamic condition; clone forks parallel copies that synchronize removes.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+branch",
+      "evidence": "Activity for defining a fork with N alternative sub-trajectories."
+    },
+    {
+      "name": "Loops with rollback",
+      "description": "rollback returns an arrival to an earlier activity a number of times or while a condition holds, e.g. treatment cycles.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+rollback",
+      "evidence": "Activity for going backwards to a previous point in the trajectory. Useful to implement loops."
+    },
+    {
+      "name": "Batching arrivals",
+      "description": "batch collects arrivals into a unit (fixed, dynamic or timed) and separate splits them.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+batch",
+      "evidence": "Activities for collecting a number of arrivals before they can continue processing and splitting a previously established batch."
+    },
+    {
+      "name": "Signals between arrivals",
+      "description": "send, trap, untrap and wait broadcast and handle signals for asynchronous interaction between entities.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+send",
+      "evidence": "These activities enable asynchronous programming. send() broadcasts a signal or a list of signals."
+    },
+    {
+      "name": "Reneging and unfinished arrivals",
+      "description": "leave, renege_in, renege_if and renege_abort let arrivals abandon on probability, timers or signals; handle_unfinished routes dropped arrivals.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+renege",
+      "evidence": "Activities for leaving with some probability, or for setting or unsetting a timer or a signal after which the arrival will abandon."
+    },
+    {
+      "name": "Arrival and global attributes",
+      "description": "set_attribute stores per-arrival values (e.g. accumulated costs, QALYs, patient characteristics); set_global and add_global hold shared values; increments with mod.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+set_attribute",
+      "evidence": "Attributes defined with set_attribute are per arrival, meaning that each arrival has its own set of attributes, not visible by any other one."
+    },
+    {
+      "name": "Delays from functions or attributes",
+      "description": "timeout takes constants or functions evaluated at run time (e.g. rexp draws); timeout_from_attribute and timeout_from_global read delays from attributes.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+timeout",
+      "evidence": "Activity for inserting delays and execute user-defined tasks."
+    },
+    {
+      "name": "Dynamic arguments",
+      "description": "Most activities accept functions evaluated during simulation that can query time, resources, sources and monitored data.",
+      "area": "inputs and parameters",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-03-trajectories.html",
+      "evidence": "Many activities accept functions as arguments to be evaluated dynamically during the simulation."
+    },
+    {
+      "name": "Source control during simulation",
+      "description": "activate/deactivate start or stop generators; set_trajectory and set_source change a source's path or distribution.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+activate",
+      "evidence": "Activities for activating or deactivating the generation of arrivals by name."
+    },
+    {
+      "name": "Trajectory joining and subsetting",
+      "description": "join concatenates trajectories; [ and [[ subset and replace activities; length and get_n_activities count them.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-03-trajectories.html",
+      "evidence": "The join(...) method is very useful to concatenate together any number of trajectories."
+    },
+    {
+      "name": "Continuous-time Markov chain models",
+      "description": "A vignette shows how to implement general CTMC models as simmer trajectories.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-07-ctmc.html",
+      "evidence": "Learn how to implement general continuous-time Markov chain models with simmer."
+    },
+    {
+      "name": "Queueing system models",
+      "description": "A vignette implements standard queueing systems (e.g. M/M/1) and compares with theory.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-06-queueing.html",
+      "evidence": "Queueing Systems"
+    },
+    {
+      "name": "Automatic monitoring of arrivals and resources",
+      "description": "The core records arrival start/end/activity times, attributes and resource states; get_mon_arrivals, get_mon_attributes and get_mon_resources return data frames, per resource or including ongoing arrivals.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+get_mon",
+      "evidence": "Getters for obtaining monitored data (if any) about arrivals, attributes and resources."
+    },
+    {
+      "name": "Monitoring to memory or disk",
+      "description": "Monitors keep data in memory by default or write delimited/CSV files for large simulations; a C++ API allows custom backends.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+monitor",
+      "evidence": "For large simulations, or if the RAM footprint is an issue, you may consider monitoring to disk."
+    },
+    {
+      "name": "State getters",
+      "description": "Getters return current time, next events, capacity, queue and server counts, seized amounts, activity times, generated counts, attributes, priorities and batch sizes.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+get_capacity",
+      "evidence": "Getters for resources: server capacity/count and queue size/count, seized amount, activity time, and selected resources."
+    },
+    {
+      "name": "Plots of resource usage and times",
+      "description": "simmer.plot plots resource usage and utilization, arrival activity, waiting and flow times, and attribute values over time as ggplot2 objects.",
+      "area": "reporting and export",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer.plot/refman/simmer.plot.html#topic+plot.mon",
+      "evidence": "The S3 method for 'arrivals' provides three metrics: \"activity_time\", \"waiting_time\", and \"flow_time\" ... 'resources' provides two metrics: \"usage\" and \"utilization\"."
+    },
+    {
+      "name": "Trajectory diagrams",
+      "description": "simmer.plot draws a diagram of a trajectory (DiagrammeR htmlwidget) with colours per resource.",
+      "area": "reporting and export",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer.plot/refman/simmer.plot.html#topic+plot.trajectory",
+      "evidence": "A method for the plot generic that plots a diagram of the given trajectory."
+    },
+    {
+      "name": "Helper bricks for common patterns",
+      "description": "simmer.bricks wraps visit (seize-timeout-release), delayed_release, do_parallel, interleave and wait_n/wait_until patterns.",
+      "area": "interface and workflow",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer.bricks/refman/simmer.bricks.html",
+      "evidence": "Provides wrappers for common activity patterns in simmer trajectories."
+    },
+    {
+      "name": "Health economic DES by user code",
+      "description": "A peer-reviewed tutorial builds a colon cancer cost-effectiveness DES with simmer, recording costs and QALYs as attributes and running deterministic and probabilistic analyses.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "evidence": "this tutorial provides a detailed illustration of implementing DES in the open-source R software using the simmer package, through a case study in colon cancer."
+    },
+    {
+      "name": "Probabilistic analysis by user loops",
+      "description": "The tutorial runs PSA as repeated simulations in parallel with user code, addressing stochastic and parameter uncertainty.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "evidence": "Probabilistic analysis: running the analysis in parallel ... accounting for two levels of uncertainty: stochastic/first-order uncertainty and parameter/second-order uncertainty"
+    },
+    {
+      "name": "Number of simulated individuals check",
+      "description": "The tutorial assesses outcome stability as a function of the number of simulated individuals.",
+      "area": "validation and quality assurance",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "evidence": "Script Section 6 demonstrates how the output of the simulation can be used to assess the stability of the outcomes as a function of the number of simulated"
+    },
+    {
+      "name": "Common random numbers across arms",
+      "description": "The tutorial sets the same seed for each treatment arm to reduce variability between strategies.",
+      "area": "computing and performance",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "evidence": "this ensures that the same stream of random numbers is used when the simulation is performed for the different treatment strategies"
+    },
+    {
+      "name": "Fast C++ simulation core",
+      "description": "Event loop, event queue, resources and monitoring run in C++; benchmarks show performance equal to SimPy and SimJulia and faster with batched arrival generation.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-02-jss.html",
+      "evidence": "as m increases, simmer performance quickly improves and becomes ~1.6 to 1.9 times faster than SimPy."
+    },
+    {
+      "name": "Replications and parallel replicas",
+      "description": "Replicas run with lapply or parallel::mclapply; wrap() brings monitored data back after the C++ core is destroyed.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+wrap",
+      "evidence": "Only useful if you want to parallelize heavy replicas ... because the C++ simulation backend is destroyed when the threads exit."
+    },
+    {
+      "name": "Step, run, peek and reset control",
+      "description": "Simulations run until a time, step by step (stepn), can be resumed, inspected for upcoming events (peek) or reset.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-01-introduction.html",
+      "evidence": "It is possible to run the simulation step by step, and such a method is chainable too."
+    },
+    {
+      "name": "Simultaneous event handling",
+      "description": "The JSS paper describes how simultaneous events are ordered for reproducibility and correctness.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-02-jss.html",
+      "evidence": "How they are handled by a DES framework has critical implications on reproducibility and simulation correctness."
+    },
+    {
+      "name": "Logging and breakpoints",
+      "description": "log_ prints time-stamped messages filtered by log level; stop_if sets conditional breakpoints; verbose mode shows activity details.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+log_",
+      "evidence": "Activities for displaying messages preceded by the simulation time and the name of the arrival, and for setting conditional breakpoints."
+    },
+    {
+      "name": "Pipe-based R API",
+      "description": "Environments and trajectories are built with chained R calls; no graphical model builder is described.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-01-introduction.html",
+      "evidence": "Set-up a simple trajectory. Let's say we want to simulate an ambulatory consultation where a patient is first seen by a nurse"
+    },
+    {
+      "name": "Further listed extensions",
+      "description": "The website lists simmer.optim (parameter optimization), simmer.json (definitions in JSON) and simmer.mon (monitoring backends), not on CRAN.",
+      "area": "other",
+      "how": "add-on or companion",
+      "status": "partial",
+      "source_url": "https://r-simmer.org/",
+      "evidence": "simmer.optim Parameter Optimization Functions for simmer; simmer.json Read / Load simmer Definitions in JSON Format; simmer.mon Monitoring Backends for simmer"
+    },
+    {
+      "name": "Free open-source licences",
+      "description": "simmer is GPL (>= 2); simmer.plot and simmer.bricks are MIT; all on CRAN.",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=simmer",
+      "evidence": "License: GPL-2 | GPL-3 [expanded from: GPL (≥ 2)]"
+    },
+    {
+      "name": "Issue tracker and discussion forum",
+      "description": "Bugs go to GitHub issues and questions to the GitHub Discussions forum.",
+      "area": "licensing, cost and support",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://r-simmer.org/",
+      "evidence": "For bugs and/or issues, create a new issue on GitHub. For other questions or comments, please use the Discussions forum on GitHub."
+    },
+    {
+      "name": "Peer-reviewed package paper",
+      "description": "Journal of Statistical Software paper (2019) describes design, activities and benchmarks, included as a vignette.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/news/news.html",
+      "evidence": "New vignette, “simmer: Discrete-Event Simuation for R”, paper accepted for publication in the Journal of Statistical Software."
+    },
+    {
+      "name": "Ten vignettes and companion vignettes",
+      "description": "Introduction, JSS paper, advanced trajectories, bank tutorials, SimPy examples, queueing, CTMC, dining philosophers, 5G; plus plot and bricks vignettes.",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=simmer",
+      "evidence": "01. Introduction to simmer ... AA. Design and Analysis of 5G Scenarios"
+    },
+    {
+      "name": "Health economic tutorial with code",
+      "description": "The 2025 tutorial provides documented code, pseudocode and guidance on competing events and discounting in DES with simmer.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8",
+      "evidence": "The documented code provides all building blocks required to develop a wide range of DES models in R using the simmer package."
+    }
+  ],
+  "limits": [
+    {
+      "what": "simmer was not developed for health economics; costs, QALYs, discounting and CEA outputs must be programmed by the user.",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8"
+    },
+    {
+      "what": "Parallelized replicas cannot be resumed because the C++ cores are destroyed.",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-01-introduction.html"
+    },
+    {
+      "what": "Performance is adversely affected by numerous calls to R from the C++ core (dynamic functions).",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-02-jss.html"
+    },
+    {
+      "what": "Attaching a whole data frame at once (batch = Inf) degrades event-queue performance.",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/refman/simmer.html#topic+add_dataframe"
+    },
+    {
+      "what": "A timeout given a value instead of a function is evaluated only once when the trajectory is defined.",
+      "source_url": "https://cran.r-project.org/web/packages/simmer/vignettes/simmer-03-trajectories.html"
+    },
+    {
+      "what": "In the published colon cancer tutorial, a 1,000-run probabilistic analysis would take about 33 hours (about 6.5 hours in parallel).",
+      "source_url": "https://doi.org/10.1007/s40258-025-00983-8"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "simmer.optim, simmer.json and simmer.mon are maintained and usable.",
+      "why_unverified": "Only listed on the website with status badges; not on CRAN; repositories not read.",
+      "how_to_test": "Install each from GitHub (remotes::install_github('r-simmer/simmer.optim')) and run its examples."
+    },
+    {
+      "claim": "No built-in cost-effectiveness summaries (ICER, CEAC) exist.",
+      "why_unverified": "Absence inferred from the reference manual.",
+      "how_to_test": "Search ls('package:simmer') for cost or QALY functions; follow the Degeling tutorial code to see what is user-written."
+    }
+  ]
+}

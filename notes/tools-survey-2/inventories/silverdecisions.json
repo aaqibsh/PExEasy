@@ -1,0 +1,645 @@
+{
+  "tool": "SilverDecisions",
+  "slug": "silverdecisions",
+  "version": "1.2.1 (package version in the GitHub repository, last commit 15 May 2022; the book describes version 1.2; wiki last edited 8 October 2026)",
+  "date_read": "2026-12-26",
+  "maintainer": "Decision Analysis and Support Unit, SGH Warsaw School of Economics (B. Kamiński, P. Szufel, M. Wasiluk, M. Jakubczyk and team)",
+  "kind": "web app (browser-based, free and open source; can be embedded in web pages)",
+  "licence_price": "Free; GNU Lesser General Public License v3 (LGPL-3.0)",
+  "platforms": "Any modern desktop browser (Chrome recommended; Windows, Linux, OS X); Android Chrome on tablets/phones with limits; iOS not supported; no installation",
+  "sources": [
+    {
+      "url": "http://silverdecisions.pl/",
+      "title": "SilverDecisions website",
+      "what": "Run the app, six interface languages, previous version 1.1.0 (2021), old Silverlight version, book link, LGPL-3 licence"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki",
+      "title": "SilverDecisions wiki: Home",
+      "what": "Overview, citation, contact, licence, project history. Whole wiki read from its git repository (last commit 8 Oct 2026)."
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Documentation",
+      "title": "Documentation: getting started",
+      "what": "First steps and table of contents"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/1.-Decision-tree-model",
+      "title": "1. Decision tree model",
+      "what": "Decision, chance, terminal nodes; probabilities and payoffs on edges; expected values"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/2.-Create-your-first-decision-tree-with-SilverDecisions",
+      "title": "2. Create your first decision tree",
+      "what": "Editing, # probabilities, expressions, interpreting results, decision rules, layouts, export/import"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "title": "3. Actions supported by application",
+      "what": "Mouse/keyboard actions, left panel, folding, toolbar, rules, # parameter, expressions, flipping trees, links to trees"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/4.-Application-settings",
+      "title": "4. Application settings",
+      "what": "Languages, fonts, number and currency formats, node/edge colors, floating text"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "title": "5. Usage tricks and known issues",
+      "what": "Tips, mobile support, saving files, export formats, error control, copy/paste, known issues"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables",
+      "title": "6. Working with variables",
+      "what": "math.js expressions, global and node code blocks, scoping, functions, text interpolation, random()"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "title": "7. Sensitivity analysis",
+      "what": "N-way, probabilistic, tornado, spider; pivot tables, CSV, distributions, limits"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "title": "8. Multiple-criteria decision analysis",
+      "what": "Two-criteria (cost-effectiveness) mode, league table, dominance, extended dominance, ICERs, CE plane, more criteria via weights"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Gallery",
+      "title": "Gallery of example decision trees",
+      "what": "Example trees openable in the app"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/SilverDecisions-Community",
+      "title": "SilverDecisions Community",
+      "what": "Users in teaching, research, public administration"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Developer's-guide",
+      "title": "Developer's guide",
+      "what": "Testing, architecture, embedding with SilverDecisions.App, configuration (read-only, web worker, export modes)"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions/wiki/SilverDecisions-in-SPOD",
+      "title": "SilverDecisions in SPOD",
+      "what": "Use as a datalet in the SPOD platform"
+    },
+    {
+      "url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "title": "Szufel P, Jakubczyk M, Kamiński B (eds). Modeling Decision Trees with SilverDecisions. SGH Warsaw 2022 (144 pages)",
+      "what": "Book on version 1.2: fundamentals, variables, Monte Carlo and common random numbers, sensitivity analysis, value of information, two criteria, discounting, case studies, distribution list, quick reference"
+    },
+    {
+      "url": "https://github.com/SilverDecisions/SilverDecisions",
+      "title": "SilverDecisions GitHub repository",
+      "what": "package.json (version 1.2.1, LGPL-3.0); interface strings consulted only for to_test items"
+    }
+  ],
+  "features": [
+    {
+      "name": "Decision trees with decision, chance, terminal nodes",
+      "description": "Builds decision trees drawn left to right from decision (squares), chance (circles) and terminal (triangles) nodes.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/1.-Decision-tree-model",
+      "evidence": "A decision tree is constructed using a directed graph from left to right, with a set of nodes that split into three disjoint sets"
+    },
+    {
+      "name": "Payoffs and probabilities on edges",
+      "description": "Payoffs are entered on any edge (decision or chance) and summed along the path; probabilities on chance edges.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/1.-Decision-tree-model",
+      "evidence": "In the SilverDecisions application, the probabilities of events and the values associated with those events or decisions are defined in edges."
+    },
+    {
+      "name": "Complement probability parameter (#)",
+      "description": "Edges left as # share the remaining probability equally so a chance node's probabilities sum to 1.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "The remaining m edges have a default probability, #, which is calculated as (1-p)/m."
+    },
+    {
+      "name": "Insert nodes into existing edges",
+      "description": "A decision or chance node can be injected into a selected edge.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "evidence": "chance or decision nodes may be injected directly into an edge. To do so, a given edge must be selected."
+    },
+    {
+      "name": "Copy and paste subtrees",
+      "description": "Copies or cuts nodes with their subtrees, including several disconnected subtrees, and pastes them under a node or onto the canvas.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "evidence": "Any selected node gets copied along with all its subsequent nodes... It is possible to copy and paste multiple disconnected subtrees."
+    },
+    {
+      "name": "Flip probability trees (Bayes reversal)",
+      "description": "Reverses the order of conditioning in a two-level probability subtree using Bayes' formula; expressions are replaced by numbers.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "This action serves to reverse the order of conditioning probabilities in a (sub)tree using Bayes' formula"
+    },
+    {
+      "name": "Fold and unfold tree branches",
+      "description": "Hides the subtree below a chance or decision node to navigate large trees.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "Whenever you right-click any Chance or Decision node there is an option to Fold that folds down (hides) the subtree below that node."
+    },
+    {
+      "name": "Arithmetic expressions for payoffs and probabilities",
+      "description": "Payoffs and probabilities accept arithmetic expressions; the diagram shows computed values and the panel or tooltip shows the expression.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "Arithmetic expressions are allowed when specifying probabilities and payoffs. For instance, one may type (100+200)/5*0.3"
+    },
+    {
+      "name": "Variables and functions in scoped code blocks",
+      "description": "Global and per-node code blocks (math.js syntax) define variables and functions that apply to the node's subtree, recalculated on demand, with a dialog for long definitions.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables",
+      "evidence": "In code blocks any code (in particular defining variables or functions) is allowed... variables are visible in closures defined by subtrees rooted in a given node."
+    },
+    {
+      "name": "Random distribution functions",
+      "description": "Random functions for uniform, exponential, normal, Pareto, log-logistic, Weibull, Erlang, triangular, trapezoidal, lognormal, gamma, Bernoulli, binomial, geometric and Poisson draws, usable in variables, payoffs and probabilities.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "evidence": "Below you will find the complete list of random functions available for use in SilverDecisions along with their parameters."
+    },
+    {
+      "name": "Text interpolation of variables in labels",
+      "description": "Titles, descriptions, node and edge labels and floating texts can show variables and results with ${expr}, e.g. payoff, probabilityToEnter or optimal.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables",
+      "evidence": "The text interpolation functionality makes it possible to insert variables and expressions into various text elements of the decision tree."
+    },
+    {
+      "name": "Expected value rollback with optimal path",
+      "description": "Computes expected values at each node assuming optimal decisions and highlights the optimal path (all tied branches).",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/2.-Create-your-first-decision-tree-with-SilverDecisions",
+      "evidence": "if it is proper then the optimal path in the tree is highlighted in green by default."
+    },
+    {
+      "name": "Path payoff and probability at terminal nodes",
+      "description": "Each terminal node shows the aggregated payoff of its path and the probability of ending there under the optimal policy.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/2.-Create-your-first-decision-tree-with-SilverDecisions",
+      "evidence": "the higher is an aggregate payoff of the whole path of the tree... The lower value is the probability that we will actually finish at this particular terminal node."
+    },
+    {
+      "name": "Decision rules: max, min, maximin, maximax and others",
+      "description": "Single-criterion rules: expected value maximization or minimization, maxi-min, maxi-max, mini-min and mini-max.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "RULE: decision making criterion can be selected from the following options: max, maxi-min, maxi-max, min, mini-max, mini-min"
+    },
+    {
+      "name": "Policies: all decision combinations compared",
+      "description": "Analyses enumerate policies (combinations of decisions in decision nodes) and compare them, with a preview of a selected policy.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "Sensitivity analysis compares policies. Policy is a set of decisions in different decision nodes."
+    },
+    {
+      "name": "Two-criteria (cost-effectiveness) mode",
+      "description": "Each edge holds two payoffs (e.g. cost and QALYs); rules min-max, max-min, min-min or max-max, a default trade-off (WTP) and a WTP range; criteria can be renamed and reordered.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "evidence": "The two criteria are commonly used, for example, in health technology assessment (HTA), where the cost of using a given health technology is juxtaposed against clinical benefits"
+    },
+    {
+      "name": "League table with dominance and ICERs",
+      "description": "Lists strategies by increasing effect, marks dominated and extendedly dominated ones, gives ICERs between consecutive strategies and highlights those optimal for some WTP in the range.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "evidence": "The dominated strategies... are marked; so are the extended dominated ones... The incremental cost-effectiveness ratio is calculated between consecutive strategies."
+    },
+    {
+      "name": "Cost-effectiveness plane plot",
+      "description": "Two-criteria results are plotted on the CE plane.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "evidence": "The results are also presented graphically in the CE-plane."
+    },
+    {
+      "name": "Switch between one and two criteria",
+      "description": "Views switch between criterion 1, criterion 2 and two criteria; hidden payoffs are kept, not erased.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "evidence": "The user can also switch between 1C and 2C back and forth. The pay-offs are simply hidden in 1C case, not erased"
+    },
+    {
+      "name": "More than two criteria by weights",
+      "description": "Several criteria are combined in one payoff with weight variables (e.g. 10*w1+5*w2+7*w3), whose effect is explored by sensitivity analysis.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis",
+      "evidence": "Support for more than two criteria in SilverDecisions can be achieved by using variables."
+    },
+    {
+      "name": "Discounting via formulas (exponential, hyperbolic)",
+      "description": "Standard, hyperbolic and two-criteria discounting are implemented by the user in payoff formulas and variables, not by a setting.",
+      "area": "results and outcomes",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "evidence": "In three subsections, we show how to apply standard discounting, introduce hyperbolic discounting... and discount pay-offs in two-criteria problems"
+    },
+    {
+      "name": "N-way sensitivity analysis over a grid",
+      "description": "Varies any number of global variables over equally spaced values (min, max, length) for all combinations, shown as a pivot table of policies and exportable to CSV; warns above 10,000 scenarios.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "N-way sensitivity analysis allows to change any number of global variables... Result of N-way sensitivity analysis is presented in pivot table and can be saved in CSV."
+    },
+    {
+      "name": "Tornado diagram",
+      "description": "Shows how much the payoff of the initially optimal decision changes as each variable moves over its min-max range, one at a time.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "The analysis produces a plot showing how much payoff of the tree for initially optimal decision would change if every parameter were changed in the given min-max range."
+    },
+    {
+      "name": "Spider plot",
+      "description": "Plots payoff against the percentage change of selected variables from their default values, one at a time.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "The analysis produces a plot where on X-axis is percentage change from default value of changed variables and on Y-axis a payoff is plotted."
+    },
+    {
+      "name": "Probabilistic sensitivity analysis",
+      "description": "Draws global variables from formulas (distribution templates or custom code) for a set number of runs and summarizes each policy's expected value, median, SD and probability of being optimal; warns above 10,000 runs.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "a pivot table with summary statistics (expected value, median, standard deviation and probability that a given option is optimal) comparing policies is generated."
+    },
+    {
+      "name": "PSA raw results export to CSV",
+      "description": "Raw PSA draws and payoffs per policy are exported to CSV for analysis elsewhere (the book shows Julia for confidence intervals).",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+      "evidence": "Raw data can be exported to CSV."
+    },
+    {
+      "name": "Common random numbers across policies",
+      "description": "PSA evaluates every policy on the same sampled parameter set before moving on, reducing variance of comparisons.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "evidence": "In SilverDecisions, when probabilistic sensitivity analysis is performed, samples are generated using Common Random Numbers."
+    },
+    {
+      "name": "Value of information by tree restructuring",
+      "description": "The value of perfect or imperfect information and of real options is found by building a modified tree (information first) and comparing expected values.",
+      "area": "value of information",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "evidence": "Using decision trees, we can also calculate the value of knowing something in advance, i.e., the value of information."
+    },
+    {
+      "name": "Save and open trees as JSON",
+      "description": "Trees, including layout settings, are saved to and loaded from JSON files.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "Save current diagram: saves current diagram to disk in JSON format"
+    },
+    {
+      "name": "Export diagram to PNG, SVG, PDF",
+      "description": "Exports the tree image; SVG is exact, PDF goes through an external conversion server and may substitute fonts.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "evidence": "SVG is the recommended export format... PDF export is performed via external converter."
+    },
+    {
+      "name": "Title, description and floating text notes",
+      "description": "Diagrams carry a title, a description and free-text boxes anywhere on the canvas; links in them are clickable.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/4.-Application-settings",
+      "evidence": "Notes on the diagram can be made in floating text boxes... the text box can be placed anywhere in the canvas."
+    },
+    {
+      "name": "Embed the app in web pages",
+      "description": "The app can be embedded in any HTML page with SilverDecisions.App, configured for read-only use, language, toolbar buttons and export options.",
+      "area": "reporting and export",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Developer's-guide",
+      "evidence": "It can be used as a standalone webapp or it can be easily included in any HTML web page."
+    },
+    {
+      "name": "Shareable links, editable or read-only",
+      "description": "A tree saved as JSON on a web server (with CORS) opens from a link, optionally read-only.",
+      "area": "collaboration, versioning and governance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "SilverDecisions provides a mechanism to share your decision tree with others through an interactive link... append it with &readonly=True."
+    },
+    {
+      "name": "Datalet in the SPOD platform",
+      "description": "Trees can be used as a datalet in the SPOD public-data platform.",
+      "area": "collaboration, versioning and governance",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/SilverDecisions-in-SPOD",
+      "evidence": "SilverDecisions decision tree is a special type of SPOD Datalet."
+    },
+    {
+      "name": "Runs in the browser, no installation",
+      "description": "Opens from the website in a browser on Windows, Linux or OS X.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/2.-Create-your-first-decision-tree-with-SilverDecisions",
+      "evidence": "The application runs in the browser... The software has been tested under Windows, Linux and OS X"
+    },
+    {
+      "name": "Keyboard shortcuts and context menus",
+      "description": "Shortcuts add decision, chance or terminal children, copy, cut, paste, delete, undo and redo; right-click or double-click opens context menus.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "Ctrl-Alt-D/C/T: add new Decision/Chance/Terminal subnode of a selected node"
+    },
+    {
+      "name": "Undo and redo",
+      "description": "Toolbar and keyboard undo/redo of edits.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "Undo: undo last action. Redo: redo action"
+    },
+    {
+      "name": "Manual, tree and cluster layouts",
+      "description": "Automatic tree or cluster layouts or manual node placement, with margins, node size, edge slant, width and height settings.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/2.-Create-your-first-decision-tree-with-SilverDecisions",
+      "evidence": "There are three layout options on the right of the toolbar: manual, tree (default) and cluster."
+    },
+    {
+      "name": "Display settings: fonts, number formats, colors",
+      "description": "Settings control fonts, payoff and probability number formats (currency, decimals, percent, locale) and colors of nodes, edges and the optimal path.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/4.-Application-settings",
+      "evidence": "For payoffs, you can additionally change the grouping separators and currency options... Probability numbers may be displayed as decimals or percentages"
+    },
+    {
+      "name": "Interface in six languages",
+      "description": "English, French, German, Italian, Polish and Brazilian Portuguese are chosen on the home page.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "http://silverdecisions.pl/",
+      "evidence": "Choose your language: English, French, German, Italian, Polish, Portuguese (Brazilian)"
+    },
+    {
+      "name": "Touch support on Android tablets and phones",
+      "description": "Touch gestures (long press, pinch zoom, selection brush) work in Chrome on Android; functions may be limited.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "partial",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "evidence": "SilverDecisions mobile/tablet functionality was tested on Chrome under Android... (Silver Decisions does not work under iOS)."
+    },
+    {
+      "name": "Earlier versions kept available",
+      "description": "Version 1.1.0 (2021) and the old Silverlight version remain runnable for compatibility.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "http://silverdecisions.pl/",
+      "evidence": "Run previous version (1.1.0) from the year 2021. We leave that version for compability in case some users might have older browsers"
+    },
+    {
+      "name": "Error marks for incomplete trees",
+      "description": "Nodes without children and chance nodes whose probabilities do not sum to 1 are marked !!, and invalid inputs are underlined in red.",
+      "area": "validation and quality assurance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues",
+      "evidence": "Chance nodes with probabilities which do not sum up to 1 are also marked with !!."
+    },
+    {
+      "name": "Show expression behind displayed value",
+      "description": "Hovering over a displayed probability or payoff shows whether it is a number, an expression or #.",
+      "area": "validation and quality assurance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+      "evidence": "move the mouse cursor over the probability/payoff value on the diagram—a pop-up will display the information from the left panel's box."
+    },
+    {
+      "name": "Automated unit and regression tests",
+      "description": "Jasmine/Karma unit tests with continuous integration, regression test trees and a pre-release test plan across browsers.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Developer's-guide",
+      "evidence": "Automated unit test are implemented using Jasmine.js and Karma Test Runner... Travis-CI is used to automatically build and run unit tests"
+    },
+    {
+      "name": "Exact fraction arithmetic for payoffs",
+      "description": "Payoffs are computed as math.js fractions to keep accuracy.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables",
+      "evidence": "in order to preserve computational accuracy, the payoff variable is of type fraction rather than Number"
+    },
+    {
+      "name": "Background computation in a web worker",
+      "description": "Sensitivity analysis jobs run in a computations web worker with a job repository (IndexedDB by default).",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Developer's-guide",
+      "evidence": "workerUrl - computations web worker URL; jobRepositoryType - job repository type (default: 'idb' - IndexedDB)"
+    },
+    {
+      "name": "Free, open source (LGPL-3)",
+      "description": "Free to use; all source files under the GNU LGPL v3.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "http://silverdecisions.pl/",
+      "evidence": "All the source files are licensed under the terms of the GNU Lesser General Public License version 3."
+    },
+    {
+      "name": "Support by email and GitHub issues",
+      "description": "Questions by email; bugs and feature requests as GitHub issues.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki",
+      "evidence": "If you have any comments or questions please write an e-mail to silverdecisions [@] sgh.waw.pl or create an issue."
+    },
+    {
+      "name": "User community page",
+      "description": "Lists courses, research groups and organizations using the tool.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/SilverDecisions-Community",
+      "evidence": "SilverDecisions is a community-driven project... the list below contains selected example confirmed users"
+    },
+    {
+      "name": "Online user documentation",
+      "description": "Eight wiki chapters cover the model, a first tree, actions, settings, tips, variables, sensitivity analysis and multiple criteria.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Documentation",
+      "evidence": "A more detailed guide on creating decision trees with SilverDecisions... may be found in the subsequent parts of this documentation."
+    },
+    {
+      "name": "Gallery of example trees",
+      "description": "Example decision trees that open directly in the app.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Gallery",
+      "evidence": "The fastest way to learn about it is to visit our gallery of example decision trees."
+    },
+    {
+      "name": "Free book on modelling with SilverDecisions",
+      "description": "A 144-page book (2022) covers fundamentals, variables, Monte Carlo, sensitivity analysis, value of information, two criteria, discounting and case studies.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://szufel.pl/Modeling_Decision_Trees_with_SilverDecisions_2022_edited_by_P_Szufel_M_Jakubczyk_B_Kaminski.pdf",
+      "evidence": "Modeling Decision Trees with SilverDecisions. Edited by Przemysław Szufel, Michał Jakubczyk, Bogumił Kamiński. Warsaw 2022"
+    },
+    {
+      "name": "Developer's guide",
+      "description": "Explains architecture, building, testing, embedding and configuration.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/Developer's-guide",
+      "evidence": "Here is a guide for SilverDecisions developers."
+    }
+  ],
+  "limits": [
+    {
+      "what": "Sensitivity analysis needs a single valid tree and works only on global variables, overwriting their values.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis"
+    },
+    {
+      "what": "Large analyses warn (over 10,000 scenarios or runs, more than two variables); pivot columns capped at 1000 rows by default.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis"
+    },
+    {
+      "what": "Payoffs above one quadrillion in absolute value are not reliable.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues"
+    },
+    {
+      "what": "Errors in the settings panel are not shown; bad values are silently replaced.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues"
+    },
+    {
+      "what": "PDF export uses an external server and may change fonts; floating text cannot be copied or region-selected.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues"
+    },
+    {
+      "what": "iOS is not supported; mobile editing may be limited to read-only; Internet Explorer is slow or unresponsive and sensitivity analysis is slower in IE/Edge.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues"
+    },
+    {
+      "what": "Variables cannot be defined in payoff or probability fields, only in code blocks; random() values change at every recalculation.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables"
+    },
+    {
+      "what": "Flipping a tree replaces formulas with numbers.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application"
+    },
+    {
+      "what": "Files save to the browser's download folder; 'save as' needs browser settings.",
+      "source_url": "https://github.com/SilverDecisions/SilverDecisions/wiki/5.-Usage-tricks-and-known-issues"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "A 'Payoffs Transformation' job applies a user-defined function to payoffs (one or both criteria), optionally on a copy of the tree.",
+      "why_unverified": "Seen only in the interface strings of the source code; not in the wiki or book.",
+      "how_to_test": "Open the app, look in the toolbar or sensitivity analysis dialog for 'Payoffs Transformation', and apply e.g. f(x)=log(x) to a simple tree."
+    },
+    {
+      "claim": "League table can be downloaded as CSV.",
+      "why_unverified": "Interface string 'Download CSV' in the league table dialog in source; the wiki and book do not mention it.",
+      "how_to_test": "Switch a tree to Two criteria, open the league table and look for a Download CSV button."
+    },
+    {
+      "claim": "Sensitivity jobs can be stopped, resumed or terminated, and pivot tables show heatmaps.",
+      "why_unverified": "Interface strings in source only.",
+      "how_to_test": "Start a large N-way analysis, press Stop then Resume, and pick the Heatmap renderer in the pivot table."
+    },
+    {
+      "claim": "Which version the live app runs (1.2.x).",
+      "why_unverified": "The website gives no current version number; package.json says 1.2.1 (2022).",
+      "how_to_test": "Open the About dialog in the running app and note the version."
+    }
+  ]
+}

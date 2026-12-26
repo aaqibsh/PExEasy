@@ -1,0 +1,952 @@
+{
+ "tool": "MATLAB (MathWorks) with Statistics and Machine Learning, Econometrics, Optimization, Parallel Computing, Compiler and related toolboxes",
+ "slug": "matlab",
+ "version": "R2026b (version shown on documentation pages)",
+ "date_read": "2026-12-26",
+ "maintainer": "The MathWorks, Inc.",
+ "kind": "general numerical computing platform (commercial desktop and online)",
+ "licence_price": "Commercial; Standard, Startups, Academic, Student and Home licences, annual or perpetual; toolboxes licensed separately; one pricing-page view showed an individual suite at USD 940 per year (selection unclear); MATLAB Runtime for compiled apps is royalty-free.",
+ "platforms": "Windows, macOS, Linux desktop; MATLAB Online in a web browser; compiled standalone apps and web apps (MATLAB Web App Server).",
+ "sources": [
+  {
+   "url": "https://www.mathworks.com/help/matlab/release-notes.html",
+   "title": "Release Notes for MATLAB",
+   "what": "Product list and current release (R2026b)"
+  },
+  {
+   "url": "https://www.mathworks.com/help/econ/markov-chain-models.html",
+   "title": "Markov Chain Models (Econometrics Toolbox)",
+   "what": "Markov chain functions: dtmc, redistribute, simulate, hitprob, hittime, plots"
+  },
+  {
+   "url": "https://www.mathworks.com/help/econ/dtmc.html",
+   "title": "dtmc",
+   "what": "Discrete-time Markov chain object"
+  },
+  {
+   "url": "https://www.mathworks.com/help/econ/dtmc.redistribute.html",
+   "title": "redistribute",
+   "what": "State distribution evolution (cohort trace)"
+  },
+  {
+   "url": "https://www.mathworks.com/help/econ/dtmc.simulate.html",
+   "title": "simulate",
+   "what": "Random state walks"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/supported-distributions.html",
+   "title": "Supported Distributions",
+   "what": "Distribution objects and functions"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/fitdist.html",
+   "title": "fitdist",
+   "what": "Distribution fitting with censoring"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/distributionfitter-app.html",
+   "title": "Distribution Fitter app",
+   "what": "Interactive distribution fitting"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/copularnd.html",
+   "title": "copularnd",
+   "what": "Copula sampling for correlated inputs"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/lhsdesign.html",
+   "title": "lhsdesign",
+   "what": "Latin hypercube sampling"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/sobolset.html",
+   "title": "sobolset",
+   "what": "Sobol sequences"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/mvnrnd.html",
+   "title": "mvnrnd",
+   "what": "Multivariate normal sampling"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/ecdf.html",
+   "title": "ecdf",
+   "what": "Empirical survivor/cumulative hazard with censoring"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/survival-analysis.html",
+   "title": "What Is Survival Analysis?",
+   "what": "Survival analysis overview"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/fitcox.html",
+   "title": "fitcox",
+   "what": "Cox regression"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/wblfit.html",
+   "title": "wblfit",
+   "what": "Weibull fitting"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/bootstrp.html",
+   "title": "bootstrp",
+   "what": "Bootstrap"
+  },
+  {
+   "url": "https://www.mathworks.com/help/stats/prob.normaldistribution.random.html",
+   "title": "random (distribution objects)",
+   "what": "Random draws"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/math/creating-and-controlling-a-random-number-stream.html",
+   "title": "Create and Control Random Number Streams",
+   "what": "Random streams, antithetic values"
+  },
+  {
+   "url": "https://www.mathworks.com/help/parallel-computing/control-random-number-streams-on-workers.html",
+   "title": "Control Random Number Streams on Workers",
+   "what": "Reproducible parallel random numbers"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/expm.html",
+   "title": "expm",
+   "what": "Matrix exponential"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/trapz.html",
+   "title": "trapz",
+   "what": "Trapezoidal integration"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/integral.html",
+   "title": "integral",
+   "what": "Adaptive quadrature"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/fzero.html",
+   "title": "fzero",
+   "what": "Root finding"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/fminsearch.html",
+   "title": "fminsearch",
+   "what": "Derivative-free minimization"
+  },
+  {
+   "url": "https://www.mathworks.com/help/optim/ug/lsqnonlin.html",
+   "title": "lsqnonlin",
+   "what": "Nonlinear least squares"
+  },
+  {
+   "url": "https://www.mathworks.com/help/gads/index.html",
+   "title": "Global Optimization Toolbox",
+   "what": "Global solvers"
+  },
+  {
+   "url": "https://www.mathworks.com/help/finance/pvvar.html",
+   "title": "pvvar",
+   "what": "Present value of varying cash flow"
+  },
+  {
+   "url": "https://www.mathworks.com/help/sldo/sensitivity-analysis.html",
+   "title": "Sensitivity Analysis (Simulink Design Optimization)",
+   "what": "Sensitivity Analyzer; truncate"
+  },
+  {
+   "url": "https://www.mathworks.com/help/simevents/index.html",
+   "title": "SimEvents",
+   "what": "Discrete-event simulation"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/readtable.html",
+   "title": "readtable",
+   "what": "Data import"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/writetable.html",
+   "title": "writetable",
+   "what": "Data export"
+  },
+  {
+   "url": "https://www.mathworks.com/help/exlink/index.html",
+   "title": "Spreadsheet Link",
+   "what": "Excel add-in"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/matlab_prog/share-live-scripts.html",
+   "title": "Ways to Share and Export Live Scripts",
+   "what": "Export to PDF, Word, HTML, LaTeX"
+  },
+  {
+   "url": "https://www.mathworks.com/help/rptgen/index.html",
+   "title": "MATLAB Report Generator",
+   "what": "Automated reports"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/exportgraphics.html",
+   "title": "exportgraphics",
+   "what": "Figure export"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/barh.html",
+   "title": "barh",
+   "what": "Horizontal bar charts"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/contour.html",
+   "title": "contour",
+   "what": "Contour plots"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/matlab.graphics.chart.primitive.histogram.html",
+   "title": "histogram",
+   "what": "Histograms"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/app-designer.html",
+   "title": "Develop Apps Using App Designer",
+   "what": "GUI building; Onramp courses"
+  },
+  {
+   "url": "https://www.mathworks.com/help/compiler/index.html",
+   "title": "MATLAB Compiler",
+   "what": "Standalone apps, web apps, Excel add-ins"
+  },
+  {
+   "url": "https://www.mathworks.com/help/webappserver/index.html",
+   "title": "MATLAB Web App Server",
+   "what": "Browser-hosted apps with authentication"
+  },
+  {
+   "url": "https://www.mathworks.com/help/compiler_sdk/index.html",
+   "title": "MATLAB Compiler SDK",
+   "what": "Components for other languages"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/call-python-libraries.html",
+   "title": "Call Python from MATLAB",
+   "what": "Python interoperability"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/matlab-engine-for-python.html",
+   "title": "Call MATLAB from Python",
+   "what": "Engine API"
+  },
+  {
+   "url": "https://www.mathworks.com/products/matlab-online.html",
+   "title": "MATLAB Online",
+   "what": "Browser access and collaboration"
+  },
+  {
+   "url": "https://www.mathworks.com/products/matlab-drive.html",
+   "title": "MATLAB Drive",
+   "what": "Cloud file sharing"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/source-control.html",
+   "title": "Source Control",
+   "what": "Git/SVN"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/projects.html",
+   "title": "Projects",
+   "what": "Project organization"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/matlab_prog/create-and-share-custom-matlab-toolboxes.html",
+   "title": "Interactively Create and Share Packages",
+   "what": ".mltbx packaging"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/pcode.html",
+   "title": "pcode",
+   "what": "Code obfuscation"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/matlab-unit-test-framework.html",
+   "title": "Testing Frameworks",
+   "what": "Unit and performance tests"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab-test/index.html",
+   "title": "MATLAB Test",
+   "what": "Test generation and code quality dashboard"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/matlab_prog/check-code-for-errors-and-warnings.html",
+   "title": "Check Code ... Using the Code Analyzer",
+   "what": "Static code checks"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/ref/profile.html",
+   "title": "profile",
+   "what": "Profiler"
+  },
+  {
+   "url": "https://www.mathworks.com/help/parallel-computing/parfor.html",
+   "title": "parfor",
+   "what": "Parallel loops"
+  },
+  {
+   "url": "https://www.mathworks.com/help/parallel-computing/gpu-computing-in-matlab.html",
+   "title": "GPU Computing in MATLAB",
+   "what": "GPU acceleration"
+  },
+  {
+   "url": "https://www.mathworks.com/help/matlab/tables.html",
+   "title": "Tables",
+   "what": "Table data type"
+  },
+  {
+   "url": "https://www.mathworks.com/pricing-licensing.html",
+   "title": "Pricing and Licensing",
+   "what": "Licence types and a displayed price"
+  },
+  {
+   "url": "https://www.mathworks.com/matlabcentral/fileexchange/",
+   "title": "File Exchange",
+   "what": "Community code"
+  }
+ ],
+ "features": [
+  {
+   "name": "Discrete-time Markov chain object",
+   "description": "Econometrics Toolbox's dtmc creates a finite-state Markov chain from a transition matrix (probabilities or counts) with optional state names; time-homogeneous only.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/dtmc.html",
+   "evidence": "dtmc creates a discrete-time, finite-state, time-homogeneous Markov chain from a specified state transition matrix."
+  },
+  {
+   "name": "State distribution over cycles (redistribute)",
+   "description": "redistribute returns the state distribution at each step from an initial distribution, i.e. a cohort trace; costs and QALYs must be programmed on top.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/dtmc.redistribute.html",
+   "evidence": "returns data X on the evolution of a uniform distribution of states ... after it advances numSteps time steps"
+  },
+  {
+   "name": "Simulate individual state walks",
+   "description": "simulate draws random walks of a given length through the chain from chosen starting states, usable for simple microsimulation.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/dtmc.simulate.html",
+   "evidence": "returns data X on random walks of length numSteps through sequences of states"
+  },
+  {
+   "name": "Hitting probabilities and expected hitting times",
+   "description": "hitprob and hittime compute probabilities of reaching target states and expected first hitting times (for example time to an absorbing death state).",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/markov-chain-models.html",
+   "evidence": "hitprob Compute Markov chain hitting probabilities | hittime Compute Markov chain hitting times"
+  },
+  {
+   "name": "Markov chain structure diagnostics",
+   "description": "asymptotics, isergodic, isreducible and classify check the chain's structure and classify states, useful as model checks.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/markov-chain-models.html",
+   "evidence": "asymptotics Determine Markov chain asymptotics | isergodic ... | isreducible ... | classify Classify Markov chain states"
+  },
+  {
+   "name": "Markov chain plots",
+   "description": "graphplot, distplot, simplot and eigplot draw the state diagram, state distributions over time, simulated walks and eigenvalues.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/markov-chain-models.html",
+   "evidence": "distplot Plot Markov chain redistributions | graphplot Plot Markov chain directed graph | simplot Plot Markov chain simulations"
+  },
+  {
+   "name": "Discrete-event simulation engine (SimEvents)",
+   "description": "SimEvents (Simulink add-on) provides a DES engine with queues, servers, switches, routing, delays and prioritization blocks.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/simevents/index.html",
+   "evidence": "provides a discrete-event simulation engine and component library ... Queues, servers, switches, and other predefined blocks"
+  },
+  {
+   "name": "Matrix exponential for rate matrices",
+   "description": "expm computes the matrix exponential, which a modeller can use to turn a transition-rate matrix into probabilities for a cycle.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/expm.html",
+   "evidence": "Y = expm( X ) computes the matrix exponential of X"
+  },
+  {
+   "name": "Trapezoidal integration of traces",
+   "description": "trapz/cumtrapz integrate sampled values with the trapezoidal method (for example area under curves or within-cycle corrections programmed by the user).",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/trapz.html",
+   "evidence": "computes the approximate integral of Y via the trapezoidal method"
+  },
+  {
+   "name": "Adaptive numerical integration",
+   "description": "integral integrates a function numerically with global adaptive quadrature, e.g. for mean survival from a fitted curve.",
+   "area": "evidence and survival analysis",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/integral.html",
+   "evidence": "numerically integrates function fun from xmin to xmax using global adaptive quadrature"
+  },
+  {
+   "name": "Tables for parameter data",
+   "description": "The table data type stores column-oriented data with named, mixed-type variables, suitable for parameter lists.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/tables.html",
+   "evidence": "Arrays in tabular form whose named columns can have different types"
+  },
+  {
+   "name": "Library of 30+ probability distributions",
+   "description": "Statistics and Machine Learning Toolbox offers distribution objects (beta, gamma, lognormal, Weibull, loglogistic, triangular, piecewise linear, kernel, empirical, Burr and more) with pdf, cdf, icdf and random.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/supported-distributions.html",
+   "evidence": "supports various probability distributions, including parametric, nonparametric, continuous, and discrete distributions"
+  },
+  {
+   "name": "Truncated distributions",
+   "description": "truncate restricts a probability distribution object to a range.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/sldo/sensitivity-analysis.html",
+   "evidence": "truncate Truncate probability distribution object"
+  },
+  {
+   "name": "Custom distributions",
+   "description": "Users can define custom distributions from a template or a function handle and estimate them with mle.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/supported-distributions.html",
+   "evidence": "define a custom distribution using a function handle and use the mle function to find maximum likelihood estimates"
+  },
+  {
+   "name": "Distribution Fitter app",
+   "description": "An interactive app fits built-in or custom distributions to data and shows pdf, cdf, probability and survivor plots, exporting fitted objects.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/distributionfitter-app.html",
+   "evidence": "interactively fits probability distributions to data ... Available plots include ... probability plots, and survivor functions"
+  },
+  {
+   "name": "Distribution fitting with censoring and groups",
+   "description": "fitdist fits a named distribution to data, with options for censored data and by-group fitting.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/fitdist.html",
+   "evidence": "you can indicate censored data or specify control parameters for the iterative fitting algorithm"
+  },
+  {
+   "name": "Weibull fit with confidence intervals",
+   "description": "wblfit estimates Weibull shape and scale with confidence intervals, accepting censoring and frequency arguments.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/wblfit.html",
+   "evidence": "returns the estimates of Weibull distribution parameters (shape and scale) ... also returns the 95% confidence intervals"
+  },
+  {
+   "name": "Kaplan-Meier and cumulative hazard estimates",
+   "description": "ecdf returns empirical cdf, survivor or cumulative hazard functions with confidence bounds for right-, left-, double- and interval-censored data.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/ecdf.html",
+   "evidence": "'Function' ,'survivor' specifies the type of function for f as a survivor function"
+  },
+  {
+   "name": "Parametric and semiparametric survival analysis",
+   "description": "The toolbox documents survivor and hazard functions and commonly used survival distributions (exponential, Weibull, lognormal, Burr, Birnbaum-Saunders).",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/survival-analysis.html",
+   "evidence": "Commonly used distributions are exponential, Weibull, lognormal, Burr, and Birnbaum-Saunders distributions."
+  },
+  {
+   "name": "Cox proportional hazards regression",
+   "description": "fitcox fits a Cox model for lifetime data with censoring, stratification and different baselines.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/fitcox.html",
+   "evidence": "The fitcox function creates a Cox proportional hazards model for lifetime data."
+  },
+  {
+   "name": "Multivariate normal sampling",
+   "description": "mvnrnd draws vectors from a multivariate normal distribution with a given covariance, e.g. for correlated regression coefficients.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/mvnrnd.html",
+   "evidence": "returns a matrix R of n random vectors chosen from the same multivariate normal distribution"
+  },
+  {
+   "name": "Copulas for correlated inputs",
+   "description": "copularnd samples Gaussian, t and Archimedean copulas; with copulaparam a rank correlation can be imposed on any marginal distributions.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/copularnd.html",
+   "evidence": "Generate correlated random data from a beta distribution using a bivariate Gaussian copula with Kendall's tau rank correlation"
+  },
+  {
+   "name": "Latin hypercube sampling",
+   "description": "lhsdesign returns a Latin hypercube sample matrix.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/lhsdesign.html",
+   "evidence": "returns a Latin hypercube sample matrix of size n -by- p"
+  },
+  {
+   "name": "Sobol quasi-random sequences",
+   "description": "sobolset produces Sobol point sets that fill space uniformly.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/sobolset.html",
+   "evidence": "sobolset is a quasirandom point set object that produces points from the Sobol sequence"
+  },
+  {
+   "name": "Monte Carlo draws from distributions",
+   "description": "random on a distribution object generates draws; the PSA loop, storage and summaries must be programmed.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/stats/prob.normaldistribution.random.html",
+   "evidence": "R = random( pd ) ... Random numbers"
+  },
+  {
+   "name": "Seeds and random number streams",
+   "description": "rng sets seeds; RandStream separates sources of randomness and can generate antithetic values.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/math/creating-and-controlling-a-random-number-stream.html",
+   "evidence": "You can separate sources of randomness in a simulation ... generate antithetic random values"
+  },
+  {
+   "name": "Reproducible random streams on parallel workers",
+   "description": "Workers use separate generators by default and can be set to give reproducible streams in parallel runs.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/parallel-computing/control-random-number-streams-on-workers.html",
+   "evidence": "You can change the behavior of random number generators on parallel workers ... to generate reproducible streams of random numbers."
+  },
+  {
+   "name": "Bootstrap resampling",
+   "description": "bootstrp draws bootstrap samples and applies a statistic to each.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/stats/bootstrp.html",
+   "evidence": "draws nboot bootstrap data samples from d , computes statistics on each sample"
+  },
+  {
+   "name": "Histograms of simulated outcomes",
+   "description": "histogram plots distributions of simulated outputs.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/matlab.graphics.chart.primitive.histogram.html",
+   "evidence": "Histogram plot"
+  },
+  {
+   "name": "Root finding for threshold analysis",
+   "description": "fzero finds where a function changes sign, which a modeller can use to find a threshold value (e.g. price at which INMB is zero).",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/fzero.html",
+   "evidence": "tries to find a point x where fun(x) = 0 . This solution is where fun(x) changes sign"
+  },
+  {
+   "name": "Horizontal bar charts (tornado diagrams)",
+   "description": "barh draws horizontal bar graphs; a tornado diagram must be assembled by the user.",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/barh.html",
+   "evidence": "barh( y ) creates a horizontal bar graph with one bar for each element in y"
+  },
+  {
+   "name": "Contour plots for two-way analyses",
+   "description": "contour draws contour maps of a matrix, usable for two-way sensitivity results.",
+   "area": "deterministic sensitivity",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/contour.html",
+   "evidence": "Contour plot of matrix"
+  },
+  {
+   "name": "Sensitivity Analyzer for Simulink models",
+   "description": "Simulink Design Optimization evaluates parameter influence by design of experiments, Monte Carlo and correlation techniques, for Simulink models only.",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/sldo/sensitivity-analysis.html",
+   "evidence": "Analyze cost function sensitivity to model parameters using design of experiments (DOE), Monte Carlo, and correlation techniques"
+  },
+  {
+   "name": "Derivative-free minimization for calibration",
+   "description": "fminsearch searches for a local minimizer without derivatives, e.g. to calibrate inputs to targets.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/fminsearch.html",
+   "evidence": "Solve unconstrained multivariable local minimization problem using derivative-free method"
+  },
+  {
+   "name": "Bounded nonlinear least squares",
+   "description": "lsqnonlin (Optimization Toolbox) solves bounded nonlinear least-squares fitting problems.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/optim/ug/lsqnonlin.html",
+   "evidence": "Solve nonlinear least-squares (nonlinear data-fitting) problems"
+  },
+  {
+   "name": "Global optimization solvers",
+   "description": "Global Optimization Toolbox offers surrogate, pattern search, genetic algorithm, particle swarm, simulated annealing, multistart and global search for stochastic or black-box objectives.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/gads/index.html",
+   "evidence": "objective or constraint function is continuous, discontinuous, stochastic, does not possess derivatives, or includes simulations or black-box functions"
+  },
+  {
+   "name": "Present value of varying cash flows",
+   "description": "Financial Toolbox's pvvar computes the present value of a varying cash flow at a rate, usable for discounting.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/finance/pvvar.html",
+   "evidence": "calculates present value of a varying cash flow"
+  },
+  {
+   "name": "Read inputs from Excel and other files",
+   "description": "readtable imports text, spreadsheet (Excel), JSON, XML, HTML or Word tables.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/readtable.html",
+   "evidence": "reading column-oriented data from a text file, spreadsheet (including Microsoft Excel ) file, JSON file, XML file, HTML file, or a Microsoft Word document"
+  },
+  {
+   "name": "Write results to spreadsheets",
+   "description": "writetable writes tables to text, spreadsheet or XML files.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/writetable.html",
+   "evidence": "For text and spreadsheet files, each column of each variable in T becomes a column in the output file."
+  },
+  {
+   "name": "Excel link (Spreadsheet Link)",
+   "description": "An Excel add-in exchanges data between Excel and the MATLAB workspace and calls MATLAB from spreadsheets.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/exlink/index.html",
+   "evidence": "connects Excel spreadsheet software with the MATLAB workspace, enabling you to access the MATLAB environment from an Excel spreadsheet"
+  },
+  {
+   "name": "Live scripts exported to documents",
+   "description": "Live scripts combine code, output and text and export to PDF, Word, HTML, LaTeX and other formats.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab_prog/share-live-scripts.html",
+   "evidence": "Export file to documents viewable outside of MATLAB. Supported formats include: PDF Microsoft Word HTML LaTeX"
+  },
+  {
+   "name": "Automated report generation",
+   "description": "MATLAB Report Generator builds PDF, Word, PowerPoint and HTML reports from code using customizable templates.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/rptgen/index.html",
+   "evidence": "generate reports in PDF, Microsoft Word , Microsoft PowerPoint , and HTML"
+  },
+  {
+   "name": "Export figures as vector or raster",
+   "description": "exportgraphics saves plots to image files and PDF or SVG, including vector-only PDF.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/exportgraphics.html",
+   "evidence": "PDF Containing Only Vector Graphics"
+  },
+  {
+   "name": "App Designer for model interfaces",
+   "description": "An interactive environment to lay out apps with UI components and program their behavior, packaged as installers or desktop/web apps.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/app-designer.html",
+   "evidence": "App Designer is an interactive development environment for designing an app layout and programming its behavior."
+  },
+  {
+   "name": "Standalone apps and Excel add-ins (Compiler)",
+   "description": "MATLAB Compiler packages programs as standalone applications, web apps and Excel add-ins that end users run royalty-free with MATLAB Runtime.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/compiler/index.html",
+   "evidence": "share MATLAB programs as standalone applications and web apps ... Excel Add-ins. End users can run your applications royalty-free"
+  },
+  {
+   "name": "Browser access via Web App Server",
+   "description": "MATLAB Web App Server hosts App Designer apps as web apps with OpenID Connect or LDAP authentication.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/webappserver/index.html",
+   "evidence": "Your end-users can access and run the web apps using a browser without installing additional software."
+  },
+  {
+   "name": "Components for other languages (Compiler SDK)",
+   "description": "Compiler SDK builds C/C++ libraries, .NET assemblies, Java classes, Python packages and Docker microservices from MATLAB code.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/compiler_sdk/index.html",
+   "evidence": "build C/C++ shared libraries, Microsoft .NET assemblies, Java classes, Python packages, and Docker container-based microservices"
+  },
+  {
+   "name": "Call Python libraries from MATLAB",
+   "description": "Python modules can be called directly with the py. prefix or pyrun.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/call-python-libraries.html",
+   "evidence": "You can access Python libraries directly from MATLAB by adding the py. prefix to the Python name."
+  },
+  {
+   "name": "Call MATLAB from Python",
+   "description": "The MATLAB Engine API for Python lets Python programs use MATLAB as a computational engine.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab-engine-for-python.html",
+   "evidence": "MATLAB Engine API for Python provides a package for Python to call MATLAB as a computational engine."
+  },
+  {
+   "name": "MATLAB Online in the browser",
+   "description": "MATLAB and Simulink run in a web browser with cloud storage and project collaboration, without installation.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/products/matlab-online.html",
+   "evidence": "collaborate on projects through a web browser without installing software"
+  },
+  {
+   "name": "Git and SVN source control",
+   "description": "Files and projects under Git or SVN can be committed, merged, branched and their history viewed from MATLAB panels.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/source-control.html",
+   "evidence": "perform actions such as committing code, merging changes, and viewing revision history directly from the Source Control, Project, and Files panels"
+  },
+  {
+   "name": "Projects to organize and share work",
+   "description": "Projects find required files, manage and share files and settings, and interact with source control.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/projects.html",
+   "evidence": "Use projects to find files required to run your code, manage and share files and settings, and interact with source control."
+  },
+  {
+   "name": "MATLAB Drive shared folders",
+   "description": "Cloud folders can be shared with edit or view-only permissions or by link; 5 GB free storage.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/products/matlab-drive.html",
+   "evidence": "invite others to join a folder with either edit permissions for collaboration or view-only access"
+  },
+  {
+   "name": "Package and share toolboxes",
+   "description": "Code, data, apps, examples and documentation can be bundled into a single .mltbx installation file.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab_prog/create-and-share-custom-matlab-toolboxes.html",
+   "evidence": "MATLAB generates a single installation file ( .mltbx ) that enables you or others to install your package"
+  },
+  {
+   "name": "Obfuscated P-code files",
+   "description": "pcode creates content-obscured executable .p files from .m code, hiding model code from recipients.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/pcode.html",
+   "evidence": "Create content-obscured, executable files"
+  },
+  {
+   "name": "Unit and performance testing framework",
+   "description": "Tests can be written as scripts, functions or classes with fixtures, parameterization, performance tests and mocks.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab-unit-test-framework.html",
+   "evidence": "write unit tests for your programs ... write performance tests ... using mocked-up dependencies"
+  },
+  {
+   "name": "MATLAB Test add-on",
+   "description": "MATLAB Test generates and manages tests (including with MATLAB Copilot) and offers a Code Quality Dashboard.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab-test/index.html",
+   "evidence": "Generate basic tests or use MATLAB Copilot to generate a suite of tests ... Use the Code Quality Dashboard"
+  },
+  {
+   "name": "Continuous code checking (Code Analyzer)",
+   "description": "The Code Analyzer flags coding problems as you type, some with automatic fixes.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab_prog/check-code-for-errors-and-warnings.html",
+   "evidence": "can automatically check your code for coding problems ... Some messages offer additional information, automatic code correction, or both."
+  },
+  {
+   "name": "Execution-time profiler",
+   "description": "The Profiler records execution time of functions to find bottlenecks.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/profile.html",
+   "evidence": "Use the Profiler to track execution time."
+  },
+  {
+   "name": "Parallel for-loops",
+   "description": "parfor (Parallel Computing Toolbox) runs loop iterations, such as PSA runs, in parallel on local or cluster workers.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/parallel-computing/parfor.html",
+   "evidence": "executes for -loop iterations in parallel on workers in a parallel pool"
+  },
+  {
+   "name": "GPU computing",
+   "description": "gpuArray moves data to a GPU so supported functions run there.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/parallel-computing/gpu-computing-in-matlab.html",
+   "evidence": "Accelerate your code by running MATLAB functions on a GPU"
+  },
+  {
+   "name": "Licence types and annual or perpetual terms",
+   "description": "MathWorks sells Standard, Startups, Academic, Student and Home licences, annual or perpetual; one page view showed an individual suite at USD 940 per year.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "partial",
+   "source_url": "https://www.mathworks.com/pricing-licensing.html",
+   "evidence": "Intended Use | Standard | Startups | Academic | Student | Home ... USD 940 per year"
+  },
+  {
+   "name": "File Exchange community code",
+   "description": "File Exchange hosts free, open-source MATLAB and Simulink code shared by users.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/matlabcentral/fileexchange/",
+   "evidence": "Explore free, open-source MATLAB and Simulink code. Publish your code to help others."
+  },
+  {
+   "name": "Self-paced Onramp courses",
+   "description": "Free interactive Onramp courses (e.g. App Building Onramp) teach MATLAB features.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/matlab/app-designer.html",
+   "evidence": "For a self-paced, interactive course about creating apps in App Designer, see App Building Onramp ."
+  },
+  {
+   "name": "Runnable examples in documentation",
+   "description": "Reference pages include examples that open as live scripts.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mathworks.com/help/econ/dtmc.redistribute.html",
+   "evidence": "Visualize Evolution of State Distribution | Open Live Script"
+  }
+ ],
+ "limits": [
+  {
+   "what": "dtmc supports only time-homogeneous discrete-time chains; time-varying transition matrices must be programmed.",
+   "source_url": "https://www.mathworks.com/help/econ/dtmc.html"
+  },
+  {
+   "what": "fzero only finds roots where the function changes sign (it cannot find a root of x^2).",
+   "source_url": "https://www.mathworks.com/help/matlab/ref/fzero.html"
+  },
+  {
+   "what": "ecdf confidence-bound output is not valid for interval-censored data.",
+   "source_url": "https://www.mathworks.com/help/stats/ecdf.html"
+  },
+  {
+   "what": "The Engine API for Python needs an installed MATLAB; it cannot run on a machine with only MATLAB Runtime.",
+   "source_url": "https://www.mathworks.com/help/matlab/matlab-engine-for-python.html"
+  },
+  {
+   "what": "Distribution objects and the Distribution Fitter app require the separately licensed Statistics and Machine Learning Toolbox.",
+   "source_url": "https://www.mathworks.com/help/stats/distributionfitter-app.html"
+  },
+  {
+   "what": "The Sensitivity Analyzer works on Simulink models, not plain MATLAB code.",
+   "source_url": "https://www.mathworks.com/help/sldo/sensitivity-analysis.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "MATLAB has no built-in health economic functions (ICER, CEAC, EVPI, half-cycle correction); all must be programmed.",
+   "why_unverified": "Absence is not stated in the docs; inferred from the function lists read.",
+   "how_to_test": "Search the MATLAB documentation and File Exchange for 'cost-effectiveness', 'CEAC', 'EVPI'; build a 3-state Markov model with dtmc and check what has to be coded by hand."
+  },
+  {
+   "claim": "Exact list prices of a Standard MATLAB licence and of the toolboxes used above (Statistics, Econometrics, Optimization, Parallel, Compiler, Report Generator).",
+   "why_unverified": "The pricing page is interactive; only one static price (USD 940/year, selection unclear) was readable.",
+   "how_to_test": "On mathworks.com/pricing-licensing select Standard, Individual, annual and perpetual, and add each toolbox to the quote."
+  },
+  {
+   "claim": "MATLAB is faster than Excel or TreeAge for cohort and microsimulation models.",
+   "why_unverified": "Reported by Hollman et al. 2017 (PharmacoEconomics), not by MathWorks documentation.",
+   "how_to_test": "Time the same 10,000-run PSA of a 3-state Markov model in MATLAB (vectorized, then parfor) and in the comparison tool."
+  },
+  {
+   "claim": "HTA agencies accept models built in MATLAB.",
+   "why_unverified": "The HTA acceptance living document covers Excel, TreeAge and R only; no agency statement on MATLAB was found.",
+   "how_to_test": "Ask the target agency (e.g. NICE, CDA-AMC) whether a MATLAB model with MATLAB Runtime executable would be accepted."
+  },
+  {
+   "claim": "A Dirichlet sampler is not built in; Dirichlet draws need normalized gamma draws.",
+   "why_unverified": "Not stated in docs; gamrnd page read but no Dirichlet function seen.",
+   "how_to_test": "Search the Statistics and Machine Learning Toolbox function list for 'dirichlet'."
+  }
+ ]
+}

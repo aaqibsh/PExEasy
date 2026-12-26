@@ -1,0 +1,556 @@
+{
+  "tool": "dampack (Decision-Analytic Modeling Package)",
+  "slug": "dampack",
+  "version": "1.0.2.1000 on CRAN (published 2024-09-30); development version 1.1.0.9000 on GitHub and the pkgdown site (last commit 2026-12-21). Features new in the development version are marked (dev).",
+  "date_read": "2026-12-26",
+  "maintainer": "David Garibay (CRAN maintainer); authors Fernando Alarid-Escudero, Greg Knowlton, Caleb Easterly, Eva Enns and others of the DARTH workgroup; repository DARTH-git/dampack",
+  "kind": "R package",
+  "licence_price": "GPL-3; free on CRAN and GitHub",
+  "platforms": "Any platform running R (CRAN: R >= 3.5; dev: R >= 4.2.0); no compiled code",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=dampack",
+      "title": "CRAN: dampack 1.0.2.1000",
+      "what": "CRAN version, date, authors, licence, 5 vignettes"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/dampack/refman/dampack.html",
+      "title": "dampack reference manual (CRAN)",
+      "what": "Help topics of the CRAN version"
+    },
+    {
+      "url": "https://github.com/DARTH-git/dampack",
+      "title": "dampack GitHub repository (cloned, commit of 2026-12-21)",
+      "what": "Development version 1.1.0.9000 sources: NEWS.md, man pages, vignettes, NAMESPACE"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/",
+      "title": "dampack pkgdown site (1.1.0.9000)",
+      "what": "Home, reference index and articles of the development version"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/news/index.html",
+      "title": "dampack changelog",
+      "what": "Development-version new features, superseded functions, breaking changes, bug fixes"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/dampack.html",
+      "title": "Article: Get started with dampack (dev)",
+      "what": "PSA object, ICERs, CEAC, ELC, EVPI tour"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/basic_cea.html",
+      "title": "Article: Basic Cost Effectiveness Analysis",
+      "what": "calculate_icers, dominance, frontier plots, reference comparisons"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/psa_analysis.html",
+      "title": "Article: Probabilistic Sensitivity Analysis: Analysis",
+      "what": "psa object, plots, CEAC, ELC, metamodel OWSA/TWSA, tornado, optimal strategy plot"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/psa_generation.html",
+      "title": "Article: Probabilistic Sensitivity Analysis: Generation",
+      "what": "gen_psa_samp, run_psa with a user model function"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/dsa_generation.html",
+      "title": "Article: Deterministic Sensitivity Analysis: Generation",
+      "what": "run_owsa_det, run_twsa_det, tornado diagram, two-way plots"
+    },
+    {
+      "url": "https://darth-git.github.io/dampack/articles/voi.html",
+      "title": "Article: Value of Information Analysis",
+      "what": "EVPI, EVPPI and EVSI by metamodels, metamodel diagnostics"
+    }
+  ],
+  "features": [
+    {
+      "name": "Analyzes outputs of any decision model",
+      "description": "dampack works on costs and effects produced by any model in any language or framework, as a base-case vector or a PSA dataset; it does not build models itself.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/dampack-package.html",
+      "evidence": "It works on the outputs of any model, whatever language or framework produced them"
+    },
+    {
+      "name": "Incremental CEA with dominance",
+      "description": "calculate_icers orders strategies by cost, flags strong dominance (D) and extended dominance (ED) and computes ICERs for non-dominated strategies.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calculate_icers.html",
+      "evidence": "assigns them one of three statuses (non-dominated, extended dominated, or dominated), and calculates the incremental cost-effectiveness ratios for the non-dominated strategies"
+    },
+    {
+      "name": "ICERs from PSA means with intervals",
+      "description": "calculate_icers_psa runs the incremental analysis on PSA mean costs and effects, optionally adding 2.5th and 97.5th percentiles.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calculate_icers_psa.html",
+      "evidence": "Optionally, the uncertainty argument can be used to provide the 2.5th and 97.5th quantiles"
+    },
+    {
+      "name": "NMB and NHB in ICER table (dev)",
+      "description": "calculate_icers and calculate_icers_psa gain wtp to add each strategy's net monetary benefit and nhb = TRUE to add net health benefit.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "calculate_icers() and calculate_icers_psa() gain wtp, which adds the net monetary benefit (NMB) of each strategy, and nhb = TRUE, which also adds the net health benefit"
+    },
+    {
+      "name": "Formatted ICER table printing (dev)",
+      "description": "print.icers prints the sequential cost-effectiveness table with currency symbol and digit options.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/print.icers.html",
+      "evidence": "Prints the sequential cost-effectiveness table: each strategy on the frontier is compared with the previous one."
+    },
+    {
+      "name": "Cost-effectiveness frontier plot",
+      "description": "plot.icers draws strategies on the cost-effectiveness plane with the efficient frontier connected, labels for frontier or all strategies, as a ggplot.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/basic_cea.html",
+      "evidence": "the points on the efficient frontier (consisting of all non-dominated strategies) are connected with a solid line. By default, only strategies on the efficient frontier are labeled."
+    },
+    {
+      "name": "Incremental plane with WTP line (dev)",
+      "description": "plot.icers(incremental = TRUE, wtp = ) plots the incremental plane with the least costly frontier strategy at the origin and a willingness-to-pay line.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "plot.icers() gains incremental = TRUE, which plots the incremental cost-effectiveness plane with the first non-dominated strategy ... at the origin, and wtp"
+    },
+    {
+      "name": "Comparison with a reference strategy (dev)",
+      "description": "calculate_ce_ref compares each strategy with a chosen reference (e.g. standard of care): cost and effect differences, CER, quadrant status, NMB difference; plot draws a star on the incremental plane.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calculate_ce_ref.html",
+      "evidence": "the difference in cost and in effect from the reference, the cost-effectiveness ratio (CER) of that difference, and where each strategy lies on the incremental cost-effectiveness plane"
+    },
+    {
+      "name": "Reference comparison with PSA uncertainty (dev)",
+      "description": "calculate_ce_ref_psa adds 95% intervals of differences, the share of samples in each quadrant and the share cost-effective versus the reference.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "From a PSA, uncertainty = TRUE adds 95% intervals for the differences and the proportion of samples in each quadrant of the incremental cost-effectiveness plane"
+    },
+    {
+      "name": "Currency carried through analyses (dev)",
+      "description": "A currency set in calculate_icers or the psa object is used by CEAC, expected loss, EVPI, EVPPI, EVSI and ICER prints and plots.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "The currency of a psa object now carries through to its analyses ... and their plot() and print() methods use it"
+    },
+    {
+      "name": "PSA object with validation",
+      "description": "make_psa_obj combines cost, effectiveness, sampled parameters, an optional other outcome and currency into a psa object, checking the data.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/make_psa_obj.html",
+      "evidence": "Creates an object to hold probabilistic sensitivity analysis data, while checking the data for validity."
+    },
+    {
+      "name": "PSA parameter sample generation",
+      "description": "gen_psa_samp draws parameter sets from normal, log-normal, truncated normal, beta, gamma, Dirichlet, bootstrap (value, weight) and constant distributions with several parameterizations.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/gen_psa_samp.html",
+      "evidence": "generates a data.frame of sampled parameter values from user-specified distributions to be used in a probabilistic sensitivity analysis (PSA)"
+    },
+    {
+      "name": "Joint Dirichlet sampling of competing transitions",
+      "description": "The PSA generation article explains sampling competing transition probabilities jointly (Dirichlet) so they sum to 1.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_generation.html",
+      "evidence": "Probabilities of competing transitions out of the same state must be sampled jointly."
+    },
+    {
+      "name": "Run PSA through a user R model",
+      "description": "run_psa evaluates a user-defined model function on each sampled parameter set and returns psa objects for each requested outcome, with a progress option.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/run_psa.html",
+      "evidence": "run_psa calculates outcomes using a user-defined function and creates PSA objects corresponding to the specified outcomes."
+    },
+    {
+      "name": "Method-of-moments distribution helpers",
+      "description": "beta_params, gamma_params, lnorm_params and dirichlet_params derive distribution parameters from means and standard deviations.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/beta_params.html",
+      "evidence": "calculate the alpha and beta parameters of the beta distribution based on the method of moments using the mean and standard deviation"
+    },
+    {
+      "name": "Dirichlet random generation",
+      "description": "rdirichlet draws random vectors from a Dirichlet distribution.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/rdirichlet.html",
+      "evidence": "Random number generation for the Dirichlet distribution with parameter vector alpha."
+    },
+    {
+      "name": "PSA scatter plot with ellipses",
+      "description": "plot.psa shows PSA samples on the cost-effectiveness plane by strategy with confidence ellipses and centres.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_analysis.html",
+      "evidence": "generates a ggplot showing the cost vs. effectiveness scatter plot of PSA samples, color-coded by strategy ... The ellipses (shown by default)"
+    },
+    {
+      "name": "Incremental PSA scatter versus reference",
+      "description": "plot.psa(ref_str = ) plots samples incremental to a chosen reference strategy; (dev) adds a WTP line and log-scale axes with transformed ellipses.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/plot.psa.html",
+      "evidence": "plot.psa() gains a ref_str argument that plots the PSA on the incremental cost-effectiveness plane relative to a chosen reference strategy"
+    },
+    {
+      "name": "PSA summary statistics",
+      "description": "summary.psa returns mean cost and effect per strategy, optional standard deviations and (dev) mean incremental values versus a reference.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/summary.psa.html",
+      "evidence": "When you call summary() on a psa object, a data.frame is returned that displays the mean cost and mean effect ... If calc_sds is set to TRUE"
+    },
+    {
+      "name": "Cost-effectiveness acceptability curves",
+      "description": "ceac computes the probability each strategy has the highest NMB over WTP values; plot.ceac draws CEACs.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/ceac.html",
+      "evidence": "ceac is used to compute and plot the cost-effectiveness acceptability curves (CEAC) from a probabilistic sensitivity analysis (PSA) dataset."
+    },
+    {
+      "name": "Cost-effectiveness acceptability frontier",
+      "description": "CEAC objects mark the strategy on the frontier at each WTP and plots show the frontier by default.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_analysis.html",
+      "evidence": "By default, the cost-effectiveness acceptability curve frontier is shown."
+    },
+    {
+      "name": "Intervals of WTP per optimal strategy",
+      "description": "summary.ceac lists cost-effective strategies and the WTP intervals over which each is optimal.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/summary.ceac.html",
+      "evidence": "Describes cost-effective strategies and their associated intervals of cost-effectiveness"
+    },
+    {
+      "name": "Expected loss curves",
+      "description": "calc_exp_loss computes expected foregone benefit of each strategy over WTP values; plot.exp_loss draws ELCs, by default on a log scale, with the frontier.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calc_exp_loss.html",
+      "evidence": "The expected loss is the quantification of the foregone benefits when choosing a suboptimal strategy given current evidence."
+    },
+    {
+      "name": "One-way DSA on a user model",
+      "description": "run_owsa_det varies each listed parameter over its range at nsamp points, holding others at base case, calling the user's model function, with a progress bar.",
+      "area": "deterministic sensitivity",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/dsa_generation.html",
+      "evidence": "The dampack functions run_owsa_det and run_twsa_det are used to execute one- and two-way DSA, respectively."
+    },
+    {
+      "name": "Two-way DSA on a user model",
+      "description": "run_twsa_det evaluates the model over an nsamp by nsamp grid of two parameters.",
+      "area": "deterministic sensitivity",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/run_twsa_det.html",
+      "evidence": "This function runs a deterministic two-way sensitivity analysis (TWSA) on a given function that produces outcomes."
+    },
+    {
+      "name": "DSA from externally computed results",
+      "description": "create_dsa_oneway and create_dsa_twoway store results of DSAs run elsewhere; owsa_from_dsa and twsa_from_dsa (dev) turn them into plottable objects without a metamodel.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/owsa_from_dsa.html",
+      "evidence": "Use it when you ran the model yourself and built the object with create_dsa_oneway"
+    },
+    {
+      "name": "One-way sensitivity plot",
+      "description": "plot.owsa plots outcome against parameter value for each strategy, optionally marking base-case points.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/plot.owsa.html",
+      "evidence": "plot.owsa ... basecase"
+    },
+    {
+      "name": "Tornado diagram",
+      "description": "owsa_tornado ranks parameters by outcome change from low to high value for one strategy or the difference between two (select_str), can keep only influential parameters and return the data.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/owsa_tornado.html",
+      "evidence": "A tornado plot is a visual aid used to identify which parameters are driving most of the variation in a specified model outcome."
+    },
+    {
+      "name": "Optimal strategy across parameter ranges",
+      "description": "owsa_opt_strat plots which strategy maximizes the outcome as each parameter varies, with bars meeting at switch points.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/owsa_opt_strat.html",
+      "evidence": "plot the optimal strategy as the parameter values change"
+    },
+    {
+      "name": "Two-way sensitivity plot of optimal regions",
+      "description": "plot.twsa colours the two-parameter space by the strategy that maximizes the outcome, with an optional base-case point.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_analysis.html",
+      "evidence": "shows the range of the two parameters of interest on the axes, with each region color coded according to which strategy maximizes the expected outcome"
+    },
+    {
+      "name": "Threshold-type switch points",
+      "description": "Tornado bars crossing zero and optimal-strategy plots show parameter values at which the preferred strategy changes.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://darth-git.github.io/dampack/articles/dsa_generation.html",
+      "evidence": "A bar that crosses zero marks a parameter whose range includes the threshold at which the preferred strategy changes"
+    },
+    {
+      "name": "One-way and two-way SA from PSA",
+      "description": "owsa_from_psa and twsa_from_psa (formerly owsa/twsa) fit polynomial regression metamodels to PSA output to show expected outcome versus one or two parameters.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/owsa_from_psa.html",
+      "evidence": "This function uses a polynomial regression metamodel to predict the average outcome of a decision-analytic model as a function of a single input parameter."
+    },
+    {
+      "name": "Choice of SA outcome measure",
+      "description": "Sensitivity analyses can use effectiveness, cost, NHB, NMB or the NHB/NMB opportunity loss.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/metamodel.html",
+      "evidence": "either effectiveness (\"eff\"), cost (\"cost\"), net health benefit (\"nhb\"), net monetary benefit (\"nmb\"), or the opportunity loss in terms of NHB or NMB"
+    },
+    {
+      "name": "EVPI per person or population",
+      "description": "calc_evpi computes EVPI across WTP values from PSA, per patient or multiplied by a population; plot.evpi plots it.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/voi.html",
+      "evidence": "EVPI is frequently reported in terms of the net benefit of perfect information per patient, but calc_evpi also provides an option to calculate the total EVPI for an entire population."
+    },
+    {
+      "name": "EVPPI by regression metamodel",
+      "description": "calc_evppi regresses opportunity loss on parameters of interest with GAM (mgcv) or polynomial metamodels, in NMB or NHB, for one or several parameters, optionally scaled to a population.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calc_evppi.html",
+      "evidence": "estimate the Expected Value of Partial Perfect Information (EVPPI) using a linear regression metamodel approach from a probabilistic sensitivity analysis (PSA) dataset."
+    },
+    {
+      "name": "EVSI by Gaussian approximation",
+      "description": "calc_evsi estimates EVSI from PSA alone (Jalal and Alarid-Escudero 2018) for study sizes n given effective prior sample size n0, optionally per parameter.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calc_evsi.html",
+      "evidence": "calc_evsi estimates it from the PSA sample alone, with the Gaussian approximation (GA) of Jalal and Alarid-Escudero (2018)"
+    },
+    {
+      "name": "EVSI curves by sample size or WTP",
+      "description": "plot.evsi plots EVSI against additional sample size for each WTP, or against WTP.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/plot.evsi.html",
+      "evidence": "EVSI is either plotted as a function of additional sample size for each willingness-to-pay threshold provided, or as a function of each willingness-to-pay threshold"
+    },
+    {
+      "name": "Population-scaled VOI",
+      "description": "EVPI, EVPPI and EVSI functions take a pop argument for the total population.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/calc_evppi.html",
+      "evidence": "pop scalar that corresponds to the total population"
+    },
+    {
+      "name": "Regression metamodels with diagnostics",
+      "description": "metamodel fits linear, polynomial or GAM metamodels (one-way or two-way) to PSA output, with print, summary and predict methods to check fit.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/voi.html",
+      "evidence": "they can also be manually called by the user for the diagnosis model fit ... The objects produced by the metamodel() have specialized print, summary, and predict methods."
+    },
+    {
+      "name": "BCEA interoperability (dev)",
+      "description": "bcea_to_psa converts BCEA::bcea output to a dampack psa object and psa_to_bcea does the reverse.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/bcea_to_psa.html",
+      "evidence": "bcea_to_psa() turns the output of BCEA::bcea() into a dampack psa object ... psa_to_bcea() does the reverse"
+    },
+    {
+      "name": "Other outcome alongside cost and effect",
+      "description": "psa and DSA objects can hold a third outcome (e.g. life-years or cases) for analysis.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_analysis.html",
+      "evidence": "A data.frame of a third outcome of interest ... can also optionally be provided to the other_outcome argument."
+    },
+    {
+      "name": "Customizable ggplot2 graphics",
+      "description": "All plots are ggplot objects with options for text size, ticks, limits and labels, and can be extended with ggplot2 layers.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/voi.html",
+      "evidence": "Like all plots in dampack, the evpi plot object is a ggplot object, so we can add (+) any of the normal ggplot adjustments to the plot."
+    },
+    {
+      "name": "Accessible colour palettes (dev)",
+      "description": "Plots default to a colourblind-friendly viridis-based palette, with full colour and black-and-white alternatives.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "Plotting functions now default to an accessible, colorblind-friendly palette (col = \"access\", based on viridis). The previous palettes remain available as col = \"full\" and col = \"bw\"."
+    },
+    {
+      "name": "Strategy names kept as given (dev)",
+      "description": "Strategy names (e.g. 'Standard of care') appear unchanged in tables and legends and must be unique and non-empty.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "Strategy names are now kept exactly as provided in make_psa_obj(), create_dsa_oneway(), create_dsa_twoway()"
+    },
+    {
+      "name": "Example datasets",
+      "description": "PSA datasets for three cancer treatments, a six-strategy frontier that switches three times, C. difficile treatment strategies and 100 hypothetical strategies.",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/index.html",
+      "evidence": "cancer_psa_data ... df_example_psa_elc ... psa_cdiff ... hund_strat"
+    },
+    {
+      "name": "Runnable examples and error messages",
+      "description": "Every exported function has a runnable example; invalid inputs (e.g. misnamed parameters, failing model functions) give informative errors.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html",
+      "evidence": "Every exported function now has a runnable example ... When FUN fails on the PSA parameters, run_psa() now stops with \"FUN is not well defined ...\""
+    },
+    {
+      "name": "Script-based R interface",
+      "description": "All analyses are R functions applied to objects; the reference index lists no graphical interface.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/reference/index.html",
+      "evidence": "Reference index lists R functions, methods and datasets only."
+    },
+    {
+      "name": "Free open-source licence",
+      "description": "GPL-3, free on CRAN and GitHub; developed with NIH funding; issues on GitHub.",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=dampack",
+      "evidence": "License: GPL-3 ... BugReports: https://github.com/DARTH-git/dampack/issues"
+    },
+    {
+      "name": "Vignettes in reading order",
+      "description": "Get started, basic CEA, PSA analysis, VOI, PSA generation and DSA generation vignettes (5 on CRAN, 6 in dev).",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/dampack/articles/index.html",
+      "evidence": "Start with \"Get started\", then read these in order."
+    }
+  ],
+  "limits": [
+    {
+      "what": "dampack analyzes and visualizes model outputs; models themselves must be written by the user (in R for run_psa and DSA functions).",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_generation.html"
+    },
+    {
+      "what": "All value of information functions use the PSA only (no other VOI methods).",
+      "source_url": "https://darth-git.github.io/dampack/articles/voi.html"
+    },
+    {
+      "what": "The user model for DSA/PSA must take a list of parameters and return a data frame with strategy names in the first column.",
+      "source_url": "https://darth-git.github.io/dampack/articles/psa_generation.html"
+    },
+    {
+      "what": "DSA typically varies no more than two parameters at a time; tornado plots hide information and need caution.",
+      "source_url": "https://darth-git.github.io/dampack/articles/dsa_generation.html"
+    },
+    {
+      "what": "In the CRAN version, multi-parameter EVPPI and EVSI omitted lower-order interactions and could be severely underestimated; fixed only in the development version.",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html"
+    },
+    {
+      "what": "Comparisons with a single reference strategy do not replace the fully incremental analysis that HTA guidelines require.",
+      "source_url": "https://darth-git.github.io/dampack/reference/calculate_ce_ref.html"
+    },
+    {
+      "what": "Net health benefit at a WTP of 0 is undefined and gives an error.",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html"
+    },
+    {
+      "what": "calc_evsi's default outcome changed from NHB to NMB in the development version; code relying on the old default must set outcome = 'nhb'.",
+      "source_url": "https://darth-git.github.io/dampack/news/index.html"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "Development-version features (calculate_ce_ref, bcea conversion, NMB columns, accessible palettes) are absent from CRAN 1.0.2.1000.",
+      "why_unverified": "Inferred from the changelog; CRAN binaries not installed.",
+      "how_to_test": "Install dampack from CRAN and from GitHub (remotes::install_github('DARTH-git/dampack')) and compare ls('package:dampack')."
+    },
+    {
+      "claim": "Expected net benefit of sampling or optimal sample size can be derived.",
+      "why_unverified": "EVSI curves are documented but no ENBS or study-cost function was found.",
+      "how_to_test": "Compute calc_evsi over a sequence of n and subtract study costs by hand; check the reference index for any ENBS function."
+    }
+  ]
+}

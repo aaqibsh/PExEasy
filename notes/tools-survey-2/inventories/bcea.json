@@ -1,0 +1,679 @@
+{
+ "tool": "BCEA (Bayesian Cost-Effectiveness Analysis) and BCEAweb",
+ "slug": "bcea",
+ "version": "BCEA 2.4.83 (CRAN, published 2025-11-26); BCEAweb online app and R package (BCEAweb page last updated 7 August 2026; app shows no version number)",
+ "date_read": "2026-12-26",
+ "maintainer": "Gianluca Baio (UCL); authors Baio, Berardi, Heath, Green; BCEAweb by Baio, Hadjipanayiotou, Berardi, Heath",
+ "kind": "R package and web app",
+ "licence_price": "Free; BCEA GPL-3 (CRAN); BCEAweb free online and as an R package from r-universe/GitHub",
+ "platforms": "R (>= 4.1.0) on Windows, macOS, Linux; BCEAweb in any modern browser (online at UCL) or locally through R",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=BCEA",
+   "title": "CRAN: BCEA: Bayesian Cost Effectiveness Analysis (2.4.83)",
+   "what": "Package description, version, licence, authors, dependencies, links"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "title": "BCEA reference manual (CRAN)",
+   "what": "Every documented function: bcea(), plots, EVPPI, info-rank, risk aversion, mixed analysis, structural PSA, tables"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/BCEA/news/news.html",
+   "title": "BCEA NEWS (CRAN)",
+   "what": "Release notes 1.0 to 2.4.83 (removal of make.report, plotly, setters, evppi via voi)"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/BCEA/vignettes/BCEA_package.html",
+   "title": "BCEA vignette (CRAN)",
+   "what": "Pointer to the book, examples page and pkgdown site"
+  },
+  {
+   "url": "https://gianluca.statistica.it/software/bcea/",
+   "title": "BCEA: An R package to perform Bayesian Cost-Effectiveness Analysis (official page)",
+   "what": "Overview, example summary output, installation (CRAN, r-universe, GitHub), books"
+  },
+  {
+   "url": "https://gianluca.statistica.it/software/bceaweb/",
+   "title": "BCEAweb: A web-application to front-end the R package BCEA (official page)",
+   "what": "Where to access BCEAweb, local install, example input files"
+  },
+  {
+   "url": "https://egon.stats.ucl.ac.uk/projects/BCEAweb/",
+   "title": "BCEAweb online app (Welcome page and tab texts)",
+   "what": "Tabs: parameter simulations, economic analysis, uncertainty analysis, value of information, report; input formats; EVPPI options"
+  },
+  {
+   "url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "title": "BCEA book 2nd ed., Chapter 5: BCEAweb, a user-friendly web app to use BCEA",
+   "what": "Full description of BCEAweb: data import, check assumptions, economic analysis, PSA, VoI, report, local use"
+  },
+  {
+   "url": "https://n8thangreen.github.io/BCEA/",
+   "title": "BCEA pkgdown site (home and article list)",
+   "what": "Features overview, articles, cheatsheet, contributing"
+  },
+  {
+   "url": "https://n8thangreen.github.io/BCEA/articles/ceac.html",
+   "title": "BCEA article: Cost-Effectiveness Acceptability Curve Plots",
+   "what": "CEAC for two and multiple interventions, pairwise vs reference, plot options"
+  },
+  {
+   "url": "https://n8thangreen.github.io/BCEA/articles/ceplane.html",
+   "title": "BCEA article: Cost-effectiveness plane",
+   "what": "CE plane options and graph engines"
+  },
+  {
+   "url": "https://n8thangreen.github.io/BCEA/articles/CEriskav.html",
+   "title": "BCEA article: Risk Aversion Analysis",
+   "what": "CEriskav() usage and plots"
+  },
+  {
+   "url": "https://n8thangreen.github.io/BCEA/articles/paired_vs_multiple_comps.html",
+   "title": "BCEA article: Paired vs Multiple Comparisons",
+   "what": "CEAC/EIB versus a reference or all interventions simultaneously"
+  },
+  {
+   "url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "title": "Zorginstituut Nederland (2022): Appendix to the guideline for cost-effectiveness models in R, permitted packages and versions",
+   "what": "Third-party HTA body list of R packages accepted for CE models (lists BCEA 2.4.1)"
+  }
+ ],
+ "features": [
+  {
+   "name": "Import PSA simulations of costs and effects",
+   "description": "bcea() takes matrices of simulated effects and costs (rows = simulations, columns = interventions) from any probabilistic model, Bayesian MCMC or bootstrap; BCEAweb imports them from CSV, BUGS coda files or an RDS file.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "The only inputs needed are the outputs of a probabilistic health economic model, be it frequentist (based for example on bootstrapping techniques) or fully Bayesian."
+  },
+  {
+   "name": "Import parameter simulations for checks and EVPPI",
+   "description": "BCEAweb's first tab uploads the simulated values of all model parameters as a CSV spreadsheet, BUGS/JAGS coda files (index file plus one file per chain) or an RDS object saved from R.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "The data can be fed into the web app in three different formats: Spreadsheet... BUGS... R, by providing an RDS file"
+  },
+  {
+   "name": "Prepare MCMC parameter samples for VoI",
+   "description": "createInputs() reads parameter simulations from rjags, BUGS, Stan (via rstan::extract), data frames or CSV/TXT files and removes constant columns and parameters that are linear combinations of others.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "createInputs also checks for linear dependency among columns of the PSA samples or columns having constant values and removes them"
+  },
+  {
+   "name": "Willingness-to-pay grid definition",
+   "description": "The threshold is evaluated on a grid from 0 to Kmax (default 50,000, 501 points) or a user-supplied vector k; BCEAweb sets minimum, maximum and step of the grid.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The willingness to pay is then approximated on a discrete grid in the interval [0, Kmax]... composed of 501 elements if k = NULL"
+  },
+  {
+   "name": "Reference intervention and intervention labels",
+   "description": "The user chooses which intervention is the reference and names the interventions (bcea() ref and interventions arguments; BCEAweb fields after upload).",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "These are the names of the compared interventions, which can be changed by the user, and the intervention chosen as reference."
+  },
+  {
+   "name": "Select subsets of comparisons",
+   "description": "The comparison argument (or .comparison in bcea()) restricts results and plots to any subset of pairwise comparisons against the reference.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Any subset of the possible comparisons can be selected (e.g., comparison=c(1,3) or comparison = 2)."
+  },
+  {
+   "name": "Setter functions to modify analysis objects",
+   "description": "setComparisons(), setKmax() and setReferenceGroup() change the comparison set, maximum willingness to pay or reference of an existing bcea object and recompute results.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/news/news.html",
+   "evidence": "maximum willingness to pay and the reference group can be set with setKmax() and setReferenceGroup(), respectively."
+  },
+  {
+   "name": "Incremental cost-effectiveness ratio",
+   "description": "Computes the ICER for each comparison from the mean incremental costs and effects of the simulations (compute_ICER(); shown in summaries and on the CE plane).",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "ICER: The value of the Incremental Cost-Effectiveness Ratio."
+  },
+  {
+   "name": "Net monetary benefit and incremental benefit",
+   "description": "Computes the net benefit of each intervention and the incremental benefit distribution for every willingness-to-pay value and comparison (compute_U(), compute_IB()).",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Sample of incremental net monetary benefit for each willingness-to-pay threshold, k, and comparator."
+  },
+  {
+   "name": "Expected incremental benefit plot with intervals",
+   "description": "eib.plot() draws expected incremental benefit against willingness to pay with credible intervals (quantile or normal approximation, chosen level) and break-even lines; BCEAweb tab 2.3 shows it with 95% intervals.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Produces a plot of the Expected Incremental Benefit (EIB) as a function of the willingness to pay."
+  },
+  {
+   "name": "Break-even threshold identification",
+   "description": "Finds the willingness-to-pay values where the optimal decision changes (k*) and reports the decision rule in the summary.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/bcea/",
+   "evidence": "Optimal decision: choose Standard care for k < 20100 and Vaccination for k >= 20100"
+  },
+  {
+   "name": "Optimal intervention at each threshold",
+   "description": "Identifies the intervention with the highest expected net benefit at every grid value (best, best_interv_given_k()).",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Select the best option for each value of willingness to pay."
+  },
+  {
+   "name": "Cost-effectiveness analysis summary table",
+   "description": "summary() prints expected net benefits, EIB, CEAC, ICER, the optimal intervention and EVPI at a chosen threshold; BCEAweb tab 2.1 shows the same summary.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Prints a summary table with some information on the health economic output and synthetic information on the economic measures (EIB, CEAC, EVPI)."
+  },
+  {
+   "name": "Journal-style cost-effectiveness results table",
+   "description": "ce_table() and tabulate_means() produce a table of mean costs, effects, increments and ICERs as commonly shown in a journal paper.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Cost-effectiveness summary statistics table. As is commonly shown in a journal paper."
+  },
+  {
+   "name": "Table of simulation statistics",
+   "description": "sim_table() gives per-simulation net benefits, maximum utility, incremental benefit, opportunity loss and value of information at a chosen threshold.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "produces a summary table of the simulations from the cost-effectiveness analysis."
+  },
+  {
+   "name": "Cost-effectiveness efficiency frontier plot",
+   "description": "ceef.plot() draws the efficiency frontier on the CE plane with dominance regions, optional threshold limit, axis flip and start from origin; BCEAweb tab 2.4 shows plot and table.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "If the option dominance is set to TRUE, the dominance regions are plotted, indicating the areas of dominance."
+  },
+  {
+   "name": "Frontier summary with dominance types",
+   "description": "The frontier summary lists interventions on the frontier with slopes (ICERs) and dominated interventions with their type of dominance, including average costs and benefits.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The frontier table includes the slope for the increase in the frontier and the non-frontier table displays the dominance type of each dominated intervention."
+  },
+  {
+   "name": "Four-panel summary plot",
+   "description": "plot() of a bcea object shows the CE plane, EIB, CEAC and EVPI in one figure.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Plots in a single graph the Cost-Effectiveness plane, the Expected Incremental Benefit, the CEAC and the EVPI."
+  },
+  {
+   "name": "Risk aversion analysis",
+   "description": "CEriskav() replaces the linear utility with one that includes a risk aversion parameter (several values) and plot() shows EIB and EVPI for each value.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Extends the standard cost-effectiveness analysis to modify the utility function so that risk aversion of the decision maker is explicitly accounted for."
+  },
+  {
+   "name": "Mixed analysis with market shares",
+   "description": "mixedAn() evaluates the case where several interventions share the market (user market shares, uniform by default) and compares its EVPI with the optimal choice.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Runs the cost-effectiveness analysis, but accounts for the fact that more than one intervention is present on the market."
+  },
+  {
+   "name": "Cost-effectiveness plane scatter plot",
+   "description": "ceplane.plot() plots simulated incremental costs and effects with the ICER and the acceptability area for a threshold, for one or several comparisons; in BCEAweb the threshold and reference change interactively.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Produces a scatter plot of the cost-effectiveness plane, together with the sustainability area, as a function of the selected willingness to pay threshold."
+  },
+  {
+   "name": "CE plane contour plots with quadrant probabilities",
+   "description": "contour() overlays contours of the bivariate density of incremental effects and costs and prints the probability of each quadrant; contour2() adds the acceptability area.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "superimposes a contour of the distribution and prints the estimated value of the probability of each quadrant"
+  },
+  {
+   "name": "Incremental benefit density plot",
+   "description": "ib.plot() plots a kernel density estimate of the incremental benefit distribution at a chosen threshold, with user bandwidth.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Plots the distribution of the Incremental Benefit (IB) for a given value of the willingness to pay threshold."
+  },
+  {
+   "name": "Cost-effectiveness acceptability curve",
+   "description": "ceac.plot() plots the probability that the reference is cost-effective against each comparator over the threshold grid; BCEAweb tab 3.1 shows it with a downloadable table.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Produces a plot of the Cost-Effectiveness Acceptability Curve (CEAC) against the willingness to pay threshold."
+  },
+  {
+   "name": "Multiple-comparison CEAC",
+   "description": "multi.ce() computes the probability that each intervention is the most cost-effective at each threshold, plotted with ceac.plot(); BCEAweb tab 3.2.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Computes and plots the probability that each of the n_int interventions being analysed is the most cost-effective and the cost-effectiveness acceptability frontier."
+  },
+  {
+   "name": "Cost-effectiveness acceptability frontier",
+   "description": "ceaf.plot() plots the probability of cost-effectiveness of the optimal intervention at each threshold; BCEAweb tab 3.3 with a downloadable CEAF table.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Produces a plot the Cost-Effectiveness Acceptability Frontier (CEAF) against the willingness to pay threshold."
+  },
+  {
+   "name": "Structural uncertainty by model averaging",
+   "description": "struct.psa() weights several competing Bayesian models (from DIC or user weights, e.g. expert opinion) and combines their costs and effects into one bcea analysis.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Computes the weights to be associated with a set of competing models in order to perform structural PSA."
+  },
+  {
+   "name": "Expected value of perfect information curve",
+   "description": "Computes EVPI over the threshold grid (compute_EVI()) and plots it with evi.plot(); BCEAweb tab 4.1 with a downloadable EVPI table.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Plots the Expected Value of Information (EVI) against the willingness to pay."
+  },
+  {
+   "name": "Opportunity loss per simulation",
+   "description": "Computes the opportunity loss and value of information arrays for each simulation and threshold (compute_ol(), compute_vi()).",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The difference between the maximum utility computed for the current parameter configuration (e.g. at the current simulation) U^* and the current utility"
+  },
+  {
+   "name": "EVPPI by GAM regression",
+   "description": "evppi() estimates partial EVPI by generalized additive model regression (default below 5 parameters) with tensor-product or additive formulas; BCEAweb offers GAM for up to 5 parameters (full interaction or separate).",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "If method = \"GAM\"... the computations are based on GAM regression. The user can also specify the formula for the regression."
+  },
+  {
+   "name": "EVPPI by Gaussian process regression",
+   "description": "method = \"GP\" uses the Strong et al. Gaussian process regression, with a user number of PSA runs for the hyperparameters (default 500); also selectable in BCEAweb.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "This is used if method=\"GP\"... the user can also specify the number of PSA runs that should be used to estimate the hyperparameters"
+  },
+  {
+   "name": "EVPPI by INLA-SPDE regression",
+   "description": "The INLA/SPDE Gaussian process method (Heath et al.) handles larger parameter subsets, with interaction order and mesh controls; BCEAweb exposes interaction orders and standardised mesh controls.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The multi-parameter EVPPI is calculated using the SPDE-INLA regression method for Gaussian Process regression developed by Heath et al. (2015)."
+  },
+  {
+   "name": "Single-parameter EVPPI by Strong-Oakley and Sadatsafavi",
+   "description": "For single parameters, the Strong and Oakley (n.blocks) and Sadatsafavi et al. (n.seps) methods remain available, mainly for backward compatibility.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The method of Strong & Oakley use method as string so... The method of Sadatsafavi et al. where method takes as value a string of either sad or sal."
+  },
+  {
+   "name": "Separate regression methods for costs and effects",
+   "description": "The method argument can be a list giving one regression method for effects and another for costs.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The first element in the list is a vector giving the regression method for the effects. The second gives the regression method for the costs."
+  },
+  {
+   "name": "EVPPI plot against overall EVPI",
+   "description": "plot() of an evppi object shows the EVPPI for the selected parameters together with the overall EVPI across thresholds; BCEAweb tab 4.3 also offers a downloadable EVPPI table.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "In addition to a plot comparing the full-model EVPI and the EVPPI for the selected parameter (or set of parameters)"
+  },
+  {
+   "name": "Info-rank plot of parameter importance",
+   "description": "info.rank() draws a tornado-like bar chart of single-parameter EVPPI as a share of EVPI (or absolute EVPPI) at a threshold, returning the ranking table; BCEAweb tab 4.2.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Produces a plot similar to a tornado plot, but based on the analysis of the EVPPI."
+  },
+  {
+   "name": "EVPPI regression diagnostics",
+   "description": "diag.evppi() draws residual-versus-fitted and Q-Q plots of the EVPPI regression; BCEAweb has a Diagnostics tab with residual plots for costs and outcomes.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "The plot is used to detect non-linearity, unequal error variances, and outliers."
+  },
+  {
+   "name": "Distribution checks of parameter samples",
+   "description": "BCEAweb shows a histogram (adjustable bins) and summary statistics for any uploaded parameter so modellers can check the sampled distributions against their assumptions.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "the web app will immediately show an histogram of the distribution of the first parameter in the dataset, together with a table reporting summary statistics"
+  },
+  {
+   "name": "MCMC convergence diagnostics",
+   "description": "For BUGS or R inputs with several chains, BCEAweb adds trace plots, Gelman-Rubin plots, effective sample size and autocorrelation.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "additional diagnostic tools will appear... the Gelman-Rubin plots and an analysis of the effective sample size and of the autocorrelation."
+  },
+  {
+   "name": "Automated test suite",
+   "description": "The package has a testthat test suite, started in version 2.4.1.1 and described then as not yet comprehensive.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "partial",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/news/news.html",
+   "evidence": "Testing suite started. This is not comprehensive as of yet."
+  },
+  {
+   "name": "Web front-end without writing code",
+   "description": "BCEAweb, an R Shiny app, gives access to most BCEA analyses through a browser, aimed at users who do not use R.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "The main objective of BCEAweb is to make all the functionalities included in BCEA available and easy to use for everyone, without writing a single line of code."
+  },
+  {
+   "name": "Launch BCEAweb from R with model objects",
+   "description": "The BCEAweb R package opens the app locally; BCEAweb(e, c, parameters) passes effect, cost and parameter matrices so nothing has to be uploaded.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "You can optionally pass as arguments the simulation matrices for the effectiveness and cost, as well as a matrix with the simulations for all the relevant model parameters."
+  },
+  {
+   "name": "Query results at a chosen threshold",
+   "description": "In BCEAweb the CEAC, CEAF and EVPI values can be read for any threshold of the grid from a drop-down menu.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "the CEAC or CEAF estimates can be queried for any given threshold value included in the grid approximation... directly in the web app."
+  },
+  {
+   "name": "Three graphics engines including interactive plotly",
+   "description": "Plots can be drawn with base R, ggplot2 or interactive plotly, per call or globally with options(bcea.graph); not every plot has a plotly version.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "Should (partial-) match the three options \"base\", \"ggplot2\" or \"plotly\"."
+  },
+  {
+   "name": "Plot customisation options",
+   "description": "Plot functions accept colours, point sizes and shapes, legend position, axis limits, currency prefix, ICER labels and ggplot2 themes.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "currency: Currency prefix to cost differential values. Applies to ggplot2 only. icer_annot: Annotates each ICER point with a text label."
+  },
+  {
+   "name": "Exported building-block compute functions",
+   "description": "Exported compute_* functions (CEAC, EIB, EVI, IB, ICER, U, Ustar, kstar, ol, vi) and the new_bcea() constructor let programmers reuse each statistic.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/news/news.html",
+   "evidence": "new_bcea() composed of smaller HEE statistics functions with names starting with compute_* e.g. compute_CEAC(), compute_EIB()"
+  },
+  {
+   "name": "Downloadable result tables in CSV",
+   "description": "BCEAweb downloads the CEAC, CEAF, EVPI, info-rank and EVPPI tables as CSV files.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://egon.stats.ucl.ac.uk/projects/BCEAweb/",
+   "evidence": "Download CEAC table... Download CEAF table... Download EVPI table... Download Info-rank table... Download EVPPI table"
+  },
+  {
+   "name": "Modular report in PDF or Word",
+   "description": "BCEAweb's Report tab builds a standardised report from ticked sections (model checks, CE analysis, plane, EIB, frontier, CEACs, CEAF, EVPI, info-rank, EVPPI) with brief interpretations.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "exporting a modular summary in Word or pdf format, which also includes brief and flexible interpretations of the results."
+  },
+  {
+   "name": "Server-side computation for the online app",
+   "description": "When used online, BCEAweb runs all calculations on the UCL server, so the user's device only needs a browser.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "When accessing it through the internet, all the calculations are performed by the server"
+  },
+  {
+   "name": "Local use for confidential data",
+   "description": "BCEAweb can run on the user's own machine when there is no connection or when sensitive data cannot be shared on the internet.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+   "evidence": "The application can also be run locally, when a connection is not available or when potentially sensitive data cannot be shared on the internet"
+  },
+  {
+   "name": "Free open-source GPL-3 licence",
+   "description": "BCEA is free software under GPL-3, distributed on CRAN.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=BCEA",
+   "evidence": "License: GPL-3"
+  },
+  {
+   "name": "Installation from CRAN, r-universe or GitHub",
+   "description": "Stable version from CRAN, more frequently updated version from r-universe, development code from GitHub; BCEAweb from r-universe or GitHub.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/bcea/",
+   "evidence": "We recommend using the r-universe version, as it will fix minor issues that may become known quicker than the stable version on CRAN."
+  },
+  {
+   "name": "Issue tracker and contributor guidelines",
+   "description": "Bugs and support requests go to the GitHub issue tracker; contributions by pull request under contributing guidelines and a code of conduct.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://n8thangreen.github.io/BCEA/",
+   "evidence": "To report issues and/or seek support, please file a new ticket in the issue tracker."
+  },
+  {
+   "name": "Listed by Dutch HTA body for R models",
+   "description": "Zorginstituut Nederland's 2022 appendix lists BCEA (version 2.4.1) among R packages accepted for building cost-effectiveness models (third-party document).",
+   "area": "other",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "evidence": "De lijst hieronder is de lijst die op dit moment de packages bevat die geaccepteerd worden door het Zorginstituut... BCEA ... 2.4.1"
+  },
+  {
+   "name": "Companion book (Springer, two editions)",
+   "description": "Bayesian Cost-Effectiveness Analysis with the R package BCEA (2017; 2nd edition 2025), with chapters readable online, documents the package and BCEAweb.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/bcea/",
+   "evidence": "Baio, G, A Heath, A Berardi, and N Green. 2025. Bayesian Cost-Effectiveness Analysis with the R Package BCEA (2nd Edition). Springer."
+  },
+  {
+   "name": "Package website articles and cheatsheet",
+   "description": "The pkgdown site has articles on CEAC, efficiency frontier, CE plane, risk aversion, contour and EIB plots, paired versus multiple comparisons and setters, plus a cheatsheet.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://n8thangreen.github.io/BCEA/",
+   "evidence": "Examples of using specific functions and their different arguments are given in these articles"
+  },
+  {
+   "name": "Example datasets (vaccine, smoking, statins)",
+   "description": "Bundled results of Bayesian models for influenza vaccination, four smoking cessation interventions and six statins (two evidence-synthesis models) for practice.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+   "evidence": "This data set contains the results of a Bayesian analysis modeling the clinical outputs and costs for an economic evaluation of four different smoking cessation interventions."
+  },
+  {
+   "name": "Welcome tutorial and example input files",
+   "description": "BCEAweb's landing page gives a short guide and downloadable Vaccine example files (parameter spreadsheet, BUGS coda zip, PSA costs and effects).",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/bceaweb/",
+   "evidence": "The landing page of the web-app has a very short tutorial proving a very brief guide and pointing to files that can be downloaded to test its functions."
+  }
+ ],
+ "limits": [
+  {
+   "what": "BCEA post-processes simulations; it does not build the economic model, which must be run elsewhere to produce (e, c) simulations.",
+   "source_url": "https://gianluca.statistica.it/software/bcea/"
+  },
+  {
+   "what": "Not all plotting functions have a plotly implementation.",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html"
+  },
+  {
+   "what": "make.report() was removed from the package; automatic PDF/Word reports are only produced through BCEAweb.",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/news/news.html"
+  },
+  {
+   "what": "Multi-parameter versions of the Strong-Oakley and Sadatsafavi EVPPI methods are deprecated (single parameter only).",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html"
+  },
+  {
+   "what": "ceef.plot() is not compatible with bcea objects created with versions before 2.1-0.",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html"
+  },
+  {
+   "what": "A willingness-to-pay grid k of length 1 gives empty plots.",
+   "source_url": "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html"
+  },
+  {
+   "what": "BCEAweb: some more complex options are only available in the R terminal version of BCEA.",
+   "source_url": "https://egon.stats.ucl.ac.uk/projects/BCEAweb/"
+  },
+  {
+   "what": "BCEAweb: GAM regression for EVPPI is offered for up to 5 parameters.",
+   "source_url": "https://egon.stats.ucl.ac.uk/projects/BCEAweb/"
+  },
+  {
+   "what": "BCEAweb: EVPPI and info-rank need both the parameter simulations and the economic results uploaded.",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5"
+  },
+  {
+   "what": "BCEAweb: MCMC diagnostics (Gelman-Rubin, effective sample size, autocorrelation) are not offered for spreadsheet input.",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5"
+  },
+  {
+   "what": "BCEAweb: the threshold range (maximum minus minimum) must be divisible by the step.",
+   "source_url": "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "BCEAweb can draw its plots with any of BCEA's three graphics engines (base, ggplot2, plotly).",
+   "why_unverified": "Stated in the book chapter, but the app's tab texts show no engine selector.",
+   "how_to_test": "Open the online BCEAweb, load PSA_vaccine.csv in tab 2, run the analysis and look for a base/ggplot2/plotly choice on the CE plane and CEAC tabs."
+  },
+  {
+   "claim": "The INLA-SPDE EVPPI method works in the online BCEAweb.",
+   "why_unverified": "INLA must be installed on the server; the app only shows the option.",
+   "how_to_test": "Upload Vaccine_spreadsheet.csv (tab 1) and PSA_vaccine.csv (tab 2), select 5 or more parameters in tab 4.3, choose INLA-SPDE and press Run."
+  },
+  {
+   "claim": "Risk aversion, mixed (market share) analysis and structural PSA are R-only and not in BCEAweb.",
+   "why_unverified": "These analyses are documented for the R package; the BCEAweb tab list does not mention them (absence not stated).",
+   "how_to_test": "Browse all BCEAweb tabs after running the Vaccine example and look for risk aversion, market shares or model averaging inputs."
+  },
+  {
+   "claim": "The BCEAweb report includes brief interpretations of each result.",
+   "why_unverified": "Book chapter statement; report content not inspected.",
+   "how_to_test": "In tab 5 tick CE plane and CEAC, download the Word report and check for interpretation text under each figure."
+  },
+  {
+   "claim": "BCEAweb handles large PSA uploads (e.g. 10,000 simulations, 50 parameters).",
+   "why_unverified": "No upload size or row limit is documented.",
+   "how_to_test": "Upload a 10,000-row parameter CSV and matching costs/effects, run EVPI and a 10-parameter EVPPI, and note errors and run time."
+  }
+ ]
+}

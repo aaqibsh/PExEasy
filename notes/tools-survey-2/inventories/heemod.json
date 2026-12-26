@@ -1,0 +1,1022 @@
+{
+  "tool": "heemod (Markov Models for Health Economic Evaluations)",
+  "slug": "heemod",
+  "version": "1.1.1 (CRAN, published 2026-12-04; pkgdown site shows 1.1.0)",
+  "date_read": "2026-12-26",
+  "maintainer": "Kevin Zarca (with Antoine Filipovic-Pierucci); repository aphp/heemod (AP-HP)",
+  "kind": "R package",
+  "licence_price": "GPL (>= 3); free on CRAN",
+  "platforms": "Any platform running R (>= 4.1.0); CRAN binaries for Windows and macOS, source for Linux; no compiled code",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=heemod",
+      "title": "CRAN: heemod 1.1.1",
+      "what": "Version, date, authors, licence, dependencies, list of 12 vignettes"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html",
+      "title": "heemod reference manual (all help topics)",
+      "what": "Every exported and documented function with arguments and details"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "title": "heemod changelog",
+      "what": "Release history 0.2.0 to 1.1.0: added, renamed and removed features"
+    },
+    {
+      "url": "https://aphp.github.io/heemod/",
+      "title": "heemod pkgdown home page",
+      "what": "Main and other features list, installation, citation"
+    },
+    {
+      "url": "https://aphp.github.io/heemod/reference/index.html",
+      "title": "heemod package index",
+      "what": "Grouped list of exported functions"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "title": "Vignette: An Introduction to heemod",
+      "what": "Basic workflow, plots, convenience functions, transition costs, parallel computing"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/b_time_dependency.html",
+      "title": "Vignette: Time-varying values",
+      "what": "model_time and state_time, state_time_limit"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/c_homogeneous.html",
+      "title": "Vignette: Simple Markov Models (Homogeneous)",
+      "what": "HIV example, complement C, dispatch_strategy, summary and plots"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/d_non_homogeneous.html",
+      "title": "Vignette: Time-varying Markov Models (Non-Homogeneous)",
+      "what": "THR example, WHO mortality, Weibull revision, starting values"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/e_probabilistic.html",
+      "title": "Vignette: Probabilistic Uncertainty Analysis",
+      "what": "Resampling distributions, CE plane, CEAC, EVPI, covariance analysis, BCEA and SAVI"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/f_sensitivity.html",
+      "title": "Vignette: Deterministic Sensitivity Analysis",
+      "what": "define_dsa, run_dsa, simple and difference tornado plots"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/g_heterogeneity.html",
+      "title": "Vignette: Heterogeneity & Demographic Analysis",
+      "what": "update() over population tables, weights, combined model"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/h_tabular.html",
+      "title": "Vignette: Tabular Input",
+      "what": "Model specification from csv/xls/xlsx files, reference file, options"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/i_reproduction.html",
+      "title": "Vignette: Reproducing Exact Results from DMHEE",
+      "what": "Exact reproduction of Briggs et al. textbook HIV and THR results"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/j_survival.html",
+      "title": "Vignette: Survival models",
+      "what": "Survival distributions, fits, tables, HR/OR/AF, join, mix, add_hazards, PSM"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/j_survival_2_psa.html",
+      "title": "Vignette: Survival Models Part 2 - PSA",
+      "what": "resample_surv for parametric and data-based survival in PSA"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/heemod/vignettes/k_calibration.html",
+      "title": "Vignette: Calibrating heemod models",
+      "what": "calibrate_model, define_calibration_fn, optimizers, multiple starts"
+    },
+    {
+      "url": "https://arxiv.org/abs/1702.03252",
+      "title": "Filipovic-Pierucci, Zarca, Durand-Zaleski (2017) Markov Models for Health Economic Evaluation: The R Package heemod, arXiv",
+      "what": "Package paper (abstract read): features, design and implementation"
+    }
+  ],
+  "features": [
+    {
+      "name": "Markov cohort state-transition model",
+      "description": "Builds cohort Markov models from a transition matrix (define_transition), state values (define_state) and a strategy (define_strategy), run with run_model for a set number of cycles.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "evidence": "When building a Markov model ... Specify transition probabilities ... Specify values attached to states ... Combine this information and run the model."
+    },
+    {
+      "name": "Multiple strategies compared in one run",
+      "description": "run_model takes several strategies that share states and state value names and compares them; strategies differ only in matrix cells and state values.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_model",
+      "evidence": "Runs one or more strategy. When more than one strategy is provided, all strategies should have the same states and state value names."
+    },
+    {
+      "name": "Time-inhomogeneous Markov models (model time)",
+      "description": "Transition probabilities and state values can depend on time since model start through the model_time variable (for example age = initial age + model_time).",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/b_time_dependency.html",
+      "evidence": "These two situations can be modelled using the model_time ... and state_time variables, respectively."
+    },
+    {
+      "name": "Semi-Markov models (time in state)",
+      "description": "Values and probabilities can depend on time spent in a state via state_time; such states are automatically expanded into implicit tunnel states.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_strategy",
+      "evidence": "State values and transition probabilities referencing state_time are automatically expanded to implicit tunnel states."
+    },
+    {
+      "name": "Limit on tunnel-state expansion",
+      "description": "state_time_limit caps state expansion globally, per state or per strategy and state; the last cycle's value is repeated afterwards to save run time.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/b_time_dependency.html",
+      "evidence": "it is possible to limit the number of state expansion with state_time_limit ... The last cycle value is repeated until the end."
+    },
+    {
+      "name": "Tunnel state expansion function",
+      "description": "expand_state expands transition matrices, state lists and initial counts relying on state_time into a series of tunnel states.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+expand_state",
+      "evidence": "expands states relying on state_time in a series of tunnels states."
+    },
+    {
+      "name": "Transition costs via transition states",
+      "description": "One-off costs or utility changes on a transition are modelled by adding a transition (tunnel) state by hand, as described in the introduction vignette.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "evidence": "Transition costs between states can be defined by adding an additional state called a transition state. This is a special case of a tunnel state."
+    },
+    {
+      "name": "Partitioned survival model",
+      "description": "define_part_surv builds a 3- or 4-state partitioned survival model from PFS and OS curves (flexsurvreg fits or defined distributions), with optional terminal state and cycle length.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_part_surv",
+      "evidence": "Define a partitioned survival model with progression-free survival and overall survival."
+    },
+    {
+      "name": "PSM guard when OS falls below PFS",
+      "description": "In partitioned survival models, when OS is lower than PFS the transition probability is forced to 0.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "For PSM, when OS is lower to PFS, force the transition probability to be 0"
+    },
+    {
+      "name": "Decision trees as special Markov models",
+      "description": "The introduction states decision trees are a subset of Markov models and can be specified with the package; there is no dedicated tree function.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "evidence": "Note that decision trees are actually a subset even of Markov model, and thus can be specified easily with this package."
+    },
+    {
+      "name": "Sequential parameter definitions",
+      "description": "define_parameters defines named expressions evaluated in order (later ones can use earlier ones), dplyr-mutate style, optionally time-dependent.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_parameters",
+      "evidence": "Parameters are defined sequentially, parameters defined earlier can be called in later expressions."
+    },
+    {
+      "name": "Combine parameter objects",
+      "description": "A c() method combines outputs of define_parameters into one parameter set.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Created method c.uneval_parameters() to combine outputs of define_parameters()."
+    },
+    {
+      "name": "Complement probability alias C",
+      "description": "In a transition matrix row, C stands for one minus the sum of the other probabilities in the row.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_transition",
+      "evidence": "The complementary probability of all other row probabilities can be conveniently referred to as C."
+    },
+    {
+      "name": "Strategy-specific values",
+      "description": "dispatch_strategy returns a different value per strategy name, so one parameter or state definition can serve several strategies.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+dispatch_strategy",
+      "evidence": "Returns different values depending on the strategy."
+    },
+    {
+      "name": "Modify parameters, matrices and states",
+      "description": "modify() replaces existing parameters, transition matrix cells (cell_x_y) or state values in defined objects without rebuilding them.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+modify",
+      "evidence": "This generic function allows the modification of various objects such as parameters, transitions matrix or states."
+    },
+    {
+      "name": "Rate, odds ratio and relative risk conversions",
+      "description": "rescale_prob, rate_to_prob, or_to_prob and rr_to_prob convert rates, OR, RR and probabilities from other time frames into transition probabilities.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+probability",
+      "evidence": "compute transition probabilities from incidence rates, OR, RR, or probabilities estimated on a different timeframe."
+    },
+    {
+      "name": "Combine independent probabilities",
+      "description": "combine_probs returns the overall probability of an event from several independent probabilities (only correct under independence).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+combine_probs",
+      "evidence": "Given several independent probabilities of an event, return the final probability of the event."
+    },
+    {
+      "name": "WHO background mortality by age and sex",
+      "description": "get_who_mr returns age- and sex-specific mortality probabilities for use in matrices; only locally cached WHO high-income pooled data for the latest year.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+get_who_mr",
+      "evidence": "Only locally cached data are available ... only available for WHO high-income countries (pooled), and only for the latest year."
+    },
+    {
+      "name": "Look-up tables from data frames",
+      "description": "look_up retrieves values (such as mortality rates) from a reference data frame by individual characteristics, with optional binning of numeric variables.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+look_up",
+      "evidence": "A convenience function to easily look for values in a data frame ... mostly used to extract population informations (such as mortality rates)."
+    },
+    {
+      "name": "Initial state distribution",
+      "description": "init (numbers or define_init expressions referring to parameters) sets starting counts per state; default 1000 individuals in the first state; usable in DSA and PSA.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "init and inflow can refer to values from define_parameters(), and are thus accessible to PSA / DSA."
+    },
+    {
+      "name": "Starting values on state entry",
+      "description": "define_starting_values adds one-off values: in define_state for counts entering the state, in define_strategy for the first cycle (e.g. surgery cost).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_starting_values",
+      "evidence": "When used inside define_state(), the state values are modified for counts entering the state"
+    },
+    {
+      "name": "Discounting of costs and effects",
+      "description": "discount() discounts state values at rate r, with options to start at the first cycle, cycles per rate period (e.g. 12 for monthly cycles) and linear variation.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+discount",
+      "evidence": "If the unit of discount rate is the year and a cycle duration is 1 month, period should be 12."
+    },
+    {
+      "name": "Discount rates as varying parameters",
+      "description": "Discount rates can be defined as parameters so they can be varied in DSA and PSA.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Discount rates can now be specified as parameters (allows for rates to be modified in DSA & PSA)."
+    },
+    {
+      "name": "Rescale discount rate between periods",
+      "description": "rescale_discount_rate converts a discount rate between time frames assuming compound discounting.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+rescale_discount_rate",
+      "evidence": "Rescale a discount rate between two time frames."
+    },
+    {
+      "name": "Model input from csv/xls/xlsx files",
+      "description": "run_model_tabular builds and runs a model from a reference file listing state, transition, parameter, options, demographics, data and R source files, optionally running DSA, PSA and demographic analysis.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/h_tabular.html",
+      "evidence": "The inputs for state definition, transition matrices, model options, etc. ... must be provided via csv, xls or xlsx files."
+    },
+    {
+      "name": "DSA bounds and PSA distributions in parameter file",
+      "description": "In tabular input, low and high columns give DSA bounds and a psa column gives each parameter's distribution.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/h_tabular.html",
+      "evidence": "low and high columns specify the lower and upper bounds of parameter values for DSA, while psa contains the parameter distribution for PSA."
+    },
+    {
+      "name": "External data tables loaded for models",
+      "description": "A data directory of csv/xls/xlsx tables is loaded into the analysis environment, each file becoming a data frame usable with look_up.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/h_tabular.html",
+      "evidence": "A data row in the reference file specifies a subdirectory containing data frames to be loaded"
+    },
+    {
+      "name": "Tabular partitioned survival from saved fits",
+      "description": "load_surv_models and part_survs_from_surv_inputs load saved survival fits and turn them into partitioned survival objects for tabular workflows.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+part_survs_from_surv_inputs",
+      "evidence": "Convert saved fits to partitioned survival objects"
+    },
+    {
+      "name": "Reindent transition matrix code",
+      "description": "reindent_transition re-indents a transition matrix definition for readability.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+reindent_transition",
+      "evidence": "The matrix code can be re-indented for readability with reindent_transition()."
+    },
+    {
+      "name": "Transition matrix diagram",
+      "description": "plot() of a transition matrix draws a state diagram through the diagram package's plotmat (edges with probability 0 are not drawn).",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_transition",
+      "evidence": "plot(x, relsize = 0.75, shadow.size = 0, latex = TRUE, ...) ... additional arguments passed to diagram::plotmat()."
+    },
+    {
+      "name": "Parametric survival distributions",
+      "description": "define_surv_dist defines exponential, Weibull (AFT and PH), lognormal, log-logistic, gamma, Gompertz, generalized gamma and generalized F distributions from parameters.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_surv_dist",
+      "evidence": "distribution = c(\"exp\", \"weibull\", \"weibullPH\", \"lnorm\", \"llogis\", \"gamma\", \"gompertz\", \"gengamma\", ... \"genf\", \"genf.orig\")"
+    },
+    {
+      "name": "Restricted cubic spline survival",
+      "description": "define_surv_spline defines Royston-Parmar style spline survival on hazard, odds or normal scale from gamma coefficients and knots.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_surv_spline",
+      "evidence": "Define a restricted cubic spline parametric survival distribution."
+    },
+    {
+      "name": "Use fitted Kaplan-Meier or flexsurv models",
+      "description": "define_surv_fit wraps survival::survfit (Kaplan-Meier) or flexsurvreg/flexsurvspline fits so they drive transition probabilities.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_surv_fit",
+      "evidence": "Define a fitted survival models with a Kaplan-Meier estimator or parametric distributions"
+    },
+    {
+      "name": "Survival from explicit survival table",
+      "description": "define_surv_table defines a survival distribution from a data frame of times and survival probabilities.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_surv_table",
+      "evidence": "Define a survival distribution based on explicit survival probabilities"
+    },
+    {
+      "name": "Covariate-specific and averaged survival",
+      "description": "set_covariates sets covariate levels of a fitted model, or averages predictions over a data frame of covariate profiles for heterogeneous cohorts.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+set_covariates",
+      "evidence": "Can be used to generate aggregate survival for a heterogeneous set of subjects."
+    },
+    {
+      "name": "Apply hazard ratio to survival curve",
+      "description": "apply_hr proportionally changes the hazard of a survival distribution (HR or log HR).",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+apply_hr",
+      "evidence": "Proportional reduce or increase the hazard rate of a distribution."
+    },
+    {
+      "name": "Apply odds ratio to survival curve",
+      "description": "apply_or proportionally changes the odds of an event of a survival distribution.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+apply_or",
+      "evidence": "Proportionally increase or reduce the odds of an event of a survival distribution."
+    },
+    {
+      "name": "Apply acceleration factor",
+      "description": "apply_af proportionally increases or reduces time to event of a survival distribution.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+apply_af",
+      "evidence": "Proportionally increase or reduce the time to event of a survival distribution."
+    },
+    {
+      "name": "Time shift of survival curve",
+      "description": "apply_shift moves a survival distribution in time (a shift of 4 evaluates time 5 as time 1).",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+apply_shift",
+      "evidence": "A positive shift moves the fit backwards in time."
+    },
+    {
+      "name": "Join survival curves at cut points",
+      "description": "join projects survival from one distribution with others after specified cut points (e.g. KM then parametric tail).",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+join",
+      "evidence": "Project survival from a survival distribution using one or more survival distributions using the specified cut points."
+    },
+    {
+      "name": "Mixture of survival distributions",
+      "description": "mix pools two or more survival distributions with weights.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+mix",
+      "evidence": "Mix a set of survival distributions using the specified weights."
+    },
+    {
+      "name": "Independent competing hazards combined",
+      "description": "add_hazards gives the survival distribution reflecting independent hazards from two or more distributions.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+add_hazards",
+      "evidence": "Get a survival distribution reflecting the independent hazards from two or more survival distributions."
+    },
+    {
+      "name": "Per-cycle probabilities from survival curves",
+      "description": "compute_surv returns survival or conditional per-cycle event probabilities at model_time or state_time, with a cycle_length setting.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+compute_surv",
+      "evidence": "Generate either survival probabilities or conditional probabilities of event for each model cycle."
+    },
+    {
+      "name": "Chained survival operations with pipe",
+      "description": "Survival operations (HR, join, mix and others) can be chained with the native |> pipe.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/j_survival.html",
+      "evidence": "All these operations can be chained with the |> pipe operator."
+    },
+    {
+      "name": "Survival curve plots with uncertainty",
+      "description": "plot() of survival objects shows survival or conditional probabilities, join points and, with a PSA definition, the variability over replications.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "plot.surv_object() gains psa argument allowing to plot the distribution to check for its variability."
+    },
+    {
+      "name": "Model calibration to targets",
+      "description": "calibrate_model finds values of chosen parameters so that a user function of model output matches targets, minimizing squared error with optimx (Nelder-Mead, BFGS, L-BFGS-B) or optimise.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+calibrate_model",
+      "evidence": "Search for the appropriate value of unknown parameters to obtain specific model results."
+    },
+    {
+      "name": "Calibration from multiple starting values",
+      "description": "initial_values can be a table, running the calibration once per row to check convergence from different starts; box limits can be passed.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/k_calibration.html",
+      "evidence": "It is possible to specify several possible starting values for the calibration procedure in order to explore the parameter space"
+    },
+    {
+      "name": "Calibration target helper",
+      "description": "define_calibration_fn helps define the function that extracts calibration outputs (counts or values) from a model.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_calibration_fn",
+      "evidence": "Define a function to be passed to the fn_values argument of calibrate_model()."
+    },
+    {
+      "name": "One-way deterministic sensitivity analysis",
+      "description": "define_dsa gives low and high values per parameter (numbers or expressions of other parameters); run_dsa reruns the model at each bound.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/f_sensitivity.html",
+      "evidence": "Upper and lower values for the parameters are given to define_dsa() ... We then run the sensitivity analysis with run_dsa()"
+    },
+    {
+      "name": "Tornado diagram",
+      "description": "plot() of a DSA draws a tornado plot of cost, effect or ICER, widest bar on top, with bound labels, optional removal of insensitive parameters.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.dsa",
+      "evidence": "Plot the results of a sensitivity analysis as a tornado plot."
+    },
+    {
+      "name": "Incremental (difference) tornado plot",
+      "description": "type = 'difference' plots DSA effects on incremental values versus a reference strategy; type = 'simple' plots one strategy's values.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/f_sensitivity.html",
+      "evidence": "The difference plot (type = \"difference\") displays the difference between the specified model comb and the reference model mono."
+    },
+    {
+      "name": "DSA results table",
+      "description": "DSA results (one row per strategy and parameter value) can be displayed as a table via summary/print.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/f_sensitivity.html",
+      "evidence": "All the results can be displayed in a table."
+    },
+    {
+      "name": "Probabilistic sensitivity analysis",
+      "description": "define_psa assigns distributions to parameters and run_psa resamples N times, returning per-iteration results, mean results and resampled parameters.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_psa",
+      "evidence": "psa: a data.frame with one row per model ... resamp_par: the resampled parameters"
+    },
+    {
+      "name": "PSA distribution library",
+      "description": "Normal, lognormal (mean/sd or log-scale), gamma (mean/sd), binomial, multinomial (Dirichlet), logit-normal, beta, triangular and Poisson distributions for PSA.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+distributions",
+      "evidence": "normal(mean, sd) lognormal(mean, sd, meanlog, sdlog) gamma(mean, sd) binomial(prob, size) multinomial(...) logitnormal(mu, sigma) beta ... triangle ... poisson(mean)"
+    },
+    {
+      "name": "Dirichlet for multinomial probabilities",
+      "description": "Groups of transition probabilities summing to one are resampled jointly from counts with multinomial(), i.e. a Dirichlet distribution.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/e_probabilistic.html",
+      "evidence": "multinomial distributions are declared with the number of individuals in each group ... These proportions follow a Dirichlet distribution"
+    },
+    {
+      "name": "User-defined PSA distributions",
+      "description": "define_distribution accepts any quantile function as a PSA distribution.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+distributions",
+      "evidence": "define_distribution() takes as argument a function with a single argument, x, corresponding to a vector of quantiles."
+    },
+    {
+      "name": "Empirical distributions from MCMC samples",
+      "description": "use_distribution resamples from observed values (e.g. MCMC posterior) with optional Gaussian kernel smoothing.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+distributions",
+      "evidence": "A numeric vector of observations defining a distribution, usually the output from an MCMC fit."
+    },
+    {
+      "name": "Correlated parameter sampling",
+      "description": "define_correlation or a correlation matrix in define_psa induces correlations between resampled parameters (unspecified pairs are 0).",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_correlation",
+      "evidence": "Not all correlation need to be specified for all variable combinations, unspecified correlations are assumed to be 0."
+    },
+    {
+      "name": "PSA of survival distributions",
+      "description": "resample_surv in define_psa resamples parametric survival by simulation and refitting, and fitted survival by non-parametric bootstrap of the data, including chained survival objects.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/j_survival_2_psa.html",
+      "evidence": "A non-parametric bootstrap (random sampling) of the data.frame is performed. At each iteration of the PSA, a new data.frame is created"
+    },
+    {
+      "name": "Cost-effectiveness plane scatter plot",
+      "description": "plot(type = 'ce') shows PSA iterations on the cost-effectiveness plane.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.psa",
+      "evidence": "type = \"ce\" plots results on the cost-efficiency plane"
+    },
+    {
+      "name": "Cost-effectiveness acceptability curves",
+      "description": "plot(type = 'ac') draws CEACs up to a maximum willingness to pay, by default on a log scale, with a chosen number of points.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.psa",
+      "evidence": "type = \"ac\" plots cost-effectiveness acceptability curves"
+    },
+    {
+      "name": "Covariance analysis of PSA results",
+      "description": "plot(type = 'cov') attributes variance in outcomes (or, with diff = TRUE, in strategy differences and NMB) to parameters, using GAM fitting.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.psa",
+      "evidence": "type = \"cov\" to perform covariance analysis on the results"
+    },
+    {
+      "name": "Mean probabilistic results summary",
+      "description": "summary() of a PSA reports average results across iterations, with optional NMB at given thresholds.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/e_probabilistic.html",
+      "evidence": "The average results are computed ... An optional threshold can be passed to summary() to compute net monetary benefit."
+    },
+    {
+      "name": "Keep every PSA iteration's model",
+      "description": "run_psa(keep = TRUE) returns the full model object of each iteration.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_psa",
+      "evidence": "keep logical; if TRUE, all models will be returned"
+    },
+    {
+      "name": "EVPI curve",
+      "description": "plot(type = 'evpi') plots the expected value of perfect information across willingness-to-pay values from PSA results.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.psa",
+      "evidence": "type = \"evpi\" for expected value of perfect information."
+    },
+    {
+      "name": "Export PSA to SAVI for EVPPI",
+      "description": "export_savi writes param.csv, cost.csv and effect.csv for the Sheffield SAVI tool, which computes EVPPI.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+export_savi",
+      "evidence": "This function saves 3 files ... param.csv, the parameter values, cost.csv and effect.csv the cost and effect results."
+    },
+    {
+      "name": "BCEA interface",
+      "description": "run_bcea passes run_psa output to BCEA::bcea for further decision analysis (BCEA must be installed).",
+      "area": "value of information",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_bcea",
+      "evidence": "Interfaces the output of run_psa() into the BCEA package."
+    },
+    {
+      "name": "State membership counts",
+      "description": "get_counts returns individuals per state per cycle for a strategy; plot(type = 'counts') draws them by strategy or by state.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+get_counts",
+      "evidence": "Given a result from run_model(), return state membership counts for a specific strategy."
+    },
+    {
+      "name": "State values per cycle",
+      "description": "get_values returns cost and effect values per cycle; plot(type = 'values') plots any state value over time.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+get_values",
+      "evidence": "Given a result from run_model(), return cost and effect values for a specific strategy."
+    },
+    {
+      "name": "Incremental results and ICERs",
+      "description": "summary() of a model reports total and incremental costs and effects and ICERs, computed on the efficiency frontier.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "ICER are computed on the efficiency frontier."
+    },
+    {
+      "name": "Net monetary benefit at thresholds",
+      "description": "summary(threshold = ...) computes NMB (reported as relative values) for one or several willingness-to-pay thresholds.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+summary.run_model",
+      "evidence": "threshold ICER threshold (possibly several) for net monetary benefit computation."
+    },
+    {
+      "name": "Efficiency frontier and CE plane",
+      "description": "The efficiency frontier is identified and plot(type = 'ce') shows strategies on the cost-effectiveness plane with the frontier; the least costly strategy is the base.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+plot.run_model",
+      "evidence": "type = \"ce\" plots models on the cost-efficiency plane with the efficiency frontier"
+    },
+    {
+      "name": "Central strategy on the CE plane",
+      "description": "central_strategy names the strategy placed at the centre of the cost-effectiveness plane for readability; scale() normalizes results to a base.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_model",
+      "evidence": "central_strategy character. The name of the strategy at the center of the cost-effectiveness plane, for readability."
+    },
+    {
+      "name": "State membership correction methods",
+      "description": "run_model's method sets counting: life-table (default), beginning or end, or a custom correction function; also applies to partitioned survival models.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_model",
+      "evidence": "method = c(\"life-table\", \"beginning\", \"end\") ... \"beginning\" overestimates costs and \"end\" underestimates costs."
+    },
+    {
+      "name": "Custom state membership correction",
+      "description": "A user function can be passed to run_model's method argument as the state membership correction.",
+      "area": "results and outcomes",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Custom state membership correction functions can be passed to the method argument of run_model()."
+    },
+    {
+      "name": "Counts-only models",
+      "description": "Models can be run without state values to compute state counts only.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Models can be run without state values, to compute counts only."
+    },
+    {
+      "name": "Inflow of new individuals for budget impact",
+      "description": "define_inflow adds new individuals to states each cycle (time-varying, parameter-based) so people enter after the start, mainly for budget impact analysis.",
+      "area": "budget impact and population",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Individuals can enter the model after the beginning with the inflow argument in run_model() (mainly for budget impact analysis)."
+    },
+    {
+      "name": "Heterogeneity analysis over parameter sets",
+      "description": "update() reruns a model for each row of a table of parameter sets (e.g. trial patients' characteristics) and plots the spread of cost, effect and ICER.",
+      "area": "budget impact and population",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/g_heterogeneity.html",
+      "evidence": "heterogeneity analysis runs the model on multiple sets of parameters (reflecting different characteristics found in the target population)"
+    },
+    {
+      "name": "Weighted population-level (demographic) results",
+      "description": "Results across parameter sets are combined into a population-level model, using an optional .weights column; plot and summary methods apply.",
+      "area": "budget impact and population",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/g_heterogeneity.html",
+      "evidence": "Weights can be used in the analysis by including an optional column .weights in the new data"
+    },
+    {
+      "name": "ggplot2 plots that can be customized",
+      "description": "All plot methods return ggplot2 objects that can be modified with ggplot2 syntax, with facets for multiple strategies.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "evidence": "Plots can be modified using ggplot2 syntax."
+    },
+    {
+      "name": "Black-and-white publication plots",
+      "description": "A bw option produces black and white plots for publications.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html",
+      "evidence": "black & white plots for publication are available with the bw plot option"
+    },
+    {
+      "name": "Save tabular analysis outputs to folder",
+      "description": "run_model_tabular(save = TRUE) and save_outputs write results (csv tables and graphics) to an output directory.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+save_outputs",
+      "evidence": "Used for its side effect of creating files in the output directory."
+    },
+    {
+      "name": "Script-based R interface",
+      "description": "All features are used through R functions and R scripts; the reference index lists no graphical interface function.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://aphp.github.io/heemod/reference/index.html",
+      "evidence": "Paraphrase: the package index lists only R functions (define_*, run_*, plot methods), no app or GUI function."
+    },
+    {
+      "name": "Verbose mode and informative errors",
+      "description": "Options heemod.verbose and heemod.memotime control messages and memoisation; error messages point to failing parameters and incorrect matrices.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "New options heemod.verbose and heemod.memotime. More informative messages, especially in verbose mode."
+    },
+    {
+      "name": "Transition matrix validity checks",
+      "description": "Matrices are checked at evaluation (square, rows summing to 1); invalid matrices and infinite parameter values raise errors.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+check_matrix",
+      "evidence": "Check whether a matrix fulfills the conditions to be a transition matrix."
+    },
+    {
+      "name": "Reserved name and input checks",
+      "description": "Reserved names (e.g. strategy, model_time) are refused, and tabular data are checked for a comma used as decimal separator.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Check for comma as a decimal separator in tabular data."
+    },
+    {
+      "name": "Exact reproduction of DMHEE textbook",
+      "description": "A vignette reproduces exactly the HIV and total hip replacement results of Briggs et al.'s Decision Modelling for Health Economic Evaluation.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/i_reproduction.html",
+      "evidence": "Here we show how to exactly reproduce the results with the heemod package."
+    },
+    {
+      "name": "Automated test suite",
+      "description": "The package uses testthat (edition 3) tests and an R-CMD-check badge on its site.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html",
+      "evidence": "Config/testthat/edition: 3"
+    },
+    {
+      "name": "Parallel computing on a cluster",
+      "description": "use_cluster creates a cluster (or takes a custom parLapply-compatible one) that heemod uses automatically for PSA, DSA and update; close_cluster stops it.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+cluster",
+      "evidence": "When the cluster is created it is automagically used by heemod functions."
+    },
+    {
+      "name": "Faster state-time and PSA computation",
+      "description": "Version 0.15.0 made state_time models and PSA much faster.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html",
+      "evidence": "Performance improvements: using state_time is much faster now, as well as probabilistic sensitivity analyses"
+    },
+    {
+      "name": "Free open-source licence on CRAN",
+      "description": "Distributed free under GPL (>= 3) on CRAN with source on GitHub (aphp/heemod).",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=heemod",
+      "evidence": "License: GPL (≥ 3) ... BugReports: https://github.com/aphp/heemod/issues"
+    },
+    {
+      "name": "Issue tracker support",
+      "description": "Bugs are reported through GitHub issues; no paid support is described.",
+      "area": "licensing, cost and support",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://aphp.github.io/heemod/",
+      "evidence": "Links: View on CRAN; Browse source code; Report a bug"
+    },
+    {
+      "name": "Twelve vignettes of worked examples",
+      "description": "Vignettes cover introduction, time dependency, homogeneous and non-homogeneous models, PSA, DSA, heterogeneity, tabular input, DMHEE reproduction, survival, survival PSA and calibration.",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=heemod",
+      "evidence": "Vignettes: An Introduction to 'heemod' ... Calibrating 'heemod' models"
+    },
+    {
+      "name": "Package paper",
+      "description": "An arXiv paper describes the features, design and implementation with an example model.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://arxiv.org/abs/1702.03252",
+      "evidence": "we illustrate the features of heemod by building and analysing an example Markov model. We then explain the design and the underlying implementation"
+    }
+  ],
+  "limits": [
+    {
+      "what": "All strategies in a model must have the same states and state value names; they can differ only in matrix cells and state values.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+run_model"
+    },
+    {
+      "what": "Only parameters defined in define_parameters can be resampled or varied; the complement C cannot be used for a resampled probability.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/e_probabilistic.html"
+    },
+    {
+      "what": "State-time dependence can slow analyses: complexity grows with the square of the number of cycles when a probability depends on state_time.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/b_time_dependency.html"
+    },
+    {
+      "what": "get_who_mr only uses locally cached WHO data: high-income countries pooled, latest year; the online rgho source was removed in 1.1.0.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+get_who_mr"
+    },
+    {
+      "what": "Tabular input: French csv with ';' separator is not supported; xls numeric values in mixed columns are rounded to 6 decimals.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/h_tabular.html"
+    },
+    {
+      "what": "The 'half-cycle' counting method was deprecated (0.8.0); available methods are life-table, beginning, end or custom.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html"
+    },
+    {
+      "what": "Calibrating models from update() is extremely time-consuming, and calibrate_model does not change the model's parameters; convergence is not guaranteed.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/k_calibration.html"
+    },
+    {
+      "what": "Histograms of heterogeneity results do not account for weights (summaries do).",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+update.run_model"
+    },
+    {
+      "what": "Speed gains from parallel computing were found to be limited beyond 4 cores.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/a_introduction.html"
+    },
+    {
+      "what": "Chaining survival operations with the dplyr/magrittr pipe causes an error; the native |> pipe is required.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/news/news.html"
+    },
+    {
+      "what": "EVPPI is not computed inside heemod; PSA results are exported to SAVI or passed to BCEA.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/vignettes/e_probabilistic.html"
+    },
+    {
+      "what": "define_transition only checks matrix size at definition; other conditions are checked at evaluation.",
+      "source_url": "https://cran.r-project.org/web/packages/heemod/refman/heemod.html#topic+define_transition"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "A Shiny interface existed (changelog 0.3.0).",
+      "why_unverified": "Only a one-line changelog entry; no current exported function or vignette mentions it.",
+      "how_to_test": "Install heemod 1.1.1 and run ls('package:heemod') looking for any shiny/app function; check the GitHub repository for an inst/shiny folder."
+    },
+    {
+      "claim": "Decision trees can be specified easily as Markov models.",
+      "why_unverified": "Stated in one sentence of the introduction without an example.",
+      "how_to_test": "Build a two-branch tree as a one-cycle model with absorbing end states and compare expected cost with a hand calculation."
+    },
+    {
+      "claim": "The life-table method is the trapezoidal (half-cycle) correction.",
+      "why_unverified": "Help page cites Barendregt 2009 but does not give the formula.",
+      "how_to_test": "Run a 2-state model with method = 'life-table' and compare costs with the average of beginning and end results."
+    },
+    {
+      "claim": "Covariance analysis uses GAM regression on PSA output.",
+      "why_unverified": "Changelog mentions 'more options for gam() fitting'; the help page does not describe the method.",
+      "how_to_test": "Run plot(psa, type = 'cov') and inspect the code of the internal function, or compare with mgcv::gam fits on the PSA table."
+    }
+  ]
+}

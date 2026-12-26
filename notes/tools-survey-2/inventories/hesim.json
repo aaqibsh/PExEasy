@@ -1,0 +1,940 @@
+{
+  "tool": "hesim (Health Economic Simulation Modeling and Decision Analysis)",
+  "slug": "hesim",
+  "version": "0.5.8 (CRAN, published 2026-01-13)",
+  "date_read": "2026-12-26",
+  "maintainer": "Devin Incerti (authors Devin Incerti, Jeroen P. Jansen, Mark Clements); repository hesim-dev/hesim",
+  "kind": "R package",
+  "licence_price": "GPL-3; free on CRAN",
+  "platforms": "Any platform running R (>= 3.5.0); compiled C++ (Rcpp, RcppArmadillo); CRAN binaries for Windows and macOS",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=hesim",
+      "title": "CRAN: hesim 0.5.8",
+      "what": "Version, date, authors, licence, dependencies, vignette list"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html",
+      "title": "hesim reference manual",
+      "what": "All help topics: R6 model classes, parameter objects, CEA, plots, distributions, datasets"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/",
+      "title": "hesim pkgdown home page",
+      "what": "Overview, feature summary, example analyses table, citation"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/reference/index.html",
+      "title": "hesim API reference index",
+      "what": "Grouped list of all functions and classes"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "title": "hesim changelog",
+      "what": "Release history 0.1.0 to 0.5.8"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "title": "Article: Introduction to hesim",
+      "what": "Model types, parameterization, simulation, decision analysis workflow"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/markov-cohort.html",
+      "title": "Article: Simple Markov cohort model",
+      "what": "HIV example with define_model, Dirichlet sampling, tpmatrix, CEA"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-cohort.html",
+      "title": "Article: Time inhomogeneous Markov cohort models",
+      "what": "THR example, Weibull revision, subgroups, direct matrix construction"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/mlogit.html",
+      "title": "Article: Markov models with multinomial logistic regression",
+      "what": "Transition probabilities from nnet multinom fits, heterogeneous cohorts"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-indiv.html",
+      "title": "Article: Time inhomogeneous Markov individual-level models",
+      "what": "Individual patient simulation with aggregate data, piecewise exponential, fixed times"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/mstate.html",
+      "title": "Article: Markov and semi-Markov multi-state models",
+      "what": "Clock-reset and clock-forward multi-state models fitted to patient data, hazard checks"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "title": "Article: Partitioned survival models",
+      "what": "4-state PSM, survival distributions, bootstrap PSA, linear cost models"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/cea.html",
+      "title": "Article: Cost-effectiveness analysis",
+      "what": "ICER, CE plane, CEAC, CEAF, EVPI, subgroup CEA, value of individualized care"
+    },
+    {
+      "url": "https://hesim-dev.github.io/hesim/articles/benchmarks.html",
+      "title": "Article: Benchmarks",
+      "what": "Run times versus mstate and heemod"
+    },
+    {
+      "url": "https://arxiv.org/abs/2102.09437",
+      "title": "Incerti and Jansen (2021) hesim: Health Economic Simulation Modeling and Decision Analysis, arXiv",
+      "what": "Package paper (abstract read)"
+    }
+  ],
+  "features": [
+    {
+      "name": "Cohort discrete time state transition model",
+      "description": "CohortDtstm simulates Markov cohort models (time-homogeneous or time-inhomogeneous) combining a transition model, a utility model and cost models.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+CohortDtstm",
+      "evidence": "Simulate outcomes from a cohort discrete time state transition model."
+    },
+    {
+      "name": "N-state partitioned survival model",
+      "description": "Psm simulates an N-state partitioned survival model from N-1 survival curves, any number of states, with state probabilities as differences between curves.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "evidence": "State membership is estimated from a set of non-mutually exclusive survival curves; for an N-state model, N-1 survival curves are required."
+    },
+    {
+      "name": "Individual-level continuous-time state transition model",
+      "description": "IndivCtstm simulates individual patient trajectories through a multi-state model in continuous time, with costs and QALYs from the trajectories.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstm",
+      "evidence": "Simulate outcomes from an individual-level continuous time state transition model (CTSTM)."
+    },
+    {
+      "name": "Semi-Markov (clock-reset) multi-state models",
+      "description": "Clock-reset models let transition hazards depend on time since entering the current state, simulated by individual patient simulation.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-indiv.html",
+      "evidence": "in a \"clock reset\" (i.e., semi-Markov) model, time t refers to time since entering the current state"
+    },
+    {
+      "name": "Mixed clock-reset and clock-forward timescales",
+      "description": "clock = 'mix' sets reset states and clock = 'mixt' (experimental) sets each transition's timescale as reset time, time since entry or age.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstmTrans",
+      "evidence": "\"mix\" for a mixture of clock-reset and clock-forward models by state, and \"mixt\" for a mixture ... by transition."
+    },
+    {
+      "name": "Multiple or no absorbing states",
+      "description": "Cohort and individual models allow several absorbing states or none; absorbing states can be set or detected from the transition probabilities.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "evidence": "Multiple absorbing states (or none at all) are possible in hesim::CohortDtstm and hesim::IndivCtstm models"
+    },
+    {
+      "name": "Model cycle length setting",
+      "description": "cycle_length sets the length of a cohort model cycle in years (e.g. 2 means state probabilities every 2 years).",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+CohortDtstmTrans",
+      "evidence": "cycle_length The length of a model cycle in terms of years. The default is 1"
+    },
+    {
+      "name": "Starting state distribution and age",
+      "description": "start_stateprobs sets the cohort's initial distribution; individual models set start_state, start_age and a death state reached at a maximum age.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstmTrans",
+      "evidence": "start_age A scalar or vector denoting the starting age of each patient in the simulation. Default is 38."
+    },
+    {
+      "name": "Strategies, population and structure object",
+      "description": "hesim_data defines treatment strategies, patients (target population with covariates), health states, transitions and subgroups by integer IDs; expand() builds input data.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+hesim_data",
+      "evidence": "This object is used to setup models by defining the treatment strategies, target population, and model structure."
+    },
+    {
+      "name": "Models built from fitted statistical models",
+      "description": "create_* methods build transition, survival and state value models directly from flexsurvreg, multinom, lm and msm fits plus input data.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/",
+      "evidence": "Options to build models directly from fitted statistical models or by defining them in terms of expressions"
+    },
+    {
+      "name": "Models defined by expressions",
+      "description": "define_model combines parameter estimates, define_rng sampling expressions and define_tparams transformations (vectorized over samples, strategies, patients, times).",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+define_model",
+      "evidence": "A model expression is defined by specifying random number generation functions for a probabilistic sensitivity analysis (PSA) and transformations of the sampled parameters"
+    },
+    {
+      "name": "Parameters from external sources",
+      "description": "params_* objects can be built from coefficients estimated outside R (any matrix-coercible object), not only from R fits.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/",
+      "evidence": "Parameter estimates from either an R based model or from an external source"
+    },
+    {
+      "name": "Time-varying parameters by time intervals",
+      "description": "define_tparams uses a package time variable over specified time intervals so transition probabilities and values change with model time.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-cohort.html",
+      "evidence": "Parameters may depend on time (since the start of the model) by using the package defined time variable."
+    },
+    {
+      "name": "Transition probability matrix builder",
+      "description": "tpmatrix defines transition matrices from expressions, with a complement argument so rows sum to 1 and named states and transitions.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+tpmatrix",
+      "evidence": "tpmatrix() both defines and evaluates a transition probability matrix in which elements are expressions."
+    },
+    {
+      "name": "Many transition matrices by sample, patient, time",
+      "description": "tparams_transprobs with tpmatrix_id stores transition matrices per PSA sample, strategy, patient and time interval as 3D arrays or tables.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+tparams_transprobs",
+      "evidence": "Create a list containing predicted transition probabilities at discrete times."
+    },
+    {
+      "name": "Apply relative risks to transition matrices",
+      "description": "apply_rr multiplies matrix elements by relative risks (e.g. from a meta-analysis) for many matrices at once and rescales complements so rows sum to 1.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+apply_rr",
+      "evidence": "Relative risks estimated from a meta-analysis or network meta-analysis can then be applied to the reference transition probability matrix."
+    },
+    {
+      "name": "Transition intensity matrix and matrix exponential",
+      "description": "qmatrix builds transition intensity (rate) matrices and expmat converts them to transition probability matrices for arrays of matrices.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+qmatrix",
+      "evidence": "Creates transition intensity matrices where elements represent the instantaneous risk of moving between health states."
+    },
+    {
+      "name": "Transition model from msm multi-state fit",
+      "description": "qmatrix.msm draws intensity matrices from a fitted msm model and create_CohortDtstmTrans.msm builds a cohort transition model from it.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "evidence": "A transition intensity matrix can be created from a multi-state model fit using msm::msm() with the qmatrix.msm() method."
+    },
+    {
+      "name": "Multinomial logistic regression transitions",
+      "description": "Transition probabilities can come from multinomial logit models fitted per starting state with nnet::multinom, as functions of covariates and time period.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/mlogit.html",
+      "evidence": "hesim can simulate cDTSTMs with transition probabilities fit via multinomial logistic regression with the nnet package."
+    },
+    {
+      "name": "State value tables with distributions",
+      "description": "stateval_tbl stores costs or utilities by strategy, patient or group, state and time interval with normal, beta, gamma, lognormal, uniform, fixed or custom (pre-sampled) distributions.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+stateval_tbl",
+      "evidence": "Available distributions include the normal (norm), beta (beta), gamma (gamma), lognormal (lnorm), and uniform (unif) distributions."
+    },
+    {
+      "name": "State values from linear regression",
+      "description": "Utility or cost models can be parameterized by linear models (params_lm, create_StateVals.lm) predicting values from covariates.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "evidence": "hesim supports parameterizing a cost or utility model using linear models."
+    },
+    {
+      "name": "Multiple cost categories",
+      "description": "Economic models take a list of cost models, one per cost category (e.g. drug, medical), each simulated and reported separately.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+Psm",
+      "evidence": "cost_models ... Must be a list of objects of class StateVals, where each element of the list represents a different cost category."
+    },
+    {
+      "name": "One-time values on state entry",
+      "description": "StateVals method = 'starting' makes a value occur once on entering a state (each entry in individual models, discounted at entry; time 0 in cohort models).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+StateVals",
+      "evidence": "If starting, then state values represent a one-time value that occurs when a patient enters a health state."
+    },
+    {
+      "name": "Values depending on time in state",
+      "description": "time_reset = TRUE resets time intervals at each state entry so costs can vary with time since entering a state (e.g. 12 cycles of chemotherapy).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+StateVals",
+      "evidence": "If TRUE, then time intervals reset each time a patient enters a new health state."
+    },
+    {
+      "name": "Cost duration limit after state entry",
+      "description": "In individual models, sim_costs(max_t) limits how long costs accrue after entering a state, optionally per cost category.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstm",
+      "evidence": "max_t Maximum time duration to compute costs once a patient has entered a (new) health state."
+    },
+    {
+      "name": "Treatment lines table",
+      "description": "create_lines_dt converts lists of treatments per line of therapy for each strategy into a tidy table.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+create_lines_dt",
+      "evidence": "Convert a list of treatment lines for multiple treatment strategies to a data.table."
+    },
+    {
+      "name": "Method of moments for beta and gamma",
+      "description": "mom_beta and mom_gamma derive distribution parameters from a mean and standard deviation.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+mom_beta",
+      "evidence": "Compute the parameters shape1 and shape2 of the beta distribution using method of moments given the mean and standard deviation"
+    },
+    {
+      "name": "Readable labels for IDs",
+      "description": "get_labels and set_labels attach names to strategy, subgroup, state and transition IDs for plots and tables.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+get_labels",
+      "evidence": "This lets users create nice labels for treatment strategies, subgroups, health states, and/or transitions"
+    },
+    {
+      "name": "Parametric survival distributions",
+      "description": "Survival models can use exponential, Weibull (AFT and PH), gamma, lognormal, Gompertz, log-logistic and generalized gamma distributions with covariates on any parameter.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+params_surv",
+      "evidence": "The types of distributions that can be specified are: exponential ... weibull ... weibullPH ... gamma ... lnorm ... gompertz ... llogis ... gengamma"
+    },
+    {
+      "name": "Spline survival models",
+      "description": "survspline models (log cumulative hazard, log hazard, log cumulative odds or inverse normal scale, log or identity time) as in flexsurvspline.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+params_surv",
+      "evidence": "survspline Survival splines ... The parameterization is that same as in flexsurv::Survspline."
+    },
+    {
+      "name": "Fractional polynomial survival models",
+      "description": "fracpoly survival models with chosen powers, using numerical integration for cumulative hazards.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+params_surv",
+      "evidence": "fracpoly Fractional polynomials. Each element of coef is a parameter of the fractional polynomial model"
+    },
+    {
+      "name": "Piecewise exponential survival",
+      "description": "pwexp distributions with rates changing at given times (e.g. age-varying background mortality); rpwexp draws from them in C++.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rpwexp",
+      "evidence": "Draw random samples from an exponential distribution with piecewise rates. rpwexp is vectorized and written in C++ for speed."
+    },
+    {
+      "name": "Fixed (deterministic) event times",
+      "description": "A fixed distribution sets survival times to a constant, e.g. one year to recover from surgery.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-indiv.html",
+      "evidence": "we will instead assume this time is \"fixed\" for illustration purposes. Specifically, let's assume it takes one year for every patient."
+    },
+    {
+      "name": "Weibull parameterized for network meta-analysis",
+      "description": "dweibullNMA family (density, CDF, hazards, quantiles, RMST, mean) and hesim_survdists let flexsurvreg fit the NMA Weibull parameterization.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+weibullNMA",
+      "evidence": "Density, distribution function, hazards, quantile function and random generation for the Weibull distribution when parameterized for network meta-analysis."
+    },
+    {
+      "name": "Multi-state models from patient data",
+      "description": "Transition models can be fitted as a joint model or separate models per transition with flexsurvreg (clock-reset or clock-forward data).",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/mstate.html",
+      "evidence": "Either a single joint model can be estimated encompassing all transitions or separate models can be estimated for each possible transition."
+    },
+    {
+      "name": "Individual simulation from aggregate data",
+      "description": "Individual-level models can be parameterized from published aggregate estimates, without patient-level data.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstm",
+      "evidence": "it shows how IndivCtstm models can be used even without access to patient-level data."
+    },
+    {
+      "name": "Hazard and cumulative hazard predictions",
+      "description": "Transition and PSM curve objects predict hazards and cumulative hazards over time, used to check model assumptions.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/mstate.html",
+      "evidence": "hazards ($hazard()), cumulative hazards ($cumhazard()), and state probabilities ($stateprobs()) can be easily computed."
+    },
+    {
+      "name": "Restricted mean survival time",
+      "description": "PsmCurves$rmst computes (optionally discounted) restricted mean survival for each curve.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+PsmCurves",
+      "evidence": "PsmCurves$rmst(t, dr = 0) ... A data.table with columns sample, strategy_id, patient_id, grp_id, curve, t, and rmst."
+    },
+    {
+      "name": "Survival quantiles such as median",
+      "description": "surv_quantile and PsmCurves$quantile compute quantiles (e.g. median survival) of survival curves by group.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+surv_quantile",
+      "evidence": "Compute quantiles from survival curves."
+    },
+    {
+      "name": "Partitioned survival from user-supplied curves",
+      "description": "survival() builds a survival object from existing predictions and sim_stateprobs.survival computes PSM state probabilities, for models hesim does not support.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "evidence": "useful for partitioned survival analyses when a user would like to use a survival model not supported by hesim to predict survival curves"
+    },
+    {
+      "name": "Crossing survival curves handled",
+      "description": "sim_stateprobs.survival handles crossing PSM curves so state probabilities sum to 1.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "evidence": "sim_stateprobs.survival() handles scenarios where survival curves cross better, ensuring that state probabilities sum to 1"
+    },
+    {
+      "name": "Convert multi-state data to PFS and OS",
+      "description": "as_pfs_os turns a 3-state irreversible multi-state dataset into one row per patient with PFS and OS times.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+as_pfs_os",
+      "evidence": "Convert a multi-state dataset with irreversible transitions containing 3 health states to a dataset with one row per patient and progression-free survival (PFS) and overall survival (OS)"
+    },
+    {
+      "name": "Transitions table from transition matrix",
+      "description": "create_trans_dt builds a table of health state transitions from a multi-state transition matrix.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+create_trans_dt",
+      "evidence": "Create a data table of health state transitions from a transition matrix describing the states and transitions in a multi-state model"
+    },
+    {
+      "name": "Numerical integration and sampling options",
+      "description": "For log-hazard splines and fractional polynomials, cumulative hazards use adaptive quadrature or Riemann sums and draws use inverse CDF or a discrete-time approximation.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+params_surv",
+      "evidence": "cumhaz_method ... Options are \"quad\" for adaptive quadrature and \"riemann\" for Riemann sum. random_method ... \"invcdf\" ... \"discrete\""
+    },
+    {
+      "name": "Example datasets",
+      "description": "Datasets for a reversible 3-state multi-state model, 3-state multinomial model, 4-state PSM and 3-state oncology data (also panel format).",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/reference/index.html",
+      "evidence": "mstate3_exdata ... multinom3_exdata ... psm4_exdata ... onc3 ... onc3p"
+    },
+    {
+      "name": "PSA integrated in every model",
+      "description": "Each submodel is created with n parameter samples, so disease progression, QALYs and costs are simulated for every PSA sample.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "evidence": "In all cases, it is necessary to specify the number of parameter samples to use for the PSA."
+    },
+    {
+      "name": "Multivariate normal sampling of coefficients",
+      "description": "create_params draws regression coefficients from their asymptotic multivariate normal distribution (uncertainty = 'normal') or returns point estimates (uncertainty = 'none').",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+create_params",
+      "evidence": "If \"normal\", then parameters are randomly drawn from their multivariate normal distribution ... If \"none\", then only point estimates are returned."
+    },
+    {
+      "name": "Bootstrap PSA for survival endpoints",
+      "description": "For partitioned survival fits, PSA can refit models to bootstrap resamples (default) to preserve correlation between endpoints, tolerating a set number of failed fits.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "evidence": "By default, create_PsmCurves() consequently samples the parameters via bootstrapping, whereby the survival models are refit repeatedly to resamples of the estimation dataset."
+    },
+    {
+      "name": "Random number generation expressions",
+      "description": "define_rng samples parameters for PSA from beta, Dirichlet, fixed, custom, gamma (mean/sd), lognormal, multivariate normal, normal and uniform distributions.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rng_distributions",
+      "evidence": "beta_rng ... dirichlet_rng ... fixed ... custom ... gamma_rng ... lognormal_rng ... multi_normal_rng ... normal_rng ... uniform_rng"
+    },
+    {
+      "name": "Dirichlet sampling of transition probabilities",
+      "description": "dirichlet_rng and rdirichlet_mat draw rows of transition matrices from Dirichlet distributions based on transition counts.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rdirichlet_mat",
+      "evidence": "Draw random samples from multiple Dirichlet distributions for use in transition probability matrices."
+    },
+    {
+      "name": "Correlated parameters via multivariate normal",
+      "description": "multi_normal_rng samples correlated parameters given a mean vector and covariance matrix (e.g. regression coefficients).",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rng_distributions",
+      "evidence": "mu is a vector giving the means of the variables and Sigma is a positive-definite symmetric matrix specifying the covariance matrix"
+    },
+    {
+      "name": "Use posterior samples from Bayesian models",
+      "description": "custom() and dist = 'custom' use previously drawn samples (e.g. a Bayesian posterior), resampling when more draws are needed.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rng_distributions",
+      "evidence": "This would typically be a posterior distribution from a Bayesian analysis."
+    },
+    {
+      "name": "Fast C++ random generators",
+      "description": "rcat (categorical), rpwexp (piecewise exponential), fast_rgengamma (generalized gamma) and rdirichlet_mat are vectorized C++ generators.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+rcat",
+      "evidence": "rcat is vectorized and written in C++ for speed."
+    },
+    {
+      "name": "Summaries of sampled parameters",
+      "description": "summary methods for eval_rng, params and tparams objects give means, SDs and quantiles to check sampling distributions.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+summary.params",
+      "evidence": "This is a convenient way to check whether a parameter object has been specified correctly and sampling distributions of the coefficients are as expected."
+    },
+    {
+      "name": "State occupancy probabilities over time",
+      "description": "sim_stateprobs simulates state probabilities (Markov chain, PSM curve differences, or averages of individual trajectories); autoplot shows means and 95% intervals.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "evidence": "The cDTSTM uses discrete time Markov chains, the PSM calculates differences in probabilities from simulated survival curves, and the iCTSTM aggregates individual trajectories"
+    },
+    {
+      "name": "Individual disease trajectories",
+      "description": "sim_disease simulates each patient's path (from, to, start and stop times) per strategy and PSA sample, up to a maximum time or age.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+disprog",
+      "evidence": "It contains simulated trajectories through a multi-state model."
+    },
+    {
+      "name": "Discounted QALYs and life-years",
+      "description": "sim_qalys computes discounted QALYs and optionally life-years by strategy, state and sample (or patient).",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+sim_qalys",
+      "evidence": "Simulate expected values as a function of simulated state occupancy probabilities, with simulation of costs and quality-adjusted life-years (QALYs) as particular use cases."
+    },
+    {
+      "name": "Discounted costs by category",
+      "description": "sim_costs computes discounted costs for each cost category by strategy, state and sample.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/mstate.html",
+      "evidence": "Costs are computed in the same way as QALYs, except that they are computed by category."
+    },
+    {
+      "name": "Integration methods for cohort outcomes",
+      "description": "Cohort and PSM costs and QALYs integrate state probabilities by trapezoid rule, left or right Riemann sum (half-cycle style choices).",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+CohortDtstm",
+      "evidence": "Options are trapz for the trapezoid rule, riemann_left for a left Riemann sum, and riemann_right for a right Riemann sum."
+    },
+    {
+      "name": "Continuous-time discounting",
+      "description": "Costs and QALYs are present values of flows discounted with e^(-rt) over the time horizon.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "evidence": "Paraphrase of the formulas: QALYs and costs are integrals of q(t) e^(-rt) p(t) dt, where r is the discount rate."
+    },
+    {
+      "name": "Other expected outcomes from state probabilities",
+      "description": "sim_ev computes expected values of any outcome (e.g. time-in-state dependent outcomes) from state probabilities.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html",
+      "evidence": "sim_ev() is particularly useful for computing outcomes that depend on time in state other than costs or quality-adjusted life-years (QALYs)."
+    },
+    {
+      "name": "Patient-level outputs",
+      "description": "by_patient = TRUE returns QALYs and costs per simulated patient instead of averages.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstm",
+      "evidence": "by_patient If TRUE, then QALYs and/or costs are computed at the patient level."
+    },
+    {
+      "name": "Cost-effectiveness analysis of all strategies",
+      "description": "cea computes for each WTP the probability each strategy is most cost-effective, the optimal strategy, NMB with intervals and EVPI, by subgroup.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+cea",
+      "evidence": "cea() computes the probability that each treatment is most cost-effective, output for a cost-effectiveness acceptability frontier, the expected value of perfect information, and the net monetary benefit"
+    },
+    {
+      "name": "Pairwise CEA versus comparator",
+      "description": "cea_pw compares each strategy with a comparator: ICER, incremental NMB, incremental costs and effects per sample and CEAC data.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+cea",
+      "evidence": "cea_pw() conducts pairwise CEA by comparing strategies to a comparator."
+    },
+    {
+      "name": "ICER table with intervals",
+      "description": "icer() produces a tidy table of incremental QALYs, costs, INMB and ICER with 95% PSA intervals, formatted with format().",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/cea.html",
+      "evidence": "By default, 95% confidence intervals are presented and are computed using quantiles from the PSA."
+    },
+    {
+      "name": "Confidence intervals for costs and QALYs",
+      "description": "summary.ce gives intervals for QALYs and each cost category by strategy, formatted for printing.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+summary.ce",
+      "evidence": "Summarize a ce object by producing confidence intervals for quality-adjusted life-years (QALYs) and each cost category"
+    },
+    {
+      "name": "Incremental effect on any outcome",
+      "description": "incr_effect computes incremental effects of strategies versus a comparator on chosen outcome columns from PSA output.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+incr_effect",
+      "evidence": "Computes incremental effect for all treatment strategies on outcome variables from a probabilistic sensitivity analysis relative to a comparator."
+    },
+    {
+      "name": "Cost-effectiveness plane plot",
+      "description": "plot_ceplane draws PSA draws of incremental costs and QALYs with a WTP line.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+plot_ceplane",
+      "evidence": "Each point is a random draw of incremental costs (y-axis) and incremental QALYs (x-axis) from a probabilistic sensitivity analysis."
+    },
+    {
+      "name": "Cost-effectiveness acceptability curves",
+      "description": "plot_ceac plots CEACs for simultaneous comparison (probability most cost-effective) or pairwise comparison with a comparator.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+plot_ceac",
+      "evidence": "Plot a cost-effectiveness curve from either the output of cea() or cea_pw()"
+    },
+    {
+      "name": "Cost-effectiveness acceptability frontier",
+      "description": "plot_ceaf plots the probability that the strategy with highest expected NMB is cost-effective.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+plot_ceaf",
+      "evidence": "The CEAF plots the probability that the optimal treatment strategy (i.e., the strategy with the highest expected net monetary benefit) is cost-effective."
+    },
+    {
+      "name": "EVPI by subgroup",
+      "description": "cea computes EVPI across WTP values for each subgroup and plot_evpi plots it.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+plot_evpi",
+      "evidence": "Plot the expected value of perfect information (EVPI) from the output of cea() using ggplot2::ggplot."
+    },
+    {
+      "name": "Total population EVPI",
+      "description": "The CEA article shows total EVPI as a weighted average of subgroup EVPIs.",
+      "area": "value of information",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/cea.html",
+      "evidence": "the total EVPI can be calculated as a weighted average of the group specific EVPIs"
+    },
+    {
+      "name": "Expected value of individualized care",
+      "description": "The CEA article computes the value of subgroup-specific treatment decisions (EVIC) from cea output with user code.",
+      "area": "value of information",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/cea.html",
+      "evidence": "They refer to additional net benefit as the expected value of individualized care (EPIC)"
+    },
+    {
+      "name": "Survival curve plots",
+      "description": "autoplot.survival plots simulated survival curves, averaged across patients, by strategy.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+autoplot.survival",
+      "evidence": "Quickly plot survival curves stored in a survival object."
+    },
+    {
+      "name": "Subgroup (individualized) CEA",
+      "description": "summarize(by_grp = TRUE) and cea functions report results and optimal strategies per subgroup; by_grp = FALSE weights patients with patient_wt.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-cohort.html",
+      "evidence": "Subgroup analyses can be performed with $summarize() using the by_grp = TRUE option."
+    },
+    {
+      "name": "Patient heterogeneity through covariates",
+      "description": "Because statistical and economic models are integrated, large heterogeneous cohorts or patient samples with covariates can be simulated.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "evidence": "since the statistical and economic models are integrated, patient heterogeneity can be easily introduced with patient level covariates."
+    },
+    {
+      "name": "Tidy outputs for custom plots",
+      "description": "Outputs are data.tables in tidy format and plots are ggplot2 objects, so users can build custom tables and figures.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html",
+      "evidence": "the output is returned in a tidy format ... that facilitates creation of custom plots."
+    },
+    {
+      "name": "Export to BCEA for decision analysis",
+      "description": "The introduction notes CEAs can be run in other R packages such as BCEA using simulated costs and QALYs.",
+      "area": "value of information",
+      "how": "add-on or companion",
+      "status": "partial",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "evidence": "CEAs can be conducted using other R packages such as BCEA or directly with hesim."
+    },
+    {
+      "name": "Modular R6 and S3 code interface",
+      "description": "Models are R6 classes built from submodels with S3 create_* generics; all work is in R code and no graphical interface is described.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html",
+      "evidence": "All models are implemented as R6 classes and have methods for simulating disease progression, QALYs, and costs."
+    },
+    {
+      "name": "Debugging transition matrices",
+      "description": "as.data.table of tparams_transprobs, summary of tpmatrix and compact printing of input matrices help check that matrices match strategies and patients.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+as.data.table.tparams_transprobs",
+      "evidence": "Creates a data.table that combines the transition probability matrices and ID variables from a tparams_transprobs object. This is often useful for debugging."
+    },
+    {
+      "name": "Input validation of model objects",
+      "description": "check methods validate fields of parameter and model classes; eval_rng checks sampled output by default.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+check",
+      "evidence": "check is a generic function for validating the inputs of class objects."
+    },
+    {
+      "name": "Simulation progress printing",
+      "description": "sim_disease(progress = k) prints every k-th PSA iteration during individual simulation.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+IndivCtstm",
+      "evidence": "progress An integer, specifying the PSA iteration (i.e., sample) that should be printed every progress PSA iterations."
+    },
+    {
+      "name": "Textbook example replications",
+      "description": "Articles replicate the Chancellor HIV and DMHEE total hip replacement models and compare ICERs with the published deterministic results.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-cohort.html",
+      "evidence": "The incremental cost-effectiveness ratio (ICER) estimated using means from the PSA is very close to the estimate from the deterministic analysis from Chancellor et al."
+    },
+    {
+      "name": "Published performance benchmarks",
+      "description": "Benchmarks compare run times with mstate (semi-Markov) and heemod (Markov), e.g. 1,000 patients and 1,000 PSA samples in 6 seconds versus 3.6 hours.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/benchmarks.html",
+      "evidence": "hesim is considerably faster and the speed advantage is most notable when a PSA is performed."
+    },
+    {
+      "name": "C++ simulation engine with data.table",
+      "description": "Simulation code is written in C++ and uses data.table, making individual simulation with PSA fast.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=hesim",
+      "evidence": "Use of C++ and data.table make individual-patient simulation, probabilistic sensitivity analysis, and incorporation of patient heterogeneity fast."
+    },
+    {
+      "name": "Vectorized computation over samples and patients",
+      "description": "define_tparams operations and apply_rr are vectorized across PSA samples, strategies, patients and time intervals.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-cohort.html",
+      "evidence": "To maximize computational efficiency, all operations are vectorized across the rows in the data and PSA samples."
+    },
+    {
+      "name": "Free open-source licence on CRAN",
+      "description": "Distributed free under GPL-3 on CRAN with source and issue tracker on GitHub.",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=hesim",
+      "evidence": "License: GPL-3 ... BugReports: https://github.com/hesim-dev/hesim/issues"
+    },
+    {
+      "name": "Articles, preprint and examples table",
+      "description": "Eight articles plus benchmarks, an arXiv preprint with mathematical details, and a table of example analyses by model type and data.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://hesim-dev.github.io/hesim/",
+      "evidence": "The Introduction to hesim article provides a quick introduction. Our preprint describes the package (including mathematical details) more thoroughly."
+    }
+  ],
+  "limits": [
+    {
+      "what": "Decision analysis supports cost-effectiveness analysis only; MCDA is not currently supported.",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/intro.html"
+    },
+    {
+      "what": "In cohort models, costs and QALYs cannot depend on time since entering a health state (only individual-level models allow this).",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-indiv.html"
+    },
+    {
+      "what": "State occupancy in clock-reset (semi-Markov) models can only be computed in general by individual patient simulation.",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/markov-inhomogeneous-indiv.html"
+    },
+    {
+      "what": "One-time 'starting' state values accrue only at time 0 in cohort models.",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+StateVals"
+    },
+    {
+      "what": "Sampling separate PSM survival models from multivariate normal distributions does not preserve correlation between endpoints (hence bootstrap by default).",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/psm.html"
+    },
+    {
+      "what": "For piecewise exponential and PH Weibull, functionality beyond random number generation (hazard, cumulative hazard, CDF) was described as not yet complete.",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html"
+    },
+    {
+      "what": "The 'mixt' clock option (transition-specific timescales) is experimental.",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html"
+    },
+    {
+      "what": "Individual simulations assume by default that patients live no longer than age 100.",
+      "source_url": "https://hesim-dev.github.io/hesim/articles/mstate.html"
+    },
+    {
+      "what": "The number of states in state value models must equal the transition model's states less the absorbing states.",
+      "source_url": "https://hesim-dev.github.io/hesim/news/index.html"
+    },
+    {
+      "what": "icea(), icea_pw() and icer_tbl() are deprecated in favour of cea(), cea_pw() and icer().",
+      "source_url": "https://cran.r-project.org/web/packages/hesim/refman/hesim.html#topic+icea"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "Deterministic one-way sensitivity analysis or tornado plots can be produced.",
+      "why_unverified": "No DSA function or article found; only PSA and point estimates (uncertainty = 'none') are documented.",
+      "how_to_test": "Search the reference index for sensitivity functions; try rerunning a CohortDtstm with uncertainty = 'none' and modified parameters in a loop to see the effort needed."
+    },
+    {
+      "claim": "Budget impact or population-level projections are supported.",
+      "why_unverified": "Not mentioned in the docs read.",
+      "how_to_test": "Check the GitHub issues and articles for 'budget'; try weighting patient_wt by population counts in summarize(by_grp = FALSE)."
+    },
+    {
+      "claim": "Spline models are slower because quantiles are computed numerically.",
+      "why_unverified": "Stated in benchmarks; size of slowdown depends on model.",
+      "how_to_test": "Run the benchmark script with dist = 'survspline' and compare with Weibull run times."
+    }
+  ]
+}

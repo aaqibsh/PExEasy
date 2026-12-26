@@ -1,0 +1,2035 @@
+{
+ "tool": "TreeAge Pro Healthcare",
+ "slug": "treeage",
+ "version": "TreeAge Pro 2027 R1 (release note 11 Nov 2026); online help built 15 Jul 2026 covering 2026 R2",
+ "date_read": "2026-12-26",
+ "maintainer": "TreeAge Software, LLC (Williamstown, MA, USA)",
+ "kind": "commercial desktop",
+ "licence_price": "Single-user Annual license US$660 (academic/non-profit/government) or US$760 (commercial) per year; Standard perpetual license US$2,050 / US$2,300 including 12 months maintenance, maintenance renewal US$425; Student research US$400/year, student coursework US$75/6 months; group and network licenses by quote; free 14-day trial.",
+ "platforms": "Windows 7-11 (64-bit) and macOS 11 or later (Intel and Apple silicon); TPWeb browser viewer for shared models",
+ "sources": [
+  {
+   "url": "https://www.treeage.com/help/Content/Home.htm",
+   "title": "TreeAge Pro Healthcare online help (423 topics, table of contents read in full)",
+   "what": "Full user manual: model types, inputs, analyses, outputs, Excel, Python, Object Interface, preferences"
+  },
+  {
+   "url": "https://www.treeage.com/help/Content/1-Introduction-Topics/Whats-New.htm",
+   "title": "What's New",
+   "what": "Release notes 2023 R1 to 2026 R2"
+  },
+  {
+   "url": "https://www.treeage.com/news/treeage-pro-2027-r1/",
+   "title": "TreeAge Pro 2027 R1 release note",
+   "what": "Newest release features (Nov 2026)"
+  },
+  {
+   "url": "https://www.treeage.com/healthcare-modeling/beyond-markov-cycles-continuous-time-hazard-modeling/",
+   "title": "Beyond Markov Cycles: continuous-time hazard modeling (vendor methods article)",
+   "what": "Hazard Models implementation (RK4), EXPM and RateToProb"
+  },
+  {
+   "url": "https://www.treeage.com/pricing/",
+   "title": "TreeAge Pro pricing and feature matrix",
+   "what": "List prices and which features need maintenance"
+  },
+  {
+   "url": "https://www.treeage.com/products/licensing/",
+   "title": "TreeAge Pro licensing",
+   "what": "License types, maintenance, student restrictions"
+  },
+  {
+   "url": "https://www.treeage.com/products/system-requirements/",
+   "title": "System requirements",
+   "what": "Supported OS and hardware"
+  },
+  {
+   "url": "https://www.treeage.com/tphelp-web",
+   "title": "TPWeb user guide",
+   "what": "Web model sharing updates"
+  },
+  {
+   "url": "https://www.treeage.com/support/",
+   "title": "Support page",
+   "what": "Support channels"
+  },
+  {
+   "url": "https://www.treeage.com/hc-free-training/",
+   "title": "Free healthcare training",
+   "what": "Training offer"
+  },
+  {
+   "url": "https://www.treeage.com/hc-online-training/",
+   "title": "Online healthcare training",
+   "what": "Paid courses"
+  },
+  {
+   "url": "https://www.treeage.com/news/",
+   "title": "TreeAge news",
+   "what": "Release dates"
+  }
+ ],
+ "features": [
+  {
+   "name": "Visual decision tree models",
+   "description": "Build decision trees in a visual Tree Diagram Editor with strategies at a decision node and pathways of chance nodes ending in terminal nodes with payoffs.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/2-Build-Decision-Trees-Topics/0-Intro-Build-Decision-Trees.htm",
+   "evidence": "This section will teach you how to build a simple healthcare decision tree model with two outcomes - cost and effectiveness."
+  },
+  {
+   "name": "Node types palette",
+   "description": "Palette of node types: chance, decision, terminal, logic, label, summation, Markov, DES, time, entry and stop nodes, each with defined calculation rules.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/7-Nodes-in-TreeAge-Pro.htm",
+   "evidence": "The Tree Diagram Editor Palette displays all the available node types."
+  },
+  {
+   "name": "Complement probability with #",
+   "description": "A hashtag in one branch probability is computed as the complement of the other branches of the chance node.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/7-Nodes-in-TreeAge-Pro.htm",
+   "evidence": "The hashtag (#) can be used for one of the branch probabilities, which is calculated as the complement of the sum of all other probability expressions."
+  },
+  {
+   "name": "Logic nodes",
+   "description": "Logic nodes route a pathway to the first branch whose logical expression is true, checked from the top branch down.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/7-Nodes-in-TreeAge-Pro.htm",
+   "evidence": "each branch will have a logical expression instead of a probability expression. Logical expressions are checked from the top branch down."
+  },
+  {
+   "name": "Summation nodes",
+   "description": "Summation nodes add the expected values of all branches instead of averaging them, e.g. to total several separate value calculations.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/83-VariablesSubSection-Building-Formulas/6-Summation-Nodes.htm",
+   "evidence": "During calculations, the expected value (EV) of a summation node is equal to the sum of the EVs of all branches."
+  },
+  {
+   "name": "Label nodes",
+   "description": "Label nodes are single-branch placeholders that do not affect calculations, used to separate dependent calculations or annotate pathways.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/8-Annotating-the-Tree/2-Label-Nodes.htm",
+   "evidence": "Label nodes have no impact on calculations, and cannot have more than one branch."
+  },
+  {
+   "name": "Model Setup Wizard",
+   "description": "Wizard that configures a new model's calculation method, payoffs and other tree preferences before building.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/2-Build-Decision-Trees-Topics/2-Setup-Model-Configuration.htm",
+   "evidence": "We have created the model structure and set the Tree Preferences via the Model Setup Wizard."
+  },
+  {
+   "name": "Markov cohort models",
+   "description": "State-transition (Markov) models built from a Markov node whose branches are health states with transition subtrees of events; any number of Markov nodes per model.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/3-Building-Markov-Models-Topics/2-Adding-the-Markov-Node.htm",
+   "evidence": "You need to use a Markov node to start a Markov Model. Any number of Markov nodes can be included in a model."
+  },
+  {
+   "name": "Markov Model Wizard",
+   "description": "Wizard that creates the health states and transitions of a Markov model (default 3 states), optionally auto-creating event probability variables and calibrating; needs active maintenance.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/3-Building-Markov-Models-Topics/9-Markov-Model-Wizard.htm",
+   "evidence": "The Markov Model Wizard automatically creates Markov model structure of health states and the transitions among health states."
+  },
+  {
+   "name": "Markov termination condition",
+   "description": "Each Markov node has a termination condition (e.g. on _stage) set in the Markov View; tree preferences set defaults and a maximum number of cycles.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/10-Markov-View.htm",
+   "evidence": "The Markov View is used to change a number of elements in a Markov Model ... Termination condition"
+  },
+  {
+   "name": "Tunnel states for time in state",
+   "description": "Tunnel states count cycles spent in a state so transition probabilities can depend on time in state; work in cohort analysis and microsimulation.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/25-Counting-time-in-state-tunnels.htm",
+   "evidence": "A tunnel state can be used when you need to keep track of the number of cycles an individual has remained in a particular state."
+  },
+  {
+   "name": "Cloned subtrees",
+   "description": "Clone a master subtree into other places; copies stay synchronized with the master but can use different variable definitions.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/3-Cloning-subtrees.htm",
+   "evidence": "clones provide the advantage of synchronizing the original structure and the cloned copy"
+  },
+  {
+   "name": "Markov state bindings for clones",
+   "description": "Entire Markov models or transition subtrees can be cloned, with state bindings letting a clone copy jump to different states than the master.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/24-Cloning-Markov-Models.htm",
+   "evidence": "Markov bindings can be used to have a transition in a clone copy use a different jump-to state than the clone master."
+  },
+  {
+   "name": "Linking trees and nested Markov models",
+   "description": "Node(), Tree(), Global() and User() functions retrieve values from other parts of a tree or other trees, nest Markov models or link terminal nodes to one Markov model.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "partial",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/5-Nesting-or-Linking-Markov-models.htm",
+   "evidence": "nest one Markov model within another; link multiple terminal nodes to one Markov model ... we recommend other more typical model building structure"
+  },
+  {
+   "name": "Tree() function to call other trees",
+   "description": "Return a calculated value from a separate tree file, e.g. a decision tree that refers to strategy trees.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/5-The-Tree-Function.htm",
+   "evidence": "The Tree() function allows you to return a calculated value from another tree."
+  },
+  {
+   "name": "Partitioned survival analysis models",
+   "description": "PartSA node with survival curve branches ordered from healthier to sicker states; state membership comes from survival functions, with an implicit dead state; needs active maintenance.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/2-Build-PartSA-model-Structure.htm",
+   "evidence": "A PartSA model consists of a PartSA node followed by a set of terminal nodes representing Survival Curves."
+  },
+  {
+   "name": "Three or more state PartSA",
+   "description": "PartSA models are not limited to two survival curves; three or more survival curve nodes are supported.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/10-Three-State-PartSA-Model.htm",
+   "evidence": "PartSA models are not limited to two Survival Curve nodes. Your model could have three or more Survival Curve nodes."
+  },
+  {
+   "name": "Convert PartSA to Markov model",
+   "description": "Right-click conversion of a PartSA structure into a Markov model with states and transitions, with simple or complex transition probability formulas.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/12-Converting-PartSA-to-Markov-Model.htm",
+   "evidence": "you can convert a PartSA model into a Markov model at the click of a button."
+  },
+  {
+   "name": "Partitioned survival curves from Markov",
+   "description": "Map Markov health states to survival curves so Markov cohort reporting produces PartSA-style survival curves.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/23-Survival-Curves-from-Markov-Model.htm",
+   "evidence": "Using the Markov View you can select which Health States to map to the Survival Curves in a PartSA model."
+  },
+  {
+   "name": "Continuous-time hazard models",
+   "description": "Hazard Models solve state occupancy from continuous hazard rates (ODEs, fourth-order Runge-Kutta) in a Markov-like visual structure, as an alternative to cycles; 2027 R1, needs maintenance.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/healthcare-modeling/beyond-markov-cycles-continuous-time-hazard-modeling/",
+   "evidence": "Continuous-time differential equation modeling: Direct numerical solution of the underlying system of ordinary differential equations using the fourth-order Runge-Kutta algorithm (Hazard model in TreeAge Pro)."
+  },
+  {
+   "name": "Matrix exponential transition probabilities",
+   "description": "An EXPM function derives transition probabilities from a matrix of transition intensities in Markov models.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "marketing",
+   "source_url": "https://www.treeage.com/healthcare-modeling/beyond-markov-cycles-continuous-time-hazard-modeling/",
+   "evidence": "Matrix exponentiation: Derivation of transition probabilities from a matrix of transition intensities (Markov model using the EXPM function in TreeAge Pro)."
+  },
+  {
+   "name": "Patient-level microsimulation",
+   "description": "Run individual patients through Markov models by random walks (first-order trials) so characteristics and history affect probabilities, costs and utilities.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/1-Running-Patients-through-the-model.htm",
+   "evidence": "You can run individual patients through a model via Microsimulation allowing you to incorporate individual data elements into the model."
+  },
+  {
+   "name": "Trackers for patient history",
+   "description": "Per-patient tracker variables record whether, how often or when events happened and can be referenced in later calculations.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/3-Tracking-Events-by-Patient-with-Trackers.htm",
+   "evidence": "Trackers offer a simple way for any number of events to be recorded while simulating individual trials through a microsimulation model"
+  },
+  {
+   "name": "Patient characteristics from distributions",
+   "description": "Distributions sampled once per patient assign heterogeneous characteristics such as start age or sex.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/2-Intro-Heterogeneity-via-Patient-Characteristics.htm",
+   "evidence": "Characteristics of the heterogeneous population can be provided by distributions that are sampled for each patient as he/she enters the model."
+  },
+  {
+   "name": "Bootstrapped patient characteristics",
+   "description": "Assign full sets of characteristics from rows of real-world patient data in a table, keeping their correlations.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/2-Intro-Heterogeneity-via-Patient-Characteristics.htm",
+   "evidence": "Characteristics of the heterogeneous population can be populated using real-world patient data via bootstrapping."
+  },
+  {
+   "name": "Correlated patient characteristics",
+   "description": "Correlations among distributions can also be applied to patient characteristics in patient simulation (2026 R2).",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/1-Introduction-Topics/Whats-New.htm",
+   "evidence": "Create more representative patient populations by preserving correlations between related patient characteristics."
+  },
+  {
+   "name": "Discrete event simulation models",
+   "description": "Time-to-event models with DES and time nodes in continuous time; the patient moves to the event with the shortest sampled time; needs active maintenance.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/4-Time-Node-Type.htm",
+   "evidence": "each expression represents the time-to-event for that event rather than a probability ... The patient will move from the time node to the event with the shortest time-to-event."
+  },
+  {
+   "name": "DES time, event and startup rewards",
+   "description": "In DES, time rewards accrue while waiting at time nodes, event rewards are fixed values at nodes and startup rewards accrue once at time 0.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/5-Accumulating-value-time-event-rewards.htm",
+   "evidence": "Time rewards - accumulated at time nodes ... Event rewards - accumulated as a fixed value at any node ... Startup rewards"
+  },
+  {
+   "name": "Repeating events in DES",
+   "description": "Events that recur send patients back to the same time node, with distributions resampled at chosen nodes.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/11-Repeating-Events.htm",
+   "evidence": "TreeAge Pro allows for distribution sampling at any node via the Distributions View."
+  },
+  {
+   "name": "Conditional distribution sampling",
+   "description": "DistSampleCond draws a sample bounded by lower and upper values, e.g. background death after the current age.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/9-Conditional-Dist-Sampling.htm",
+   "evidence": "there are cases where DES models require additional control over distribution sampling beyond the standard sampling rates."
+  },
+  {
+   "name": "Convert Markov model to DES",
+   "description": "Creates an initial DES structure with the same health states from an existing Markov model; details must then be added.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "partial",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/16-Converting-Markov-Model-to-DES.htm",
+   "evidence": "The conversion process does not create a fully functional DES model, but it does create an initial structure"
+  },
+  {
+   "name": "Dynamic cohort models",
+   "description": "Markov models with cohort size above one and entry nodes that add members to states each cycle, reported as counts.",
+   "area": "budget impact and population",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/93-Dynamic-Cohort-Models/2-Entry-state-adding-to-cohort.htm",
+   "evidence": "The Entry node type provides a mechanism to add to the size of the cohort with each cycle."
+  },
+  {
+   "name": "Parallel trials (synchronized patients)",
+   "description": "Synchronized patient simulation runs all patients through each cycle before the next, allowing interaction among patients.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/43-Synchronized-patient-simulation/1-Synchronising-patients-by-time.htm",
+   "evidence": "Every trial runs through each Markov cycle before anyone proceeds to the next cycle."
+  },
+  {
+   "name": "Resource constraint and queue models",
+   "description": "Patients compete for limited resources such as treatment spots, controlled with global trackers and stop nodes in parallel trials.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/43-Synchronized-patient-simulation/2-Resource-Contraint-Queue-Model.htm",
+   "evidence": "This section introduces a synchronized patient simulation model in which patients compete for a limited resource."
+  },
+  {
+   "name": "Global trackers",
+   "description": "System-level trackers read and updated by all patients in a strategy, used to control shared resources.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/43-Synchronized-patient-simulation/3-System-Environment-Global-Trackers.htm",
+   "evidence": "Global Trackers are useful for storing values which need to be accessed and updated by all the trials in the model."
+  },
+  {
+   "name": "Mid-cycle processing with Python",
+   "description": "Python scripts run at stop nodes in parallel trials can apply custom rules, e.g. priority-based resource allocation.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/43-Synchronized-patient-simulation/5-Mid-cycle-processing-using-Python.htm",
+   "evidence": "you can use Python scripts run mid-cycle at the Stop node to allocate the resource to specific trials."
+  },
+  {
+   "name": "Infectious disease (SIR) models",
+   "description": "Susceptible-infected-recovered models where infection risk depends on current state membership, run as cohort or parallel-trial microsimulation.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/93-Dynamic-Cohort-Models/5-Infectious-disease-cohort-model.htm",
+   "evidence": "This example is a Susceptible-Infected-Recovered (SIR) epidemiological model"
+  },
+  {
+   "name": "State transition diagrams",
+   "description": "Draw state transition diagrams of Markov processes, convert them to Markov decision trees, or convert Markov models to diagrams; needs maintenance.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/75-State-Transition-Diagrams/0-Intro-State-Transition-Diagrams.htm",
+   "evidence": "State transition diagrams can be used the visually represent the health states and transitions in a Markov Process."
+  },
+  {
+   "name": "Influence diagrams",
+   "description": "Build influence diagrams with decision, chance and value nodes and arcs, then convert them to decision tree structures.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/94-Influence-Diagrams/0-Intro-Influence-Diagrams.htm",
+   "evidence": "you can convert this to a decision tree model."
+  },
+  {
+   "name": "Bayes revision from sensitivity and specificity",
+   "description": "Generates variable definitions that revise probabilities by Bayes' theorem for imperfect tests in the tree.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/36-Bayes-Revision/1-Bayes-Revision-Sensitivity-Specificity.htm",
+   "evidence": "The most common form of Bayes' revision performed in healthcare models relates to imperfect tests using sensitivity and specificity."
+  },
+  {
+   "name": "Bayes revision grid",
+   "description": "Grid wizard for m-by-n likelihoods and priors that generates both the tree structure and revised probabilities.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/36-Bayes-Revision/2-Bayes-Revision-Grid.htm",
+   "evidence": "It supports any m-by-n sized grid. It generates the tree structure"
+  },
+  {
+   "name": "Risk preference utility functions",
+   "description": "Apply a decision maker's risk preference curve to expected values to make choices on certainty equivalents.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/99a-Utility-Functions-and-Risk-Preferences/2-Risk-Preference-Function.htm",
+   "evidence": "TreeAge Pro is able to record your risk function as a mathematical curve and apply this curve to the expected value of an uncertainty."
+  },
+  {
+   "name": "Named variables with node-specific definitions",
+   "description": "Variables hold numbers or formulas, defined at the root or at specific nodes so one name can take different values in different parts of the tree.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/5-Defining-Variables-At-Specific-Node.htm",
+   "evidence": "The easiest way to define a new or existing variable at a specific node is to select the node and then right-click."
+  },
+  {
+   "name": "Variables view and categories",
+   "description": "Tree-level Variables View manages variables and properties, organized in hierarchical categories.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/7-Variable-Categories.htm",
+   "evidence": "You can use variable categories to help organize long lists of variable definitions in a tree."
+  },
+  {
+   "name": "Variable sets (input scenarios)",
+   "description": "Store several sets of root-node variable definitions as named scenarios within one model.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/6-Variable-Sets.htm",
+   "evidence": "You can create multiple variable sets to store different model input scenarios within a model."
+  },
+  {
+   "name": "Variable definition arrays",
+   "description": "A variable can hold an indexed array of expressions referenced as name[index].",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/10-Variable-Definition-Arrays.htm",
+   "evidence": "Variable definitions can consist of an array of expressions that can be referenced by index."
+  },
+  {
+   "name": "Formula editor with content assist",
+   "description": "Formula Editor, content assist and Function Helper help build and complete expressions and explain built-in functions.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/83-VariablesSubSection-Building-Formulas/1-Formula-Editor.htm",
+   "evidence": "The Formula Editor is a tool to create expressions from different inputs and elements in TreeAge Pro."
+  },
+  {
+   "name": "Arithmetic and statistical functions",
+   "description": "Built-in functions such as Abs, Exp, Ln, Max, Min, Round, Sqrt, Stdev, Sum, Prod and GammaFn.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/84-Keywords-and-Functions/1-Arithmetic-Functions.htm",
+   "evidence": "These are the arithmetic functions which are available in TreeAge Pro."
+  },
+  {
+   "name": "Financial and discounting functions",
+   "description": "Functions Annuity, Compound, Discount, DiscountCont, FV, NPV, PMT and PV.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/84-Keywords-and-Functions/2-Financial-and-Discounting-functions.htm",
+   "evidence": "These are the financial functions including the discounting options which are available in TreeAge Pro."
+  },
+  {
+   "name": "Model keywords (_stage, _time, _trial)",
+   "description": "Reserved keywords give cycle count, continuous time, cycle midpoint (_stage_mid), trial and sample numbers, strategy, state index and more.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/84-Keywords-and-Functions/6-Keywords.htm",
+   "evidence": "Keywords are reserved values auto-generated by TreeAge Pro that can be accessed within your model."
+  },
+  {
+   "name": "Probability, rate and odds conversions",
+   "description": "Functions RateToProb, ProbToRate, ProbToProb, OddsToProb, ProbToOdds, ProbFactor, HazardByRate and DEALE.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/2-Probability-Rate-conversions.htm",
+   "evidence": "The following functions are used to convert between rates and probabilities (or odds)."
+  },
+  {
+   "name": "DistTransProb from time-to-event distributions",
+   "description": "Converts a time-to-event distribution into Markov transition probabilities for any cycle start and length.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/3-Converting-Dist-to-Probs-DistTransProb.htm",
+   "evidence": "The function DistTransProb converts time-to-event distributions to Markov transition probabilities for any time period."
+  },
+  {
+   "name": "State probability functions",
+   "description": "StateProb and related functions return state membership at the start of the cycle, e.g. for dynamic or interacting models.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/4-State-Trans-Probability-Functions.htm",
+   "evidence": "Returns the state probability of state #i at the start of the current cycle."
+  },
+  {
+   "name": "Tables with lookup and interpolation",
+   "description": "2-D tables (e.g. by time) looked up as Table[index; column], with missing-row methods including linear and spline interpolation and reverse lookups.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/3-Referencing-tables-with-lookup.htm",
+   "evidence": "TreeAge Pro supports interpolation of both rows and columns."
+  },
+  {
+   "name": "Global tables",
+   "description": "Tables stored in Global Table files in the workspace can be shared across models.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/11-Tables.htm",
+   "evidence": "These Tree Preferences control whether to look for Global Tables"
+  },
+  {
+   "name": "27 built-in distribution types",
+   "description": "Distributions include normal, uniform, triangular, fractile, beta, Dirichlet, gamma, generalized gamma, Gompertz, lognormal, log-logistic, PERT, Weibull, binomial, Poisson, TableProb and others, with published formulas.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/6-Distribution-formulas-2024.htm",
+   "evidence": "This section provides the formulas TreeAge Pro uses to generate distributions."
+  },
+  {
+   "name": "Alternative distribution parameters",
+   "description": "Enter some distributions by alternative parameters (e.g. beta by mean and SD) or by SAS, Stata (AFT/PH) or R survreg parameters, converted to native ones.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/4-Distribution-parameter-options.htm",
+   "evidence": "the Beta distribution can be parameterized using default parameters Alpha and Beta or using alternative parameters Mean and Standard Deviation."
+  },
+  {
+   "name": "Distribution sampling rates",
+   "description": "Each distribution samples per EV calculation (PSA), per Markov stage or per individual trial (patient characteristic), or at chosen nodes.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/3-Distribution-sampling-options.htm",
+   "evidence": "Re-sample per EV/group of trials ... Re-sample per Markov stage ... Re-sample per individual trial"
+  },
+  {
+   "name": "Distribution functions",
+   "description": "Dist, DistForce, DistProb, DistValue, DistSampleCond, DistSurv and DistHazard return means, samples, CDF values, quantiles, survival and hazard.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/2-Distribution-Functions.htm",
+   "evidence": "Distributions can be referenced in two different ways: by name ... or by index."
+  },
+  {
+   "name": "Table and TableProb distributions",
+   "description": "Custom discrete distributions from tables, e.g. patient sex or ethnicity, and time-to-event draws from mortality probability tables.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/7-Sampling-from-tables.htm",
+   "evidence": "TableProb distributions can be helpful for drawing time-to-event samples for Discrete Event Simulation based on a table of probabilities"
+  },
+  {
+   "name": "Dirichlet distribution for multinomial probabilities",
+   "description": "Sample sets of branch probabilities that sum to one from a Dirichlet distribution.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/6-Sampling-probabilities-Dirichlet-distribution.htm",
+   "evidence": "Sampling probabilities from a multivariate Dirichlet distribution"
+  },
+  {
+   "name": "Correlated distributions",
+   "description": "A correlation distribution sets a correlation matrix among existing distributions; a MultiNormal distribution gives correlated normal samples.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/8-Multinormal-Distrributions-and-Correlated-Inputs.htm",
+   "evidence": "There are two ways to integrate correlations among distribution samples."
+  },
+  {
+   "name": "Add Distribution Wizard",
+   "description": "Select a model input and the wizard creates a suitable distribution (beta for probabilities) and references it in the model; needs maintenance.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/1a-Creating-and-referencing-distributions-Wizard.htm",
+   "evidence": "With just a few mouse clicks, the wizard creates the appropriate distribution and references it in the model."
+  },
+  {
+   "name": "Distribution PDF/CDF preview and test sampling",
+   "description": "Add/Change Distribution shows PDF and CDF graphs (95% or 99% of samples); Graph It draws samples into a histogram for checking.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/1a-Distributions-View.htm",
+   "evidence": "Graph It: generate a number of samples from the selected distribution and display those samples in a histogram."
+  },
+  {
+   "name": "Multiple payoff sets (extra payoffs)",
+   "description": "Any number of payoff sets can be enabled and calculated as extra outcomes beyond the active cost and effectiveness payoffs.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/81-Entering-Values-and-Changing-Calculation/33-Enabling-Payoffs.htm",
+   "evidence": "TreeAge Pro supports any number of distinct payoffs sets (attributes) in a tree."
+  },
+  {
+   "name": "Upstream payoffs along pathways",
+   "description": "Enter payoffs at any node along a pathway, including before Markov nodes, instead of only at terminal nodes.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/81-Entering-Values-and-Changing-Calculation/1-Entering-Upstream-Payoffs-Along-Patient-Pathways.htm",
+   "evidence": "This section describes an alternative way to assign value(s) by entering upstream payoffs at any node along the pathways."
+  },
+  {
+   "name": "Calculation methods",
+   "description": "Simple, cost-effectiveness, benefit-cost and multi-attribute calculation methods decide how optimal strategies are chosen.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/3-Calculation-Method.htm",
+   "evidence": "TreeAge Pro supports four Calculation Methods."
+  },
+  {
+   "name": "Multi-attribute weighted costs",
+   "description": "Combine enabled payoff sets with numeric or variable weights, e.g. cost components summed as the CE cost.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/14-Cost-Effectiveness-Analysis-Adv-Topics/5-Multi-attributed-weighted-costs-ADV.htm",
+   "evidence": "all enabled payoffs can be combined using a weighting function"
+  },
+  {
+   "name": "Inverting effectiveness",
+   "description": "Options to invert incremental or average effectiveness when lower effectiveness values are better (e.g. adverse events).",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/14-Cost-Effectiveness-Analysis-Adv-Topics/6-Inverting-Eff-Calcs-ADV.htm",
+   "evidence": "When a cost-effectiveness model presents the reverse situation, with lower values of the effectiveness are preferable, you must invert"
+  },
+  {
+   "name": "Markov state and transition rewards",
+   "description": "Costs and utilities as state rewards per cycle (initial, incremental, final) and event/transition rewards on pathways.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/3-Building-Markov-Models-Topics/4-Adding-State-Rewards.htm",
+   "evidence": "A state reward refers to a value that is accumulated by individuals because they spend one cycle in a particular state."
+  },
+  {
+   "name": "One-time costs and utilities",
+   "description": "Assign prior costs, one-off costs and other single rewards in Markov models via initial rewards or event rewards.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/22-Assigning-onetime-costs-and-utilities.htm",
+   "evidence": "There are a number of different situations which may require assigning a onetime reward in a Markov model"
+  },
+  {
+   "name": "Half-cycle correction",
+   "description": "Traditional half-cycle correction sets initial and final rewards to half the incremental reward with one button.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/20-Half-cycle-correction.htm",
+   "evidence": "Half-cycle correction subtracts \"half a reward\" assigned in the first cycle of the process"
+  },
+  {
+   "name": "Within-cycle correction",
+   "description": "Within-cycle correction accumulates rewards on the average of start and end state membership each cycle, with conversion from traditional rewards.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/21-Within-cycle-correction.htm",
+   "evidence": "WCC accounts for values/rewards accumulated within a cycle based on the average percentage of the cohort in a health state at the beginning and at the end of each cycle."
+  },
+  {
+   "name": "Global discounting of reward sets",
+   "description": "One discount rate applied to a whole payoff set in tree preferences (Markov and DES), or manual Discount() functions per reward.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/2-Discounting-Rewards.htm",
+   "evidence": "Apply a single discount rate to an entire reward set: Use the Tree Preferences ... We call this Global Discounting"
+  },
+  {
+   "name": "Time-dependent probabilities",
+   "description": "Probabilities and rewards that change with _stage or _time, e.g. age-specific background mortality from tables.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/1-Keywords-and-time-dependence.htm",
+   "evidence": "Using tables of time-dependent transition probabilities - an example with Background Mortality"
+  },
+  {
+   "name": "Non-coherent probabilities",
+   "description": "Allow branch probabilities not summing to 100% for a tree or specific nodes, e.g. dynamic cohorts or parallel trials.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/71-Advanced-Markov-Models/7-Using-non-coherent-probabilities-Normalization.htm",
+   "evidence": "TreeAge Pro provides options to override the normal chance node functionality - either for the entire tree or for a specific chance node."
+  },
+  {
+   "name": "Custom functions",
+   "description": "Define reusable formulas with arguments as variables named with parameters, e.g. a delayed discount.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/8-Custom-Functions.htm",
+   "evidence": "Custom functions allow you to create a single commonly used commands/formula, which can then be used with different arguments"
+  },
+  {
+   "name": "Python functions in models",
+   "description": "Call Python functions (built-in interpreter or an external installation with libraries like NumPy and SciPy) from expressions, with access to model data.",
+   "area": "inputs and parameters",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/98-Python/3-Using-External-Python-Importing-Libraries.htm",
+   "evidence": "TreeAge Pro has basic Python functionality built into the software."
+  },
+  {
+   "name": "Global matrices",
+   "description": "Global() and GlobalN() store and retrieve values in matrices during calculations for reporting, up to 100 million cells.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/7-The-Global-Function.htm",
+   "evidence": "Global functions are powerful tools for accomplishing complex calculations and reporting tasks."
+  },
+  {
+   "name": "Command() special operations",
+   "description": "Command() performs table reverse lookups, loads tables into global matrices, opens Excel workbooks, runs Excel macros and exports matrices.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/6-The-Command-Function.htm",
+   "evidence": "The Command() function can be used to perform specialized commands."
+  },
+  {
+   "name": "Regional numeric and currency settings",
+   "description": "Per-model locale, decimal separator and currency settings for inputs, useful when collaborating across countries.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/8-Regional-Settings.htm",
+   "evidence": "The Regional Settings Tree Preferences category allows you to define regional numeric and currency settings."
+  },
+  {
+   "name": "Build Model Outcomes Wizard",
+   "description": "Wizard that copies payoff entries to new payoffs or records time in Markov states as a new payoff.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/26-Build-Model-Outcomes-Wizard.htm",
+   "evidence": "The Build Model Outputs Wizard helps you to add outcomes to a model."
+  },
+  {
+   "name": "Edit inputs in Excel and Tree Workbook",
+   "description": "Export variables, trackers, distributions and tables to Excel, edit them and import them back; Tree Workbook makes one sheet per input type.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/20-Excel-related-topics/1-Edit-Model-Inputs-in-Excel.htm",
+   "evidence": "This option is available for variables, trackers, distributions and tables."
+  },
+  {
+   "name": "Copy variables from Excel",
+   "description": "Paste two Excel columns of names and root definitions into the Variables View (experimental, 2027 R1).",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/news/treeage-pro-2027-r1/",
+   "evidence": "Copy two columns containing variable names and root definitions from an Excel spreadsheet and paste them directly into the TreeAge Pro Variables View."
+  },
+  {
+   "name": "Bilinks dynamic Excel links",
+   "description": "Bilinks pull model inputs from Excel cells or ranges and send outputs back to Excel during analysis, with a Bilinks report.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/22-Linking-a-model-to-Excel-Bilinks/0-Intro-Bilinks.htm",
+   "evidence": "dynamic linking via Bilinks, a powerful tool for integrating a TreeAge Pro model and an Excel spreadsheet."
+  },
+  {
+   "name": "Calculate model values in Excel",
+   "description": "Send model values to Excel, compute there and return results to the model during analysis.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/22-Linking-a-model-to-Excel-Bilinks/6-Calculate-model-values-in-Excel.htm",
+   "evidence": "feed TP model values to Excel, perform calculations within Excel, then return those calculated values to TreeAge Pro"
+  },
+  {
+   "name": "PartSA survival functions",
+   "description": "Survival curve inputs as parametric distributions (DistSurv), Kaplan-Meier tables, survival time formulas, hazard functions, or KM table followed by a distribution.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/5-Survival-Functions.htm",
+   "evidence": "Typically, a Survival Function would be represented by one of the following."
+  },
+  {
+   "name": "Fit distribution to Kaplan-Meier table",
+   "description": "Fit parametric distributions (e.g. exponential, Weibull, generalized gamma) to a survival table in the Tables View and create the fitted distribution.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/4a-FitDistToTable.htm",
+   "evidence": "Fit survival distributions to Kaplan-Meier data and use them to drive disease progression and extrapolate outcomes beyond the observed data."
+  },
+  {
+   "name": "Plot all fitted distributions",
+   "description": "Plot All puts the table and every fitted distribution into a new model's Survival Plot to compare fits and extrapolation.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/4a-FitDistToTable.htm",
+   "evidence": "click Plot All. This creates a new model that includes the table and all fitted distributions."
+  },
+  {
+   "name": "Hazard proportionality graph",
+   "description": "Log-based graph of two or more KM tables and distributions to check whether hazards are proportional.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/5-Hazard-Proportionality-Graph.htm",
+   "evidence": "This graph displays 2 or more tables (and optionally distributions) in a log-based graph to show whether the hazards related to these elements are proportional."
+  },
+  {
+   "name": "Convert survival data to hazards",
+   "description": "Convert a survival table into a hazard table (standard or smoothed methods, spline tables), including low/best/high estimates (2027 R1).",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87-Hazards/1-Survival-to-Hazard.htm",
+   "evidence": "This section shows how to convert that survival data to hazards."
+  },
+  {
+   "name": "Hazard table editor",
+   "description": "Edit and extend hazard tables and see the effect on survival.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87-Hazards/2-Hazard-Table-Editor.htm",
+   "evidence": "you can use the Hazard Table Editor to edit and extend the hazard data."
+  },
+  {
+   "name": "Hazards in PartSA, DES and Markov models",
+   "description": "Use hazard tables or hazard expressions to define PartSA survival, DES time-to-event (HazardTable or HazardExpression distributions) and Markov event probabilities.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87-Hazards/0-Intro-Hazards.htm",
+   "evidence": "Hazard rates change over time in nearly all biological processes."
+  },
+  {
+   "name": "Goodness of fit (RMS)",
+   "description": "Root-mean-square goodness of fit between a KM table and survival from a hazard table or distribution.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87-Hazards/7-Hazards-Goodness-Of-Fit.htm",
+   "evidence": "The formula for the Root Mean Square (RMS) formula for Goodness of Fit (RMS_GoF) is"
+  },
+  {
+   "name": "Survival Plot view",
+   "description": "Compare survival and hazard functions from distributions, tables and formulas in one plot, with a sensitivity mode showing low and high input values.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87a-SurvivalPlot/0-SurvPlot-Intro.htm",
+   "evidence": "The Survival Plot View allows you to compare different survival estimates to determine which is most accurate and appropriate for your model."
+  },
+  {
+   "name": "Compound survival/hazard curves",
+   "description": "Combine estimates into one curve: transition from one estimate to another at a time, blend several over the same period, or combine both; needs maintenance.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87b-CompoundCurves/1-CompCurves-View.htm",
+   "evidence": "Transition To - switch from one survival/hazard estimate to another at a specific time. Blend Between - merge several survival/hazard estimates"
+  },
+  {
+   "name": "Event probabilities from survival/hazard tables",
+   "description": "ProbSurvTable, ProbHazardTable, ProbSurvCompCurve and ProbHazCompCurve compute cycle event probabilities from tables or compound curves.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/4-TableFunctions.htm",
+   "evidence": "TreeAge Pro includes table functions that calculate event probabilities from survival and hazard tables."
+  },
+  {
+   "name": "Model calibration",
+   "description": "Calibration View adjusts chosen inputs to match KM survival tables or payoff targets with Nelder-Mead, BOBYQA or a parameter grid, with a live progress plot; needs maintenance.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/97-Calibration/3-Calibration-Setup.htm",
+   "evidence": "Nelder-Mead or BOBYQA: commonly used calibration algorithms. By Deterministic Parameter Ranges: try every combination of parameters across their ranges."
+  },
+  {
+   "name": "Calibration targets from payoffs",
+   "description": "Set up payoff sets (e.g. progression counts) to serve as calibration targets.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/97-Calibration/99-Setting-up-model-Outputs-Calibration.htm",
+   "evidence": "To calibrate your model to payoffs, you must first setup the appropriate outputs for matching to calibration targets."
+  },
+  {
+   "name": "Fixed probability to Weibull risk",
+   "description": "Utility converts a fixed event probability into a Weibull-based time-varying probability, e.g. before calibration.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/97-Calibration/98-Converting-Fixed-to-Weibull.htm",
+   "evidence": "TreeAge Pro provides a utility to convert a fixed probability to a non-fixed probability based on Weibull distributions."
+  },
+  {
+   "name": "Survival curve crossover handling",
+   "description": "Crossover report and options to stop the analysis or push the sicker state downstream when survival curves cross.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/11-Survival-Curve-Crossovers.htm",
+   "evidence": "If you select the option Stop Analysis, then the analysis will not continue when the crossover is found."
+  },
+  {
+   "name": "Distribution minimum time",
+   "description": "Set a minimum time for survival distributions undefined at time 0 (e.g. log-logistic) in PartSA and hazard calculations.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/5-Survival-Functions.htm",
+   "evidence": "You can set the minimum time to 0.0001 in such a distribution to allow for full survival"
+  },
+  {
+   "name": "Variable ranges stored for sensitivity",
+   "description": "Low, high and range values are stored with each variable for sensitivity analyses.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/8-Variable-Range-for-Sensitivity-Analysis.htm",
+   "evidence": "The \"Low value\", \"High value\" and \"Range type\" properties are the defaults used when running sensitivity analysis using the specific variable."
+  },
+  {
+   "name": "One-way sensitivity analysis",
+   "description": "Recalculate across a range in set intervals, with rankings text report, ICER graph with thresholds and asymptotes, and net benefit graphs.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/2-Outputs-of-One-Way-Sens-Analysis-CE.htm",
+   "evidence": "One-way sensitivity analysis involves examining the impact of uncertainty for a single model input."
+  },
+  {
+   "name": "Tornado diagrams",
+   "description": "Tornado dashboard of consolidated one-way analyses with ICER, INMB, cost, effectiveness and extra-payoff tornado graphs, thresholds and text reports.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/2-Tornado-diagrams-CE-outputs.htm",
+   "evidence": "The CE ICER Tornado Graph consists of a set of horizontal bars with each representing the impact on ICER of a specific input variable range."
+  },
+  {
+   "name": "Two-way sensitivity analysis",
+   "description": "Region graph of the optimal strategy by net benefit for combinations of two variables, plus a 3D net benefit graph.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/3-2-way-sensitivity-net-benefits-CE.htm",
+   "evidence": "Two-way sensitivity analysis identifies the optimal alternative for each combination of values of the two variables."
+  },
+  {
+   "name": "Three-way sensitivity analysis",
+   "description": "Three variables shown as an animated series of two-way region graphs.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/4-3-way-sensitivity-analysis-net-benefits-CE.htm",
+   "evidence": "the results of a three-way sensitivity analysis are presented as an animated two-way sensitivity analysis region graph."
+  },
+  {
+   "name": "Threshold analysis",
+   "description": "Iterative search of a variable's range to a set tolerance for exact threshold values where the optimal strategy changes.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/8-Threshold-analysis.htm",
+   "evidence": "The specified range is iteratively searched until a specified minimum tolerance is reached."
+  },
+  {
+   "name": "Correlated variables in DSA",
+   "description": "Perfect positive or negative linkage of variable pairs so both move together in sensitivity analysis.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/9-Analyzing-correlated-variables.htm",
+   "evidence": "Perfect positive or negative correlations between pairs of variables can be specified, for use during sensitivity analysis."
+  },
+  {
+   "name": "Sensitivity analysis on tables",
+   "description": "Expand a table into low, base and high columns so time-varying table inputs can be varied in DSA and PSA.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/10-Sensitivity-Tables.htm",
+   "evidence": "Choose Tree > Expand Table for Sensitivity Analysis from the menu."
+  },
+  {
+   "name": "Sensitivity analysis on hazard tables",
+   "description": "Hazard tables with low, base and high columns for uncertainty in hazard-based models.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/87-Hazards/6-Hazards-SensAn.htm",
+   "evidence": "you will also need to perform sensitivity analysis on the hazard tables to measure the impact of uncertainty."
+  },
+  {
+   "name": "Single-outcome sensitivity analysis",
+   "description": "One-way analyses and thresholds for models with only one outcome (e.g. cost only).",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/6-Single-Outcome-Sensitivity-Analysis.htm",
+   "evidence": "If your model has just a single outcome for analysis - for example Cost only or Effectiveness only - the outputs of Sensitivity Analysis look different."
+  },
+  {
+   "name": "DSA and tornado with microsimulation",
+   "description": "Run one-way, tornado and n-way analyses with microsimulation at each input value, with stabilized patient sets.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/42-Sensitivity-Analysis-on-Microsim-Models/1-Deterministic-Sensitivity-Analysis-Microsimulation.htm",
+   "evidence": "With microsimulation models, it is possible to run deterministic sensitivity analysis and Tornado Diagrams."
+  },
+  {
+   "name": "Price threshold analysis",
+   "description": "Finds the maximum price (or price discount) at which a strategy's ICER equals each WTP, per variable set, for cohort or patient simulation; needs maintenance.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/34-Price-Threshold-Analysis/0-Intro-Price-Threshold.htm",
+   "evidence": "Price Threshold Analysis allows you to identify the maximum price where its treatment would be considered cost-effective."
+  },
+  {
+   "name": "Probabilistic sensitivity analysis",
+   "description": "Monte Carlo PSA recalculates the model with sampled parameter sets and opens a dashboard of outputs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/2-Running-PSA-CE.htm",
+   "evidence": "This runs the model many times with each calculation using a different set of samples from our distributions."
+  },
+  {
+   "name": "Latin hypercube sampling",
+   "description": "Latin hypercube sampling for PSA divides parameter space into equal-probability segments.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/12-Latin-Hypercube.htm",
+   "evidence": "Latin Hypercube Sampling (LHS) is a statistical method for generating a near-random sample of parameter values"
+  },
+  {
+   "name": "Two-level PSA with microsimulation",
+   "description": "PSA samples (second order) with inner first-order trials per sample, optionally stabilizing trials within PSA.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/42-Sensitivity-Analysis-on-Microsim-Models/2-PSA-Microsimulation.htm",
+   "evidence": "Enter the number of 2nd-order parameter samples ... Check the box to \"Run 1st order trials\""
+  },
+  {
+   "name": "Cost-effectiveness acceptability curve",
+   "description": "Share of PSA iterations where each strategy has the highest NMB across a WTP range, with text report.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/4-PSA-Outputs.htm",
+   "evidence": "TreeAge Pro's Acceptability Curve presents the percentage of model calculations that favor each strategy across a WTP range."
+  },
+  {
+   "name": "Acceptability at a single WTP",
+   "description": "Share of iterations favoring each strategy at one WTP value.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/4-PSA-Outputs.htm",
+   "evidence": "The Acceptability at WTP option shows the percentage of iterations that favor each strategy based on net benefits calculations at a specific willingness to pay value"
+  },
+  {
+   "name": "CE and ICE scatterplots",
+   "description": "Cost-effectiveness plane scatter per strategy and incremental scatter for a strategy pair with WTP line and confidence ellipse.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/4-PSA-Outputs.htm",
+   "evidence": "The ICE Scatterplot examines the incremental cost and incremental effectiveness between any pair of strategies."
+  },
+  {
+   "name": "ICER histogram with INMB-based intervals",
+   "description": "ICER distribution for a strategy pair, with mean and prediction interval derived from INMB statistics (Hatswell et al.).",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/4-PSA-Outputs.htm",
+   "evidence": "the ICER mean and prediction interval data are derived from INMB statistics rather that raw ICER statistics with methods published by Hatswell et al."
+  },
+  {
+   "name": "Net benefit vs WTP graphs",
+   "description": "Average and incremental net monetary benefit curves over a WTP range from simulation means.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/5-CEA-Outputs.htm",
+   "evidence": "The Net Benefits vs. WTP graph, in both average and incremental formats, functions as a sensitivity analysis on WTP."
+  },
+  {
+   "name": "Output histograms",
+   "description": "Histograms for every output, NMB, tracker and input distribution, plus incremental histograms such as INMB.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/6-Histograms.htm",
+   "evidence": "Histograms are available for all outputs - NMB, payoffs and trackers - as well as for input distributions."
+  },
+  {
+   "name": "Custom 2D and 3D scatterplots",
+   "description": "Scatterplots of any payoffs, incremental outputs or sampled distributions from simulations; 3D scatterplots added in 2027 R1.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/3-Custom-Scatter.htm",
+   "evidence": "there is the ability to create Scatterplots with any of the payoffs, outcomes or distributions sampled for the PSA."
+  },
+  {
+   "name": "Simulation data reports and export",
+   "description": "Statistics report, all-data report with NMB and optimal strategy per iteration, and export of all data to CSV.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/3a-Data-Reports.htm",
+   "evidence": "The Export All Data to Excel/CSV link exports the same data from the All Data report to a CSV file"
+  },
+  {
+   "name": "Prediction intervals for simulation means",
+   "description": "Simulation outputs show means with standard errors and prediction intervals to judge stability.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/33-Simulation-Stability/2-StandardError-PredictionIntervals.htm",
+   "evidence": "Standard error of the mean (SE) measures how far the simulation mean (average) is likely to be from the \"true\" mean."
+  },
+  {
+   "name": "Batch simulation runs",
+   "description": "Run a batch of simulations to check run-to-run stability and whether enough iterations were used.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/33-Simulation-Stability/3-Batch-Simulation.htm",
+   "evidence": "By running a batch of simulations, you can look across all the runs within the batch to see if the results are stable."
+  },
+  {
+   "name": "Random number seeding and stabilization",
+   "description": "Seed the RNG and stabilize patients across strategies, within PSA, EVPPI and sensitivity analyses.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/26-Monte-Carlo-Options.htm",
+   "evidence": "Seed random number generator: Check this box to stabilize the overall model results from one simulation to the next."
+  },
+  {
+   "name": "Choose which distributions to sample",
+   "description": "Sample all, none or selected distributions per PSA, per trial or for EVPPI outer loops.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/26-Monte-Carlo-Options.htm",
+   "evidence": "There are three main options to determine which distributions to sample - all, none or some."
+  },
+  {
+   "name": "PSA on single-outcome models",
+   "description": "PSA outputs for models with a single payoff.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/11-PSA-Single-Outcome-Summary.htm",
+   "evidence": "Probabilistic Sensitivity Analysis (PSA) on single outcome models"
+  },
+  {
+   "name": "EVPI from PSA",
+   "description": "EVPI summary and EVPI vs WTP reports computed from the iterations of a CE PSA at a decision node.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/8-ExpectedVaueOfPerfectInformation.htm",
+   "evidence": "EVPI is calculated when running regular probabilistic sensitivity analysis with a single parameter sampling loop."
+  },
+  {
+   "name": "EVPPI by nested simulation",
+   "description": "EVPPI sampling isolates chosen distributions in an outer loop with a full inner PSA for each sample (e.g. 1,000 x 1,000 runs).",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/9-EVPPI-Simulation.htm",
+   "evidence": "This is achieved by splitting the PSA into two separate calculation loops."
+  },
+  {
+   "name": "EVPI in decision trees",
+   "description": "Value of perfect information on one uncertainty by moving its chance node before the decision.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/9-Expected-value-perfect-information-EVPI.htm",
+   "evidence": "the option to acquire perfect information (about a single uncertainty) can be modeled by moving the chance node representing the uncertainty to the left of a decision."
+  },
+  {
+   "name": "Roll back expected values",
+   "description": "Roll back shows expected values and path probabilities at every node of the tree.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/3-Roll-back.htm",
+   "evidence": "roll back refers to the calculation of expected values starting at the terminal nodes and continuing back to the root node."
+  },
+  {
+   "name": "Rankings report",
+   "description": "Text report of alternatives at a decision node in rank order of expected value or CE.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/4-Rankings.htm",
+   "evidence": "The Rankings analysis ... displays a text report listing the alternatives at that node and their expected values, in rank order."
+  },
+  {
+   "name": "Cost-effectiveness graph and report",
+   "description": "CE graph and text report with incremental values, ICERs and conditions of dominance.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/13-Cost-Effectiveness-Analysis/2-Performing-CEA.htm",
+   "evidence": "They display the key information from the analysis, including incremental values and conditions of dominance."
+  },
+  {
+   "name": "Dominance and extended dominance",
+   "description": "CE frontier excludes absolutely and extendedly dominated strategies, with optional extended dominance lines.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/13-Cost-Effectiveness-Analysis/3-Identifying-Optimal-Strategy.htm",
+   "evidence": "TreeAge Pro shows dominated strategies in the graph, but they will not be displayed on the cost-effectiveness frontier."
+  },
+  {
+   "name": "Net monetary and net health benefit",
+   "description": "NMB and NHB from WTP, shown in reports and optionally in roll back.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/13-Cost-Effectiveness-Analysis/4-Net-Benefits-Calculations.htm",
+   "evidence": "NMB = E * WTP - C ... NHB = E - C /WTP"
+  },
+  {
+   "name": "WTP, minimum effectiveness, maximum cost",
+   "description": "CE preferences set WTP and optional minimum effectiveness and maximum cost constraints for strategy selection.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/3-Calculation-Method.htm",
+   "evidence": "Minimum effectiveness ... rejects any strategies that do not meet or exceed the minimum effectiveness threshold."
+  },
+  {
+   "name": "Markov cohort analysis reports",
+   "description": "Markov cohort dashboard with extended (state/event) and basic state cohort reports per cycle and summary report.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/11-Markov-Dashboard.htm",
+   "evidence": "Markov Cohort Analysis provides several layers of details related to Markov model analysis"
+  },
+  {
+   "name": "Markov output graphs",
+   "description": "State probability, survival curve, stage cost and cumulative cost graphs by cycle; survival can be exported to a table.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/11-Markov-Dashboard.htm",
+   "evidence": "State probabilities: This graph plots the changing state probabilities at each cycle."
+  },
+  {
+   "name": "Consolidated Markov output per strategy",
+   "description": "Combine several Markov models in one strategy into a weighted cycle-by-cycle report.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/12-Consolidated-Markov-Output-Per-Strategy.htm",
+   "evidence": "When a strategy breaks down into multiple Markov models, you can generate a single consolidated output for the full strategy."
+  },
+  {
+   "name": "Markov Plot view",
+   "description": "One-click plot of disease progression by state and as survival curves, overlaid with survival tables; needs maintenance.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/3-Building-Markov-Models-Topics/8-Markov-Plotter.htm",
+   "evidence": "The Markov Plot view allows you to quickly view disease progression over time with a single click."
+  },
+  {
+   "name": "Markov Calc Plot",
+   "description": "Plot any value that changes by Markov cycle to check time-dependent calculations.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/3-Building-Markov-Models-Topics/8a-Markov-Calc-Plot.htm",
+   "evidence": "The Markov Calc Plot allows you to visualize any values that change over time with each Markov cycle"
+  },
+  {
+   "name": "PartSA reports and graphs",
+   "description": "Survival and hazard curve graphs, state report (area under curves, rewards), time report and crossover report; 2027 R1 adds a PartSA dashboard.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/8-PartSA-Analysis-and-Reporting.htm",
+   "evidence": "State Report ... Time Report ... Crossovers"
+  },
+  {
+   "name": "PartSA reward types",
+   "description": "PartSA rewards: startup, continuous, interval, discrete-time and exit rewards.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/7-Accumulating-Values-Adding-Costs-and-Utilities.htm",
+   "evidence": "There are five ways to accumulate rewards associated with Survival Curve nodes."
+  },
+  {
+   "name": "Decision tree pathway report",
+   "description": "Report of path probability, value accumulation and roll back by node for a strategy.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/5-Decision-Tree-Pathway-report.htm",
+   "evidence": "The Decision Tree Pathway report allows you to follow the calculations within a model strategy."
+  },
+  {
+   "name": "Risk measures for decision trees",
+   "description": "Standard deviation, probability distribution (risk profile), payoff range and over/under probability analyses.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/10-Other-Analyses.htm",
+   "evidence": "Range of possible payoffs ... Over/under probabilities"
+  },
+  {
+   "name": "Microsimulation results and subgroup filters",
+   "description": "Simulation dashboards with filters to analyze subgroups and change active payoffs; filters are saved for reuse.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/5-Filtering-results-Subgroups.htm",
+   "evidence": "TreeAge Pro allows microsimulation output to be filtered and/or refactored"
+  },
+  {
+   "name": "Patient tracking reports",
+   "description": "Records each patient's steps for trial, cohort, all-data and by-period reports in microsimulation and DES.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/41-Patient-Tracking/0-Intro-Patient-Tracking.htm",
+   "evidence": "This feature records each step taken by a patient and how that updates payoffs"
+  },
+  {
+   "name": "Markov patient tracking cohort dashboard",
+   "description": "Cohort dashboard from patient simulation tracking with collapse-state options like cohort models (2026 R1).",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/1-Introduction-Topics/Whats-New.htm",
+   "evidence": "Generate a cohort dashboard from Patient Simulation/Microsimulation > Patient Tracking > Cohort Reporting."
+  },
+  {
+   "name": "Exclude strategies from analyses",
+   "description": "Mark strategies as excluded so roll back, rankings and simulations skip them.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/31-Analyzing-Decision-Trees/11-Excluding-Strategies-from-Analyses.htm",
+   "evidence": "TreeAge Pro allows you to exclude specific strategies from all analyses."
+  },
+  {
+   "name": "Override optimal path at decision nodes",
+   "description": "Force the opposite optimal path at a selected decision node.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/81-Entering-Values-and-Changing-Calculation/7-Overriding-the-optimal-path-at-decision-nodes.htm",
+   "evidence": "At a selected decision node, you can force TreeAge Pro to apply the opposite optimal path"
+  },
+  {
+   "name": "Terminal columns and incremental roll back",
+   "description": "Terminal columns show extra calculated values at terminal nodes, e.g. incremental values in a rolled-back tree.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9a-Layout-Formatting-Display-of-Trees/3-Display-Terminal-Columns-Rollback-Columns.htm",
+   "evidence": "When a tree is rolled back TreeAge Pro normally displays (next to each terminal node) a roll back box"
+  },
+  {
+   "name": "Budget impact data export",
+   "description": "Budget Impact View exports chosen payoffs by strategy and time period to an Excel workbook; an example Excel BIA model is supplied; needs maintenance.",
+   "area": "budget impact and population",
+   "how": "built-in GUI",
+   "status": "partial",
+   "source_url": "https://www.treeage.com/help/Content/35-Budget-Impact-Analysis/0-Intro-Budget-Impact-Analysis.htm",
+   "evidence": "The Budget Impact Analysis wizard allows you to export information from a TreeAge Cost Effectiveness model to incorporate into a Budget Impact model."
+  },
+  {
+   "name": "Cohort size greater than one",
+   "description": "Model a cohort of a set size with non-coherent probabilities to report totals, e.g. for budgets.",
+   "area": "budget impact and population",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/93-Dynamic-Cohort-Models/1-Cohort-size-greater-than-one.htm",
+   "evidence": "we can consider a cohort of size greater than one by setting up the model with non-coherent probabilities."
+  },
+  {
+   "name": "Graph customization and export",
+   "description": "Every graph has a control panel for text reports, axes (log scale), labels, added text, lines and points, saved as RPTX, image files or Excel data.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/51-Graphs/3-Graphs-Export-Options.htm",
+   "evidence": "The Disk/Save saves the graph in the native TreeAge Pro RPTX format or as an image file."
+  },
+  {
+   "name": "Combine graphs",
+   "description": "Combine survival curve and state probability graphs from several strategies or PartSA models into one.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/51-Graphs/9-Graphs-Combining-Graphs.htm",
+   "evidence": "You can combine several TreeAge Pro graphs from TreeAge to present consolidated data."
+  },
+  {
+   "name": "Print/Export Wizard for tree images",
+   "description": "Paginate, hide elements and export tree diagrams to images or printers.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/4-Printing-Presenting-Saving/3-Print-Export-Wizard.htm",
+   "evidence": "The Print/Export Wizard allows you create the best Tree Diagram image for exporting and/or printing."
+  },
+  {
+   "name": "Markov to Excel conversion",
+   "description": "One-click conversion of a Markov cohort model into a stand-alone working Excel workbook with editable inputs; needs maintenance; not for student licenses.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/24-Markov-to-Excel/0-Intro-Markov-to-Excel.htm",
+   "evidence": "This feature allows the conversion of a TreeAge Pro Markov cohort model to a working stand-alone Excel model with a single mouse click."
+  },
+  {
+   "name": "Export model scenarios to Excel",
+   "description": "Wizard exports pre-run results for every combination of chosen input values into an Excel workbook for others to browse.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/23-Export-Model-Scenarios-to-Excel/2-Examine-the-Excel-Model.htm",
+   "evidence": "The exported Excel workbook contains model results under all data scenarios representing every combination of input parameter values."
+  },
+  {
+   "name": "Reports of model inputs",
+   "description": "Reports and Excel lists of distributions and other inputs from their views.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/1a-Distributions-View.htm",
+   "evidence": "Report: generate a report that lists all the distributions in the model."
+  },
+  {
+   "name": "Export to player model",
+   "description": "Pricing feature list includes 'Export to Player Model' for Healthcare with active maintenance; not described in the help.",
+   "area": "reporting and export",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.treeage.com/pricing/",
+   "evidence": "Export to Player Model"
+  },
+  {
+   "name": "Tree Diagram Editor and views",
+   "description": "Main editor for structure plus context views (Variables, Distributions, Markov, PartSA, DES, Tables) and Build, Analyze and Simple perspectives.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/6-Views-in-TreeAge.htm",
+   "evidence": "TreeAge Pro includes several views to support different features of the software."
+  },
+  {
+   "name": "Subtree editing tools",
+   "description": "Cut, copy and paste nodes or subtrees, including pasting to multiple target nodes, insert and reorder nodes.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/6-Editing-a-Tree-In-TreeAge-Pro/3-Cut-Copy-and-Paste-tree-structure.htm",
+   "evidence": "TreeAge Pro allows you to select a node, a set of nodes, or an entire subtree, copy or cut it, and then paste it to one or more ..."
+  },
+  {
+   "name": "Find and replace in models",
+   "description": "Find/Replace searches and changes text and formulas across nodes and expressions.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/6-Editing-a-Tree-In-TreeAge-Pro/5-Search-Find-and-Replace.htm",
+   "evidence": "You can quickly search for and modify text and formulas at nodes in a tree using the Find/Replace tool."
+  },
+  {
+   "name": "Annotation: notes, arrows, comments",
+   "description": "Node labels, notes and arrows on the diagram and hidden node comments recording sources and assumptions.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/8-Annotating-the-Tree/3-Notes-and-Arrows.htm",
+   "evidence": "Node comments are particularly useful for recording the basis on which probability assignments"
+  },
+  {
+   "name": "Layout and display controls",
+   "description": "Collapse and hide subtrees, align nodes, change fonts and display preferences.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9a-Layout-Formatting-Display-of-Trees/1-Collapsing-and-Hiding-subtrees.htm",
+   "evidence": "The Collapse Subtree command can be used to temporarily hide any subtree"
+  },
+  {
+   "name": "Tree preferences and preference sets",
+   "description": "Per-model preferences for calculation, display and analysis, savable as preference sets for reuse.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/1-Tree-Preference-Sets.htm",
+   "evidence": "TreeAge Pro allows you to save and load Tree Preference Sets"
+  },
+  {
+   "name": "Model dashboard",
+   "description": "Overview view of model properties, structure and inputs with links to edit them.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/52-Dashboard/0-Intro-Dashboards.htm",
+   "evidence": "TreeAge Pro provides a View to give you an overview of your model."
+  },
+  {
+   "name": "Tree explorer and model overview",
+   "description": "Workspace views to navigate very large models.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/1-TreeAge-Pro-Workspace-Tree-Explorer-Model-Overview.htm",
+   "evidence": "If you have a very large model, you might consider customizing the workspace in different ways."
+  },
+  {
+   "name": "Stored analyses and sequences",
+   "description": "Save analysis settings and run sequences of stored analyses as batches, e.g. simulations over variable values.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/32-Stored-Analysis/2-Sequencing-stored-analyses.htm",
+   "evidence": "sequences of stored analyses can be defined and stored, like a batched analysis, for future use."
+  },
+  {
+   "name": "XML model files",
+   "description": "Models are stored as XML (.trex) that can be viewed or edited in an XML or text editor.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/2-Viewing-editing-document-XML.htm",
+   "evidence": "TreeAge Pro documents are stored in XML format."
+  },
+  {
+   "name": "Backups, themes and shortcut keys",
+   "description": "Application preferences for backup copies on save, display themes and keyboard shortcuts.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90a-Application-Preferences/2-Application-Pref-BackupSave.htm",
+   "evidence": "Create backup copy on save: Check this box, and TreeAge Pro will save a backup copy of each file"
+  },
+  {
+   "name": "AI-powered help assistant",
+   "description": "In-app natural-language chat assistant answering from the help documentation (2027 R1).",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/news/treeage-pro-2027-r1/",
+   "evidence": "The new AI-powered chat assistant allows users to ask questions in natural language and receive guidance based primarily on TreeAge Pro's existing help documentation."
+  },
+  {
+   "name": "Object Interface API",
+   "description": "Scripting API to open, edit, analyze and save models from Java or, via ActiveX/RMI, Visual Basic in Excel, C++ and other languages.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/25-Using-Object-Interface/0-Intro-Using-Object-Interface.htm",
+   "evidence": "You can open, update and analyze models via program code written in virtually any language"
+  },
+  {
+   "name": "Python control of TreeAge models",
+   "description": "Python programs can open, edit, analyze, save and close models through the Object Interface.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/98-Python/6-Python-Access-to-TP-models.htm",
+   "evidence": "Python is one of many programming options (Java, Visual Basic, etc.)"
+  },
+  {
+   "name": "Excel front-end for models",
+   "description": "Add buttons in Excel to run TreeAge analyses, edit inputs and receive outputs, with TreeAge Pro running.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/22-Linking-a-model-to-Excel-Bilinks/5-Using-the-Excel-front-end.htm",
+   "evidence": "the Excel workbook serves as a front-end for the TreeAge model."
+  },
+  {
+   "name": "Compare two models",
+   "description": "Compare a model with another version and step through highlighted differences in values, labels and payoffs.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/53-Debugging/3-Model-Version-Control.htm",
+   "evidence": "TreeAge Pro can compare two models and highlight the differences."
+  },
+  {
+   "name": "Projects with local history",
+   "description": "Workspace projects keep hidden revisions so files can be compared with or replaced by earlier versions.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/5-Example-Models/3-Comparing-Models.htm",
+   "evidence": "Files View provides limited version control through the three menus: Team; Compare With and Replace With."
+  },
+  {
+   "name": "Model comments log",
+   "description": "Comments View records changes and notes on the model for collaborators.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/52-Dashboard/1-Model-Comments.htm",
+   "evidence": "When collaborating on models, the Comments View allows you to document changes or add notes to your model."
+  },
+  {
+   "name": "TPWeb model sharing",
+   "description": "Upload models to TPWeb so reviewers without the desktop software view structure, edit chosen inputs and run chosen analyses (trees, Markov, PartSA, microsimulation, tornado, PSA).",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/67-TPWeb-and-Model-Sharing/0-Intro-TPWeb.htm",
+   "evidence": "Reviewers of the model do not need TreeAge Pro desktop to review your model, edit model inputs and run analyses."
+  },
+  {
+   "name": "Public sharing on TPWeb",
+   "description": "Share TPWeb models with everyone, e.g. to accompany a publication.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/1-Introduction-Topics/Whats-New.htm",
+   "evidence": "Share your models on TPWeb with the world, perhaps in support of a paper publication."
+  },
+  {
+   "name": "TPWeb tables, distributions and exports",
+   "description": "TPWeb reviewers can view distributions, edit tables and save graphs and Excel reports.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/tphelp-web",
+   "evidence": "View Model Distributions; View and Edit Tables"
+  },
+  {
+   "name": "Calculation trace console",
+   "description": "Console shows internal calculations for the whole analysis or selected cycles, trials and items.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/53-Debugging/1-Debug-Using-Calc-Trace-Console.htm",
+   "evidence": "TreeAge Pro provides debugging options to display the internal calculations performed as a model is analyzed."
+  },
+  {
+   "name": "Debug functions",
+   "description": "DebugOn, DebugOff, DebugWrite, DebugExport and similar functions control trace output from within expressions.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/53-Debugging/2-Using-Debug-functions-to-control-output.htm",
+   "evidence": "you can also generate debug info by placing debugging functions directly in the model."
+  },
+  {
+   "name": "Evaluator view",
+   "description": "Calculator for testing any expression in the context of the selected node.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/9-Variable-Testing-Tools.htm",
+   "evidence": "The Evaluator View is designed for testing variables and formulas - like a calculator."
+  },
+  {
+   "name": "Model validation checks",
+   "description": "Validator finds non-terminal end nodes, missing probabilities, payoffs and jump states, unused trackers, variables, distributions and tables, and version compatibility issues.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/53-Debugging/3-Model-Validation.htm",
+   "evidence": "the model validation process checks for these flaws in your model and presents any occurrences of these flaws back to you."
+  },
+  {
+   "name": "Probability coherence checks",
+   "description": "Probabilities must sum to 100% unless coherence is relaxed; an error is raised otherwise.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/10-Other-Calc-Settings.htm",
+   "evidence": "Allow probabilities to not sum to 100%: When checked, TreeAge Pro will not generate an error"
+  },
+  {
+   "name": "Model review checklist",
+   "description": "Vendor offers a downloadable model review checklist for people receiving a TreeAge model.",
+   "area": "validation and quality assurance",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.treeage.com/healthcare/",
+   "evidence": "Download Your Model Review Checklist"
+  },
+  {
+   "name": "Multi-threaded simulation",
+   "description": "Simulations run on all available cores by default, each thread with its own RNG; threads can be limited.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/26-Monte-Carlo-Options.htm",
+   "evidence": "If unchecked, TreeAge Pro will run a thread on every chip that's available."
+  },
+  {
+   "name": "Simulation data on disk",
+   "description": "Raw Monte Carlo data stored on disk by default to avoid memory limits; storage location configurable.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90a-Application-Preferences/7-Application-Pref-Storage.htm",
+   "evidence": "Analysis data is stored on disk by default so that you do not exceed the computer's memory."
+  },
+  {
+   "name": "Documented random number generator",
+   "description": "Java pseudo-random generator, clock-seeded by default, user seed for identical repeat runs.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/90a-Application-Preferences/9-Technical-Details-Random-Number-Generator.htm",
+   "evidence": "Monte Carlo simulations in TreeAge Pro make use of a robust pseudo-random number generator (RNG) algorithm in Java"
+  },
+  {
+   "name": "Windows and macOS desktop",
+   "description": "Runs on 64-bit Windows 7 to 11 and macOS 11 or later (Intel and Apple silicon); 8-16 GB RAM recommended.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/products/system-requirements/",
+   "evidence": "64-bit OS required ... Current version requires Mac OS Big Sur (11) or later."
+  },
+  {
+   "name": "Annual and perpetual licenses",
+   "description": "Annual US$660 academic/US$760 commercial; standard perpetual US$2,050/US$2,300 with 12 months maintenance; maintenance renewal US$425.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/pricing/",
+   "evidence": "Annual License - 12-month license includes upgrades and support. | $660 | $760"
+  },
+  {
+   "name": "Student licenses",
+   "description": "Student research (US$400, 12 months) and coursework (US$75, 6 months, model size limits) licenses with eligibility rules and reduced features.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/pricing/",
+   "evidence": "Student Coursework License - 6-month license for students taking a modeling course Limits on model size and access to advanced features."
+  },
+  {
+   "name": "Group and network licenses",
+   "description": "Discounted group seats and network licenses with concurrent use through a license manager.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/products/licensing/",
+   "evidence": "This license mechanism supports concurrent usage, so the individuals within the group can change."
+  },
+  {
+   "name": "Maintenance-gated features",
+   "description": "Licensing page and pricing matrix mark features needing active maintenance, e.g. PartSA, DES, state transition diagrams, calibration, hazards, Markov wizard, TPWeb, Markov to Excel.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/products/licensing/",
+   "evidence": "Access to certain Bonus Features, including Partitioned Survival Analysis, Discrete Event Simulation, State Transition Diagrams, etc."
+  },
+  {
+   "name": "Free 14-day trial",
+   "description": "A free 14-day trial is available on request.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/D-Reference/FAQs.htm",
+   "evidence": "You can access a free 14-day trial of TreeAge Pro by sending us your details."
+  },
+  {
+   "name": "Technical and modeling support",
+   "description": "Support tickets, phone support, knowledge base and user community forum; modeling help with active maintenance.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/support/",
+   "evidence": "Contact Support: Submit a support ticket or call our support line ... Knowledge Base ... Community Forum."
+  },
+  {
+   "name": "Example model library",
+   "description": "Tutorial example models installed in the Files View and referenced throughout the manual.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/5-Example-Models/1-Finding-Example-Models.htm",
+   "evidence": "The Example Models folder contains the tutorial models that are installed on your computer with TreeAge Pro."
+  },
+  {
+   "name": "Online help manual",
+   "description": "Extensive installed and online HTML help on modeling techniques and software features.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/1-Introduction-Topics/Getting-Support.htm",
+   "evidence": "This Help is quite extensive and describes both modeling techniques and technical aspects of TreeAge Pro."
+  },
+  {
+   "name": "Training courses",
+   "description": "Free 45-minute introductory session and paid live online healthcare and advanced courses.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/hc-free-training/",
+   "evidence": "This free 45-minute introductory session will help you get started building healthcare decision models with TreeAge Pro."
+  },
+  {
+   "name": "Intro video and tutorials",
+   "description": "Intro to TreeAge Pro video on the Launch Pad and online tutorials.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/4-Tips-For-Navigating-TP.htm",
+   "evidence": "There is an Intro to TreeAge Pro video which is available from the Launch Pad."
+  }
+ ],
+ "limits": [
+  {
+   "what": "PartSA models are cohort-level and cannot be run as microsimulation.",
+   "source_url": "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/9-PartSA-and-Other-Analyses.htm"
+  },
+  {
+   "what": "The willingness-to-pay value can be a variable but cannot be used for sensitivity analysis, because WTP is applied after the model is recalculated.",
+   "source_url": "https://www.treeage.com/help/Content/90-Tree-Preferences/3-Calculation-Method.htm"
+  },
+  {
+   "what": "All analyses must be performed on decision trees; influence diagrams are for creating and presenting only.",
+   "source_url": "https://www.treeage.com/help/Content/94-Influence-Diagrams/0-Intro-Influence-Diagrams.htm"
+  },
+  {
+   "what": "Markov to Excel does not convert non-Markov structures, most keywords (except _stage and _tunnel), Bilinks, state bindings, cloned subtrees, distribution sampling, sensitivity analysis, microsimulation, global matrices, logic nodes or variable arrays.",
+   "source_url": "https://www.treeage.com/help/Content/24-Markov-to-Excel/7-TP-features-supported-by-conversion.htm"
+  },
+  {
+   "what": "TPWeb limits: models up to 2 MB, up to 20 models, 1.2 GB memory, 15 minutes analysis time and 15 saved analyses (July 2025).",
+   "source_url": "https://www.treeage.com/help/Content/67-TPWeb-and-Model-Sharing/0-Intro-TPWeb.htm"
+  },
+  {
+   "what": "The Object Interface does not support all functions available in the user interface.",
+   "source_url": "https://www.treeage.com/help/Content/25-Using-Object-Interface/0-Intro-Using-Object-Interface.htm"
+  },
+  {
+   "what": "The Evaluator view is expected-value based: distributions return means and trackers their defaults.",
+   "source_url": "https://www.treeage.com/help/Content/82-Variables-creating-editing-using/9-Variable-Testing-Tools.htm"
+  },
+  {
+   "what": "Global matrices are limited to 100 million cells in total per tree.",
+   "source_url": "https://www.treeage.com/help/Content/9-Tools-and-Functions-for-Complex-Trees/7-The-Global-Function.htm"
+  },
+  {
+   "what": "DES time horizons are not handled automatically; a horizon event must be added to each time node.",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/10-Time-Horizon.htm"
+  },
+  {
+   "what": "Calibration is not very effective for microsimulation models because of stochastic variance.",
+   "source_url": "https://www.treeage.com/help/Content/97-Calibration/3-Calibration-Setup.htm"
+  },
+  {
+   "what": "Expected value analyses ignore trackers and give incorrect results for models that need them.",
+   "source_url": "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/4-Running-Microsim-and-Interpreting-Results.htm"
+  },
+  {
+   "what": "ProbSurvTable returns a probability of 0 once an incomplete survival table runs out of data.",
+   "source_url": "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/4-TableFunctions.htm"
+  },
+  {
+   "what": "Running TreeAge analyses from Excel requires TreeAge Pro to be running with the model open.",
+   "source_url": "https://www.treeage.com/help/Content/22-Linking-a-model-to-Excel-Bilinks/4-Running-TP-Analyses-from-Excel.htm"
+  },
+  {
+   "what": "Stored analysis can save only the last analysis run.",
+   "source_url": "https://www.treeage.com/help/Content/32-Stored-Analysis/1-Using-stored-analysis.htm"
+  },
+  {
+   "what": "Converting a Markov model to DES does not create a fully functional DES model.",
+   "source_url": "https://www.treeage.com/help/Content/92-DES/16-Converting-Markov-Model-to-DES.htm"
+  },
+  {
+   "what": "Only the latest version of TreeAge Pro is supported.",
+   "source_url": "https://www.treeage.com/products/system-requirements/"
+  },
+  {
+   "what": "Student licenses lack Markov to Excel / export to Excel and some sharing features; coursework licenses limit model size.",
+   "source_url": "https://www.treeage.com/products/licensing/"
+  },
+  {
+   "what": "Single-user licenses may not be shared, even on the same computer.",
+   "source_url": "https://www.treeage.com/products/licensing/"
+  },
+  {
+   "what": "Clicking the Half-Cycle Correct button deletes any existing initial and final reward entries and replaces them with half the incremental reward.",
+   "source_url": "https://www.treeage.com/help/Content/70-Markov-Model-Tools/20-Half-cycle-correction.htm"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "Continuous-time Hazard Models (ODE, Runge-Kutta) are available in 2027 R1.",
+   "why_unverified": "Only a release note and a vendor methods article; the online help (built July 2026) has no chapter yet.",
+   "how_to_test": "In a 2027 R1 trial, build a 3-state model as a Hazard Model and compare its QALYs with a Markov version using annual and monthly cycles."
+  },
+  {
+   "claim": "AI-powered help assistant answers questions inside the application.",
+   "why_unverified": "Release note only (2027 R1).",
+   "how_to_test": "In the trial, open the help assistant and ask how to set up half-cycle correction; check that the answer links to help pages."
+  },
+  {
+   "claim": "PartSA dashboard, 3D scatterplots and copy-variables-from-Excel (2027 R1).",
+   "why_unverified": "Release note only; not yet in the help.",
+   "how_to_test": "Run PartSA-Example.trex and look for the dashboard; run PSA on Markov-PSA-Final.trex and open Custom Scatterplots for a 3D option; paste two Excel columns into the Variables View."
+  },
+  {
+   "claim": "'Export to Player Model' is a Healthcare feature with active maintenance.",
+   "why_unverified": "Listed only in the pricing feature matrix; no help topic.",
+   "how_to_test": "In the trial, search the File menu and help for Player export and try exporting a model."
+  },
+  {
+   "claim": "Correlated distributions use a specific correlation method (rank or Pearson, copula).",
+   "why_unverified": "The help shows how to enter a correlation matrix but not the sampling algorithm.",
+   "how_to_test": "Correlate two beta distributions at 0.8, export PSA samples and compute Pearson and Spearman correlations."
+  },
+  {
+   "claim": "The EXPM matrix exponential function exists for Markov transition probabilities.",
+   "why_unverified": "Mentioned in a vendor methods article; not found in the function reference pages.",
+   "how_to_test": "In the formula editor, type EXPM and check the Function Helper and a 3-state example."
+  },
+  {
+   "claim": "Knowledge base article 360002682794 content.",
+   "why_unverified": "treeage.zendesk.com returned HTTP 403.",
+   "how_to_test": "Open the knowledge base article in a browser while signed in."
+  },
+  {
+   "claim": "Network license manager and concurrent use.",
+   "why_unverified": "Licensing page describes it but gives no technical documentation or price.",
+   "how_to_test": "Ask sales@treeage.com for network license manager installation notes and pricing."
+  },
+  {
+   "claim": "Model review checklist content.",
+   "why_unverified": "Marketing link only.",
+   "how_to_test": "Download the checklist from the healthcare page and see which checks it covers."
+  }
+ ]
+}

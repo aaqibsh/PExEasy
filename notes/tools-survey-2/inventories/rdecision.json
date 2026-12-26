@@ -1,0 +1,526 @@
+{
+  "tool": "rdecision (Decision Analytic Modelling in Health Economics)",
+  "slug": "rdecision",
+  "version": "1.3.1 (CRAN, published 2026-07-31)",
+  "date_read": "2026-12-26",
+  "maintainer": "Andrew Sims (authors Andrew Sims, Kim Keltie, Paola Cognigni); repository ajsims1704/rdecision",
+  "kind": "R package",
+  "licence_price": "GPL-3; free on CRAN",
+  "platforms": "Any platform running R (>= 4.0.0); no compiled code; optional DiagrammeR/igraph/Graphviz for diagrams",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=rdecision",
+      "title": "CRAN: rdecision 1.3.1",
+      "what": "Version, date, authors, licence, 8 vignettes"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html",
+      "title": "rdecision reference manual",
+      "what": "All R6 classes (DecisionTree, SemiMarkovModel, ModVars, distributions, graphs) and their methods"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "title": "rdecision changelog",
+      "what": "Release history 0.1.1 to 1.3.1"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/readme/README.html",
+      "title": "rdecision README",
+      "what": "Goals and decision tree and Markov examples"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT00-DecisionTreeTutorial.html",
+      "title": "Vignette: Introduction to the construction of decision trees",
+      "what": "Nodes, edges, evaluation, disutility, ModVars, PSA, threshold analysis"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT01-Sumatriptan.html",
+      "title": "Vignette: Elementary decision tree (Evans 1997)",
+      "what": "Replication of a published decision tree"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT02-Tegaderm.html",
+      "title": "Vignette: Decision tree with PSA (Jenks 2016)",
+      "what": "Tornado, PSA, threshold analyses, replication of published results"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT03-ShaleGas.html",
+      "title": "Vignette: Decision tree with three decision nodes (Kaminski 2018)",
+      "what": "Multiple decision nodes and strategies"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/GT01-NewScientistPuzzle.html",
+      "title": "Vignette: A directed graph puzzle (Bodycombe 2020)",
+      "what": "Graph theory classes"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM00-PHV.html",
+      "title": "Vignette: Introduction to the construction of Markov models",
+      "what": "Sonnenberg and Beck prosthetic heart valve model, graph export"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html",
+      "title": "Vignette: Elementary Semi-Markov Model (Chancellor 1997)",
+      "what": "HIV model, changing probabilities after 2 cycles, Dirichlet PSA, half-cycle options"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM02-TKR.html",
+      "title": "Vignette: Markov model with probabilistic sensitivity analysis",
+      "what": "Total knee replacement (Dong and Buxton 2006) with PSA and CE plane"
+    }
+  ],
+  "features": [
+    {
+      "name": "Decision tree models",
+      "description": "DecisionTree builds trees from DecisionNode, ChanceNode and LeafNode objects joined by Action and Reaction edges, checking tree rules (single root, labels, probabilities summing to 1).",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "A DecisionTree object contains decision nodes, chance nodes and leaf nodes, connected by edges (either actions or reactions)."
+    },
+    {
+      "name": "Multiple decision nodes and strategies",
+      "description": "Trees may have several decision nodes; strategies are combinations of actions, enumerated and labelled automatically.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT03-ShaleGas.html",
+      "evidence": "Decision tree with three decision nodes (Kaminski 2018)"
+    },
+    {
+      "name": "Strategy enumeration and paths",
+      "description": "strategy_table, strategy_paths and is_strategy list strategies and the root-to-leaf paths each strategy takes.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "DecisionTree$strategy_table(what = \"index\", select = NULL) ... DecisionTree$strategy_paths()"
+    },
+    {
+      "name": "Semi-Markov cohort models",
+      "description": "SemiMarkovModel simulates cohorts over MarkovState nodes and Transition edges with per-cycle probabilities and a cycle length set as a time difference.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "A class to represent a continuous time semi-Markov chain, modelled using cohort simulation."
+    },
+    {
+      "name": "Temporary (one-cycle) states",
+      "description": "Semi-Markov models may include temporary states occupied for exactly one cycle, as in Sonnenberg and Beck.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "As interpreted in rdecision, semi-Markov models may include temporary states and transitions are defined by per-cycle probabilities."
+    },
+    {
+      "name": "Time-varying probabilities by user loops",
+      "description": "Probabilities can be changed between runs of cycles (reset populations, set_probabilities, continue), e.g. treatment effect for the first 2 cycles only.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html",
+      "evidence": "m$set_probabilities(Ptc) ... m$cycles(2L, ...) ... m$set_probabilities(Ptm) ... m$cycles(ncycles = 18L, ...)"
+    },
+    {
+      "name": "Graph theory classes",
+      "description": "Graph, Digraph and Arborescence classes provide adjacency and incidence matrices, paths, walks, topological sort and checks for connectivity, cycles and trees.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+Digraph",
+      "evidence": "Methods include Digraph$paths(), Digraph$topological_sort(), Digraph$is_acyclic(), Digraph$digraph_adjacency_matrix(), Digraph$digraph_incidence_matrix()"
+    },
+    {
+      "name": "Model variables with uncertainty",
+      "description": "ModVar objects attach an uncertainty distribution to each input; ConstModVar, BetaModVar, GammaModVar, LogNormModVar and NormModVar are provided.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+ModVar",
+      "evidence": "An R6 class for a variable in a health economic model."
+    },
+    {
+      "name": "Distribution classes",
+      "description": "Beta, Gamma, log-normal, Normal, Dirac delta, multivariate Dirichlet and empirical distributions with mean, mode, SD, quantiles and sampling.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+Distribution",
+      "evidence": "An R6 class representing a (possibly multivariate) distribution."
+    },
+    {
+      "name": "Seven log-normal parameterizations",
+      "description": "LogNormDistribution accepts seven parameterizations (log-scale mean/SD or variance, median with SD or CV, precision, geometric SD, natural-scale mean/SD).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+LogNormDistribution",
+      "evidence": "Swat (2017) defined seven parametrizations of the log normal distribution. These are linked, allowing the parameters of any one to be derived from any other."
+    },
+    {
+      "name": "Expression model variables",
+      "description": "ExprModVar defines a variable as any R expression of other model variables, sampled jointly (including repeated operands) with an empirical distribution for summaries.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+ExprModVar",
+      "evidence": "An R6 class representing a model variable constructed from an expression involving other variables."
+    },
+    {
+      "name": "Model variable table",
+      "description": "modvar_table tabulates all model variables in a tree or Markov model with distribution, mean, SD and 95% interval, including operands of expressions.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT00-DecisionTreeTutorial.html",
+      "evidence": "All the probabilistic variables included in the model can be tabulated using the modvar_table() method ... such as mean, SD and 95% CI."
+    },
+    {
+      "name": "Complement probability by NA",
+      "description": "One reaction edge per chance node, or one transition per state, may be NA and is set to one minus the others at each evaluation.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT00-DecisionTreeTutorial.html",
+      "evidence": "The probabilities of traversing the reactions for programme failure are set to NA_real_, which leaves rdecision to calculate them at each evaluation"
+    },
+    {
+      "name": "Costs and benefits on tree edges",
+      "description": "Actions and reactions carry costs and benefits; leaf nodes carry a utility and the time interval over which it applies.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+LeafNode",
+      "evidence": "LeafNode$new(label, utility = 1, interval = as.difftime(365.25, units = \"days\"), ru = 0)"
+    },
+    {
+      "name": "Utility discounting in tree leaves",
+      "description": "Leaf nodes take a utility discount rate; QALYs are computed as present value under continuous discounting.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Added utility discount rate argument to LeafNode class, and modified method QALY in LeafNode to calculate QALYs gained, assuming present value of future utility under a continuous discount assumption."
+    },
+    {
+      "name": "Utilities above 1 supported",
+      "description": "Utilities greater than 1 are allowed when given as model variables, in trees and semi-Markov models.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Confirmed that utilities > 1 are supported in semi Markov models"
+    },
+    {
+      "name": "State occupancy and transition costs",
+      "description": "MarkovState holds an annual occupancy cost and utility; Transition edges hold transition (entry) costs, reported separately.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "OccCost Cost of the population occupying the state for the cycle ... EntryCost Cost of the transitions into the state during the cycle."
+    },
+    {
+      "name": "Transition matrix input",
+      "description": "set_probabilities sets per-cycle probabilities from a labelled matrix, checking row sums and undefined transitions and filling one NA per row.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "Pt Per-cycle transition probability matrix ... At most one NA may appear in each row."
+    },
+    {
+      "name": "Change values without rebuilding model",
+      "description": "set_cost, set_benefit, set_probability and set_utility update edges, leaves and states in place for scenarios and PSA.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Added set_cost, set_benefit and set_probability to class Reaction to allow dynamic setting of costs, benefits and probabilities in decision trees without the need to rebuild the model."
+    },
+    {
+      "name": "Discounting in semi-Markov models",
+      "description": "Annual discount rates for costs and utilities, applied by elapsed time since an index time that can be reset.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "discount.cost Annual discount rate for future costs ... discount.utility Annual discount rate for future utility."
+    },
+    {
+      "name": "Independent half-cycle corrections",
+      "description": "hcc.pop, hcc.cost and hcc.QALY apply mid-cycle populations and discount times separately to reported populations, costs and QALYs.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "SemiMarkovModel$cycle(hcc.pop = TRUE, hcc.cost = TRUE, hcc.QALY = TRUE)"
+    },
+    {
+      "name": "Restart from any population and cycle",
+      "description": "reset sets state populations, cycle counter and elapsed time, so simulations can start or resume from any point.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "Resets the state populations, next cycle number and elapsed time of the model."
+    },
+    {
+      "name": "Decision tree evaluation by path, strategy or run",
+      "description": "evaluate returns probability, cost, benefit, utility and QALY per path, per strategy or one row per run.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "the function works though all possible paths to leaf nodes and computes the probability, cost, benefit and utility of each, optionally aggregated by strategy or run."
+    },
+    {
+      "name": "Markov trace with costs and QALYs",
+      "description": "cycles returns per-cycle state populations, cost (occupancy plus transitions) and QALYs; cycle returns per-state detail.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "Data frame with cycle results, with the following columns: Cycle ... Years ... Cost ... QALY ... Population of state <name>"
+    },
+    {
+      "name": "State summary table",
+      "description": "tabulate_states lists each state's annual cost and utility.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "Creates a data frame summary of each state in the model."
+    },
+    {
+      "name": "ICER from model outputs",
+      "description": "Vignettes compute ICERs from evaluated costs and QALYs with a few lines of user code.",
+      "area": "results and outcomes",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT00-DecisionTreeTutorial.html",
+      "evidence": "From these figures, the Incremental cost-effectiveness ratio (ICER) can be easily calculated"
+    },
+    {
+      "name": "Path-level evaluation for efficiency",
+      "description": "evaluate_walks and edge_properties compute path products and sums from precomputed walks to speed repeated evaluation.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Added the alternative argument Wi in which the indices of edges in each walk are provided, to improve efficiency in avoiding repeated conversion between edges and indices during PSA."
+    },
+    {
+      "name": "Evaluation at distribution quantiles",
+      "description": "evaluate(setvars = 'q2.5' | 'q50' | 'q97.5') sets every variable to that quantile, or 'current' keeps set values.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "\"q2.5\", \"q50\", \"q97.5\" (set each model variable to its 2.5%, 50% or 97.5% quantile, respectively, and evaluate the model)"
+    },
+    {
+      "name": "Tornado diagram for decision trees",
+      "description": "tornado varies each model variable to its 95% confidence limits and plots cost saving or ICER of an index versus reference strategy, returning the table.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "The extreme values of each input variable are the upper and lower 95% confidence limits of the uncertainty distributions of each variable."
+    },
+    {
+      "name": "Generic tornado plot function",
+      "description": "tornado_plot draws a tornado from any table of variable limits and outcome ranges (e.g. from Markov models).",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+tornado_plot",
+      "evidence": "A function to plot a tornado diagram, given a data frame of model variable names, their confidence limits and the values of the outcome variable for each."
+    },
+    {
+      "name": "Threshold analysis by bisection",
+      "description": "threshold finds the value of a model variable at which cost saving is zero or the ICER equals a given threshold, for an index versus reference strategy.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "Find the threshold value of a model variable at which the cost difference is zero or the ICER is equal to a threshold"
+    },
+    {
+      "name": "Probabilistic sensitivity analysis",
+      "description": "evaluate(setvars = 'random', N = ) samples every model variable for N runs; by = 'run' gives one row per run for analysis.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/DT02-Tegaderm.html",
+      "evidence": "the by = \"run\" option reshapes the table to give one row per simulation"
+    },
+    {
+      "name": "Dirichlet PSA for transition probabilities",
+      "description": "A DirichletDistribution per state, optionally linked to model variables for each probability, samples transition probabilities jointly.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel",
+      "evidence": "In rdecision, create a Dirichlet distribution for each state and optionally create model variables for each conditional probability ... linked to an applicable Dirichlet distribution."
+    },
+    {
+      "name": "PSA summaries and CE plane by user code",
+      "description": "Vignettes summarize PSA (means, 95% intervals, share cost saving or below an ICER threshold) and plot results on the cost-effectiveness plane with base R.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM02-TKR.html",
+      "evidence": "The distribution of results on the cost effectiveness plane is shown in the"
+    },
+    {
+      "name": "Fast PSA loops",
+      "description": "1,000 evaluations of a typical HTA tree take under 5 seconds; semi-Markov cycling was made about 10 times faster.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Optimized probabilistic sensitivity analysis loop in DecisionTree (1000 evaluations of a typical HTA tree takes < 5s on a typical PC)."
+    },
+    {
+      "name": "Decision tree diagram drawing",
+      "description": "draw renders the tree with standard node symbols and labels using grid graphics, with font size and family options.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree",
+      "evidence": "DecisionTree$draw(border = FALSE, fontsize = 8, fontfamily = NULL)"
+    },
+    {
+      "name": "Export models to DOT and GML",
+      "description": "as_DOT (Graphviz) and as_gml (igraph, DiagrammeR) export trees and Markov models as graphs for drawing or editing.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/vignettes/SM00-PHV.html",
+      "evidence": "Method as_gml() creates a representation of the graph in GML format"
+    },
+    {
+      "name": "Currency formatting helper",
+      "description": "gbp formats numbers as currency for reports.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+gbp",
+      "evidence": "Formats a number, or list of numbers, into currency."
+    },
+    {
+      "name": "Structural and probability checks",
+      "description": "Construction checks tree and Markov model rules; evaluation checks that probabilities sum to one per strategy and run; invalid costs and reserved labels are refused.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Added a test to method evaluate in class DecisionTree to check that the sum of probabilities for each strategy is one, for each run."
+    },
+    {
+      "name": "Vignettes replicate published models",
+      "description": "Vignettes reproduce published trees and Markov models (Evans 1997, Jenks 2016, Kaminski 2018, Sonnenberg and Beck, Chancellor 1997, Dong and Buxton 2006) with assertions that results agree.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Test expectations replaced by stopifnot assertions to ensure that the vignette model results agree with published values."
+    },
+    {
+      "name": "Full test coverage",
+      "description": "The package reports 100% test coverage with codecov.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/news/news.html",
+      "evidence": "Added tests to give 100% coverage"
+    },
+    {
+      "name": "Textbook terminology",
+      "description": "Terminology follows Briggs et al., Decision Modelling for Health Economic Evaluation.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=rdecision",
+      "evidence": "The package terminology follows Briggs \"Decision Modelling for Health Economic Evaluation\""
+    },
+    {
+      "name": "Few-lines R6 code interface",
+      "description": "Models are built as R6 objects in a few lines of R code; no graphical interface is described.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/readme/README.html",
+      "evidence": "cohort models (decision trees and semi-Markov models) which can be constructed using only a few lines of R code."
+    },
+    {
+      "name": "Example dataset from Briggs",
+      "description": "BriggsEx47 holds PSA results of a Briggs textbook example.",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+BriggsEx47",
+      "evidence": "A dataset containing PSA results of Briggs example 2.5."
+    },
+    {
+      "name": "Free open-source licence",
+      "description": "GPL-3 on CRAN with GitHub issue tracker.",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=rdecision",
+      "evidence": "License: GPL-3 ... BugReports: https://github.com/ajsims1704/rdecision/issues"
+    },
+    {
+      "name": "Eight worked vignettes",
+      "description": "Vignettes cover decision tree construction, three published trees, a graph puzzle, Markov construction and two published Markov models with PSA.",
+      "area": "learning resources",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=rdecision",
+      "evidence": "Introduction to the construction of decision trees ... Markov model with probabilistic sensitivity analysis"
+    }
+  ],
+  "limits": [
+    {
+      "what": "Decision trees do not model timing: all costs are incurred at t = 0, so cost discounting does not apply in trees.",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree"
+    },
+    {
+      "what": "In semi-Markov models with temporary states, results depend on cycle length, and probabilities cannot be derived from rates by the matrix exponential; the modeller must estimate them.",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel"
+    },
+    {
+      "what": "The cycle time cannot be changed during a simulation.",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel"
+    },
+    {
+      "what": "No two transitions may share the same source and target states (no multiple edges).",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel"
+    },
+    {
+      "what": "Threshold analysis uses a rudimentary bisection method; tornado ranges are fixed at the 95% limits of each variable's distribution.",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+DecisionTree"
+    },
+    {
+      "what": "The simple p = 1 - exp(-rt) conversion applies only to two-state, one-transition models, as the docs caution.",
+      "source_url": "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html#topic+SemiMarkovModel"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "CEAC, EVPI or other VOI outputs are available.",
+      "why_unverified": "No function in the reference manual; vignettes summarize PSA by hand.",
+      "how_to_test": "Run the SM02-TKR vignette and look for any acceptability or VOI function; otherwise compute a CEAC from the by = 'run' table."
+    },
+    {
+      "claim": "Partitioned survival or individual-level simulation is supported.",
+      "why_unverified": "Not described; the 0.1.x changelog mentions a discrete event solver that later releases do not document.",
+      "how_to_test": "Search ls('package:rdecision') for survival or simulation functions."
+    }
+  ]
+}

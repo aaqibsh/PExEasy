@@ -1,0 +1,1231 @@
+{
+  "tool": "Amua",
+  "slug": "amua",
+  "version": "0.3.6 (release v0.3.6, 17 August 2026; wiki last edited 17 August 2026, commit 283d646)",
+  "date_read": "2026-12-26",
+  "maintainer": "Zachary J. Ward (Harvard University; teaching material curated by the Harvard Center for Health Decision Science)",
+  "kind": "free desktop GUI (Java application, open source)",
+  "licence_price": "Free; GNU General Public License v3 (open source)",
+  "platforms": "Any operating system with Java 1.8 or later (Windows, macOS, Linux); single .jar file; command-line runs on Linux clusters (SLURM example)",
+  "sources": [
+    {
+      "url": "https://github.com/zward/Amua/wiki",
+      "title": "Amua wiki: Home",
+      "what": "Overview, model types (decision trees, Markov), cohort vs individual-level simulation, planned model types. Whole wiki read from its git repository (Amua.wiki.git, last commit 17 Aug 2026)."
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Getting-Started",
+      "title": "Getting Started",
+      "what": "Download, Java requirement, latest release 0.3.6, Windows/Mac start-up"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Workspace",
+      "title": "Workspace",
+      "what": "IDE layout, adding/removing nodes, copy/paste, find/replace, undo/redo, check model, run, tree alignment, zoom, screenshot"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Expression-Builder",
+      "title": "Expression Builder",
+      "what": "Dialog for building formulas from model elements"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "title": "Model Properties",
+      "what": "Dimensions, analysis types (EV, CEA, BCA), simulation type, seeds, multi-threading, Markov options, half-cycle correction, discounting, subgroups"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "title": "Decision Trees",
+      "what": "Node types, complementary probabilities, payoffs, tolls, notes, tree results"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "title": "Markov Models",
+      "what": "Markov chain/state/transition nodes, trace, t, rewards, termination condition, variable updates, transition costs"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Model-Objects",
+      "title": "Model Objects",
+      "what": "Parameters, variables, tables, constraints; highlight use; import objects from other models"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Parameters",
+      "title": "Parameters",
+      "what": "Global fixed parameters, expected value in base case, sampled in PSA/calibration, restrictions"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Variables",
+      "title": "Variables",
+      "what": "Individual/time-varying variables, update operators, V(t0)/V(t+) updates"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Tables",
+      "title": "Tables",
+      "what": "Lookup (exact/truncate/interpolate, cubic splines, extrapolation), empirical distribution and matrix tables; CSV import, paste"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Constraints",
+      "title": "Constraints",
+      "what": "Logical constraints between sampled parameters"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Math",
+      "title": "Math",
+      "what": "Expression types (integer, double, boolean, matrix)"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Operators",
+      "title": "Operators",
+      "what": "Arithmetic, logical and matrix operators"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Functions",
+      "title": "Functions",
+      "what": "Math functions incl. probToRate, rateToProb, probRescale, logit; summary functions"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Matrix-Functions",
+      "title": "Matrix Functions",
+      "what": "chol, det, inv, interpolate, renorm, softmax, etc."
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Distributions",
+      "title": "Distributions",
+      "what": "9 discrete, 19 continuous, 3 multivariate distributions; ~, E, V, f, F, Q arguments; vector arguments"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Constants",
+      "title": "Constants",
+      "what": "e, inf, pi"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Model-Runs",
+      "title": "Model Runs",
+      "what": "List of run types"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Base-Case",
+      "title": "Base Case",
+      "what": "Deterministic base case, stochastic Monte Carlo, parameter sets"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "title": "Sensitivity Analysis",
+      "what": "One-way, tornado, threshold, stacked one-way, two-way (area, surface), PSA (distributions, scatter, CEAC); CSV export"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Value-of-Information",
+      "title": "Value of Information",
+      "what": "EVPI, EVPPI (Strong and Oakley binning), EVSI coming soon"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Batch-Runs",
+      "title": "Batch Runs",
+      "what": "First-order (stochastic) uncertainty runs"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Scenarios",
+      "title": "Scenarios",
+      "what": "Saved repeatable sets of runs that redefine properties and objects"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Cluster-Run",
+      "title": "Cluster Run",
+      "what": "PSA on a cluster (SLURM job arrays), seeds, command-line arguments"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Model-Calibration",
+      "title": "Model Calibration",
+      "what": "Random and ABC rejection calibration"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Document-Model",
+      "title": "Document Model",
+      "what": "Automatic R Markdown model documentation"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Export",
+      "title": "Export",
+      "what": "Model export to C++, Java, Python 3, R; conversion support table"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Tools",
+      "title": "Tools",
+      "what": "Plot function, plot surface"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Charts",
+      "title": "Charts",
+      "what": "JFreeChart charts: zoom, copy, save, properties"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/FAQ",
+      "title": "FAQ",
+      "what": "Parameters vs variables, probability tolerance, node order of operations, vector parameters, Dirichlet, heap size, citation, bugs, stability"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Tutorials",
+      "title": "Tutorials",
+      "what": "Four video tutorials and link to self-paced tutorials"
+    },
+    {
+      "url": "https://github.com/zward/Amua/wiki/Referenced-Libraries",
+      "title": "Referenced Libraries",
+      "what": "Apache Commons Math, JFreeChart, Java Surface Plot, MersenneTwisterFast"
+    },
+    {
+      "url": "https://github.com/zward/Amua/releases",
+      "title": "GitHub releases, page 1 (v0.2.7 to v0.3.6)",
+      "what": "Release notes: CEAF, two-level EVPPI, import PSA results, languages, ECEA effect objective, cluster PSA, matrix distributions"
+    },
+    {
+      "url": "https://github.com/zward/Amua/releases?page=2",
+      "title": "GitHub releases, page 2 (v0.1.6 to v0.2.6)",
+      "what": "Release notes: EVPI/EVPPI, CE plane, stacked one-way, CEAC, multi-threading, subgroups, batch runs, scenarios"
+    },
+    {
+      "url": "https://github.com/zward/Amua/releases?page=3",
+      "title": "GitHub releases, page 3 (v0.0.1 to v0.1.5)",
+      "what": "Early release notes"
+    },
+    {
+      "url": "https://github.com/zward/Amua",
+      "title": "Amua GitHub repository (README, LICENSE)",
+      "what": "README (planned DES and multi-method microsimulation), GPL-3 licence; source code consulted only for to_test items"
+    },
+    {
+      "url": "https://repository.chds.hsph.harvard.edu/repository/collection/teaching-pack-amua/",
+      "title": "CHDS Teaching Pack: Amua Modeling Platform (2024)",
+      "what": "Videos, decision tree and Markov tutorials, case-based labs"
+    }
+  ],
+  "features": [
+    {
+      "name": "Decision trees with decision, chance, terminal nodes",
+      "description": "Decision trees are drawn on a canvas from decision nodes (choices), chance nodes (probability events) and terminal nodes (payoffs per model dimension).",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "evidence": "Decision trees are comprised of 3 types of nodes: Decision nodes... Chance nodes... Terminal nodes define the payoffs associated with model outcomes."
+    },
+    {
+      "name": "Complementary probability entry (C)",
+      "description": "Entering c or C as a branch probability makes a chance node's probabilities sum to 1, also advised when probabilities are sampled from a Dirichlet.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "evidence": "The letter c or C is used to indicate a complementary probability (i.e. sums to 1.0)."
+    },
+    {
+      "name": "Intermediate costs (tolls) on nodes",
+      "description": "One-time costs can be attached to decision or chance nodes and are added to payoffs later in the branch.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "evidence": "Intermediate costs (also called 'tolls') can be added to decision or chance nodes... These costs are added to any payoffs that occur later in the branch"
+    },
+    {
+      "name": "Markov models built from tree nodes",
+      "description": "Markov Chain nodes holding Markov States and State Transitions are placed under decision and chance nodes, so each strategy has its own chain and chance subtrees define transitions.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "Markov models are comprised of 5 types of nodes: Decision... Chance... Markov Chain... Markov State... State Transition"
+    },
+    {
+      "name": "Termination condition and maximum cycles",
+      "description": "Each Markov chain runs until a user-written termination condition is true, with a max-cycles setting as a backstop.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "A termination condition must be specified for each Markov Chain. The chain runs until the condition evaluates to true."
+    },
+    {
+      "name": "Initial state probabilities",
+      "description": "Markov states take starting prevalences that must sum to 1, with a complement allowed.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "Markov States must have initial probabilities (i.e. starting prevalence) that sum to 1.0."
+    },
+    {
+      "name": "Cycle rewards per state and dimension",
+      "description": "Each Markov state has per-cycle rewards for every model dimension, which can vary by cycle through tables or expressions.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "Cycle rewards for each Markov State can be defined for each dimension in the model. Rewards that vary by cycle can be defined using a table or other math expression."
+    },
+    {
+      "name": "Transition rewards (one-time costs)",
+      "description": "Costs or transition rewards can be attached to nodes inside Markov chains, including transitions.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "Costs (or transition rewards) can be added to nodes by clicking the cost button on the toolbar or pop-up menu."
+    },
+    {
+      "name": "Cohort or individual-level Monte Carlo simulation",
+      "description": "The same tree or Markov model runs as a cohort simulation or as a microsimulation of a set number of individuals.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Models can be run as a cohort simulation or as an individual-level Monte Carlo simulation."
+    },
+    {
+      "name": "Variables for heterogeneity and event tracking",
+      "description": "Variables change within a run, per individual or over time, are kept separately per strategy or chain, and can count events (tracker variables) or hold individual characteristics.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "You could use variables to count the number of events an individual experiences, or to model heterogeneity in a cohort."
+    },
+    {
+      "name": "Variable update operators on nodes",
+      "description": "Updates attached to nodes use =, ++, --, +=, -=, *= and /=, run on entry to the node, several per node separated by semicolons.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Variables",
+      "evidence": "Variable Updates are applied on entry to each node before any other node attributes are evaluated."
+    },
+    {
+      "name": "Chain-entry and per-cycle variable updates",
+      "description": "On a Markov Chain node, V(t0) updates run once at cycle 0 and V(t+) updates run at the start of each later cycle, e.g. to age the cohort.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Variables",
+      "evidence": "V(t+): Updates will be performed at the beginning of each cycle, starting at cycle 1... (e.g. age)."
+    },
+    {
+      "name": "Automatic update of dependent variables",
+      "description": "Variables defined from other variables or from t are re-evaluated after explicit updates.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Variables",
+      "evidence": "Any dependent variables will also be updated after all explicitly-defined variable updates are performed."
+    },
+    {
+      "name": "Cycle counter t and trace lookups",
+      "description": "Formulas can use the current cycle t and read earlier Markov trace values with trace[cycle, column] by column index or name.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "The Markov Trace... can be referenced by the variable trace[cycle,column]"
+    },
+    {
+      "name": "Multiple outcome dimensions",
+      "description": "A model carries several outcomes at once (e.g. costs, QALYs and deaths), each with a symbol and number of decimals.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "For example, Costs, QALYs, and Deaths could all be used simultaneously in the model."
+    },
+    {
+      "name": "Copy and paste subtrees across models",
+      "description": "Subtrees can be copied, cut and pasted within a tree, between models with different dimensions (with a warning) and from a decision tree into a Markov model with node conversion.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added ability to copy/paste from Decision Tree to Markov model (converts terminal nodes to chance/transition nodes as needed)"
+    },
+    {
+      "name": "Change node types",
+      "description": "Chance and terminal or transition nodes can be switched from the toolbar or pop-up menu.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "Chance and terminal/transition nodes can be switched back and forth via the toolbar or the pop-up menu."
+    },
+    {
+      "name": "Global parameters fixed per run",
+      "description": "Parameters defined in the sidebar are global, fixed within a run, take their expected value in the base case and are sampled in PSA and calibration.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Parameters",
+      "evidence": "For parameters that depend on random variables, the expected value will be used for base case runs. Parameter values will be sampled when running a probabilistic sensitivity analysis"
+    },
+    {
+      "name": "Discrete probability distributions",
+      "description": "Nine built-in discrete distributions: Bernoulli, binomial, categorical, discrete uniform, geometric, hypergeometric, negative binomial, Poisson and Zipf.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Distributions",
+      "evidence": "Discrete: Bern, Bin, Cat, DUnif, Geom, HGeom, NBin, Pois, Zipf"
+    },
+    {
+      "name": "Continuous probability distributions",
+      "description": "Nineteen continuous distributions including beta, gamma, lognormal, normal, PERT, triangular, truncated normal, uniform, exponential and Weibull, plus Cauchy, chi-square, Gumbel, half-Cauchy, half-normal, Laplace, logistic, Pareto and Student t.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Distributions",
+      "evidence": "Continuous: Beta, Cauchy, ChiSq, Expo, Gamma, Gumbel, HalfCauchy, HalfNorm, Laplace, Logistic, LogNorm, Norm, Pareto, PERT, StudentT, Tri, TruncNorm, Unif, Weibull"
+    },
+    {
+      "name": "Dirichlet, multinomial and multivariate normal distributions",
+      "description": "Multivariate distributions return vectors (indexed with []), e.g. Dirichlet-distributed branch probabilities or correlated normals from a covariance matrix.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Distributions",
+      "evidence": "Dir: A multivariate generalization of the Beta distribution... MvNorm: Means (column vector), Covariance matrix (symmetric positive definite)"
+    },
+    {
+      "name": "Distribution sample, mean, variance, PDF, CDF, quantile",
+      "description": "Each distribution can be called with ~, E, V, f, F or Q to draw a sample or return its expected value, variance, density, cumulative probability or quantile.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Distributions",
+      "evidence": "A random variable drawn from the distribution - indicated by the argument ~... The quantile (inverse CDF) of a distribution - indicated by the argument Q"
+    },
+    {
+      "name": "Vector and matrix parameters",
+      "description": "Distributions take vector or matrix arguments and return matrices of samples, so one parameter can hold many values indexed from 0.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "a vector of 10 iid Beta distributions could be defined as a parameter called betas: Beta(rep(2,10), rep(1,10), ~)"
+    },
+    {
+      "name": "Lookup tables: exact, truncate, interpolate",
+      "description": "Lookup tables return values by index by exact match, by floor (truncate) or by interpolation; indices must be unique and ascending.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tables",
+      "evidence": "There are 3 lookup methods: Exact... Truncate... Interpolate"
+    },
+    {
+      "name": "Spline interpolation and extrapolation in tables",
+      "description": "Table interpolation is linear or by cubic splines (natural, clamped, not-a-knot or periodic boundaries), with extrapolation to the left, right, both or none.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tables",
+      "evidence": "Cubic Splines: Fits piecewise cubic polynomials between indices... Extrapolate: Option to extrapolate for supplied indices below/above the table indices"
+    },
+    {
+      "name": "Empirical distribution tables",
+      "description": "Distribution tables hold probabilities and values to sample from or take an expected value; their PMF and CDF can be evaluated.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tables",
+      "evidence": "A distribution table allows the user to enter an empirical probability distribution."
+    },
+    {
+      "name": "Matrix tables, operators and matrix functions",
+      "description": "Matrices (as tables or inline) support arithmetic, matrix powers and functions such as chol, det, inv, diag, interpolate, renorm, softmax, seq, rep, stack, transpose and trace.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Matrix-Functions",
+      "evidence": "chol: Returns the Cholesky Decomposition... inv: Returns the inverse of X using LU decomposition... softmax"
+    },
+    {
+      "name": "Import tables from CSV or clipboard",
+      "description": "Table data can be typed, imported from a CSV file with headers, or pasted from a spreadsheet such as Excel.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tables",
+      "evidence": "Click the Import button and select the .csv file to import... select the table to copy in a spreadsheet (such as Excel), then click the Clipboard icon"
+    },
+    {
+      "name": "Constraints between sampled parameters",
+      "description": "Logical constraints such as a < b are enforced whenever parameter values are sampled.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Constraints",
+      "evidence": "Specifying the constraint a < b will ensure that a is always less than b when sampling parameter values in the model."
+    },
+    {
+      "name": "Probability and rate conversion functions",
+      "description": "probToRate, rateToProb and probRescale convert between rates and probabilities and rescale probabilities to a new time interval.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Functions",
+      "evidence": "probRescale(p,t1,t2): Rescales a probability p from time interval t1 to a new time interval t2"
+    },
+    {
+      "name": "Math, logical and summary function library",
+      "description": "About 36 functions (if, bound, logit, logistic, exp, log, gamma, erf, round, etc.), summary functions (mean, sd, var, quantile, sum, product), arithmetic and logical operators and constants.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Functions",
+      "evidence": "The following functions are available. Most functions can be applied element-wise to matrices."
+    },
+    {
+      "name": "Expression Builder dialog",
+      "description": "Builds formulas by choosing model elements and functions from lists, with a description of each function's arguments.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Expression-Builder",
+      "evidence": "Expressions can be developed by selecting from the available list of model elements and values."
+    },
+    {
+      "name": "Import model objects from models or CSV",
+      "description": "Parameters, variables, tables and constraints can be imported from another Amua model (optionally overwriting same-named objects) or from a CSV file.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Objects",
+      "evidence": "Model objects can be imported from other Amua models by going to Model -> Import... and selecting a model."
+    },
+    {
+      "name": "Highlight where an object is used",
+      "description": "Highlights every occurrence of a selected parameter, variable or table in the model.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Objects",
+      "evidence": "Click the Highlight Use button to highlight occurrences of the selected object in the model."
+    },
+    {
+      "name": "Notes and citations per node",
+      "description": "A notes pane stores notes, citations and sources for each node.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "evidence": "More information (ex: notes, citations/sources, etc.) about nodes can be entered in the notes pane"
+    },
+    {
+      "name": "Parameter sets for base case runs",
+      "description": "Sets of parameter values (e.g. from calibration, or imported from CSV) can be cycled through in the base case to include parameter uncertainty, and exported.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Base-Case",
+      "evidence": "If calibrated parameter sets are available then selecting 'Use Parameter Sets' allows parameter uncertainty to be incorporated into the base case"
+    },
+    {
+      "name": "Calibration by random search",
+      "description": "Samples parameter sets at random and scores each against targets with a calibration score.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Calibration",
+      "evidence": "Random: Samples parameter sets at random and evaluates the calibration score for each set"
+    },
+    {
+      "name": "Calibration by ABC rejection sampling",
+      "description": "Approximate Bayesian Computation draws posterior parameter sets by rejection sampling.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Calibration",
+      "evidence": "Approximate Bayesian Computation (ABC): Generates samples from the posterior using the rejection sampling ABC algorithm."
+    },
+    {
+      "name": "One-way sensitivity analysis",
+      "description": "Varies one selected parameter between a min and max over a set number of intervals, with the base value marked.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "Performs a one-way sensitivity analysis on the selected parameter... Enter a min/max value and the number of intervals."
+    },
+    {
+      "name": "Tornado diagram",
+      "description": "Shows the effect of each parameter's lower and upper bound on results, can compare several strategies and plots ICERs where defined (warning when not).",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "Creates a tornado diagram showing how sensitive the model results are to upper/lower bounds of the parameters in the table."
+    },
+    {
+      "name": "Threshold analysis by binary search",
+      "description": "Finds the parameter value at which two selected strategies give the same outcome, by binary search with a user-set tolerance.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "identifies the value at which 2 selected strategies yield the same outcome of interest... Amua performs a binary search"
+    },
+    {
+      "name": "Stacked one-way sensitivity analysis",
+      "description": "Runs one-way analyses of several parameters and shows the best strategy at each value, in parameter space or by outcome.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "Performs a series of one-way sensitivity analyses on parameters in the table and determines the best strategy at each value."
+    },
+    {
+      "name": "Two-way sensitivity area chart",
+      "description": "For a grid of values of two parameters, shows which strategy minimizes or maximizes the outcome.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "For each combination of values... the model determines which strategy is optimal to minimize/maximize the outcome of interest."
+    },
+    {
+      "name": "Two-way 3D surface chart",
+      "description": "An interactive 3D surface of a strategy's outcome over two parameters that can be rotated, zoomed and moved.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "A surface chart of model outcomes for a particular strategy is also displayed for two-way sensitivity analysis."
+    },
+    {
+      "name": "Scenarios: saved, repeatable sets of runs",
+      "description": "Scenarios saved in the model redefine properties, uncertainty and analysis options and objects (with =) for production runs; results are summarized, sortable and exportable.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Scenarios",
+      "evidence": "This feature allows a workflow of defined runs to be created and repeated as needed, and is especially useful for 'production runs'"
+    },
+    {
+      "name": "Probabilistic sensitivity analysis with seeded sampling",
+      "description": "Samples all parameters at once from their distributions over a set number of iterations; the parameter random number generator can be seeded.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "A probabilistic sensitivity analysis (PSA) samples all model parameters simultaneously... The random number generator used to sample parameters can be seeded."
+    },
+    {
+      "name": "PSA outcome distributions and sampled parameters",
+      "description": "The distribution of results across PSA iterations can be plotted, and chosen sampled parameters viewed.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "The distribution of model results can be viewed... Specific sampled parameters can be selected"
+    },
+    {
+      "name": "Cost-effectiveness scatter plot from PSA",
+      "description": "CEA or BCA results from the PSA are shown as scatter plots, with options to display means and the WTP threshold line.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "Ratio outcomes (CEA or BCA results) can be viewed as scatter plots"
+    },
+    {
+      "name": "Cost-effectiveness acceptability curve (CEAC)",
+      "description": "Plots the probability each strategy is cost-effective over WTP values for CEA or BCA results.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "A cost-effectiveness acceptability curve (CEAC) can also be viewed for CEA/BCA results"
+    },
+    {
+      "name": "Cost-effectiveness acceptability frontier (CEAF)",
+      "description": "Adds a CEAF plot to PSA results, accounting for minimize or maximize objectives.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added CEAF (cost-effectiveness acceptability frontier) plot to PSA"
+    },
+    {
+      "name": "Sample calibrated parameter sets in PSA",
+      "description": "A PSA can draw one of the model's parameter sets in each iteration instead of sampling distributions.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Cluster-Run",
+      "evidence": "If parameter sets are available as part of the model, selecting \"Sample parameter sets\" will sample a parameter set in each iteration."
+    },
+    {
+      "name": "Batch runs for first-order uncertainty",
+      "description": "Repeats the base case of a Monte Carlo model a set number of times and summarizes stochastic uncertainty.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Batch-Runs",
+      "evidence": "Batch runs can be used to explore stochastic (first-order) uncertainty for Monte Carlo simulations."
+    },
+    {
+      "name": "Separate seeds for first- and second-order uncertainty",
+      "description": "One seed controls the individual-level Monte Carlo draws (or each iteration's index) and another the parameter sampling.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Cluster-Run",
+      "evidence": "This sets the seed for the first-order (Monte Carlo) uncertainty... Specifying a PSA seed... sets the seed for the second-order (parameter) uncertainty."
+    },
+    {
+      "name": "PSA summary: means, 95% bounds, mean ICER",
+      "description": "The console reports means and 95% bounds of outcomes and mean ICER and net monetary benefit after a PSA or parameter-set run.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases?page=3",
+      "evidence": "Display mean and 95% bounds on console when running PSA or parameter sets"
+    },
+    {
+      "name": "EVPI from PSA",
+      "description": "Estimates the expected value of perfect information from a PSA with a user-chosen number of iterations.",
+      "area": "value of information",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Value-of-Information",
+      "evidence": "EVPI can be estimated from the output of a probabilistic sensitivity analysis (PSA). In Amua the user specifies the number of PSA iterations to run"
+    },
+    {
+      "name": "EVPPI by Strong-Oakley binning",
+      "description": "Estimates per-parameter EVPPI from PSA output by the Strong and Oakley (2013) bin method, plotted over several bin numbers to show sensitivity; also for vector parameters.",
+      "area": "value of information",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Value-of-Information",
+      "evidence": "To calculate EVPPI Amua uses the algorithm described by Strong and Oakley (2013)... Amua therefore plots estimates of EVPPI over a range of various bin sizes"
+    },
+    {
+      "name": "EVPPI by two-level Monte Carlo",
+      "description": "Nested (outer and inner loop) Monte Carlo estimation of EVPPI as an alternative method.",
+      "area": "value of information",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added Two-level Monte Carlo method for EVPPI"
+    },
+    {
+      "name": "Import external PSA results for EVPI",
+      "description": "EVPI can be estimated from imported PSA results instead of a new PSA run.",
+      "area": "value of information",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added support to import PSA results when estimating EVPI"
+    },
+    {
+      "name": "Expected value analysis",
+      "description": "Calculates the expected value of each model dimension for each strategy.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Expected Value: Calculates the expected value of each model dimension"
+    },
+    {
+      "name": "Cost-effectiveness analysis with ICERs",
+      "description": "Calculates ICERs of all strategies against a chosen baseline strategy using the dimensions marked as cost and effect.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Calculates the incremental cost-effectiveness ratio (ICER) of all strategies compared to the specified baseline strategy."
+    },
+    {
+      "name": "Benefit-cost analysis with net monetary benefit",
+      "description": "Calculates the net monetary benefit of all strategies at a given willingness-to-pay threshold.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Calculates the net monetary benefit (NMB) of all strategies based on the specified willingness-to-pay (WTP) threshold."
+    },
+    {
+      "name": "Extended cost-effectiveness analysis (ECEA)",
+      "description": "An ECEA analysis type exists alongside CEA and BCA, and subgroup results are suggested for it; the docs do not describe its output.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "partial",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added Effect Objective to model properties for CEA/BCA/ECEA, can minimize effects (e.g. DALYs) in CEA"
+    },
+    {
+      "name": "Minimize-effect objective (e.g. DALYs)",
+      "description": "The effect objective can be set to minimize, so outcomes such as DALYs can be used as the effect in CEA.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "can minimize effects (e.g. DALYs) in CEA"
+    },
+    {
+      "name": "Expected values and cohort counts on canvas",
+      "description": "After a run, expected values appear beside chance nodes and the number of cohort members reaching each terminal node is shown.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Decision-Trees",
+      "evidence": "After the model is run the expected values for each branch will be displayed on the canvas to the right of each chance node."
+    },
+    {
+      "name": "Markov trace of prevalence, rewards, variables",
+      "description": "The trace records state prevalence, rewards and variable values per cycle, can be shown after a run and compiled across chains into one window.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models",
+      "evidence": "The Markov Trace records the prevalence of each state and rewards/counters for each cycle"
+    },
+    {
+      "name": "Individual-level results summary",
+      "description": "For Monte Carlo runs, a summary of individual-level results can be displayed, at a memory cost.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Display individual-level results: Displays a summary of individual-level results from a Monte Carlo simulation."
+    },
+    {
+      "name": "Subgroup results in microsimulation",
+      "description": "Subgroups defined by boolean expressions on individual variables (not necessarily exclusive) get their own results in Monte Carlo runs.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Subgroup results can be calculated for Monte Carlo simulations. This is especially useful for Extended Cost-Effectiveness Analysis."
+    },
+    {
+      "name": "Cost-effectiveness plane for base case",
+      "description": "Base case CEA results are plotted on a cost-effectiveness plane whose axes can be flipped.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases?page=2",
+      "evidence": "Added a cost-effectiveness plane for base case runs."
+    },
+    {
+      "name": "Half-cycle correction",
+      "description": "Optionally applies a half-cycle correction to rewards in the first and last cycle.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "If selected this will apply a half-cycle correction to the rewards in the first and last cycle of the simulation"
+    },
+    {
+      "name": "Discounting per dimension with start cycle",
+      "description": "A discount rate per dimension (which may reference parameters), a first discounted cycle and cycles per year give the factor 1/(1+r)^(t/n).",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "A discount rate (r) can be specified for each model dimension and the first cycle in which discounting should occur can also be specified"
+    },
+    {
+      "name": "Export model code to R, Python, C++, Java",
+      "description": "Exports the model structure as source code in R, Python 3 (NumPy), C++ or Java so it can run outside Amua, with distributions replaced by expected values.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Export",
+      "evidence": "Languages currently supported include: C++, Java, Python 3 (requires NumPy library), R"
+    },
+    {
+      "name": "Exported tables in-line or as CSV files",
+      "description": "On export, lookup tables are written into the code or as separate CSV files with code to read them.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Export",
+      "evidence": "In-line: Explicitly defines table data in the exported code. Separate Files: Creates a separate .csv file for each table"
+    },
+    {
+      "name": "Automatic model documentation in R Markdown",
+      "description": "Generates an R Markdown file documenting model structure, properties and inputs, which can be rendered to HTML, PDF or Word in RStudio.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Document-Model",
+      "evidence": "This will create an R Markdown file (.Rmd) that documents the model structure, properties, and inputs."
+    },
+    {
+      "name": "Export results to CSV",
+      "description": "All sensitivity analysis results and scenario results can be exported to CSV files.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+      "evidence": "All sensitivity results can be exported to CSV files for use in other programs."
+    },
+    {
+      "name": "Export Markov traces, separate or compiled",
+      "description": "Markov traces can be exported from the trace summary, and traces from all chains compiled into one CSV when exporting from a PSA.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added option to compile all Markov traces into one .csv when exporting from PSA"
+    },
+    {
+      "name": "Interactive charts with zoom and save",
+      "description": "Charts (JFreeChart) support zooming by dragging and a right-click menu to copy, save or change chart properties.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Charts",
+      "evidence": "Right-clicking on the chart will also show a pop-up menu of various options such as copying, saving, or modifying the chart properties."
+    },
+    {
+      "name": "Change series colors on plots",
+      "description": "Plot series colors can be changed from the chart's right-click menu.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added option to change series colors on plots (right-click on plot, select Change Series Colors...)"
+    },
+    {
+      "name": "Canvas screenshot and image export",
+      "description": "Copies a snapshot of the model canvas to the clipboard or saves it as PNG, GIF or JPEG.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "The screenshot button copies a snapshot of the canvas to the clipboard... You can also save an image of the canvas as a PNG, GIF, or JPEG"
+    },
+    {
+      "name": "Save console output as text",
+      "description": "Console contents can be saved as tab-delimited text that pastes into Excel.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added option to save console contents to .txt (under Tools). Contents are tab-delimited and can be copied/pasted to Excel"
+    },
+    {
+      "name": "Integrated modelling environment (canvas, sidebar, console)",
+      "description": "The IDE has a model canvas, a collapsible object sidebar and a bottom pane with console, notes and parameter sets.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "The workspace is comprised of 3 resizable components: Canvas... Object Sidebar... Bottom Pane"
+    },
+    {
+      "name": "Formula bar with error highlighting",
+      "description": "Node fields are edited on the canvas or in a resizable formula bar; entries turn red on error and object types are color-coded.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "The entries will be evaluated when the field/formula bar loses focus and the text will turn red in the event of an error."
+    },
+    {
+      "name": "Find and replace in node fields",
+      "description": "Finds and replaces text in node attributes, globally or only in a chosen field such as payoffs.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "The scope of the find/replace operation can be made global or field-specific (e.g. only search payoffs, etc.)"
+    },
+    {
+      "name": "Undo and redo",
+      "description": "Edits can be undone and redone from the Edit menu or keyboard shortcuts.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "you can always Undo or Redo actions using the Edit menu or keyboard shortcuts"
+    },
+    {
+      "name": "Tree layout and zoom tools",
+      "description": "Optimize Current Display, equal vertical spacing, collapse/expand subtrees, align terminal nodes left or right, and zoom the canvas.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "OCD (Optimize Current Display): Aligns all nodes horizontally (by level) and ensures adequate vertical spacing"
+    },
+    {
+      "name": "Plot function tool",
+      "description": "Plots any expression in x (including distributions, variables and tables) over a range, with several lines on one plot to compare distributions.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tools",
+      "evidence": "This tool allows you to visualize a function in terms of x... This is a good place to explore distributions."
+    },
+    {
+      "name": "Plot surface tool",
+      "description": "Plots an interactive 3D surface of an expression in x and y.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tools",
+      "evidence": "This tool allows you to visualize a 3d function in terms of x and y."
+    },
+    {
+      "name": "Interface in six languages",
+      "description": "The interface is translated into French, Spanish, Khmer, Chinese and Portuguese besides English, with custom fonts for non-Latin scripts.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added Khmer, Chinese, and Portuguese translations... Refactored to add support for language translations: French and Spanish"
+    },
+    {
+      "name": "Automatic update check at start-up",
+      "description": "Amua checks GitHub for a newer version when it starts.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases",
+      "evidence": "Added automatic check for Amua updates on Github on program startup"
+    },
+    {
+      "name": "XML model files, backward compatible",
+      "description": "Models are saved as XML (.amua) and new versions aim to open models from earlier versions.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "every effort will be made to ensure that new versions of Amua will be backwards compatible... Models are saved in XML format"
+    },
+    {
+      "name": "Runs on any OS with Java",
+      "description": "A single jar runs on any operating system with a Java Virtual Machine (1.8 or later).",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Getting-Started",
+      "evidence": "Make sure Java is installed on your computer (1.8 or later)."
+    },
+    {
+      "name": "Check model before running",
+      "description": "Checks the model (e.g. probabilities summing to 1 within 1e-8, analysis settings, chain names), highlights errors in yellow and lists them on the console; runs automatically before each run.",
+      "area": "validation and quality assurance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Workspace",
+      "evidence": "Any errors found (such as probabilities that don't sum to 1.0) will be highlighted in yellow and must be addressed before the model can be run."
+    },
+    {
+      "name": "Missing sensitivity bounds alert",
+      "description": "Sensitivity analyses check parameter bounds and alert when min/max values are missing.",
+      "area": "validation and quality assurance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/releases?page=2",
+      "evidence": "Added a parameter bounds check for sensitivity analysis that alerts the user when bounds are missing."
+    },
+    {
+      "name": "Error log with system information",
+      "description": "Help > Error Log records errors plus Java and memory information for bug reports.",
+      "area": "validation and quality assurance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "Include a copy of the error log (Help -> Error Log). Even if the error was not recorded the log has system information"
+    },
+    {
+      "name": "Multi-threaded simulation",
+      "description": "Monte Carlo simulations can run on several cores; benchmarking is advised as Markov Monte Carlo may not speed up.",
+      "area": "computing and performance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Multi-thread simulation: Allows the model to be run on multiple cores."
+    },
+    {
+      "name": "PSA on a computing cluster",
+      "description": "A cluster run definition (XML) lets PSA iterations or scenarios run in parallel as SLURM job arrays, writing outputs to a folder.",
+      "area": "computing and performance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Cluster-Run",
+      "evidence": "Amua currently supports running probabilistic sensitivity analysis (PSA) on a cluster as of v0.3.0"
+    },
+    {
+      "name": "Command-line runs of saved models",
+      "description": "The jar runs headless from the command line with a model file, a run definition, an output folder and an iteration index.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Cluster-Run",
+      "evidence": "java -XX:+UseSerialGC -Xmx8000m -jar /home/user/Amua/Amua_0.3.0.jar myModel.amua myClusterRun.xml /home/user/Amua/runs_date/"
+    },
+    {
+      "name": "Seeded random numbers (Mersenne Twister)",
+      "description": "Monte Carlo runs can be seeded for reproducible results, using the MersenneTwisterFast generator.",
+      "area": "computing and performance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties",
+      "evidence": "Allows the random number generator to be seeded for Monte Carlo simulation so that the same results are obtained each time"
+    },
+    {
+      "name": "Configurable Java memory",
+      "description": "The Java heap size can be raised at start-up for large microsimulations.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "To request more memory you need to tell the JVM to allocate a larger heap space when Amua starts up."
+    },
+    {
+      "name": "Free open-source software (GPL-3)",
+      "description": "Amua is free and its source code is published under the GNU GPL v3.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua",
+      "evidence": "Amua is free software and can be used as a teaching tool... As an open source framework, the underlying code is always available."
+    },
+    {
+      "name": "Bug reports and feature requests on GitHub",
+      "description": "Support is through GitHub issues, with guidance on what to include.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "You can report bugs by submitting an issue."
+    },
+    {
+      "name": "Citation guidance",
+      "description": "The FAQ gives academic citations for Amua.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ",
+      "evidence": "Ward ZJ. Amua: An open source modeling framework. 2019. https://github.com/zward/Amua"
+    },
+    {
+      "name": "Online wiki manual and FAQ",
+      "description": "A GitHub wiki documents the workspace, model types, objects, math, runs, calibration, export and an FAQ.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki",
+      "evidence": "Sidebar: Getting Started, Tutorials, Development Environment, Model Types, Model Objects, Math, Model Runs, Model Calibration, Model Documentation, Model Export, Tools, Charts, FAQ"
+    },
+    {
+      "name": "Video tutorials",
+      "description": "Four short videos introduce Amua, its layout, decision trees and Markov models.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/zward/Amua/wiki/Tutorials",
+      "evidence": "Amua Tutorials: Decision Trees (~10 min)... Amua Tutorials: Markov Models (~13 min)."
+    },
+    {
+      "name": "Teaching pack with case-based tutorials",
+      "description": "Harvard CHDS's teaching pack offers self-paced tutorials and labs that rebuild published decision tree, Markov and CEA analyses in Amua.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://repository.chds.hsph.harvard.edu/repository/collection/teaching-pack-amua/",
+      "evidence": "Materials include Amua introductory videos, basic decision modeling tutorials for decision trees and Markov models, and case-based tutorials based on analyses in published literature."
+    }
+  ],
+  "limits": [
+    {
+      "what": "Discrete event simulation is planned, not available (README also lists multi-method microsimulation as planned).",
+      "source_url": "https://github.com/zward/Amua"
+    },
+    {
+      "what": "Compartmental models are planned, not available.",
+      "source_url": "https://github.com/zward/Amua/wiki"
+    },
+    {
+      "what": "EVSI is 'coming soon', not available.",
+      "source_url": "https://github.com/zward/Amua/wiki/Value-of-Information"
+    },
+    {
+      "what": "Parameters cannot depend on variables, t or the trace; time-indexed lookups such as life tables must be variables or written on the canvas.",
+      "source_url": "https://github.com/zward/Amua/wiki/Parameters"
+    },
+    {
+      "what": "Sensitivity analyses can only be run on parameters.",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis"
+    },
+    {
+      "what": "Exported code replaces distributions with expected values; operators and distributions are not converted, and C++ export lacks functions.",
+      "source_url": "https://github.com/zward/Amua/wiki/Export"
+    },
+    {
+      "what": "Calibration offers only two exploratory methods (random, ABC rejection) and is under development.",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Calibration"
+    },
+    {
+      "what": "Cluster runs support PSA (and scenarios) only.",
+      "source_url": "https://github.com/zward/Amua/wiki/Cluster-Run"
+    },
+    {
+      "what": "Multi-threading may not speed up Markov Monte Carlo simulations.",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties"
+    },
+    {
+      "what": "Markov transitions are assumed to happen at the end of each cycle.",
+      "source_url": "https://github.com/zward/Amua/wiki/Markov-Models"
+    },
+    {
+      "what": "Threshold search may fail or mislead with multiple intersections; EVPPI by binning is biased by the number of bins.",
+      "source_url": "https://github.com/zward/Amua/wiki/Sensitivity-Analysis"
+    },
+    {
+      "what": "Displaying individual-level results uses more memory and may need a larger Java heap.",
+      "source_url": "https://github.com/zward/Amua/wiki/Model-Properties"
+    },
+    {
+      "what": "Described as being in the early stages of development.",
+      "source_url": "https://github.com/zward/Amua/wiki/FAQ"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "CEA results label strategies as strongly or weakly (extendedly) dominated.",
+      "why_unverified": "Seen only in the source code (CEAHelper.java and the language file), not in the wiki or release notes.",
+      "how_to_test": "Build a 3-strategy CEA where the middle strategy is extendedly dominated, run it, and check the CEA results table for 'Weakly Dominated'."
+    },
+    {
+      "claim": "Model metadata (created by, created, version created, modified by) is stored and shown in Model > Properties.",
+      "why_unverified": "Seen only in source code (frmProperties.java), not documented.",
+      "how_to_test": "Open Model > Properties in Amua 0.3.6 and look for Metadata fields; save and reopen a model to see if they persist."
+    },
+    {
+      "claim": "Calibration shows posterior density, CDF, frequency and quantile plots and uses a score threshold.",
+      "why_unverified": "Only in the interface language file; the wiki page shows one screenshot without detail.",
+      "how_to_test": "Define a calibration score expression, run ABC calibration, and check the plot options and the score threshold setting."
+    },
+    {
+      "claim": "ECEA analysis type with an additional dimension and its own results table.",
+      "why_unverified": "Release notes and source mention ECEA; no documentation of what it reports.",
+      "how_to_test": "In Model > Properties > Analysis choose Extended Cost-Effectiveness Analysis, set an additional dimension and subgroups, run a Monte Carlo model and read the ECEA results."
+    },
+    {
+      "claim": "A probit function exists.",
+      "why_unverified": "Release notes for 0.2.2 say it was added, but the wiki function table does not list it.",
+      "how_to_test": "Enter probit(0.975) as a parameter expression and check it returns about 1.96."
+    },
+    {
+      "claim": "A ScratchPad window and a Test Expressions tool exist.",
+      "why_unverified": "Seen only in source code (frmScratch.java, frmTestExpressions.java).",
+      "how_to_test": "Look in the Tools and Help menus of Amua 0.3.6 for ScratchPad and Test Expressions and try evaluating an expression."
+    },
+    {
+      "claim": "PSA result plots offer histogram, density, cumulative distribution and quantile views.",
+      "why_unverified": "Only in the interface language file; the wiki shows a screenshot of 'distribution of model results'.",
+      "how_to_test": "Run a PSA and check the plot type options in the PSA window."
+    }
+  ]
+}

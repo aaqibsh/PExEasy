@@ -1,0 +1,518 @@
+{
+ "tool": "survHE: Survival Analysis in Health Economic Evaluation",
+ "slug": "survhe",
+ "version": "2.0.52 (CRAN, published 2026-11-16); add-ons survHEinla and survHEhmc from r-universe",
+ "date_read": "2026-12-26",
+ "maintainer": "Gianluca Baio (UCL)",
+ "kind": "R package",
+ "licence_price": "Free; GPL (>= 3) (CRAN)",
+ "platforms": "R (>= 4.1.0) on Windows, macOS, Linux; Bayesian modules need rstan or INLA",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=survHE",
+   "title": "CRAN: survHE: Survival Analysis in Health Economic Evaluation (2.0.52)",
+   "what": "Description, add-on Bayesian modules, licence, version, dependencies"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "title": "survHE reference manual (CRAN)",
+   "what": "All functions: fit.models, make.surv, plot/print/summary methods, model.fit.plot, write.surv, digitise, make.ipd, Markov helpers, datasets"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/survHE/news/news.html",
+   "title": "survHE NEWS (CRAN)",
+   "what": "Release notes 1.1.3 to 2.0.52 (inits, paired PSA draws, INLA gamma, multi-state fixes)"
+  },
+  {
+   "url": "https://gianluca.statistica.it/software/survhe/",
+   "title": "survHE: Survival analysis in health economic evaluation (official page)",
+   "what": "Workflow overview, inference engines, installation of survHE, survHEhmc and survHEinla"
+  },
+  {
+   "url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "title": "survHE tutorial (official page)",
+   "what": "Worked example: MLE, INLA and HMC fits, printing, plotting, model fit plot, PSA, Excel export"
+  },
+  {
+   "url": "https://www.jstatsoft.org/article/view/v095i14",
+   "title": "Baio G (2020). survHE: Survival Analysis for Health Economic Evaluation and Cost-Effectiveness Modeling. J Stat Softw 95(14)",
+   "what": "Peer-reviewed description of all features, read in full (PDF)"
+  },
+  {
+   "url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "title": "Zorginstituut Nederland (2022): permitted R packages appendix",
+   "what": "Third-party HTA body list (survHE listed, version TBA)"
+  }
+ ],
+ "features": [
+  {
+   "name": "Unified call to fit survival models",
+   "description": "fit.models() fits one or several parametric distributions to censored data with one formula, data set and choice of inference engine, storing all fits in one object.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Runs the survival analysis with several useful options, using either MLE (via flexsurv) or a Bayesian approach (via R-INLA or rstan)"
+  },
+  {
+   "name": "Maximum likelihood fitting via flexsurv",
+   "description": "method = \"mle\" (default) fits models with flexsurv; the basic CRAN install covers this engine.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/",
+   "evidence": "by default, only allows to do the simplest MLE-based model fitting (using flexsurv as the underlying inferential engine)."
+  },
+  {
+   "name": "Bayesian fitting by INLA",
+   "description": "method = \"inla\" fits models by integrated nested Laplace approximation through the survHEinla module, with grid step, integration and prior options.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "INLA specific options dz = defines the step length for the grid search over the hyperparameters space"
+  },
+  {
+   "name": "Bayesian fitting by Hamiltonian Monte Carlo",
+   "description": "method = \"hmc\" writes and runs pre-compiled Stan models through the survHEhmc module, with chains, iterations, warm-up, thinning, seed, priors and an option to save Stan files.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "HMC specific options chains = number of chains to run in the HMC (default = 2) iter = total number of iterations"
+  },
+  {
+   "name": "Exponential survival model",
+   "description": "Exponential distribution available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "mle (via flexsurv): \"exponential\",\"gamma\",\"genf\",\"gengamma\",\"gompertz\",\"weibull\",\"weibullPH\",\"loglogistic\",\"lognormal\",\"rps\""
+  },
+  {
+   "name": "Weibull AFT survival model",
+   "description": "Weibull in accelerated failure time form, available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "inla: \"exponential\",\"gamma\",\"gompertz\",\"weibull\",\"weibullPH\", \"loglogistic\",\"lognormal\"."
+  },
+  {
+   "name": "Weibull proportional hazards survival model",
+   "description": "Weibull in proportional hazards form (weibullPH), available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html",
+   "evidence": "the list of available distributions now matches load_availables() (adding \"rps\" for MLE, \"weibullPH\" for INLA"
+  },
+  {
+   "name": "Gamma survival model",
+   "description": "Gamma distribution available with MLE and HMC, and listed for INLA (support added 2026).",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html",
+   "evidence": "Adds support for the handling and plotting of Gamma models fitted in INLA (which will soon be available in survHEinla too)."
+  },
+  {
+   "name": "Generalized gamma survival model",
+   "description": "Generalized gamma available with MLE and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "hmc: \"exponential\",\"gamma\",\"genf\",\"gengamma\",\"gompertz\",\"weibull\", \"weibullPH\",\"loglogistic\",\"lognormal\",\"rps\",\"polyweibull\"."
+  },
+  {
+   "name": "Generalized F survival model",
+   "description": "Generalized F available with MLE and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "mle (via flexsurv): \"exponential\",\"gamma\",\"genf\",\"gengamma\"..."
+  },
+  {
+   "name": "Gompertz survival model",
+   "description": "Gompertz available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html",
+   "evidence": "Updates in INLA means now the Gompertz model is also available for survival modelling."
+  },
+  {
+   "name": "Log-logistic survival model",
+   "description": "Log-logistic available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "\"loglogistic\",\"lognormal\""
+  },
+  {
+   "name": "Log-normal survival model",
+   "description": "Log-normal available with MLE, INLA and HMC.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "\"loglogistic\",\"lognormal\""
+  },
+  {
+   "name": "Royston-Parmar spline survival model",
+   "description": "Royston-Parmar splines (MLE and HMC) with number and location of knots, hazard/odds/normal scale and log or identity time scale.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "For distr=\"rps\", k = number of internal knots (default = 0), knots = locations of the internal knots... scale = \"hazard\" (default), \"odds\" or \"normal\""
+  },
+  {
+   "name": "Poly-Weibull mixture survival model",
+   "description": "Poly-Weibull (several independent Weibull components, e.g. causes) fitted only by HMC.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14",
+   "evidence": "survHE implements this density as an add-on model to be estimated using HMC and rstan (i.e., there is only a Bayesian version for this model)."
+  },
+  {
+   "name": "Covariates and treatment effects in formula",
+   "description": "Treatment and other covariates enter the location parameter through the model formula; results can be produced for chosen covariate profiles.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "evidence": "we assume a generalised linear regression on the location parameter"
+  },
+  {
+   "name": "Initial values, weights and data subsets",
+   "description": "For MLE, user initial values per distribution, case weights and subsets are passed to flexsurv.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html",
+   "evidence": "fit.models() (MLE): user-defined initial values can now be passed to flexsurv through the option inits"
+  },
+  {
+   "name": "Prior distributions for Bayesian fits",
+   "description": "Default minimally informative priors can be replaced: prior lists for HMC and control.fixed/control.family for INLA; print can show the priors used.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "priors = a list (of lists) specifying the values for the parameters of the prior distributions in the models"
+  },
+  {
+   "name": "Standardised parameter estimate tables",
+   "description": "print() shows estimates, standard errors and 95% intervals in the same layout for every engine, or the engine's native output with original = TRUE.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "evidence": "we can visualise the output in the \"native\" formatting, i.e. that produced by the package that has been used to run the analysis."
+  },
+  {
+   "name": "Information criteria AIC, BIC and DIC",
+   "description": "Each fit stores AIC and BIC (all engines) and DIC (Bayesian engines).",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "The AIC and BIC are estimated for all methods, while the DIC is only estimated when using Bayesian inference."
+  },
+  {
+   "name": "Model fit comparison bar plot",
+   "description": "model.fit.plot() compares AIC, BIC or DIC across models, on absolute or relative scale, optionally stacked by object.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Plots a summary of the model fit for all the models fitted"
+  },
+  {
+   "name": "Survival curves with Kaplan-Meier overlay",
+   "description": "plot() draws fitted survival curves of one or several models or engines, optionally over the Kaplan-Meier estimate, as customisable ggplot2 graphs.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14",
+   "evidence": "The option add.kM = TRUE instructs survHE to add a Kaplan-Meier estimate to the plot"
+  },
+  {
+   "name": "Hazard and cumulative hazard plots",
+   "description": "plot(..., what = \"hazard\" or \"cumhazard\") shows hazard or cumulative hazard curves instead of survival.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "what = a string indicating whether the survival, hazard or cumulative hazard curve should be plotted."
+  },
+  {
+   "name": "Extrapolation beyond observed follow-up",
+   "description": "Curves and PSA can be computed on any time vector beyond the data, with optional annotation of observed versus extrapolated parts.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "evidence": "make.surv... allow for a direct extrapolation of the survival curves"
+  },
+  {
+   "name": "Transformed Kaplan-Meier diagnostic plots",
+   "description": "plot_transformed_km() plots log-cumulative-hazard and other transformations of the Kaplan-Meier curve to check Weibull, log-logistic, log-normal and proportional hazards assumptions.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Perform an exploratory investigation for linearity of transformed survival models."
+  },
+  {
+   "name": "Covariate profiles for curves",
+   "description": "make_newdata() builds covariate profiles to plot survival or hazard curves for specific groups.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Creates a 'newdata' list to modify the plots for specific individual profiles (with respect to the covariates)"
+  },
+  {
+   "name": "Mean survival time with uncertainty",
+   "description": "summary() estimates mean survival as the area under the curve (trapezium rule) over a user time range, with simulation intervals and a warning that curves must reach zero.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14",
+   "evidence": "survHE automatically performs this calculation by means of the method summary"
+  },
+  {
+   "name": "PSA draws of survival curves",
+   "description": "make.surv() simulates survival curves from the parameter uncertainty (multivariate normal bootstrap for MLE, posterior for Bayesian), paired across covariate profiles.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14",
+   "evidence": "If the method is set to \"mle\", then the intervals are obtained by multivariate Normal bootstrap, while for the Bayesian models they are obtained using samples from the relevant posterior"
+  },
+  {
+   "name": "PSA survival curve plots with intervals",
+   "description": "plot() with nsim (or the deprecated psa.plot()) shows the mean curves and 95% intervals from the PSA draws.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Plots the survival curves for all the PSA simulations."
+  },
+  {
+   "name": "Export survival simulations to Excel",
+   "description": "write.surv() writes simulated survival curves or parameter draws to an xlsx file, one sheet per covariate profile, for use in spreadsheet models.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Writes the survival summary to an excel file (helpful to then call the values in the Markov model)"
+  },
+  {
+   "name": "Transition probabilities from cumulative hazards",
+   "description": "make.transition.probs() converts fitted curves into cycle transition probabilities for Markov models, with PSA simulations.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Computes the transition probabilities (to be passed to a Markov model) from the cumulative hazard curves obtained using fit.models"
+  },
+  {
+   "name": "Multi-state data preparation",
+   "description": "make_data_multi_state() turns progression and death times into a data set with one row per possible transition.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "create a full \"multi-state\" dataset, in which all the transitions are tracked."
+  },
+  {
+   "name": "Three-state Markov model from survival fits",
+   "description": "three_state_mm() runs a pre-progression, progressed, death model from three fitted transitions, giving state occupancy over time with PSA and a base case.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "General purpose function to run a standard three-state Markov model (typically used in cancer modelling)."
+  },
+  {
+   "name": "Markov trace plot",
+   "description": "markov_trace() plots the state occupancy produced by three_state_mm().",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Plots the Markov Trace from an object generated using three_state_mm"
+  },
+  {
+   "name": "IPD reconstruction from digitised KM curves",
+   "description": "digitise() applies the Guyot et al. algorithm to DigitizeIt survival and number-at-risk files and writes Kaplan-Meier and individual-level data files.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14",
+   "evidence": "survHE takes them as input and following the algorithm developed by Guyot, Ades, Ouwens, and Welton (2012)"
+  },
+  {
+   "name": "Combine reconstructed IPD across arms",
+   "description": "make.ipd() stacks the reconstructed data of several arms into one data set with an arm indicator.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "Piles in the simulated IPD resulting from running digitise for more than one treatment arm"
+  },
+  {
+   "name": "Access to native engine objects",
+   "description": "The fitted flexsurv, INLA or rstan objects are kept and can be processed with those packages' own methods.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "These contain the output from the original inference engine (flexsurv, INLA or rstan). Can be processed using the methods specific to the original packages"
+  },
+  {
+   "name": "ggplot2 graphics and survHE theme",
+   "description": "All plots are ggplot2 objects that can be customised; theme_survHE() styles combined survival plots.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "evidence": "all graphs generated by survHE are in fact ggplot2 objects and thus they can be manipulated and post-processed at will."
+  },
+  {
+   "name": "Running time reported for each fit",
+   "description": "Fits record their computation time, shown in the printed summary.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "A list containing the time needed to run the model(s) (in seconds)"
+  },
+  {
+   "name": "Pre-compiled Stan models for speed",
+   "description": "The HMC module ships pre-compiled Stan models so runs avoid compilation time (compiled once at installation).",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/",
+   "evidence": "HMC models are pre-compiled so that they can run in a very efficient and fast way."
+  },
+  {
+   "name": "Example datasets (trial, NICE TA174)",
+   "description": "A fictional trial data set and NICE TA174 data in standard and multi-state formats are bundled.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+   "evidence": "A dataset containing the data used for NICE TA174, as made publicly available as part of the supplementary material for Williams et al (2017)."
+  },
+  {
+   "name": "JSS paper and online tutorial",
+   "description": "A Journal of Statistical Software paper and a tutorial page document the full workflow with code.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/tutorial.html",
+   "evidence": "These can be explored in the survHE tutorial paper in JSS"
+  },
+  {
+   "name": "Modular installation with Bayesian add-ons",
+   "description": "survHE installs from CRAN (MLE only); survHEinla and survHEhmc install from r-universe to unlock Bayesian fitting.",
+   "area": "licensing, cost and support",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=survHE",
+   "evidence": "To run the Bayesian models, the user needs to install additional modules (packages), i.e. 'survHEinla' and 'survHEhmc'."
+  },
+  {
+   "name": "Free open-source GPL licence",
+   "description": "survHE is free software under GPL (>= 3).",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=survHE",
+   "evidence": "License: GPL (≥ 3)"
+  },
+  {
+   "name": "GitHub issues and pull requests",
+   "description": "Problems and contributions are handled through the GitHub repository's issues and pull requests.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://gianluca.statistica.it/software/survhe/",
+   "evidence": "intermediate developments (which can be triggered by pull requests or issues) can be installed"
+  },
+  {
+   "name": "Listed by Dutch HTA body for R models",
+   "description": "Zorginstituut Nederland's 2022 appendix lists survHE (version to be announced) among R packages accepted for cost-effectiveness models (third-party document).",
+   "area": "other",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf",
+   "evidence": "survHE https://cran.r-project.org/web/packages/survHE/index.html TBA"
+  }
+ ],
+ "limits": [
+  {
+   "what": "INLA fits only exponential, gamma, Gompertz, Weibull (AFT/PH), log-logistic and log-normal; it cannot fit Royston-Parmar splines.",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html"
+  },
+  {
+   "what": "Poly-Weibull is only available as a Bayesian (HMC) model.",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14"
+  },
+  {
+   "what": "If a distribution is not available for the selected method, survHE falls back to MLE.",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html"
+  },
+  {
+   "what": "Bayesian engines require separate add-on packages (survHEinla, survHEhmc), and INLA from its own repository.",
+   "source_url": "https://cran.r-project.org/package=survHE"
+  },
+  {
+   "what": "INLA models are fitted to times rescaled to 0-1 and are not directly comparable to other engines (estimates are rescaled back).",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/news/news.html"
+  },
+  {
+   "what": "three_state_mm() was described as under testing; it assumes individual-level progression and death data and no backward transition.",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html"
+  },
+  {
+   "what": "Mean survival from summary() is biased downwards if the time range is too short for curves to reach zero.",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14"
+  },
+  {
+   "what": "The xls format is limited to 256 columns; xlsx is recommended for write.surv with many simulations.",
+   "source_url": "https://www.jstatsoft.org/article/view/v095i14"
+  },
+  {
+   "what": "psa.plot() is deprecated in favour of plot() with options.",
+   "source_url": "https://cran.r-project.org/web/packages/survHE/refman/survHE.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "write.surv() needs a Java runtime because it relies on the xlsx package.",
+   "why_unverified": "Known from memory of the xlsx package; not stated in survHE's documentation.",
+   "how_to_test": "On a machine without Java, install survHE, fit a model, run write.surv(make.surv(fit), file='t.xlsx') and note any error."
+  },
+  {
+   "claim": "Random effects can be added to Bayesian survival models.",
+   "why_unverified": "The JSS paper says the linear predictor can be extended with random effects in a Bayesian context, without showing fit.models syntax.",
+   "how_to_test": "Try fit.models(..., method='inla') with a random-effect term in the formula and check whether it is fitted or refused."
+  },
+  {
+   "claim": "Gamma models can be fitted with method = 'inla' in the current survHEinla.",
+   "why_unverified": "NEWS says survHE handles INLA gamma fits, which 'will soon be available in survHEinla'.",
+   "how_to_test": "Install survHEinla from r-universe and run fit.models(Surv(recyrs,censrec)~group, data=bc, distr='gamma', method='inla')."
+  }
+ ]
+}

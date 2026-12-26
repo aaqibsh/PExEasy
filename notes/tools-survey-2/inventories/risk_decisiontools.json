@@ -1,0 +1,1208 @@
+{
+ "tool": "@RISK and the DecisionTools Suite (Lumivero, formerly Palisade)",
+ "slug": "risk_decisiontools",
+ "version": "DecisionTools Suite 8.14 (online help built 9 Dec 2026); release notes to 8.12 (Nov 2025); PrecisionTree, StatTools, NeuralTools and TopRank offline help 8.2",
+ "date_read": "2026-12-26",
+ "maintainer": "Lumivero (formerly Palisade)",
+ "kind": "Excel add-in (commercial)",
+ "licence_price": "Commercial annual subscriptions (shop, Dec 2026): @RISK Professional US$2,900, @RISK Industrial US$3,500; DecisionTools Suite Professional US$3,680, Industrial US$4,790; student DTS Industrial US$115/year; network/volume licences by quote; 15-day trial.",
+ "platforms": "Microsoft Excel for Windows (Windows 7-11); Mac only via Windows virtualization",
+ "sources": [
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/Home.htm",
+   "title": "DecisionTools 8.14 online help (576-entry TOC; 405 pages read)",
+   "what": "@RISK reference, Evolver, RISKOptimizer, SRA, function reference"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/Release-Notes.htm",
+   "title": "Release notes",
+   "what": "Releases 8.8 to 8.12"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/Version/Whats-New-RISK8.pdf",
+   "title": "What's New in @RISK 8 (PDF)",
+   "what": "Version 8 changes"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/Guides/@RISK-Automation-Guide.pdf",
+   "title": "@RISK XDK Automation Guide (PDF)",
+   "what": "VBA automation"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/Guides/License-Installation-Guide.pdf",
+   "title": "License and Installation Guide (PDF)",
+   "what": "Licence types, trial"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/Guides/RISKOptimizer-Guide.pdf",
+   "title": "RISKOptimizer Guide (PDF)",
+   "what": "Optimization under uncertainty"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "title": "PrecisionTree 8.2 offline help (CHM)",
+   "what": "Decision trees, influence diagrams, sensitivity, utility, Bayes"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "title": "StatTools 8.2 offline help (CHM)",
+   "what": "Statistics procedures"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/NeuralTools/Version/NeuralTools82_EN.zip",
+   "title": "NeuralTools 8.2 offline help (CHM)",
+   "what": "Neural networks"
+  },
+  {
+   "url": "https://help-risk.lumivero.com/v8_14/en/TopRank/Version/TopRank82_EN.zip",
+   "title": "TopRank 8.2 offline help (CHM)",
+   "what": "Legacy what-if tool"
+  },
+  {
+   "url": "https://shop.lumivero.com/risk-and-decision/at-risk",
+   "title": "Lumivero shop: @RISK",
+   "what": "Prices and editions"
+  },
+  {
+   "url": "https://shop.lumivero.com/risk-and-decision/decisiontools-suite",
+   "title": "Lumivero shop: DecisionTools Suite",
+   "what": "Prices and editions"
+  }
+ ],
+ "features": [
+  {
+   "name": "Excel add-in Monte Carlo simulation",
+   "description": "@RISK adds Monte Carlo simulation to Excel models: inputs are distribution functions in cells, outputs are marked cells, and each iteration recalculates the workbook.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/Iterations-Simulations.htm",
+   "evidence": "An iteration is one recalculation of a model during a simulation; a single simulation consists of many iterations."
+  },
+  {
+   "name": "Define Distribution window",
+   "description": "Graphical window to pick a distribution, set parameters from cells or values, preview the density and insert the @RISK function in a cell.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Select-Distribution.htm",
+   "evidence": "To enter a distribution into the selected cell, or to edit an existing distribution in the selected cell, click the Distribution button"
+  },
+  {
+   "name": "Large distribution library",
+   "description": "87 distribution function topics (129 function names with Alt/AltD variants), e.g. beta, BetaGeneral, BetaSubj, binomial, gamma, lognormal, log-logistic, normal, PERT, Poisson, triangular, Weibull, discrete, cumulative, general, histogram.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/Distribution-Functions.htm",
+   "evidence": "Probability distribution functions are used for adding uncertainty to cells and equations in a spreadsheet model."
+  },
+  {
+   "name": "Alternate (percentile) parameters",
+   "description": "Many distributions can be specified by percentiles instead of standard arguments (Alt and AltD versions).",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Alternate-Parameters.htm",
+   "evidence": "Generally, Alternate Parameters allow for the use of percentiles as parameters for the distribution as opposed to the standard arguments."
+  },
+  {
+   "name": "Truncation of distributions",
+   "description": "Truncate by values (before or after shift) or by percentiles with RiskTruncate, RiskTruncate2 and RiskTruncateP.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Truncation-Settings.htm",
+   "evidence": "There are three ways to specify a truncation - two methods using values and a third method using percentiles."
+  },
+  {
+   "name": "Shift factor",
+   "description": "Shift a distribution's range with RiskShift.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Shift-Factor-Settings.htm",
+   "evidence": "A Shift Factor is generally used when a distribution's potential values are known to fall only in a specific range"
+  },
+  {
+   "name": "Distribution overlays",
+   "description": "Overlay several candidate distributions on one graph to compare them while defining an input.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Adding-Overlays.htm",
+   "evidence": "Overlays are a useful tool for comparing several distributions to each other on the same graph."
+  },
+  {
+   "name": "Distribution Artist (freehand)",
+   "description": "Draw a density, histogram, cumulative or discrete curve freehand and convert it into a distribution function.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Distribution-Artist.htm",
+   "evidence": "The Distribution Artist is a tool for creating free-form probability curves that @RISK will translate into a distribution function"
+  },
+  {
+   "name": "Subjective beta and PERT",
+   "description": "RiskPert(min, most likely, max) and RiskBetaSubj(min, most likely, mean, max) for expert estimates.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/1-Distribution/RiskBetaSubj.htm",
+   "evidence": "its parameterization allows it to be used in cases where it is desirable to use not only a minimum-most likely-maximum parameter set"
+  },
+  {
+   "name": "Resample empirical data",
+   "description": "RiskResample samples from a data set in order or randomly with or without replacement.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/1-Distribution/RiskResample.htm",
+   "evidence": "RiskResample(sampMethod,{X1,X2,...,Xn}) samples from a data set with n equally likely values"
+  },
+  {
+   "name": "Spliced distributions",
+   "description": "RiskSplice joins two distributions at a splice point into one input.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/1-Distribution/RiskSplice.htm",
+   "evidence": "Samples below the splice point are drawn from dist#1 and above from dist#2."
+  },
+  {
+   "name": "Compound frequency-severity distribution",
+   "description": "RiskCompound sums a random number of samples from a severity distribution, with deductible and limit.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/1-Distribution/RiskCompound.htm",
+   "evidence": "RiskCompound ... is used to return the sum of a random number of independent random values from a specified distribution."
+  },
+  {
+   "name": "RiskMakeInput combined inputs",
+   "description": "Treat a formula combining distributions as one input in sensitivity analysis.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/6-Miscellaneous/RiskMakeInput.htm",
+   "evidence": "This function allows the results of Excel calculations (or a combination of distribution functions) to be treated as a single \"input\" in a sensitivity analysis."
+  },
+  {
+   "name": "Static values for Excel recalculation",
+   "description": "RiskStatic sets the value shown in normal recalculation and used when functions are swapped out.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/5-Property/RiskStatic.htm",
+   "evidence": "RiskStatic(static value) defines the static value 1) returned by a distribution function during a standard Excel recalculation"
+  },
+  {
+   "name": "Property functions",
+   "description": "Optional property functions add names, units, categories, truncation, correlation, seeds, locking and collection to distribution functions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/Property-Functions.htm",
+   "evidence": "There are property functions for configuring names and labels, truncating distributions, configuring correlations, and many other tasks."
+  },
+  {
+   "name": "Per-distribution random seed",
+   "description": "RiskSeed gives a distribution its own generator and seed.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/1-Distribution/Random-Number-Seed.htm",
+   "evidence": "distributions can be configured individually to use their own Random Number Generator and initial seed value"
+  },
+  {
+   "name": "Automatic input and output names",
+   "description": "Names inputs and outputs from nearby row and column labels when not named explicitly.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/7-Model/Automatic-Names.htm",
+   "evidence": "@RISK encounters an input or output that has not been explicitly given a name, it will try to create a default name based on the labels"
+  },
+  {
+   "name": "Correlation matrices",
+   "description": "Correlate inputs with correlation matrices (RiskCorrmat) defined in a window or worksheet; matrices produce an elliptical Gaussian dependence pattern.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Define-Correlation-Matrix.htm",
+   "evidence": "Adding a correlation to input distributions adds the RiskCorrmat property function to the @RISK distribution function."
+  },
+  {
+   "name": "Correlation matrix consistency check",
+   "description": "Checks matrices are positive semi-definite and generates the closest valid matrix, with adjustment weights.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Correlation-Matrix-Consistency.htm",
+   "evidence": "@RISK will either return a success message indicating that the matrix is consistent, or a warning message with the option to have @RISK generate the closest valid matrix."
+  },
+  {
+   "name": "Repeated correlation instances",
+   "description": "Apply one correlation matrix to several sets of inputs (e.g. by year) with the Instance Editor.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Define-Repeated-Correlation.htm",
+   "evidence": "When multiple sets of related inputs should be correlated using the same correlation matrix"
+  },
+  {
+   "name": "Copulas",
+   "description": "Correlate inputs with Archimedean (Clayton, Gumbel, Frank and reflections) or elliptical copulas instead of the Gaussian pattern of a matrix.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Copula-Types.htm",
+   "evidence": "There are three broad classifications of copulas available in @RISK."
+  },
+  {
+   "name": "Fit copula to data",
+   "description": "Fit copula types to multivariate data and write the fitted copula to Excel.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Fit-Copula.htm",
+   "evidence": "a copula can be fit to an existing data set"
+  },
+  {
+   "name": "Distribution fitting to data",
+   "description": "Fit candidate distributions to sample data and write the chosen fit to a cell linked by RiskFit.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Fit-Distributions.htm",
+   "evidence": "Once a distribution function has been fit to a data set, that function can be added to a model as an Input"
+  },
+  {
+   "name": "Fit data types",
+   "description": "Fits continuous or discrete samples, counted data, density (X,Y) points and cumulative (X,P) points.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Fit-Data-Types.htm",
+   "evidence": "Continuous Sample Data ... Discrete Sample Data ... Density (X,Y) Points ... Cumulative (X,P) Points"
+  },
+  {
+   "name": "Fit ranking by AIC, BIC and tests",
+   "description": "Ranks fits by AIC, BIC, chi-squared, Kolmogorov-Smirnov and Anderson-Darling statistics; AIC/BIC recommended.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Fit-Ranking-Methods.htm",
+   "evidence": "It is generally recommended that the AIC or BIC methods be used for ranking unless the results of the other methods is well understood."
+  },
+  {
+   "name": "Parametric bootstrap of fits",
+   "description": "Bootstrap resampling gives confidence intervals for fitted parameters and fit statistics.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Fit-Bootstrap.htm",
+   "evidence": "Parametric bootstrapping is the process by which the distribution function and it's parameters are re-sampled and refit"
+  },
+  {
+   "name": "Batch fitting",
+   "description": "Fit many data sets at once with results on new worksheets.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Batch-Fitting.htm",
+   "evidence": "a Batch fit will generate several additional Excel worksheets ... that contain the results"
+  },
+  {
+   "name": "Fit Manager and fit functions",
+   "description": "Fit Manager lists all fits in a workbook; RiskFitDistribution, RiskFitParameter and RiskFitStatistic return fit results to cells.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Fit-Manager.htm",
+   "evidence": "The Fit Manager window ... lists all fitted distributions that are a part of the workbook"
+  },
+  {
+   "name": "Time series models and fitting",
+   "description": "Define or fit ARMA, GARCH, geometric Brownian motion and related time series models as arrays of correlated values.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/4-Time-Series/Time-Series-Commands.htm",
+   "evidence": "The Time Series button includes all functionality for adding Time Series models to an @RISK model."
+  },
+  {
+   "name": "Iterations and multiple simulations",
+   "description": "Set iterations (or automatic until convergence) and run several simulations in one run with different inputs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/General-Settings.htm",
+   "evidence": "this includes the number of iterations to use for each simulation that is executed, the number of simulations to execute in a single run"
+  },
+  {
+   "name": "RiskSimtable scenario simulations",
+   "description": "RiskSimtable supplies a different value to each simulation in a run, e.g. to compare strategies or scenarios.",
+   "area": "deterministic sensitivity",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/6-Miscellaneous/RiskSimtable.htm",
+   "evidence": "RiskSimtable({val1,val2,...,valn}) specifies a list of values that will be used sequentially in individual simulations executed during a run of simulations."
+  },
+  {
+   "name": "Latin hypercube or Monte Carlo sampling",
+   "description": "Choose Monte Carlo or Latin hypercube sampling; LHS converges faster.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Sampling-Methods.htm",
+   "evidence": "Latin Hypercube sampling forces the samples drawn to correspond more closely with the input distribution, and it converges faster."
+  },
+  {
+   "name": "Choice of random number generators",
+   "description": "Mersenne Twister (default), MRG32k3a, MWC, KISS, LFIB4, SWB and others.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Random-Number-Generators.htm",
+   "evidence": "Mersenne Twister - This is the default generator in @RISK."
+  },
+  {
+   "name": "Fixed seed reproducibility",
+   "description": "A fixed initial seed reproduces results when the model structure is unchanged.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Reproducibility.htm",
+   "evidence": "by specifying a fixed random number \"seed\" it is possible, assuming no structural changes have been made to the model, to force @RISK to return the same random numbers"
+  },
+  {
+   "name": "Convergence monitoring",
+   "description": "Stops or reports when output mean, SD or percentile are stable within a tolerance and confidence level, per output or simulation.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/Convergence-Settings.htm",
+   "evidence": "Monitoring convergence can increase the efficiency of a simulation"
+  },
+  {
+   "name": "Macros during simulation",
+   "description": "Run VBA macros before, during or after each iteration or simulation, or an Excel tool such as Goal Seek or Evolver.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/Macros-Settings.htm",
+   "evidence": "This option enables macros to be executed during an @RISK simulation, including options to run macros before, during, or after it"
+  },
+  {
+   "name": "Multiple CPU simulations",
+   "description": "Runs extra Excel instances in the background, one per core, to simulate in parallel (off by default).",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/Multiple-CPU-Simulations.htm",
+   "evidence": "@RISK will launch an instance of Excel, with @RISK loaded, in the background for each core enabled in General Settings."
+  },
+  {
+   "name": "Simulation progress window",
+   "description": "Shows overall progress, iterations and runtime during a simulation.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/Simulation-Progress-Window.htm",
+   "evidence": "the Simulation Progress will open, displaying the overall progress of the simulation run as well as other information."
+  },
+  {
+   "name": "Error handling for @RISK functions",
+   "description": "Warning icons and explanations for misconfigured distributions, outputs and statistic functions.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Error-Handling.htm",
+   "evidence": "@RISK includes error handling functionality that will identify misconfigured or incorrect @RISK elements"
+  },
+  {
+   "name": "Simulation goal seek",
+   "description": "Finds the value of a cell that makes an output statistic (mean, SD, percentile) reach a target, using multiple simulations.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/2-Simulate/Goal-Seek-Simulations.htm",
+   "evidence": "@RISK's Goal Seek utilizes multiple simulations to find the adjustable cell value that achieves the specified target."
+  },
+  {
+   "name": "Stress analysis",
+   "description": "Restricts chosen inputs to percentile ranges or replacement distributions and compares results, with reports.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/2-Simulate/Stress-Analysis-Simulations.htm",
+   "evidence": "\"Stressing\" a distribution restricts samples drawn from the distribution to values between a specified pair of percentiles"
+  },
+  {
+   "name": "Advanced sensitivity analysis",
+   "description": "Runs a full simulation at each step of chosen inputs (distributions or plain cells) to see effects on output statistics.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/2-Simulate/Advanced-Sensitivity-Analysis.htm",
+   "evidence": "Advanced Sensitivity Analysis runs a full simulation at each of a set of selected values for each input"
+  },
+  {
+   "name": "What-If analysis (one-way)",
+   "description": "Deterministic analysis that varies each input across a range (% change, +/- change or min-max) and ranks impact on outputs; replaces TopRank since 8.10.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/What-If/About-What-If-Analysis.htm",
+   "evidence": "It supports both One-Way analyses, where each input is varied individually, and Multi-Way analyses"
+  },
+  {
+   "name": "Multi-way what-if analysis",
+   "description": "Tests all combinations of inputs in groups of chosen size and ranks combinations by impact.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/What-If/Settings/What-If-Analysis-Settings-Advanced.htm",
+   "evidence": "Multi-Way What-If analyses vary multiple inputs simultaneously and measure the impact of each combination of input values"
+  },
+  {
+   "name": "Automatic input detection (RiskAutoVary)",
+   "description": "What-If finds all inputs linked to an output and inserts RiskAutoVary functions with default ranges.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/What-If/Settings/What-If-Analysis-Settings-General.htm",
+   "evidence": "These definitions apply to all automatically inserted RiskAutoVary functions."
+  },
+  {
+   "name": "Value tables for what-if inputs",
+   "description": "RiskVaryTable and RiskVaryMulti specify tables or multi-way sets of test values.",
+   "area": "deterministic sensitivity",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/1-Distribution/RiskVaryTable.htm",
+   "evidence": "RiskVaryTable"
+  },
+  {
+   "name": "What-if tornado and spider reports",
+   "description": "What-If reports: summary, output detail, tornado graphs and spider graphs in Excel.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/What-If/Settings/What-If-Analysis-Settings-Reports.htm",
+   "evidence": "Tornado Graphs: These bar charts rank inputs by their impact on a specific output. ... Spider Graphs: These line graphs illustrate how changes in each input affect the output"
+  },
+  {
+   "name": "Browse Results window",
+   "description": "Click any input or output to see its simulated distribution graph and statistics.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Browse-Results.htm",
+   "evidence": "The Browse Results window ... is the primary interface for Browse Mode, and one of the most common methods for analyzing the results of a simulation."
+  },
+  {
+   "name": "Results Summary window",
+   "description": "Table of all inputs and outputs with thumbnail graphs and statistics.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Results-Summary.htm",
+   "evidence": "The Results Summary window ... contains a summary of all @RISK elements that are a part of a model."
+  },
+  {
+   "name": "Simulation statistics and data windows",
+   "description": "Statistics for every element and the full iteration-by-iteration data, viewable and exportable.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Simulation-Data.htm",
+   "evidence": "The Data window ... contains all of the sample values for the entire simulation run."
+  },
+  {
+   "name": "Filtering results",
+   "description": "Filter iterations by input or output values to analyze subsets of results.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Filtering-Results.htm",
+   "evidence": "it is possible to apply filters to the simulation data for any inputs or outputs in a model."
+  },
+  {
+   "name": "Scatter plots",
+   "description": "Scatter plots of any two or more inputs and outputs, also by dragging a tornado bar.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Scatter-Plot-View.htm",
+   "evidence": "A scatter plot graph demonstrates the relationship between the data values of two or more variables."
+  },
+  {
+   "name": "Summary trend, box and letter value graphs",
+   "description": "Summarize several distributions (e.g. by year) as trend graphs, box plots or letter value plots.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/1-Explore/Summary-Graphs.htm",
+   "evidence": "the summary trend graph and the summary box plot graph, both of which summarize changes across multiple probability distributions."
+  },
+  {
+   "name": "Distribution graphs with delimiters",
+   "description": "Density, cumulative and histogram graphs with movable delimiters (default 5th and 95th percentiles) and markers.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Graphing/Distribution-Delimiters-Markers.htm",
+   "evidence": "By default, the delimiters are placed at the 5th and 95th percentiles"
+  },
+  {
+   "name": "Statistic functions in cells",
+   "description": "RiskMean, RiskStdDev, RiskPercentile, RiskTarget, RiskCIMean and others write simulated or theoretical statistics to cells.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Function/Statistic-Functions.htm",
+   "evidence": "A statistic function returns an @RISK statistic calculation directly to a spreadsheet cell."
+  },
+  {
+   "name": "Six Sigma statistics",
+   "description": "Six Sigma functions (Cp, Cpk, DPM, sigma level) for simulated outputs.",
+   "area": "other",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/2-Output/Six-Sigma-Settings.htm",
+   "evidence": "Six Sigma is a set of practices to systematically improve processes by reducing process variation"
+  },
+  {
+   "name": "Probabilistic sensitivity methods",
+   "description": "Rank inputs by regression, correlation, contribution to variance or change in output statistic, shown as tornado graphs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Analysis/Sensitivity-Analysis.htm",
+   "evidence": "There are four different kinds of sensitivity analysis, each of which perform this task in a different way and with a different emphasis"
+  },
+  {
+   "name": "Spider graphs",
+   "description": "From the change-in-output-statistic method: output statistic by input bins.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Graphing/Spider-Graphs.htm",
+   "evidence": "A spider graph shows how the value of an output statistic changes as the sampled input value changes."
+  },
+  {
+   "name": "Smart Sensitivity Analysis",
+   "description": "Pre-screens out inputs with no formula link to the output to avoid spurious sensitivities.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Analysis/Smart-Sensitivity-Analysis.htm",
+   "evidence": "This powerful technique pre-screens inputs, and removes those that are not connected, via a formulaic relationship to the output."
+  },
+  {
+   "name": "Scenario analysis (conditional medians)",
+   "description": "Finds which inputs drive an output target scenario (e.g. top 10%) by comparing subset and overall medians.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Analysis/Scenario-Analysis.htm",
+   "evidence": "The technique is based on a conditional median analysis."
+  },
+  {
+   "name": "Sensitivity functions in cells",
+   "description": "RiskSensitivity and RiskSensitivityStatChange write sensitivity results to cells.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Analysis/Sensitivity-Analysis.htm",
+   "evidence": "The functions RiskSensitivity and RiskSensitivityStatChange accomplish this task."
+  },
+  {
+   "name": "Reports to PDF, Excel or printer",
+   "description": "Output, input, summary, detailed statistics, sensitivity and scenario reports.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/2-Reports/Report-Menu.htm",
+   "evidence": "Reports can be written to PDF files, Excel workbooks, or sent directly to the printer."
+  },
+  {
+   "name": "Template sheet reports",
+   "description": "Custom report sheets named RiskTemplate_ filled with statistic functions and graphs after each simulation.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/2-Reports/Template-Sheets.htm",
+   "evidence": "Template sheets are used to create custom spreadsheet reports."
+  },
+  {
+   "name": "Graph export",
+   "description": "Export graphs to files, the clipboard or native Excel charts.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Graphing/Exporting-Graphs.htm",
+   "evidence": "Most @RISK graphs can be exported to files, the clipboard, or to native Excel charts."
+  },
+  {
+   "name": "Automatic graphs in cells",
+   "description": "RiskResultsGraph places a graph image in the sheet at the end of a simulation.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Graphing/Automatic-Spreadsheet-Graphs.htm",
+   "evidence": "The special @RISK function RiskResultsGraph will automatically create an image of a graph at the end of a simulation"
+  },
+  {
+   "name": "BI export to SQLite",
+   "description": "Exports chosen inputs, outputs, statistics and sensitivities to an SQLite file for Power BI or Tableau (8.12).",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/3-Results/3-BI-Export/BI-Export-Menu.htm",
+   "evidence": "The BI Export feature in @RISK allows you to export simulation results directly from Excel to a structured database file."
+  },
+  {
+   "name": "Saving simulation data",
+   "description": "Save results in the workbook or external .RSK5 files.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/3-Utilities/Simulation-Data.htm",
+   "evidence": "The Open Simulation File and Save Simulation File commands load or save @RISK results to external files."
+  },
+  {
+   "name": "Model window",
+   "description": "Lists all inputs, outputs, correlations and statistic functions with editing shortcuts.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/7-Model/Model-Window.htm",
+   "evidence": "The Model window ... contains a summary of all @RISK elements that are a part of a model."
+  },
+  {
+   "name": "Color @RISK cells",
+   "description": "Highlights cells holding inputs, outputs, statistics and optimization variables.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/5-Application/1-Preferences/Color-Cells-Preferences.htm",
+   "evidence": "The 'Color @RISK Cells' command allows for easy identification of @RISK model components in open workbooks."
+  },
+  {
+   "name": "Data Viewer",
+   "description": "Graphs and statistics for numeric or date data sets in Excel.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/2-Data/Data-Viewer.htm",
+   "evidence": "The Data Viewer can be used to analyze numeric or date data."
+  },
+  {
+   "name": "Localized interface",
+   "description": "Interface available in several languages.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/5-Application/1-Preferences/General-Preferences.htm",
+   "evidence": "The @RISK interface is localized in multiple languages."
+  },
+  {
+   "name": "XDK automation (VBA)",
+   "description": "Excel Developer Kit object model to run simulations, change settings, fit data and create graphs and reports from VBA.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Guides/@RISK-Automation-Guide.pdf",
+   "evidence": "Introduction to the @RISK XDK ... Running a Simulation ... Changing Simulation Settings ... Fitting Distributions to Data"
+  },
+  {
+   "name": "@RISK Agent AI assistant (beta)",
+   "description": "AI agent via Claude for Excel or Microsoft Copilot for distribution suggestions, help search, model review and results interpretation.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/AtRiskAgent.htm",
+   "evidence": "@RISK Agent (Beta) brings an AI collaborator into your @RISK workflow through supported AI assistants, including Claude for Excel and Microsoft Copilot."
+  },
+  {
+   "name": "Swap-out functions for sharing",
+   "description": "Temporarily replace @RISK functions with values so people without @RISK can use the workbook, then swap back in.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/3-Utilities/Swap-Out-Swap-In-RISK-Functions.htm",
+   "evidence": "The Swap-Out @RISK command allows all the @RISK functions in a spreadsheet to be temporarily replaced (i.e. \"swapped-out\") with fixed values."
+  },
+  {
+   "name": "Remove @RISK functions",
+   "description": "Permanently replace inputs and statistics with static values in all open workbooks.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/7-Model/Remove-RISK-Functions.htm",
+   "evidence": "it is possible to remove all @RISK functions from a model so that the results of a simulation can be shared with others"
+  },
+  {
+   "name": "Predict! risk register integration",
+   "description": "Import CRA models from the Predict! enterprise risk register and upload simulation results back.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/Predict/Predict-Menu.htm",
+   "evidence": "The two-way connector between Predict! and @RISK allows you to include risk data from Predict! to Excel"
+  },
+  {
+   "name": "Usage reporting",
+   "description": "Anonymous usage statistics are collected to improve the product.",
+   "area": "collaboration, versioning and governance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/About/Usage-Reporting.htm",
+   "evidence": "Palisade collects information about how you are using this product. Usage data is anonymous"
+  },
+  {
+   "name": "RISKOptimizer (simulation optimization)",
+   "description": "Optimize adjustable cells for an output statistic under uncertainty with constraints; @RISK Industrial.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/1-Optimize/Optimize-Menu.htm",
+   "evidence": "The Optimize commands include all RISKOptimizer commands used to combine simulation with optimization methods"
+  },
+  {
+   "name": "Efficient frontier analysis",
+   "description": "Sequence of optimizations trading off two competing goals.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/1-Optimize/Efficient-Frontier-Analysis.htm",
+   "evidence": "Efficient frontier analysis is a special kind of optimization. It is used when there are two competing goals."
+  },
+  {
+   "name": "Constraint solver and soft constraints",
+   "description": "Find feasible starting values and use penalty functions for soft constraints in optimizations.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/1-Optimize/Constraint-Solver.htm",
+   "evidence": "The Constraint Solver enhances RISKOptimizer's ability to handle model constraints."
+  },
+  {
+   "name": "Evolver optimization add-in",
+   "description": "Deterministic optimization with genetic algorithms, OptQuest and linear programming; solving methods recipe, order, grouping, budget, project and schedule.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Evolver/About/How-Evolver-Works.htm",
+   "evidence": "Evolver uses OptQuest and Genetic Algorithms to search for optimum solutions to a problem."
+  },
+  {
+   "name": "Evolver Watcher and optimization reports",
+   "description": "Watch progress, population and diversity; reports of summary, all trials and progress steps.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Evolver/Evolver-Commands/Evolver-Watcher/Evolver-Watcher.htm",
+   "evidence": "Evolver Watcher is responsible for regulating and reporting on all Evolver activity."
+  },
+  {
+   "name": "Schedule risk analysis",
+   "description": "Monte Carlo simulation of Microsoft Project or Primavera P6 schedules with probabilistic Gantt charts (Industrial).",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/6-Schedule/About-Schedule-Risk-Analysis.htm",
+   "evidence": "@RISK SRA, is an add-on to @RISK that allows you to perform risk analysis using Monte Carlo simulation on schedule models"
+  },
+  {
+   "name": "PrecisionTree decision trees in Excel",
+   "description": "Build decision trees with decision, chance, end, logic and reference nodes whose values and probabilities live in cells.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "Node types offered by PrecisionTree include: Chance nodes, Decision nodes, End nodes, Logic nodes, Reference nodes"
+  },
+  {
+   "name": "PrecisionTree influence diagrams",
+   "description": "Build influence diagrams with value tables and arcs, solved directly or converted to trees.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "PrecisionTree creates both decision trees and influence diagrams."
+  },
+  {
+   "name": "Path payoff calculation methods",
+   "description": "Cumulative branch values, payoff formulas (BranchVal keywords) or linked spreadsheet models calculate end-node payoffs.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "For a decision tree, four options are available for payoff calculation."
+  },
+  {
+   "name": "Linked spreadsheet payoffs",
+   "description": "Branch values are substituted into an Excel model that computes each path's payoff.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "Linked trees allow the branch values for a decision tree to be linked to cells in an Excel model that is external to the tree."
+  },
+  {
+   "name": "Reference nodes and subtrees",
+   "description": "Reference a separate tree or subtree on the same or another worksheet; copy and paste subtrees.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "Reference nodes can be used to reference a separate tree or a subtree of the current tree."
+  },
+  {
+   "name": "Logic nodes and forced branches",
+   "description": "Choose branches by user conditions or force a branch regardless of the optimal path.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "Logic nodes are a special type of node where the optimal branch is not selected using the PrecisionTree settings for path selection."
+  },
+  {
+   "name": "Optimal path maximize or minimize",
+   "description": "Select maximum or minimum expected payoff at decision nodes; probabilities must sum to 100% or are normalized.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "If Minimum Payoff is selected, PrecisionTree will follow the path that has the lowest expected value from a decision node."
+  },
+  {
+   "name": "Risk profiles",
+   "description": "Probability and cumulative charts and statistical summaries of payoff distributions per decision.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "A Risk Profile probability chart has a bar above each possible monetary outcome, the height of which is the corresponding probability."
+  },
+  {
+   "name": "Policy suggestion",
+   "description": "Decision table and reduced optimal tree showing only branches on the optimal strategy.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "The Policy Suggestion Decision Table identifies the optimal choice at each decision node encountered on the optimal path."
+  },
+  {
+   "name": "Decision tree one-way sensitivity",
+   "description": "One-way sensitivity graphs, strategy region graphs, tornado and spider graphs for tree inputs.",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "A one-way strategy region graph displays the results of each possible initial decision at each value tested for a given input."
+  },
+  {
+   "name": "Decision tree two-way sensitivity",
+   "description": "Two-way 3-D sensitivity graph and two-way strategy region graph.",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "A two-way sensitivity graph is a 3-D chart that displays the value for the output at each possible combination of the two input value."
+  },
+  {
+   "name": "Bayesian revision of trees",
+   "description": "Flip a probability tree with Bayes' rule to swap conditional and unconditional probabilities.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "The Bayesian Revision command flips a decision tree or subtree, using Bayes' rule to swap unconditional and conditional probabilities."
+  },
+  {
+   "name": "Utility functions in trees",
+   "description": "Exponential utility built in and custom utility functions in VBA for expected-utility decisions.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "This function is built into PrecisionTree"
+  },
+  {
+   "name": "@RISK distributions in trees",
+   "description": "Use @RISK distributions as branch values or probabilities and simulate the tree, with decision forcing options.",
+   "area": "probabilistic analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "@RISK distribution functions allow a range of possible values to be entered for values and probabilities in your decision trees"
+  },
+  {
+   "name": "Value of perfect information via @RISK",
+   "description": "Simulating a tree with @RISK outputs can give true expected value, value of perfect information and path probabilities.",
+   "area": "value of information",
+   "how": "add-on or companion",
+   "status": "partial",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "True expected value, the value of perfect information, and path probabilities can be determined."
+  },
+  {
+   "name": "Model errors and find tools",
+   "description": "Model Errors window lists errors in open trees; Find lists all nodes and branches.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "The Model Errors command displays a Model Errors window that lists all errors found in open models"
+  },
+  {
+   "name": "Append symmetric subtrees",
+   "description": "Append Tree builds symmetric subtrees at end nodes.",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "Appends a symmetric subtree to an end node in a decision tree"
+  },
+  {
+   "name": "PrecisionTree size limits by edition",
+   "description": "Professional limits a tree to 1,000 nodes; Industrial has no limit.",
+   "area": "licensing, cost and support",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip",
+   "evidence": "In PrecisionTree Professional, the size of a single tree is limited to 1000 nodes. There is no such limit in the Industrial version."
+  },
+  {
+   "name": "StatTools statistics add-in",
+   "description": "Over 30 statistical procedures and data utilities in Excel with live, recalculating results and its own statistical functions.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "evidence": "A total of over 30 wide-ranging statistical procedures plus eight built-in data utilities cover the most widely used statistical analyses."
+  },
+  {
+   "name": "StatTools regression and classification",
+   "description": "Multiple, stepwise, forward, backward and block regression, logistic regression and discriminant analysis.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "evidence": "The available regression types (methods of selecting variables) include Multiple, Stepwise, Forward, Backward, and Block."
+  },
+  {
+   "name": "StatTools inference and normality tests",
+   "description": "Confidence intervals, hypothesis tests, sample size, ANOVA, chi-square tests, Lilliefors and Q-Q plots, nonparametric tests.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "evidence": "Statistical functions provided include descriptive statistics, normality tests, group comparisons, correlation, regression analysis, quality control, forecasts and more."
+  },
+  {
+   "name": "StatTools forecasting",
+   "description": "Moving average and simple, Holt's and Winters' exponential smoothing with holdouts and optimized parameters.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "evidence": "Specifies the forecasting method to be used; either Moving Average or Simple, Holt's, or Winters' exponential smoothing methods."
+  },
+  {
+   "name": "StatTools multivariate and quality control",
+   "description": "Principal components, cluster analysis and control charts (X/R, P, C, U, Pareto).",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/StatTools/Version/StatTools82_EN.zip",
+   "evidence": "Principal Components Analysis Command ... Cluster Analysis Command ... X/R Charts Command"
+  },
+  {
+   "name": "NeuralTools neural network prediction",
+   "description": "Train, test and predict with multi-layer feedforward, generalized regression and probabilistic neural nets, with live prediction and variable impact analysis.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/NeuralTools/Version/NeuralTools82_EN.zip",
+   "evidence": "NeuralTools is a Microsoft Excel neural nets add-in, allowing you to analyze data in Excel worksheets"
+  },
+  {
+   "name": "TopRank what-if tool (legacy)",
+   "description": "Former what-if add-in with RiskVary functions, automated what-ifs and multi-way analysis; replaced by @RISK What-If in 8.10.",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/TopRank/Version/TopRank82_EN.zip",
+   "evidence": "TopRank greatly enhances the standard What-If and data table capabilities of Microsoft Excel."
+  },
+  {
+   "name": "Windows Excel desktop only",
+   "description": "Runs in Excel for Windows (Windows 7-11); on Mac only through Windows virtualization; not Office web apps.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/About/System-Requirements.htm",
+   "evidence": "@RISK requires Windows 7 (SP1 or later), Windows 8, or Windows 10, or Windows 11."
+  },
+  {
+   "name": "Subscription licences and prices",
+   "description": "@RISK Professional US$2,900/yr, Industrial US$3,500/yr; DecisionTools Suite Professional US$3,680/yr, Industrial US$4,790/yr (commercial, annual).",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://shop.lumivero.com/risk-and-decision/decisiontools-suite",
+   "evidence": "DecisionTools Suite Professional $3,680 Annual ... DecisionTools Suite Industrial $4,790"
+  },
+  {
+   "name": "Student licence",
+   "description": "DecisionTools Suite Industrial student licence US$115/yr; full function with watermarks, one year.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://shop.lumivero.com/risk-and-decision/decisiontools-suite",
+   "evidence": "Student licence, Annual billing ## DecisionTools Suite Industrial $115"
+  },
+  {
+   "name": "15-day trial",
+   "description": "Fully functional 15-day trial with watermarks.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Guides/License-Installation-Guide.pdf",
+   "evidence": "While the software is fully functional, it will only work for 15-days."
+  },
+  {
+   "name": "Network and enterprise licensing",
+   "description": "Concurrent network licences, volume pricing and restricted activation for offline high-security sites.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Release-Notes.htm",
+   "evidence": "Add a Restricted Activation Mode for high-security environments with no internet connection"
+  },
+  {
+   "name": "Example models",
+   "description": "Locally installed interactive examples plus a larger online example library.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/5-Application/Examples-Menu.htm",
+   "evidence": "a much larger library of more sophisticated online examples are available through the final section of the menu"
+  },
+  {
+   "name": "Guides and help",
+   "description": "Online and offline help reference plus guides (getting started, RISKOptimizer, XDK, Six Sigma, licensing).",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Guides/About-RISK-Guides.htm",
+   "evidence": "Guides, on the other hand, are designed to cover specific topics and provide a \"quick start\" for some of the more common features."
+  },
+  {
+   "name": "Training and support resources",
+   "description": "Resources menu links video help, on-demand training and technical support; community site with release notes.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/5-Application/Resources-Menu.htm",
+   "evidence": "Links to Web pages detailing product updates, video help resources, and on-demand training options."
+  }
+ ],
+ "limits": [
+  {
+   "what": "@RISK runs only on Windows Excel; no native Mac version, and not compatible with Office web apps or non-Microsoft spreadsheets.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/About/System-Requirements.htm"
+  },
+  {
+   "what": "Goal Seek's changing cell cannot be an @RISK input distribution or a formula.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/2-Simulate/Goal-Seek-Simulations.htm"
+  },
+  {
+   "what": "Multi-CPU simulation is not supported during What-If Analysis.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/What-If/Settings/What-If-Analysis-Settings-View.htm"
+  },
+  {
+   "what": "Multiple CPU and RISKOptimizer are disabled for Schedule Risk Analysis simulations.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/6-Schedule/RISK-Features-Unsupported-by-SRA.htm"
+  },
+  {
+   "what": "A VBA macro and an Excel tool cannot both run in the same simulation.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/2-Simulation/1-Settings/Macros-Settings.htm"
+  },
+  {
+   "what": "Batch fits must use the same configuration for all data sets; continuous and discrete sets must be run separately.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/3-Fit/Batch-Fitting.htm"
+  },
+  {
+   "what": "Excel AutoSave clears the undo stack whenever it saves while @RISK is running.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/Known-Issues/Excel-AutoSave.htm"
+  },
+  {
+   "what": "@RISK functions inside LAMBDA definitions are evaluated once per referencing cell per iteration.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/About/Known-Issues/Excel-Lambda.htm"
+  },
+  {
+   "what": "A fixed seed does not reproduce results if the model uses Excel's RAND or its structure changes.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Reproducibility.htm"
+  },
+  {
+   "what": "Data Viewer cannot analyze text.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/4-Tools/2-Data/Data-Viewer.htm"
+  },
+  {
+   "what": "Error handling does not work on all @RISK elements or in all windows.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/Simulation-Process/Error-Handling.htm"
+  },
+  {
+   "what": "Not all documentation is online; full PrecisionTree, StatTools, NeuralTools and TopRank manuals are offline CHM files.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/Home.htm"
+  },
+  {
+   "what": "PrecisionTree Professional limits a single tree to 1,000 nodes.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/PrecisionTree/Version/Ptree82_EN.zip"
+  },
+  {
+   "what": "Correlation matrices always produce an elliptical Gaussian pattern; other dependence shapes need copulas.",
+   "source_url": "https://help-risk.lumivero.com/v8_14/en/@RISK/1-Define/5-Correlation/Define-Copula.htm"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "@RISK has no built-in cost-effectiveness outputs (CEAC, ICER, net benefit) or Markov model structures.",
+   "why_unverified": "Not described in the help; absence cannot be confirmed from silence.",
+   "how_to_test": "In the 15-day trial, build a 3-state Markov trace in Excel, add RiskBeta inputs, mark incremental costs and QALYs as outputs, and check whether any window gives a CEAC; otherwise compute it from the Data window."
+  },
+  {
+   "claim": "Censored (survival) data can be fitted.",
+   "why_unverified": "Fit data types list samples, counts, densities and cumulative points; censoring is not mentioned.",
+   "how_to_test": "Try fitting a column of time-to-event data with censoring flags and look for a censoring option in the Fit window."
+  },
+  {
+   "claim": "PSA EVPI/EVPPI can be computed.",
+   "why_unverified": "Only PrecisionTree mentions value of perfect information; no VOI tools in @RISK help.",
+   "how_to_test": "Run a PrecisionTree model with @RISK distributions and check the outputs for VPI; for EVPPI look for nested simulation support."
+  },
+  {
+   "claim": "Releases 8.13 and 8.14 content.",
+   "why_unverified": "Online release notes stop at 8.12; newer notes moved to the Lumivero Community, which may need a login.",
+   "how_to_test": "Open the Lumivero Community @RISK/DTS release notes page and read the 8.13 and 8.14 entries."
+  },
+  {
+   "claim": "Shop claims (90+/100+ distributions, one-click export to Word/PowerPoint, unlimited multi-core).",
+   "why_unverified": "Marketing text on the shop page; help documents export to PDF/Excel and graphs to clipboard.",
+   "how_to_test": "In the trial, open the Reports menu and graph export options and look for Word and PowerPoint targets."
+  },
+  {
+   "claim": "Dirichlet or multinomial distributions for transition probabilities.",
+   "why_unverified": "No Dirichlet function appears in the distribution function list read.",
+   "how_to_test": "Search the Define Distribution window for Dirichlet; otherwise test normalized gamma draws."
+  }
+ ]
+}

@@ -1,0 +1,803 @@
+{
+ "tool": "Oracle Crystal Ball",
+ "slug": "crystal_ball",
+ "version": "11.1.3.0.0 (What's New last published 22 Dec 2026); main manuals for release 11.1.2.4.850",
+ "date_read": "2026-12-26",
+ "maintainer": "Oracle Corporation",
+ "kind": "Excel add-in (commercial)",
+ "licence_price": "Commercial licences via Oracle sales: Crystal Ball, Crystal Ball Decision Optimizer (adds OptQuest), Crystal Ball Suite; academic Classroom Student (year term) and Faculty editions. No public list price found. Licence keys no longer required from 11.1.3 (licence purchase still required).",
+ "platforms": "Microsoft Excel 2016/2019/2021 or Office 365 desktop on Windows 10/11 and Windows Server 2016-2022; 32-bit and 64-bit",
+ "sources": [
+  {
+   "url": "https://docs.oracle.com/cd/F54702_01/index.htm",
+   "title": "Crystal Ball 11.1.3 documentation home",
+   "what": "Release overview, links"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/index.html",
+   "title": "What's New in 11.1.3.0.0",
+   "what": "Latest changes: optimization algorithm, Office 2021, licence keys, installer, compatibility"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "title": "Oracle Crystal Ball User's Guide 11.1.2.4.850 (PDF, 310 pp)",
+   "what": "Assumptions, fitting, correlations, simulations, charts, reports, tools, distributions"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "title": "Oracle Crystal Ball Reference and Examples Guide (PDF, 236 pp)",
+   "what": "Statistics, RNG, accuracy, distribution formulas, Predictor reference"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "title": "Decision Optimizer OptQuest User's Guide (PDF)",
+   "what": "Optimization"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CBPUG/CBPUG.pdf",
+   "title": "Predictor User's Guide (PDF)",
+   "what": "Time-series forecasting"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CYBDG/CYBDG.pdf",
+   "title": "Developer's Guide (PDF, 310 pp)",
+   "what": "VBA macro calls and user-defined macros"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/E57185_01/CYBIS/CYBIS.pdf",
+   "title": "Installation and Licensing Guide (PDF)",
+   "what": "Trial and licensing (2015)"
+  },
+  {
+   "url": "https://docs.oracle.com/cd/F54702_01/English/licensing_information/10290658.htm",
+   "title": "Licensed products (licensing information)",
+   "what": "Editions"
+  }
+ ],
+ "features": [
+  {
+   "name": "Excel add-in Monte Carlo simulation",
+   "description": "Adds Monte Carlo simulation to Excel models: assumption cells hold distributions, forecast cells collect results, each trial recalculates the sheet.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Assumption Ranges—Model Input ... Forecast Ranges—Model Output ... Monte Carlo Simulation and Crystal Ball"
+  },
+  {
+   "name": "Define Assumption dialog",
+   "description": "Define a distribution for a value cell in a dialog with parameters from values or cell references and a live chart.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "To use distribution fitting when creating or editing an assumption: Select the cell where you want to create an assumption."
+  },
+  {
+   "name": "Distribution Gallery",
+   "description": "Gallery of distributions with categories, descriptions, user-defined distributions and shared (published) categories.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "If other users have published categories in a shared folder on their computers or the network, you can access them for use with the Distribution Gallery."
+  },
+  {
+   "name": "21 continuous and discrete distributions",
+   "description": "Beta, BetaPERT, binomial, custom, discrete uniform, exponential, gamma, geometric, hypergeometric, logistic, lognormal, max/min extreme, negative binomial, normal, Pareto, Poisson, Student's t, triangular, uniform, Weibull, yes-no.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Probability Distribution Descriptions ... Beta Distribution ... BetaPERT Distribution ... Weibull Distribution ... Yes-No Distribution"
+  },
+  {
+   "name": "Distribution formulas and defaults",
+   "description": "Reference guide gives formulas and parameter defaults for each distribution.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Formulas for Probability Distributions ... Distribution Parameter Defaults"
+  },
+  {
+   "name": "Alternate percentile parameters",
+   "description": "Define continuous distributions (except uniform) by percentiles, e.g. 10th and 90th with the likeliest value.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "For all the continuous probability distributions except uniform, you can use percentiles for parameters when defining a distribution."
+  },
+  {
+   "name": "Custom distributions",
+   "description": "Custom distributions from weighted or unweighted values, mixed single values, continuous and discrete ranges, loaded from cells.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Entering Tables of Data into Custom Distributions ... Unweighted Values ... Weighted Values"
+  },
+  {
+   "name": "Sequential sampling and SIPs",
+   "description": "Custom distributions can sample sequentially, e.g. stochastic information packets (SIPs) of ordered trial values.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "A SIP is a list of time- or order-sensitive values for a particular variable. These values are sampled as sequential trials"
+  },
+  {
+   "name": "Truncating distributions",
+   "description": "Drag truncation grabbers or enter bounds to truncate distributions, or exclude a middle region.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can change the bounds or limits of each distribution, except the custom distribution, by dragging the truncation grabbers"
+  },
+  {
+   "name": "Probability functions in cells",
+   "description": "Excel functions equivalent to each distribution (e.g. CB.Normal) can be entered directly, with limitations.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "partial",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "For each of the Crystal Ball distributions, there is an equivalent Microsoft Excel function."
+  },
+  {
+   "name": "Distribution fitting to data",
+   "description": "Fit distributions to historical data by maximum likelihood (other estimators where MLEs do not exist) and rank by goodness of fit.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "During distribution fitting, Crystal Ball computes Maximum Likelihood Estimators (MLEs) to fit most of the probability distributions to a data set."
+  },
+  {
+   "name": "Goodness-of-fit tests and p-values",
+   "description": "Chi-square, Kolmogorov-Smirnov and Anderson-Darling statistics with p-values in a comparison chart.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Chi-Square Test ... Kolmogorov-Smirnov and Anderson-Darling Statistics"
+  },
+  {
+   "name": "Lock parameters and filter data in fits",
+   "description": "Lock chosen parameter values and filter data values before fitting.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Some distributions can fit the data more accurately if you are able to enter and lock parameter values"
+  },
+  {
+   "name": "Batch Fit tool",
+   "description": "Fits distributions to many data series at once and gives goodness-of-fit tables and a correlation matrix between series.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Batch Fit tool fits probability distributions to multiple data series."
+  },
+  {
+   "name": "Fit a distribution to a forecast",
+   "description": "Find the theoretical distribution that best fits a simulated forecast.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "you can investigate some characteristics of the chart by determining the type of frequency distribution that fits it the best"
+  },
+  {
+   "name": "Assumptions from forecasts",
+   "description": "Turn a forecast from one simulation into an assumption for another model, as a fitted or custom distribution.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can use the Define Assumption from Forecast feature in Crystal Ball to convert a forecast distribution into an assumption"
+  },
+  {
+   "name": "Correlations between assumptions",
+   "description": "Spearman rank-order correlations between pairs or groups of assumptions in list or matrix views, with indirect correlations shown.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "the value in the cell where they meet is their Spearman rank order correlation coefficient."
+  },
+  {
+   "name": "Linked correlation matrices",
+   "description": "Link assumptions to a correlation matrix entered in a worksheet.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "you can enter a matrix of correlations in a Microsoft Excel worksheet and link a group of assumptions to it"
+  },
+  {
+   "name": "Correlation matrix consistency check",
+   "description": "Checks matrices for consistency on OK and can adjust inconsistent correlations.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "If a matrix is inconsistent, a warning is displayed. You can choose to have Crystal Ball adjust the correlations"
+  },
+  {
+   "name": "Decision variables",
+   "description": "Cells marked as controllable decision variables with bounds, used by the tools and OptQuest.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Decision variables are the variables that you can control, such as rent to charge or the amount of money to invest."
+  },
+  {
+   "name": "Forecast cells and preferences",
+   "description": "Define forecast cells with names, units, filters and automatic extraction of statistics.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can use the Auto Extract tab of the Forecast Preferences dialog to specify which statistics to extract automatically to Microsoft Excel"
+  },
+  {
+   "name": "Precision control stopping rule",
+   "description": "Stop a simulation when confidence intervals for mean, standard deviation or a percentile reach the desired precision.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "manages the precision control settings that determine when to stop a simulation based on confidence intervals for selected statistics."
+  },
+  {
+   "name": "Forecast value filters",
+   "description": "Discard forecast values inside or outside a range for the current analysis.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can use the Filter tab of the Forecast Preferences dialog to discard values inside or outside a range"
+  },
+  {
+   "name": "Trials and stop rules",
+   "description": "Set the number of trials and stop on calculation errors or precision.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Trials tab of the Run Preferences dialog sets preferences that stop a simulation: number of trials, calculation errors, and precision control."
+  },
+  {
+   "name": "Monte Carlo or Latin hypercube sampling",
+   "description": "Choose Monte Carlo or Latin hypercube sampling with a sample size setting.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "In almost all cases, Latin Hypercube produces more accurate forecast statistics (especially the mean) given the same number of trials as Monte Carlo"
+  },
+  {
+   "name": "Fixed seed for repeatable results",
+   "description": "Use the same random number sequence with an initial seed to repeat results.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Sets the random number generator to generate the same set of random numbers for assumptions, so you can repeat simulation results."
+  },
+  {
+   "name": "Documented random number generator",
+   "description": "Multiplicative congruential generator with period 2^31-2, seeded from the clock if no seed is set.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Method: Multiplicative Congruential Generator ... The generator has a period of length of 231 - 2, or 2,147,483,646."
+  },
+  {
+   "name": "Run speed modes",
+   "description": "Normal and Demo speed, with options for how often worksheets and charts update.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Normal Speed — The standard simulation option for general model processing. Demo Speed — Runs simulations slowly"
+  },
+  {
+   "name": "Excel multithreading for simulations",
+   "description": "Uses Excel's multi-threaded calculation setting; chart updating runs on a separate thread.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Crystal Ball uses Microsoft Excel's multithreading setting by default when performing simulation calculations"
+  },
+  {
+   "name": "Freeze cells",
+   "description": "Exclude chosen assumptions, decision variables or forecasts from a simulation, holding them at worksheet values.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can use the Freeze command to \"freeze\" or exclude certain Crystal Ball assumption, decision variable, and forecast cells from a simulation."
+  },
+  {
+   "name": "Single-step trials",
+   "description": "Run one trial at a time to check generated values and track calculation errors.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "you can use the Single Step command to watch the simulation process generate one set of values (a trial) at a time"
+  },
+  {
+   "name": "Control Panel",
+   "description": "Panel to run, stop, reset, step and view run statistics.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can use the Crystal Ball Control Panel to perform many simulation and analysis commands."
+  },
+  {
+   "name": "Save and restore results",
+   "description": "Save simulation results and charts to .cbr files and restore them later.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The saved results file has a .cbr extension. Crystal Ball saves all results data and charts that existed when the results were saved."
+  },
+  {
+   "name": "Forecast statistics functions",
+   "description": "CB.GetForeStatFN, CB.GetCertaintyFN, CB.GetForePercentFN and similar return results to cells.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The following Crystal Ball functions are available as spreadsheet functions for use in Microsoft Excel models"
+  },
+  {
+   "name": "User-defined macros during simulation",
+   "description": "VBA macros named CBBeforeSimulation, CBBeforeTrial, CBAfterTrial, CBAfterRecalc and CBAfterSimulation run during a simulation.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBDG/CYBDG.pdf",
+   "evidence": "You must use special VBA interfaces for user-defined macros."
+  },
+  {
+   "name": "Forecast charts and certainty",
+   "description": "Frequency, cumulative and reverse cumulative charts with certainty grabbers giving the probability of a value range.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The certainty level is one of Crystal Ball's key statistics because it shows the probability of achieving values within a specific range"
+  },
+  {
+   "name": "Forecast statistics and percentiles views",
+   "description": "Views of descriptive statistics, percentiles, goodness of fit and capability metrics, with split view.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Statistics — Shows a full set of descriptive statistics for a simulation in the forecast window."
+  },
+  {
+   "name": "Overlay charts",
+   "description": "Superimpose frequency data of several forecasts on one chart, with distribution fitting.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "you can create an overlay chart to display the relative characteristics of those forecasts on one chart."
+  },
+  {
+   "name": "Trend charts",
+   "description": "Certainty bands (e.g. 90%) for a series of related forecasts such as years.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Trend charts summarize and display certainty levels from multiple related forecasts"
+  },
+  {
+   "name": "Sensitivity charts",
+   "description": "Rank inputs by contribution to variance (squared rank correlations normalized to 100%) or rank correlation.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Contribution to variance is calculated by squaring the rank correlation coefficients and normalizing them to 100%."
+  },
+  {
+   "name": "Assumption charts",
+   "description": "Trial values of an assumption plotted over its ideal distribution to compare run settings.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Assumption charts show trial values for a simulation plotted over the ideal probability distribution for that assumption."
+  },
+  {
+   "name": "Scatter charts",
+   "description": "Plot pairs of forecasts and assumptions with optional correlation lines.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Scatter charts show correlations, dependencies, and other relationships between pairs of forecasts and assumptions plotted against each other."
+  },
+  {
+   "name": "Chart customization and copying",
+   "description": "Chart types, colors, marker lines, axes, titles; copy charts to other applications and print.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Copying and Pasting Charts to other Applications"
+  },
+  {
+   "name": "Predefined and custom reports",
+   "description": "Reports with summary, forecasts, assumptions, decision variables and charts, plus Predictor and OptQuest data.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can generate pre-defined reports for a simulation or you can create a custom report"
+  },
+  {
+   "name": "Extract data to worksheets",
+   "description": "Extract statistics, percentiles, chart bins, sensitivity data and trial values to a worksheet.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can extract assumption and forecast information generated during a Crystal Ball simulation."
+  },
+  {
+   "name": "Tornado Analysis tool",
+   "description": "One-at-a-time perturbation of assumptions, decision variables or precedent cells by percentiles or % deviations, shown as tornado and spider charts.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Tornado Analysis tool measures the impact of each model variable one at a time on a target forecast."
+  },
+  {
+   "name": "Bootstrap tool",
+   "description": "One-simulation or multiple-simulation bootstrap of the accuracy of forecast statistics, percentiles or capability metrics.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Bootstrapping is a simple technique that estimates the reliability or accuracy of forecast statistics or other sample data."
+  },
+  {
+   "name": "Decision Table tool",
+   "description": "Runs multiple simulations over values of one or two decision variables and tabulates results for charts.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Decision Table tool runs multiple simulations to test different values for one or two decision variables."
+  },
+  {
+   "name": "Scenario Analysis tool",
+   "description": "Sorts trials of a target forecast and shows which assumption values produced a chosen percentile or value range.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Scenario Analysis tool runs a simulation and then sorts and matches all the resulting values of a target forecast with their corresponding assumption values."
+  },
+  {
+   "name": "2D simulation (uncertainty and variability)",
+   "description": "Two-dimensional simulation separating uncertainty assumptions (outer loop) from variability assumptions.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Independently addresses uncertainty and variability using a two-dimensional simulation"
+  },
+  {
+   "name": "Data Analysis tool",
+   "description": "Imports data series directly into forecasts for analysis with Crystal Ball charts.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The Data Analysis tool imports and analyzes data in Crystal Ball. The data is imported directly into Crystal Ball forecasts"
+  },
+  {
+   "name": "Process capability (Six Sigma) metrics",
+   "description": "Capability metrics such as Cp, Cpk, Ppk and PPM with specification limits in forecast charts and reports.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Activating the Process Capability Features ... Viewing Capability Metrics"
+  },
+  {
+   "name": "Cell preferences and highlighting",
+   "description": "Change the appearance of assumption, forecast, decision and distribution-function cells.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "You can change the appearance of Crystal Ball assumption, forecast, decision variable, and distribution function cells so you can quickly identify them"
+  },
+  {
+   "name": "Copy, paste and clear Crystal Ball data",
+   "description": "Copy, paste, clear and review Crystal Ball definitions across cells.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Editing Crystal Ball Data ... Copying Crystal Ball Data ... Clearing Crystal Ball Data"
+  },
+  {
+   "name": "Predictor time-series forecasting",
+   "description": "Classic nonseasonal and seasonal methods, ARIMA (Box-Jenkins) and multiple linear regression forecasts with prediction intervals.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBPUG/CBPUG.pdf",
+   "evidence": "If you have historical data in your spreadsheet model, Predictor analyzes the data for trends and seasonal variations."
+  },
+  {
+   "name": "Predictor data screening and events",
+   "description": "Seasonality detection by autocorrelation, events, outlier and missing value screening.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBPUG/CBPUG.pdf",
+   "evidence": "Selecting Data Attributes—Seasonality, Events, Screening"
+  },
+  {
+   "name": "Predictor error measures",
+   "description": "RMSE, MAD, MAPE, Theil's U and Durbin-Watson to choose methods; holdout and lead forecasting.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Time-series Forecasting Accuracy Measures ... RMSE ... MAD ... MAPE ... Theil's U ... Durbin-Watson"
+  },
+  {
+   "name": "OptQuest simulation optimization",
+   "description": "Decision Optimizer finds decision variable values that optimize a forecast statistic under requirements and constraints using metaheuristics.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "evidence": "OptQuest incorporates metaheuristics to guide its search algorithm toward better solutions."
+  },
+  {
+   "name": "OptQuest constraints and requirements",
+   "description": "Linear and nonlinear constraints in simple or advanced entry, bulk constraints, and statistic requirements.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "evidence": "Specifying Constraints in Simple Entry Mode ... Specifying Constraints in Advanced Entry Mode ... Using Bulk Constraints"
+  },
+  {
+   "name": "OptQuest efficient frontier",
+   "description": "Efficient frontier analysis across varying requirement bounds.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "evidence": "Setting Up Efficient Frontier Analysis in OptQuest"
+  },
+  {
+   "name": "OptQuest solution analysis",
+   "description": "Best solution, solution analysis (bounds and sensitivity of decision variables) and longer confirmation simulations.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "evidence": "The Solution Analysis view is useful for determining the sensitivity of decision variables with respect to the model's objective."
+  },
+  {
+   "name": "Developer Kit (VBA automation)",
+   "description": "Library of CB macro calls to define assumptions, run simulations, fit, bootstrap and create reports from VBA or an external VB program.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBDG/CYBDG.pdf",
+   "evidence": "Using the Crystal Ball Developer Kit, you can automate and control Crystal Ball simulations from within a Visual Basic for Applications (VBA) program."
+  },
+  {
+   "name": "Crystal Ball EPM integration",
+   "description": "Crystal Ball EPM runs simulations on Essbase, Planning and Strategic Finance data through Smart View.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Crystal Ball EPM includes integration with the following Oracle Enterprise Performance Management System applications using Smart View"
+  },
+  {
+   "name": "Tutorials and example models",
+   "description": "Tutorials (Futura Apartments, Vision Research) and example files.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "The easiest way to learn Crystal Ball is to work through the tutorials in Appendix C."
+  },
+  {
+   "name": "Reference and examples guide",
+   "description": "Statistical definitions, simulation accuracy guidance, distribution and Predictor references and OptQuest examples.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "Simulation Accuracy ... Precision Control ... Sampling Method ... Simulation Speed ... Sample Size ... Correlated Assumptions"
+  },
+  {
+   "name": "Windows Excel desktop only",
+   "description": "Supported with desktop Excel 2016-2021 or Office 365 on Windows 10/11 and Server; 32-bit and 64-bit editions.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/10300415.htm",
+   "evidence": "Crystal Ball is only supported for desktop versions of Microsoft Excel included in any Office 365 plan and which are locally installed on any supported Windows Operating System."
+  },
+  {
+   "name": "Editions and suite installer",
+   "description": "Crystal Ball, Crystal Ball with Optimization (Decision Optimizer), Suite and academic Classroom editions via one installer.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/10300433.htm",
+   "evidence": "Each Suite Installer lets you select one of the following editions: Crystal Ball, Crystal Ball with Optimization"
+  },
+  {
+   "name": "No licence key activation",
+   "description": "Since 11.1.3 no licence key is needed; customers must still buy a licence.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/10300432.htm",
+   "evidence": "you longer need a license key to activate Crystal Ball. You can use the application without entering a key"
+  },
+  {
+   "name": "Academic classroom editions",
+   "description": "Classroom Student (year term) and Faculty editions include Crystal Ball and Decision Optimizer.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/licensing_information/10290658.htm",
+   "evidence": "Crystal Ball Classroom Student Edition - Year Term Included products/components: Crystal Ball and Crystal Ball Decision Optimizer"
+  },
+  {
+   "name": "Dynamic cell references in parameters",
+   "description": "Assumption parameters can reference cells or formulas and update every recalculation, so distributions can change during a simulation.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Cell references in assumption parameters are dynamic and are updated each time the workbook is recalculated."
+  },
+  {
+   "name": "Mean standard error and confidence intervals",
+   "description": "Mean standard error and confidence intervals for the mean, standard deviation and percentiles gauge simulation accuracy.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf",
+   "evidence": "The mean standard error statistic enables you to determine the accuracy of your simulation results and how many trials are necessary"
+  },
+  {
+   "name": "Percentile definition preference",
+   "description": "Percentiles can be defined as probability below or above a value; also applies to alternate parameters.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Probability Below A Value — Defines percentiles as the percent chance (probability) that the associated variable value is at or below a particular value."
+  },
+  {
+   "name": "Store assumption values for sensitivity",
+   "description": "Option to store sampled assumption values, required for sensitivity charts and data extraction.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Sensitivity charts are not available unless you select this option before you run a simulation."
+  },
+  {
+   "name": "OptQuest reports and data extraction",
+   "description": "Full or OptQuest reports and extraction of solutions and statistics for decision variables.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBOUG/CBOUG.pdf",
+   "evidence": "Following an optimization, you can create several different types of OptQuest reports."
+  },
+  {
+   "name": "Model file compatibility and conversion",
+   "description": "Older Crystal Ball files and examples convert automatically when saved in the current version.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf",
+   "evidence": "Files from earlier versions of Crystal Ball — including the Crystal Ball Example files — are converted automatically when you save them in the current version"
+  }
+ ],
+ "limits": [
+  {
+   "what": "Probability functions entered in cells cannot be correlated, charted, extracted, reported or used in sensitivity analysis, and do not support Latin hypercube sampling.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Tornado Analysis tests variables one at a time, ignores defined correlations and depends on the base case.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Sensitivity charts may be less accurate or misleading for correlated assumptions; contribution to variance is only an approximation.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Custom distributions cannot be truncated with grabbers.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Supported only with locally installed desktop Excel on Windows; not Office Web Apps.",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/10300415.htm"
+  },
+  {
+   "what": "With a seed and multiple processors, results with embedded distribution functions may differ between runs because Excel does not guarantee execution order.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CBREG/CBREG.pdf"
+  },
+  {
+   "what": "32-bit and 64-bit versions can give slightly different results for very large or small parameters or OptQuest paths with the same seed.",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/English/user_guides/whats_new/10300414.htm"
+  },
+  {
+   "what": "Decision variables cannot be defined on formula or non-numeric cells.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Only Crystal Ball EPM supports integration with EPM System applications.",
+   "source_url": "https://docs.oracle.com/cd/E57185_01/CYBUG/CYBUG.pdf"
+  },
+  {
+   "what": "Main manuals date from release 11.1.2.4 (2015); 11.1.3 changes are only in the What's New pages.",
+   "source_url": "https://docs.oracle.com/cd/F54702_01/index.htm"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "Current list price of Crystal Ball and Decision Optimizer.",
+   "why_unverified": "No public price found in Oracle Technology, E-Business Suite and BI price lists (Dec 2026); sold via Oracle sales.",
+   "how_to_test": "Ask Oracle sales or check the Oracle store for Crystal Ball Named User Plus pricing."
+  },
+  {
+   "claim": "Whether a free trial still exists after licence keys were removed in 11.1.3.",
+   "why_unverified": "The 2015 installation guide describes a 15-day trial; 11.1.3 removed licence validation.",
+   "how_to_test": "Check Oracle Software Delivery Cloud / eDelivery for Crystal Ball 11.1.3 download terms."
+  },
+  {
+   "claim": "No built-in cost-effectiveness outputs (CEAC, ICER) or Markov structures.",
+   "why_unverified": "Not described in the manuals; absence not stated.",
+   "how_to_test": "Build a small Markov cost-effectiveness model in Excel, define assumptions and forecasts for incremental costs and QALYs, and compute a CEAC from extracted trials."
+  },
+  {
+   "claim": "Updated optimization algorithm in 11.1.3 changes OptQuest results.",
+   "why_unverified": "What's New lists changed example results but does not describe the algorithm change.",
+   "how_to_test": "Run the Product Mix example in 11.1.3 and compare the 5th percentile result with the documented $26,296.14."
+  },
+  {
+   "claim": "Extreme speed mode.",
+   "why_unverified": "The 11.1.2.4 user guide lists only Normal and Demo speeds; older versions had Extreme speed.",
+   "how_to_test": "Open Run Preferences > Speed in 11.1.3 and list the run modes."
+  }
+ ]
+}

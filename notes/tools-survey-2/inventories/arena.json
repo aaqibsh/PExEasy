@@ -1,0 +1,632 @@
+{
+ "tool": "Arena Simulation Software (Rockwell Automation)",
+ "slug": "arena",
+ "version": "Arena 16.x in recent peer-reviewed use (16.0 in Chen et al. 2022; 16.10 in Yago and Diez 2023); official documents readable were older: Arena Basic Edition User's Guide (April 2010) and Rockwell's WSC 2003 product paper; current Rockwell pages returned HTTP 403",
+ "date_read": "2026-12-26",
+ "maintainer": "Rockwell Automation, Inc.",
+ "kind": "general simulation (commercial desktop, discrete event)",
+ "licence_price": "Commercial licence subscription with agreement terms via Rockwell's store (prices after sign-in); optional 20-hour Getting Started consulting package; current editions, academic terms and list prices not verified",
+ "platforms": "Microsoft Windows (2010 guide; Arena 16 run on Windows 10 in a 2022 study)",
+ "sources": [
+  {
+   "url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "title": "Bapat and Sturrock (Rockwell Software), The Arena Product Family: Enterprise Modeling Solutions, WSC 2003",
+   "what": "Vendor-authored overview: editions, SIMAN, Input/Process/Output Analyzer, OptQuest, VBA, data links, templates"
+  },
+  {
+   "url": "https://www.informs-sim.org/wsc02papers/020.pdf",
+   "title": "Rathmell and Sturrock (Rockwell Software), The Arena Product Family, WSC 2002",
+   "what": "Earlier version of the same vendor overview (checked for consistency)"
+  },
+  {
+   "url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "title": "Arena Basic Edition User's Guide, Rockwell Automation publication ARENAB-UM001J-EN-P, April 2010 (copy on a university course site)",
+   "what": "Modules, data modules, costing, Run Setup, reports, distributions appendix, Visio add-in, Smarts, support"
+  },
+  {
+   "url": "https://commerce.rockwellautomation.com/rockwell/en/CAD/p/9502-AR/bundleBrand",
+   "title": "Rockwell Automation online store: Arena Simulation Software",
+   "what": "Subscription licensing and Getting Started consulting package"
+  },
+  {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8954113/",
+   "title": "Chen et al. 2022, Applying Simulation Optimization to Minimize Drug Inventory Costs (Healthcare 10:556)",
+   "what": "Arena 16.0 with Input Analyzer and OptQuest, 30 replications, 1,200 iterations"
+  },
+  {
+   "url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "title": "Yago and Diez 2023, DESnets (Mathematics 11:1602)",
+   "what": "Arena 16.10 implementation of an osteoporosis DES for CEA; run times; licences"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/19757868/",
+   "title": "Menn and Holle 2009, Comparing three software tools for implementing Markov models (PharmacoEconomics 27:745-53), PubMed abstract",
+   "what": "Markov model in TreeAge, Excel and Arena; flexibility and ease of implementation"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/28626803/",
+   "title": "Brenner et al. 2017 (Heliyon 3:e00310), PubMed abstract",
+   "what": "ODE model simulated in Arena with OptQuest parameter estimation"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/27206876/",
+   "title": "Hoffmeister et al. 2016 (J Neurol Sci 365:59-64), PubMed abstract",
+   "what": "Stroke thrombolysis DES run in Arena"
+  }
+ ],
+ "features": [
+  {
+   "name": "Discrete event simulation on SIMAN engine",
+   "description": "Arena's modelling environment sits on the SIMAN simulation language and engine (process-oriented discrete event simulation).",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "At the heart of Arena is the SIMAN simulation language, which provides both a powerful foundation for modeling complex systems and a fast simulation engine"
+  },
+  {
+   "name": "Graphical modules for model logic",
+   "description": "Models are built from graphical modules representing logic and physical components (Create, Process, Decide, Batch, Separate, Assign, Record, Dispose).",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Simulation models are built using graphical objects - called modules - to define system logic and physical components such as machines, operators, clerks, etc."
+  },
+  {
+   "name": "Decide by chance or condition",
+   "description": "Decide modules branch entities by probabilities or by conditions on attributes, variables, entity type or expressions (2-way or N-way).",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "options to make decisions based on one or more conditions ... or based on one or more probabilities (e.g., 75%, true; 25%, false)"
+  },
+  {
+   "name": "Entity attributes and global variables",
+   "description": "Attributes hold entity-level values (e.g. patient event times) and variables hold model-wide values (e.g. accumulated payoffs), set with Assign modules.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Paraphrase (Yago and Diez 2023): global variables hold simulation-wide values such as accrued payoffs; attributes hold patient-level values including event times."
+  },
+  {
+   "name": "Duplicate entities (Separate module)",
+   "description": "Separate duplicates entities for parallel processing or splits batches; used to run the same simulated patient through each intervention.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Separate: Duplicate entities for concurrent or parallel processing, or separating a previously established batch of entities."
+  },
+  {
+   "name": "Resources with schedules and failures",
+   "description": "Resource module defines capacity (fixed or by schedule), costing information, failures and states.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "This data module defines the resources in the simulation system, including costing information and resource availability."
+  },
+  {
+   "name": "Combined discrete and continuous modelling",
+   "description": "Standard Edition models combined discrete/continuous systems with built-in continuous modelling.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Arena SE also effectively models combined discrete/continuous systems, such as pharmaceutical and chemical production, through its built-in continuous modeling capabilities."
+  },
+  {
+   "name": "Hierarchical submodels",
+   "description": "Models can be organised top-down or bottom-up in a hierarchy, with submodel aggregation that moves objects to lower levels.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Arena mirrors the natural organization of system models via its robust hierarchy. Models can be created \"top-down,\""
+  },
+  {
+   "name": "Data spreadsheets alongside flowcharts",
+   "description": "Process logic is drawn as a hierarchical flowchart while system data are kept in spreadsheet views of modules.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Arena Basic Edition represents process dynamics in a hierarchical flowchart and stores system information in data spreadsheets"
+  },
+  {
+   "name": "Application Solution Templates",
+   "description": "Domain template libraries (Contact Center, Packaging, Factory Analyzer, Flow Process) built on Arena (as of 2003).",
+   "area": "model structures",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Each commercial tool offered by Rockwell Software ... incorporates a library of these modules, called an Application Solution Template (AST)."
+  },
+  {
+   "name": "Custom templates in Professional Edition",
+   "description": "Professional Edition adds module design features to build custom modules and templates with own logic, data, metrics and animation.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "The Arena Professional Edition (Arena PE) enhances Arena SE with the capability to craft custom simulation objects that mirror components of the real system"
+  },
+  {
+   "name": "Markov model built in Arena",
+   "description": "A peer-reviewed study implemented a COPD Markov model in Arena alongside TreeAge and Excel for validation by double implementation.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/19757868/",
+   "evidence": "A Markov model on chronic obstructive pulmonary disease was implemented in TreeAge, Microsoft Excel and Arena"
+  },
+  {
+   "name": "Patient-level DES for cost-effectiveness",
+   "description": "Yago and Diez (2023) built an osteoporosis DES for cost-effectiveness analysis in Arena 16.10, computing payoffs in blocks.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Flow diagram for the osteoporosis model in Arena."
+  },
+  {
+   "name": "Population disease DES (stroke example)",
+   "description": "A published DES of thrombolysis utilisation and stroke disability prevalence was run in Arena over 2002-2017.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/27206876/",
+   "evidence": "The simulation was performed from 2002 to 2017 using the ARENA software."
+  },
+  {
+   "name": "Built-in probability distributions",
+   "description": "Beta, continuous and discrete empirical, Erlang, exponential, gamma, Johnson, lognormal, normal, Poisson, triangular, uniform and Weibull distributions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Arena contains a set of built-in functions for generating random numbers from the commonly used probability distributions."
+  },
+  {
+   "name": "Empirical cumulative distributions (CONT, DISC)",
+   "description": "Continuous and discrete empirical distributions are entered as cumulative probability and value pairs.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Discrete probability distribution that will return a value of 50 with probability 0.3, a value of 80 with cumulative probability 0.75"
+  },
+  {
+   "name": "Input Analyzer distribution fitting",
+   "description": "Input Analyzer selects a distribution and estimates parameters from data; distributions match Arena's built-in set; used in Arena 16 studies.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "The Input Analyzer automates the process of selecting the right distribution and its parameters for representing existing data"
+  },
+  {
+   "name": "Input fitting used for health data",
+   "description": "Chen et al. (2022) fitted daily drug consumption distributions with the Arena Input Analyzer in Arena 16.0.",
+   "area": "evidence and survival analysis",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8954113/",
+   "evidence": "Using the Arena Input Analyzer software, the study performed data fitting on the daily consumption of drugs to determine the probability distribution"
+  },
+  {
+   "name": "Excel, Access, XML and ADO data",
+   "description": "Model data can be read directly from Excel or Access and from XML and other ADO sources.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Data can be incorporated into models directly from Microsoft Excel or Access as well as XML and other ADO sources."
+  },
+  {
+   "name": "Visio process map transfer",
+   "description": "A Visio Process Simulation add-in maps Visio shapes to Arena constructs, including costing and process logic.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "The Arena Basic Edition includes a built-in interface to Visio, mapping shapes from a Visio drawing to the appropriate simulation constructs in Arena."
+  },
+  {
+   "name": "AutoCAD and Visio graphics import",
+   "description": "Graphics from Visio or AutoCAD can be imported as static backgrounds or entity and resource pictures.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "for animation, graphics in Visio or AutoCAD can be imported directly for Arena's static background or for dynamic pictures of entities, resources, etc."
+  },
+  {
+   "name": "Replications set in Run Setup",
+   "description": "Number of replications, replication length and time units are set in Run > Setup > Replication Parameters.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Simulation settings are defined in the Run > Setup > Replication Parameters dialog box."
+  },
+  {
+   "name": "Built-in confidence intervals",
+   "description": "Results include confidence intervals to judge reliability and choose run parameters.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Built-in confidence intervals measure the reliability of simulation results to aid in establishing proper run parameters."
+  },
+  {
+   "name": "Batch runs with overall statistics",
+   "description": "Multiple simulations can be run in a batch with statistics collected across them.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Arena allows the running of multiple simulations in a batch and collecting overall statistics."
+  },
+  {
+   "name": "Process Analyzer scenario comparison",
+   "description": "Runs scenarios of a finished model and gives graphical and statistical comparisons of their outputs, for analysts and decision-makers.",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "The role of the Process Analyzer is then to assist in the running of the different scenarios and to provide graphical/statistical comparisons of the scenario outputs."
+  },
+  {
+   "name": "Output Analyzer comparison of alternatives",
+   "description": "Output Analyzer automates comparison of design alternatives (as described in 2003).",
+   "area": "deterministic sensitivity",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "And the Process Analyzer and Output Analyzer automate comparison of different design alternatives."
+  },
+  {
+   "name": "OptQuest for Arena optimization",
+   "description": "Metaheuristic optimizer (tabu search, neural networks, scatter search) over controls with integer and linear constraints and objective bounds.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "OptQuest combines the metaheuristics of Tabu search, neural networks, and scatter search into a single, composite search algorithm"
+  },
+  {
+   "name": "Optimization constraints and requirements",
+   "description": "OptQuest accepts integer and linear constraints such as budget limits and bounds on objective functions.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "OptQuest allows you to define explicitly integer and linear constraints (such as budget limits, space restrictions, and workforce allocations), as well as boundaries on your objective functions."
+  },
+  {
+   "name": "OptQuest iterations with replications (Arena 16)",
+   "description": "In Arena 16.0, OptQuest was run for 1,200 iterations with 30 replications per scenario in a hospital pharmacy study.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8954113/",
+   "evidence": "the number of simulation optimization iterations to be run by Arena OptQuest was set to 1200"
+  },
+  {
+   "name": "Parameter estimation with OptQuest",
+   "description": "A published study estimated nine rate constants of a glucose-insulin ODE model in Arena by OptQuest fitting to observed data.",
+   "area": "other",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28626803/",
+   "evidence": "We performed simulation using Arena software based on the mathematical model and estimated the rate constants (9 parameters) ... using OptQuest."
+  },
+  {
+   "name": "Monte Carlo results of Markov model",
+   "description": "In a Markov model comparison, Arena provided simulated (Monte Carlo) results; deterministic expected values were compared for TreeAge and Excel only.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/19757868/",
+   "evidence": "Deterministic results were in agreement between TreeAge and Excel, as were simulated values between all three packages."
+  },
+  {
+   "name": "Same sampled values across interventions",
+   "description": "Sampling patient values before duplicating the entity lets both interventions use the same draws, reducing nuisance variance (modeller-designed).",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Paraphrase: distributions sampled in an 'Initial values' block placed before 'Duplicate' so both interventions run with the same values."
+  },
+  {
+   "name": "Activity-based costing of entities",
+   "description": "Value-added, non-value-added, wait, transfer and other times and costs are accumulated per entity from entity and resource cost inputs.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Statistics include value-added time, non-value-added time, wait time, transfer time, other time, total time, value-added cost, non-value-added cost, wait cost"
+  },
+  {
+   "name": "Record module statistics",
+   "description": "Collects counts, tallies of expressions, entity statistics, time intervals and time between entities.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Various types of observational statistics are available, including time between exits through the module, entity statistics (time, costing, etc.), general observations, and interval statistics"
+  },
+  {
+   "name": "Category Overview and replication reports",
+   "description": "Reports summarise results across all replications, with other reports giving detail per replication.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "This report summarizes the results across all replications ... Other reports provide detail for each replication."
+  },
+  {
+   "name": "Output to Access and Crystal Reports",
+   "description": "Simulation output can be stored automatically in Microsoft Access and viewed in Crystal Reports (as of 2003).",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Simulation output can be stored automatically in Microsoft Access and easily viewed in Crystal Reports."
+  },
+  {
+   "name": "Plots of variables during runs",
+   "description": "Plots show model values, such as work in process, over simulated time.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Plot the number of applications in-process"
+  },
+  {
+   "name": "Animation of entities, queues and resources",
+   "description": "Standard graphics show queues, resource status and entity flow; drawing tools and clip art enhance animation.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Arena's core modeling constructs are accompanied by standard graphics for showing queues, resource status, entity flow, etc."
+  },
+  {
+   "name": "3D animation (Arena 3DPlayer)",
+   "description": "3DPlayer creates 3-D animations of models (as of 2003).",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Arena 3DPlayer, which allows creation of realistic and visually compelling 3-D animations"
+  },
+  {
+   "name": "Symbol Factory graphics library",
+   "description": "Library of symbols for entity, resource and global pictures.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Arena animations can be enhanced using Arena Symbol Factory's extensive library of symbols."
+  },
+  {
+   "name": "Office-style graphical interface",
+   "description": "Customisable toolbars, drag-and-drop, right-click menus and a Project Bar for modules and navigation.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "Its user interface features include customizable toolbars; natural interface control, such as drag-and-drop and context-sensitive right-click menus; and a unique Project Bar"
+  },
+  {
+   "name": "VBA and ActiveX automation",
+   "description": "VBA and ActiveX Automation (Arena Object Model) allow custom interfaces, data exchange and control from other applications.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "ActiveX and Visual Basic for Applications (VBA) ... are fully implemented in all Arena products"
+  },
+  {
+   "name": "Context-sensitive online help",
+   "description": "What's This? help for dialog fields, context help on menus and a help button on each module.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Arena incorporates the latest in help features, including What's This? help that displays a brief description of fields in dialogs"
+  },
+  {
+   "name": "Real-time mode and OPC tags",
+   "description": "Models can run in scaled real time and expose variables as OPC tags for testing control logic (as of 2003).",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "The first is the ability to run in scaled real-time mode. The second is the ability to expose variables and expressions within the model as OPC control tags."
+  },
+  {
+   "name": "Flexibility versus ease of implementation",
+   "description": "In a peer-reviewed comparison, TreeAge was easiest to implement while Arena offered the highest flexibility.",
+   "area": "interface and workflow",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/19757868/",
+   "evidence": "Ease of implementation was best in TreeAge, whereas Arena offered the highest flexibility."
+  },
+  {
+   "name": "Fast run times in published comparison",
+   "description": "In an osteoporosis DES cost-effectiveness comparison, VBA and Arena were the fastest implementations.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "VBA and Arena are the fastest, closely followed by OpenMarkov's plug-in for DESnets"
+  },
+  {
+   "name": "Share Visio process maps on intranet",
+   "description": "Process maps can be published on an intranet from Visio for enterprise access.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "The models also can be shared throughout the enterprise by publishing on an intranet directly from Visio."
+  },
+  {
+   "name": "Editions: Basic, Standard, Professional (2003)",
+   "description": "Rockwell's 2003 description lists Basic, Standard and Professional editions plus application templates; current editions not verified.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.informs-sim.org/wsc03papers/026.pdf",
+   "evidence": "The Arena product offerings begin with the Arena Basic Edition ... the Arena Standard Edition (Arena SE) provides complete modeling flexibility"
+  },
+  {
+   "name": "Subscription licence via Rockwell store",
+   "description": "Arena is sold as a licence subscription with agreement terms in Rockwell's online store; prices need account and transaction settings.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://commerce.rockwellautomation.com/rockwell/en/CAD/p/9502-AR/bundleBrand",
+   "evidence": "20 hours of Consulting can be purchased with your initial Arena license subscription."
+  },
+  {
+   "name": "Getting Started consulting package",
+   "description": "A 20-hour consulting add-on for project start, training via Teams or logic building is available at first purchase only.",
+   "area": "licensing, cost and support",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://commerce.rockwellautomation.com/rockwell/en/CAD/p/9502-AR/bundleBrand",
+   "evidence": "These hours can be used to help get started with a project, conduct one on one training via Teams, or build logic."
+  },
+  {
+   "name": "Technical support on active maintenance",
+   "description": "Hotline and e-mail support for installation, troubleshooting and the VBA object model for users on active maintenance (2010 guide).",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "(for users on active maintenance) a technical support hotline and e-mail address staffed by full-time, experienced professionals"
+  },
+  {
+   "name": "Commercial licence cost noted",
+   "description": "A peer-reviewed comparison notes the need to pay for commercial licences of Arena and Simul8 as a drawback.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "the need to pay for commercial licenses"
+  },
+  {
+   "name": "Windows operating system",
+   "description": "The 2010 user's guide assumes Microsoft Windows; recent studies ran Arena 16 on Windows 10.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "A familiarity with computers and the Microsoft Windows operating system is assumed."
+  },
+  {
+   "name": "Smarts library of tutorial models",
+   "description": "A categorised suite of small tutorial models showing modelling techniques.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "This suite of tutorial models covers topics ranging from modeling resources to animation techniques."
+  },
+  {
+   "name": "Example models",
+   "description": "Sample models illustrate common modelling approaches.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "Arena is accompanied by a number of sample models that illustrate many of the commonly used approaches"
+  },
+  {
+   "name": "Variables Guide reference",
+   "description": "Separate reference booklet describing Arena variables in the product templates.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf",
+   "evidence": "the Variables Guide is a separate reference booklet providing complete descriptions of Arena variables found in the Arena product templates"
+  },
+  {
+   "name": "Textbook on DES for HTA in Arena",
+   "description": "Yago and Diez cite Caro et al.'s book as explaining how to perform DES for cost-effectiveness analysis in Arena.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "explains how to perform DES for CEA in Arena"
+  },
+  {
+   "name": "Hospital pharmacy optimization example",
+   "description": "Peer-reviewed example of Arena 16.0 with Input Analyzer and OptQuest optimising drug inventory in an outpatient pharmacy.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8954113/",
+   "evidence": "This research used the simulation optimization software Arena OptQuest ... to determine the minimum and maximum values (s, S) of the best stock amounts for each drug"
+  }
+ ],
+ "limits": [
+  {
+   "what": "In Arena Basic Edition, adding a module from the Advanced Process, Advanced Transfer, Blocks or Elements panels puts Arena into demonstration mode (2010 guide).",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf"
+  },
+  {
+   "what": "Arena Basic Edition is described as most effective for business, service or simple (non-material-handling intensive) manufacturing processes (2010 guide).",
+   "source_url": "https://staff.emu.edu.tr/adhammackieh/Documents/courses/ieng461-mane461/lab-and-tutorials/Arena_Basic_Edition_User_s_Guide.pdf"
+  },
+  {
+   "what": "The Getting Started consulting package can only be bought with the initial licence subscription and is not renewable.",
+   "source_url": "https://commerce.rockwellautomation.com/rockwell/en/CAD/p/9502-AR/bundleBrand"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "The current Arena version (16.x or later), its release date and changes since the documents read.",
+   "why_unverified": "Rockwell's product, literature and FAQ pages returned HTTP 403 to automated access; only a 2010 guide, a 2003 vendor paper and 2022-2023 papers naming Arena 16.0/16.10 could be read.",
+   "how_to_test": "Open Help > About in a current installation or read the release notes in Rockwell's Product Compatibility and Download Center."
+  },
+  {
+   "claim": "Current editions (e.g. Trial/Student, Standard, Professional), the student edition's model-size limits and list prices.",
+   "why_unverified": "Edition and price pages on rockwellautomation.com were blocked; the store shows prices only after sign-in.",
+   "how_to_test": "Download the free student/trial edition, try a model with more than its stated entity or module limits, and request a quote for Standard and Professional."
+  },
+  {
+   "claim": "Process Analyzer, Output Analyzer and Input Analyzer are still shipped and work as described in 2003.",
+   "why_unverified": "Only the 2003 vendor paper describes Process and Output Analyzer; recent papers confirm Input Analyzer and OptQuest only.",
+   "how_to_test": "In the current trial, look under Tools for Input Analyzer, Process Analyzer and Output Analyzer and run a 3-scenario comparison."
+  },
+  {
+   "claim": "Probabilistic sensitivity analysis of parameter uncertainty can be run with built-in tools (e.g. sampling parameters per replication and exporting results).",
+   "why_unverified": "No document read describes PSA support; published HE uses implement it by modelling.",
+   "how_to_test": "In the trial, assign a parameter from BETA() at the start of each replication, run 1,000 replications, and check whether per-replication costs and effects can be exported for a CEAC."
+  },
+  {
+   "claim": "There is no built-in discounting of costs and effects; discounting must be coded in expressions.",
+   "why_unverified": "Absence inferred; no document states it.",
+   "how_to_test": "Build a 2-state patient model and search the module dialogs and help index for 'discount'."
+  },
+  {
+   "claim": "Input Analyzer offers goodness-of-fit tests (chi-square, Kolmogorov-Smirnov) and fits all built-in distributions.",
+   "why_unverified": "Known from memory of older manuals, not from documents read.",
+   "how_to_test": "Load a data file into Input Analyzer, choose Fit All, and read the fit summary for test statistics."
+  },
+  {
+   "claim": "Arena includes more than 325 SMART files and newer dashboard/visualisation tools.",
+   "why_unverified": "Seen only in a search snippet of a blocked Rockwell page.",
+   "how_to_test": "Count the files in the Smarts folder of a current installation and look for dashboard features in the ribbon."
+  }
+ ]
+}

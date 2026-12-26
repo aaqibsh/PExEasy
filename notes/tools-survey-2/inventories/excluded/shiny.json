@@ -1,0 +1,614 @@
+{
+ "tool": "Shiny (R package for interactive web apps; used to put R health economic models behind a browser interface)",
+ "slug": "shiny",
+ "version": "shiny 1.16.1 (CRAN, published 2026-12-16)",
+ "date_read": "2026-12-26",
+ "maintainer": "Posit, PBC (Winston Chang and the Shiny team)",
+ "kind": "R package (web application framework) with hosting services",
+ "licence_price": "Free, MIT licence; shinyapps.io hosting free plan (5 apps, 25 active hours) and paid plans from USD 13/month; Posit Connect commercial; Shiny Server open source edition free.",
+ "platforms": "Any system running R; apps open in a web browser; hosting on shinyapps.io, Posit Connect, Shiny Server, or in-browser via Shinylive (webR).",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=shiny",
+   "title": "CRAN: shiny",
+   "what": "Version, date, licence"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/shiny/news/news.html",
+   "title": "shiny NEWS",
+   "what": "Changelog including 1.16.0 security change"
+  },
+  {
+   "url": "https://rstudio.github.io/shiny/reference/index.html",
+   "title": "shiny reference index",
+   "what": "All functions"
+  },
+  {
+   "url": "https://shiny.posit.co/",
+   "title": "Shiny home",
+   "what": "Overview"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/",
+   "title": "Shiny articles",
+   "what": "Article index"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/share/bookmarking-state/",
+   "title": "Bookmarking state",
+   "what": "URL and server bookmarks"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/modules/",
+   "title": "Modularizing Shiny app code",
+   "what": "Modules"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/progress/",
+   "title": "Progress indicators",
+   "what": "Progress bars"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/upload/",
+   "title": "Help users upload files",
+   "what": "fileInput and limits"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/download/",
+   "title": "Help users download data",
+   "what": "downloadHandler"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/generating-reports/",
+   "title": "Generating downloadable reports",
+   "what": "Parameterized R Markdown reports"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/validation/",
+   "title": "Write error messages with validate",
+   "what": "Validation"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/testing-overview/",
+   "title": "Shiny testing overview",
+   "what": "Test types, shinytest2, runTests"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/server-function-testing/",
+   "title": "Server function testing",
+   "what": "testServer"
+  },
+  {
+   "url": "https://rstudio.github.io/shinytest2/",
+   "title": "shinytest2",
+   "what": "Snapshot testing"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/caching/",
+   "title": "Using caching in Shiny",
+   "what": "bindCache"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/nonblocking/",
+   "title": "Non-blocking operations",
+   "what": "ExtendedTask"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/dynamic-ui/",
+   "title": "Build a dynamic UI",
+   "what": "Dynamic UI"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/plot-interaction/",
+   "title": "Interactive plots",
+   "what": "Click, hover, brush"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/themes/",
+   "title": "Themes",
+   "what": "bslib themes"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/datatables/",
+   "title": "How to use DataTables",
+   "what": "DT tables"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/build/notifications/",
+   "title": "Notifications",
+   "what": "showNotification"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/reconnecting/",
+   "title": "Reconnecting to Shiny apps",
+   "what": "Session reconnection"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/debugging/",
+   "title": "Debugging Shiny applications",
+   "what": "Debugging approaches"
+  },
+  {
+   "url": "https://shiny.posit.co/r/articles/improve/profiling/",
+   "title": "Profiling your Shiny app",
+   "what": "profvis"
+  },
+  {
+   "url": "https://rstudio.github.io/reactlog/",
+   "title": "reactlog",
+   "what": "Reactive graph visualizer"
+  },
+  {
+   "url": "https://rstudio.github.io/bslib/",
+   "title": "bslib",
+   "what": "UI toolkit"
+  },
+  {
+   "url": "https://posit-dev.github.io/r-shinylive/",
+   "title": "shinylive (R)",
+   "what": "Serverless in-browser apps"
+  },
+  {
+   "url": "https://shiny.posit.co/r/deploy.html",
+   "title": "Hosting and deployment",
+   "what": "Deployment options"
+  },
+  {
+   "url": "https://www.shinyapps.io/",
+   "title": "shinyapps.io",
+   "what": "Hosting plans and prices"
+  },
+  {
+   "url": "https://posit.co/products/open-source/shiny-server/",
+   "title": "Shiny Server",
+   "what": "Open source server and Posit Connect comparison"
+  },
+  {
+   "url": "https://shiny.posit.co/py/",
+   "title": "Shiny for Python",
+   "what": "Python version"
+  },
+  {
+   "url": "https://shiny.posit.co/r/gallery/",
+   "title": "Shiny gallery",
+   "what": "Example apps"
+  }
+ ],
+ "features": [
+  {
+   "name": "Reactive programming model",
+   "description": "Outputs recompute automatically when the inputs they depend on change, via reactive(), observe(), observeEvent()/eventReactive(), reactiveVal() and bindEvent().",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "reactive() is.reactive() | Create a reactive expression ... observeEvent() eventReactive() | Event handler"
+  },
+  {
+   "name": "Numeric, slider and select input controls",
+   "description": "Widgets for parameter entry: numericInput, sliderInput, selectInput/selectizeInput, textInput, checkbox, radio buttons, date inputs.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "numericInput() | Create a numeric input control ... sliderInput() animationOptions() | Slider Input Widget"
+  },
+  {
+   "name": "Action and submit buttons",
+   "description": "actionButton and submitButton run a model only when the user asks.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "actionButton() actionLink() | Action button/link ... submitButton() | Create a submit button"
+  },
+  {
+   "name": "Update inputs from the server",
+   "description": "update*Input functions change input values, choices or labels in the browser, e.g. when a scenario is loaded.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "updateNumericInput() | Change the value of a number input on the client"
+  },
+  {
+   "name": "File upload of user data",
+   "description": "fileInput lets users upload files (e.g. parameter tables or patient data) for the server code to read; 5 MB per file by default.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/upload/",
+   "evidence": "Shiny makes it easy to offer your users file uploads straight from the browser ... By default, Shiny limits file uploads to 5MB per file."
+  },
+  {
+   "name": "On-the-fly file downloads",
+   "description": "downloadHandler with downloadButton creates files (e.g. CSV results) when the user clicks.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/download/",
+   "evidence": "Shiny has the ability to offer file downloads that are created on the fly"
+  },
+  {
+   "name": "Downloadable parameterized reports",
+   "description": "A downloadHandler can knit a parameterized R Markdown document to HTML or PDF with the app's current values.",
+   "area": "reporting and export",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/generating-reports/",
+   "evidence": "your users may want to download a report in HTML or PDF format ... with knitr and rmarkdown at the click of a button"
+  },
+  {
+   "name": "Plot outputs",
+   "description": "renderPlot/plotOutput display base R or ggplot2 graphics; renderCachedPlot caches plot images.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "renderPlot() | Plot Output ... renderCachedPlot() | Plot output with cached images"
+  },
+  {
+   "name": "Interactive plots: click, hover, brush",
+   "description": "Plots respond to clicks, double-clicks, hover and brushing; brushedPoints/nearPoints return selected rows; zooming possible.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/plot-interaction/",
+   "evidence": "Shiny has built-in support for interacting with static plots generated by R's base graphics functions, and those generated by ggplot2."
+  },
+  {
+   "name": "Table outputs and DataTables",
+   "description": "renderTable shows static tables; the DT package adds sortable, searchable DataTables.",
+   "area": "results and outcomes",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/datatables/",
+   "evidence": "tabPanel(\"diamonds\", DT::dataTableOutput(\"mytable1\"))"
+  },
+  {
+   "name": "Dynamic user interface",
+   "description": "renderUI, insertUI/removeUI, conditionalPanel and tab insertion show or create controls depending on other inputs.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/dynamic-ui/",
+   "evidence": "Inputs may need to be shown or hidden depending on the state of another input, or input controls may need to be created on-the-fly"
+  },
+  {
+   "name": "Page layouts, tabs and navigation bars",
+   "description": "sidebarLayout, navbarPage, tabsetPanel, navlistPanel, fluid/fixed/fill pages and panels organize multi-part apps.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "navbarPage() navbarMenu() | Create a page with a top level navigation bar ... sidebarLayout() sidebarPanel() mainPanel()"
+  },
+  {
+   "name": "Themes and dashboards with bslib",
+   "description": "bslib provides Bootstrap/Bootswatch themes, custom themes and dashboard components for Shiny.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/themes/",
+   "evidence": "Shiny v1.6 and higher integrates with the {bslib} package providing easy access to modern versions of Bootstrap , Bootswatch themes"
+  },
+  {
+   "name": "Modal dialogs and notifications",
+   "description": "showModal and showNotification display dialogs and transient messages in the browser.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/notifications/",
+   "evidence": "Shiny can display notifications on the client browser by using the showNotification function."
+  },
+  {
+   "name": "Progress bars for long computations",
+   "description": "withProgress/Progress report how far a long calculation (e.g. a PSA) has run; busy indicators show activity.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/build/progress/",
+   "evidence": "If your Shiny app contains computations that take a long time to complete, a progress bar can improve the user experience"
+  },
+  {
+   "name": "User-friendly validation messages",
+   "description": "validate()/need() and req() replace red errors with messages that guide the user to valid inputs.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/validation/",
+   "evidence": "craft validation errors, errors designed to lead your user through the UI of your Shiny app"
+  },
+  {
+   "name": "Math typesetting and Markdown text",
+   "description": "withMathJax typesets formulas and markdown() inserts formatted text, e.g. for model documentation inside the app.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "withMathJax() | Load the MathJax library and typeset math expressions ... markdown() | Insert inline Markdown"
+  },
+  {
+   "name": "Read and update the URL",
+   "description": "getQueryString/getUrlHash read the URL and updateQueryString changes it.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "getQueryString() getUrlHash() | Get the query string / hash component from the URL ... updateQueryString() | Update URL in browser's location bar"
+  },
+  {
+   "name": "Bookmarkable state via URL or server",
+   "description": "Users can save the app's state and get a URL that restores it; state is encoded in the URL or saved on the server with extra files.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/share/bookmarking-state/",
+   "evidence": "users can save the state of an application and get a URL which will restore the application with that state"
+  },
+  {
+   "name": "Bookmark callbacks and exclusions",
+   "description": "onBookmark/onRestore callbacks save extra values; setBookmarkExclude leaves inputs out; setSerializer customizes saving.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "onBookmark() onBookmarked() onRestore() onRestored() | Add callbacks ... setBookmarkExclude() | Exclude inputs from bookmarking"
+  },
+  {
+   "name": "Modules for large apps",
+   "description": "moduleServer and NS() namespace inputs and outputs so app parts can be reused and composed.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/modules/",
+   "evidence": "As Shiny applications grow larger and more complicated, we use modules to manage the growing complexity of Shiny application code."
+  },
+  {
+   "name": "Run shared apps from GitHub or URL",
+   "description": "runGitHub, runGist and runUrl launch an app from a repository or address on the user's computer.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "runUrl() runGist() runGitHub() | Run a Shiny application from a URL"
+  },
+  {
+   "name": "Server-function tests (testServer)",
+   "description": "testServer tests server functions and modules without a browser, with testthat.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/server-function-testing/",
+   "evidence": "makes it possible to test code in server functions and modules, without needing to run the full Shiny application"
+  },
+  {
+   "name": "Snapshot tests in a headless browser (shinytest2)",
+   "description": "shinytest2 records user actions as code and compares app-state snapshots in future runs.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/testing-overview/",
+   "evidence": "The shinytest2 package records a script of actions, takes snapshots of the application's state, and uses those snapshots for comparison in future test runs."
+  },
+  {
+   "name": "Test runner and test hooks",
+   "description": "runTests runs an app's tests; exportTestValues, snapshotExclude/snapshotPreprocess and MockShinySession support testing.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "runTests() | Runs the tests associated with this Shiny app ... exportTestValues() | Register expressions for export in test mode"
+  },
+  {
+   "name": "Reactive dependency visualizer (reactlog)",
+   "description": "reactlog draws the directed graph of reactive dependencies over time to find unused or over-used reactives.",
+   "area": "validation and quality assurance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/reactlog/",
+   "evidence": "reactlog constructs a directed dependency graph of the Shiny's reactive state at any time point in the record"
+  },
+  {
+   "name": "Debugging, tracing and error handling guidance",
+   "description": "Articles cover pausing execution, tracing and handling client and server errors.",
+   "area": "validation and quality assurance",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/debugging/",
+   "evidence": "We'll cover three main approaches: Debugging ... Tracing ... Error handling"
+  },
+  {
+   "name": "Profiling apps with profvis",
+   "description": "profvis visualizes where R spends time in an app.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/profiling/",
+   "evidence": "The profvis package provides tools for helping you to understand how R spends its time."
+  },
+  {
+   "name": "Safe error messages",
+   "description": "safeError declares errors that may be shown to users while others are sanitized.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "safeError() | Declare an error safe for the user to see"
+  },
+  {
+   "name": "OpenTelemetry collection",
+   "description": "withOtelCollect/localOtelCollect set the level of OpenTelemetry collection for monitoring.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "withOtelCollect() localOtelCollect() | Temporarily set OpenTelemetry (OTel) collection level"
+  },
+  {
+   "name": "Caching of reactives and plots",
+   "description": "bindCache caches reactive expressions and render functions by key so repeated requests are fast.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/caching/",
+   "evidence": "With careful use of caching, you can dramatically improve the performance of your Shiny applications."
+  },
+  {
+   "name": "Non-blocking long tasks (ExtendedTask)",
+   "description": "ExtendedTask runs long computations in the background so the app and other users are not blocked.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/nonblocking/",
+   "evidence": "Keep your Shiny apps responsive while running long-running operations, with the Extended Task feature."
+  },
+  {
+   "name": "Debounce, throttle and scheduled updates",
+   "description": "debounce/throttle slow reactive updates; invalidateLater, reactivePoll and reactiveFileReader re-run code on a schedule or when files change.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "debounce() throttle() | Slow down a reactive expression ... reactiveFileReader() | Reactive file reader"
+  },
+  {
+   "name": "Repeatable random number generation",
+   "description": "repeatable() makes a random number generator give the same numbers each time.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://rstudio.github.io/shiny/reference/index.html",
+   "evidence": "repeatable() | Make a random number generator repeatable"
+  },
+  {
+   "name": "Reconnect after network interruptions",
+   "description": "Clients can reconnect to the existing or a new session after a brief network loss (with supporting servers).",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/improve/reconnecting/",
+   "evidence": "There are now two ways that the client browser can reconnect to a session on the server"
+  },
+  {
+   "name": "Serverless apps in the browser (Shinylive)",
+   "description": "Shinylive exports a Shiny app that runs entirely in the browser via WebAssembly (webR), without a hosted R server.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://posit-dev.github.io/r-shinylive/",
+   "evidence": "Shinylive is a new way to run Shiny entirely in the browser, without any need for a hosted server, using WebAssembly via the webR project."
+  },
+  {
+   "name": "Hosting on shinyapps.io",
+   "description": "Posit's hosting service: free plan (5 apps, 25 active hours/month) and paid plans from USD 13/month.",
+   "area": "licensing, cost and support",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.shinyapps.io/",
+   "evidence": "Free | $ 0 /month | ... 5 Applications | 25 | Active Hours | ... Starter | $ 13 /month"
+  },
+  {
+   "name": "Open-source Shiny Server",
+   "description": "Self-hosted server for multiple apps on one machine, including behind firewalls.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://posit.co/products/open-source/shiny-server/",
+   "evidence": "Open Source Shiny Server provides a platform to host multiple Shiny applications on a single server."
+  },
+  {
+   "name": "Posit Connect enterprise publishing",
+   "description": "Commercial platform with push-button publishing, password protection, SSL/LDAP/AD/OAuth access control, scheduled reports and scaling.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://posit.co/products/open-source/shiny-server/",
+   "evidence": "Password protect applications ... Controlled access via SSL and LDAP, Active Directory, Google OAuth, PAM, proxied authentication, or passwords"
+  },
+  {
+   "name": "Shiny for Python",
+   "description": "A sister framework builds Shiny apps in Python on Starlette and asyncio.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/py/",
+   "evidence": "Shiny is built atop the modern Python web stack, leveraging Starlette and asyncio for robust web applications."
+  },
+  {
+   "name": "Protection against cross-site WebSocket connections",
+   "description": "Since 1.16.0 apps reject WebSocket connections opened by pages on other sites.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/shiny/news/news.html",
+   "evidence": "Shiny apps now reject WebSocket connections opened by web pages on other sites"
+  },
+  {
+   "name": "Example gallery and runExample",
+   "description": "A gallery of apps and built-in examples (runExample) show common patterns such as file upload and download.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/gallery/",
+   "evidence": "Welcome to the Shiny Gallery! Below you can find a myriad of Shiny apps to be inspired by and to learn from."
+  },
+  {
+   "name": "Articles on building, improving and sharing apps",
+   "description": "Articles cover reactivity, UI, bookmarking, testing, performance and deployment.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://shiny.posit.co/r/articles/",
+   "evidence": "ARTICLES | Start | Build | Structure"
+  },
+  {
+   "name": "Free MIT-licensed R package on CRAN",
+   "description": "shiny is free on CRAN under MIT licence; version 1.16.1 published 16 December 2026.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=shiny",
+   "evidence": "Version: 1.16.1 Published: 2026-12-16 License: MIT + file LICENSE"
+  }
+ ],
+ "limits": [
+  {
+   "what": "File uploads are limited to 5 MB per file by default (configurable); uploads do not work in Internet Explorer 9 and earlier.",
+   "source_url": "https://shiny.posit.co/r/articles/build/upload/"
+  },
+  {
+   "what": "URL-encoded bookmarks can exceed browser URL limits (about 2,000 characters) and cannot store extra files; server-saved bookmarks are needed for that.",
+   "source_url": "https://shiny.posit.co/r/articles/share/bookmarking-state/"
+  },
+  {
+   "what": "A long computation in a reactive context blocks the app, and other users' sessions, unless run as an Extended Task.",
+   "source_url": "https://shiny.posit.co/r/articles/improve/nonblocking/"
+  },
+  {
+   "what": "testServer does not run the full app or a browser; UI behavior needs shinytest2.",
+   "source_url": "https://shiny.posit.co/r/articles/improve/server-function-testing/"
+  },
+  {
+   "what": "The free shinyapps.io plan is limited to 5 applications and 25 active hours.",
+   "source_url": "https://www.shinyapps.io/"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "A Shiny front end is acceptable to HTA agencies that require a stand-alone model not needing a web platform (e.g. CDA-AMC).",
+   "why_unverified": "The HTA acceptance living document states the requirement; no statement about Shiny apps run locally was found.",
+   "how_to_test": "Ask CDA-AMC or NICE whether an R model with a locally run Shiny interface (runApp) meets the executable-model requirement."
+  },
+  {
+   "claim": "Shiny apps meet accessibility standards (WCAG) out of the box.",
+   "why_unverified": "No accessibility documentation was read.",
+   "how_to_test": "Run an axe or Lighthouse accessibility audit on a bslib-themed app with inputs, plots and tables."
+  },
+  {
+   "claim": "Shinylive apps can run health economic models with all needed packages in the browser.",
+   "why_unverified": "Shinylive docs state packages are statically inspected; package availability for webR was not checked.",
+   "how_to_test": "Export a heemod- or dampack-based app with shinylive::export() and check which packages load."
+  }
+ ]
+}

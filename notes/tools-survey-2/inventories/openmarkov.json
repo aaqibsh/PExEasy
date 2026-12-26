@@ -1,0 +1,758 @@
+{
+  "tool": "OpenMarkov",
+  "slug": "openmarkov",
+  "version": "0.4.3 (file offered on the users page, no release date given; tutorial version 0.4.0, 9 June 2021; source repository on GitHub last changed 19 September 2026)",
+  "date_read": "2026-12-26",
+  "maintainer": "Research Centre for Intelligent Decision-Support Systems (CISIAD), Universidad Nacional de Educación a Distancia (UNED), Madrid, Spain; courses and consultancy by the spin-off DeciSupport",
+  "kind": "free desktop GUI (Java application for probabilistic graphical models, open source; research prototype)",
+  "licence_price": "Free. Website calls it open software but names no licence (a 2012 developers' paper lists EUPL); the bundled sensitivity analysis plug-in is free but not open source.",
+  "platforms": "Any OS with Java 17 or later (single ~25 MB .jar, no installation; Windows, Linux, macOS with extra steps for unsigned Java apps)",
+  "sources": [
+    {
+      "url": "https://www.openmarkov.org/",
+      "title": "OpenMarkov home page",
+      "what": "Overview: PGM types, learning Bayesian networks, cost-effectiveness analysis, DeciSupport spin-off"
+    },
+    {
+      "url": "https://www.openmarkov.org/users.html",
+      "title": "OpenMarkov users / download",
+      "what": "Download (OpenMarkov-0.4.3.jar), Java 17, sensitivity plug-in free but not open source, support by email and issue tracker, research prototype"
+    },
+    {
+      "url": "https://www.openmarkov.org/references.html",
+      "title": "References",
+      "what": "Tutorial, wiki, technical documents, API use, learning page, papers, ProbModelXML"
+    },
+    {
+      "url": "https://www.openmarkov.org/cea/",
+      "title": "Cost-effectiveness analysis with OpenMarkov",
+      "what": "CEA with IDs, MIDs and DANs; technical reports; example networks"
+    },
+    {
+      "url": "https://www.openmarkov.org/learning/",
+      "title": "Learning Bayesian networks with OpenMarkov",
+      "what": "Datasets (Asia, Alarm, Adult, WDBC), interactive learning paper, developer guides"
+    },
+    {
+      "url": "https://www.openmarkov.org/developers.html",
+      "title": "Developers",
+      "what": "Wiki link, contacts for bugs, suggestions and contributions"
+    },
+    {
+      "url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "title": "OpenMarkov Tutorial, version 0.4.0 (9 June 2021, 72 pages)",
+      "what": "Main manual: GUI, Bayesian networks, learning, DANs, influence diagrams, multicriteria and CEA, Markov influence diagrams, PSA, CEAC, EVPI"
+    },
+    {
+      "url": "https://doi.org/10.1177/0272989X16685088",
+      "title": "Díez FJ et al. Markov influence diagrams. Med Decis Making 2017;37(2):183-195 (accepted version read at https://www.cisiad.uned.es/papers/cea-mids.pdf)",
+      "what": "MIDs, memory variables instead of tunnel states, temporal evolution, potentials (Weibull, GLMs with fractional polynomials), deterministic and probabilistic sensitivity analysis, limitations"
+    },
+    {
+      "url": "https://doi.org/10.3414/ME13-01-0121",
+      "title": "Arias M, Díez FJ. Cost-effectiveness analysis with influence diagrams. Methods Inf Med 2015 (abstract on PubMed)",
+      "what": "Algorithm that evaluates cost-effectiveness IDs directly, implemented in OpenMarkov, models with millions of tree branches"
+    },
+    {
+      "url": "https://doi.org/10.1016/j.artmed.2021.102064",
+      "title": "Díez FJ et al. Cost-effectiveness analysis with unordered decisions. Artif Intell Med 2021 (abstract on PubMed)",
+      "what": "CEA of decision analysis networks with unordered decisions in OpenMarkov"
+    },
+    {
+      "url": "https://www.cisiad.uned.es/cursos/ISPOR-2019-PGMs/slides-PGMs-ISPOR-2019.pdf",
+      "title": "Díez FJ. Probabilistic graphical models, ISPOR Europe 2019 short course slides",
+      "what": "Sensitivity analysis types in OpenMarkov (tornado, spider, one-way plot, scatter plot, acceptability curve), main features and limitations"
+    },
+    {
+      "url": "http://www.cisiad.uned.es/congresos/POMDPs-in-OpenMarkov.pdf",
+      "title": "POMDPs in OpenMarkov and ProbModelXML (2012 workshop paper)",
+      "what": "Network types, variable and potential types, inference algorithms, English/Spanish interface, JUnit testing, licence table"
+    },
+    {
+      "url": "http://www.probmodelxml.org/networks/",
+      "title": "ProbModelXML example networks",
+      "what": "Example BNs, DANs, IDs, MIDs (HIV, hip prosthesis, HPV vaccine, cochlear implants, colorectal screening), POMDPs"
+    },
+    {
+      "url": "https://github.com/OpenMarkov/OpenMarkov/blob/main/0_miscellaneous/wiki/index.md",
+      "title": "OpenMarkov wiki (developer wiki, now in the GitHub repository)",
+      "what": "Using OpenMarkov as an API, Javadoc, contributing; source code labels consulted only for to_test items"
+    }
+  ],
+  "features": [
+    {
+      "name": "Bayesian networks: editing and inference",
+      "description": "Builds Bayesian networks of chance nodes and links with conditional probability tables and computes prior and posterior probabilities when findings are entered.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Click the Inference button to switch from edit mode to inference mode... OpenMarkov will compute and display the prior probability of the value of each variable"
+    },
+    {
+      "name": "Decision analysis networks (DANs)",
+      "description": "Networks of chance, decision and utility nodes for asymmetric problems and unordered or partially ordered decisions, with 'Always observed' variables.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "This chapter describes another type of probabilistic graphical model, called decision analysis network (DAN). They may contain three types of nodes: chance, decision, and utility."
+    },
+    {
+      "name": "Link restrictions and revelation conditions",
+      "description": "Links can carry restrictions (impossible parent-child state combinations) and revelation conditions (a variable becomes known when a decision takes a value).",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "right-click on link Do Test?→Result of test, select Edit revelation conditions and check the box for yes."
+    },
+    {
+      "name": "Influence diagrams with information links",
+      "description": "Builds and solves influence diagrams (chance, decision, utility nodes; information links into decisions) to find the optimal strategy and maximum expected utility.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The resolution of an influence diagram consists of finding an optimal strategy and its expected utility, which is the maximum expected utility."
+    },
+    {
+      "name": "Several decisions in one model",
+      "description": "DANs, IDs and MIDs can hold more than one decision (e.g. whether to test, then which therapy) and are evaluated jointly.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X16685088",
+      "evidence": "it can also evaluate models containing several decisions, such as the examples in Figure 5 and 6."
+    },
+    {
+      "name": "Equivalent decision tree from a network",
+      "description": "Expands a DAN or ID into its equivalent decision tree, showing branch probabilities, rolled-back expected utilities and optimal choices marked in red; suboptimal branches can be collapsed.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Given a DAN, it is possible to expand an equivalent decision tree... The utilities of inner nodes are the result of applying the roll-back algorithm"
+    },
+    {
+      "name": "Markov influence diagrams (MIDs) for cohort CEA",
+      "description": "State-transition models drawn as temporal influence diagrams with time-sliced variables, used for cost-effectiveness analysis over a horizon of cycles.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X16685088",
+      "evidence": "They have been designed to build state-transition models, mainly in medicine, and perform cost-effectiveness analyses."
+    },
+    {
+      "name": "Memory variables instead of tunnel states",
+      "description": "MIDs use several variables per cycle (e.g. time in treatment, patient characteristics) to represent patient history without multiplying states.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X16685088",
+      "evidence": "they can represent the history of the patient without using tunnel states."
+    },
+    {
+      "name": "Time slices and network expansion",
+      "description": "Nodes are created in the next time slice from a two-slice model, and the network can be expanded to a chosen number of cycles in a new panel.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "right-click on an empty spot in the network panel and choose the option Expand Network CE... a new network panel will be opened containing the expanded MID."
+    },
+    {
+      "name": "Other graphical model types (MDPs, POMDPs, LIMIDs)",
+      "description": "Markov networks, LIMIDs, dynamic Bayesian networks, MDPs, POMDPs, Dec-POMDPs and dynamic LIMIDs can be built and stored, but in 2012 only BNs, IDs and simple Markov models could be evaluated.",
+      "area": "model structures",
+      "how": "built-in GUI",
+      "status": "partial",
+      "source_url": "http://www.cisiad.uned.es/congresos/POMDPs-in-OpenMarkov.pdf",
+      "evidence": "Currently OpenMarkov can only evaluate Bayesian networks, influence diagrams, and simple Markov models, but it can be used to build several types of models, such as (PO)MDPs"
+    },
+    {
+      "name": "Finite-state, numeric and discretized variables",
+      "description": "Variables can be finite-state, numeric (with unit, precision and interval) or discretized, with standard domains offered.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "In the Domain tab set the Variable type to Numeric, the Precision to 1, the Unit to year, and the interval to [0, ∞)."
+    },
+    {
+      "name": "Conditional probability tables",
+      "description": "Probability tables per node, where the last state is completed automatically so columns sum to one, with parent reordering.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the value in the bottom cell changes to 0.86, because the sum of the probabilities must be one"
+    },
+    {
+      "name": "Tree/ADD potentials with shared branches",
+      "description": "Probabilities and utilities can be written as trees over parent variables with split numeric intervals, and as algebraic decision diagrams whose labelled branches are reused so parameters appear once.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "it is possible to tell OpenMarkov that two branches of the tree are the same... an algebraic decision diagram (ADD)"
+    },
+    {
+      "name": "Canonical models (noisy OR, MAX, AND, MIN)",
+      "description": "Canonical potentials such as noisy OR/MAX need fewer parameters and are used for faster inference.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "There are several types of canonical models: OR, AND, MAX, MIN, etc. OpenMarkov is able to represent several canonical models"
+    },
+    {
+      "name": "Cycle-length shift and delta potentials",
+      "description": "Time counters increase by one cycle length each cycle (CycleLengthShift), and fixed starting values are set with Delta potentials.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "select CycleLengthShift as the Relation type. This means that the value of Time in treatment increases in each cycle by as much as a cycle length."
+    },
+    {
+      "name": "Utility tables and exact values",
+      "description": "Utility (value) nodes take tables or exact values over their parents, e.g. costs per state and therapy.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Open the potential for the node Cost of therapy. In the Relation type field select Exact. Introduce the values of Table 5.1."
+    },
+    {
+      "name": "Functional potentials: Weibull, regression, fractional polynomials",
+      "description": "Potentials include Weibull distributions, logistic regression, generalised linear models with fractional polynomials, exponential and mixtures of exponentials, conditional Gaussian, linear combination, sum and product.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X16685088",
+      "evidence": "It already offers a wide range of potentials—including, for example, Weibull distributions and generalised linear models with fractional polynomials"
+    },
+    {
+      "name": "Assign second-order uncertainty to parameters",
+      "description": "Cells of probability or utility tables get distributions (e.g. Dirichlet for transitions, gamma by mean and SE, exact values) for probabilistic analysis.",
+      "area": "inputs and parameters",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Right-click on any cell in the state A column and choose Assign uncertainty... choose Dirichlet from the drop-down list."
+    },
+    {
+      "name": "Decision criteria with units (cost, effectiveness)",
+      "description": "Networks hold several decision criteria with units (standard sets such as cost-effectiveness in €/QALY or £/QALY), each utility node assigned to one.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Click on Advanced tab and then on Decision criteria. Use standard criteria button to select Cost-effectiveness (€/QALY)."
+    },
+    {
+      "name": "Unicriterion transformation (net benefit)",
+      "description": "Criteria are scaled into one unit (e.g. effectiveness × 30,000 €/QALY and cost × −1) so the model is solved by expected utility.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Select € as Unit, set the scale of effectiveness to 30,000 €/QALY and the scale of cost to -1."
+    },
+    {
+      "name": "Global cost-effectiveness analysis by WTP intervals",
+      "description": "Deterministic CEA returns the willingness-to-pay intervals, separated by ICERs, with the cost, effectiveness and optimal strategy (viewable as a tree) in each.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "OpenMarkov's cost-effectiveness analysis calculates these intervals for that there are a different optimal strategy (or intervention)."
+    },
+    {
+      "name": "CEA of one decision in a scenario",
+      "description": "CEA restricted to one decision, optionally at a scenario (path of earlier decisions and findings), with results per option.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Click on the icon Cost-effectiveness analysis and now select One decision as type of analysis."
+    },
+    {
+      "name": "Cost-effectiveness plane",
+      "description": "Plots each intervention's cost against effectiveness in deterministic CEA.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "CE Plane tab shows the cost-effectiveness plane, where cost is in the vertical axis and effectiveness is in the horizontal axis."
+    },
+    {
+      "name": "Frontier interventions with ICERs",
+      "description": "Lists non-dominated interventions with ICERs between them; interventions can be shown or hidden to compare subsets.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The last tab named Frontier interventions shows the incremental cost-effectiveness ratio (ICER) between the therapies."
+    },
+    {
+      "name": "CEA of DANs with unordered decisions",
+      "description": "Evaluates decision analysis networks with cost and effectiveness, e.g. choosing a sequence of tests, returning WTP intervals separated by ICERs.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1016/j.artmed.2021.102064",
+      "evidence": "OpenMarkov, an open-source software tool developed by our research group, can be used to build the models and evaluate them using a graphical user interface."
+    },
+    {
+      "name": "Optimal strategy tree and policies",
+      "description": "Shows the optimal strategy as a tree, and per decision node the optimal policy table and expected utilities.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "if you select Show optimal policy in the contextual menu of the node Therapy... The contextual menu of decision nodes also contains the option Show expected utility."
+    },
+    {
+      "name": "Impose policies for what-if analysis",
+      "description": "A user-chosen policy can be imposed on a decision so outcomes of non-optimal strategies are computed.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The purpose of imposing policies is to analyze the behavior of the influence diagram for scenarios that can never occur if the decision maker applies the optimal strategy."
+    },
+    {
+      "name": "Pre- and post-resolution findings (subpopulations)",
+      "description": "Findings entered before resolution change the optimal strategy; findings after resolution give outcomes for subpopulations under the strategy.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "a pre-resolution finding affects both the optimal strategy and the posterior probabilities and utilities, while a post-resolution finding only affects the posterior probabilities and utilities."
+    },
+    {
+      "name": "Compare several evidence cases",
+      "description": "Several evidence cases are kept and their posterior probabilities shown side by side in different colors.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "click on the icon Create a new evidence case and introduce the finding {Test = negative}"
+    },
+    {
+      "name": "Temporal evolution of a variable",
+      "description": "For a strategy (policies imposed), plots and tabulates a chance or value variable over cycles, as instantaneous or cumulative, discounted values.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the temporal evaluation of the variable will be represented in a dialog with two tabs. The first will show a plot... the other will contain a table"
+    },
+    {
+      "name": "Horizon and transition timing (cycle correction)",
+      "description": "Evaluation options set the horizon in cycles and whether transitions happen at the beginning, middle or end of a cycle.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "Transitions: In discrete-time Markov models, transitions can happen either at the beginning, at the end, or in the middle of a cycle."
+    },
+    {
+      "name": "Discounting per criterion, yearly or per cycle",
+      "description": "A discount rate per criterion, given per year or per cycle, is converted automatically when the cycle length is not one year.",
+      "area": "results and outcomes",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "A discount can be applied for each criterion, specified either per year or per cycle... OpenMarkov automatically adjusts it"
+    },
+    {
+      "name": "Learn Bayesian networks from data",
+      "description": "Automatic structure and parameter learning from CSV data by hill climbing (search-and-score, K2 metric by default) or the PC algorithm, with a Laplace-like alpha.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the default learning algorithm is Hill climbing and the default options for this algorithm are the metric K2 and a value of 0.5 for the α parameter"
+    },
+    {
+      "name": "Interactive learning with accepted or blocked edits",
+      "description": "The algorithm proposes scored edits (add, remove, invert links) that the user applies, blocks or overrides by editing the graph, phase by phase.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "an algorithm proposes some modifications of the network, called edits... which can be accepted or rejected by the user"
+    },
+    {
+      "name": "Model network to impose links or layout",
+      "description": "A model network can fix node positions, impose links, restrict link addition, removal or inversion, or start learning from it.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "In the Model network tab, select Use the network already opened and Start learning from model network."
+    },
+    {
+      "name": "Data preprocessing: selection, discretization, missing values",
+      "description": "Before learning, variables can be selected, numeric variables discretized into equal-width or equal-frequency intervals, and missing values erased or kept as a state.",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "In OpenMarkov there are three options for preprocessing the dataset: selecting the variables... discretizing the numeric variables... and treating missing values."
+    },
+    {
+      "name": "Generate a dataset by sampling a network",
+      "description": "Simulates a dataset from a Bayesian network (Tools > Generate database).",
+      "area": "evidence and survival analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "generate a dataset by sampling from it (Tools . Generate database) and try to learn it back with different algorithms."
+    },
+    {
+      "name": "Tornado diagram",
+      "description": "Unicriterion deterministic sensitivity analysis shown as a tornado diagram.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.cisiad.uned.es/cursos/ISPOR-2019-PGMs/slides-PGMs-ISPOR-2019.pdf",
+      "evidence": "7.1. Unicriterion sensitivity analysis: Tornado diagram, Spider diagram, Plot (one-way sensitivity analysis)"
+    },
+    {
+      "name": "Spider diagram",
+      "description": "Unicriterion sensitivity analysis shown as a spider diagram of outcome against parameter variation.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.cisiad.uned.es/cursos/ISPOR-2019-PGMs/slides-PGMs-ISPOR-2019.pdf",
+      "evidence": "7.1. Unicriterion sensitivity analysis: Tornado diagram, Spider diagram"
+    },
+    {
+      "name": "One-way sensitivity plot",
+      "description": "Plots the outcome over the range of one parameter.",
+      "area": "deterministic sensitivity",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.cisiad.uned.es/cursos/ISPOR-2019-PGMs/slides-PGMs-ISPOR-2019.pdf",
+      "evidence": "Plot (one-way sensitivity analysis)"
+    },
+    {
+      "name": "Probabilistic sensitivity analysis by simulation",
+      "description": "Runs a set number of simulations sampling the uncertain parameters and reports CEA summaries and frontier interventions over the simulations.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "To launch the probabilistic analysis, go to Tools > Cost effectiveness analysis > Sensitivity analysis... an additional panel at the bottom to determine the number of simulations"
+    },
+    {
+      "name": "PSA cost-effectiveness scatter plot",
+      "description": "Shows each simulation as a point, so each intervention is a cloud on the cost-effectiveness plane.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the result of every simulation will be represented in the plane, and therefore each intervention will be represented as a cloud of points"
+    },
+    {
+      "name": "Cost-effectiveness acceptability curve",
+      "description": "Plots each intervention's probability of being cost-effective against willingness to pay.",
+      "area": "probabilistic analysis",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the cost-effectiveness acceptability curve (CEAC), which represents the probability of a treatment being cost-effective... depending on the willingness to pay"
+    },
+    {
+      "name": "Population EVPI with technology lifetime",
+      "description": "EVPI curve over WTP for the population per year over a technology lifetime with discounting, with a maximum ratio setting.",
+      "area": "value of information",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The graph can be customized through the parameters at the top of the chart: the max ratio..., the population of patients, the lifetime of the technology and the discount rate."
+    },
+    {
+      "name": "ProbModelXML open model format",
+      "description": "Models are saved as .pgmx files in ProbModelXML, an openly documented XML format that other tools can read.",
+      "area": "reporting and export",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "the network is encoded in ProbModelXML, OpenMarkov's default format"
+    },
+    {
+      "name": "Load evidence from file",
+      "description": "Evidence (sets of findings) can be loaded from file via the toolbar.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The first toolbar... contains several icons for the main operations: Create new network, Open, Save, Load evidence, Zoom, Inference"
+    },
+    {
+      "name": "Graphical editor with edit and inference modes",
+      "description": "Menu bar, toolbars and a network window for inserting chance, decision and utility nodes and links, switching between editing and evaluating.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The edit toolbar... Select object; Insert chance node; Insert decision node; Insert utility node; Insert link."
+    },
+    {
+      "name": "Undo, redo, cut, copy, paste",
+      "description": "Standard editing actions on nodes and links, including multi-node selection and moving.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "The edit toolbar... contains six icons for several operations: Cut, Copy, Paste, Undo, and Redo"
+    },
+    {
+      "name": "Node comments",
+      "description": "Nodes take a free-text comment describing the variable.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "As a Comment you may write How long the patient has been under treatment when the model starts."
+    },
+    {
+      "name": "Interface in English and Spanish",
+      "description": "Messages are shown in English or Spanish, with internationalization for adding languages.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "http://www.cisiad.uned.es/congresos/POMDPs-in-OpenMarkov.pdf",
+      "evidence": "currently messages can be displayed in English or Spanish, and other languages can be easily added"
+    },
+    {
+      "name": "No installation, single Java file",
+      "description": "Runs by double-clicking a jar on any system with Java 17; networks can be opened by double-clicking with a file-association trick.",
+      "area": "interface and workflow",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/users.html",
+      "evidence": "start OpenMarkov by double-clicking on it. No installation is required. If it does not open, you need to install Java 17"
+    },
+    {
+      "name": "Use OpenMarkov as a Java API",
+      "description": "Its Maven subprojects can be used as a library from Java code, with an example project.",
+      "area": "interface and workflow",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/OpenMarkov/OpenMarkov/blob/main/0_miscellaneous/wiki/index.md",
+      "evidence": "If you wish to use OpenMarkov as an API... declare the dependencies on the necessary OpenMarkov's subprojects... and generate a jar file with Maven."
+    },
+    {
+      "name": "Extensible with new algorithms and metrics",
+      "description": "Developers can add learning algorithms, metrics and other extensions as subprojects; external code can be contributed.",
+      "area": "interface and workflow",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/OpenMarkov/OpenMarkov/blob/main/0_miscellaneous/wiki/index.md",
+      "evidence": "how to add specific elements, such as new metrics and algorithms for learning and other extension points."
+    },
+    {
+      "name": "Unit-tested code base",
+      "description": "A JUnit test suite covers each class and the code is periodically tested.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X16685088",
+      "evidence": "OpenMarkov's code is periodically tested using modern software-engineering techniques and tools"
+    },
+    {
+      "name": "Direct CEA of influence diagrams",
+      "description": "Evaluates cost-effectiveness IDs directly without expanding a decision tree, handling models whose trees have millions of branches; example MIDs run in under 10 seconds.",
+      "area": "computing and performance",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://doi.org/10.3414/ME13-01-0121",
+      "evidence": "we have been able to perform CEAs on several IDs whose equivalent decision trees contain millions of branches."
+    },
+    {
+      "name": "Exact inference algorithms",
+      "description": "Uses variable elimination and clique tree propagation for Bayesian networks and influence diagrams.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "http://www.cisiad.uned.es/congresos/POMDPs-in-OpenMarkov.pdf",
+      "evidence": "We have implemented in OpenMarkov the most usual algorithms for Bayesian networks and influence diagrams, such as variable elimination and clique tree propagation"
+    },
+    {
+      "name": "Free, open-source core",
+      "description": "Free to use; source code can be downloaded and compiled (not trivial).",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/users.html",
+      "evidence": "OpenMarkov is open software. You can download the code and compile it... but it is not trivial."
+    },
+    {
+      "name": "Free closed-source sensitivity analysis plug-in",
+      "description": "The compiled version includes a sensitivity analysis plug-in that is free but not open source.",
+      "area": "licensing, cost and support",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/users.html",
+      "evidence": "It includes a plug-in for sensitivity analysis that is free but not open-source."
+    },
+    {
+      "name": "Email support and issue tracker",
+      "description": "Help by email (users and developers addresses) and bug reports in an issue tracker, without guaranteed response times.",
+      "area": "licensing, cost and support",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/users.html",
+      "evidence": "If you need any help, write to: users.support@openmarkov.org... report it in our issue tracker"
+    },
+    {
+      "name": "Courses and consultancy via DeciSupport",
+      "description": "A spin-off of the developers offers courses, consultancy and custom software development.",
+      "area": "licensing, cost and support",
+      "how": "add-on or companion",
+      "status": "marketing",
+      "source_url": "https://www.openmarkov.org/",
+      "evidence": "DeciSupport is a spin-off funded by OpenMarkov's creators. It offers courses, consultancy, custom software development"
+    },
+    {
+      "name": "Tutorial manual (PDF)",
+      "description": "A 72-page tutorial covers Bayesian networks, learning, DANs, IDs, multicriteria and cost-effectiveness analysis, MIDs and PSA with worked examples.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+      "evidence": "This tutorial explains how to edit and evaluate PGMs using OpenMarkov."
+    },
+    {
+      "name": "Example networks including HTA models",
+      "description": "Downloadable example networks include MIDs of published HTA models (HIV therapies, hip prosthesis, HPV vaccine, cochlear implants, colorectal screening).",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "http://www.probmodelxml.org/networks/",
+      "evidence": "Markov influence diagrams: Two HIV therapies (Chancellor et al., 1997), Hip prosthesis (Briggs et al., 2004)... Colorectal cancer screening (Lalana et al., 2016)"
+    },
+    {
+      "name": "Learning datasets",
+      "description": "Example datasets (Asia, Alarm, Adult, Wisconsin breast cancer) for practising network learning.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/learning/",
+      "evidence": "Four example datasets are provided: Adult, Asia, ALARM, and WDBC"
+    },
+    {
+      "name": "Technical reports and course slides",
+      "description": "Technical reports on CEA with IDs and decision trees and short-course slides (e.g. ISPOR Europe 2019) explain the methods.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://www.openmarkov.org/cea/",
+      "evidence": "A technical report describes OpenMarkov's CEA algorithm for IDs... A technical report on CEA with decision trees."
+    },
+    {
+      "name": "Developer wiki and Javadoc",
+      "description": "A developer wiki (setup, organization, extension points) and Javadoc document the code.",
+      "area": "learning resources",
+      "how": "built-in GUI",
+      "status": "documented",
+      "source_url": "https://github.com/OpenMarkov/OpenMarkov/blob/main/0_miscellaneous/wiki/index.md",
+      "evidence": "Other resources: Javadoc. Technical documents."
+    }
+  ],
+  "limits": [
+    {
+      "what": "Research prototype: bugs may not be fixed in a reasonable time because of scarce resources.",
+      "source_url": "https://www.openmarkov.org/users.html"
+    },
+    {
+      "what": "No on-line help, documentation described as still poor, Java relatively slow in some cases, limited support.",
+      "source_url": "https://www.cisiad.uned.es/cursos/ISPOR-2019-PGMs/slides-PGMs-ISPOR-2019.pdf"
+    },
+    {
+      "what": "MIDs assume discrete time; with temporal decisions evaluation complexity grows exponentially with the horizon, so published MIDs have only atemporal decisions.",
+      "source_url": "https://doi.org/10.1177/0272989X16685088"
+    },
+    {
+      "what": "Explanation of reasoning, sensitivity analysis and Markov models are not yet available for DANs (only for IDs).",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf"
+    },
+    {
+      "what": "Policies and expected utilities per decision are available for IDs and symmetric DANs, not for general asymmetric DANs.",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf"
+    },
+    {
+      "what": "Temporal evolution plots require imposing a policy on every decision first.",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf"
+    },
+    {
+      "what": "Missing-value handling is rudimentary (erase records, or keep 'missing' as a state).",
+      "source_url": "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf"
+    },
+    {
+      "what": "Building from source is not trivial; the compiled jar is recommended.",
+      "source_url": "https://www.openmarkov.org/users.html"
+    },
+    {
+      "what": "MDP/POMDP algorithms were not integrated; (PO)MDPs could be built but not evaluated (2012).",
+      "source_url": "http://www.cisiad.uned.es/congresos/POMDPs-in-OpenMarkov.pdf"
+    },
+    {
+      "what": "The developers state TreeAge Pro offers many features not available in OpenMarkov.",
+      "source_url": "https://doi.org/10.1177/0272989X16685088"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "Cost-effectiveness tornado and spider diagrams (CE-tornado, CE-spider).",
+      "why_unverified": "Seen only in the sensitivity plug-in's interface labels in the source repository; the tutorial does not describe them.",
+      "how_to_test": "Open the HIV MID example, assign ranges to parameters, run Tools > Sensitivity analysis and check the analysis types for CE-Tornado and CE-Spider diagrams."
+    },
+    {
+      "claim": "Two-way sensitivity analysis shown as a map.",
+      "why_unverified": "Interface label 'Map (two-way analysis)' in source only.",
+      "how_to_test": "In Tools > Sensitivity analysis choose the two-way map, pick horizontal and vertical axis parameters and check the output."
+    },
+    {
+      "claim": "Multithreaded sensitivity analysis.",
+      "why_unverified": "Interface label 'Use multithreading' in source only.",
+      "how_to_test": "Run a PSA with and without the multithreading option and compare run times."
+    },
+    {
+      "claim": "Discrete event simulation module (time-to-event nodes, initial/final age, number of simulations, results exported to Excel).",
+      "why_unverified": "A module 'inference.des' and labels exist in the source repository; no user documentation found.",
+      "how_to_test": "In OpenMarkov 0.4.3, look in Network properties for a DES network type and in node menus for 'Edit time to event'; build a small model and run it."
+    },
+    {
+      "claim": "Classifier learning algorithms (naive Bayes, TAN, FAN, KDB, selective and superparent naive Bayes) and expectation-maximization.",
+      "why_unverified": "Only in learning interface labels in the source; the tutorial covers hill climbing and PC.",
+      "how_to_test": "Open Tools > Learning, list the Algorithm options, and learn a classifier from the Asia dataset."
+    },
+    {
+      "claim": "Other learning metrics besides K2 (the 2012 paper says 'several metrics').",
+      "why_unverified": "The tutorial names only K2 as default.",
+      "how_to_test": "In Tools > Learning > Options for hill climbing, list the available metrics."
+    },
+    {
+      "claim": "Utility calculator, save network as Graphviz, open file from URL, auto-arrange network, change app scale.",
+      "why_unverified": "Menu labels in source only.",
+      "how_to_test": "Check the Tools, File, Edit and View menus of OpenMarkov 0.4.3 for these items and try each."
+    },
+    {
+      "claim": "Licence of the open-source core (EUPL per a 2012 table; website names none).",
+      "why_unverified": "No licence statement on the website or repository root.",
+      "how_to_test": "Open Help > About in OpenMarkov 0.4.3 and inspect the jar for a licence file, or ask users.support."
+    },
+    {
+      "claim": "What changed between tutorial version 0.4.0 and the 0.4.3 download.",
+      "why_unverified": "No release notes or news items are published (news page empty, no GitHub releases).",
+      "how_to_test": "Repeat the tutorial's chapter 6 (HIV MID, deterministic CEA, PSA, EVPI) in 0.4.3 and note differences in menus and outputs."
+    }
+  ]
+}

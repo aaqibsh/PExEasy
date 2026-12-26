@@ -1,0 +1,387 @@
+{
+ "tool": "SAVI - Sheffield Accelerated Value of Information",
+ "slug": "savi",
+ "version": "Release 2.2.1 (2025-02-11)",
+ "date_read": "2026-12-26",
+ "maintainer": "University of Sheffield, School of Health and Related Research (ScHARR): Mark Strong, Penny Breeze, Chloe Thomas, Alan Brennan, Christophe Stevens",
+ "kind": "web app (R Shiny), with an R package for local use",
+ "licence_price": "Free online; source code under BSD 3-clause licence",
+ "platforms": "Any modern web browser (hosted at savi.shef.ac.uk); local R package on Windows, macOS, Linux",
+ "sources": [
+  {
+   "url": "https://savi.shef.ac.uk/SAVI/",
+   "title": "SAVI - Sheffield Accelerated Value of Information, online app (release 2.2.1, 2025-02-11): Home, About your model, Import files, Check upload, PSA Results, EVPI, EVPPI single parameters, EVPPI groups, Risk Analysis, Report, About us",
+   "what": "All tab texts: what SAVI does, news and known issues, inputs, outputs, methods, downloads, disclaimer"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/Sheffield-Accelerated-VoI/SAVI/master/README.md",
+   "title": "SAVI GitHub repository README (github.com/Sheffield-Accelerated-VoI/SAVI)",
+   "what": "Authors, features, citation, BSD 3-clause licence, privacy"
+  },
+  {
+   "url": "https://www.sheffield.ac.uk/media/12465/download?attachment",
+   "title": "How to install the SAVI R package from GitHub (PDF, 23 Nov 2015)",
+   "what": "Local installation and running of SAVI on the user's machine; Pandoc for reports"
+  },
+  {
+   "url": "https://doi.org/10.1177/0272989X13505910",
+   "title": "Strong M, Oakley JE, Brennan A (2014). Estimating multiparameter partial EVPI from a PSA sample: a nonparametric regression approach. Med Decis Making 34(3):311-26 (PMC4819801)",
+   "what": "Peer-reviewed GAM and Gaussian process regression method that SAVI implements"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/Sheffield-Accelerated-VoI/SAVI/master/server.R",
+   "title": "SAVI source code (server.R, ui.R) on GitHub",
+   "what": "Consulted only to phrase to_test items (not used as evidence for features)"
+  }
+ ],
+ "features": [
+  {
+   "name": "Web app needing only PSA results",
+   "description": "SAVI computes cost-effectiveness summaries and value of information in a browser from the probabilistic sensitivity analysis samples of any model, without access to the model itself.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Using only PSA results from your model. In a matter of seconds from the SAVI online application you can generate"
+  },
+  {
+   "name": "Import PSA parameters, costs and effects",
+   "description": "Three CSV files are uploaded (parameter samples with names in the first row, costs and effects with decision option names), rows matching across files.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Please supply the PSA samples in the form of three csv files."
+  },
+  {
+   "name": "Flexible separators and decimal marks",
+   "description": "Each file can use comma, semicolon, tab or space separators and a dot or comma decimal mark.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "SAVI now accepts text files with the tab or the semicolon separator, and with the comma as the decimal mark."
+  },
+  {
+   "name": "Multiple decision options compared",
+   "description": "Costs and effects files have one column per decision option including the baseline, so more than two strategies can be analysed.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "there must be the same number of columns as decision options, including the baseline decision"
+  },
+  {
+   "name": "Upload check preview",
+   "description": "The Check upload tab shows the first rows of the uploaded parameters, costs and effects so the import can be verified.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "The parameters, costs and effects you have uploaded are displayed below: (only the first 5 first rows of each dataset are shown)"
+  },
+  {
+   "name": "Model details and threshold settings",
+   "description": "Users enter the model name, threshold value per unit of health effect, definitions and units of costs and effects, and jurisdiction name.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Threshold value of one unit of health effect (lambda)... Units used for costs... Units used for benefits... Name of jurisdiction"
+  },
+  {
+   "name": "Automatic update when settings change",
+   "description": "Results recalculate automatically when model details such as the threshold are changed (except stored group EVPPI results).",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "These can changed at any time - results will automatically update"
+  },
+  {
+   "name": "Cost-effectiveness plane with chosen comparator",
+   "description": "Plots the PSA cost-effectiveness plane for a chosen intervention against a chosen comparator.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Different interventions and comparators can now be specified for the CE plane."
+  },
+  {
+   "name": "Key cost-effectiveness statistics table",
+   "description": "A table of key cost-effectiveness statistics for the strategies compared, downloadable as CSV.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Table of Key Cost-Effectiveness Statistics. Download table as a csv file"
+  },
+  {
+   "name": "Cost-effectiveness acceptability curve",
+   "description": "Plots the cost-effectiveness acceptability curve, the probability of being cost-effective over threshold values.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Standardised assessment of uncertainty (C-E planes and CEACs)"
+  },
+  {
+   "name": "Net benefit summary statistics",
+   "description": "A table of absolute net benefit statistics per strategy at the chosen threshold, downloadable as CSV.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Under the rules of decision theory, the strategy with the greatest expected net benefit is optimal. Summary of Absolute Net Benefit Statistics"
+  },
+  {
+   "name": "Net benefit density plots",
+   "description": "Density plots of net benefit and incremental net benefit show how certain the decision maker can be about differences between strategies.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Net Benefit Densities. Analysis of the expected incremental net benefit helps to visualise whether particular strategies are better than others"
+  },
+  {
+   "name": "Overall EVPI per person",
+   "description": "Computes the expected value of removing all current decision uncertainty per patient, shown in a downloadable table.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Overall EVPI. The Expected Value of Removing all Current Decision Uncertainty"
+  },
+  {
+   "name": "EVPI against threshold on two scales",
+   "description": "Plots overall EVPI against the threshold value on the cost scale and on the health effect scale.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Overall EVPI (on costs scale) versus lambda. Overall EVPI (on effects scale) versus lambda"
+  },
+  {
+   "name": "Population EVPI per year and horizon",
+   "description": "Scales EVPI to the jurisdiction using annual prevalence and over the decision relevance horizon.",
+   "area": "budget impact and population",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Overall EVPI per patient, per jurisdiction per year and over your decision relevance horizon"
+  },
+  {
+   "name": "Single-parameter EVPPI table",
+   "description": "Computes partial EVPI for each parameter separately by nonparametric regression, shown in a downloadable table.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "For each parameter, the expected value of removing current uncertainty is displayed in the table below."
+  },
+  {
+   "name": "Ranked EVPPI bar chart",
+   "description": "A bar chart orders parameters by their single-parameter EVPPI.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "The barplot shows parameters in descending order of importance."
+  },
+  {
+   "name": "EVPPI for user-defined parameter groups",
+   "description": "Users tick any subset of parameters to compute their joint EVPPI, repeating for any number of groups collected in an expanding results table.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Choose a subset of parameters using the tick boxes and press the Calculate EVPPI button... This can be repeated for any number of different groups"
+  },
+  {
+   "name": "Automatic GAM or Gaussian process method",
+   "description": "Group EVPPI uses GAM regression for small subsets and Gaussian process regression for five or more parameters.",
+   "area": "value of information",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "For subsets with up to five parameters, the GAM regression method is used. For subsets with five or more parameters the GP regression method is used."
+  },
+  {
+   "name": "Payer strategy-specific and uncertainty burdens",
+   "description": "The Risk Analysis tab gives the payer strategy-specific burden and payer uncertainty burden (equal to EVPI) per option, as a table and stacked or side-by-side bar charts.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "The 'Payer Strategy-Specific Burden' (PSB) and 'Payer Uncertainty Burden' (PUB) reflect the payer's financial risks."
+  },
+  {
+   "name": "CSV download of every table",
+   "description": "All result tables can be downloaded as CSV files.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "All tables can now be downloaded as csv files."
+  },
+  {
+   "name": "Summary report in PDF, HTML or Word",
+   "description": "Downloads a report containing all tables and figures of the analysis in the chosen format.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "This document contains all the tables and figures generated from the SAVI analysis of your PSA."
+  },
+  {
+   "name": "Test files from a hypothetical model",
+   "description": "Example parameters, costs and effects files (19 uncertain parameters, two decision options) can be downloaded to try the app.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Try out SAVI using these test files that we have generated from a hypothetical model. The model has 19 uncertain parameters and two decision options."
+  },
+  {
+   "name": "Plain-language explanation of EVPI",
+   "description": "The EVPI tab includes a non-technical explanation of what EVPI means.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Understanding the EVPI: a non-technical explanation"
+  },
+  {
+   "name": "Method paper with R code",
+   "description": "The peer-reviewed paper describing SAVI's regression method gives example R code for GAM and Gaussian process EVPPI.",
+   "area": "learning resources",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1177/0272989X13505910",
+   "evidence": "R code is made available to implement the method."
+  },
+  {
+   "name": "Run locally as an R package",
+   "description": "The SAVI R package from GitHub runs the same app in the user's browser with all processing on their own machine.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://www.sheffield.ac.uk/media/12465/download?attachment",
+   "evidence": "SAVI should open in your machine's default web browser. The analysis is processed entirely on your own machine."
+  },
+  {
+   "name": "Encrypted access and privacy policy",
+   "description": "The app is served over HTTPS (since version 2.2.0) and complies with the University of Sheffield privacy policy.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "This means that traffic to and from SAVI is now encrypted."
+  },
+  {
+   "name": "Separate data for concurrent users",
+   "description": "Several users can use the server at once while their data and results are kept separate.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "Be assurred that SAVI keeps concurrent users' data and results separate."
+  },
+  {
+   "name": "Use with patient-level simulation models",
+   "description": "Patient-level simulation PSA output can be analysed if enough patients were simulated per PSA sample for stable means; the dedicated option is disabled.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "partial",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "SAVI still works for your patient-level simulation model, but we assume that the model has been run with a sufficient number of patients per PSA sample"
+  },
+  {
+   "name": "Peer-reviewed regression method",
+   "description": "EVPPI uses the Strong, Oakley and Brennan nonparametric regression method, shown in case studies to be more efficient than two-level Monte Carlo.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1177/0272989X13505910",
+   "evidence": "We demonstrate in 2 case studies the superior efficiency of the regression method over the 2-level Monte Carlo method."
+  },
+  {
+   "name": "Free open-source BSD licence",
+   "description": "The online app is free to use and its code is available on GitHub under the BSD 3-clause licence.",
+   "area": "licensing, cost and support",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://raw.githubusercontent.com/Sheffield-Accelerated-VoI/SAVI/master/README.md",
+   "evidence": "Licensed under the BSD 3-clause license (see LICENSE.txt)"
+  },
+  {
+   "name": "Email support and bug reports",
+   "description": "Users can email the SAVI team for help and bug reports.",
+   "area": "licensing, cost and support",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://savi.shef.ac.uk/SAVI/",
+   "evidence": "For any queries or to report a bug please send an email"
+  }
+ ],
+ "limits": [
+  {
+   "what": "The individual-level patient simulation model option has been removed while the code is upgraded.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "SAVI can only deal with one set of computations at a time, so it may not load or may hang for a while.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "Save session and load previously saved session are temporarily out of action.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "The generated report is not as polished as the developers would like.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "Gaussian process EVPPI for groups uses only the first 7,500 rows of the PSA.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "The group EVPPI table does not update previously calculated values when settings such as the threshold change.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "Costs and effects must be absolute (not incremental) per-person values, without formatting, currency symbols or thousand separators.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "Provided with no warranty; to be used at the user's own risk.",
+   "source_url": "https://savi.shef.ac.uk/SAVI/"
+  },
+  {
+   "what": "The report download of the local R package needs Pandoc installed.",
+   "source_url": "https://www.sheffield.ac.uk/media/12465/download?attachment"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "SAVI writes plain-language interpretation text under its results (e.g. mean incremental cost and what it suggests).",
+   "why_unverified": "Seen only in the GitHub source code (server.R text outputs), not described on the documentation pages.",
+   "how_to_test": "Upload the three SAVI test files, open PSA Results and check for generated sentences under the CE plane, CEAC and EVPI outputs."
+  },
+  {
+   "claim": "The SAVI R package can still be installed and run with current R.",
+   "why_unverified": "Installation instructions date from 2015 (install_github('Sheffield-Accelerated-VoI/SAVI-package')).",
+   "how_to_test": "In a current R, run remotes::install_github('Sheffield-Accelerated-VoI/SAVI-package'), then library(SAVI); SAVI() and load the test files."
+  },
+  {
+   "claim": "SAVI handles more than two decision options in the CEAC, net benefit and EVPPI outputs.",
+   "why_unverified": "Input format allows several options, but the test files have two and outputs for three or more were not inspected.",
+   "how_to_test": "Add a third column to the test costs and effects files, upload them and check the CEAC, net benefit tables and EVPPI tabs."
+  },
+  {
+   "claim": "There is a limit on PSA size or upload file size.",
+   "why_unverified": "No limit is documented apart from the 7,500 rows used by the GP method.",
+   "how_to_test": "Upload a 20,000-row PSA with 50 parameters and note whether import, single-parameter EVPPI and the report succeed."
+  }
+ ]
+}

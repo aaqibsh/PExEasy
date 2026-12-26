@@ -1,0 +1,343 @@
+{
+ "tool": "IPDfromKM (R package and Shiny app)",
+ "slug": "ipdfromkm",
+ "version": "R package 0.1.10 (CRAN, 2020-11-11); Shiny app version 1.2.6.0 (last update 09/04/2026)",
+ "date_read": "2026-12-26",
+ "maintainer": "Na Liu (package maintainer), J. Jack Lee, Yanhong Zhou; Department of Biostatistics, MD Anderson Cancer Center",
+ "kind": "R package and web app",
+ "licence_price": "Free; R package GPL-2; app free to use",
+ "platforms": "R (>= 3.6.0) on any OS; Shiny app in any web browser",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=IPDfromKM",
+   "title": "CRAN: IPDfromKM: Map Digitized Survival Curves Back to Individual Patient Data (0.1.10)",
+   "what": "Description, version, licence, authors"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "title": "IPDfromKM reference manual (CRAN)",
+   "what": "getpoints, preprocess, getIPD, plot/summary methods, survreport, example data"
+  },
+  {
+   "url": "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM/",
+   "title": "IPDfromKM Shiny app (MD Anderson; version 1.2.6.0, last update 09/04/2026)",
+   "what": "Tabs: Data Extraction, Reconstruct IPD (inputs and result tabs, report download), User Guide (guide download, video tutorials), Reference"
+  },
+  {
+   "url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "title": "Liu N, Zhou Y, Lee JJ (2021). IPDfromKM: reconstruct individual patient data from published Kaplan-Meier survival curves. BMC Med Res Methodol 21:111 (PMC8168323)",
+   "what": "Modified-iKM algorithm, package and Shiny app description, accuracy metrics, simulation and trial validation, limitations"
+  }
+ ],
+ "features": [
+  {
+   "name": "Digitise Kaplan-Meier curves by mouse clicks",
+   "description": "getpoints() (R) and the app's Data Extraction tab read a curve image (R: JPEG, PNG, BMP, TIFF; app: PNG, JPEG), calibrate the axes from known points and collect coordinates by clicking on the curve.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "The getpoints() function extracts the coordinates from K-M curves by mouse-clicks."
+  },
+  {
+   "name": "Import coordinates from other digitisers",
+   "description": "Coordinates from DigitizeIt, ScanIt or similar software can be used, uploaded in the app as two- or three-column CSV/TXT files with templates.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "extracted from a published K-M curve using getpoints function, or software such as ScanIt or DigitizeIt."
+  },
+  {
+   "name": "Coordinate cleaning for outliers and monotonicity",
+   "description": "Preprocessing sorts points, removes outliers with Tukey's fence, forces survival to decrease over time and applies step control.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "Make monotonicity adjustment by first using Tukey's fence to detect and remove unreasonable inputs, and then ensure that survival probability decreases over time"
+  },
+  {
+   "name": "Automatic grouping of points into risk intervals",
+   "description": "preprocess() assigns read-in points to the intervals defined by the number-at-risk times, so no manual sorting is needed.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "Returns include the clean dataset and a table displaying the index of read-in points within each time interval."
+  },
+  {
+   "name": "Numbers at risk, totals and events as inputs",
+   "description": "Users give risk times and numbers at risk, or the initial number of patients when these are missing, plus optional total events and the probability scale (percent or decimal).",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "when these information is not available, we can leave the \"trisk\" and \"nrisk\" parameter as \"NULL\". In this case, the initial number of patients \"totalpts\" should be input."
+  },
+  {
+   "name": "IPD reconstruction by modified iKM algorithm",
+   "description": "getIPD() reconstructs individual patient data (time, event status, arm) with a modified version of the Guyot et al. iterative Kaplan-Meier algorithm.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "The output is the reconstructed IPD in the form of a three-column table (i.e.,time, patient status, and treatment group ID)."
+  },
+  {
+   "name": "Estimated events and censoring per interval",
+   "description": "The reconstruction reports estimated numbers at risk, events and censored patients within each interval.",
+   "area": "evidence and survival analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "riskmat: the data frame shows index of read-in points within each time interval, as well as the estimated numbers of censored patients and events within each time interval."
+  },
+  {
+   "name": "One or two treatment arms",
+   "description": "The app reconstructs one or two treatment groups at once, and survreport() analyses one or two arms.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM/",
+   "evidence": "Number of treatment groups One Two"
+  },
+  {
+   "name": "Reconstruction accuracy statistics",
+   "description": "Root mean square error, mean absolute error and maximum absolute error compare reconstructed and read-in survival probabilities.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "precision: a list shows the root mean squre error(RMSE), mean absolute error and max absolute error"
+  },
+  {
+   "name": "Kolmogorov-Smirnov test of reconstruction",
+   "description": "A Kolmogorov-Smirnov test compares the distributions of the reconstructed and read-in Kaplan-Meier curves.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "kstest: the test statistics and p value of Kolmogorov-Smirnov test when comparing the distributions of estimated and read-in K-M curves."
+  },
+  {
+   "name": "Rule-of-thumb accuracy thresholds",
+   "description": "The paper recommends RMSE at most 0.05, mean absolute error at most 0.02 and maximum absolute error at most 0.05 before using reconstructed data.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "we recommend the following thresholds: RMSE <=0.05, mean absolute error <=0.02, and max absolute error <=0.05"
+  },
+  {
+   "name": "Accuracy assessment plots",
+   "description": "Plots compare the reconstructed and read-in curves, estimated and reported numbers at risk, and the differences in survival over time (plot method; app Accuracy assessment tab).",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "The output includes three graphs: (1) The estimated K-M curve versus read-in; (2) The estimated numbers of patients at risk versus reported; and (3)"
+  },
+  {
+   "name": "Printed summary of reconstruction",
+   "description": "summary() prints the descriptive accuracy assessment of a reconstruction.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "To view the accuracy assessment results, simply call the summary() function."
+  },
+  {
+   "name": "Kaplan-Meier and cumulative hazard plots",
+   "description": "survreport() and the app's survival analysis tab plot Kaplan-Meier and cumulative hazard curves of the reconstructed data for one or two arms.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "Graph the Kaplan-Meier curves and the cumulative hazard curves for the reconstructed IPD"
+  },
+  {
+   "name": "Survival times for chosen probabilities",
+   "description": "Reports survival times with confidence intervals for user survival probabilities (e.g. the median).",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "report the survival times with confidence intervals for a given vector of survival probabilities"
+  },
+  {
+   "name": "Landmark survival probabilities with intervals",
+   "description": "Reports survival probabilities at regular times (user interval), with standard errors and 95% confidence intervals in the app.",
+   "area": "evidence and survival analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "For each treatment, the landmark survival probabilities, corresponding standard error, and 95% confidence interval (CI) are reported."
+  },
+  {
+   "name": "View reconstructed IPD table",
+   "description": "The app's first result tab shows the reconstructed individual patient data.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "the first tab Reconstructed IPD shows the individual patient data reconstructed from the data provided."
+  },
+  {
+   "name": "Downloadable report (PDF, HTML, Word)",
+   "description": "The app produces a concise report of the reconstruction in PDF, HTML or Word format.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM/",
+   "evidence": "Choose a report format PDF HTML Word Download Report"
+  },
+  {
+   "name": "Point-and-click web app, no installation",
+   "description": "The Shiny app runs in any browser without installing software, aimed at users without programming skills.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "the Shiny application does not require any installation, is not limited by the hardware of users' computers, and comes with a point-and-click feature"
+  },
+  {
+   "name": "R package for scripted use",
+   "description": "The R package performs the same steps in code for users who want to script or extend the reconstruction.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "The R package is beneficial for users with some programming skills, as they can perform the reconstruction of IPD within R or expand their future research on the package."
+  },
+  {
+   "name": "Video tutorials",
+   "description": "Videos show curve separation with Adobe Illustrator, extraction with DigitizeIt and with the app, and IPD reconstruction in the app.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM/",
+   "evidence": "The following video tutorials are provided to aid the use of the IPDfromKM method and the Shiny app."
+  },
+  {
+   "name": "Downloadable user guide",
+   "description": "A user guide can be downloaded from the app's User Guide tab.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM/",
+   "evidence": "User guide is available for download below."
+  },
+  {
+   "name": "Guidance for extracting good coordinates",
+   "description": "Advice to separate tangled curves first, extract many evenly spread points (80-100 per curve) and click both ends of each drop.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "Click on both the top and bottom points of the vertical segment at points where survival probability drops."
+  },
+  {
+   "name": "Example data, image and templates",
+   "description": "Bundled coordinates and numbers at risk from a head and neck cancer trial, the source image, and CSV/TXT templates in the app.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+   "evidence": "Two-column coordinates(X,Y) extracted from published Kaplan Meier curves by ScanIt software"
+  },
+  {
+   "name": "Validation by simulation and trial examples",
+   "description": "The paper validates the method against true data in simulations and against published trial results (median survival, hazard ratios), for three extraction tools.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "Extensive simulations and real-world data applications demonstrate that the proposed method has high accuracy and great reliability"
+  },
+  {
+   "name": "Contact form for author support",
+   "description": "A CONTACT link on the app host site sends questions to the authors, who reply by email.",
+   "area": "licensing, cost and support",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "Upon clicking on \"CONTACT,\" users will be able to fill out their contact information and specific questions."
+  },
+  {
+   "name": "Maintained hosted app",
+   "description": "The authors maintain and update the hosted app, so users need not update software.",
+   "area": "licensing, cost and support",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "we regularly maintain and update the application on the server, thus users do not have to worry about software updates."
+  },
+  {
+   "name": "Free open-source GPL-2 licence",
+   "description": "The R package is free software under GPL-2; the app is free to use.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=IPDfromKM",
+   "evidence": "License: GPL-2"
+  },
+  {
+   "name": "Platform independent",
+   "description": "Runs wherever R or a web browser runs.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8",
+   "evidence": "Operating system(s): Platform independent."
+  }
+ ],
+ "limits": [
+  {
+   "what": "The algorithm assumes uniform censoring, which may be violated in some trials.",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8"
+  },
+  {
+   "what": "Tangled curves with many censoring marks remain hard to separate for digitising, even with Adobe Illustrator.",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8"
+  },
+  {
+   "what": "Without reported numbers at risk, the reconstruction cannot be accurate.",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8"
+  },
+  {
+   "what": "When interval (number-at-risk) information is not available, the at-risk comparison graph is not shown.",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8"
+  },
+  {
+   "what": "Survival analysis of reconstructed data handles one or two arms only.",
+   "source_url": "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html"
+  },
+  {
+   "what": "The recommended accuracy thresholds are based on a limited number of examples.",
+   "source_url": "https://doi.org/10.1186/s12874-021-01308-8"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "The reconstructed IPD can be downloaded as a CSV file from the app.",
+   "why_unverified": "The app shows the IPD table and a report download; a data download button is not documented.",
+   "how_to_test": "In the app, load template radio_radioplus.csv with its risk times, press Begin Calculation and look for a download option on the Reconstructed IPD tab."
+  },
+  {
+   "claim": "The app reports a hazard ratio or log-rank test between two reconstructed arms.",
+   "why_unverified": "The paper reports hazard ratio accuracy in validation, but the app's secondary analysis tab is described only with curves, landmark probabilities and survival times.",
+   "how_to_test": "Run the two-arm template in the app and inspect the Secondary analysis tab and the downloaded report for a hazard ratio or test."
+  },
+  {
+   "claim": "The downloadable user guide documents further features.",
+   "why_unverified": "The guide is served only inside a live app session and could not be opened here.",
+   "how_to_test": "Open the app, go to User Guide, press Download user guide and read its contents."
+  },
+  {
+   "claim": "The hosted app (version 1.2.6.0, updated 2026) has features beyond the CRAN package (0.1.10, 2020).",
+   "why_unverified": "No changelog for either version was found (CRAN NEWS page not available).",
+   "how_to_test": "Compare the app's inputs and outputs with the package functions on the same example, e.g. Radiationdata radio arm."
+  }
+ ]
+}

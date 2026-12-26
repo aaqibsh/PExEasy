@@ -1,0 +1,730 @@
+{
+  "tool": "WARDEN (Workflows for Health Technology Assessments in R using Discrete EveNts)",
+  "slug": "warden",
+  "version": "2.0.6 (CRAN, released 2026-07-23); pkgdown site labelled 2.0.6.9000 with no further changes listed",
+  "date_read": "2026-12-26",
+  "maintainer": "Javier Sanchez Alvarez (contributors Gabriel Lemyre, Valerie Aponte Ribero); repository jsanchezalv/WARDEN",
+  "kind": "R package",
+  "licence_price": "GPL (>= 3); free on CRAN",
+  "platforms": "Any platform running R (>= 4.1.0); compiled C++ (Rcpp); parallel runs through future/doFuture",
+  "sources": [
+    {
+      "url": "https://cran.r-project.org/package=WARDEN",
+      "title": "CRAN: WARDEN 2.0.6",
+      "what": "Version, date, authors, licence, description (NICE TSD 15 aim), one vignette"
+    },
+    {
+      "url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html",
+      "title": "WARDEN reference manual",
+      "what": "All exported functions with arguments and details"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/",
+      "title": "WARDEN pkgdown home page",
+      "what": "Supported model types and feature list"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/reference/index.html",
+      "title": "WARDEN package index",
+      "what": "Functions grouped by core, resource-constrained, auxiliary, summary, statistics, distributions, utilities"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "title": "WARDEN changelog",
+      "what": "Release history 0.5 to 2.0.6"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html",
+      "title": "Article: WARDEN Explained",
+      "what": "Engine design, nested loops, random numbers, C++ queue, parallel engine"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html",
+      "title": "Article: Sick-Sicker-Dead model",
+      "what": "Inputs by level, events, reactions, outcomes, summaries, DSA, PSA"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_constrained.html",
+      "title": "Article: Resource Constrained SSD model",
+      "what": "Constrained DES with beds, queues, shared inputs, resource statistics"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/inputs_selector.html",
+      "title": "Article: How to Use the Automatic Input Selector",
+      "what": "input_block, pick_val_v, DSA/PSA/scenario switching, covaried parameters"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_eBC.html",
+      "title": "Article: Early Breast Cancer",
+      "what": "Larger DES example with log-normal times to event"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ipd.html",
+      "title": "Article: Using Individual Patient Data",
+      "what": "Fitting flexsurv models to IPD, simulated versus observed KM"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_markov.html",
+      "title": "Article: Cohort Markov Model",
+      "what": "Running a cohort Markov model in the DES framework"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_avoiding_cycles.html",
+      "title": "Article: How to Avoid Using Cycles to Speed Up Model",
+      "what": "Per-cycle outcomes, qtimecov, adj_val"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_uncertainty.html",
+      "title": "Article: Structural and Parametric Uncertainty",
+      "what": "Stochastic uncertainty by number of patients versus PSA"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_stream.html",
+      "title": "Article: Random Number Streams & Luck Adjustment",
+      "what": "random_stream and luck_adj"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_sobol.html",
+      "title": "Article: Quasi-Random Sobol Sequence vs. Purely Random",
+      "what": "Faster convergence with Sobol sequences"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_colon_degeling.html",
+      "title": "Article: Degeling (2025) using WARDEN instead of simmer",
+      "what": "Replication of a published simmer model"
+    },
+    {
+      "url": "https://jsanchezalv.github.io/WARDEN/articles/example_ScotCVD_LinBriggs.html",
+      "title": "Article: Lin and Briggs (2025) Scottish CVD DES using WARDEN",
+      "what": "Replication of a published DES"
+    }
+  ],
+  "features": [
+    {
+      "name": "Discrete event simulation for CEA",
+      "description": "run_sim simulates patients through events in continuous time per arm, with time-to-events (add_tte), event reactions (add_reactevt) and inputs (add_item), producing costs, LYs and QALYs.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html",
+      "evidence": "This document runs a discrete event simulation model in the context of a late oncology model to show how the functions can be used"
+    },
+    {
+      "name": "Markov and hybrid models in DES framework",
+      "description": "Cohort Markov or semi-Markov models (cycle events updating a trace) and hybrid models run within the same framework.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_markov.html",
+      "evidence": "In order to run a pure Markov model within these functions, we will define each event as each cycle."
+    },
+    {
+      "name": "Resource-constrained DES",
+      "description": "run_sim(constrained = TRUE) lets patients within an arm share resources and inputs, processing the event queue across patients in time order.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_constrained.html",
+      "evidence": "The model is executed in exactly the same way as before, but we just need to add constrained = TRUE to the arguments of run_sim."
+    },
+    {
+      "name": "Discrete resources with queues",
+      "description": "resource_discrete creates capacity-limited resources with priority queues (FIFO or LIFO), optional maximum queue length (M/M/c/k) and rejection rules.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+resource_discrete",
+      "evidence": "This system manages a fixed number of identical resource units that can be blocked (used) by patients and maintains a priority queue for waiting patients."
+    },
+    {
+      "name": "Resource usage statistics",
+      "description": "Resources report utilization, units in use, queue wait times, whether a patient queued, time in use and numbers blocked or queued.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "resource_discrete() gains new statistics methods: queue_wait_time(), queue_wait_time_current(), had_to_queue(), time_in_use(), utilization(), n_using(), total_patients_blocked(), and total_patients_queued()."
+    },
+    {
+      "name": "Seize and release helpers",
+      "description": "seize, release, seize_all (atomic all-or-none or sequential), release_all and release_if_using manage resources and schedule resume events for queued patients.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+seize_all",
+      "evidence": "seize_all() is a new helper that atomically seizes a list of resources in C++ under \"all_or_none\" or \"sequential\" policy"
+    },
+    {
+      "name": "Shared inputs across patients",
+      "description": "shared_input holds values shared or updated across patients (e.g. counters via shared_incr/shared_decr) in constrained models.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+shared_input",
+      "evidence": "Constructor for a lightweight \"shared or immutable\" value holder."
+    },
+    {
+      "name": "Resources cloned per arm",
+      "description": "discrete_resource_clone creates independent copies so each arm faces the same capacity.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+discrete_resource_clone",
+      "evidence": "Clone independent discrete resources"
+    },
+    {
+      "name": "Event queue functions",
+      "description": "new_event, modify_event, remove_event, get_event, has_event, next_event and queue functions manage each patient's events in a C++ queue.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/reference/index.html",
+      "evidence": "new_event() Add events to the queue for a patient; modify_event() Modify or add events for a patient; remove_event() Remove events for a patient"
+    },
+    {
+      "name": "Inputs at analysis, simulation, patient, arm level",
+      "description": "Inputs are loaded with delayed execution at sensitivity, simulation (common_all_inputs), patient (common_pt_inputs) and patient-arm (unique_pt_inputs) levels.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html",
+      "evidence": "Per Analysis (DSA, scenarios) ... Per Simulation (PSA or deterministic) ... Per Patient ... Per Arm"
+    },
+    {
+      "name": "Multiple arms with same patients",
+      "description": "arm_list defines interventions; each simulated patient is run through every arm with seeds cloned across interventions.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html",
+      "evidence": "WARDEN makes sure that the starting seed is cloned for a patient across interventions."
+    },
+    {
+      "name": "Event tie handling",
+      "description": "Simultaneous events are processed in the order declared in the initial event list.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "Event ties are processed in the order declared within the init_event_list argument"
+    },
+    {
+      "name": "Dynamic and recurrent events",
+      "description": "Reactions can create new events (e.g. adverse events) or repeat events during the simulation.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html",
+      "evidence": "one could potentially omit part of the modeling set in init_event_list and actually define new events dynamically through the reactions"
+    },
+    {
+      "name": "Parametric time-to-event draws",
+      "description": "draw_tte draws times from lognormal, normal, multivariate normal, Weibull (AFT/PH), log-logistic, Gompertz, generalized gamma, gamma, exponential, beta and Poisson-gamma using flexsurv coefficients and an HR.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+draw_tte",
+      "evidence": "dist The distribution; takes values 'lnorm','norm','mvnorm','weibullPH','weibull','llogis','gompertz','gengamma','gamma','exp','beta','poisgamma'"
+    },
+    {
+      "name": "Conditional quantile functions",
+      "description": "qcond_* functions give time to event conditional on survival so far for exponential, gamma, Gompertz, log-logistic, lognormal, normal, Weibull and Weibull PH; conditional Gompertz draws with bounds.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+qcond_weibull",
+      "evidence": "Conditional quantile function for weibull distribution"
+    },
+    {
+      "name": "Luck adjustment",
+      "description": "luck_adj updates a patient's random quantile when parameters change mid-simulation so event times stay consistent.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+luck_adj",
+      "evidence": "This function performs the luck adjustment automatically for the user, returning the adjusted luck number."
+    },
+    {
+      "name": "Time-varying covariates without cycles",
+      "description": "qtimecov draws a time to event from distributions whose parameters change over time (exp, gamma, lnorm, norm, weibull, llogis, gompertz), stepping by dt.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+qtimecov",
+      "evidence": "Simulate a time-to-event (TTE) from a parametric distribution with parameters varying over time."
+    },
+    {
+      "name": "Treatment waning hazard ratio",
+      "description": "waning_hr returns the effective HR at a time on treatment under linear, exponential or instant waning.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+waning_hr",
+      "evidence": "Returns the effective hazard ratio at a given time on treatment, accounting for waning of treatment effect."
+    },
+    {
+      "name": "Rescale remaining time by HR",
+      "description": "scale_remaining_time shrinks or stretches the time left to an event by a hazard ratio.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+scale_remaining_time",
+      "evidence": "Computes curtime + (event_time - curtime) / hr. Use inside event reactions to shrink or expand the remaining time to an event."
+    },
+    {
+      "name": "Poisson and negative binomial event processes",
+      "description": "rpoisgamma draws event times from Poisson or Poisson-gamma (negative binomial) processes, in R or C++.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+rpoisgamma",
+      "evidence": "Draw time to event (tte) from a Poisson or Poisson-Gamma (PG) Mixture/Negative Binomial (NB) Process"
+    },
+    {
+      "name": "Categorical draws",
+      "description": "draw_categorical and qcategorical return a category index from probabilities.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+draw_categorical",
+      "evidence": "Draw a categorical index from probabilities"
+    },
+    {
+      "name": "Beta and gamma from mean and SE",
+      "description": "rbeta_mse, qbeta_mse, rgamma_mse and qgamma_mse draw or invert beta and gamma distributions parameterized by mean and standard error.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/reference/index.html",
+      "evidence": "rgamma_mse() Draw from a gamma distribution based on mean and se ... rbeta_mse() Draw from a beta distribution based on mean and se"
+    },
+    {
+      "name": "Dirichlet from counts or means",
+      "description": "rdirichlet draws from transition counts and rdirichlet_prob from mean probabilities and standard errors.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+rdirichlet_prob",
+      "evidence": "Draw from a dirichlet distribution based on mean transition probabilities and standard errors"
+    },
+    {
+      "name": "Conditional multivariate normal and Dirichlet",
+      "description": "cond_mvn and cond_dirichlet compute conditional distributions given one known value.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+cond_mvn",
+      "evidence": "Calculate conditional multivariate normal values"
+    },
+    {
+      "name": "Patient profile resampling",
+      "description": "replicate_profiles samples patient profiles from a data frame to a target number, with weights and replacement options.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+replicate_profiles",
+      "evidence": "probabilities vector of probabilities with the same length as the number of rows of profiles. Does not need to add up to 1 (are reweighted)"
+    },
+    {
+      "name": "DES from individual patient data",
+      "description": "The IPD article fits flexsurv models to trial data and simulates from them, comparing simulated and observed Kaplan-Meier curves.",
+      "area": "evidence and survival analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ipd.html",
+      "evidence": "Parametric survival models are fit to the dummy OS and TTP IPD ... plot the Kaplan-Meier curves of the simulated OS and PFS against the observed Kaplan-Meier curves."
+    },
+    {
+      "name": "Cycle-like adjustments without cycles",
+      "description": "adj_val evaluates a time-varying expression (e.g. age utility adjustment) over an interval with discounting, so cycle events are not needed.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+adj_val",
+      "evidence": "This is useful for instances when adding cycles may not be desirable, so one can perform \"cycle-like\" calculations without needing cycles"
+    },
+    {
+      "name": "Ongoing, instant and per-cycle outcomes",
+      "description": "Utilities, costs and other outcomes are declared as ongoing (continuous), instantaneous at events, or per cycle, each discounted appropriately.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "util_ongoing_list ... util_instant_list ... util_cycle_list ... cost_ongoing_list ... cost_instant_list ... cost_cycle_list"
+    },
+    {
+      "name": "Separate discount rates for costs and QALYs",
+      "description": "drc and drq set discount rates for costs and for QALYs/other outcomes (default 3%).",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "If no drc or drq parameters are passed within sensitivity or common_all input lists, these are assigned a default value 0.03"
+    },
+    {
+      "name": "Vectorized discounting functions",
+      "description": "disc_ongoing_v, disc_instant_v and disc_cycle_v discount continuous, instantaneous and per-cycle values (C++ versions).",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+disc_ongoing_v",
+      "evidence": "Calculate discounted costs and qalys between events for vectors"
+    },
+    {
+      "name": "Forward or backward accumulation",
+      "description": "accum_backwards chooses whether an ongoing value applies until the next update or back to the previous one.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "If TRUE, the ongoing accumulators will count backwards ... If FALSE, the current value is applied between the current event and the next time it is updated."
+    },
+    {
+      "name": "Life-years without costs or utilities",
+      "description": "Models can run without costs or utilities, then only life-years are accounted.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "Now the model can be run without specifying utilities, costs or other outputs (only LYs will be accounted for)"
+    },
+    {
+      "name": "Individual patient data output",
+      "description": "ipd = 1 returns full patient-level event data, ipd = 2 aggregates by event; input_out adds chosen variables to the output.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "ipd Integer taking value 1 for full IPD data returned, and 2 IPD data but aggregating events"
+    },
+    {
+      "name": "Timed outputs at regular intervals",
+      "description": "timed_freq produces outputs at fixed time steps (e.g. every year).",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "timed_freq If NULL, it does not produce any timed outputs. Otherwise should be a number (e.g., every 1 year)"
+    },
+    {
+      "name": "Deterministic results summary",
+      "description": "summary_results_det reports costs, LYs, QALYs, ICER, ICUR and INMB of a simulation against a reference arm.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+summary_results_det",
+      "evidence": "Deterministic results for a specific treatment"
+    },
+    {
+      "name": "PSA results with intervals",
+      "description": "summary_results_sim gives mean and 95% intervals of costs, LYs, QALYs, ICER and ICUR (and INMB at a WTP) across PSA samples.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+summary_results_sim",
+      "evidence": "A data frame with mean and 95% CI of absolute costs, LYs, QALYs, ICER and ICUR for each intervention from the PSA samples"
+    },
+    {
+      "name": "Summary across DSA and scenarios",
+      "description": "summary_results_sens tabulates each sensitivity analysis's outputs per arm with INMB.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+summary_results_sens",
+      "evidence": "A data frame with each sensitivity output per arm"
+    },
+    {
+      "name": "Discounted and undiscounted totals",
+      "description": "Results hold discounted and undiscounted total LYs, QALYs and costs per arm.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+summary_results_sim",
+      "evidence": "total_lys_undisc ... total_qalys_undisc ... total_costs_undisc"
+    },
+    {
+      "name": "Extract PSA results",
+      "description": "extract_psa_result pulls per-simulation results for a treatment for further analysis.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+extract_psa_result",
+      "evidence": "Extract PSA results from a treatment"
+    },
+    {
+      "name": "Results print method",
+      "description": "print.warden_results shows numbers of analyses, simulations and arms with access hints.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "print.warden_results() is a new print method for results objects returned by run_sim() and run_sim_parallel()"
+    },
+    {
+      "name": "DSA and scenario analyses in one run",
+      "description": "sensitivity_bool, sensitivity_names (e.g. DSA_min, DSA_max, scenarios) and n_sensitivity loop through analyses automatically.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "sensitivity_bool A boolean to determine if Scenarios/DSA should be conducted."
+    },
+    {
+      "name": "Automatic input selector",
+      "description": "input_block and pick_val_v pick base, PSA or sensitivity values per parameter; parameters can be covaried, vectors, and spread across levels with offsets computed automatically.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/inputs_selector.html",
+      "evidence": "so that the model takes care of everything in terms of running a deterministic analysis, DSA, PSA, probabilistic DSA, or scenario analyses."
+    },
+    {
+      "name": "Probabilistic DSA",
+      "description": "PSA can run within each DSA or scenario iteration (psa_bool with sensitivity_bool).",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html",
+      "evidence": "Model Execution, probabilistic DSA ... The model is executed as before, just activating the psa_bool option"
+    },
+    {
+      "name": "Probabilistic sensitivity analysis",
+      "description": "n_sim simulations with psa_bool = TRUE draw parameters from distributions (pick_psa or r* functions) with seeds handled by the engine.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+pick_psa",
+      "evidence": "Helper function to create a list with random draws or whenever a series of functions needs to be called."
+    },
+    {
+      "name": "Stochastic (structural) uncertainty check",
+      "description": "An article shows repeating deterministic runs with increasing patient numbers and comparing coefficients of variation with PSA.",
+      "area": "validation and quality assurance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_uncertainty.html",
+      "evidence": "below we run 20 deterministic simulations for 50, 100, 500, and 1,000 patients, to show how the model outcome can change depending on the random seed used."
+    },
+    {
+      "name": "Cost-effectiveness acceptability curve",
+      "description": "ceac_des computes CEAC values from PSA results over WTP values.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+ceac_des",
+      "evidence": "Calculate the cost-effectiveness acceptability curve (CEAC) for a DES model with a PSA result"
+    },
+    {
+      "name": "EVPI from DES PSA",
+      "description": "evpi_des computes the expected value of perfect information over WTP values from PSA results.",
+      "area": "value of information",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+evpi_des",
+      "evidence": "Calculate the Expected Value of Perfect Information (EVPI) for a DES model with a PSA result"
+    },
+    {
+      "name": "Quasi-random Sobol sequences",
+      "description": "An article shows Sobol sequences instead of uniform random numbers to speed convergence of the ICER.",
+      "area": "computing and performance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_sobol.html",
+      "evidence": "It can clearly be seen that the random uniform approach makes the model converge much more slowly than the sobol sequences."
+    },
+    {
+      "name": "Parallel simulations",
+      "description": "run_sim_parallel runs the simulation loop on several cores (future/doFuture), with an expected 20-40% gain for larger PSAs.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html",
+      "evidence": "a parallel core/thread implementation is also available at the simulation level ... perhaps 20-40% speed increase for medium to large simulations"
+    },
+    {
+      "name": "C++ event queue and helpers",
+      "description": "Events use a C++ queue with unordered maps; discounting, conditional quantiles, qtimecov and luck_adj have Rcpp versions.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "Rcpp event based handler has been created using queues for high efficiency."
+    },
+    {
+      "name": "Progress bar",
+      "description": "Progress bars are shown for standard and parallel runs (progressr).",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "Progress bar added for both parallel and standard computing model"
+    },
+    {
+      "name": "Seed management",
+      "description": "L'Ecuyer-CMRG generator with unique seeds per simulation, patient and arm level, a user starting seed and overflow checks.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "The engine uses the L'Ecuyer-CMRG for the random number generator. Note that the random seeds are set to be unique in their category"
+    },
+    {
+      "name": "Random number streams",
+      "description": "random_stream pre-generates uniform numbers per object; draw_n takes the next one, optionally erroring when exhausted.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+random_stream",
+      "evidence": "Creates an environment (similar to R6 class) of random uniform numbers to be drawn from"
+    },
+    {
+      "name": "Static model validation",
+      "description": "validate_model checks arm coverage, event and reaction matching, seed overflow and dimensions before running.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+validate_model",
+      "evidence": "Performs static checks on the model inputs without running the simulation. Catches common configuration errors early."
+    },
+    {
+      "name": "Debug log mode",
+      "description": "debug = TRUE writes a log of inputs loaded and changed by reactions, exported even on error.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html",
+      "evidence": "The debug mode will store in a log the relevant data that is loaded or changed by the event reactions ... (also on error)."
+    },
+    {
+      "name": "Continue on error",
+      "description": "continue_on_error skips a failing simulation and continues with the rest.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim",
+      "evidence": "continue_on_error If TRUE, on error it will attempt to continue by skipping the current simulation"
+    },
+    {
+      "name": "Event interaction map",
+      "description": "extract_from_reactions lists items and events assigned or modified in each reaction and whether conditionally, as a table of model dependencies.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+extract_from_reactions",
+      "evidence": "Extract all items and events and their interactions from the event reactions list"
+    },
+    {
+      "name": "Input sanity checks",
+      "description": "Outcome accumulators must be scalars, NA event times are refused, and misplaced arguments raise guidance.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "run_sim() and run_sim_parallel() now validate that outcome accumulator variables (e.g., q_default, c_default) are scalar"
+    },
+    {
+      "name": "Replications of published DES models",
+      "description": "Articles rebuild Degeling et al. (2025, simmer) and Lin and Briggs (2025, Scottish CVD) models in WARDEN and compare results.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_colon_degeling.html",
+      "evidence": "showcase how the same model would be written with WARDEN instead of using simmer, reflecting on the advantages and disadvantages of each approach."
+    },
+    {
+      "name": "Unit tests and external validation",
+      "description": "The changelog reports model-run unit tests and updates from a contributor's validation comments.",
+      "area": "validation and quality assurance",
+      "how": "not clear",
+      "status": "partial",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html",
+      "evidence": "Added model run unit tests ... Update based on validation comments from Gabriel"
+    },
+    {
+      "name": "Script-based R interface",
+      "description": "Models are written in R code with the native pipe; no graphical interface is described.",
+      "area": "interface and workflow",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/reference/index.html",
+      "evidence": "Package index lists R functions only (run_sim, add_item, add_tte, add_reactevt ...)."
+    },
+    {
+      "name": "Aimed at HTA submissions (NICE TSD 15)",
+      "description": "The package states it aims to be submission-ready for HTA bodies in line with NICE DSU TSD 15 on patient-level simulation.",
+      "area": "licensing, cost and support",
+      "how": "not clear",
+      "status": "marketing",
+      "source_url": "https://cran.r-project.org/package=WARDEN",
+      "evidence": "aims to be submission-ready to relevant HTA bodies in alignment with 'NICE TSD 15'"
+    },
+    {
+      "name": "Free open-source licence",
+      "description": "GPL (>= 3) on CRAN with GitHub source and issues.",
+      "area": "licensing, cost and support",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://cran.r-project.org/package=WARDEN",
+      "evidence": "License: GPL (≥ 3) ... BugReports: https://github.com/jsanchezalv/WARDEN/issues"
+    },
+    {
+      "name": "Tutorial articles",
+      "description": "Thirteen articles: engine explained, SSD, constrained SSD, input selector, breast cancer, IPD, Markov, avoiding cycles, uncertainty, random streams, Sobol and two published-model replications.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/index.html",
+      "evidence": "Core Tutorials ... Other Tutorials and Best Practices"
+    }
+  ],
+  "limits": [
+    {
+      "what": "The parallel engine is only slightly faster (about 20-40%), costs 2-5 s to set up, and exports logs poorly on error.",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html"
+    },
+    {
+      "what": "Debug mode does not capture dynamic assignments (e.g. assign(paste0(...))).",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/warden_explained.html"
+    },
+    {
+      "what": "Only one event of each name per patient is allowed in the queue (since 2.0.0).",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/news/index.html"
+    },
+    {
+      "what": "Costs and QALYs used as outcomes should be of length 1, or the output is expanded and needs post-processing.",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim"
+    },
+    {
+      "what": "psa_bool is only a flag; the user must write the probabilistic inputs that use it.",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html"
+    },
+    {
+      "what": "In constrained models random numbers must be pre-drawn and r* functions should not be called in reactions; conditional random draws can break seed cloning.",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_constrained.html"
+    },
+    {
+      "what": "Competing-risk corrections are left to the user.",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html"
+    },
+    {
+      "what": "adj_val gives correct discounted but not undiscounted outcomes.",
+      "source_url": "https://jsanchezalv.github.io/WARDEN/articles/example_avoiding_cycles.html"
+    },
+    {
+      "what": "Some object names are protected (arm, curtime, evt, i, sens, simulation and others) and must not be used as inputs.",
+      "source_url": "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html#topic+run_sim"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "Plots (CE plane, CEAC curves) are produced by the package.",
+      "why_unverified": "Articles plot with user ggplot code; no plotting function in the reference index.",
+      "how_to_test": "Run the SSD article and check whether any WARDEN function returns a plot; compare with ls('package:WARDEN')."
+    },
+    {
+      "claim": "Hybrid models combining Markov and DES parts are supported.",
+      "why_unverified": "Listed on the home page without a dedicated example.",
+      "how_to_test": "Build a model whose cycle events update a cohort trace for one phase and event-driven patients for another, and check outputs."
+    }
+  ]
+}

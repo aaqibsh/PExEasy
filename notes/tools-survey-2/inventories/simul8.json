@@ -1,0 +1,1562 @@
+{
+ "tool": "Minitab Simul8",
+ "slug": "simul8",
+ "version": "Simul8 2026 (version 33); help site refreshed 2026-11-20; last Simul8 2025 service pack version 32 build 5220",
+ "date_read": "2026-12-26",
+ "maintainer": "Minitab, LLC (Simul8 Corporation)",
+ "kind": "general simulation (commercial desktop and web)",
+ "licence_price": "Annual subscription in Project, Business and Twin plans; prices on request; OptQuest add-on (not on monthly subscriptions); educational licences; trial via demo",
+ "platforms": "Windows 11 desktop (64-bit x86, no ARM); Simul8 Online/for the web in Chrome, Edge or Safari; Mac via web or virtualization",
+ "sources": [
+  {
+   "url": "https://support.minitab.com/en-us/simul8/sitemap.xml",
+   "title": "Minitab Simul8 Support sitemap",
+   "what": "List of the 949 help pages (last modified 2026-11-20); 521 pages downloaded and read selectively"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/what-s-new-in-simul8/",
+   "title": "What's New in Simul8",
+   "what": "Release notes Nov 2025 to Oct 2026: Minitab Dashboards, Quick Build, templates, licensing, Minitab Connect"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+   "title": "Trials",
+   "what": "Runs, confidence intervals, antithetic numbers, Trial Calculator, MORE plot"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/getting-started/accuracy-of-results/",
+   "title": "Accuracy of Results",
+   "what": "Statistical procedure for replications and confidence limits"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/experiment-builder/",
+   "title": "Experiment Builder",
+   "what": "Scenario experiments and results comparison"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/scenario-manager/",
+   "title": "Scenario Manager",
+   "what": "Legacy full-factorial scenario runs; version 30 note"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/distributions/",
+   "title": "Distributions",
+   "what": "Built-in and user-defined distribution types"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/sensitivity-analysis-for-distributions/",
+   "title": "Sensitivity Analysis for Distributions",
+   "what": "Plus/minus 10% sensitivity on named distributions"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/random-numbers/",
+   "title": "Random Numbers",
+   "what": "Streams, antithetic numbers, custom generator"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/state-charts/",
+   "title": "State Charts",
+   "what": "Work item states with healthcare example"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/simul8-finance/simul8-finance/",
+   "title": "Simul8 Finance",
+   "what": "Costs, revenues, finance report"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/kpi-summary/",
+   "title": "KPI Summary",
+   "what": "Run and trial results"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/optquest/optquest/",
+   "title": "OptQuest",
+   "what": "Optimization add-on and its licensing limit"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/r-integration-with-simul8/",
+   "title": "R integration with Simul8",
+   "what": "Running R scripts on results"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/creating-distributions-using-machine-learning/",
+   "title": "Creating Distributions Using Machine Learning",
+   "what": "R/Python ML distributions"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/simul8-com/simul8-com/",
+   "title": "Simul8 COM",
+   "what": "COM API"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/version-control/use-built-in-version-control-tools/",
+   "title": "Use Built-In Version Control Tools",
+   "what": "Version control and collaboration"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/parallel-processing/",
+   "title": "Parallel Processing",
+   "what": "Trials across cores and networked PCs"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/command-script/",
+   "title": "Command Script",
+   "what": "Batch scripting of runs"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/debugging/debugging-my-simulation/",
+   "title": "Debugging My Simulation",
+   "what": "Debugging tools overview"
+  },
+  {
+   "url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simul8-online/online-and-desktop/",
+   "title": "Online and Desktop",
+   "what": "Simul8 Online compatibility"
+  },
+  {
+   "url": "https://www.simul8.com/software/",
+   "title": "Simul8 features",
+   "what": "Vendor feature page (methods, Visual Logic, APIs, version control, OptQuest)"
+  },
+  {
+   "url": "https://www.simul8.com/software/pricing",
+   "title": "Compare Simul8 plans",
+   "what": "Project, Business, Twin plans; pricing on request; Decision Cloud"
+  },
+  {
+   "url": "https://www.simul8.com/software/system-requirements",
+   "title": "Simul8 system requirements",
+   "what": "Windows 11, x86-64, web and Mac options (updated 4 Feb 2025)"
+  },
+  {
+   "url": "https://www.simul8.com/support/service_packs/",
+   "title": "Simul8 Service Packs",
+   "what": "Versions: Simul8 2025 = version 32 (build 5220), Simul8 2026 = version 33"
+  },
+  {
+   "url": "https://www.simul8.com/software/faqs",
+   "title": "Simul8 FAQs",
+   "what": "Subscription, trial, support, Simul8 Online"
+  },
+  {
+   "url": "https://www.simul8.com/education/",
+   "title": "Simul8 for education",
+   "what": "Educational licences"
+  },
+  {
+   "url": "https://www.simul8.com/applications/healthcare/",
+   "title": "Simul8 for healthcare",
+   "what": "Healthcare marketing and case studies"
+  },
+  {
+   "url": "https://www.simul8.com/applications/pharmaceutical-and-medical-devices/demonstrate-pharmaceutical-and-medtech-value-using-simulation",
+   "title": "Demonstrate value and increase reimbursement",
+   "what": "Health economics and market access marketing"
+  },
+  {
+   "url": "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "title": "NICE DSU TSD 15: Cost-effectiveness modelling using patient-level simulation",
+   "what": "Lists Simul8 documentation and code for the TSD example"
+  },
+  {
+   "url": "https://sheffield.ac.uk/media/34209/download?attachment",
+   "title": "TSD 15 Appendix C: Simul8 documentation",
+   "what": "Annotated Simul8 model of an osteoporosis DES with manual discounting of costs and QALYs"
+  },
+  {
+   "url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "title": "Yago and Diez 2023, DESnets (Mathematics 11:1602)",
+   "what": "Peer-reviewed comparison implementing a DES CEA in Simul8, Arena and others; run times"
+  }
+ ],
+ "features": [
+  {
+   "name": "Discrete event simulation of work items",
+   "description": "Models a process as objects (start points, queues, activities, resources, end points) through which work items such as patients flow, with an event-driven clock.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/key-concepts-overview/",
+   "evidence": "A Simul8 simulation is made up of Objects in a structure. Work items ... travel through the structure with objects controlling their flow."
+  },
+  {
+   "name": "Agent-based modelling (vendor claim)",
+   "description": "The vendor lists agent-based modelling of individual people or machines among its methods; the help pages opened do not describe a separate agent-based toolkit.",
+   "area": "model structures",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/software/",
+   "evidence": "Agent-based: Model the behavior of individual people or machines to understand their impact on a process."
+  },
+  {
+   "name": "Continuous process objects (tanks, pipes)",
+   "description": "Process objects such as tanks, pipes and process ovens model continuous material flow and can be mixed with discrete objects.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/objects/process-objects/what-s-different-about-process-objects/",
+   "evidence": "the process objects handle material in a way that is much more efficient in circumstances where most of the work material is the same"
+  },
+  {
+   "name": "Hybrid simulation methods (vendor claim)",
+   "description": "Marketing states that discrete event, agent-based and continuous techniques can be combined in one simulation.",
+   "area": "model structures",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/software/",
+   "evidence": "Hybrid: Combine different techniques in one simulation to model a limitless range of processes."
+  },
+  {
+   "name": "State charts for work item states",
+   "description": "Work items can move between states (e.g. healthy, mild, severe) on state-chart diagrams with transition rates or decision points; activity timing and routing can depend on the state.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/state-charts/",
+   "evidence": "can especially be useful in healthcare simulations ... simulating how a patient's illness may progress while they are treated in the hospital"
+  },
+  {
+   "name": "State-dependent activity timing and routing",
+   "description": "An activity's duration can last until a work item enters or leaves a state, and routing out can be conditioned on the current state.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/state-chart-timing-routing/",
+   "evidence": "control an Activity's operation time based on how long it takes for a Work Item to be in, or to not be in, a particular state"
+  },
+  {
+   "name": "Labels as per-entity attributes",
+   "description": "Labels (text or number) attached to each work item store individual characteristics such as illness type and drive routing, timing, priority and batching.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/labels/labels/",
+   "evidence": "you might attach a Label \"Illness\" to Work Item type \"Patients\" ... Labels can contain either text or numbers."
+  },
+  {
+   "name": "Special labels for priority and pre-emption",
+   "description": "Reserved label names (Priority, Due, Quantity, Work Type) give built-in behaviour such as interrupting lower-priority work and reporting by work type.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/labels/special-labels/",
+   "evidence": "The Priority Label is used when some Work Items may need to interrupt other Work Items at an Activity."
+  },
+  {
+   "name": "Global data items in Information Store",
+   "description": "Global variables of type number, text, time, spreadsheet, multi-dimensional array or object reference hold model-wide parameters and running totals.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/information-store/types-of-global-data-items/",
+   "evidence": "Global Data Items can store different types of data: Number ... Text ... Time ... Spreadsheet ... Multi-dimensional Array ... Simulation Object"
+  },
+  {
+   "name": "Internal spreadsheets for input tables",
+   "description": "Internal spreadsheets hold tables of values that formulas, distributions and Visual Logic can read or write, with formatting, buttons and charts.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/information-store/spreadsheet/",
+   "evidence": "A Simul8 Spreadsheet is a Global Data Item that can contain many values - text or numeric."
+  },
+  {
+   "name": "Multi-dimensional arrays",
+   "description": "Arrays with any number of dimensions can be defined in the Information Store and set or read with Visual Logic.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/information-store/multi-dimensional-arrays/",
+   "evidence": "A 4 dimensional array (a number of identically sized cubes) with 3 cubes each with 10 rows, 5 columns and 6 layers"
+  },
+  {
+   "name": "Resources constraining activities",
+   "description": "Resources (e.g. doctors, nurses, beds) must be available for activities to start; pools, schedules and shift dependence are supported.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/resources/resources/",
+   "evidence": "Resources constrain when work can take place at Activities ... a doctors' appointment can only occur when there is a doctor present"
+  },
+  {
+   "name": "Shifts and calendars",
+   "description": "Shift patterns and calendars set working times, start dates and non-working periods for activities, resources and start points.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/calendars/",
+   "evidence": "Calendars ... enable you to: Set a start date of your simulation; Control more complex patterns of working days"
+  },
+  {
+   "name": "Routing out by condition",
+   "description": "Work items are routed by conditional statements that can reference any simulation property, label or variable.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/routing/routing-out-by-condition/",
+   "evidence": "The Work Item routing is determined by set of conditional statements that can reference any property within the simulation"
+  },
+  {
+   "name": "Routing by machine learning (R or Python)",
+   "description": "Routing decisions can be delegated to a trained ML model saved as an R .RDS function or a Python script.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/routing/routing-using-machine-learning/",
+   "evidence": "Routing Out by ML is available from Simul8 2022 onwards ... You can either use R or Python."
+  },
+  {
+   "name": "Interruptible activities (pre-emption)",
+   "description": "Activities can be interrupted by higher-priority work items, with the remaining work time stored in a Due label.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/interruptible/",
+   "evidence": "An Activity can be interrupted in its work on a Work Item by a Work Item arriving from another Activity."
+  },
+  {
+   "name": "Sub-processes for model hierarchy",
+   "description": "Groups of objects can be hidden inside nested sub-processes to show a large model at several levels.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/objects/sub-process/",
+   "evidence": "creating a Sub-Process or even a Sub-Process within a Sub-Process"
+  },
+  {
+   "name": "Reusable components",
+   "description": "Groups of objects can be saved as new reusable component objects, optionally sealed and password protected.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/components/components/",
+   "evidence": "they can be sealed up and password protected so their internal information is safe from adjustment"
+  },
+  {
+   "name": "High-volume batch processing",
+   "description": "High Volume mode processes large numbers of work items in batches for speed when individual items need not be distinguished.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/high-volume/",
+   "evidence": "High Volume lets Simul8 process large numbers of transactions very quickly in batches"
+  },
+  {
+   "name": "Arrivals read from CSV file",
+   "description": "Start points can generate work items at exact times read from a CSV file and assign their label values.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/arrivals-start-point/arrival-times-from-csv-file/",
+   "evidence": "This feature reads from a CSV file the exact times Work Items should be generated at a Start Point. It can also assign Label values"
+  },
+  {
+   "name": "Run length in years",
+   "description": "The results collection period can be set in days, weeks, months, years or the chosen time unit.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/results-collection-period/",
+   "evidence": "you can change it to run for days, weeks, months, years, or your specified simulation time unit"
+  },
+  {
+   "name": "Warm-up period",
+   "description": "A warm-up time runs before results collection starts; the help gives a procedure for choosing its length.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/clock/warm-up-period/",
+   "evidence": "The warm up time is the time that the simulation will run before starting to collect results."
+  },
+  {
+   "name": "Quick Build table-driven model creation",
+   "description": "A simulation is generated from tables of setup, arrivals, resources, activities and routing instead of drawing flowcharts.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/getting-started/quick-build/",
+   "evidence": "Quick Build only requires 5 steps to build your simulation: Setup, Arrivals, Resources, Activities and Routing."
+  },
+  {
+   "name": "Process-mined model generation",
+   "description": "A simulation structure can be built from an event log (unique ID, activity, start time columns).",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/importing/process-mining/",
+   "evidence": "As a minimum, the Unique ID, Activity, and Start Time columns will need to be assigned."
+  },
+  {
+   "name": "Import from BPMN, Visio, XPDL",
+   "description": "Process diagrams from BPMN XML, Microsoft Visio, XPDL and Minitab Workspace maps can be converted into simulations.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/importing/importing-bpmn/importing-bpmn/",
+   "evidence": "Simul8 will then convert your BPMN diagram into a simulation."
+  },
+  {
+   "name": "XML model file format",
+   "description": "Models can be saved and opened as XML (.xs8) so they can be edited in an XML editor or changed by other programs.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/importing/importing-xml/xml/",
+   "evidence": "Use the File menu, Save As option and select XML to save a Simul8 file as the XML format ready for editing in an XML editor"
+  },
+  {
+   "name": "Connect multiple simulations via CSV",
+   "description": "Outputs of one simulation (exit times) can feed arrivals of another through CSV files.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/connect-multiple-simulations/",
+   "evidence": "it's possible to have multiple simulations connected to each other, so what happens in one simulations affects what happens in another"
+  },
+  {
+   "name": "Built-in statistical distributions",
+   "description": "Classical distributions are provided: exponential, fixed, normal, uniform, average, beta, Bernoulli, binomial, Erlang, gamma, geometric, log-normal, negative binomial, Pearson V/VI, Poisson, rounded uniform, triangular, Weibull.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/distributions/",
+   "evidence": "Simul8 allows you to create your own distributions, however certain classical statistical distributions are provided."
+  },
+  {
+   "name": "Named distributions reused across objects",
+   "description": "A named distribution can be applied in many places and its parameters changed once, including from Visual Logic.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/named-distributions/",
+   "evidence": "you could create a distribution named 'MACHDIST', apply the distribution to all machines, and easily update the distribution's parameters"
+  },
+  {
+   "name": "Probability profile (empirical) distributions",
+   "description": "User-defined discrete or interpolated continuous distributions from percentages, pasteable from Excel frequency or cumulative tables.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/probability-profile/",
+   "evidence": "Probability Profiles can be configured to generate any shape of Distribution desired"
+  },
+  {
+   "name": "Bounded (truncated) distributions",
+   "description": "Any standard or named distribution can be given upper and lower limits, with optional resampling of out-of-range values.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/bounded-distribution/",
+   "evidence": "a standard distribution that has additional upper and lower limits set ... the distribution can be resampled - tick the ReSample check box"
+  },
+  {
+   "name": "Combination (summed) distributions",
+   "description": "Samples from several distributions are added together to create special shapes.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/combination-distributions/",
+   "evidence": "A combination distribution adds together samples from a number of individual distributions."
+  },
+  {
+   "name": "Time-dependent distributions",
+   "description": "A sequence of named distributions applies in different time slots of the day.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/time-dependent-distributions/time-dependent-distributions/",
+   "evidence": "Time dependent distributions are made up of a sequence of Named distributions."
+  },
+  {
+   "name": "Time-absolute distributions",
+   "description": "Events are scheduled at given times of day with a distribution for variability around each time.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/time-absolute-distributions/",
+   "evidence": "A time absolute distribute lets you specify when you want something to happen"
+  },
+  {
+   "name": "Label-based distributions",
+   "description": "The distribution used for sampling is chosen by a label on each work item, e.g. consultation time by illness.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/label-based-distributions/",
+   "evidence": "if patients in a hospital all have to see a doctor, but the average time they spend with the doctor is dependent on their illness"
+  },
+  {
+   "name": "External distributions from Excel data",
+   "description": "Timings can be drawn in sequence from a column, row or cell of an Excel workbook, repeating when exhausted.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/external-distributions/",
+   "evidence": "If the Start Point requires more arrivals than the data you have, Simul8 will repeat the data."
+  },
+  {
+   "name": "Distribution values from spreadsheet cells",
+   "description": "A distribution dialog can reference a fixed or variable-indexed cell of an internal spreadsheet.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/access-information-store/",
+   "evidence": "You can reference a fixed cell in the spreadsheet (eg. MySheet[1,1]) or use a variable to look up the cell"
+  },
+  {
+   "name": "Distribution viewer histogram",
+   "description": "Shows a histogram of up to one million samples from the chosen distribution and parameters.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/distribution-viewer/",
+   "evidence": "This allows you to sample from the distribution, up to 1 million times, to generate a dataset which is used to draw the histogram"
+  },
+  {
+   "name": "Distribution summary grid",
+   "description": "All distributions in a model are listed and editable in one grid that can be copied to other applications.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/distribution-summary/",
+   "evidence": "The Distribution Summary allows all the Distributions in a simulation to be viewed in one grid."
+  },
+  {
+   "name": "Machine-learning distributions (R or Python)",
+   "description": "A distribution can call a trained ML model (R .RDS function or Python prediction function) using labels or properties as inputs; not available in Simul8 Online.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/creating-distributions-using-machine-learning/",
+   "evidence": "To create a distribution using Machine Learning algorithms, you can either use R or Python."
+  },
+  {
+   "name": "Sliders for run-time inputs",
+   "description": "On-screen sliders change a global variable even while the simulation runs.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/design-and-visualization/views-and-display/sliders/",
+   "evidence": "Sliders let you update a variable value by sliding a bar up and down, even while your simulation is running."
+  },
+  {
+   "name": "Custom dialogs and wizards for inputs",
+   "description": "Model builders can create dialogs or wizard sequences that let non-modellers view and change Information Store data and parameters.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/customization/dialogs/",
+   "evidence": "This makes it very easy for someone to use the simulation without previous knowledge of how to build simulations"
+  },
+  {
+   "name": "Excel interface via Visual Logic",
+   "description": "Visual Logic can read from and write to Excel so clients can run experiments from an Excel front end.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/creating-an-excel-interface/",
+   "evidence": "connecting to EXCEL enables clients who don't use Simul8 to interact with it through EXCEL"
+  },
+  {
+   "name": "Excel connections import/export",
+   "description": "Point-and-click connections import data from or export results to Excel sheets, also in Simul8 Online.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/spreadsheets/excel-connections/",
+   "evidence": "With the Excel Connections feature, you are able to import and export data and results in just a few clicks."
+  },
+  {
+   "name": "Google Sheets connections",
+   "description": "Data and results can be imported from and exported to Google Sheets after signing in to a Google account.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/spreadsheets/google-sheets-connections/",
+   "evidence": "you can import and export data and results between Simul8 and Google Sheets"
+  },
+  {
+   "name": "SQL and ODBC database connections",
+   "description": "Simul8 can query, insert, update and delete records in SQL data sources via its own connections or ODBC.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/sql/sql/",
+   "evidence": "Simul8 SQL is an extremely powerful way of reading and writing data to and from a data source."
+  },
+  {
+   "name": "Minitab Connect data integration",
+   "description": "Prepared data from Minitab Connect can be imported into internal spreadsheets, refreshed, and outputs published back.",
+   "area": "inputs and parameters",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/minitab-connect-integration/",
+   "evidence": "import governed, refreshable, and prepared data directly from Minitab Connect into Minitab Simul8"
+  },
+  {
+   "name": "Sensitivity analysis for named distributions",
+   "description": "Runs trials with each selected named distribution reduced and increased by 10% and reports a 0-1 sensitivity measure and a flag when results leave their confidence limits.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/sensitivity-analysis-for-distributions/",
+   "evidence": "The trial mean with the distribution reduced by 10% ... increased by 10% ... A measure of the sensitivity of the result to this distribution"
+  },
+  {
+   "name": "Experiment Builder for scenario runs",
+   "description": "Defines named experiments that change objects, distributions, global variables, spreadsheets, shifts or clock settings, runs them as runs or trials and tabulates KPIs against baseline.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/experiment-builder/",
+   "evidence": "allows you to run different experiments, with the same simulation, one after the other ... without the need for any Visual Logic code"
+  },
+  {
+   "name": "Scenario Manager full-factorial runs (legacy)",
+   "description": "Legacy tool that runs every combination of decision-factor values (ranges or lists), with line charts and text export; replaced by Experiment Builder.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/scenario-manager/",
+   "evidence": "Simul8 will run every combination of decision factor value."
+  },
+  {
+   "name": "Export experiment results to text",
+   "description": "Experiment Builder can copy results or write them automatically to a .TXT file each time experiments run.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/experiment-builder/",
+   "evidence": "Enter the location of the .TXT file you wish to export to and Simul8 will automatically print the results in this file"
+  },
+  {
+   "name": "Trials of multiple runs",
+   "description": "A trial repeats the run with different random number streams (default 5 runs) and summarises KPIs across runs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+   "evidence": "A Trial is a series of runs, performed with the same settings for all parameters. The only thing changing are the \"random numbers\""
+  },
+  {
+   "name": "Confidence intervals on trial KPIs",
+   "description": "Trial results show the mean with low and high confidence limits; 80, 90, 95, 98, 99.8 and 99.9% limits are available.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+   "evidence": "When you run a trial, your KPI summary results are displayed as confidence intervals rather than just single numbers."
+  },
+  {
+   "name": "Trial Calculator for number of runs",
+   "description": "Recommends the number of runs needed to reach a required precision of the confidence limits for chosen KPIs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+   "evidence": "The Trial Calculator recommends a number of runs to use for trials ... based on your required precision of the confidence limits"
+  },
+  {
+   "name": "Extend a completed trial",
+   "description": "Adds runs to a finished trial to narrow confidence limits without re-running earlier runs.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+   "evidence": "The EXTEND button allows an already completed Trial to be extended to a new number of runs"
+  },
+  {
+   "name": "Antithetic random numbers",
+   "description": "Reverses all random number streams for variance reduction or to test the influence of random numbers.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/random-numbers/",
+   "evidence": "Antithetic Random numbers can be used for variance reduction in trials."
+  },
+  {
+   "name": "Separate random streams per sampling point",
+   "description": "Each sampling place uses its own stream; 30,000 stream sets are available, resettable, auto-changing or individually seeded.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/random-numbers/",
+   "evidence": "Each place where random numbers are used within a simulation uses a separate stream of random numbers."
+  },
+  {
+   "name": "Replaceable random number generator (DLL)",
+   "description": "The internal generator can be replaced by a user-supplied DLL; Mersenne Twister source and DLL are supplied.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/random-numbers/",
+   "evidence": "Simul8's internal random number generator can be replaced by any random number generator simply by supplying a DLL"
+  },
+  {
+   "name": "Save and reload random seeds",
+   "description": "Visual Logic commands save all random seeds to a CSV or text file and reload them after a model rebuild.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-commands/functional-commands/save-random-seeds-to-file/",
+   "evidence": "Saves all the random number seeds used in the simulation to a file for later reload after simulation rebuild."
+  },
+  {
+   "name": "MORE plot of risk and error",
+   "description": "After a trial, plots the frequency of run results per KPI with confidence interval, 5th and 95th percentiles and likely/unlikely ranges.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/more-plot/",
+   "evidence": "The MORE Plot will display: The frequency of all trial run results in a graph ... 5th and 95th Percentiles of all runs"
+  },
+  {
+   "name": "Confidence limits accessible in Visual Logic",
+   "description": "A command returns any confidence limit of a KPI Summary result to a variable for custom calculations.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-commands/functional-commands/get-confidence-limit-from-results/",
+   "evidence": "Any of the confidence limit values from the KPI Summary."
+  },
+  {
+   "name": "Optimization with OptQuest",
+   "description": "OptQuest add-on searches decision variables from the KPI Summary to optimise objectives subject to constraints; not available on monthly subscriptions.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/optquest/optquest/",
+   "evidence": "OptQuest is an integration that can be added to an existing Simul8 license, allowing you to incorporate optimization within your simulation models."
+  },
+  {
+   "name": "KPI Summary of chosen results",
+   "description": "Collects selected results updated at the end of each run (single values) and each trial (confidence intervals).",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/kpi-summary/",
+   "evidence": "The information in the KPI summary window is updated at the end of each simulation run ... and also at the end of each simulation trial."
+  },
+  {
+   "name": "Results Manager",
+   "description": "Combines KPI monitor, KPI history, Experiment Builder, all-object summary and custom reports.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/results-manager/",
+   "evidence": "The Results Manager has 5 sections: KPI Monitor, KPI History, Experiment Builder, All Object Summary, and Custom Reports."
+  },
+  {
+   "name": "KPI History comparison of runs",
+   "description": "Automatically logs KPI Summary results of over 200 runs or trials, colouring improvements and deteriorations against the base run.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/kpi-history/",
+   "evidence": "The Compare table stores the data from the KPI Summary after each Run or Trial and will store over 200 runs worth of data."
+  },
+  {
+   "name": "Custom result variables",
+   "description": "Any variable added to the KPI Summary is recorded per run with averages and confidence limits across trials.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/making-your-own-results/",
+   "evidence": "You just need to create a data item (a variable) to record the values and add it to the KPI Summary."
+  },
+  {
+   "name": "Patient-level costs and QALYs via Visual Logic",
+   "description": "In the NICE DSU TSD 15 example, discounted costs and QALYs were accrued per patient in Visual Logic formulas; no built-in discounting is shown.",
+   "area": "results and outcomes",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://sheffield.ac.uk/media/34209/download?attachment",
+   "evidence": "SET Temp = EXP[Time of Death*[0-DRBi]] # this line and next three lines calculate discounted QALYs"
+  },
+  {
+   "name": "High Level Analytics Panel",
+   "description": "Shows highlights (most and least utilised areas), KPI behaviour over the run and process information.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/high-level-analytics-panel/",
+   "evidence": "The High Level Analytics Panel is a selection of key results about your process."
+  },
+  {
+   "name": "Time interval results",
+   "description": "Records KPIs at set time intervals (optionally including warm-up) to show performance over time.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/time-interval-results/",
+   "evidence": "Time Interval Results allow you to measure your KPIs at specific time intervals"
+  },
+  {
+   "name": "TimeView Gantt chart of object states",
+   "description": "Displays a Gantt-style chart of the state of selected objects across simulated time.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/timeview/",
+   "evidence": "TimeView shows a Gantt chart-style view of the state of any of your simulation objects across time."
+  },
+  {
+   "name": "Results by work type or group",
+   "description": "Reports average, minimum and maximum working and waiting times by work type label and object group.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/results-by-work-type-group/",
+   "evidence": "It reports: Average, Minimum and Maximum for both Working time and Waiting time across the entire simulation"
+  },
+  {
+   "name": "Simul8 Finance costs and revenues",
+   "description": "Capital, time-based and unit costs on objects, revenues at end points and fixed overheads produce an income statement, finance report and KPI tiles.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/simul8-finance/simul8-finance/",
+   "evidence": "The Simul8 Finance feature calculates the financial impact of the ideas you simulate."
+  },
+  {
+   "name": "Finance matrix for all objects",
+   "description": "Edits capital, time and unit costs of every object in one table, importable from and exportable to an internal spreadsheet.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/simul8-finance/finance-matrix/",
+   "evidence": "The Finance Matrix will allow you to change the financial inputs for all simulation objects in your simulation."
+  },
+  {
+   "name": "Finance settings, targets and currency",
+   "description": "Sets currency, financial goal, priority (profit, cost or revenue), baseline and target shown in KPI tiles and the finance report.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/simul8-finance/finance-settings/",
+   "evidence": "The Currency can be changed to the most suitable option ... the Financial Priority can be selected"
+  },
+  {
+   "name": "Overhead costs not tied to objects",
+   "description": "Fixed costs and revenues not triggered by work items can be entered or changed with Visual Logic.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/non-object-based-costs-and-revenues/",
+   "evidence": "use Finance Settings on the Build tab to enter fixed costs and revenues"
+  },
+  {
+   "name": "Cost by work type report",
+   "description": "Reports lowest, average and highest cost of producing each work type.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/cost-by-work-type/",
+   "evidence": "Cost by Work Type is a report on how much it has cost to produce each type of work flowing through your process."
+  },
+  {
+   "name": "Charts from object results",
+   "description": "Histograms, pie charts and time series are created from object results; histograms cover queue waiting and time in system.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/charts/charts/",
+   "evidence": "From the Results dialog of each simulation object you can create charts of the key data automatically"
+  },
+  {
+   "name": "Customizable charts",
+   "description": "Line, step, area, stacked area, bar and stacked bar charts of any expression, floating or pinned on the model window.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/charts/customizable-charts/",
+   "evidence": "you can choose from the following options; Line, Step, Area, Area Stacked, Bar ... Bar Stacked"
+  },
+  {
+   "name": "Charts from spreadsheet data",
+   "description": "Charts can display columns of an internal spreadsheet updated by Visual Logic during the run.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/charts/charts-from-spreadsheets/",
+   "evidence": "You can also create a customizable chart of the data you have stored in an internal spreadsheet."
+  },
+  {
+   "name": "Transaction logs of individual work items",
+   "description": "Logs by area, object or resource record times, costs and label values for each work item or resource.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/transaction-logs/transaction-logs/",
+   "evidence": "Tracks how work items move through simulation objects, including time in, time out, object type, and selected label values."
+  },
+  {
+   "name": "Exit times and labels to CSV",
+   "description": "Writes the exit time and all label values of each work item leaving an end point to a CSV file.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/exit-times-to-csv-file/",
+   "evidence": "This feature writes to a csv file the exact times Work Items exited a simulation. It will also record all Label values."
+  },
+  {
+   "name": "Carbon emissions tracking",
+   "description": "Energy consumption and carbon emissions can be attached to objects and reported.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/carbon-emissions/",
+   "evidence": "Our carbon features allow you to analyze sustainability factors such as energy consumption and carbon emissions."
+  },
+  {
+   "name": "Results export to Excel, Minitab, files",
+   "description": "KPI Summary results are exported at end of run or trial to Excel, Minitab or .txt/.csv/.rtf files.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/export/results-export/",
+   "evidence": "Simul8 will export results to Excel and Minitab, as well as to a File (.txt, .csv, .rtf)."
+  },
+  {
+   "name": "Export to Word, Excel, PowerPoint templates",
+   "description": "Maps chosen results, expressions and spreadsheet ranges to fields in Word, Excel or PowerPoint templates after a run or trial.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/export/export-to-template/",
+   "evidence": "a selection of key results to be exported from Simul8 to a template in Microsoft Word, Excel, or PowerPoint"
+  },
+  {
+   "name": "Export model views and KPIs to PDF",
+   "description": "Model views, the KPI Summary and custom reports can be saved as PDF.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/export/export-to-pdf/",
+   "evidence": "you can save different simulation model views, the KPI Summary, and Custom Reports to PDF Format"
+  },
+  {
+   "name": "Minitab export for statistical analysis",
+   "description": "Writes KPI results of each run or trial to a Minitab worksheet for regression, ANOVA or DOE.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/export/minitab-export/",
+   "evidence": "It allows use of any of Minitab's features to analyze the impact of decision variables on outcomes"
+  },
+  {
+   "name": "Custom drag-and-drop reports",
+   "description": "Reports are built by dragging results and information onto a page, without code, and exported to PDF.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/customization/custom-reports/",
+   "evidence": "No coding experience is required for building a Custom Report, and it can be exported to a PDF format."
+  },
+  {
+   "name": "Save KPI results as text",
+   "description": "The KPI Summary can be saved to a text file at the end of a run or trial.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/save-results-as-text/",
+   "evidence": "The contents of the KPI Summary can be saved to a Text file."
+  },
+  {
+   "name": "Automatic model documentation file",
+   "description": "Creates a formatted file listing all objects and dialog settings for reports or offline review.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/documentation/",
+   "evidence": "creates a formatted file that documents the simulation ... information about all the objects in the simulation and the settings"
+  },
+  {
+   "name": "R script integration for results",
+   "description": "Exports results to CSV and runs an R script at end of run or trial, by button or Visual Logic; built-in box plots of trial KPIs.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/r-integration-with-simul8/",
+   "evidence": "The R integration with Simul8 allows you to export data to R and run scripts directly from Simul8."
+  },
+  {
+   "name": "Share results to Minitab Dashboards",
+   "description": "Publishes summary results, spreadsheets and global data to an interactive Minitab Dashboard; needs Twin edition and Minitab Solution Center.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/share_simulations/share-simulation-results-with-minitab-dashboards/",
+   "evidence": "Share creates a dashboard that stakeholders can use to explore results ... without installing Minitab Simul8."
+  },
+  {
+   "name": "Drag-and-drop visual model building",
+   "description": "Models are drawn from building blocks on a canvas without coding.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/software/",
+   "evidence": "Model any business process using a drag-and-drop interface that's completely focused around speed to build and run simulations."
+  },
+  {
+   "name": "2D animation of model runs",
+   "description": "Work items move on screen, queues and activity states are shown, and animation speed is adjustable.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/design-and-visualization/graphics/animation/",
+   "evidence": "Simul8 provides animation so that you can observe the process as it runs."
+  },
+  {
+   "name": "Visual Logic simulation language",
+   "description": "Simul8's scripting language controls detailed behaviour at events such as on reset, end run, end trial and object events.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic/",
+   "evidence": "Visual Logic is Simul8's Simulation Language. It lets you build detailed logic into your simulation"
+  },
+  {
+   "name": "Visual Logic event hooks",
+   "description": "Code can run before/on reset, at start, end of run, end of trial, end of warm-up and at object events.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/where-can-you-use-visual-logic/",
+   "evidence": "On End Trial: When the simulation has finished running all the runs in a trial."
+  },
+  {
+   "name": "Logic Writer free-typing code editor",
+   "description": "Code can be typed directly with predictive completion of commands, objects, variables and labels.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/writing-code-with-logic-writer-mode/",
+   "evidence": "Logic Writer ... allow the user to free-type directly into the Visual Logic window, rather than using a right-click wizard"
+  },
+  {
+   "name": "User-defined functions with parameters",
+   "description": "Visual Logic sections returning a RESULT act as reusable functions with parameters and local variables.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/functions/",
+   "evidence": "A function is a Visual Logic section that returns a value."
+  },
+  {
+   "name": "Math functions (EXP, LOG, others)",
+   "description": "Formula editor math functions include ABS, EXP, LOG, trigonometric, time extraction, RANDOM and INSET.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/math-functions/",
+   "evidence": "EXP Returns e to the power of the parameter (natural anti-log)."
+  },
+  {
+   "name": "Visual Logic libraries for code reuse",
+   "description": "Code is saved in external public or private libraries shared across simulations and updated automatically.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-libraries/",
+   "evidence": "Make libraries public or private so that others can execute your code but not see it."
+  },
+  {
+   "name": "Formula editor with compile check",
+   "description": "Builds expressions by picking objects and properties and checks that the text compiles before closing.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/formula-editor/",
+   "evidence": "If Simul8 cannot compile the text then the formula editor will not close and the problem text will be highlighted."
+  },
+  {
+   "name": "Undo and redo",
+   "description": "Recent changes are listed in an undo menu; redo returns to the point before the last undo.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/interface-and-navigation/preferences/undo-redo/",
+   "evidence": "All recent changes will be displayed in the UNDO menu and you can select the point you want to revert to."
+  },
+  {
+   "name": "Object Explorer and Input Summary",
+   "description": "Lists all objects with their links, code and data references; the Input Summary tabulates object properties by type.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/interface-and-navigation/simul8-object-explorer/",
+   "evidence": "Every object in the simulation will be shown. Each object is grouped with quick references to the objects that are connected to it"
+  },
+  {
+   "name": "Presentation mode",
+   "description": "Full-screen display for stakeholders with run, reset, step and object editing.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/design-and-visualization/views-and-display/presentation-mode/",
+   "evidence": "Presentation Mode is a way to display simulations in full-screen without all of the toolbars"
+  },
+  {
+   "name": "Interface in eight languages",
+   "description": "English, French, German, Spanish, Portuguese, Chinese, Japanese and Korean (version 32 build 4844 or later).",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/troubleshooting/simul8-language-settings-localization/",
+   "evidence": "Simul8 is now available in eight languages: English (US), French, German, Spanish, Portuguese, Chinese, Japanese, and Korean."
+  },
+  {
+   "name": "Simul8 Online in the browser",
+   "description": "Build, run and share simulations in a browser; files interchange with desktop, but both cannot be open at once.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simul8-online/online-and-desktop/",
+   "evidence": "Simulations built in Simul8 Online can be modified and run on a desktop version and vice versa."
+  },
+  {
+   "name": "Built-in version control",
+   "description": "Tracks changes, who made them and when; collaborative projects sync to a shared location; Git can be used instead.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/version-control/set-up-version-control/",
+   "evidence": "You can either make use of third-party tools such as Git ... or you can use Simul8's built-in Version Control interface."
+  },
+  {
+   "name": "Merge and sync collaborative changes",
+   "description": "Users work on local copies; Sync Changes sends and retrieves changes to and from the shared file location.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/version-control/use-built-in-version-control-tools/",
+   "evidence": "Simul8's \"Sync Changes\" button will handle both the sending and retrieval of changes to and from your shared file location"
+  },
+  {
+   "name": "Compare and roll back versions (vendor)",
+   "description": "Marketing states changes can be reviewed, compared or rolled back and several people can edit simultaneously.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/software/",
+   "evidence": "See what changed, who changed it, and when, with the ability to review, compare, or roll back at any time."
+  },
+  {
+   "name": "Share simulations with non-licensed users",
+   "description": "Legacy sharing lets up to five colleagues in the same email domain run a simulation in a browser or desktop viewer.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/share_simulations/share-a-simulation-using-simul8-online-legacy/",
+   "evidence": "Share simulations with colleagues, even those without a Simul8 license ... You can share one simulation file with up to 5 others."
+  },
+  {
+   "name": "Share Desktop Viewer",
+   "description": "A viewer application downloads and runs simulations shared within the last seven days.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/simul8-online/simul8-desktop-viewer/",
+   "evidence": "Users can only view simulations which have been saved and shared within the last 7 days"
+  },
+  {
+   "name": "Password protection of models",
+   "description": "Protect All lets users open, run and inspect results but not move objects or open their properties.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/protection/",
+   "evidence": "The simulation can be protected so that it can be opened and run, dialogs can be run, results can be inspected but objects cannot be moved"
+  },
+  {
+   "name": "Run-time only and viewer start modes",
+   "description": "Command-line switches start Simul8 in run-time-only mode or as the free Simul8 Viewer.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/command-line-options/",
+   "evidence": "/RT start up in \"Run Time Only\" mode ... /Viewer start up Simul8 as if it were the free Simul8 Viewer"
+  },
+  {
+   "name": "Simul8 Assistant expert advice",
+   "description": "An expert-system assistant monitors building and use of the model and lists filterable advice.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/debugging/simul8-assistant/",
+   "evidence": "The Simul8 Assistant uses expert system technology to help you get your simulation right."
+  },
+  {
+   "name": "Visual validation and verification overlays",
+   "description": "Highlights routing disciplines, label actions, batching, capacities and other rules on screen at time zero.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/design-and-visualization/views-and-display/visual-verification/",
+   "evidence": "Enabling this feature will allow you to quickly see the rules of your simulation objects on screen"
+  },
+  {
+   "name": "Simulation Monitor event stepping",
+   "description": "Shows past, current and future events of the engine and steps one event at a time.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/debugging/monitor-simulation/",
+   "evidence": "The Simulation Monitor lets you see the detailed activity taking place within Simul8's internal simulation engine."
+  },
+  {
+   "name": "Watch window with stop on change",
+   "description": "Places chosen variables and properties in a docked window and can stop the run when Visual Logic changes them.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/debugging/watch-window/",
+   "evidence": "Right Click on an item in the Watch Window and select Stop (debug)."
+  },
+  {
+   "name": "Breakpoints and stepping in Visual Logic",
+   "description": "Break points pause before a line; F8 steps line by line; code is animated as it runs.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/break-points-and-stepping-logic/",
+   "evidence": "Click RIGHT on any line of Visual Logic and click BREAK POINT ... Press F8 to step through the Visual Logic one line at a time."
+  },
+  {
+   "name": "Trace a single work item",
+   "description": "Follows one nominated work item through the run, pausing wherever Visual Logic acts on it so the code can be stepped with F8.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/trace-work-item/",
+   "evidence": "Trace Work Item is a run time tool that allows a nominated Work Item to be followed through the simulation."
+  },
+  {
+   "name": "Move-by-move work item tracking",
+   "description": "Gives a step-by-step log of every move of a work item or resource identified by its unique ID.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/work-items/work-item-tracking/",
+   "evidence": "Work Item Tracking provides a step by step log of every move of a Work Item or Resource to help verify behavior"
+  },
+  {
+   "name": "Visual Logic execution log",
+   "description": "Every executed line of Visual Logic can be logged to a text file.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-execution-log/",
+   "evidence": "Every executed line of Visual Logic can be logged to a text file."
+  },
+  {
+   "name": "Object contents inspection",
+   "description": "Shows the work items (first 500) and their labels currently inside an activity, queue or conveyor.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/debugging/object-contents/",
+   "evidence": "The Contents Dialog lets you look inside an Activity, Queue or Conveyor at the actual Work Items currently inside it."
+  },
+  {
+   "name": "Speed analysis of code",
+   "description": "Reports the share of Visual Logic time and number of calls per code section; optional call-stack tracking.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/speed-analysis/",
+   "evidence": "The Speed Analysis tool allows you to identify the parts of your Visual Logic that are taking a long time to run."
+  },
+  {
+   "name": "Parallel processing of trial runs",
+   "description": "Shares the runs of a trial or optimization across spare cores and networked PCs with Simul8 installed.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/parallel-processing/",
+   "evidence": "Parallel Processing shares out the runs that make up a Trial to two or more processor cores or other machines on your network."
+  },
+  {
+   "name": "Scheduled background runs (Run Later)",
+   "description": "Schedules runs, trials or scenarios of chosen files to run later, one after another, in the background.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/run-later/",
+   "evidence": "The run later features lets you schedule to do simulation runs, trials or scenarios at a later time."
+  },
+  {
+   "name": "Command scripts for batch runs",
+   "description": "Text .S8C scripts open models, set values via Visual Logic, run, run trials and write results.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/command-script/",
+   "evidence": "Simul8 Command Script lets you write a simple set of commands to run a series of simulations."
+  },
+  {
+   "name": "COM API for external control",
+   "description": "A COM/ActiveX interface lets VBA, Python, C# and others open and run simulations, run trials, extract results and build models.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/simul8-com/simul8-com/",
+   "evidence": "operations of Simul8 including opening and running simulations, running trials, extracting results etc."
+  },
+  {
+   "name": "Python control via COM",
+   "description": "Step-by-step guide to driving Simul8 from Python through COM, e.g. to run models and analyse results.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/simul8-com/python-and-simul8-com/",
+   "evidence": "in this help file, we will show you how to set up Python to work with and connect to Simul8"
+  },
+  {
+   "name": "External programs and DLL calls",
+   "description": "Visual Logic can run an external program and wait for it, or call a custom DLL.",
+   "area": "computing and performance",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-commands/functional-commands/run-external-program/",
+   "evidence": "Runs externally supplied program and waits for it to exit"
+  },
+  {
+   "name": "Switching off results collection",
+   "description": "Results collection can be disabled for objects to save memory and speed long runs.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/switching-off-results-collection/",
+   "evidence": "If you find that during a long run your simulation slows progressively try switching off results collection for some of the simulation objects."
+  },
+  {
+   "name": "Run time compared in published study",
+   "description": "In a peer-reviewed osteoporosis DES/CEA comparison, the Simul8 version took about 3 seconds, roughly three times slower than VBA and Arena.",
+   "area": "computing and performance",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Simul8 needs 3 seconds, i.e., it is around three times slower."
+  },
+  {
+   "name": "Subscription plans: Project, Business, Twin",
+   "description": "Three plans with increasing features (sharing, version control, imports; live SQL data, full API, ML, parallel processing); prices on request.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/software/pricing",
+   "evidence": "Talk to our team about pricing"
+  },
+  {
+   "name": "Annual subscription licensing",
+   "description": "Simul8 is sold as an annual subscription; updates are included; licences are managed in the Minitab License Portal.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.simul8.com/software/faqs",
+   "evidence": "Simul8 is offered as a subscription software license via annual payment."
+  },
+  {
+   "name": "Minitab License Portal and single sign-on",
+   "description": "Licensing is managed centrally through the Minitab License Portal with organisational single sign-on.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/what-s-new-in-simul8/",
+   "evidence": "Simul8 licensing is now managed through the Minitab License Portal, so you can use your organization's sign-in credentials"
+  },
+  {
+   "name": "Multi-user licence manager",
+   "description": "Multi-user desktop installations use the Minitab License Manager on a server.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.simul8.com/software/system-requirements",
+   "evidence": "Multi-User desktop license installations also require the Minitab License Manager"
+  },
+  {
+   "name": "Educational licences",
+   "description": "Campus installation, personal student licences, tutor copy, free tutor support, student workbook and free upgrades.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/education/",
+   "evidence": "Install Simul8 on campus PCs; Personal student licenses for work off campus; Copy of Simul8 for tutors included"
+  },
+  {
+   "name": "Trial on request with demo",
+   "description": "A hands-on trial is set up during a personalised demo.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.simul8.com/software/faqs",
+   "evidence": "Yes, our team will be happy to set up a hands-on trial during your personalized demo."
+  },
+  {
+   "name": "Support, training and consulting",
+   "description": "Support team, online academy, training classes, deployment coaching and consulting are offered.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.simul8.com/software/faqs",
+   "evidence": "As well as online training and Simul8 deployment options and access to support documentation, our dedicated team are ready to help"
+  },
+  {
+   "name": "Windows desktop; Mac via web",
+   "description": "Desktop needs Windows 11 on 64-bit x86 (no ARM); Mac users use Simul8 for the web or virtualization.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.simul8.com/software/system-requirements",
+   "evidence": "Processor: 64-bit, x86 processor required (ARM processors are not supported)"
+  },
+  {
+   "name": "Example models library",
+   "description": "Downloadable example models cover arrivals, routing, distributions, results, resources, Visual Logic and templates.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/examples/examples/",
+   "evidence": "Explore example models and resources that demonstrate common Simul8 concepts and workflows."
+  },
+  {
+   "name": "Healthcare state chart example",
+   "description": "Example of people falling ill (1% per hour), seeking emergency care and staying in treatment until leaving the severe state.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/examples/state-chart-example/",
+   "evidence": "uses state charts to represent a person's journey from feeling ill, to seeking an emergency room, to being assessed"
+  },
+  {
+   "name": "Template learning paths",
+   "description": "Five guided templates based on a machine shop teach capacity, flexibility, resilience, rework and investment questions.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/getting-started/template-learning-paths/",
+   "evidence": "Five templates are available, each demonstrating different applications of simulation."
+  },
+  {
+   "name": "Health economics and market access use",
+   "description": "Vendor page claims use for economic evaluations, payer engagement and HTAs, naming Sheffield ScHARR, York CHE and Brunel.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/applications/pharmaceutical-and-medical-devices/demonstrate-pharmaceutical-and-medtech-value-using-simulation",
+   "evidence": "Many Health Technology Appraisals have utilized Simul8 to model the impact of treatment costs"
+  },
+  {
+   "name": "Healthcare operations applications",
+   "description": "Vendor page lists patient flow, bed planning, staffing, outpatient flow and population health pathway uses with NHS and hospital case studies.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.simul8.com/applications/healthcare/",
+   "evidence": "Simul8 any healthcare process - from patient flow to staff scheduling impact on wait times"
+  },
+  {
+   "name": "NICE DSU TSD 15 Simul8 example",
+   "description": "NICE DSU's patient-level simulation guidance provides a Simul8 implementation (documentation and code) of its osteoporosis DES example.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "evidence": "Appendix C: Simul8 documentation ... Code for Simul8"
+  },
+  {
+   "name": "Peer-reviewed CEA implementation in Simul8",
+   "description": "Yago and Diez (2023) built an osteoporosis DES for cost-effectiveness in Simul8, coding payoffs and discounting in Visual Logic.",
+   "area": "learning resources",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://www.mdpi.com/2227-7390/11/7/1602",
+   "evidence": "Graph with the simulation flow for the osteoporosis model in Simul8."
+  }
+ ],
+ "limits": [
+  {
+   "what": "OptQuest is not available on a monthly subscription.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/optquest/optquest/"
+  },
+  {
+   "what": "Creating a distribution using machine learning is not available in Simul8 Online.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/creating-distributions-using-machine-learning/"
+  },
+  {
+   "what": "Simul8 Online cannot be used offline, and the online and desktop versions cannot be open at the same time.",
+   "source_url": "https://www.simul8.com/software/faqs"
+  },
+  {
+   "what": "ARM processors are not supported; the desktop edition runs on 64-bit x86 Windows.",
+   "source_url": "https://www.simul8.com/software/system-requirements"
+  },
+  {
+   "what": "Scenario Manager is discontinued and replaced by Experiment Builder (Simul8 2023, version 30).",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/scenario-manager/"
+  },
+  {
+   "what": "Legacy sharing works only within the same email domain and with up to 5 people; the desktop viewer opens only simulations shared within the last 7 days.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/share_simulations/share-a-simulation-using-simul8-online-legacy/"
+  },
+  {
+   "what": "A forgotten protection password cannot be recovered.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/protection/"
+  },
+  {
+   "what": "Set Random Number Master Seed must not be used with trials and is only available in Simul8 Constructor.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/visual-logic/visual-logic-commands/functional-commands/set-random-number-master-seed/"
+  },
+  {
+   "what": "Sensitivity Analysis for Distributions only varies named distributions, by fixed -10% and +10% changes.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/sensitivity-analysis-for-distributions/"
+  },
+  {
+   "what": "Built-in histograms cover queue waiting times and time in the whole simulation only.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/charts/histogram/"
+  },
+  {
+   "what": "Sharing results to Minitab Dashboards needs the Twin edition and Minitab Solution Center with Copilot.",
+   "source_url": "https://support.minitab.com/en-us/simul8/help-and-how-to/tips/share_simulations/share-simulation-results-with-minitab-dashboards/"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "Probabilistic sensitivity analysis of parameter uncertainty (sampling input parameters once per run and storing incremental costs and QALYs) can be done in a trial.",
+   "why_unverified": "The docs describe trials that change only random number streams; no page describes sampling parameter values per run for PSA.",
+   "how_to_test": "In the trial, add Visual Logic 'On Reset' code that sets a global from a named beta distribution, run a 100-run trial, and check that the value and KPI differ across runs in KPI History or an exported spreadsheet."
+  },
+  {
+   "claim": "There is no built-in discounting or QALY outcome; costs and QALYs must be accrued and discounted in Visual Logic.",
+   "why_unverified": "Inferred from the NICE DSU TSD 15 example and the absence of discounting in the Finance pages; absence is not stated.",
+   "how_to_test": "In the trial, open Finance Settings and the Results Manager and search the help for 'discount'; build a 2-state patient model and see whether any dialog offers a discount rate."
+  },
+  {
+   "claim": "The vendor developed 'software features and educational materials' that make health economic evaluation easier.",
+   "why_unverified": "Vague marketing on the pharmaceutical page; no help page names these features.",
+   "how_to_test": "Ask the vendor which features and example files target health economics, then look for them in File > Open templates and the examples library."
+  },
+  {
+   "claim": "Agent-based and hybrid modelling are supported as distinct methods.",
+   "why_unverified": "Only marketing text; the help describes state charts and process objects but no agent-based toolkit.",
+   "how_to_test": "In the trial, look for agent or population objects on the Build tab and try to create 1,000 interacting individuals without Visual Logic."
+  },
+  {
+   "claim": "Simul8 Constructor is a separate edition with extra Visual Logic commands.",
+   "why_unverified": "Mentioned in command pages but not on the pricing page.",
+   "how_to_test": "Ask Minitab which plan includes Constructor and test 'Evaluate Expression from Text' in each plan."
+  },
+  {
+   "claim": "Experiment Builder can run deterministic one-way changes of distribution parameters and export a tornado-style table.",
+   "why_unverified": "Docs show experiments changing distributions, but no tornado chart is described.",
+   "how_to_test": "Create 10 experiments each changing one named distribution to low and high values; check whether results can be charted or only exported to .TXT."
+  },
+  {
+   "claim": "Prices of the Project, Business and Twin plans and OptQuest.",
+   "why_unverified": "Pricing is on request only.",
+   "how_to_test": "Request a quote from Minitab for each plan, the OptQuest add-on and an academic licence."
+  }
+ ]
+}

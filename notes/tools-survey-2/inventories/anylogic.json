@@ -1,0 +1,1307 @@
+{
+ "tool": "AnyLogic",
+ "slug": "anylogic",
+ "version": "AnyLogic 8.9.11 (released 15 Dec 2026); help pages last modified 2026-12-24",
+ "date_read": "2026-12-26",
+ "maintainer": "The AnyLogic Company",
+ "kind": "general simulation (multimethod desktop IDE with cloud service)",
+ "licence_price": "Personal Learning Edition free (learning only, size limits); University Researcher and Professional by quote; OptQuest, standalone export and Private Cloud as paid options; one year of maintenance included",
+ "platforms": "Windows 10/11 x64, macOS 12-15 (x64/ARM), Ubuntu Linux 18-22; exported applications need Java 17; AnyLogic Cloud in a browser",
+ "sources": [
+  {
+   "url": "https://anylogic.help/sitemap.xml",
+   "title": "AnyLogic Help sitemap",
+   "what": "List of 949 help pages (lastmod 2026-12-24); 576 pages downloaded and read selectively"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/introduction/release-notes.html",
+   "title": "Release notes",
+   "what": "AnyLogic 8.9.11 (15 Dec 2026) and earlier versions"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/ui/editions.html",
+   "title": "AnyLogic Editions: PLE, Researcher, Professional",
+   "what": "Edition comparison and PLE limits"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/ui/system-requirements.html",
+   "title": "System requirements",
+   "what": "Supported platforms"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/introduction/anylogic-professional.html",
+   "title": "AnyLogic Professional",
+   "what": "Professional-only features"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/ui/support-services.html",
+   "title": "AnyLogic support services (maintenance)",
+   "what": "Maintenance and support"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/about-experiments.html",
+   "title": "Experiments",
+   "what": "Experiment types overview"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/parameter-variation.html",
+   "title": "Parameter variation experiment",
+   "what": "Ranges, freeform, replications, seeds"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+   "title": "Monte Carlo experiment",
+   "what": "Iterations, stochastic parameters, histograms"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/sensitivity-analysis-experiment.html",
+   "title": "Sensitivity analysis experiment",
+   "what": "One-parameter sensitivity"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/optimization.html",
+   "title": "Optimization experiment",
+   "what": "OptQuest and genetic engines, constraints, replications"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/experiments/calibration.html",
+   "title": "Calibration experiment",
+   "what": "Fitting parameters to data"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/stochastic/probability-distributions.html",
+   "title": "Probability distributions",
+   "what": "Distribution functions"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/stochastic/custom-distribution.html",
+   "title": "Custom distribution",
+   "what": "Empirical distributions"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/analysis/statistics.html",
+   "title": "Statistics",
+   "what": "Summary statistics and mean confidence"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/connectivity/database.html",
+   "title": "AnyLogic database",
+   "what": "Built-in database"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/connectivity/excel-file.html",
+   "title": "Excel file",
+   "what": "Excel connectivity"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/agentbased/index.html",
+   "title": "Agent-based modeling",
+   "what": "ABM concepts incl. health economics note"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/system-dynamics/arrays.html",
+   "title": "Arrays",
+   "what": "SD arrays (nation's health example)"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/ui/documenting-a-model.html",
+   "title": "Documenting a model",
+   "what": "Documentation generation"
+  },
+  {
+   "url": "https://anylogic.help/anylogic/ui/ai-assistant.html",
+   "title": "AI assistant",
+   "what": "LLM assistant features and limits"
+  },
+  {
+   "url": "https://anylogic.help/cloud/export-cloud.html",
+   "title": "Exporting a model to AnyLogic Cloud",
+   "what": "Cloud export"
+  },
+  {
+   "url": "https://anylogic.help/cloud/api/python.html",
+   "title": "Cloud Python API",
+   "what": "Programmatic cloud runs"
+  },
+  {
+   "url": "https://anylogic.help/advanced/code/pypeline.html",
+   "title": "Python in AnyLogic: Pypeline library",
+   "what": "Python integration"
+  },
+  {
+   "url": "https://anylogic.help/advanced/teamwork/git/about.html",
+   "title": "About Git in AnyLogic",
+   "what": "Git integration"
+  },
+  {
+   "url": "https://www.anylogic.com/healthcare/",
+   "title": "Healthcare Simulation Software",
+   "what": "Healthcare marketing page and example models"
+  },
+  {
+   "url": "https://cloud.anylogic.com/model/e77771da-c0fe-4d94-a12f-de895a0ec5f7?mode=SETTINGS",
+   "title": "Basic Health Economics (AnyLogic Cloud model)",
+   "what": "Example health economics model summary and experiments"
+  },
+  {
+   "url": "https://www.anylogic.com/purchase/",
+   "title": "AnyLogic purchase / quote",
+   "what": "Editions and options, quote-based pricing"
+  },
+  {
+   "url": "https://www.anylogic.com/features/online-simulation/",
+   "title": "AnyLogic Cloud features",
+   "what": "Cloud runs, Private Cloud editions"
+  },
+  {
+   "url": "https://www.anylogic.com/resources/support/",
+   "title": "AnyLogic support",
+   "what": "Communities and learning resources"
+  }
+ ],
+ "features": [
+  {
+   "name": "Discrete-event process modelling library",
+   "description": "The Process Modeling Library models agents (patients, products) passing through processes of queues, delays and resources with flowchart blocks.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/library-reference-guides/process-modeling-library/index.html",
+   "evidence": "Using the blocks of the Process Modeling library, you can model real-world systems in terms of agents ... processes ... and resources."
+  },
+  {
+   "name": "Agent-based modelling",
+   "description": "Individual agents with their own parameters, statecharts, histories and interactions are placed in populations, optionally with space and networks.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/index.html",
+   "evidence": "agent based modeling can be defined simply as essentially decentralized, individual-centric (as opposed to system level) approach to model design"
+  },
+  {
+   "name": "Agent-based health economics use noted",
+   "description": "The help notes health economics agent-based models (alcohol use, obesity, chronic disease) in which agents need not interact.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/index.html",
+   "evidence": "in the area of health economics there are models of alcohol usage, obesity, chronic diseases where individual dynamics depends only on personal parameters"
+  },
+  {
+   "name": "System dynamics stock-and-flow models",
+   "description": "Stocks, flows, dynamic variables, links and loops define continuous aggregate models.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/index.html",
+   "evidence": "AnyLogic supports the design and simulation of feedback structures (stock and flow diagrams and decision rules, including array variables"
+  },
+  {
+   "name": "Multimethod models combining paradigms",
+   "description": "SD, agent-based and discrete-event elements share one namespace and can drive each other (e.g. SD variable sets arrival rate).",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/multimethod/index.html",
+   "evidence": "all model elements of all methods ... exist in the \"same namespace\": any element is accessible from any other element by name"
+  },
+  {
+   "name": "Statecharts for agent states",
+   "description": "States and transitions triggered by timeouts, rates, messages or conditions, including hierarchical, history and final states.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/statecharts/statecharts.html",
+   "evidence": "Transitions may be triggered by user-defined conditions (timeouts or rates, messages received by the statechart, and Boolean conditions)."
+  },
+  {
+   "name": "Events and dynamic events",
+   "description": "Scheduled, rate-triggered or conditional events and dynamic events define time-driven logic.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/statecharts/events.html",
+   "evidence": "Event is the simplest way to schedule some action in the model. Thus, events are commonly used to model delays and timeouts."
+  },
+  {
+   "name": "Agent populations from database data",
+   "description": "Populations are created with agent attributes read from a database table or Excel sheet.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/agent-db.html",
+   "evidence": "If you are creating a new agent population, and have attribute values for all agents stored in a database, you can easily create a population"
+  },
+  {
+   "name": "Agent networks and communication",
+   "description": "Agents can be linked in networks (e.g. social contacts) and exchange messages; noted for disease-spread models.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/index.html",
+   "evidence": "ABM allows to explicitly capture social networks, contacts between people, their heterogeneity, and therefore to obtain better forecasts of the disease spread."
+  },
+  {
+   "name": "Epidemic and disease-spread models (infectious)",
+   "description": "Agent-based models of susceptible, infectious and recovered people with contact networks are described as a traditional application; infectious-disease scope.",
+   "area": "other",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/index.html",
+   "evidence": "Another traditional example would be epidemiology. Here agents are people that can be susceptible, infectious, recovered, immune to the disease, etc."
+  },
+  {
+   "name": "Continuous, discrete and GIS space",
+   "description": "Agents can live in continuous space, a discrete grid or on GIS maps with routes and regions.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/gis/gis-map.html",
+   "evidence": "The GIS Map shape ... enables you to display and manage GIS (Geographic Information System) maps in a model."
+  },
+  {
+   "name": "SD arrays with named dimensions",
+   "description": "Stocks, flows, variables and parameters can be arrays over enumerated or ranged dimensions, e.g. gender, age group and social group.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/arrays.html",
+   "evidence": "you create a model of a nation's health ... separate people by three characteristics: gender, age group, and social group"
+  },
+  {
+   "name": "SD delay and smoothing functions",
+   "description": "Built-in delay, delay1, delay3, smooth, trend, forecast, pulse, ramp and step functions.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/delay.html",
+   "evidence": "delay function is frequently needed in system dynamics for modeling postponed effects"
+  },
+  {
+   "name": "Table functions with interpolation",
+   "description": "Functions defined by (argument, value) pairs with interpolation and extrapolation options, e.g. for empirical relationships.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/table-functions.html",
+   "evidence": "A table function is a function defined in the table form. You can simply make it continuous by interpolating and/or extrapolating."
+  },
+  {
+   "name": "Numerical solvers for SD",
+   "description": "ODE, DAE and algebraic solvers (Euler, RK4, modified Newton) are selectable for system dynamics equations.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/numerical-solvers.html",
+   "evidence": "Differential equations - Method used to solve ordinary differential equations (Euler and RK 4 are available)."
+  },
+  {
+   "name": "Units and unit checking",
+   "description": "Units can be defined for SD elements, parameters and functions and checked for consistency.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/units.html",
+   "evidence": "this may help you to check whether the formulas are defined correctly in your model"
+  },
+  {
+   "name": "Vensim model import",
+   "description": "Vensim .mdl models (version 7 or older) convert into AnyLogic models with a log of unsupported features.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/vensim-import.html",
+   "evidence": "Currently, AnyLogic supports import for models created with Vensim® 7 or older versions."
+  },
+  {
+   "name": "Parameters, variables and collections",
+   "description": "Agents carry parameters and variables; collections store elements or values (e.g. a patient's stroke and MI history).",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/data/collection-variables.html",
+   "evidence": "there are two collections in the Patient agent type: StrokeHistory and MIHistory. They are used to count heart attacks (MI) and strokes"
+  },
+  {
+   "name": "Schedules for rates and capacities",
+   "description": "Schedules define values or arrival patterns over time, including from database interval tables.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/data/schedule.html",
+   "evidence": "a special element allowing to define how some value changes in time according to the defined (optionally cyclic) pattern"
+  },
+  {
+   "name": "Source arrivals by rate or schedule",
+   "description": "The Source block generates agents by rate, interarrival time, schedule, exact times or database timestamps.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/library-reference-guides/process-modeling-library/source.html",
+   "evidence": "Set the arrival rate and change it dynamically ... Specify an interarrival time, Define the rate by a schedule"
+  },
+  {
+   "name": "Length-of-stay time measurement blocks",
+   "description": "TimeMeasureStart and TimeMeasureEnd blocks record time between two points such as length of stay.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/library-reference-guides/process-modeling-library/timemeasurestart.html",
+   "evidence": "measure the time that agents spend between them, such as \"time in system\", \"length of stay\", and so on"
+  },
+  {
+   "name": "Hierarchical and object-oriented models",
+   "description": "Agent types can contain other agents and inherit from other agent types.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/agentbased/inheritance.html",
+   "evidence": "You can inherit agent types from some other agent type."
+  },
+  {
+   "name": "Specialised libraries (pedestrian, fluid, rail, traffic)",
+   "description": "Pedestrian, Material Handling, Rail, Road Traffic and Fluid libraries add domain blocks and space markup.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "Material Handling Library ... Pedestrian Library ... Rail Library ... Road Traffic Library ... Fluid Library"
+  },
+  {
+   "name": "Custom reusable libraries",
+   "description": "Users can create, export and add their own libraries of blocks and agent types.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/libraries/creating-a-library.html",
+   "evidence": "In the Projects view, right-click ... and select New > Library... from the popup menu."
+  },
+  {
+   "name": "Large set of probability distributions",
+   "description": "Functions for over 35 distributions including beta, gamma, lognormal, Weibull, PERT, triangular, Erlang, Poisson and truncated versions.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/probability-distributions.html",
+   "evidence": "AnyLogic comes with a large set of probability distributions. To obtain a random value, call the corresponding function, e.g. exponential( 0.6 )."
+  },
+  {
+   "name": "Truncated distribution variants",
+   "description": "Beta, binomial, exponential, gamma, negative binomial, normal, Poisson, triangular and Weibull have truncated forms.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/probability-distributions.html",
+   "evidence": "beta (truncated) ... binomial (truncated) ... exponential (truncated) ... gamma (truncated)"
+  },
+  {
+   "name": "Choose Probability Distribution wizard",
+   "description": "A visual wizard lists all distributions with descriptions, parameter fields and an instant preview, then inserts the call.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/choose-pdf.html",
+   "evidence": "In the right pane you will see the description, the fields to configure the distribution parameters, and the instantly built preview"
+  },
+  {
+   "name": "Custom empirical distributions",
+   "description": "Continuous or discrete distributions defined from observed samples, frequency tables, ranges or options, typed or loaded from the database.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/custom-distribution.html",
+   "evidence": "If none of the probability distributions supported by AnyLogic fits your data, you can define your own custom (empirical) distribution."
+  },
+  {
+   "name": "Random seed control (fixed or random)",
+   "description": "Each experiment uses a random or fixed seed, or a custom generator subclassing Java Random.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/random-number-generator.html",
+   "evidence": "To set fixed seed, choose the Fixed seed (reproducible experiments) option and enter the seed value in the Seed value edit box."
+  },
+  {
+   "name": "Reproducible runs guidance",
+   "description": "Lists conditions needed for reproducible runs (no multithreading, no HashMap, no system time, full restart).",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/stochastic/reproducible.html",
+   "evidence": "The model should not contain HashMap or HashSet collections. Use LinkedHashMap."
+  },
+  {
+   "name": "Built-in model database",
+   "description": "Each model has a portable database for input tables and output logs, statistics and datasets.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/database.html",
+   "evidence": "Each AnyLogic model now has a built-in fully integrated database to read input data and write simulation output."
+  },
+  {
+   "name": "Import tables from Excel, Access, SQL",
+   "description": "Tables are imported from Excel, Access, MS SQL Server, PostgreSQL, Oracle or MySQL and can update automatically on start.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/import.html",
+   "evidence": "If you expect data to change constantly, you can set your database to update automatically each time you start the model."
+  },
+  {
+   "name": "Visual query constructor",
+   "description": "Queries to the built-in database are built graphically and inserted as code.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/query-builder.html",
+   "evidence": "There is no need to write SQL queries manually; just construct the query graphically using controls"
+  },
+  {
+   "name": "Excel file read and write",
+   "description": "The Excel File element reads and writes cells, formulas, table functions and arrays in .xls/.xlsx files.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/excel-file.html",
+   "evidence": "The Excel File connectivity tool provides easy platform-independent access to MS Excel (.xls, .xlsx) files within AnyLogic models."
+  },
+  {
+   "name": "Text and CSV file read and write",
+   "description": "The Text File element reads parameters from or writes logs to text/CSV files.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/text-file.html",
+   "evidence": "The Text File element is a tool for accessing text files. It allows you to write to and read from a text file."
+  },
+  {
+   "name": "External database connections (JDBC/ODBC)",
+   "description": "Connects at runtime to Access, Excel, MS SQL Server, PostgreSQL, Oracle, MySQL/MariaDB or other JDBC/ODBC databases.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/creating-a-data-source.html",
+   "evidence": "Connecting to other databases using JDBC/ODBC drivers"
+  },
+  {
+   "name": "Controls linked to parameters",
+   "description": "Sliders, edit boxes, check boxes, radio buttons and lists change linked parameters or variables at runtime.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/controls/linking.html",
+   "evidence": "Controls that have state or content ... can be linked to variables and parameters"
+  },
+  {
+   "name": "Parameter changes at runtime",
+   "description": "Parameters stay visible and changeable during the run, with optional reaction code on change.",
+   "area": "inputs and parameters",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/data/parameters.html",
+   "evidence": "All parameters are visible and changeable throughout the model execution."
+  },
+  {
+   "name": "Simulation experiment with animation",
+   "description": "Single run with animation and debugging, with seed settings and code before and after the run.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/about-experiments.html",
+   "evidence": "Simulation runs model simulation with animation displayed and model debugging enabled. It is used in most cases."
+  },
+  {
+   "name": "Parameter variation experiment",
+   "description": "Runs the model over ranges or freeform expressions of parameters, with replications and multicore execution.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/parameter-variation.html",
+   "evidence": "AnyLogic affords an opportunity to run model with different model parameters and analyze how some certain parameters affect the model behavior."
+  },
+  {
+   "name": "Sensitivity analysis experiment",
+   "description": "Varies one parameter over a range or expression and charts output versus parameter, or overlays dataset curves.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/sensitivity-analysis-experiment.html",
+   "evidence": "The experiment runs the model multiple times varying one of the parameters and shows how the simulation output depends on it."
+  },
+  {
+   "name": "Monte Carlo experiment with histograms",
+   "description": "Runs many iterations with stochastic model or randomly drawn parameter values and shows outputs in histograms and 2D histograms.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+   "evidence": "Alternatively, you may generate a random parameter value for each simulation run. Both regular and 2D histograms may be used"
+  },
+  {
+   "name": "Parameters drawn from distributions per run",
+   "description": "In freeform multi-run experiments, each parameter takes a stochastic expression (e.g. uniform(0,10)) evaluated before each run.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+   "evidence": "You can specify any stochastic expression for a parameter in the corresponding Expression cell. For example, enter uniform( 0, 10 )"
+  },
+  {
+   "name": "Compare runs experiment",
+   "description": "Interactive experiment to enter parameter values, run, and compare scalar and dataset outputs of runs on charts.",
+   "area": "deterministic sensitivity",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/compare-runs-experiment.html",
+   "evidence": "This is an interactive experiment that allows you to input the model parameters, run simulation, and add the simulation output to the charts"
+  },
+  {
+   "name": "Replications per iteration",
+   "description": "Multi-run experiments can run fixed or varying numbers of replications, stopping when a confidence level is reached.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/parameter-variation.html",
+   "evidence": "Varying number of replications (stop replications after minimum replications, when confidence level is reached)"
+  },
+  {
+   "name": "Experiment stop conditions",
+   "description": "Additional conditions (e.g. dataset mean confidence) can stop multi-run experiments.",
+   "area": "probabilistic analysis",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+   "evidence": "Condition can include checks of dataset mean confidence, variable values, etc."
+  },
+  {
+   "name": "Optimization experiment (OptQuest or genetic)",
+   "description": "Minimises or maximises one objective over parameters with constraints and requirements, using OptQuest or a genetic engine.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/optimization.html",
+   "evidence": "The optimization experiment supports two optimization engines: Genetic ... OptQuest"
+  },
+  {
+   "name": "Optimization of stochastic models",
+   "description": "Optimization runs replications per solution, fixed or until confidence is reached.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/optimization.html",
+   "evidence": "Use replications - if selected, the optimization engine will run several replications per simulation. You need this when your model contains stochastics."
+  },
+  {
+   "name": "Multi-objective optimization (Pareto)",
+   "description": "Finds trade-off solutions for up to five objectives with OptQuest or genetic engines.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/introduction/release-notes.html",
+   "evidence": "The new multi-objective optimization experiment optimizes up to 5 objectives simultaneously."
+  },
+  {
+   "name": "Calibration to historical data",
+   "description": "Uses an optimizer to find parameter values whose outputs best fit scalar or dataset target data, with weighted criteria.",
+   "area": "other",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/calibration.html",
+   "evidence": "The calibration experiment uses the optimization engine to find the model parameter values that correspond to the simulation output best fitting with the given data."
+  },
+  {
+   "name": "Reinforcement learning experiment",
+   "description": "Defines an interface so RL-ready models can be exported to Azure Machine Learning or the Alpyne library for agent training.",
+   "area": "other",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/rl-experiment.html",
+   "evidence": "The RL experiment is not currently designed to run RL-driven experiments directly within your AnyLogic installation."
+  },
+  {
+   "name": "Custom experiment in Java",
+   "description": "A code-only experiment controls runs, parameters and decision logic with the engine API.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/custom-experiment.html",
+   "evidence": "A custom experiment allows you to run an experiment with a custom simulation scenario defined entirely by your own code."
+  },
+  {
+   "name": "Model snapshots (save and restore state)",
+   "description": "Saves the full model state to a file and resumes later, e.g. to skip a warm-up period for each scenario (Professional).",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/running/snapshots.html",
+   "evidence": "Skipping warm-up period: ... run the model up to the end of its warm-up period only once, save the state, and then reload it for every scenario."
+  },
+  {
+   "name": "Model time units and dates",
+   "description": "Model time units, start and stop times or dates, and virtual or scaled real-time modes are set per experiment.",
+   "area": "model structures",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/model-time.html",
+   "evidence": "Model time is the virtual (simulated) time maintained by the AnyLogic simulation engine."
+  },
+  {
+   "name": "Statistics element with mean confidence",
+   "description": "Computes mean, min, max, deviation, variance and 95% mean confidence half-width for discrete or time-persistent samples.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/statistics.html",
+   "evidence": "Returns the half-width mean confidence of the statistics ... Mean confidence interval is calculated in assumption that confidence level is equal to 95%."
+  },
+  {
+   "name": "Data sets (timed or phased)",
+   "description": "Store X-Y data such as values over time for charts and export.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/data-set.html",
+   "evidence": "Data Set is able to store 2D (X,Y) data of the double type"
+  },
+  {
+   "name": "Histogram data with percentiles and CDF",
+   "description": "Builds PDF and optional CDF, percentiles and summary statistics of collected values.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/hd.html",
+   "evidence": "Performs standard statistical analysis on the data values being added (calculates mean, minimum, maximum, deviation, variance, and mean confidence interval)."
+  },
+  {
+   "name": "Histogram 2D data",
+   "description": "Collects distributions of y values for ranges of x values, e.g. output trajectories across runs.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/h2d.html",
+   "evidence": "Collects data (PDF, CDF, etc.) of an array of histograms, each having a certain range of base (x) values and a range of data"
+  },
+  {
+   "name": "Output element for scalar results",
+   "description": "Stores a scalar result (e.g. profit, mean time in system) evaluated at the end or on demand; shown in AnyLogic Cloud outputs.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/output.html",
+   "evidence": "The Output element is used for storing a single scalar data value and displaying it after (or during) the model run."
+  },
+  {
+   "name": "Business charts",
+   "description": "Bar, stack, pie, plot, time plot, time stack, time colour chart, histogram and 2D histogram charts linked to data.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/charts.html",
+   "evidence": "AnyLogic is equipped with a rich set of graphics to efficiently present both simulation output and simulation runtime data."
+  },
+  {
+   "name": "Chart creation wizard",
+   "description": "Since 8.9.6, a wizard builds charts from statistics collected by blocks, markup, populations and agents.",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/chart-creation-wizard.html",
+   "evidence": "Starting from version 8.9.6, AnyLogic provides a simple interface for building charts, the chart creation wizard."
+  },
+  {
+   "name": "Copy collected statistics to clipboard",
+   "description": "Statistics shown in the runtime inspection window can be copied for analysis in Excel.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/analysis/viewing-data.html",
+   "evidence": "To copy the statistics to the clipboard, click the Copy icon in the top right corner of the inspection window."
+  },
+  {
+   "name": "Model execution logs in database",
+   "description": "Logs agents, events, statechart transitions, flowchart activity and resource utilisation (simulation experiments only).",
+   "area": "results and outcomes",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/logs.html",
+   "evidence": "While the model runs, all information about agents, their parameters, movement, event occurrences ... resource usage, etc. is written into the model execution log."
+  },
+  {
+   "name": "Statistics over collections and populations",
+   "description": "Functions count, average, sum, min and max over collection elements or agent populations.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/data/collections-statistics-api.html",
+   "evidence": "AnyLogic provides functions to collect statistics on elements belonging to a collection."
+  },
+  {
+   "name": "Net present value functions (npv, npve)",
+   "description": "System dynamics functions return the net present value of a stream at a discount rate.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/npv.html",
+   "evidence": "npv(stream, discountRate, initialValue, factor, timeStep) is the system dynamics function that returns the net present value of stream computed using discountRate."
+  },
+  {
+   "name": "Basic Health Economics example model",
+   "description": "Hybrid SD/agent model of diabetes progression to kidney failure and transplant with yearly state costs and scenarios such as low discounting.",
+   "area": "learning resources",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://cloud.anylogic.com/model/e77771da-c0fe-4d94-a12f-de895a0ec5f7?mode=SETTINGS",
+   "evidence": "population of people who can develop diabetes and progress to end stage kidney failure and transplant treatment ... with different costs per year"
+  },
+  {
+   "name": "Cardiovascular disease demo model",
+   "description": "Demo model with Patient agents recording strokes and myocardial infarctions in collections updated by annual events.",
+   "area": "learning resources",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/data/collection-variables.html",
+   "evidence": "New elements are added into collections in the Action of the annualEvent of the Patient."
+  },
+  {
+   "name": "Export database tables to Excel",
+   "description": "Selected database tables (including outputs) export to an Excel workbook on demand or at the end of each run.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/connectivity/export-excel.html",
+   "evidence": "This article describes how to export data from the AnyLogic model database to an Excel file using the user interface and code."
+  },
+  {
+   "name": "Model documentation generation (PDF, DOCX, HTML)",
+   "description": "Generates structured documentation of all model elements with properties and descriptions.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/documenting-a-model.html",
+   "evidence": "The documentation is available in all most popular formats: PDF, DOCX, and HTML."
+  },
+  {
+   "name": "Element descriptions",
+   "description": "Each model element can carry descriptive text included in documentation.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/documenting-a-model.html",
+   "evidence": "Each model element can have a descriptive text associated with it to make the model easier to understand."
+  },
+  {
+   "name": "Standalone Java application export",
+   "description": "Professional edition exports models as Java applications that run without AnyLogic; since 8.9.10 a paid option.",
+   "area": "reporting and export",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/running/export-java-application.html",
+   "evidence": "In AnyLogic Professional, you can export your models as standalone Java applications."
+  },
+  {
+   "name": "Export models to AnyLogic Cloud",
+   "description": "Uploads the model with chosen inputs and outputs so others can run experiments in a web browser.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/cloud/export-cloud.html",
+   "evidence": "When exporting to AnyLogic Cloud, you upload the model itself along with the explicitly specified inputs, outputs, and properties"
+  },
+  {
+   "name": "Cloud run configuration of inputs/outputs",
+   "description": "Selects parameters, analysis elements and files transferred to the cloud model version.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/cloud/run-configuration.html",
+   "evidence": "The Run Configuration panel is used to specify the parameters, analysis elements, and file resources of the model that must be transferred"
+  },
+  {
+   "name": "Cloud completed runs comparison",
+   "description": "Marketing states completed cloud runs can be sorted, filtered, charted and exported to Excel.",
+   "area": "reporting and export",
+   "how": "built-in GUI",
+   "status": "marketing",
+   "source_url": "https://www.anylogic.com/features/online-simulation/",
+   "evidence": "Sort and filter results, inspect charts and detailed run data, and export results to Excel for further analysis and reporting."
+  },
+  {
+   "name": "Cloud APIs (REST, Python, JavaScript, Java)",
+   "description": "Run cloud models, parameter variation with replications and Monte Carlo programmatically.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/cloud/api/python.html",
+   "evidence": "Running parameter variation with replications ... Running Monte Carlo 1st order"
+  },
+  {
+   "name": "Private Cloud on-premises",
+   "description": "Self-hosted AnyLogic Cloud (Lite, Pro, Enterprise) for storing, running and sharing models with LDAP/OAuth.",
+   "area": "collaboration, versioning and governance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/cloud/private-cloud.html",
+   "evidence": "Its infrastructure can be hosted on-site, at your data center, and integrated into workflows of your company"
+  },
+  {
+   "name": "Graphical editor with palettes",
+   "description": "Models are built by dragging elements from palettes onto diagrams and setting properties.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "Visual notation for model development (Libraries, Statecharts, Equations, Events, Functions, Parameters, and so on)"
+  },
+  {
+   "name": "Java code in model fields",
+   "description": "Logic is written in Java expressions and functions; models are Java applications.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/code/pypeline.html",
+   "evidence": "Each model developed in AnyLogic is a Java application that can be natively customized using the Java programming language."
+  },
+  {
+   "name": "Code completion wizard",
+   "description": "IntelliSense lists variables, parameters and functions to insert into expressions.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/using-intelli-sense.html",
+   "evidence": "AnyLogic supports IntelliSense (code completion)."
+  },
+  {
+   "name": "Action charts for visual algorithms",
+   "description": "Algorithms are drawn with decision, loop and code blocks and converted to functions.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/actionchart/action-chart.html",
+   "evidence": "Action Chart element defines general properties of the action chart - its return type, arguments, accessibility scope and static status."
+  },
+  {
+   "name": "Python via Pypeline library",
+   "description": "Free, open-source library runs local Python code from models, including in multi-run experiments; no official support.",
+   "area": "interface and workflow",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/code/pypeline.html",
+   "evidence": "use Pypeline: a custom library ... connects the virtual Java machine and the local Python installation"
+  },
+  {
+   "name": "Python design-time API (preview)",
+   "description": "Python scripts connect to a model during development and create, modify or delete almost any element; the general API (8.9.11) is a temporary preview.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/code/dt-api.html",
+   "evidence": "The general design-time API allows your Python scripts to create, modify, and delete almost any model element"
+  },
+  {
+   "name": "Native C/C++ code via JNI/JNA",
+   "description": "Models can call native C/C++ libraries.",
+   "area": "interface and workflow",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/code/jni-jna.html",
+   "evidence": "AnyLogic models are able to interact with the native libraries, written in C or C++"
+  },
+  {
+   "name": "AI assistant for model drafting",
+   "description": "LLM chatbot answers questions, explains elements, finds error causes and drafts simple models; cannot edit existing models.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/ai-assistant.html",
+   "evidence": "The AI assistant is unable to manipulate existing models, create new custom blocks or markup elements, or use certain parts of AnyLogic functionality"
+  },
+  {
+   "name": "Undo, redo and revert",
+   "description": "Actions can be undone and redone; revert discards all unsaved changes.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/undo-and-redo.html",
+   "evidence": "If you want to cancel all unsaved changes at one stroke, use revert option."
+  },
+  {
+   "name": "Automatic backup and recovery",
+   "description": "Models autosave in the background (default every minute) for recovery after crashes.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/autosave.html",
+   "evidence": "Models are automatically saved in the background when the defined autosave interval (1 minute by default) elapses"
+  },
+  {
+   "name": "Rename refactoring with references",
+   "description": "Renaming an element updates all references in the model, with preview.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/refactoring.html",
+   "evidence": "Use the Rename feature to rename the selected element and correct all references to the element in the whole model."
+  },
+  {
+   "name": "Search and find references",
+   "description": "Workspace text search with wildcards and a References command listing objects that use an element.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/searching-text-strings.html",
+   "evidence": "AnyLogic supports search in the workspace. The search results will be displayed in the Search view."
+  },
+  {
+   "name": "Element templates",
+   "description": "Saved property configurations for blocks and markup can be reused (8.9.7 and later).",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/element-templates.html",
+   "evidence": "Templates allow you to save and reuse custom property configurations for palette elements."
+  },
+  {
+   "name": "2D/3D animation, CAD and GIS",
+   "description": "Presentations include 2D shapes, 3D objects and scenes, imported CAD drawings and GIS maps; NVIDIA Omniverse connector.",
+   "area": "interface and workflow",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/presentation/cad.html",
+   "evidence": "AnyLogic enables users to import CAD drawings (in DXF or DWG format ...) into their presentations."
+  },
+  {
+   "name": "Model file formats ALP and ALPX",
+   "description": "Models are stored as single-file ALP or the newer ALPX format (8.9 and later) with separate resource files.",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/model-formats.html",
+   "evidence": "Starting with version 8.9, AnyLogic supports two formats of model files: ALP and ALPX."
+  },
+  {
+   "name": "Developer panel and runtime console",
+   "description": "Runtime panel with time controls, navigation, console output and the event queue.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/running/developer-panel.html",
+   "evidence": "The developer panel provides access to the additional model controls, simulation data, the experiment output console, and the event queue."
+  },
+  {
+   "name": "Git integration",
+   "description": "Clone, commit, branch, push and pull models in Git (University Researcher and Professional).",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/teamwork/git/about.html",
+   "evidence": "With Git in AnyLogic, you can easily manage the distributed development of your models."
+  },
+  {
+   "name": "SVN integration",
+   "description": "Subversion check-out, update and commit (Professional).",
+   "area": "collaboration, versioning and governance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/teamwork/svn/index.html",
+   "evidence": "Subversion ... is a software versioning and revision control system"
+  },
+  {
+   "name": "Team License Server",
+   "description": "Licences can be leased from and returned to a team licence server.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/introduction/activation-tls.html",
+   "evidence": "This article describes how to lease and return the team license for the AnyLogic installation"
+  },
+  {
+   "name": "On-the-fly syntax checking",
+   "description": "Type, parameter and diagram errors appear in the Problems view during code generation and compilation.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/checking-model-syntax.html",
+   "evidence": "AnyLogic supports on-the-fly checking of types, parameters, and diagram syntax."
+  },
+  {
+   "name": "Breakpoints and Java debugging",
+   "description": "Conditional breakpoints, hit counts, expression evaluation and stepping (Professional and University Researcher).",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/breakpoints.html",
+   "evidence": "A breakpoint is a debugging tool that stops the execution of a model at a specific point"
+  },
+  {
+   "name": "Memory analyzer",
+   "description": "Built-in analyzer to find memory leaks and heavy objects.",
+   "area": "validation and quality assurance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/memory-analyzer.html",
+   "evidence": "AnyLogic includes the built-in model memory analyzer"
+  },
+  {
+   "name": "Sampling profiler",
+   "description": "Since 8.9.4 a Java profiler identifies slow code and deadlocks.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/profiler.html",
+   "evidence": "Starting with version 8.9.4, AnyLogic includes a simple Java profiler that collects diagnostics and data about a running model."
+  },
+  {
+   "name": "Tracing to console or database",
+   "description": "trace(), traceln() and traceToDB() output text during runs for verification.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/keeping-track-of-a-simulation.html",
+   "evidence": "You can output textual information during the model execution."
+  },
+  {
+   "name": "Custom error handler",
+   "description": "An onError() function in the experiment handles exceptions raised during runs.",
+   "area": "validation and quality assurance",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://anylogic.help/advanced/debug/custom-error-handler.html",
+   "evidence": "You can define your own custom error handler by overriding the onError() function of your AnyLogic experiment."
+  },
+  {
+   "name": "Multicore parallel experiment runs",
+   "description": "Multi-run experiments detect available cores and run iterations in parallel.",
+   "area": "computing and performance",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+   "evidence": "AnyLogic automatically detects the number of available cores and runs several iterations in parallel on different processor cores."
+  },
+  {
+   "name": "Engine API for run control",
+   "description": "Functions such as run(), runFast(), pause() and stop() control execution from code.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/running/engine-api.html",
+   "evidence": "Engine provides a set of functions for accessing and modifying the model settings, controlling the model execution, and so on."
+  },
+  {
+   "name": "Command-line export and run",
+   "description": "Standalone applications can be exported and specific experiments run from the command line.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/running/export-java-application.html",
+   "evidence": "Running a specific experiment from the command line"
+  },
+  {
+   "name": "Cloud parallel runs and cores",
+   "description": "Private Cloud editions run up to 16 or 64 cores or unlimited, with matching parallel runs.",
+   "area": "computing and performance",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/cloud/cloud-options.html",
+   "evidence": "Maximum number of processor cores used 16 ... 64 ... Unlimited"
+  },
+  {
+   "name": "Editions: PLE, University Researcher, Professional",
+   "description": "Free PLE for learning only, University Researcher for public research, Professional for commercial use.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "The free PLE (Personal Learning Edition) license is restricted to be used solely for classroom instruction and personal learning."
+  },
+  {
+   "name": "PLE model size limits",
+   "description": "PLE limits agent types, model time outside the Process Modeling Library, agents, blocks, SD variables and OptQuest use.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "Maximum 10 agent types in a model. Modeling time is limited to 5 hours in all libraries except the Process Modeling Library."
+  },
+  {
+   "name": "OptQuest engine as paid option",
+   "description": "OptQuest is limited in PLE and an option in University Researcher and Professional; genetic engine in all.",
+   "area": "licensing, cost and support",
+   "how": "add-on or companion",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "OptQuest optimization engine | Limited | Option | Option"
+  },
+  {
+   "name": "Licence activation by key or dongle",
+   "description": "Activation with a permanent key, a USB dongle (shareable) or a team licence server.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html",
+   "evidence": "Sharing AnyLogic licenses with USB dongle (on Windows and macOS)"
+  },
+  {
+   "name": "Maintenance with updates and support",
+   "description": "One year of maintenance (upgrades and technical support) comes with purchase and can be renewed.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/support-services.html",
+   "evidence": "Having purchased AnyLogic, you get one year of free maintenance. When maintenance expires, you can renew it."
+  },
+  {
+   "name": "Quote-based pricing",
+   "description": "Prices for University Researcher, Professional and Private Cloud are given by quote; PLE is free.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.anylogic.com/purchase/",
+   "evidence": "Get a Quick Quote ... Personal Learning Edition for evaluation and personal use only"
+  },
+  {
+   "name": "Windows, macOS and Linux support",
+   "description": "Development environment tested on Windows 10/11, macOS 12-15 (x64/ARM) and Ubuntu 18-22; exported apps need Java 17.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/ui/system-requirements.html",
+   "evidence": "Microsoft Windows 11, x64 ... Apple macOS 12-15, x64 or ARM ... Ubuntu Linux 18, 20, and 22, x64"
+  },
+  {
+   "name": "Built-in tutorials",
+   "description": "Step-by-step tutorials include job shop, bank office, Bass diffusion SD, supply chain GIS and others.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/tutorials/index.html",
+   "evidence": "With AnyLogic tutorials you can learn how to build models and run experiments through hands-on experience."
+  },
+  {
+   "name": "Demo and example models",
+   "description": "Demo models are linked from the help and shipped in Help > Example Models; many run in AnyLogic Cloud.",
+   "area": "learning resources",
+   "how": "built-in GUI",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/introduction/demo-models.html",
+   "evidence": "Go to the Example models section of the welcome page by selecting Help > Example Models"
+  },
+  {
+   "name": "Healthcare example model gallery",
+   "description": "Vendor healthcare page links example models: trauma centre, emergency department, basic health economics, HIV diffusion.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.anylogic.com/healthcare/",
+   "evidence": "Example healthcare simulation models: Trauma Center Simulation, HIV Diffusion and Syringe Usage, Basic Health Economics, Emergency Department"
+  },
+  {
+   "name": "Healthcare and pharma applications",
+   "description": "Vendor lists hospital design, scheduling, policy planning, epidemics, pharmaceutical supply chains and marketing.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.anylogic.com/healthcare/",
+   "evidence": "a proven environment for the risk-free development and evaluation of healthcare policies and facilities, pharmaceutical operations, and studies in epidemiology"
+  },
+  {
+   "name": "Communities, books, training and academic kit",
+   "description": "LinkedIn, ResearchGate and Stack Overflow communities, case studies, white papers, videos, books, training and an academic toolkit.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.anylogic.com/resources/support/",
+   "evidence": "AnyLogic has user communities on the LinkedIn, ResearchGate, and Stack Overflow platforms."
+  },
+  {
+   "name": "Detailed release notes",
+   "description": "Versioned release notes back to 7.1 list features, improvements and bug fixes.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://anylogic.help/anylogic/introduction/release-notes.html",
+   "evidence": "What's new in AnyLogic 8.9.11 - Dec 15, 2026"
+  }
+ ],
+ "limits": [
+  {
+   "what": "PLE: maximum 10 agent types, 5 hours of model time outside the Process Modeling Library, 50,000 dynamically created agents, 200 populations/blocks and 200 SD variables per agent type; OptQuest limited to 500 iterations and 7 decision variables.",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html"
+  },
+  {
+   "what": "PLE licence is for classroom instruction and personal learning only; University Researcher is for public research only.",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html"
+  },
+  {
+   "what": "Custom experiments, standalone application export and snapshots are not in PLE or University Researcher; SVN and the event queue view are Professional only.",
+   "source_url": "https://anylogic.help/anylogic/ui/editions.html"
+  },
+  {
+   "what": "Since 8.9.10 the Export Model to Standalone Application feature is only available as an additional paid option.",
+   "source_url": "https://anylogic.help/anylogic/introduction/release-notes.html"
+  },
+  {
+   "what": "The AI assistant cannot manipulate existing models, create custom blocks or markup, or use statecharts or system dynamics.",
+   "source_url": "https://anylogic.help/anylogic/ui/ai-assistant.html"
+  },
+  {
+   "what": "The RL experiment does not run reinforcement learning inside AnyLogic; it only defines an interface for external platforms.",
+   "source_url": "https://anylogic.help/anylogic/experiments/rl-experiment.html"
+  },
+  {
+   "what": "Vensim import supports only models from Vensim 7 or older; some rarely used Vensim features are not supported.",
+   "source_url": "https://anylogic.help/anylogic/system-dynamics/vensim-import.html"
+  },
+  {
+   "what": "Model execution logging is supported only for simulation experiments; the database log is not exported with the model.",
+   "source_url": "https://anylogic.help/anylogic/connectivity/logs.html"
+  },
+  {
+   "what": "Experiments prepared in the desktop are not transferred automatically to AnyLogic Cloud.",
+   "source_url": "https://anylogic.help/cloud/export-cloud.html"
+  },
+  {
+   "what": "The genetic optimization engine does not support an infinite number of iterations.",
+   "source_url": "https://anylogic.help/anylogic/experiments/optimization.html"
+  },
+  {
+   "what": "Pypeline is provided without official support or compatibility promise.",
+   "source_url": "https://anylogic.help/advanced/code/pypeline.html"
+  },
+  {
+   "what": "The general Python design-time API is a temporary preview that will stop working a few months after release and does not support action charts.",
+   "source_url": "https://anylogic.help/advanced/code/dt-api.html"
+  },
+  {
+   "what": "Runs can be non-reproducible with a fixed seed if the model uses multithreaded libraries, HashMap/HashSet, system time, or is not fully restarted.",
+   "source_url": "https://anylogic.help/anylogic/stochastic/reproducible.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "A probabilistic sensitivity analysis (second-order Monte Carlo with correlated parameters, CEAC) can be set up without custom code.",
+   "why_unverified": "The Monte Carlo experiment draws independent stochastic expressions per run and shows histograms; no correlation, CEAC or cost-effectiveness output is documented.",
+   "how_to_test": "In PLE, build a Markov-like agent model with cost and QALY outputs, create a Monte Carlo experiment with beta/gamma parameter expressions, and check whether results can be exported per iteration and correlations set."
+  },
+  {
+   "claim": "The Basic Health Economics example implements discounting and cost/QALY outcomes.",
+   "why_unverified": "Only the model page summary and experiment names (e.g. 'Low discounting baseline') were readable; the model source was not opened.",
+   "how_to_test": "Open the model in AnyLogic Cloud, download source files, and inspect how discount rates, costs per state and outputs are coded."
+  },
+  {
+   "claim": "Multi-run experiment results (each iteration's outputs) can be exported to Excel or CSV without writing code.",
+   "why_unverified": "Docs describe database export and clipboard copying of statistics; the iteration-level export path for multi-run experiments is not described on pages read.",
+   "how_to_test": "In PLE, run a parameter variation experiment and look for an export option; otherwise write outputs to the database in 'After simulation run' code and export the table."
+  },
+  {
+   "claim": "Input distribution fitting to data (like Stat::Fit) is available.",
+   "why_unverified": "Distribution pages cite the Stat::Fit manual for descriptions only; no fitting tool is documented.",
+   "how_to_test": "Search the AnyLogic menus and help for 'fit' and try loading a column of data into a Custom Distribution; check whether any parametric fit is offered."
+  },
+  {
+   "claim": "Prices of University Researcher, Professional, OptQuest option and AnyLogic Cloud plans.",
+   "why_unverified": "Pricing is quote-based.",
+   "how_to_test": "Request a quote via the purchase form for each edition and option."
+  }
+ ]
+}

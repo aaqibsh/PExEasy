@@ -1,0 +1,730 @@
+{
+  "tool": "DARTH tools: darthtools, darthpack and the DARTH workgroup's published tutorials (cohort state-transition models, microsimulation, discrete event simulation), with the companion OpenTree; dampack is inventoried separately (dampack.json)",
+  "slug": "darth",
+  "version": "darthtools 0.4.1 (GitHub, commit 2026-11-10); darthpack 0.2.0 (GitHub/pkgdown, 2026-11-03); cohort-modeling-tutorial-intro 0.3.2 (2026-11-10); cohort-modeling-tutorial-timedep 0.3.0 (2026-11-10); Microsimulation-tutorial (2018); DES tutorial paper (Med Decis Making 2026); OpenTree 0.1.0 (last commit 2023-11-15)",
+  "date_read": "2026-12-26",
+  "maintainer": "Decision Analysis in R for Technologies in Health (DARTH) workgroup; darthtools and darthpack maintained by Fernando Alarid-Escudero; OpenTree by Hawre Jalal 'in collaboration with DARTH'",
+  "kind": "R packages on GitHub (not on CRAN) plus open-source tutorial code repositories",
+  "licence_price": "Free. darthtools, darthpack and the cohort tutorials: MIT; OpenTree: AGPL-3 (its DESCRIPTION leaves the licence field unfilled)",
+  "platforms": "Any platform running R; RStudio recommended; tutorials pin package versions with renv",
+  "sources": [
+    {
+      "url": "https://github.com/DARTH-git/darthtools",
+      "title": "darthtools repository (cloned; DESCRIPTION, NEWS, NAMESPACE, man pages, vignette)",
+      "what": "Helper functions for cohort, PSM and microsimulation models, survival analysis, PSA and CEA plots"
+    },
+    {
+      "url": "https://darth-git.github.io/darthtools/",
+      "title": "darthtools website",
+      "what": "README only (installation); no reference index online"
+    },
+    {
+      "url": "https://github.com/DARTH-git/darthpack",
+      "title": "darthpack repository (cloned)",
+      "what": "DARTH coding framework template: R functions, analysis scripts, tests, Shiny file, report"
+    },
+    {
+      "url": "https://darth-git.github.io/darthpack/",
+      "title": "darthpack pkgdown site 0.2.0",
+      "what": "Reference, framework articles, changelog"
+    },
+    {
+      "url": "https://darth-git.github.io/darthpack/articles/dd-calibration.html",
+      "title": "darthpack article 03 Calibration",
+      "what": "Bayesian IMIS calibration to survival, prevalence and proportion targets"
+    },
+    {
+      "url": "https://darth-git.github.io/darthpack/articles/ff-analysis.html",
+      "title": "darthpack article 05 Analysis",
+      "what": "Probabilistic, deterministic and VOI analyses using dampack"
+    },
+    {
+      "url": "https://darth-git.github.io/darthpack/news/index.html",
+      "title": "darthpack changelog",
+      "what": "0.2.0 bug fixes, validation, tests"
+    },
+    {
+      "url": "https://doi.org/10.1007/s40273-019-00837-x",
+      "title": "Alarid-Escudero et al. (2019) A Need for Change! A Coding Framework for Improving Transparency in Decision Modeling, PharmacoEconomics 37:1329-39 (PMC6871515)",
+      "what": "DARTH framework: five components, coding recommendations, Shiny"
+    },
+    {
+      "url": "https://github.com/DARTH-git/cohort-modeling-tutorial-intro",
+      "title": "Introductory cSTM tutorial code (cloned, v0.3.2)",
+      "what": "Time-independent Sick-Sicker cSTM, CEA, PSA, VOI, tests, renv"
+    },
+    {
+      "url": "https://doi.org/10.1177/0272989X221103163",
+      "title": "Alarid-Escudero et al. (2023) An Introductory Tutorial on Cohort State-Transition Models in R Using a CEA Example, Med Decis Making 43(1):3-20 (PMC9742144)",
+      "what": "Time-independent cSTMs, within-cycle correction, CEA and PSA"
+    },
+    {
+      "url": "https://github.com/DARTH-git/cohort-modeling-tutorial-timedep",
+      "title": "Time-dependent cSTM tutorial code (cloned, v0.3.0)",
+      "what": "Simulation-time and state-residence dependence, transition rewards, epidemiological outcomes"
+    },
+    {
+      "url": "https://doi.org/10.1177/0272989X221121747",
+      "title": "Alarid-Escudero et al. (2023) A Tutorial on Time-Dependent Cohort State-Transition Models in R Using a CEA Example, Med Decis Making 43(1):21-41 (PMC9844995)",
+      "what": "Age-dependent mortality, tunnel states, transition rewards, epidemiological outputs"
+    },
+    {
+      "url": "https://github.com/DARTH-git/microsimulation-tutorial",
+      "title": "Microsimulation tutorial code (cloned)",
+      "what": "Appendices A-D: simple and extended microsimulation, cohort version, samplev comparison"
+    },
+    {
+      "url": "https://doi.org/10.1177/0272989X18754513",
+      "title": "Krijkamp et al. (2018) Microsimulation Modeling for Health Decision Sciences Using R: A Tutorial, Med Decis Making 38(3):400-22 (PMC6349385)",
+      "what": "Individual-level state-transition models, history, heterogeneity, vectorization"
+    },
+    {
+      "url": "https://doi.org/10.1177/0272989X261437826",
+      "title": "Lopez-Mendez, Goldhaber-Fiebert, Alarid-Escudero (2026) A Tutorial on Discrete Event Simulation Models Using a CEA Example in R, Med Decis Making 46(5):533-48 (PMC13585423)",
+      "what": "Continuous-time iSTM by next-reaction method, CEA, PA, VOI, epidemiological outputs"
+    },
+    {
+      "url": "https://github.com/hjalal/opentree",
+      "title": "OpenTree repository (cloned)",
+      "what": "Interactive decision tree builder for R developed with DARTH"
+    }
+  ],
+  "features": [
+    {
+      "name": "darthtools: rate and probability conversions",
+      "description": "rate_to_prob (time = length of time step), prob_to_rate, prob_to_prob, odds_to_prob and prob_to_odds convert inputs for a model's cycle length.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/NEWS.md",
+      "evidence": "rate_to_prob() now interprets time as the length of the time step. Monthly probabilities should use time = 1/12."
+    },
+    {
+      "name": "darthtools: within-cycle correction weights",
+      "description": "gen_wcc returns weights for Simpson's 1/3 rule (Simpson's 3/8 for the last three cycles when odd), half-cycle correction or none.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/gen_wcc.Rd",
+      "evidence": "The default method, \"Simpson1/3\", is an implementation of Simpson's 1/3rd rule ... Method \"half-cycle\" is the half-cycle correction method"
+    },
+    {
+      "name": "darthtools: transition matrix and array checks",
+      "description": "check_transition_probability tests values in [0, 1] and check_sum_of_transition_array tests rows summing to one (with tolerance) across cycles.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/check_sum_of_transition_array.Rd",
+      "evidence": "check_sum_of_transition_array checks if each of the rows of the transition matrices sum to one."
+    },
+    {
+      "name": "darthtools: parameter list updating",
+      "description": "update_param_list updates a model parameter list with one or more update sets; check_list_elements checks list items have values.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/update_param_list.Rd",
+      "evidence": "update_param_list updates a model parameter list with one or more update sets. Later update sets override earlier ones on name conflicts."
+    },
+    {
+      "name": "darthtools: cohort trace plots",
+      "description": "plot_trace and plot_trace_strategy plot cohort traces, per strategy and health state.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/plot_trace_strategy.Rd",
+      "evidence": "plot_trace plots the cohort trace for each strategy, split by health state."
+    },
+    {
+      "name": "darthtools: epidemiological outputs from traces",
+      "description": "calc_surv, calc_prevalence, calc_prop_sicker and calc_sick compute survival, prevalence and state proportions from traces, with matching plots.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/calc_prevalence.Rd",
+      "evidence": "plot_prevalence calculate the prevalence for different health states."
+    },
+    {
+      "name": "darthtools: vectorized categorical sampling",
+      "description": "samplev samples next states for many individuals at once for microsimulations.",
+      "area": "computing and performance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/samplev.Rd",
+      "evidence": "samplev sample states for multiple individuals simultaneously."
+    },
+    {
+      "name": "darthtools: microsimulation trace plots",
+      "description": "plot_trace_microsim plots the trace of a microsimulation; a variant serves a Shiny app.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/plot_trace_microsim_shiny.Rd",
+      "evidence": "plot_trace_microsim_shiny plots cohort trace of a microsimulation model for the Shiny App."
+    },
+    {
+      "name": "darthtools: partitioned survival model",
+      "description": "partsurv builds a PSM from survHE PFS and OS fits (or parameter means and covariance), returning trace, expected survival, survival and transition probabilities, optionally with probabilistic analysis.",
+      "area": "model structures",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/partsurv.Rd",
+      "evidence": "partsurv fits partitioned survival model to survival data ... a list containing Markov trace, expected survival, survival probabilities, transition probabilities."
+    },
+    {
+      "name": "darthtools: PSM over all distribution pairs",
+      "description": "all_partsurv fits the PSM for all combinations of chosen PFS and OS distributions (including cure models).",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/all_partsurv.Rd",
+      "evidence": "all_partsurv fits partitioned survival model on all combinations of chosen PFS and OS parametric survival functions."
+    },
+    {
+      "name": "darthtools: PFS above OS warning",
+      "description": "check_PFS_OS warns when PFS exceeds OS in a PSM.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/check_PFS_OS.Rd",
+      "evidence": "check_PFS_OS prints a warning message if PFS > OS."
+    },
+    {
+      "name": "darthtools: fit multiple parametric survival models",
+      "description": "fit.fun fits exponential, Weibull, gamma, lognormal, log-logistic, Gompertz, Royston-Parmar spline and generalized gamma models with survHE, optional treatment covariate, extrapolation and risk table.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/fit.fun.Rd",
+      "evidence": "Choose from = c(\"exp\", \"weibull\", \"gamma\", \"lnorm\", \"llogis\", \"gompertz\", \"rps\", \"gengamma\")."
+    },
+    {
+      "name": "darthtools: mixture cure models",
+      "description": "fit.fun.cure and fit.models.cure fit parametric mixture cure models (flexsurvcure) for health economic evaluation.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/fit.models.cure.Rd",
+      "evidence": "fit.models.cure fits parametric mixture cure survival models for health economic evaluations."
+    },
+    {
+      "name": "darthtools: multi-state models and DES trace",
+      "description": "fit.mstate fits a multi-state model and trace.DES computes a Markov trace from a multi-state model simulated by DES.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "partial",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/trace.DES.Rd",
+      "evidence": "trace.DES computes Markov trace out of a multi-state model using DES."
+    },
+    {
+      "name": "darthtools: survival to transition probabilities",
+      "description": "surv_prob gives survival from fitted models (with PA or bootstrap); trans_prob, trans_to_surv, surv_to_haz and cumhaz_to_haz convert between survival, transition probabilities and hazards.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/trans_prob.Rd",
+      "evidence": "trans_prob calculates transition probabilities using survival probabilities."
+    },
+    {
+      "name": "darthtools: expected survival (area under curve)",
+      "description": "expected_surv calculates expected survival as the area under a survival curve.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/expected_surv.Rd",
+      "evidence": "expected_surv calculates expected survival (area under survival curve)."
+    },
+    {
+      "name": "darthtools: bootstrap hazards and hazard ratios",
+      "description": "boot_haz_np (non-parametric), boot.haz and normboot.haz bootstrap hazards; boot_hr bootstraps hazard ratios between models or treatments with percentiles.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/boot_hr.Rd",
+      "evidence": "boot_hr computes bootstrap hazard ratios (HR) of two survival models (model 1 vs. 2) or one survival model with multiple treatments"
+    },
+    {
+      "name": "darthtools: correlated survival parameter draws",
+      "description": "model.rmvnorm draws survival model parameters from their multivariate normal distribution; model.dist computes survival from a distribution and parameters.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/model.rmvnorm.Rd",
+      "evidence": "model.rmvnorm randomly draws parameter values of survival models from multivariate normal distribution."
+    },
+    {
+      "name": "darthtools: at-risk tables and simulated data",
+      "description": "create_at_risk_table builds at-risk tables; find_interval_limits indexes intervals in survival data; gen_data simulates PFS and OS data.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/create_at_risk_table.Rd",
+      "evidence": "create_at_risk_table creates at-risk table."
+    },
+    {
+      "name": "darthtools: PSA input distribution plots",
+      "description": "plot_psa_distributions draws ridge density plots of sampled PSA parameters grouped as probabilities, utilities, costs and other.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/plot_psa_distributions.Rd",
+      "evidence": "produces separate ridge-density plots per group (Probabilities / Utilities / Costs / Other)."
+    },
+    {
+      "name": "darthtools: CEA result plots",
+      "description": "plot_icers (frontier), plot_psa (scatter with ellipses), plot_ceac (with frontier), plot_exp_loss and plot_evpi plot dampack objects; plot_tc and plot_te show cost and QALY densities.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/NAMESPACE",
+      "evidence": "export(plot_ceac) export(plot_evpi) export(plot_exp_loss) export(plot_icers) export(plot_psa)"
+    },
+    {
+      "name": "darthtools: CEA table formatting",
+      "description": "format_table_cea formats an incremental CEA table for reporting.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/man/format_table_cea.Rd",
+      "evidence": "format_table_cea formats the CEA table."
+    },
+    {
+      "name": "darthtools: tests and CI",
+      "description": "Version 0.4.1 added testthat unit tests and GitHub Actions R CMD check on every push.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/NEWS.md",
+      "evidence": "Added unit tests with testthat (3rd edition) ... Added a GitHub Actions workflow that runs R CMD check on every push and pull request to main."
+    },
+    {
+      "name": "darthpack: five-component coding framework",
+      "description": "Models are organized as (1) inputs, (2) decision model, (3) calibration, (4) validation and (5) analysis, with file organization and naming conventions.",
+      "area": "collaboration, versioning and governance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1007/s40273-019-00837-x",
+      "evidence": "This framework defines a set of common decision model elements divided into five components: (1) model inputs, (2) decision model implementation, (3) model calibration, (4) model validation, and (5) analysis."
+    },
+    {
+      "name": "darthpack: GitHub template repository",
+      "description": "darthpack can be used as a GitHub template, a regular coding template or an R package to start a new model repository.",
+      "area": "collaboration, versioning and governance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthpack",
+      "evidence": "darthpack repository could be used in at least three different ways: GitHub coding template ... Regular coding template ... R package"
+    },
+    {
+      "name": "darthpack: inputs from files and life tables",
+      "description": "load_all_params and load_mort_data load base-case parameters and age-specific mortality (US life table) into one parameter list.",
+      "area": "inputs and parameters",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/bb-inputs.html",
+      "evidence": "Age-specific background mortality for healthy individuals is represented by the US population in 2015 and obtained from the Human Mortality database."
+    },
+    {
+      "name": "darthpack: model written as a function",
+      "description": "decision_model implements the cSTM as a function of a parameter list, so calibration and sensitivity analyses reuse it.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/cc-model.html",
+      "evidence": "constructing a model as a function at this stage facilitates subsequent stages of the model development and analysis."
+    },
+    {
+      "name": "darthpack: Bayesian calibration with IMIS",
+      "description": "Calibrates unknown parameters to survival, prevalence and proportion targets with incremental mixture importance sampling, normal likelihood and uniform priors.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/dd-calibration.html",
+      "evidence": "We used a Bayesian calibration approach using the incremental mixture importance sampling (IMIS) algorithm"
+    },
+    {
+      "name": "darthpack: posterior summaries and plots",
+      "description": "Posterior mean, median, 95% credible interval, mode and MAP are tabulated, with pairwise and 3D posterior scatter plots.",
+      "area": "evidence and survival analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/dd-calibration.html",
+      "evidence": "We start by estimating the posterior mean, median and 95% credible interval, the mode and the maximum-a-posteriori (MAP)."
+    },
+    {
+      "name": "darthpack: internal validation against targets",
+      "description": "Model outputs at posterior draws and the MAP are summarized and plotted against calibration targets.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/ee-validation.html",
+      "evidence": "To internally validate the Sick-Sicker model, we compare the model-predicted output evaluated at posterior parameters against the calibration targets."
+    },
+    {
+      "name": "darthpack: deterministic CEA with NMB",
+      "description": "calculate_ce_out computes discounted costs, QALYs and NMB at a WTP (default 100,000 per QALY) for each strategy; ICERs and dominance via dampack.",
+      "area": "results and outcomes",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/ff-analysis.html",
+      "evidence": "If the user does not specify the WTP, a default value of $100,000/QALY will be used by the function."
+    },
+    {
+      "name": "darthpack: one- and two-way DSA",
+      "description": "owsa_det and twsa_det run deterministic one-way and two-way sensitivity analyses on a model function, plotted as tornado, optimal strategy and two-way plots.",
+      "area": "deterministic sensitivity",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/reference/owsa_det.html",
+      "evidence": "This function runs a deterministic one-way sensitivity analysis (OWSA) on a given function that produces outcomes."
+    },
+    {
+      "name": "darthpack: PSA using calibrated posterior",
+      "description": "generate_psa_params samples parameters (beta, gamma, truncated normal) and draws calibrated parameters from the IMIS posterior for PSA.",
+      "area": "probabilistic analysis",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/reference/generate_psa_params.html",
+      "evidence": "The sample of the calibrated parameters is a draw from their posterior distribution obtained with the IMIS algorithm."
+    },
+    {
+      "name": "darthpack: PSA outputs and metamodel SA",
+      "description": "Analysis shows CE scatter with ellipses, CEAC, CEAF, expected loss curves and linear regression metamodeling sensitivity plots.",
+      "area": "probabilistic analysis",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/ff-analysis.html",
+      "evidence": "we plot a cost-effectiveness plane with the frontier, the cost-effectiveness acceptability curves (CEACs) and frontier (CEAF), expected Loss curves (ELCs) ... linear regression metamodeling sensitivity analysis graphs"
+    },
+    {
+      "name": "darthpack: EVPI analysis",
+      "description": "The VOI component computes EVPI over WTP with dampack's calc_evpi.",
+      "area": "value of information",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/articles/ff-analysis.html",
+      "evidence": "We use the calc_evpi function from the dampack package to calculate the expected value of perfect information (EVPI)."
+    },
+    {
+      "name": "darthpack: unit testing and input validation",
+      "description": "A testing article demonstrates testthat; version 0.2.0 has 294 assertions and errors on mistakes such as misspelled parameter names.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthpack",
+      "evidence": "it adds input validation so that common mistakes, such as a misspelled parameter name, now raise an error ... The test suite grew from 27 to 294 assertions"
+    },
+    {
+      "name": "darthpack: Shiny interface for the model",
+      "description": "A Shiny script lets users choose components (calibration, validation, DSA, PSA, VOI) and change inputs; the paper recommends Shiny apps for interactive use.",
+      "area": "interface and workflow",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1007/s40273-019-00837-x",
+      "evidence": "The Shiny app allows the user to modify the input parameters, rerun the model through the app's interface and navigate through the updated results."
+    },
+    {
+      "name": "darthpack: bookdown report and website",
+      "description": "open_guide opens a bookdown user guide built from the report folder; pkgdown builds a website for the adapted framework.",
+      "area": "reporting and export",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://darth-git.github.io/darthpack/reference/open_guide.html",
+      "evidence": "open_guide opens the bookdown user guide of the framework."
+    },
+    {
+      "name": "darthpack: versioned releases with DOIs",
+      "description": "Each release is archived on Zenodo with its own DOI; the paper's version is identified for exact reproduction.",
+      "area": "collaboration, versioning and governance",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthpack",
+      "evidence": "Each release has its own Zenodo DOI, and one further DOI covers the deposit as a whole"
+    },
+    {
+      "name": "darthpack: one-script reproduction of results",
+      "description": "All committed results, figures and tables are regenerated by running analysis/_master.R.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthpack",
+      "evidence": "All results in data/, output/, figs/ and tables/ have been regenerated by running analysis/_master.R against the fixed code"
+    },
+    {
+      "name": "Tutorial: time-independent cohort STM",
+      "description": "Code implements a Sick-Sicker cSTM with four strategies, matrix multiplication of traces, discounting, Simpson's within-cycle correction, CEA with dominance and PSA.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221103163",
+      "evidence": "We illustrate time-independent cSTMs using a previously published decision model, calculate costs and effectiveness outcomes, conduct a cost-effectiveness analysis of multiple strategies, including a probabilistic sensitivity analysis."
+    },
+    {
+      "name": "Tutorial: simulation-time dependence",
+      "description": "Transition probabilities vary with time since start, e.g. age-specific background mortality from life tables.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221121747",
+      "evidence": "The first is simulation-time dependence, which allows for the transition probabilities to vary as a function of time as measured since the start of the simulation"
+    },
+    {
+      "name": "Tutorial: state-residence dependence by tunnels",
+      "description": "Time spent in a state is tracked with tunnel states, e.g. a Weibull hazard of progression by time in Sick.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221121747",
+      "evidence": "The second is state-residence time dependence, allowing for history by tracking the time spent in any particular health state using tunnel states."
+    },
+    {
+      "name": "Tutorial: transition rewards",
+      "description": "One-time costs or utilities on transitions (e.g. diagnosis at onset, cost of dying) are computed from a transition-dynamics array.",
+      "area": "inputs and parameters",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221121747",
+      "evidence": "transition rewards, which capture one-time event-driven outcomes (e.g., costs or utilities) that individuals experience when transitioning between two states."
+    },
+    {
+      "name": "Tutorial: epidemiological outcomes for calibration",
+      "description": "Survival, life expectancy, prevalence and proportions are derived from cSTM output for calibration and validation.",
+      "area": "results and outcomes",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221121747",
+      "evidence": "We also obtain various epidemiological outcomes of interest from the outputs generated from the cSTM, such as survival probability and disease prevalence, often used for model calibration and validation."
+    },
+    {
+      "name": "Tutorial: PSA, CEAC, ELC and EVPI",
+      "description": "The cohort tutorials run PSA and show CE scatter, CEACs, CEAF, expected loss curves and EVPI with dampack-based functions.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X221121747",
+      "evidence": "We quantify the expected loss from each strategy over a range of WTP thresholds with the expected loss curves (ELCs) ... the EVPI is highest at $7,836"
+    },
+    {
+      "name": "Tutorial: correlated Weibull PSA parameters",
+      "description": "The state-residence PSA samples correlated Weibull scale and shape from a multivariate lognormal.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-timedep",
+      "evidence": "MethylCapSig, used to sample correlated Weibull parameters in the state-residence PSA, has been archived on CRAN"
+    },
+    {
+      "name": "Tutorial: parallel PSA code",
+      "description": "Tutorial scripts include commented code to run the PSA in parallel with foreach/doParallel on macOS, Windows or Linux.",
+      "area": "computing and performance",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-timedep",
+      "evidence": "## Run Markov model on each parameter set of PSA input dataset in parallel ... doParallel::registerDoParallel(cl)"
+    },
+    {
+      "name": "Tutorial: pinned environments and regression tests",
+      "description": "Tutorial repositories pin package versions with renv and include testthat base-case, PSA-centring and matrix-check tests.",
+      "area": "validation and quality assurance",
+      "how": "built-in function or code",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-intro",
+      "evidence": "Install the exact package versions used by the tutorial: renv::restore() ... (Optional) Run the unit tests"
+    },
+    {
+      "name": "Tutorial: published errata and corrections",
+      "description": "Repositories document corrections (Simpson weights indexing, a parameter table erratum) with before/after results.",
+      "area": "collaboration, versioning and governance",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-intro",
+      "evidence": "Correction (v0.3.0): Versions up to v0.2.1, and the published article, assigned Simpson's 1/3rd within-cycle correction weights by vector position instead of by time."
+    },
+    {
+      "name": "Tutorial: microsimulation (individual STM)",
+      "description": "Step-by-step R microsimulation of the Sick-Sicker model with per-individual traces and transition records, and a cohort comparison.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X18754513",
+      "evidence": "In this tutorial, we provide a step-by-step guide to build microsimulation models in R and illustrate the use of this guide on a simple, but transferable, hypothetical decision problem."
+    },
+    {
+      "name": "Tutorial: history and heterogeneity in microsimulation",
+      "description": "The extended model lets mortality and utility depend on time sick and includes individual effect modifiers.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/microsimulation-tutorial",
+      "evidence": "rp.S1S2 <- 0.2 # increase of the mortality rate with every additional year being sick ... v.x <- runif(n.i, 0.95, 1.05) # vector capturing individuals' effect modifier at baseline"
+    },
+    {
+      "name": "Tutorial: common random numbers per individual",
+      "description": "Setting a seed per individual keeps baseline characteristics identical across strategies to reduce Monte Carlo noise.",
+      "area": "computing and performance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X18754513",
+      "evidence": "This can be achieved by using pre-sampled values from the distributions used in the model, by explicitly setting a seed number per individual."
+    },
+    {
+      "name": "Tutorial: vectorized microsimulation",
+      "description": "A vectorized approach with samplev avoids loops over individuals to speed up microsimulation.",
+      "area": "computing and performance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X18754513",
+      "evidence": "we developed the samplev() function ... The modification allows for a health-state specific vectorization solution"
+    },
+    {
+      "name": "Tutorial: DES in continuous time",
+      "description": "A modular DES of individual state-transition models uses the next-reaction method, one module per transition, with data.table for speed.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "We developed an open-source DES framework to simulate individual-level state-transition models (iSTMs) in continuous time ... we adapted the next-reaction algorithm"
+    },
+    {
+      "name": "Tutorial: event time sampling in DES",
+      "description": "Age-dependent mortality uses nonparametric sampling from life tables and state-residence dependence uses parametric inversion; treatment effects scale hazards.",
+      "area": "evidence and survival analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "incorporated into the DES framework via validated nonparametric and parametric sampling routines (e.g., inversion method) of event times. Treatment effects are integrated as scaling factors of the hazard functions"
+    },
+    {
+      "name": "Tutorial: recurrent events in DES",
+      "description": "A loop over next events handles returns to earlier states, with a warning on exceeding a maximum number of events.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "To simulate recurrence, we wrap modules 1 and 2 in the function sim_next_event() ... We also set a warning for exceeding the maximum number of events"
+    },
+    {
+      "name": "Tutorial: DES outcomes and dwell times",
+      "description": "DES output gives CEA results, prevalence, survival and distributions of state-specific dwell times, plus a continuous-time trace and state-occupancy plots.",
+      "area": "results and outcomes",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "We also obtain epidemiological outcomes of interest from the DES output, such as disease prevalence, survival probabilities, and distributions of state-specific dwell times."
+    },
+    {
+      "name": "Tutorial: Latin hypercube PSA",
+      "description": "The DES tutorial samples parameter sets for probabilistic analysis by Latin hypercube sampling and reports CEAC, frontier, ELC and EVPI.",
+      "area": "probabilistic analysis",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "It samples parameter sets using Latin Hypercube sampling and user-specified distributions."
+    },
+    {
+      "name": "Tutorial: Monte Carlo convergence check",
+      "description": "The DES tutorial studies how many individuals are needed, with bootstrap bounds on state-occupancy estimates compared with a cSTM.",
+      "area": "validation and quality assurance",
+      "how": "user must program",
+      "status": "documented",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "we explore how many individuals to simulate with the DES to produce estimates that converge to those obtained from an equivalent cSTM"
+    },
+    {
+      "name": "Tutorial: capacity constraints discussed",
+      "description": "The DES tutorial discusses modelling resource and capacity constraints with queues, without implementing them in the case study.",
+      "area": "model structures",
+      "how": "user must program",
+      "status": "partial",
+      "source_url": "https://doi.org/10.1177/0272989X261437826",
+      "evidence": "Depending on the application, it may be necessary to explicitly model delays due to resource or capacity constraints. Queues are well-studied models"
+    },
+    {
+      "name": "OpenTree: interactive decision tree builder",
+      "description": "create_tree and open_tree open an interactive tree editor from R; changes save automatically to a JSON file that R reads for evaluation.",
+      "area": "interface and workflow",
+      "how": "add-on or companion",
+      "status": "documented",
+      "source_url": "https://github.com/hjalal/opentree",
+      "evidence": "OpenTree is an R package developed with collaboration with DARTH that allows building decision trees interactively in R."
+    },
+    {
+      "name": "OpenTree: tree evaluation in R",
+      "description": "Probability weights and outcomes are extracted from the tree to compute total costs and QALYs and a CEA frontier; decision and Markov-type trees are read.",
+      "area": "model structures",
+      "how": "add-on or companion",
+      "status": "partial",
+      "source_url": "https://github.com/hjalal/opentree",
+      "evidence": "Extract probability weights and outcomes of the decision tree. Compute total cost and QALYs. 05 Cost-Effectiveness Analysis"
+    },
+    {
+      "name": "Open code and peer-reviewed tutorials",
+      "description": "Each tutorial is a peer-reviewed article with free R code on GitHub archived in Zenodo.",
+      "area": "learning resources",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-timedep",
+      "evidence": "Every release of the code is archived in Zenodo"
+    },
+    {
+      "name": "Free open-source licences",
+      "description": "darthtools, darthpack and cohort tutorials are MIT-licensed; installation is from GitHub (not CRAN).",
+      "area": "licensing, cost and support",
+      "how": "not clear",
+      "status": "documented",
+      "source_url": "https://github.com/DARTH-git/darthtools",
+      "evidence": "License: MIT ... Install the development version of darthtools from GitHub"
+    }
+  ],
+  "limits": [
+    {
+      "what": "darthtools and darthpack are not on CRAN; they are installed from GitHub with devtools.",
+      "source_url": "https://github.com/DARTH-git/darthtools"
+    },
+    {
+      "what": "darthpack's calibration depends on the IMIS package, archived on CRAN and installed from the CRAN archive.",
+      "source_url": "https://github.com/DARTH-git/darthpack"
+    },
+    {
+      "what": "darthtools up to 0.4.0 and the published cohort tutorials assigned Simpson's 1/3 weights by vector position (wrong); fixed in darthtools 0.4.1 and tutorial 0.3.0.",
+      "source_url": "https://github.com/DARTH-git/darthtools/blob/main/NEWS.md"
+    },
+    {
+      "what": "The state-residence PSA relies on MethylCapSig, archived on CRAN.",
+      "source_url": "https://github.com/DARTH-git/cohort-modeling-tutorial-timedep"
+    },
+    {
+      "what": "The DARTH framework's detailed coding recommendations are suggestions only; the framework outlines a high-level structure.",
+      "source_url": "https://doi.org/10.1007/s40273-019-00837-x"
+    },
+    {
+      "what": "Cohort models carry the Markov assumption (no memory) unless extra states are added, which can lead to state explosion; microsimulation relaxes this.",
+      "source_url": "https://doi.org/10.1177/0272989X18754513"
+    },
+    {
+      "what": "darthpack's calculate_ce_out must be modified by users for their own models.",
+      "source_url": "https://darth-git.github.io/darthpack/reference/calculate_ce_out.html"
+    },
+    {
+      "what": "OpenTree's create_tree always creates a blank tree and overwrites an existing one of the same name; it is available only from GitHub.",
+      "source_url": "https://github.com/hjalal/opentree"
+    }
+  ],
+  "to_test": [
+    {
+      "claim": "darthtools offers a full online reference index.",
+      "why_unverified": "The darthtools website shows only the README; reference pages are in the repository's man folder.",
+      "how_to_test": "Install darthtools from GitHub and run help(package = 'darthtools') to view all help pages."
+    },
+    {
+      "claim": "OpenTree runs in current RStudio and supports Markov-type trees.",
+      "why_unverified": "Last commit 2023; Markov support visible only as a tree type in source; instructions are in a video.",
+      "how_to_test": "Install from GitHub, run create_tree('Demo') and build a two-strategy tree, then try a Markov tree type and evaluate it in R."
+    },
+    {
+      "claim": "The DES tutorial code (LopezM-Mauricio/DES_tutorial_timedep_SickSicker) runs as described.",
+      "why_unverified": "Repository named in the paper was not cloned.",
+      "how_to_test": "Clone the repository and run its main script; compare the CEA table with the paper."
+    }
+  ]
+}

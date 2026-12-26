@@ -1,0 +1,542 @@
+{
+ "tool": "DICE simulation (Discretely Integrated Condition Event) with its Excel implementation (EviDICE template)",
+ "slug": "dice",
+ "version": "Method of Caro 2016; Excel template with generic macro (Möller et al. 2017); vendor page read 26 Dec 2026",
+ "date_read": "2026-12-26",
+ "maintainer": "J. Jaime Caro and Jörgen Möller; PPD Evidera (Thermo Fisher Scientific)",
+ "kind": "modelling framework implemented in Excel (tables plus a generic VBA macro)",
+ "licence_price": "Method openly published; EviDICE stated free for HTA agencies and academic groups for non-commercial use; demo models via a form; commercial terms not stated; needs Microsoft Excel.",
+ "platforms": "Microsoft Excel (Windows; macOS not stated); vendor states R, C# and Python implementations exist.",
+ "sources": [
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "title": "Caro JJ. Discretely Integrated Condition Event (DICE) Simulation for Pharmacoeconomics. PharmacoEconomics 2016;34:665-72 (doi 10.1007/s40273-016-0394-z), PubMed record",
+   "what": "Method definition: conditions, events, profiles, valuations, Excel, cohort or microsimulation"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/28669122/",
+   "title": "Möller J et al. Validation of a DICE simulation against a DES implemented entirely in code. PharmacoEconomics 2017;35:1103-9 (doi 10.1007/s40273-017-0534-0), PubMed record",
+   "what": "Validation result"
+  },
+  {
+   "url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "title": "Möller et al. 2017, accepted manuscript (White Rose Research Online)",
+   "what": "Workbook structure, generic macro, run times, EviDICE, logging, limitations"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/28675959/",
+   "title": "Caro JJ, Möller J. Adding events to a Markov model using DICE simulation. Med Decis Making 2018;38:235-45 (doi 10.1177/0272989X17715636), PubMed record",
+   "what": "Markov models in DICE, events, varying cycles, limitations"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "title": "Caro JJ et al. Leveraging DICE simulation to simplify hybrid models. Value Health 2020;23:1049-55 (doi 10.1016/j.jval.2020.03.009), PubMed record",
+   "what": "NICE Markov model translated to DICE"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/29736894/",
+   "title": "Pennington B et al. Smoking cessation: a comparison of two model structures. PharmacoEconomics 2018;36:1101-12 (doi 10.1007/s40273-018-0657-y), PubMed record",
+   "what": "Markov and DES built with DICE"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32988633/",
+   "title": "Arlegui H et al. Using DICE simulation to construct quantitative benefit-risk models. Clin Ther 2020;42:1983-91 (doi 10.1016/j.clinthera.2020.08.013), PubMed record",
+   "what": "Worksheets Conditions/Events/Outputs; run-time limitation"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/31465470/",
+   "title": "Deniz B et al. Treatment sequences for advanced renal cell carcinoma. PLoS One 2019 (doi 10.1371/journal.pone.0215761), PubMed record",
+   "what": "Patient-level DICE for treatment sequences"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/34711356/",
+   "title": "Caro JJ et al. Predicting hospital resource use during COVID-19 surges with DICE. Value Health 2021;24:1570-7 (doi 10.1016/j.jval.2021.05.023), PubMed record",
+   "what": "Individual DICE in Excel for resource forecasting"
+  },
+  {
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11616524/",
+   "title": "Lanitis T et al. Modeling severe uncontrolled asthma: transitioning away from health states. Contemp Clin Trials Commun 2024 (doi 10.1016/j.conctc.2024.101390), PMC full text",
+   "what": "Dynamic/static conditions, update events, profiles, replications"
+  },
+  {
+   "url": "https://pubmed.ncbi.nlm.nih.gov/41870846/",
+   "title": "Briones JR et al. Economic evaluation of pre-emptive pharmacogenetic panel testing. PharmacoEconomics 2026;44:879-92 (doi 10.1007/s40273-026-01586-4), PubMed record",
+   "what": "Multiple diseases, discounting, DSA/PSA/scenarios in DICE"
+  },
+  {
+   "url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "title": "PPD Evidera: Discretely Integrated Condition Event (DICE) Simulation",
+   "what": "Vendor description, hybrid models, languages, AI wizards, demos"
+  },
+  {
+   "url": "https://www.sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "title": "NICE DSU: Patient-level simulation TSD (TSD 15) page",
+   "what": "Downloadable DICE version of the TSD example"
+  }
+ ],
+ "features": [
+  {
+   "name": "Conditions and events as building blocks",
+   "description": "A model is described by conditions (aspects that persist, with levels that can change and coexist) and events (instantaneous occurrences that change conditions or other events' timing).",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "At the core of DICE are conditions that represent aspects that persist over time ... Events reflect instantaneous occurrences that may modify some conditions or the timing of other events."
+  },
+  {
+   "name": "Discrete integration of conditions at events",
+   "description": "Condition levels are updated only at event times, which is how time passes in the model.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "The conditions are discretely integrated with events by updating their levels at those times."
+  },
+  {
+   "name": "Markov models as conditions plus transition event",
+   "description": "A state-transition model is specified with states as conditions and one recurring transition event applying the probabilities; transitions are listed once.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28675959/",
+   "evidence": "A Markov model can be specified in DICE by representing states as conditions with a recurrent transition event processing transition probabilities"
+  },
+  {
+   "name": "Explicit events added to Markov models",
+   "description": "Clinical occurrences, treatment features or care activities can be added as events, coinciding with the transition event or at their own times.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28675959/",
+   "evidence": "Events can be added to represent clinical occurrences, treatment features, health care activities ... They may coincide with the transition event or occur at their own times."
+  },
+  {
+   "name": "Varying cycle lengths",
+   "description": "Cycle times can vary because the transition event's timing is itself specified.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28675959/",
+   "evidence": "Varying cycle times and structural sensitivity analyses are easy to implement."
+  },
+  {
+   "name": "Unconstrained discrete event simulation",
+   "description": "Time-to-event (DES) models without resource constraints are expressed in the same formulation.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "DICE incorporates both state-transition (Markov) models and non-resource-constrained discrete event simulation in a single formulation"
+  },
+  {
+   "name": "Hybrid cohort, individual and time-to-event models",
+   "description": "One model can combine cohort Markov, individual-level and time-to-event parts; a peer-reviewed paper applies this to simplify hybrid models.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "evidence": "Leveraging DICE (Discretely-Integrated Condition Event) Simulation to Simplify the Design and Implementation of Hybrid Models."
+  },
+  {
+   "name": "Cohort or microsimulation execution",
+   "description": "The same specification can run as a cohort or as a microsimulation of individuals.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "it can be executed as a cohort or a microsimulation; and deterministically or stochastically"
+  },
+  {
+   "name": "Deterministic or stochastic execution",
+   "description": "Models can be run with expected values or with random draws.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "it can be executed as a cohort or a microsimulation; and deterministically or stochastically"
+  },
+  {
+   "name": "Mandatory Start and End events",
+   "description": "Every model has Start (initialize conditions and outputs, sample event times) and End events (final accrual).",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "apart from Start and End (mandatory events in DICE) ... In the Start event, all required conditions and outputs are initialized"
+  },
+  {
+   "name": "Next event chosen by earliest time",
+   "description": "The engine finds the lowest event time and executes that event's expressions.",
+   "area": "model structures",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "The model then determines the lowest event time and proceeds to execute the expressions in the corresponding table."
+  },
+  {
+   "name": "Dynamic and static conditions with update events",
+   "description": "Published models distinguish dynamic conditions updated by scheduled update events from static baseline conditions.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11616524/",
+   "evidence": "explicitly modeled as dynamic conditions ... Updates to these conditions are made using modeling events (referred to as update events), which occur at predefined discrete intervals."
+  },
+  {
+   "name": "Several diseases and treatments simultaneously",
+   "description": "A DICE cost-utility model analysed multiple diseases and treatments of varying duration at once.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/41870846/",
+   "evidence": "Discretely Integrated Condition Event (DICE) simulation, which allowed simultaneous analysis of multiple diseases and treatments of varying duration"
+  },
+  {
+   "name": "Treatment sequences",
+   "description": "A patient-level DICE simulation estimated survival and costs of cancer treatment sequences.",
+   "area": "model structures",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/31465470/",
+   "evidence": "we developed a patient-level, discretely integrated condition event (DICE) simulation to estimate survival and lifetime costs for various cancer therapies"
+  },
+  {
+   "name": "Benefit-risk models",
+   "description": "DICE has been used for quantitative benefit-risk models (vaccination example).",
+   "area": "other",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32988633/",
+   "evidence": "The aim of the present work was to assess the feasibility of implementing a qBRm in DICE, using the example of rotavirus vaccination."
+  },
+  {
+   "name": "Hospital resource use forecasting",
+   "description": "An individual DICE simulation in Excel forecast ward and critical care bed needs.",
+   "area": "other",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/34711356/",
+   "evidence": "An individual simulation was implemented in Microsoft Excel using a discretely integrated condition event simulation."
+  },
+  {
+   "name": "Patient profiles of determinant values",
+   "description": "Profiles hold patient characteristics so the disease course can differ between patients; profiles can also represent strata.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "Profiles of determinant values allow for differences among patients in the predictors of the disease course."
+  },
+  {
+   "name": "Strata handled as profiles",
+   "description": "The 8 risk strata of a NICE model were handled by profiles instead of copies of the Markov structure.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "evidence": "The DICE implementation used 3 conditions to represent the states and a single transition event ... and profiles handled the 8 strata (0.12 MB file)."
+  },
+  {
+   "name": "Covariate-driven predictive equations",
+   "description": "Event times and condition changes can come from regression equations on profile characteristics.",
+   "area": "inputs and parameters",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11616524/",
+   "evidence": "Predictive equations were derived from a clinical trial to model time to exacerbation, change in asthma control, lung function, and utility."
+  },
+  {
+   "name": "Tabular specification in standard format",
+   "description": "The whole model is specified in a series of tables (Conditions, Events, Outputs worksheets) that follow a consistent format.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "A DICE model is conveniently specified in a series of tables that follow a consistent format"
+  },
+  {
+   "name": "Expressions written as Excel formula text",
+   "description": "Each event's consequences are text expressions in worksheet syntax without '='; the macro activates them row by row.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "These are written as text expressions using appropriate worksheet functions and syntax, but without the equal sign that activates them."
+  },
+  {
+   "name": "Random numbers stored as conditions",
+   "description": "Random numbers used for event times are themselves conditions.",
+   "area": "probabilistic analysis",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "22 conditions covering utilities, costs, event times, and random numbers"
+  },
+  {
+   "name": "Several valuations applied concurrently",
+   "description": "Any number of valuations (utility, cost, willingness to pay) of conditions and events can be applied in one run.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "Any number of valuations (e.g., utility, cost, willingness-to-pay) of conditions and events can be applied concurrently in a single run."
+  },
+  {
+   "name": "Accumulator outputs",
+   "description": "Outputs are special conditions that accumulate results such as life years, QALYs, costs, event counts and age at death.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32988633/",
+   "evidence": "Outputs were special Conditions that stored the results collected during the analysis."
+  },
+  {
+   "name": "From cost-consequence to CEA and MCDA",
+   "description": "Applications range from cost-consequence and budget impact analyses to cost-effectiveness, cost-utility and MCDA.",
+   "area": "results and outcomes",
+   "how": "built-in function or code",
+   "status": "marketing",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "evidence": "its application ranges from basic cost-consequences and budget impact analyses to full cost-effectiveness, cost-utility, and even Multi-Criteria Decision Analysis (MCDA)."
+  },
+  {
+   "name": "Discounted costs and QALYs",
+   "description": "Published DICE models report discounted costs and QALYs (e.g. 3% a year); discounting is written into the model's expressions.",
+   "area": "results and outcomes",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/41870846/",
+   "evidence": "Costs were evaluated from a healthcare payer's perspective ... Both costs and health outcomes were discounted at 3% annually."
+  },
+  {
+   "name": "Structural sensitivity analysis by editing rows",
+   "description": "Alternative structures are made by inserting or deleting table rows or editing expressions, without reconnecting formulas or code.",
+   "area": "deterministic sensitivity",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "modifications are a simple matter of inserting or deleting rows or editing the text expressions ... This makes structural uncertainty analyses relatively simple."
+  },
+  {
+   "name": "Extended sensitivity analyses after conversion",
+   "description": "Converting a NICE Markov model to DICE enabled extensive additional sensitivity analyses, including structural ones.",
+   "area": "deterministic sensitivity",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "evidence": "The original results were reproduced but extensive additional sensitivity analyses, including structural analyses, were enabled."
+  },
+  {
+   "name": "Deterministic, probabilistic and scenario analyses",
+   "description": "Published DICE models report deterministic, probabilistic and scenario analyses.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/41870846/",
+   "evidence": "Deterministic, probabilistic, and scenario analyses were performed to address uncertainty."
+  },
+  {
+   "name": "Replications per profile",
+   "description": "Each profile can be run over several replications to reduce sampling variability.",
+   "area": "probabilistic analysis",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11616524/",
+   "evidence": "each profile was run over 3 replications to ensure results were not driven by sampling variability"
+  },
+  {
+   "name": "Runs in standard Excel with a generic macro",
+   "description": "A short generic VBA macro (module 'DICEd', about 70 lines) executes any DICE model set out in Excel tables; it is unchanged from model to model.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "This same macro will execute any DICE model specified in appropriate MS Excel tables."
+  },
+  {
+   "name": "No model-specific code to verify",
+   "description": "Because the macro is generic, reviewers check tables rather than model code.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "the macro that runs a DICE is unchanged from model to model: no programming is required, it need not be reverified"
+  },
+  {
+   "name": "Implementations in R, C# and Python",
+   "description": "The vendor states DICE can also be implemented in R, C# and Python without add-ons.",
+   "area": "interface and workflow",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "evidence": "A variety of programming languages, including standard MS Excel, R, C# and Python, can be used for DICE implementation, with no add-ons"
+  },
+  {
+   "name": "AI tools and wizards for model building",
+   "description": "The vendor has AI tools and wizards to design and implement DICE models.",
+   "area": "interface and workflow",
+   "how": "not clear",
+   "status": "marketing",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "evidence": "We have developed user-friendly and transparent artificial intelligence (AI) tools and wizards to design and implement a DICE model."
+  },
+  {
+   "name": "Demo models (Markov, hybrid, microsimulation, oncology)",
+   "description": "Demonstration models (Markov, hybrid, microsimulation, time-to-event, basic oncology) can be downloaded after completing a form.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "evidence": "Explore the functionality and options DICE offers through various DICE models, including Markov, Hybrid Simulation, Micro-Simulation, Time to Event, and Basic Oncology."
+  },
+  {
+   "name": "Standard terminology across models",
+   "description": "Users and reviewers see the same structure and terms in every DICE model.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "marketing",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/",
+   "evidence": "DICE uses a standard framework, standard terminology and a generic macro."
+  },
+  {
+   "name": "Validated against a coded DES (NICE DSU)",
+   "description": "A DICE version of the NICE DSU osteoporosis DES gave results within 1% of the original.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28669122/",
+   "evidence": "The DICE version produced results that are nearly identical to the original ones ... (<1% discrepancy)"
+  },
+  {
+   "name": "Reproduced a NICE Markov model",
+   "description": "A NICE-built Markov model (18 MB, 6000+ formulas) was translated to DICE (0.12 MB) and its results reproduced.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "evidence": "The original model consisted of 32 copies ... containing more than 6000 Microsoft Excel formulas (18 MB files)."
+  },
+  {
+   "name": "Same model in Markov and DES forms",
+   "description": "The framework was used to build both a state-transition model and a DES of smoking cessation for comparison.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/29736894/",
+   "evidence": "We developed a state-transition model and a DES using the discretely integrated condition event (DICE) framework"
+  },
+  {
+   "name": "Step logging for debugging",
+   "description": "A logging function writes every execution step and changes to conditions, event times and outputs to a text file.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "turn on the logging function which outputs to a text file every execution step taken by the macro along with changes to Condition levels, Event times or Outputs"
+  },
+  {
+   "name": "Faster in-memory engine (EviDICE)",
+   "description": "Reading tables into memory cut run time (33 to 14.3 minutes in the DSU example); a compiled macro was announced.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "This can be much reduced by reading the Conditions and Event tables into memory ... (to 14.3 minutes for the DSU model)."
+  },
+  {
+   "name": "Small files and quick replications",
+   "description": "The NICE breast cancer model in DICE was 0.12 MB and one replication took 16 seconds.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32828217/",
+   "evidence": "(0.12 MB file). One replication took 16 seconds."
+  },
+  {
+   "name": "Free EviDICE for HTA agencies and academics",
+   "description": "EviDICE was made freely available to HTA agencies and academic groups for non-commercial use.",
+   "area": "licensing, cost and support",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "A version of DICE that can achieve this (EviDICE) has been made freely available to HTA agencies and academic groups for non-commercial use."
+  },
+  {
+   "name": "DICE code alongside NICE DSU guidance",
+   "description": "The NICE DSU patient-level simulation TSD page offers a DICE version of its example model for download.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://www.sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+   "evidence": "Code for DICE version (.zip, 335KB)"
+  },
+  {
+   "name": "Courses and workshops",
+   "description": "Courses and workshops on DICE have been held at major meetings.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf",
+   "evidence": "Various courses and workshops at major meetings have been held to increase familiarity with the methods."
+  },
+  {
+   "name": "Peer-reviewed method papers",
+   "description": "The method is described in PharmacoEconomics (2016) and Medical Decision Making (2018) papers.",
+   "area": "learning resources",
+   "how": "not clear",
+   "status": "documented",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/26961779/",
+   "evidence": "Discretely integrated condition event (DICE) simulation is proposed as a unifying approach"
+  }
+ ],
+ "limits": [
+  {
+   "what": "Spreadsheet macro execution is slow, especially for stochastic analyses replicated thousands of times (33 minutes vs 1.64 seconds for a coded VBA DES of 50,000 patients x 2).",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf"
+  },
+  {
+   "what": "DICE simulations cannot handle constrained resources or interactions among patients.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/28675959/"
+  },
+  {
+   "what": "Formulas stored as text make validation and debugging harder than stepping through VBA code.",
+   "source_url": "https://eprints.whiterose.ac.uk/id/eprint/118868/7/DICE_Validation_paper_v2_CLEAN.pdf"
+  },
+  {
+   "what": "Run time of sensitivity analyses in worksheets was a limitation in a benefit-risk application.",
+   "source_url": "https://pubmed.ncbi.nlm.nih.gov/32988633/"
+  },
+  {
+   "what": "Demo models are released only after completing a form.",
+   "source_url": "https://www.ppd.com/our-solutions/clinical/health-economics-and-market-access/health-economics/dice/"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "DICE supports partitioned survival models as well as Markov, microsimulation and DES.",
+   "why_unverified": "Seen only in a search snippet of an SMDM course page ('Modelling with DICE 2.0'); the page returned 404.",
+   "how_to_test": "Download a PPD demo or the SMDM course material and look for a partitioned survival example."
+  },
+  {
+   "claim": "A 'DICE 2.0' version exists with new features.",
+   "why_unverified": "Course title found in search results only; no documentation opened.",
+   "how_to_test": "Ask PPD Evidera or the course organisers what DICE 2.0 changes compared with the 2016 template."
+  },
+  {
+   "claim": "The 2016 supplementary DICE workbook is locked (LockXLS runtime, Windows Excel only).",
+   "why_unverified": "Seen in a search snippet; the Springer article page returned HTTP 503.",
+   "how_to_test": "Download the electronic supplementary material of Caro 2016 (doi 10.1007/s40273-016-0394-z) and open it in Excel on Windows and macOS."
+  },
+  {
+   "claim": "DICE models have been accepted in HTA submissions by many companies.",
+   "why_unverified": "Vendor marketing ('widely accepted and implemented').",
+   "how_to_test": "Search NICE, CDA-AMC and PBAC documents for 'DICE' or 'discretely integrated condition event'."
+  },
+  {
+   "claim": "The R, C# and Python implementations and AI wizards are available to users.",
+   "why_unverified": "Vendor marketing only; no download or documentation seen.",
+   "how_to_test": "Request the tools from PPD Evidera and check licence terms and whether models run outside Excel."
+  }
+ ]
+}

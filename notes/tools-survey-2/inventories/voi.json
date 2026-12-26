@@ -1,0 +1,464 @@
+{
+ "tool": "voi: Expected Value of Information",
+ "slug": "voi",
+ "version": "1.0.3 (CRAN, 2024-09-16); pkgdown site shows development version 1.0.4",
+ "date_read": "2026-12-26",
+ "maintainer": "Christopher Jackson (MRC Biostatistics Unit, Cambridge); author Anna Heath; ConVOI group project",
+ "kind": "R package",
+ "licence_price": "Free; GPL-3 (CRAN)",
+ "platforms": "R (>= 3.5.0) on Windows, macOS, Linux; INLA method needs the INLA repository",
+ "sources": [
+  {
+   "url": "https://cran.r-project.org/package=voi",
+   "title": "CRAN: voi: Expected Value of Information (1.0.3)",
+   "what": "Description, version, licence, authors, dependencies, book and review references"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "title": "voi reference manual (CRAN)",
+   "what": "All functions: evpi, evppi, evppi_mc, evppivar, evsi, evsivar, enbs, enbs_opt, pop_voi, check_regression, heemod import, example model"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html",
+   "title": "voi for Value of Information calculation: package overview (vignette)",
+   "what": "EVPI, EVPPI methods (GAM, GP, earth, INLA, BART, single-parameter, nested MC), EVSI methods and designs, VoI for estimation"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/voi/vignettes/plots.html",
+   "title": "Plots of Value of Information measures (vignette)",
+   "what": "EVSI curves, ENBS, optimal sample size, probability of a cost-effective trial, smoothing"
+  },
+  {
+   "url": "https://cran.r-project.org/web/packages/voi/news/news.html",
+   "title": "voi NEWS (CRAN)",
+   "what": "Release notes 1.0 to 1.0.3 (ref option, check_regression fixes)"
+  },
+  {
+   "url": "https://chjackson.github.io/voi/",
+   "title": "voi pkgdown home (README)",
+   "what": "Package aims, comparison with SAVI and BCEA, installation, CI badges"
+  },
+  {
+   "url": "https://chjackson.github.io/voi/reference/index.html",
+   "title": "voi pkgdown reference index",
+   "what": "Function grouping: calculation, utilities, example decision models"
+  },
+  {
+   "url": "https://chjackson.github.io/voi/articles/book.html",
+   "title": "Value of Information for Healthcare Decision-Making: book code resources",
+   "what": "Companion code (Chemotherapy_Book) for the CRC book chapters"
+  }
+ ],
+ "features": [
+  {
+   "name": "Accepts net benefit or cost-effectiveness outputs",
+   "description": "All functions take PSA outputs either as a net benefit matrix (one column per option) or as a list of costs, effects and willingness-to-pay values; BCEA bcea objects are accepted directly.",
+   "area": "inputs and parameters",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Objects of class \"bcea\", as created by the BCEA package, are in this \"cost-effectiveness analysis\" format, therefore they may be supplied as the outputs argument."
+  },
+  {
+   "name": "Expected value of perfect information",
+   "description": "evpi() computes EVPI from the PSA sample by Monte Carlo, as one value or one value per willingness-to-pay.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Calculate the expected value of perfect information from a decision model using standard Monte Carlo simulation"
+  },
+  {
+   "name": "EVPPI by GAM regression",
+   "description": "evppi() regresses net benefit on the parameters of interest with an mgcv generalized additive model (default for up to 4 parameters), with a user gam_formula if wanted; only the PSA sample is needed.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"gam\" for a generalized additive model implemented in the gam function from the mgcv package. This is the default method for calculating the EVPPI of 4 or fewer parameters."
+  },
+  {
+   "name": "EVPPI by Gaussian process regression",
+   "description": "method = \"gp\" uses the Strong et al. Gaussian process regression as in SAVI (default for more than 4 parameters), with options for hyperparameter sample and maximum sample size.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"gp\" for a Gaussian process regression, as described by Strong et al. (2014) and implemented in the SAVI package"
+  },
+  {
+   "name": "EVPPI by INLA-SPDE regression",
+   "description": "method = \"inla\" uses the Heath et al. INLA/SPDE Gaussian process method for 2 or more parameters, with interaction order, mesh, robust prior and hyperparameter search controls.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"inla\" for an INLA/SPDE Gaussian process regression method, from Heath et al. (2016)."
+  },
+  {
+   "name": "EVPPI by Bayesian additive regression trees",
+   "description": "method = \"bart\" uses dbarts BART regression, suited to the joint EVPPI of many parameters.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"bart\" for Bayesian additive regression trees, using the dbarts package. Particularly suited for joint EVPPI of many parameters."
+  },
+  {
+   "name": "EVPPI by adaptive regression splines (earth)",
+   "description": "method = \"earth\" fits multivariate adaptive regression splines with the earth package.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"earth\" for a multivariate adaptive regression spline with the earth package (Milborrow, 2019)."
+  },
+  {
+   "name": "Single-parameter EVPPI by Strong-Oakley and Sadatsafavi",
+   "description": "Methods \"so\" (number of blocks) and \"sal\" (number of separators) compute EVPPI for one scalar parameter.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"so\" for the method of Strong and Oakley (2013). Only supported for single parameter EVPPI."
+  },
+  {
+   "name": "EVPPI for parameter groups and lists",
+   "description": "pars may be a vector (joint EVPPI of all its parameters) or a list (one EVPPI per element), with a different method allowed for each element.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html",
+   "evidence": "As a list. A separate EVPPI is computed for each element of the list."
+  },
+  {
+   "name": "Standard errors of EVPPI estimates",
+   "description": "se = TRUE gives standard errors from uncertainty in the fitted regression (gam via B replicates, earth, bart posterior SD).",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "If this is TRUE, calculate a standard error for the EVPPI if possible. Currently only supported for methods \"gam\", \"earth\" and method=\"bart\"."
+  },
+  {
+   "name": "Reference option for incremental net benefit",
+   "description": "The ref argument sets the decision option used as baseline before the nonparametric regression.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "ref The reference decision option used to define the incremental net benefit, cost or effects before performing nonparametric regression."
+  },
+  {
+   "name": "Two-level nested Monte Carlo EVPPI",
+   "description": "evppi_mc() runs the traditional nested loop using a user model function and parameter sampling function, including conditional sampling for correlated parameters.",
+   "area": "value of information",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Traditional two-level Monte Carlo estimator of the expected value of partial perfect information from a decision-analytic model."
+  },
+  {
+   "name": "GAM interaction formula helper",
+   "description": "all_interactions() writes a GAM formula string with all interactions of a chosen degree.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Generate a string with all interactions of a certain degree, to be used in a GAM formula"
+  },
+  {
+   "name": "EVPPI dot and curve plots",
+   "description": "plot() of an evppi result gives a dot plot by parameter (ordered, top N) or EVPPI curves against willingness to pay, as a ggplot2 object with deliberately few options.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"curves\" for a plot of EVPPI against willingness-to-pay, with different parameters distinguished as different curves."
+  },
+  {
+   "name": "EVSI by nonparametric regression",
+   "description": "evsi() regresses net benefit on a summary statistic of simulated study data (Strong et al. 2015) using the gam, gp, earth or inla methods.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "can also be used for EVSI calculation by regressing on a summary statistic of the predicted data (Strong et al 2015)."
+  },
+  {
+   "name": "EVSI by importance sampling",
+   "description": "method = \"is\" implements the Menzies importance sampling estimator, needing a likelihood for the study data.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "\"is\" for importance sampling (Menzies 2016)"
+  },
+  {
+   "name": "EVSI by moment matching",
+   "description": "method = \"mm\" implements Heath et al. moment matching, including the extension for many sample sizes, using a model function, parameter sampler and Bayesian analysis of simulated data.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html",
+   "evidence": "This includes the extension of this method to efficiently estimate the EVSI for the same design but with many different sample sizes"
+  },
+  {
+   "name": "Built-in study designs for EVSI",
+   "description": "Designs \"binary\" (one sample), \"trial_binary\" (two-arm binary trial) and \"normal_known\" (normal outcome, known SD) need only the parameters they inform.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Current built-in studies are \"binary\"... \"trial_binary\" Two-arm trial with a binary outcome... \"normal_known\" A study of a normally-distributed outcome"
+  },
+  {
+   "name": "Custom study designs and Bayesian analyses",
+   "description": "Any design can be specified with an R data-generating function (and likelihood or analysis function), which may call any Bayesian software such as JAGS.",
+   "area": "value of information",
+   "how": "user must program",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html",
+   "evidence": "It is not necessary to use JAGS however - the analysis function may call any Bayesian modelling software."
+  },
+  {
+   "name": "EVSI across several sample sizes",
+   "description": "n may be a vector, giving EVSI for each proposed sample size (and each willingness-to-pay).",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Sample size of future study, or vector of alternative sample sizes."
+  },
+  {
+   "name": "Value of information for estimation problems",
+   "description": "evppivar() and evsivar() give the expected reduction in variance of an estimated quantity from perfect or sample information.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "This computes the expected reduction in variance in some quantity of interest with perfect information about a parameter or parameters of interest."
+  },
+  {
+   "name": "Expected net benefit of sampling",
+   "description": "enbs() combines per-person EVSI with study setup and per-participant costs (fixed or 95% intervals), population size, horizon and discount rate, returning ENBS and its SD.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Calculates the expected net benefit of sampling for a typical study to inform a health economic evaluation"
+  },
+  {
+   "name": "Optimal sample size with near-optimal range",
+   "description": "enbs() and enbs_opt() find the sample size with maximum ENBS and the range within a chosen percentage, optionally after GAM smoothing over sample sizes.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "The optimum sample size for a given willingness to pay is determined either by a simple search over the supplied ENBS estimates... or by a regression and interpolation method."
+  },
+  {
+   "name": "Probability that a study is cost-effective",
+   "description": "enbs() returns the probability that ENBS is positive, from a normal approximation to the uncertain study costs.",
+   "area": "value of information",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "pce: the probability that the study is cost-effective, i.e. that the ENBS is positive"
+  },
+  {
+   "name": "ENBS across populations, horizons and discount rates",
+   "description": "Vectors of population size, time horizon and discount rate give ENBS for every combination.",
+   "area": "budget impact and population",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "pop,time and dis may be supplied as vectors of different lengths. In that case, the ENBS is calculated for all possible combinations"
+  },
+  {
+   "name": "Population value of information with discounting",
+   "description": "pop_voi() scales any per-person VoI measure to the affected population over a horizon with continuous-time discounting.",
+   "area": "budget impact and population",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Convert per-person expected value of information to the population expected value of information, given a discount rate over some time horizon."
+  },
+  {
+   "name": "Regression model diagnostics",
+   "description": "check_regression() shows residual histograms and residual-versus-fitted plots, gam.check or plot.earth output, and returns AIC (gam) or GCV (earth) to compare regression models.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Produces diagnostic plots and summaries of regression models used to estimate EVPPI or EVSI, mainly in order to check that the residuals have mean zero."
+  },
+  {
+   "name": "Use a subset of PSA samples",
+   "description": "nsim uses only the first rows of the PSA sample, e.g. to speed up slow methods.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "Number of simulations from the decision model to use for calculating EVPPI. The first nsim rows of the objects in inputs and outputs are used."
+  },
+  {
+   "name": "Progress messages for slow calculations",
+   "description": "verbose = TRUE prints messages describing each step of a calculation.",
+   "area": "computing and performance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "If TRUE, then messages are printed describing each step of the calculation, if the method supplies these."
+  },
+  {
+   "name": "Import heemod probabilistic analysis results",
+   "description": "import_heemod_outputs() and import_heemod_inputs() convert a heemod run_psa result into voi outputs and inputs.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "The outputs from probabilistic analysis of these models can be imported using these functions"
+  },
+  {
+   "name": "Common interface across methods",
+   "description": "All VoI functions share the same basic interface so users can switch computational methods by changing one argument.",
+   "area": "interface and workflow",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://chjackson.github.io/voi/",
+   "evidence": "they all have the same basic interface, so you can switch between computational methods easily."
+  },
+  {
+   "name": "Tidy data frame outputs",
+   "description": "evpi(), evppi() and evsi() return tidy data frames, one row per estimate, ready for ggplot2.",
+   "area": "reporting and export",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/plots.html",
+   "evidence": "all return data frames in a \"tidy\" format with one row per VoI estimate."
+  },
+  {
+   "name": "Publication plots of EVSI and ENBS",
+   "description": "The plots vignette gives ggplot2 code for EVSI against willingness-to-pay or sample size, ENBS with credible bands, optimal sample size curves and heat maps of the probability of a cost-effective study.",
+   "area": "reporting and export",
+   "how": "user must program",
+   "status": "partial",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/plots.html",
+   "evidence": "Knowledge of ggplot2 is required to be able to adapt these plots for your own analyses and communication needs"
+  },
+  {
+   "name": "Example chemotherapy decision model",
+   "description": "A fictitious decision tree and Markov model with 14 uncertain parameters, with functions to sample parameters and run the model and stored PSA and EVSI results.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+   "evidence": "An artificial health economic decision model with a typical Markov model structure, used for illustrating Value of Information methods."
+  },
+  {
+   "name": "Companion textbook and book code",
+   "description": "The package accompanies Value of Information for Healthcare Decision-Making (Heath, Kunst, Jackson; CRC 2024), whose chapter code ships in the package.",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://chjackson.github.io/voi/articles/book.html",
+   "evidence": "This is a guide to the code and software resources for the book Value of Information for Healthcare Decision-Making (eds. Heath, Kunst, Jackson)"
+  },
+  {
+   "name": "Overview and plotting vignettes",
+   "description": "Two vignettes explain all methods with worked examples (overview) and plotting and ENBS (plots).",
+   "area": "learning resources",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=voi",
+   "evidence": "Vignettes: Plots of Value of Information measures... voi for Value of Information calculation: package overview"
+  },
+  {
+   "name": "Free open-source GPL-3 licence",
+   "description": "voi is free software under GPL-3 on CRAN, with source on GitHub.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://cran.r-project.org/package=voi",
+   "evidence": "License: GPL-3"
+  },
+  {
+   "name": "Issue tracker and discussion links",
+   "description": "Bugs are reported on GitHub issues; the site links to questions and suggestions.",
+   "area": "licensing, cost and support",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://chjackson.github.io/voi/",
+   "evidence": "Report a bug... Questions, suggestions"
+  },
+  {
+   "name": "Continuous integration and test coverage",
+   "description": "The README shows R CMD check and test-coverage badges from GitHub Actions and Codecov.",
+   "area": "validation and quality assurance",
+   "how": "built-in function or code",
+   "status": "documented",
+   "source_url": "https://chjackson.github.io/voi/",
+   "evidence": "R-CMD-check... test-coverage"
+  }
+ ],
+ "limits": [
+  {
+   "what": "No web interface: voi is command-based R only.",
+   "source_url": "https://chjackson.github.io/voi/"
+  },
+  {
+   "what": "The \"so\" and \"sal\" EVPPI methods support only single parameters.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "The INLA method only applies to EVPPI of 2 or more parameters and needs INLA and splancs installed from outside CRAN.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html"
+  },
+  {
+   "what": "Gaussian process method limited by default to 5,000 samples (maxSample) because it inverts square matrices of that size.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "evsivar() supports only the nonparametric regression methods.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "plot.evppi has deliberately limited customisation; ggplot2 by hand is advised for publication graphics.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "check_regression() needs check = TRUE and only applies to the gam and earth methods.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "evppi_mc() is only useful in the simplest examples because nested Monte Carlo is slow.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/refman/voi.html"
+  },
+  {
+   "what": "For importance sampling the package does not check that a user likelihood matches the data-generating function.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html"
+  },
+  {
+   "what": "EVSI results vary between runs (Monte Carlo error) unless the random seed is set.",
+   "source_url": "https://cran.r-project.org/web/packages/voi/vignettes/voi.html"
+  }
+ ],
+ "to_test": [
+  {
+   "claim": "BART estimates the 14-parameter EVPPI of the chemotherapy example in about 16 seconds.",
+   "why_unverified": "Timing reported from the author's laptop in the vignette.",
+   "how_to_test": "Run evppi(chemo_nb, chemo_pars, pars=colnames(chemo_pars), method=\"bart\") with system.time() and compare with evpi(chemo_nb)."
+  },
+  {
+   "claim": "The earth method is generally faster than comparable mgcv spline models for about 5 or fewer parameters.",
+   "why_unverified": "Author's experience, stated as not systematically investigated.",
+   "how_to_test": "Time evppi() with method=\"gam\" and method=\"earth\" for 2-5 parameters of chemo_pars and compare estimates and run times."
+  },
+  {
+   "claim": "A development version 1.0.4 exists beyond CRAN 1.0.3.",
+   "why_unverified": "The pkgdown site shows 1.0.4 but its changelog lists nothing after 1.0.3.",
+   "how_to_test": "Install remotes::install_github(\"chjackson/voi\") and compare packageVersion() and NEWS with the CRAN version."
+  }
+ ]
+}
