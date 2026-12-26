@@ -23,7 +23,15 @@ general-purpose simulation platforms, plots of the distribution of
 simulated outcomes, and the support and training of commercial vendors. A
 re-check of a random sample of the extracted features against their sources
 found none unsupported (0 of 47 that could be opened; 95% interval 0% to
-7.5%).
+7.5%). Three checks made after the results support them. The sources
+supported 53 of 60 sampled marks of the other tools in full and 5 in part;
+4 of 49 sampled features marked Not documented (8%) were documented after
+all, and 6 in part, so the other tools' counts are lower bounds; and a
+blind second rating of 50 of PExEasy's features agreed with the first on 48
+(Cohen's kappa 0.93), the two differences being features it gave PExEasy in
+full. With these rates applied to every tool, PExEasy keeps the most
+features in full unless a third of the other tools' Not documented features
+are counted as present.
 
 ## 1. Background and aim
 
@@ -168,6 +176,12 @@ hand in `to-test.md`.
    which the script had not applied, applied before any rating, with an
    agent's judgment of whether each add-on is part of the tool as surveyed;
    PExEasy's rating split among four agents.
+6. Three checks of the results, added after the results and changing no
+   mark (`checks-brief.md`): a re-check of a random sample of the tools'
+   marks, a search of the tools' documentation for a random sample of their
+   Not documented features, and a blind second rating of a random sample of
+   PExEasy's features from the repository as it was when PExEasy was rated
+   (section 3.6).
 
 ### 2.8 Reproducibility
 
@@ -411,6 +425,81 @@ benefit of sampling and optimal sample size (voi), a model-building wizard
 (TreeAge), offline use and use on phones (BaseCase) and digitizing survival
 curves from images (IPDfromKM).
 
+### 3.6 Checks of the results
+
+**The tools' marks.** Of 65 marks drawn at random (two Yes or Partial marks
+per tool, and one No where a tool had one), 5 could not be checked:
+AnyLogic's help refused automated access (2), PubMed showed a browser check
+(2, DICE) and the journal's page of IPDfromKM's paper failed (1). Of the
+other 60, the source supported 53 in full (88.3%; 95% exact interval 77.4%
+to 95.2%) and 5 in part, and did not support 2 (3.3%; 0.4% to 11.5%), both
+Yes marks of the DARTH tools: a library of probability distributions
+(darthpack samples its example's parameters but offers no set of
+distributions to choose from) and a model saved in an open text format
+(OpenTree's pages say nothing of its file format). The 5 in part were three
+Yes marks whose pages showed only part of the feature (several outcome
+measures in dampack, lookup tables with interpolation in Excel, step-by-step
+debugging in simmer) and two No marks for features the tool has in part:
+Excel's data tables take at most two inputs, but its scenarios take more,
+and heemod exports a PSA for an EVPPI computed elsewhere.
+
+**Features marked Not documented.** Of 52 Not documented marks drawn at
+random (two per tool), the documentation of 3 could not be read (BaseCase's
+help needs a login; hēRo3's user guide refused automated access). Of the
+other 49, the checking agent found 4 documented in full (8.2%; 2.3% to
+19.6%): fitting distributions with fixed parameters in @RISK, sampling only
+chosen inputs in SilverDecisions, inspecting computed values in simmer and
+inputs re-evaluated during a run in Simul8; it found 6 documented in part
+(12.2%; 4.6% to 24.8%) and 39 not at all. Two abstracts that PubMed's
+website did not show were read through NCBI's public interface; both rows
+were "not found" either way. Applied to the other tools' 10,551 Not
+documented marks, these shares mean about 860 features documented in full
+(240 to 2,070) and about 1,290 more in part that the survey missed: the
+other tools' counts are lower bounds, as section 5 says, by about half
+again of their 1,626 marks of Yes at the point estimate.
+
+**PExEasy's rating.** An agent that had not seen the first rating rated 50
+features drawn at random, by the same brief, from the repository as it was
+when PExEasy was rated (commit 4057111). It agreed with the first rating on
+48 (96.0%; 86.3% to 99.5%; Cohen's kappa 0.93). The two differences were
+features that the first rating had as Partial and the second as Yes:
+arrays and matrices in formulas (D03; PExEasy has them only in simulation
+formulas) and a library of mathematical functions (D05; it has no gamma or
+trigonometric functions). The first rating was therefore not more generous
+than the second. Both raters are the same AI system reading the same
+files, so the agreement shows that the rules were applied consistently,
+not that a person would rate the same.
+
+**Robustness of the comparison.** Applied to every tool alike, the rates of
+the first two checks change the other tools' counts but not PExEasy's place
+(features in full, and with those in part in brackets; PExEasy's marks
+unchanged):
+
+| Assumption | PExEasy | TreeAge Pro Healthcare | Simul8 |
+|---|---|---|---|
+| As surveyed | 259 (365) | 190 (194) | 108 (116) |
+| The checks' point estimates | 259 (365) | 192 (243) | 126 (185) |
+| No Yes lost; Not documented features present in full at 19.6% and in part up to 34.3% | 259 (365) | 245 (291) | 179 (240) |
+| 34.3% of Not documented features counted in full | 259 (365) | 287 (291) | 232 (240) |
+
+Only in the last row, which counts every feature found in full or in part
+at the upper bound of its interval as present in full, would a tool
+(TreeAge Pro Healthcare) have more features in full than PExEasy; it would
+still have fewer with those in part. The rates come from two marks per
+tool, so they cannot be told apart by tool, and a tool with long manuals,
+such as TreeAge, may have more features that the survey missed.
+`build.py report` computes these numbers into `results.md`.
+
+### 3.7 PExEasy after the snapshot
+
+PExEasy's marks above are those of its repository on 26 December 2026
+(commit 4057111), and every count, table and check uses them. Features built
+afterwards, several of them in answer to this survey, are rated again by the
+same brief and recorded apart, with the date and commit of each, in
+`pexeasy-updates.csv`; `results.md` gives PExEasy's totals with them. They
+were rated by the developer, not blind, and they leave the snapshot and the
+comparison as they are.
+
 ## 4. Discussion
 
 Built from the tools' own documentation, the list shows how wide the field
@@ -434,6 +523,13 @@ run times and a paper describing the tool are within its aims; the
 commercial services are not, and optimization and forecasting belong to
 general tools.
 
+The checks (section 3.6) suggest that the marks given are mostly right (3%
+of the sampled marks not supported by their sources), that the survey's
+main error is omission (about 8% of the features marked Not documented are
+documented in full), and that PExEasy's rules were applied consistently;
+PExEasy's lead in features in full survives all but an extreme assumption
+about what the other tools' documentation was found to leave out.
+
 ## 5. Limitations
 
 - Documentation is not behavior: a documented feature may work otherwise,
@@ -441,8 +537,10 @@ general tools.
   PExEasy.
 - Extraction, consolidation and rating were done by an AI system. Errors of
   omission and interpretation are possible; the quotes, sources and logs make
-  each mark checkable, and the re-checked sample estimates how often a
-  feature is not supported by its source.
+  each mark checkable, the re-checked sample estimates how often a feature
+  is not supported by its source, and the checks of section 3.6 how often a
+  mark is wrong (3% of the sampled marks) or a documented feature was
+  missed (8% of the sampled Not documented features).
 - Access: some documentation was out of reach. Rockwell's website refused
   automated access, so Arena's inventory rests on older official documents
   and peer-reviewed papers; hēRo3's user guide is behind a browser check and
@@ -462,7 +560,9 @@ general tools.
   developer, and every one of its marks is Yes, Partial or No, while a
   feature that another tool's pages do not mention is Not documented. Its
   count of Yes is therefore not comparable with the other tools' on equal
-  terms: theirs are lower bounds of what their documentation states.
+  terms: theirs are lower bounds of what their documentation states. A
+  blind second rating agreed with the first on 48 of 50 features, but by
+  the same AI system (section 3.6).
 - The list is the union of all the tools' documented features, so a tool's
   share of it says how much of the whole field it covers, not how well it
   serves its own purpose; the counts per area are more informative.
@@ -480,7 +580,7 @@ general tools.
 | File | What it holds |
 |---|---|
 | `PROTOCOL.md` | The protocol, its note on timing and its deviations |
-| `agent-brief.md`, `consolidate-brief.md`, `reconcile-brief.md`, `bundle-brief.md`, `pexeasy-brief.md`, `verify-brief.md` | The agents' briefs, verbatim |
+| `agent-brief.md`, `consolidate-brief.md`, `reconcile-brief.md`, `bundle-brief.md`, `pexeasy-brief.md`, `verify-brief.md`, `checks-brief.md` | The agents' briefs, verbatim |
 | `starting-sources.json` | The first survey's source pages, given as starting points |
 | `tool-selection.md` | Tools included, added and excluded, with reasons |
 | `inventories/` | The raw inventories, one JSON file per tool (excluded tools in `excluded/`) |
@@ -489,8 +589,10 @@ general tools.
 | `merge-log.csv`, `exclusions.csv` | Where each tool feature went, or why it was left out |
 | `matrix.csv` | Each tool's mark for each master feature, with its source |
 | `pexeasy.csv` | PExEasy's marks with their evidence |
+| `pexeasy-updates.csv` | PExEasy's marks for features built after the snapshot, dated, apart from it |
 | `results.md` | The results tables, generated from the matrix |
 | `work/verification.csv` | The re-checked sample |
+| `work/sample-*.csv`, `work/check-*.csv` | The random samples of the checks of section 3.6 and their results |
 | `work/also-covers-*.csv`, `work/addons-*.csv` | The links of bundled features and the add-on judgments |
 | `work/adjustments.csv` | The one change made to an agent's file, with its reason |
 | `work/agent-reports.md`, `work/agent-scripts/` | The agents' final reports, condensed, and their scripts |
@@ -502,7 +604,7 @@ general tools.
 
 The survey was designed, carried out and written up by Claude (Anthropic), an
 AI system, at the request of PExEasy's initiator, who directed its scope.
-Extraction, consolidation, PExEasy's rating and the re-check were done by
-Claude agents following the written briefs in this folder; the script joined
+Extraction, consolidation, PExEasy's rating, the re-check and the checks of
+section 3.6 were done by Claude agents following the written briefs in this folder; the script joined
 their results. The record above is meant to let readers check any mark
 against its source.

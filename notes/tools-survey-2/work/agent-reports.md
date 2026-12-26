@@ -123,3 +123,43 @@ licensing features of commercial products No, as not applicable. The
 rating also found that the about page said nothing is kept in the browser
 and that simulations run only in R, both out of date; they were corrected
 (progress 11.211).
+
+## Checks of the results (deviation 6, 26 December 2026)
+
+**Check A (a random sample of the tools' marks).** 65 rows: 53 supports, 5
+partly, 2 does not support, 5 page unavailable (AnyLogic K27 and H13, HTTP
+403; DICE C05 and C23, PubMed's browser check; IPDfromKM E51, the publisher's
+page returned 503 three times; none worked around). Partly: dampack J02,
+Excel D12, Excel G03, heemod I10, simmer M14. Does not support: DARTH H02 and
+K29. Hardest: heemod I10 (No, then partly: EVPPI "can also be exported with
+export_savi()", implying it is computed elsewhere); Excel G03 (No, then
+partly: a data table takes at most two variables, scenarios more); BCEA A01
+(No confirmed: it post-processes results and builds no models); Amua C39
+(No confirmed: compartmental models only "planned"); DARTH H02 (Yes, then
+does not support: darthpack samples one example's parameters, with no
+library of distributions; "partly" also defensible).
+
+**Check B (a random sample of Not documented marks).** 52 rows: 39 not
+found, 6 partly documented (BaseCase H37, DARTH E36, DICE L47 and H15, hesim
+E38, survHE B12), 4 documented (@RISK E24, SilverDecisions H23, simmer M09,
+Simul8 D08), 3 documentation unavailable (BaseCase H31, a login; hēRo3 L38
+and N23, the user guide returns 403). Hardest: SilverDecisions H23 (implied
+by the wiki, not stated); DICE H15 (one paper's model sampled coefficients,
+programmed in the model, not built into DICE); DARTH E36 (interval lines
+visible in the code, the help names only the argument); BaseCase H37 (a
+press release on users' R scripts, no hooks described); hēRo3 N23, L38 and
+BaseCase H31 (recorded as unavailable rather than not found). Two abstracts
+(Menn and Holle 2009; Djalalov 2019) were read through the PubMed connector,
+NCBI's public interface, after the website's browser check; both rows are
+"not found" either way.
+
+**Check C (a blind second rating of PExEasy).** 50 rows, rated from the
+repository at commit 4057111 without opening the first rating or anything
+derived from it: Yes 30, Partial 11, No 8, Out of scope 1 (C43). Hardest:
+D03 (Yes: vectors and matrices only in simulation formulas; could be
+Partial); L47 (Partial: no recalculation setting, by design); J26 (Partial:
+emissions only through outcomes counted in their own units); E78 (Partial:
+patient-level data from a simulation, but no censored dataset simulated
+from a fitted curve); K10 (Partial: PSA samples filtered only with the
+user's own R code). One quick R call settled I16 (a simulation's PSA is
+accepted by `pex_evpi()`).

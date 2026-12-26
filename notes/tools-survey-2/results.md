@@ -310,3 +310,57 @@ Only those documented in full by at least two other tools; the rest are in `matr
 | M23 | Standard model structure and conventions | 2: rdecision, DICE simulation (in Excel) |
 | M26 | Compare two model versions | 2: TreeAge Pro Healthcare, Microsoft Excel (with VBA) |
 | N14 | Citable versions of the software | 2: Amua, DARTH tools |
+## Checks of the results (deviation 6)
+
+Check A, 65 sampled marks; 5 pages unavailable.
+
+| Mark | Supported | In part | Not supported |
+|---|---|---|---|
+| Yes | 41 | 3 | 2 |
+| Partial | 2 | 0 | 0 |
+| No | 10 | 2 | 0 |
+
+Supported: 53 of 60 (88.3%; 95% interval 77.4% to 95.2%). In part: 5 of 60 (8.3%; 95% interval 2.8% to 18.4%). Not supported: 2 of 60 (3.3%; 95% interval 0.4% to 11.5%).
+
+Check B, 52 sampled Not documented marks; 3 documentation unavailable. Documented: 4 of 49 (8.2%; 95% interval 2.3% to 19.6%). Documented in part: 6 of 49 (12.2%; 95% interval 4.6% to 24.8%). Not found: 39 of 49 (79.6%; 95% interval 65.7% to 89.8%).
+
+Check C, 50 features rated again blind. Agreement: 48 of 50 (96.0%; 95% interval 86.3% to 99.5%); Cohen's kappa 0.93.
+
+| First rating \ blind rating | Yes | Partial | No | Out of scope |
+|---|---|---|---|---|
+| Yes | 28 | 0 | 0 | 0 |
+| Partial | 2 | 11 | 0 | 0 |
+| No | 0 | 0 | 8 | 0 |
+| Out of scope | 0 | 0 | 0 | 1 |
+
+Differences: D03 (Partial first, Yes blind), D05 (Partial first, Yes blind).
+
+Tools' counts with the rates of checks A and B applied to every tool alike (PExEasy's marks unchanged; the three highest counts of Yes):
+
+| Assumption | First | Second | Third |
+|---|---|---|---|
+| As surveyed | PExEasy: 259 Yes, 365 with Partial | TreeAge Pro Healthcare: 190 Yes, 194 with Partial | Simul8: 108 Yes, 116 with Partial |
+| Point estimates of checks A and B | PExEasy: 259 Yes, 365 with Partial | TreeAge Pro Healthcare: 192 Yes, 243 with Partial | Simul8: 126 Yes, 185 with Partial |
+| No Yes lost; Not documented features documented at 19.6% and in part up to 34.3% | PExEasy: 259 Yes, 365 with Partial | TreeAge Pro Healthcare: 245 Yes, 291 with Partial | Simul8: 179 Yes, 240 with Partial |
+| Extreme: 34.3% of Not documented features counted in full | TreeAge Pro Healthcare: 287 Yes, 291 with Partial | PExEasy: 259 Yes, 365 with Partial | Simul8: 232 Yes, 240 with Partial |
+
+## PExEasy after the snapshot
+
+8 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+
+| | Yes | Partial | No | Out of scope |
+|---|---|---|---|---|
+| Snapshot | 259 | 106 | 110 | 1 |
+| With the updates | 267 | 102 | 106 | 1 |
+
+| Feature | Snapshot | Now | Date | Commit |
+|---|---|---|---|---|
+| D12 Lookup tables with interpolation | Partial | Yes | 2026-12-26 | 653b6c9 |
+| H04 Density, cumulative and quantile functions | Partial | Yes | 2026-12-26 | 653b6c9 |
+| H43 Distribution plots of simulated outcomes | Partial | Yes | 2026-12-26 | 47c39e2 |
+| G05 Spider diagram | No | Yes | 2026-12-26 | 47c39e2 |
+| H42 Net benefit plotted across willingness to pay | No | Yes | 2026-12-26 | 47c39e2 |
+| H45 Scatter plots of simulated inputs and outputs | No | Yes | 2026-12-26 | 47c39e2 |
+| H34 Number of runs set by target precision | No | Yes | 2026-12-26 | f60834f |
+| G16 Discount rates varied in sensitivity analysis | Partial | Yes | 2026-12-26 | f60834f |
+

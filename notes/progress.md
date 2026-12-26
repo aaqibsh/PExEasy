@@ -28583,3 +28583,19 @@ test-PExEasy-package.R fails when a name is defined twice in R/ (the only
 other one, `.pex_join_problems()`, defined the same way in two files since
 D214, is now defined once). Run once: test-pex_lay_f.R, test-PExEasy-package.R
 and test-pex_xlsx_f.R pass.
+
+### 11.216 Tools survey 2: the checks of the results and PExEasy after the snapshot
+
+The three checks of deviation 6 came back (`work/check-*.csv`). Check A:
+53 of 60 checkable marks supported, 5 in part, 2 not (DARTH H02, K29).
+Check B: 4 of 49 Not documented features documented (8.2%), 6 in part.
+Check C: the blind second rating agreed on 48 of 50 (kappa 0.93), both
+differences rating PExEasy higher (D03, D05). REPORT.md: deviation 6 in
+2.7, section 3.6 (the checks and a robustness table: PExEasy keeps the most
+features in full except when 34.3% of the other tools' Not documented
+features count in full), 3.7 (PExEasy after the snapshot), summary,
+discussion, limitations, files, use of AI. `build.py report` computes the
+checks and the updates into `results.md`; `pexeasy-updates.csv` records the
+8 features built since the rating (D12, H04, H43, G05, H42, H45, H34, G16),
+dated and apart from the snapshot. The agents' reports are condensed in
+`work/agent-reports.md`; the rating's worktree was removed.

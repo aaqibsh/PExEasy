@@ -8,6 +8,7 @@
 # Everything a person judged is in the agents' files under work/ and in the
 # final CSV files; this script only joins and counts them.
 import collections
+import math
 import csv
 import glob
 import json
@@ -397,9 +398,147 @@ def results():
         for k, f in rare:
             who = ", ".join(name[t] for t in others if by_feat[f][t]["mark"] == "Yes") or "none"
             out.append(f"| {f} | {feat[f]['feature']} | {k}: {who} |")
+    out += checks(matrix)
+    out += updates()
     with open(os.path.join(HERE, "results.md"), "w", encoding="utf-8") as h:
         h.write("\n".join(out) + "\n")
     print(f"results.md: {len(tools)} tools, {n} features")
+
+
+def updates():
+    """PExEasy's marks after the snapshot (pexeasy-updates.csv): features built
+    since it was rated, by the same brief, counted in no other table."""
+    path = os.path.join(HERE, "pexeasy-updates.csv")
+    if not os.path.exists(path):
+        return []
+    rows = read_csv(path)
+    marks = {r["master_id"]: r["mark"] for r in read_csv(os.path.join(HERE, "pexeasy.csv"))}
+    before = collections.Counter(marks.values())
+    for r in rows:
+        assert marks[r["master_id"]] == r["snapshot_mark"], r["master_id"]
+        marks[r["master_id"]] = r["mark"]
+    after = collections.Counter(marks.values())
+    cats = ["Yes", "Partial", "No", "Out of scope"]
+    out = ["## PExEasy after the snapshot", "",
+           f"{len(rows)} features rated again after they were built (to "
+           f"{max(r['date'] for r in rows)}); not counted in the tables above.", "",
+           "| | " + " | ".join(cats) + " |", "|---|" + "---|" * len(cats),
+           "| Snapshot | " + " | ".join(str(before[c]) for c in cats) + " |",
+           "| With the updates | " + " | ".join(str(after[c]) for c in cats) + " |", "",
+           "| Feature | Snapshot | Now | Date | Commit |", "|---|---|---|---|---|"]
+    out += [f"| {r['master_id']} {r['feature']} | {r['snapshot_mark']} | {r['mark']} | "
+            f"{r['date']} | {r['commit']} |" for r in rows]
+    return out + [""]
+
+
+def exact_ci(k, n, a=0.05):
+    """The Clopper-Pearson interval of k successes in n, by bisection."""
+    def cdf(x, p):
+        return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(x + 1))
+
+    def solve(ok):
+        lo, hi = 0.0, 1.0
+        for _ in range(100):
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if ok(mid) else (mid, hi)
+        return (lo + hi) / 2
+    lower = 0.0 if k == 0 else solve(lambda p: 1 - cdf(k - 1, p) >= a / 2)
+    upper = 1.0 if k == n else solve(lambda p: cdf(k, p) <= a / 2)
+    return lower, upper
+
+
+def share(k, n):
+    lo, hi = exact_ci(k, n)
+    return f"{k} of {n} ({100 * k / n:.1f}%; 95% interval {100 * lo:.1f}% to {100 * hi:.1f}%)"
+
+
+def checks(matrix):
+    """The checks of deviation 6 (checks-brief.md), when their files exist: the
+    verdicts, PExEasy's agreement with a blind second rating, and the tools'
+    counts of Yes with the checks' rates applied to every tool."""
+    files = ["sample-marks", "check-marks", "sample-not-documented", "check-not-documented",
+             "sample-blind", "check-blind"]
+    paths = {f: os.path.join(HERE, "work", f + ".csv") for f in files}
+    if not all(os.path.exists(x) for x in paths.values()):
+        return []
+    d = {f: read_csv(x) for f, x in paths.items()}
+    key = lambda r: (r.get("tool", ""), r["master_id"])
+    for a, b in [("sample-marks", "check-marks"), ("sample-not-documented", "check-not-documented"),
+                 ("sample-blind", "check-blind")]:
+        assert [key(r) for r in d[a]] == [key(r) for r in d[b]], f"{b} does not follow {a}"
+    out = ["## Checks of the results (deviation 6)", ""]
+    # Check A
+    pairs = list(zip(d["sample-marks"], d["check-marks"]))
+    seen = [(s, c) for s, c in pairs if c["verdict"] != "page unavailable"]
+    out += [f"Check A, {len(pairs)} sampled marks; {len(pairs) - len(seen)} pages unavailable.", "",
+            "| Mark | Supported | In part | Not supported |", "|---|---|---|---|"]
+    for m in ["Yes", "Partial", "No"]:
+        v = collections.Counter(c["verdict"] for s, c in seen if s["mark"] == m)
+        out.append(f"| {m} | {v['supports']} | {v['partly']} | {v['does not support']} |")
+    v = collections.Counter(c["verdict"] for s, c in seen)
+    out += ["", f"Supported: {share(v['supports'], len(seen))}. In part: "
+            f"{share(v['partly'], len(seen))}. Not supported: "
+            f"{share(v['does not support'], len(seen))}.", ""]
+    # Check B
+    nd = d["check-not-documented"]
+    seen_b = [c for c in nd if c["verdict"] != "documentation unavailable"]
+    vb = collections.Counter(c["verdict"] for c in seen_b)
+    out += [f"Check B, {len(nd)} sampled Not documented marks; {len(nd) - len(seen_b)} "
+            "documentation unavailable. Documented: " + share(vb["documented"], len(seen_b)) +
+            ". Documented in part: " + share(vb["partly documented"], len(seen_b)) +
+            ". Not found: " + share(vb["not found"], len(seen_b)) + ".", ""]
+    # Check C
+    first = {r["master_id"]: r["mark"] for r in read_csv(os.path.join(HERE, "pexeasy.csv"))}
+    cats = ["Yes", "Partial", "No", "Out of scope"]
+    pc = [(first[c["master_id"]], c["mark"], c["master_id"]) for c in d["check-blind"]]
+    n = len(pc)
+    agree = sum(a == b for a, b, _ in pc)
+    ca = collections.Counter(a for a, _, _ in pc)
+    cb = collections.Counter(b for _, b, _ in pc)
+    pe = sum(ca[c] * cb[c] for c in cats) / n ** 2
+    kappa = (agree / n - pe) / (1 - pe)
+    out += [f"Check C, {n} features rated again blind. Agreement: {share(agree, n)}; "
+            f"Cohen's kappa {kappa:.2f}.", "",
+            "| First rating \\ blind rating | " + " | ".join(cats) + " |",
+            "|---|" + "---|" * len(cats)]
+    tab = collections.Counter((a, b) for a, b, _ in pc)
+    for a in cats:
+        out.append(f"| {a} | " + " | ".join(str(tab[(a, b)]) for b in cats) + " |")
+    out += ["", "Differences: " + (", ".join(f"{i} ({a} first, {b} blind)" for a, b, i in pc
+                                             if a != b) or "none") + ".", ""]
+    # Robustness: the rates of checks A and B applied to every tool alike
+    cnt = collections.defaultdict(collections.Counter)
+    for r in matrix:
+        cnt[r["tool"]][r["mark"]] += 1
+    yes = collections.Counter(c["verdict"] for s, c in seen if s["mark"] == "Yes")
+    n_yes = sum(yes.values())
+    keep, to_part = yes["supports"] / n_yes, yes["partly"] / n_yes
+    doc, part = vb["documented"] / len(seen_b), vb["partly documented"] / len(seen_b)
+    doc_hi = exact_ci(vb["documented"], len(seen_b))[1]
+    any_hi = exact_ci(vb["documented"] + vb["partly documented"], len(seen_b))[1]
+    cases = [
+        ("As surveyed", lambda c: (c["Yes"], c["Partial"])),
+        ("Point estimates of checks A and B", lambda c: (
+            c["Yes"] * keep + c["Not documented"] * doc,
+            c["Partial"] + c["Yes"] * to_part + c["Not documented"] * part)),
+        (f"No Yes lost; Not documented features documented at {100 * doc_hi:.1f}% and in part "
+         f"up to {100 * any_hi:.1f}%", lambda c: (
+            c["Yes"] + c["Not documented"] * doc_hi,
+            c["Partial"] + c["Not documented"] * (any_hi - doc_hi))),
+        (f"Extreme: {100 * any_hi:.1f}% of Not documented features counted in full",
+         lambda c: (c["Yes"] + c["Not documented"] * any_hi, c["Partial"]))]
+    out += ["Tools' counts with the rates of checks A and B applied to every tool alike "
+            "(PExEasy's marks unchanged; the three highest counts of Yes):", "",
+            "| Assumption | First | Second | Third |", "|---|---|---|---|"]
+    for label, f in cases:
+        row = []
+        for t, c in cnt.items():
+            y, p = (c["Yes"], c["Partial"]) if t == "pexeasy" else f(c)
+            row.append((TOOLS.get(t, (t,))[0], y, p))
+        row.sort(key=lambda x: -x[1])
+        out.append(f"| {label} | " + " | ".join(f"{t}: {y:.0f} Yes, {y + p:.0f} with Partial"
+                                                for t, y, p in row[:3]) + " |")
+    return out + [""]
 
 
 # Documentation the agents could not read, from their reports (26 December
