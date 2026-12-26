@@ -53,39 +53,181 @@
 
 # The engine's seize(), for the patient whose reaction calls it. In a base
 # case, a patient who joins the queue is counted, and one who was in the
-# queue and gets the resource adds the time waited.
+# queue and gets the resource adds the time waited. A resource whose units
+# change at set times (D347) gives its free units to the patients in the
+# queue one after another: a patient who gets a unit while units are still
+# free and others wait passes the next one in line its event.
 .pex_res_seize <- function(resource, name) {
   env <- parent.frame()
   log <- get0(".pex_res_log", envir = env, inherits = TRUE)
-  if (!is.environment(log)) return(eval(call("seize", resource), env))
-  entry <- .pex_res_entry(log, resource, name, env)
-  i <- get("i", envir = env, inherits = TRUE)
-  now <- get("curtime", envir = env, inherits = TRUE)
-  queued <- resource$is_patient_in_queue(i)
-  waited <- if (queued) resource$queue_wait_time_current(i, now)
-  out <- eval(call("seize", resource), env)
-  if (queued && isTRUE(out)) {
-    entry$waits <- c(entry$waits, waited)
-  } else if (!queued && resource$is_patient_in_queue(i)) {
-    entry$queued <- entry$queued + 1L
+  if (is.environment(log)) {
+    entry <- .pex_res_entry(log, resource, name, env)
+    i <- get("i", envir = env, inherits = TRUE)
+    now <- get("curtime", envir = env, inherits = TRUE)
+    queued <- resource$is_patient_in_queue(i)
+    waited <- if (queued) resource$queue_wait_time_current(i, now)
+    out <- eval(call("seize", resource), env)
+    if (queued && isTRUE(out)) {
+      entry$waits <- c(entry$waits, waited)
+    } else if (!queued && resource$is_patient_in_queue(i)) {
+      entry$queued <- entry$queued + 1L
+    }
+    .pex_res_record(entry, resource, now)
+  } else {
+    out <- eval(call("seize", resource), env)
   }
-  .pex_res_record(entry, resource, now)
+  plan <- get0(".pex_capacity_plan", envir = env, inherits = TRUE)
+  if (isTRUE(out) && !is.null(plan) && name %in% names(plan$resume)) {
+    .pex_res_pass_on(resource, plan$resume[[name]], get("curtime", envir = env, inherits = TRUE),
+                     get("cur_evtlist", envir = env, inherits = TRUE), env)
+  }
   out
 }
 
 # The engine's release(), with the event that the next patient in the
-# queue gets (NULL: none).
+# queue gets (NULL: none). A resource whose units change at set times (D347)
+# first gives up the units it still has to lose, and passes on a unit only
+# if one is free.
 .pex_res_release <- function(resource, name, resume_event = NULL) {
   env <- parent.frame()
-  released <- as.call(c(list(as.name("release"), resource),
-                        if (!is.null(resume_event)) list(resume_event = resume_event)))
-  out <- eval(released, env)
+  plan <- get0(".pex_capacity_plan", envir = env, inherits = TRUE)
+  if (!is.null(plan) && name %in% names(plan$resume)) {
+    i <- get("i", envir = env, inherits = TRUE)
+    now <- get("curtime", envir = env, inherits = TRUE)
+    out <- resource$is_patient_using(i)
+    resource$attempt_free(patient_id = i)
+    .pex_res_lose(resource, now)
+    if (out && !is.null(resume_event)) {
+      .pex_res_pass_on(resource, resume_event, now,
+                       get("cur_evtlist", envir = env, inherits = TRUE), env)
+    }
+  } else {
+    released <- as.call(c(list(as.name("release"), resource),
+                          if (!is.null(resume_event)) list(resume_event = resume_event)))
+    out <- eval(released, env)
+  }
   log <- get0(".pex_res_log", envir = env, inherits = TRUE)
   if (is.environment(log)) {
     .pex_res_record(.pex_res_entry(log, resource, name, env), resource,
                     get("curtime", envir = env, inherits = TRUE))
   }
   invisible(out)
+}
+
+# Units over time (item 117, D347) ----------------------------------------------------
+#
+# A resource of units can change its units at set times: its column
+# `schedule` holds "time: units" pairs, such as "2: 700; 5: 600" (years
+# from the start of the analysis). The constrained engine applies each
+# change at its time, before the patients' events at that time and outside
+# every patient's events (.pex_res_plan_apply()). A rise gives the new units
+# to the patients in the queue, the first in line first and each next when
+# the one before has taken its unit, as the engine gives a free unit only to
+# the first in line. A fall takes only free units: units in use are lost
+# as they are released (`.pex_pending` of the strategy's copy of the
+# resource), so no patient loses a unit it holds.
+
+# A schedule's changes: a data frame of times (above 0, increasing) and
+# units (whole, 0 or more), or the reason it cannot be read.
+.pex_res_schedule <- function(text) {
+  text <- trimws(text)
+  if (!nzchar(text)) return(data.frame(time = numeric(0), units = numeric(0)))
+  parts <- trimws(strsplit(text, ";", fixed = TRUE)[[1L]])
+  pairs <- strsplit(parts[nzchar(parts)], ":", fixed = TRUE)
+  if (length(pairs) == 0L || !all(lengths(pairs) == 2L)) {
+    return("write each change as time: units, the changes separated by ';', such as 2: 700; 5: 600")
+  }
+  time <- .pex_as_number(trimws(vapply(pairs, `[`, "", 1L)))
+  units <- .pex_as_number(trimws(vapply(pairs, `[`, "", 2L)))
+  if (anyNA(time) || anyNA(units)) return("its times and units must be numbers")
+  if (any(time <= 0) || any(diff(time) <= 0)) {
+    return("its times must be above 0, in years from the start, and increasing")
+  }
+  if (any(units < 0 | units != round(units) | units > .Machine$integer.max)) {
+    return("its units must be whole numbers of 0 or more")
+  }
+  data.frame(time = time, units = units)
+}
+
+# The plan of a model's changes of units (NULL without any): the times in
+# order, the changes at each (`steps`), the event each scheduled resource's
+# releases give the next patient in line (`resume`), and the function the
+# engine calls at each time.
+.pex_res_plan <- function(model) {
+  rs <- model$resources
+  rx <- model$reactions
+  k <- which(nzchar(trimws(rs$schedule %||% character(nrow(rs)))) & rs$kind == "units")
+  if (length(k) == 0L) return(NULL)
+  steps <- do.call(rbind, lapply(k, function(j) {
+    d <- .pex_res_schedule(rs$schedule[j])
+    if (is.character(d)) stop("The model has errors; run pex_validate() for details.",
+                              call. = FALSE)
+    data.frame(time = d$time, resource = rep(rs$name[j], nrow(d)), units = d$units)
+  }))
+  resume <- vapply(rs$name[k], function(nm) {
+    ev <- unique(rx$expression[rx$action == "release" & rx$target == nm & nzchar(rx$expression)])
+    if (length(ev) != 1L) stop("The model has errors; run pex_validate() for details.",
+                               call. = FALSE)
+    ev
+  }, "")
+  steps <- steps[order(steps$time, match(steps$resource, rs$name)), , drop = FALSE]
+  rownames(steps) <- NULL
+  list(times = unique(steps$time), steps = steps, resume = resume,
+       apply = .pex_res_plan_apply)
+}
+
+# The changes at the plan's `k`-th time in the strategy whose resources are
+# in `env`, with the strategy's event queue `queue`.
+.pex_res_plan_apply <- function(k, env, queue) {
+  plan <- get(".pex_capacity_plan", envir = env, inherits = TRUE)
+  time <- plan$times[k]
+  steps <- plan$steps[plan$steps$time == time, , drop = FALSE]
+  log <- get0(".pex_res_log", envir = env, inherits = TRUE)
+  for (j in seq_len(nrow(steps))) {
+    name <- steps$resource[j]
+    resource <- get(name, envir = env, inherits = TRUE)
+    entry <- if (is.environment(log)) .pex_res_entry(log, resource, name, env)
+    pending <- .pex_res_pending(resource)
+    have <- resource$size() - pending
+    want <- steps$units[j]
+    if (want > have) {
+      # Units still to be lost are kept first.
+      kept <- min(pending, want - have)
+      assign(".pex_pending", pending - kept, envir = resource)
+      if (want - have - kept > 0) resource$add_resource(want - have - kept)
+    } else if (want < have) {
+      assign(".pex_pending", pending + have - want, envir = resource)
+      .pex_res_lose(resource, time)
+    }
+    .pex_res_pass_on(resource, plan$resume[[name]], time, queue, env)
+    if (!is.null(entry)) .pex_res_record(entry, resource, time)
+  }
+}
+
+# The units a strategy's copy of a resource still has to lose.
+.pex_res_pending <- function(resource) {
+  get0(".pex_pending", envir = resource, inherits = FALSE, ifnotfound = 0)
+}
+
+# The units still to be lost that are free now, removed at `time`; none in
+# use is taken.
+.pex_res_lose <- function(resource, time) {
+  pending <- .pex_res_pending(resource)
+  gone <- min(pending, resource$n_free())
+  if (gone > 0) {
+    resource$remove_resource(gone, time)
+    assign(".pex_pending", pending - gone, envir = resource)
+  }
+}
+
+# The event `resume` at `time` for the first patient in line, if a unit is
+# free and someone waits. The engine's new_event() is called from the run's
+# environment `env`, which reaches whichever copy of the engine runs it.
+.pex_res_pass_on <- function(resource, resume, time, queue, env) {
+  if (resource$n_free() > 0 && resource$queue_size() > 0) {
+    eval(call("new_event", stats::setNames(time, resume), queue,
+              patient_id = resource$next_patient_in_line()), env)
+  }
 }
 
 # Each logged resource's use from time 0 to its last change (`end`), in the

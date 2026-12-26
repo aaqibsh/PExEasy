@@ -81,7 +81,8 @@
   items = list(name = "", description = "", level = "patient_strategy", expression = "",
                output = FALSE),
   events = list(name = "", description = ""),
-  resources = list(name = "", description = "", kind = "units", expression = ""),
+  resources = list(name = "", description = "", kind = "units", expression = "",
+                   schedule = ""),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
@@ -1301,7 +1302,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   a [shared_input()]) and `expression` (a formula of parameters,
 #'   calculations and tables, evaluated for each run as calculations are:
 #'   the number of units, a whole number of at least 0, or the starting
-#'   value). Each strategy has its own copy. In reactions to events,
+#'   value), and for a resource of units an optional `schedule` of the
+#'   units it has from set times, `"time: units"` pairs separated by `;`
+#'   (`"2: 700; 5: 600"`: years from the start of the analysis, increasing;
+#'   whole units). At a time of its schedule a resource gains or loses units
+#'   before the patients' events at that time: new units go to the patients
+#'   in the queue, the first in line first, through the event its releases
+#'   name (one event for all of them), and units in use are lost only as
+#'   they are released. Each strategy has its own copy. In reactions to events,
 #'   `seize(r)` asks for a unit of `r` for the patient (`TRUE` if the patient
 #'   gets it, `FALSE` if the patient joins the queue), the action
 #'   `"release"` gives it back (its formula is empty, or the name of the

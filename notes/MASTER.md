@@ -222,7 +222,7 @@ submodels of general simulation platforms.
 | 114 | Ready-made model pieces | Common pieces (death from other causes, a tunnel of states, a waning effect, an adverse event) added in one click; survey L14. Proposed on 26 Dec; building. | Med | M | Done |
 | 115 | Version history in the browser | Earlier versions of a model kept in the browser, to compare and go back to; survey M25. Proposed on 26 Dec; building. | Med | M | Done |
 | 116 | Gamma and trigonometric functions in formulas | `gamma()`, `lgamma()`, `beta()` and the trigonometric functions; survey D05. Proposed on 26 Dec; building. | Low | S | Done |
-| 117 | Resource capacity that changes over time | A shared resource whose units change on a schedule; survey C28. Proposed on 26 Dec. Analysed, not built (D347): the engine's queue gives units only to the first in line, has no events outside patients, and takes units from patients when capacity falls; an exact design needs an engine-level clock. | Low | L | Chosen |
+| 117 | Resource capacity that changes over time | A shared resource whose units change on a schedule; survey C28. Proposed on 26 Dec. Built (D347, 11.232): *Units over time* (`schedule`), applied by the engine at set times outside the patients' events; rises serve the queue one by one, falls take only freed units. | Low | L | Done |
 
 ### Not recommended
 

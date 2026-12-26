@@ -68,6 +68,12 @@ Changes made to these files for PExEasy (December 2026):
   and run_engine_constrained.R): a reaction that schedules events again
   and again, or a model where no event ends the simulation, would
   otherwise run for ever.
+- The constrained engine applies a plan of changes at set times, when a
+  run's inputs hold one (.pex_capacity_plan, which PExEasy makes for the
+  units a resource has over time): each change is applied before the
+  patients' events at or after its time, the next event found with
+  next_event(), and is no patient's event (run_engine_constrained.R).
+  Runs without a plan are as before.
 - The distribution helpers (calculator_f.R, condq.cpp and
   rpoisgamma_rcpp.cpp, each with a notice at its top): rcond_gompertz(),
   rcond_gompertz_lu(), pcond_gompertz() and qcond_gompertz() take a shape

@@ -2049,7 +2049,10 @@ pexeasy_app <- function(model = NULL) {
                "patient with seize(beds), which is TRUE when the patient gets it and FALSE",
                "when the patient joins the queue, and gives it back with the action",
                "Release a resource; shared_add(count, 1) adds to a shared value (see Help).",
-               "The patients share them when the simulation is constrained (2. Settings)."),
+               "The patients share them when the simulation is constrained (2. Settings).",
+               "Units over time change a resource's units at set years, such as 2: 700; 5: 600:",
+               "new units go to the patients waiting, first in line first, through the event",
+               "its releases name, and units in use are lost only once they are released."),
       .pex_grid_div("grid_resources")),
     bslib::nav_panel(
       "3. Tree", value = "tree",

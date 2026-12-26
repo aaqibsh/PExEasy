@@ -272,7 +272,14 @@ limit; \code{"shared"}: a value the patients share, such as a counter,
 a \code{\link[=shared_input]{shared_input()}}) and \code{expression} (a formula of parameters,
 calculations and tables, evaluated for each run as calculations are:
 the number of units, a whole number of at least 0, or the starting
-value). Each strategy has its own copy. In reactions to events,
+value), and for a resource of units an optional \code{schedule} of the
+units it has from set times, \code{"time: units"} pairs separated by \verb{;}
+(\code{"2: 700; 5: 600"}: years from the start of the analysis, increasing;
+whole units). At a time of its schedule a resource gains or loses units
+before the patients' events at that time: new units go to the patients
+in the queue, the first in line first, through the event its releases
+name (one event for all of them), and units in use are lost only as
+they are released. Each strategy has its own copy. In reactions to events,
 \code{seize(r)} asks for a unit of \code{r} for the patient (\code{TRUE} if the patient
 gets it, \code{FALSE} if the patient joins the queue), the action
 \code{"release"} gives it back (its formula is empty, or the name of the

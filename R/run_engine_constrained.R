@@ -1,6 +1,7 @@
 # Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each patient draws
 # from a random number stream of its own (pt_stream), kept between its events,
-# and a patient's events in a strategy stop at .max_events.
+# a patient's events in a strategy stop at .max_events, and a plan of changes
+# at set times (.pex_capacity_plan) is applied before the events at its times.
 
 #' Run the simulation engine with constrained event processing using event queues
 #'
@@ -349,8 +350,22 @@ run_engine_constrained <- function(arm_list,
       
       .set_last_ctx("Error in start:event processing", sens=input_list$sens,
                     simulation=input_list$simulation, .warden_ctx = .warden_ctx)
+      # Changes of the strategy at set times (PExEasy, item 117, D347), such
+      # as units of a resource: each is applied before the patients' events at
+      # or after its time, and is no patient's event. None in most runs.
+      plan <- get0(".pex_capacity_plan", envir = input_list_arm_base, inherits = TRUE)
+      plan_n <- if (is.null(plan)) 0L else length(plan$times)
+      plan_k <- 1L
       # Process events while queue is not empty
       while (!queue_empty(event_queue)) {
+        while (plan_k <= plan_n &&
+               isTRUE(plan$times[plan_k] <= next_event(1L, event_queue)$time[1L])) {
+          .set_last_ctx("Error in engine:units over time", sens = input_list$sens,
+                        simulation = input_list$simulation, arm = arm,
+                        time = plan$times[plan_k], .warden_ctx = .warden_ctx)
+          plan$apply(plan_k, input_list_arm_base, event_queue)
+          plan_k <- plan_k + 1L
+        }
         # Get next event into pre-allocated buffer to avoid per-event list allocation
         pop_into(.pop_buf, event_queue)
         if (is.infinite(.pop_buf[[3L]])) break

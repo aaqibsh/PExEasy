@@ -1307,6 +1307,29 @@
             "must be 'units' (whole units, such as beds) or 'shared' (a value the patients ",
             "share, such as a counter), not ", .pex_q(rs$kind[k]), ".")
   }
+  # Units that change at set times (item 117, D347).
+  for (k in which(nzchar(trimws(rs$schedule %||% character(nrow(rs)))))) {
+    where <- paste0("Resource ", .pex_q(rs$name[k]))
+    if (!identical(rs$kind[k], "units")) {
+      log$add("error", "Resources", rs$name[k], where, ": units over time are for a resource ",
+              "of units.")
+      next
+    }
+    plan <- .pex_res_schedule(rs$schedule[k])
+    if (is.character(plan)) {
+      log$add("error", "Resources", rs$name[k], where, ": its units over time cannot be read: ",
+              plan, ".")
+    }
+    resume <- unique(rx$expression[rx$action == "release" & rx$target == rs$name[k] &
+                                     nzchar(rx$expression)])
+    if (length(resume) != 1L) {
+      log$add("error", "Resources", rs$name[k], where, ": with units over time, its releases ",
+              "must name one event, which the next patient in the queue takes when a unit is ",
+              "free, also after a rise in units; ",
+              if (length(resume) == 0L) "none names one." else
+                paste0("they name ", paste(.pex_q(resume), collapse = " and "), "."))
+    }
+  }
   constrained <- isTRUE(model$settings$constrained)
   if (nrow(rs) > 0L && !constrained) {
     log$add("warning", "Resources", "", "The patients do not share the resources: the ",
@@ -2066,6 +2089,7 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     resource_names = model$resources$name, resource_kinds = model$resources$kind,
     resource_expr = comp$resource_expr, constrained = constrained,
+    capacity_plan = .pex_res_plan(model),
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = if (arrives) {
       # The arrival time first among the patient's values, one number of
@@ -2171,6 +2195,9 @@
   }
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
   logged <- if (any(prep$resource_kinds == "units")) .pex_res_inputs(res_log)
+  if (!is.null(prep$capacity_plan)) {
+    logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), prep$capacity_plan)))
+  }
   common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
                           patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
@@ -2424,6 +2451,14 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                             simulations = NULL) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
+  # Units over time need an engine that applies them (D347): an older copy,
+  # such as one a browser kept, would run the model without its changes.
+  if (!is.null(prep$capacity_plan) &&
+      !any(grepl(".pex_capacity_plan", deparse(body(.pex_warden()$run_engine_constrained)),
+                 fixed = TRUE))) {
+    stop("This copy of the simulation engine is older than the model's units over time; ",
+         "reload the page to get the current engine.", call. = FALSE)
+  }
   index <- if (psa || replicate) "simulation" else "sens"
   # A base case keeps the use of its resources of units (D339).
   res_log <- if (keep_patients && any(prep$resource_kinds == "units")) {

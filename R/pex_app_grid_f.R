@@ -257,7 +257,9 @@
                    .pex_col("description", "Description"),
                    .pex_col("kind", "Kind", "select", .pex_des_resource_kinds,
                             labels = c("Units", "Shared value")),
-                   .pex_col("expression", "Number of units, or starting value", "formula")),
+                   .pex_col("expression", "Number of units, or starting value", "formula"),
+                   # Units that change at set times (D347): "2: 700; 5: 600".
+                   .pex_col("schedule", "Units over time (year: units; ...)")),
   items = list(.pex_col("name", "Item"),
                .pex_col("description", "Description"),
                .pex_col("level", "Computed", "select", .pex_des_levels,

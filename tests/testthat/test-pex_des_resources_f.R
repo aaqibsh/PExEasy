@@ -26,3 +26,39 @@ test_that("the use of a resource is averaged over time", {
   expect_equal(s$mean_queue, 2 / 4)
   expect_identical(c(s$max_in_use, s$max_queue, s$end, s$mean_wait), c(2, 1, 4, 1.5))
 })
+
+test_that("a resource's units change at set times without taking units in use (D347)", {
+  q4 <- function(units, schedule) {
+    m <- unclass(pex_example("beds_sim"))
+    m$settings$patients <- 4
+    m$items <- data.frame(name = c("dur", "acquired", "q_default", "c_default"), description = "",
+                          level = c("patient", rep("patient_strategy", 3)),
+                          expression = c("patient + 1", "FALSE", "1", "0"))
+    m$events <- data.frame(name = c("need", "done", "death"), description = "")
+    m$resources <- data.frame(name = "beds", description = "", kind = "units",
+                              expression = as.character(units), schedule = schedule)
+    rx <- \(event, action, target, expression = "", condition = "") data.frame(
+      strategy = "", event = event, action = action, target = target, expression = expression,
+      condition = condition)
+    m$reactions <- rbind(rx("", "schedule", "need", "0"), rx("", "schedule", "death", "50"),
+                         rx("need", "set", "acquired", "seize(beds)"),
+                         rx("need", "schedule", "done", "time + dur", "acquired"),
+                         rx("done", "release", "beds", "need"), rx("done", "end", ""),
+                         rx("death", "end", ""))
+    m$parameters <- m$parameters[0, ]
+    m$calculations <- m$calculations[0, ]
+    .pex_as_model(m)
+  }
+  done <- function(m) {
+    h <- pex_run(m)$histories
+    h <- h[h$strategy == "int" & h$event == "done", ]
+    h$time[order(h$patient)]
+  }
+  expect_equal(done(q4(3, "")), c(2, 3, 4, 7))
+  expect_equal(done(q4(3, "1: 1")), c(2, 3, 4, 9))
+  expect_equal(done(q4(1, "1: 3")), c(2, 4, 5, 7))
+  expect_equal(done(q4(3, "1: 1; 2.5: 3")), c(2, 3, 4, 7.5))
+  expect_equal(done(q4(1, "0.5: 0; 3: 1")), c(2, 6, 10, 15))
+  v <- pex_validate(q4(1, "2: 1; 1: 3"))
+  expect_true(any(grepl("increasing", v$message[v$severity == "error"])))
+})

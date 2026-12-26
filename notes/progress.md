@@ -28494,6 +28494,10 @@ D346. `pex_tree_policies()` in R/pex_tree_f.R, the tree page's *Choices made at*
 
 D347. Nothing built: the engine's queue gives units only to the first in line, has no events outside patients, and takes units from patients when capacity falls; the design an exact result needs is in D347. MASTER 117 stays Chosen with the note.
 
+## 11.232 Resource capacity that changes over time, built (item 117)
+
+D347 (rewritten from 11.231's analysis). The column `schedule` (`.pex_cols`, the grid, the report's table, `?pex_model`), checks in `.pex_check_des_resources()`, `.pex_res_schedule()`, `.pex_res_plan()`, `.pex_res_plan_apply()`, `.pex_res_lose()`, `.pex_res_pass_on()` and the planned paths of `.pex_res_seize()`/`.pex_res_release()` (R/pex_des_resources_f.R), the plan in the run's inputs (`.pex_des_args()`), and the engine's plan step (R/run_engine_constrained.R, inst/COPYRIGHTS). New test in test-pex_des_resources_f.R (6 expectations): the four-patient cases worked out by hand. Checked: `beds_sim` identical to before (costs, QALYs, life years and the resource table); a PSA of three samples runs; the file keeps the schedule.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

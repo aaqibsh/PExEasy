@@ -1064,7 +1064,9 @@ img, svg { max-width: 100%; height: auto; }
                            Kind = unname(c(units = "Units", shared = "Shared value")[
                              model$resources$kind]),
                            Formula = model$resources$expression,
-                           Description = model$resources$description))
+                           `Units over time` = model$resources$schedule %||%
+                             character(nrow(model$resources)),
+                           Description = model$resources$description, check.names = FALSE))
 }
 
 # The paragraph on resources, shared by the report and the methods file.
