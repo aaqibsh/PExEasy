@@ -156,3 +156,12 @@ read in that sense.
    eligible source; third parties' lists, course materials and technical
    support documents are not. One feature changed (dice:26, restored to its
    candidate); the change is logged in `work/adjustments.csv`.
+5. 26 December 2026, after the join and before any rating. Step 4's rule
+   that a capability needing programming or an add-on is Partial was not
+   applied by the script, which read only the extraction's status; it now
+   also reads how each tool feature is provided. Whether an add-on is part
+   of the tool as surveyed (a companion named in the tool's name in
+   `work/tools.csv`, or a component that ships with the tool) is judged
+   for each add-on feature by the agents of deviation 3 (`bundle-brief.md`);
+   PExEasy's brief states the same rule for PExEasy. Ratings in the PExEasy
+   rating step are split by area among four agents, as consolidation was.

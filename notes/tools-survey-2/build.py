@@ -168,9 +168,34 @@ def build():
                 problems.append(f"limits-map: unknown id {r['id']}")
                 continue
             lim_by[(limits[r["key"]]["tool"], r["id"])].append(dict(r, **limits[r["key"]]))
+    # Whether each add-on is part of the tool as surveyed (bundle-brief.md).
+    part_of = {}
+    for f in sorted(glob.glob(os.path.join(WORK, "addons-*.csv"))):
+        for r in read_csv(f):
+            part_of[r["key"]] = r["part_of_tool"].strip().lower()
+    if part_of:
+        unjudged = {m["key"] for m in merge_log if m["how"] == "add-on or companion"} - set(part_of)
+        if unjudged:
+            problems.append(f"{len(unjudged)} add-on features not judged: {sorted(unjudged)[:5]}")
     if problems:
         print("\n".join(problems))
         sys.exit(1)
+
+    def counts_as(m):
+        """The status a tool feature counts as (protocol, step 4): one that needs
+        the user's own programming, or comes through an add-on that is not part
+        of the tool as surveyed, counts as partial."""
+        if m["status"] != "documented":
+            return m["status"], ""
+        if m["how"] == "user must program":
+            return "partial", "needs the user's own programming"
+        if m["how"] == "add-on or companion" and part_of.get(m["key"]) != "yes":
+            return "partial", "through an add-on or companion outside the tool as surveyed"
+        return "documented", ""
+
+    for m in merge_log:
+        m["counts_as"] = counts_as(m)[0]
+        m["part_of_tool"] = part_of.get(m["key"], "") if m["how"] == "add-on or companion" else ""
     rank = {"documented": 0, "partial": 1, "marketing": 2}
     feats = collections.defaultdict(list)
     for m in merge_log:
@@ -178,18 +203,20 @@ def build():
     matrix = []
     for t in tools:
         for fid in ids:
-            got = sorted(feats.get((t["slug"], fid), []), key=lambda m: rank.get(m["status"], 3))
+            got = sorted(feats.get((t["slug"], fid), []),
+                         key=lambda m: rank.get(m["counts_as"], 3))
             lim = lim_by.get((t["slug"], fid), [])
             absent = [x for x in lim if x["kind"] == "absent"]
             restricted = [x for x in lim if x["kind"] == "restricted"]
             row = {"tool": t["slug"], "master_id": fid, "source_url": "", "evidence": "",
                    "note": ""}
-            if got and got[0]["status"] in ("documented", "partial"):
+            if got and got[0]["counts_as"] in ("documented", "partial"):
                 best = got[0]
-                row.update(mark="Yes" if best["status"] == "documented" else "Partial",
+                row.update(mark="Yes" if best["counts_as"] == "documented" else "Partial",
                            source_url=best["source_url"], evidence=best["evidence"])
-                if best["status"] == "partial":
-                    row["note"] = "limited or needs manual work (see the tool feature)"
+                if best["counts_as"] == "partial":
+                    row["note"] = (counts_as(best)[1]
+                                   or "limited or needs manual work (see the tool feature)")
                 if restricted:
                     row["note"] = ("restricted: " + restricted[0]["what"]).strip()
             elif absent:
@@ -221,8 +248,8 @@ def build():
                    "source_url": "", "evidence": r["evidence"], "note": r["note"]}
                   for r in own] + matrix
     write_csv(os.path.join(HERE, "merge-log.csv"), merge_log,
-              ["master_id", "tool", "key", "tool_feature", "status", "how", "source_url",
-               "evidence", "link", "words"])
+              ["master_id", "tool", "key", "tool_feature", "status", "how", "part_of_tool",
+               "counts_as", "source_url", "evidence", "link", "words"])
     write_csv(os.path.join(HERE, "exclusions.csv"), exclusions,
               ["tool", "key", "tool_feature", "reason"])
     write_csv(os.path.join(HERE, "matrix.csv"), matrix,

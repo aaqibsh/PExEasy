@@ -18,7 +18,10 @@ documentation is enough, with a quick R call only to settle a doubt.
 - Yes: the package documents and implements the capability (cite the
   exported function, app page or setting, and the file).
 - Partial: possible only in a limited form or with substantial manual work;
-  say what is missing.
+  say what is missing. As for the other tools, a capability that needs the
+  user's own programming beyond calling PExEasy's documented functions, or
+  a separately installed package other than those PExEasy's app needs, is
+  Partial.
 - No: PExEasy does not have it. Be strict: a feature that only a related
   capability approaches is No or Partial, not Yes.
 - Out of scope: only for infectious-disease or transmission features, which

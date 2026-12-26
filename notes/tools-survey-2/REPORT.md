@@ -108,12 +108,15 @@ with its reason) and the agents' working files in `work/`.
 Each tool's mark for each master feature was computed by the script
 (`build.py build`) from these mappings: **Yes** when a merged feature of the
 tool is documented; **Partial** when the only merged features are partial
-(limited, or needing substantial manual work, programming or an add-on), or
-when a stated limit only restricts the capability; **No** when a stated limit
+(limited, or needing substantial manual work), need the user's own
+programming, or come only through an add-on or companion that is not part
+of the tool as surveyed (judged for each add-on by an agent, from the tool's
+name in the survey and the feature's text or source), or when a stated
+limit only restricts the capability; **No** when a stated limit
 says the tool does not have it; **Not documented** otherwise, which is not
 evidence of absence (a capability claimed only on marketing pages is Not
-documented, with a note). PExEasy was rated against the same list by two
-Claude agents with access to its repository, by the same rules
+documented, with a note). PExEasy was rated against the same list by four
+Claude agents with access to its repository, each taking some of the areas, by the same rules
 (`pexeasy-brief.md`), confirming each mark in its code or documentation, with
 an extra mark, **Out of scope**, for infectious-disease and transmission
 features that PExEasy leaves out on purpose. PExEasy's marks are
@@ -143,6 +146,10 @@ hand in `to-test.md`.
    groups after the group agents had read it in two ways: a paper describing
    a model built with the tool is eligible. One feature, left out by one
    group, was restored before the join (`work/adjustments.csv`).
+5. The protocol's rule that programming or an add-on makes a mark Partial,
+   which the script had not applied, applied before any rating, with an
+   agent's judgment of whether each add-on is part of the tool as surveyed;
+   PExEasy's rating split among four agents.
 
 ### 2.8 Reproducibility
 
