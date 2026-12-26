@@ -12,7 +12,8 @@ survival model.}
 }
 \value{
 A data frame with \code{strategy}, \code{year}, \code{cost}, \code{qaly}, \code{ly},
-\code{cost_disc}, \code{qaly_disc}, \code{ly_disc} and a column per state.
+\code{cost_disc}, \code{qaly_disc}, \code{ly_disc}, a column per state and, with the
+setting \code{start_date}, \code{date}: the date each year starts (item 221).
 }
 \description{
 Adds up each strategy's results by year of the time horizon (D291): costs,

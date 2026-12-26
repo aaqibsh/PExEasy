@@ -2199,6 +2199,9 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'   share of the cohort, named by state, such as a row of the trace of
 #'   [pex_run()]: written under the state's name and filling its box from the
 #'   bottom (item 196).
+#' @param rules For a simulation, `TRUE` writes under each event the items its
+#'   reactions set and gives its hover text each rule, `item = formula` and
+#'   its condition (item 243).
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
 #'   with each arrow rather than as markers, so the image defines no ids and
@@ -2215,11 +2218,11 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'                         strategy = "Sumatriptan")
 pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE,
                             collapse = NULL, reduce = FALSE, labels = c("name", "description"),
-                            shares = NULL) {
+                            shares = NULL, rules = FALSE) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   labels <- match.arg(labels)
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
-  if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
+  if (model$type == "des") return(.pex_event_diagram_svg(model, strategy, isTRUE(rules)))
   if (model$type == "decision_tree") {
     # A tree's expected values at each node (D270), where the tree runs.
     rb <- if (isTRUE(values) && strategy %in% model$strategies$name) {
@@ -2481,10 +2484,34 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
     style, paste(edges, collapse = ""), paste(shapes, collapse = ""), "</svg>")
 }
 
+# A simulation's patients in each health state at one time (item 240): a
+# box per state, filled from the bottom by its share and labelled with it,
+# from a row of the state trace of pex_run()'s results (`shares`, named by
+# state), at `time` years.
+.pex_state_shares_svg <- function(shares, time, strategy) {
+  states <- names(shares)
+  if (length(states) == 0L) return(.pex_svg_note("The simulation has no health states."))
+  lay <- .pex_diagram_rows(seq_along(states), 0L)
+  v <- unname(shares)
+  boxes <- data.frame(
+    x = lay[, "x"], y = lay[, "y"], row = lay[, "row"], col = lay[, "col"],
+    below = FALSE, text = states,
+    title = paste0(states, ": ", format(round(100 * v, 1), nsmall = 1), "% of the patients at ",
+                   format(signif(time, 3)), " years"),
+    class = ifelse(tolower(states) %in% c("dead", "death"), "sd", "sa"),
+    second = paste0(format(round(100 * v, 1), nsmall = 1), "%"), rx = 8,
+    fill = pmax(0, v), stringsAsFactors = FALSE)
+  arrows <- data.frame(from = integer(0), to = integer(0), label = character(0),
+                       class = character(0), hover = character(0))
+  .pex_svg_diagram(boxes, arrows, paste0("Patients in each health state, ", strategy, ", at ",
+                                         format(signif(time, 3)), " years"))
+}
+
 # The events of a simulation and what the reactions of a strategy change:
 # boxes for the start, each event and the end, and an arrow for each pair of
-# them that rows join (pex_diagram_svg()).
-.pex_event_diagram_svg <- function(model, strategy) {
+# them that rows join (pex_diagram_svg()); with `rules`, the items each sets
+# under it and each rule in its hover text (item 243).
+.pex_event_diagram_svg <- function(model, strategy, rules = FALSE) {
   events <- model$events$name
   E <- length(events)
   if (E == 0L) return(.pex_svg_note("Add events to see the diagram."))
@@ -2536,13 +2563,30 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
                                                    paste0(": ", model$events$description),
                                                    "")))
   title <- paste0(title, ifelse(nzchar(sets), paste0("\nSets ", sets, "."), ""))
+  second <- rep("", E + 1L)
+  if (rules) {
+    groups <- c("", events)
+    sets_rows <- fx$action %in% c("set", "set_random_n")
+    for (g in seq_along(groups)) {
+      k <- which(fx$event == groups[g] & sets_rows)
+      if (length(k) == 0L) next
+      targets <- unique(fx$name[k])
+      line <- paste(targets, collapse = ", ")
+      second[g] <- if (nchar(line) > 26L) paste0(substr(line, 1L, 24L), "...") else line
+      title[g] <- paste0(title[g], "\nRules:\n", paste0(
+        "  ", fx$name[k], " = ", fx$definition[k],
+        ifelse(nzchar(fx$condition[k]), paste0(" (if ", fx$condition[k], ")"), ""),
+        collapse = "\n"))
+    }
+  }
   n <- nrow(lay)
   boxes <- data.frame(
     x = lay[, "x"], y = lay[, "y"], row = lay[, "row"], col = lay[, "col"],
     below = rep(FALSE, n),
     text = c("At the start", events, if (has_end) "End"),
     title = c(title, if (has_end) "End of the patient's simulation"),
-    class = c("sd", rep("sa", E), if (has_end) "sd"), second = rep("", n),
+    class = c("sd", rep("sa", E), if (has_end) "sd"),
+    second = c(second, if (has_end) ""),
     rx = c(25, rep(8, E), if (has_end) 25))
   .pex_svg_diagram(boxes, arrows, paste0("Event diagram", if (any(nzchar(all_rows$strategy))) {
     paste(" for strategy", strategy)

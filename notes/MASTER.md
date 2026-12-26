@@ -369,9 +369,9 @@ recommended; each waits on your choice.
 | 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | High | M | Recommended |
 | 219 | Logic nodes in trees | Survey A04. A node kind whose branches carry conditions, the first true one taken, instead of probabilities of 1 and C. | Low | S | Done |
 | 220 | A stopping rule written as a formula | Survey B14. The horizon ends at the first cycle where a condition of your own on the trace holds, beside the share alive. | Low | S | Done |
-| 221 | Time units and a start date for simulations | Survey C06. Simulation times in days, weeks or months, and results by calendar date. | Low | M | Optional |
-| 222 | Batches of patients | Survey C31. Patients seized and released as a group, such as a group session, through the engine's batch functions. | Low | M | Optional |
-| 223 | Two simulations joined into one | Survey C36. The events and items of two simulations combined with prefixes, for several diseases at once. | Low | M | Optional |
+| 221 | Time units and a start date for simulations | Survey C06. Simulation times in days, weeks or months, and results by calendar date. | Low | M | Done |
+| 222 | Batches of patients | Survey C31. Patients seized and released as a group, such as a group session, through the engine's batch functions. | Low | M | Done |
+| 223 | Two simulations joined into one | Survey C36. The events and items of two simulations combined with prefixes, for several diseases at once. | Low | M | Done |
 | 224 | Parameters that are vectors | Survey D03. A parameter holding a vector, read by index in formulas; lookup tables with two keys already cover most uses. | Low | M | Done |
 | 225 | Tables with several value columns | Survey D14. A table read by column name, such as costs by age for several resources. | Low | S | Done |
 | 226 | Competing risks as a mixture model | Survey E27. The probability of each cause and the time to it given that cause, fitted together. | Low | M | Done |
@@ -388,10 +388,10 @@ recommended; each waits on your choice.
 | 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialog. | Med | M | Optional |
 | 238 | Buttons on the Present page | Survey L23. Buttons that run the PSA or switch scenarios in a meeting. | Low | S | Optional |
 | 239 | Questions for stakeholders | Survey L26. Questions on the Present page whose answers are saved to a file. | Low | S | Optional |
-| 240 | Simulated patients animated | Survey L27. A simulation's patients moving between states on the diagram over time. | Low | M | Optional |
-| 241 | Simulations on a cluster from R | Survey L43. run_sim_parallel() using the future plan you set, such as a cluster; R only (item 143 keeps servers out of the website). | Low | S | Optional |
-| 242 | Where a model spends its run time | Survey L52. The time each formula and analysis takes, for slow models. | Low | S | Optional |
-| 243 | Rules shown on the event diagram | Survey M10. Each event's reactions drawn on the simulation's diagram. | Low | S | Optional |
+| 240 | Simulated patients animated | Survey L27. A simulation's patients moving between states on the diagram over time. | Low | M | Done |
+| 241 | Simulations on a cluster from R | Survey L43. run_sim_parallel() using the future plan you set, such as a cluster; R only (item 143 keeps servers out of the website). | Low | S | Done |
+| 242 | Where a model spends its run time | Survey L52. The time each formula and analysis takes, for slow models. | Low | S | Done |
+| 243 | Rules shown on the event diagram | Survey M10. Each event's reactions drawn on the simulation's diagram. | Low | S | Done |
 | 244 | A formula debugger | Survey M14. A formula's parts evaluated at a chosen cycle or patient; the formula over time already exists. | Low | S | Optional |
 | 245 | Who changed each version | Survey M25. A name kept with each saved version and shown with its changes. | Low | S | Optional |
 | 246 | Pre-emption in queues | Survey C29. A higher-priority patient interrupting a lower one, who keeps the rest of their time: a change to the engine's compiled queue. | Low | L | Large project |

@@ -2548,7 +2548,10 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #'   the installed PExEasy, so more than one core needs PExEasy loaded with
 #'   `library(PExEasy)` (not `devtools::load_all()`). A cohort model's
 #'   samples are evaluated together as vectors, so it does not use them. Not
-#'   available in the web version.
+#'   available in the web version. `"plan"` runs a simulation's samples on the
+#'   future plan the session has set, such as a cluster of computers
+#'   (`future::plan(future::cluster, workers = ...)`), left as it is (item
+#'   241).
 #' @param scenario `NULL` for the PSA of the base case, or the name of one of
 #'   the model's scenarios (see the `scenarios` argument of [pex_model()]) for
 #'   the PSA of that scenario: exactly the PSA of

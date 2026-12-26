@@ -40,7 +40,10 @@ simulation engine seeds each sample by its number. Each of those sessions loads
 the installed PExEasy, so more than one core needs PExEasy loaded with
 \code{library(PExEasy)} (not \code{devtools::load_all()}). A cohort model's
 samples are evaluated together as vectors, so it does not use them. Not
-available in the web version.}
+available in the web version. \code{"plan"} runs a simulation's samples on the
+future plan the session has set, such as a cluster of computers
+(\code{future::plan(future::cluster, workers = ...)}), left as it is (item
+241).}
 
 \item{sampling}{\code{"random"} (simple Monte Carlo), \code{"latin"} (a Latin
 hypercube, which covers each distribution evenly), \code{"sobol"} (randomly

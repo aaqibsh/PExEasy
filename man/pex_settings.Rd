@@ -37,7 +37,9 @@ pex_settings(
   warmup = 0,
   psa_copula = c("gaussian", "t"),
   psa_copula_df = 4,
-  psa_rng = "Mersenne-Twister"
+  psa_rng = "Mersenne-Twister",
+  time_unit = c("years", "months", "weeks", "days"),
+  start_date = NA
 )
 }
 \arguments{
@@ -242,6 +244,20 @@ default); the larger, the nearer the Gaussian.}
 \code{"Knuth-TAOCP-2002"} or \code{"Knuth-TAOCP"}. The session's generator is put
 back afterwards. Simulations keep theirs, which their patients' streams
 need.}
+
+\item{time_unit}{For a simulation, the unit of its clock (item 221):
+\code{"years"} (the default), \code{"months"}, \code{"weeks"} or \code{"days"}. Event times,
+\code{time} and rates in formulas are in that unit; parameters with a unit
+(column \code{unit}) are converted to it, and those without one are read in
+it. The discount rates stay yearly and are converted to the clock, and
+the results (life years, QALYs accrued over time, results by year,
+survival and the trace of the health states) are given in years. QALYs
+counted at events and every cost stay as computed. Not for models with
+resources of units, whose statistics are kept in years.}
+
+\item{start_date}{The date of time 0, as year-month-day, such as
+\code{"2027-01-01"}, or \code{NA}: results by year then also give the date each
+year starts (item 221).}
 }
 \value{
 A list of settings.

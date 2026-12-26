@@ -280,10 +280,13 @@
   resources = list(.pex_col("name", "Resource"),
                    .pex_col("description", "Description"),
                    .pex_col("kind", "Kind", "select", .pex_des_resource_kinds,
-                            labels = c("Units", "Shared value")),
-                   .pex_col("expression", "Number of units, or starting value", "formula"),
-                   # Units that change at set times (D347): "2: 700; 5: 600".
-                   .pex_col("schedule", "Units over time (year: units; ...)"),
+                            labels = c("Units", "Shared value", "Group sessions")),
+                   .pex_col("expression", "Units, starting value or places per session",
+                            "formula"),
+                   # Units that change at set times (D347): "2: 700; 5: 600"; a
+                   # group session's times, "every; first" (item 222).
+                   .pex_col("schedule",
+                            "Units over time (year: units; ...) or sessions (every; first)"),
                    # Costs of the resource (item 136).
                    .pex_col("cost_per_use", "Cost per use", "number"),
                    .pex_col("cost_in_use", "Cost per unit in use per year", "number"),

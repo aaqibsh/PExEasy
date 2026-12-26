@@ -63,6 +63,7 @@
   better = "Better when", arguments = "Arguments", schedule = "Units over time")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
+  time_unit = "Unit of time of the simulation", start_date = "Start date",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
   transitions = "Transitions given as",
   discount_costs = "Discount rate for costs",

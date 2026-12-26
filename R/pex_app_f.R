@@ -732,7 +732,7 @@ pexeasy_app <- function(model = NULL) {
 # information.
 .pex_session_inputs <- c(
   tr_strategy = "select", sv_strategy = "select", start_strategy = "select",
-  rx_strategy = "select", np_strategy = "select", nv_strategy = "select",
+  rx_strategy = "select", rx_rules = "checkbox", np_strategy = "select", nv_strategy = "select",
   tree_strategy = "select", tree_collapse = "multi", tree_labels = "select",
   tree_reduce = "checkbox", dr_outcome = "select", dr_tolerance = "numeric",
   run_on_demand = "checkbox", watch_items = "multi", anim_strategy = "select",
@@ -1976,6 +1976,10 @@ pexeasy_app <- function(model = NULL) {
                                 updateOn = "blur"),
             shiny::numericInput("set_simulation_seed", "Random seed", 1, min = 1, step = 1,
                                 updateOn = "blur"),
+            # The unit of the simulation's clock (item 221).
+            shiny::selectInput("set_time_unit", "Unit of time of the simulation",
+                               c("Years" = "years", "Months" = "months", "Weeks" = "weeks",
+                                 "Days" = "days")),
             shiny::checkboxInput("set_constrained", "Patients share the resources (constrained)",
                                  FALSE),
             # The years before the statistics of resources start (item 136).
@@ -2060,6 +2064,9 @@ pexeasy_app <- function(model = NULL) {
                        width = "24rem"),
                      shiny::actionButton("apply_threshold", "Use", class = "mt-4")),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
+          # The date of time 0, for results by date (item 221).
+          shiny::textInput("set_start_date", "Start date (year-month-day, optional)", "",
+                           updateOn = "blur", placeholder = "2027-01-01"),
           # The payer's or society's costs (D278).
           shiny::selectInput("set_perspective", "Perspective",
                              c("Payer (leaves out categories of society only)" = "payer",
@@ -2811,7 +2818,10 @@ pexeasy_app <- function(model = NULL) {
         shiny::p(class = "text-muted", .pex_event_diagram_note,
                  "Hover over an arrow to see its reactions, and over an event to see the",
                  "items it sets."),
-        shiny::selectInput("rx_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("rx_strategy", "Strategy", character(0), width = "14rem"),
+                   # Each event's rules on the diagram (item 243).
+                   shiny::checkboxInput("rx_rules", "Show what each event sets", FALSE)),
         shiny::uiOutput("event_diagram", class = "pex-diagram"),
         .pex_table_div("event_table"))),
     bslib::nav_panel(
@@ -3220,7 +3230,15 @@ pexeasy_app <- function(model = NULL) {
                "stays in the state of their last event if no patient spends time in it (such",
                "as a state set at death), and is otherwise counted in Dead."),
       shiny::selectInput("res_state_trace_strategy", "Strategy", character(0)),
-      .pex_plot_output("res_state_trace", 380, readout = TRUE))),
+      .pex_plot_output("res_state_trace", 380, readout = TRUE),
+      # The patients moving between the states over time (item 240).
+      shiny::div(class = "pex-inline",
+                 shiny::sliderInput("sim_anim_time", "Time", min = 1, max = 2, value = 1,
+                                    step = 1, ticks = FALSE,
+                                    animate = shiny::animationOptions(interval = 600)),
+                 shiny::actionButton("sim_anim_prev", "Previous", class = "pex-btn-inline"),
+                 shiny::actionButton("sim_anim_next", "Next", class = "pex-btn-inline")),
+      shiny::uiOutput("sim_anim_diagram", class = "pex-diagram"))),
     not_tree_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
@@ -4879,7 +4897,8 @@ pexeasy_app <- function(model = NULL) {
                       set_discount_timing = s$discount_timing,
                       set_discount_steps = s$discount_steps, set_accumulate = s$accumulate,
                       set_patient_rows = s$patient_rows,
-                      set_perspective = s$perspective %||% "payer")
+                      set_perspective = s$perspective %||% "payer",
+                      set_time_unit = s$time_unit %||% "years")
       # A text box drops line breaks and a text area writes them as "\n": each
       # is given the text the browser will report.
       # The changes of the discount rates (D249, D261): numbers separated by
@@ -4893,6 +4912,11 @@ pexeasy_app <- function(model = NULL) {
       }
       texts <- list(set_name = gsub("[\r\n]", "", m$name),
                     set_currency = gsub("[\r\n]", "", s$currency),
+                    set_start_date = if (is.character(s$start_date) && !is.na(s$start_date)) {
+                      s$start_date
+                    } else {
+                      ""
+                    },
                     set_arrival = if (length(s$arrival) == 1L && !is.na(s$arrival)) {
                       gsub("[\r\n]", "", s$arrival)
                     } else {
@@ -5355,6 +5379,24 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_currency, {
       if (is_echo("set_currency")) return()
       change_settings(currency = input$set_currency)
+    }, ignoreInit = TRUE)
+    # The date of time 0 and a simulation's unit of time (item 221).
+    shiny::observeEvent(input$set_start_date, {
+      if (is_echo("set_start_date")) return()
+      v <- trimws(input$set_start_date %||% "")
+      if (nzchar(v) && is.na(as.Date(v, format = "%Y-%m-%d", optional = TRUE))) {
+        shiny::showNotification("Write the start date as year-month-day, such as 2027-01-01.",
+                                type = "warning")
+        return()
+      }
+      new <- if (nzchar(v)) v else NA_character_
+      if (identical(new, model()$settings$start_date %||% NA_character_)) return()
+      change_settings(start_date = new)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_time_unit, {
+      if (is_echo("set_time_unit")) return()
+      if (identical(input$set_time_unit, model()$settings$time_unit %||% "years")) return()
+      change_settings(time_unit = input$set_time_unit)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_warmup, {
       if (is_echo("set_warmup")) return()
@@ -7071,6 +7113,34 @@ pexeasy_app <- function(model = NULL) {
     }
     shiny::observeEvent(input$anim_prev, step_anim(-1))
     shiny::observeEvent(input$anim_next, step_anim(1))
+    # A simulation's patients over time on boxes of its states (item 240): the
+    # slider runs over the times of the state trace.
+    shiny::observe({
+      res <- tryCatch(base_run()$results, error = function(e) NULL)
+      tr <- res$state_trace
+      if (is.null(tr)) return()
+      n <- length(tr$time)
+      shiny::updateSliderInput(session, "sim_anim_time", max = max(2L, n),
+                               value = min(shiny::isolate(input$sim_anim_time) %||% 1, n))
+    })
+    step_sim_anim <- function(by) {
+      tr <- shiny::isolate(base_run()$results)$state_trace
+      if (is.null(tr)) return()
+      v <- (shiny::isolate(input$sim_anim_time) %||% 1) + by
+      shiny::updateSliderInput(session, "sim_anim_time", value = max(1, min(length(tr$time), v)))
+    }
+    shiny::observeEvent(input$sim_anim_prev, step_sim_anim(-1))
+    shiny::observeEvent(input$sim_anim_next, step_sim_anim(1))
+    output$sim_anim_diagram <- shiny::renderUI({
+      res <- need_results()
+      tr <- res$state_trace
+      shiny::validate(shiny::need(!is.null(tr), "The trace of the health states is needed."))
+      st <- input$res_state_trace_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(tr$shares), "Choose a strategy."))
+      k <- min(length(tr$time), max(1L, round(input$sim_anim_time %||% 1)))
+      sh <- tr$shares[[st]][k, ]
+      .pex_diagram_html(.pex_state_shares_svg(sh / max(sum(sh), 1e-12), tr$time[k], st))
+    })
     output$anim_diagram <- shiny::renderUI({
       res <- need_results()
       st <- input$anim_strategy
@@ -7217,7 +7287,8 @@ pexeasy_app <- function(model = NULL) {
       .pex_diagram_html(pex_diagram_svg(model(), input$np_strategy))
     })
     output$event_diagram <- shiny::renderUI({
-      .pex_diagram_html(pex_diagram_svg(model(), input$rx_strategy))
+      .pex_diagram_html(pex_diagram_svg(model(), input$rx_strategy,
+                                        rules = isTRUE(input$rx_rules)))
     })
     output$event_table <- shiny::renderTable({
       m <- model()
@@ -8066,6 +8137,8 @@ pexeasy_app <- function(model = NULL) {
                           `Discounted cost` = .pex_fmt(y$cost_disc, 2),
                           `Discounted QALYs` = .pex_fmt_small(y$qaly_disc, 4),
                           check.names = FALSE)
+        # The date each year starts (item 221).
+        if (!is.null(y$date)) out <- cbind(out[1L], `Starts on` = y$date, out[-1L])
         return(cbind(out, as.data.frame(lapply(y[states], function(v) .pex_fmt(v, 4)),
                                         check.names = FALSE)))
       }
@@ -8090,6 +8163,11 @@ pexeasy_app <- function(model = NULL) {
                         QALYs = .pex_fmt_small(d$qaly, 4),
                         `Discounted cost` = .pex_fmt(d$cost_disc, 2),
                         `Discounted QALYs` = .pex_fmt_small(d$qaly_disc, 4), check.names = FALSE)
+      # The date each year starts (item 221).
+      start <- res$model$settings$start_date
+      if (!is.null(start) && !is.na(start)) {
+        out <- cbind(out[1:2], `Starts on` = .pex_date_at(start, d$time), out[-(1:2)])
+      }
       tr <- res$state_trace
       if (is.null(tr)) return(out)
       at <- pmax(findInterval(d$cycle, tr$time), 1L)

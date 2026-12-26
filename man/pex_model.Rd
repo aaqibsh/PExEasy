@@ -303,7 +303,16 @@ Any formula of an item or a reaction can read \code{n_free(r)}, \code{n_using(r)
 \code{utilization(r)} (the share of units in use), \code{queue_size(r)} and
 \code{shared_value(s)}. The patients share the resources only in a model with
 the setting \code{constrained} of \code{\link[=pex_settings]{pex_settings()}}, whose events of all the
-patients of a strategy are processed in time order.}
+patients of a strategy are processed in time order. A resource of kind
+\code{"sessions"} (item 222) holds group sessions at set times: \code{expression}
+gives the places in each session, a whole number of at least 1, and
+\code{schedule} the time between sessions and optionally the first session's
+time, such as \code{"0.25"} or \code{"0.25; 0.1"} (in years, or the simulation's
+unit of time); in a reaction, \code{book_session(g)} books the patient a
+place in the first session at or after the current time that has one
+free, and returns that session's time, for an event of the session, so
+that the patients of a session are seen together. It needs
+\code{constrained}.}
 
 \item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
 for a Markov model, the share of the cohort that starts in each state in

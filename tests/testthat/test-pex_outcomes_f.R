@@ -133,3 +133,11 @@ test_that("pex_by_year adds up shorter cycles by year (D291)", {
   expect_equal(unlist(y[y$strategy == "Combination" & y$year == 2, colnames(tr)]),
                tr[25L, ], ignore_attr = TRUE)
 })
+
+test_that("pex_by_year gives each year's start date (item 221)", {
+  m <- pex_example("hiv")
+  m$settings$start_date <- "2027-03-01"
+  y <- pex_by_year(pex_run(m))
+  expect_equal(y$date[1:3], c("2027-03-01", "2028-03-01", "2029-03-01"))
+  expect_error(pex_settings(start_date = "01/03/2027"), "year-month-day")
+})

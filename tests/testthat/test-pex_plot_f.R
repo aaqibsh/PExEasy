@@ -1042,3 +1042,11 @@ test_that("the state diagram shows each state's share of the cohort (item 196)",
   expect_match(svg, paste0(format(round(100 * tr[3L, 1L], 1), nsmall = 1), "%"), fixed = TRUE)
   expect_error(pex_diagram_svg(m, shares = 1), "named by state")
 })
+
+test_that("event diagrams show rules and states their shares (items 240, 243)", {
+  s <- pex_diagram_svg(pex_example("ipd_sim"), "int", rules = TRUE)
+  expect_match(s, "Rules:", fixed = TRUE)
+  expect_false(grepl("Rules:", pex_diagram_svg(pex_example("ipd_sim"), "int"), fixed = TRUE))
+  sh <- PExEasy:::.pex_state_shares_svg(c(Well = 0.75, Dead = 0.25), 2, "A")
+  expect_match(sh, "75.0%", fixed = TRUE)
+})

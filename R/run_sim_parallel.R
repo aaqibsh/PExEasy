@@ -35,6 +35,11 @@ if(getRversion() >= "2.15.1") {
 #' @param sensitivity_names A vector of scenario/DSA names that can be used to select the right sensitivity (e.g., c("Scenario_1", "Scenario_2")). The parameter "sens_name_used" is created from it which corresponds to the one being used for each iteration.
 #' @param n_sensitivity Number of sensitivity analysis (DSA or Scenarios) to run. It will be interacted with sensitivity_names argument if not null (n_sensitivityitivity = n_sensitivity * length(sensitivity_names)). For DSA, it should be as many parameters as there are. For scenario, it should be 1.
 #' @param ncores The number of cores to use for parallel computing
+#' @param use_plan If TRUE, the simulations run on the future plan the session
+#'   has set, such as a cluster of computers (`future::plan(cluster, workers =
+#'   ...)`), which is left as it is; `ncores` then sets how many chunks the
+#'   work is cut into. If FALSE (the default), a multisession plan of
+#'   `ncores` workers is set (PExEasy, item 241).
 #' @param input_out A vector of variables to be returned in the output data frame
 #' @param ipd Integer taking value 0 if no IPD data returned, 1 for full IPD data returned, and 2 IPD data but aggregating events
 #' @param constrained Boolean, FALSE by default, which runs the simulation with patients not interacting with each other, TRUE if resources are shared within an arm (allows constrained resources)
@@ -193,7 +198,8 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                              debug = FALSE,
                              accum_backwards = FALSE,
                              continue_on_error = FALSE,
-                             seed = NULL){
+                             seed = NULL,
+                             use_plan = FALSE){
   
   
   # # ---- Error-context beacon (for clean messages; keeps base traceback) ----
@@ -264,7 +270,9 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
          ". Make sure that only one reaction has been defined for each event")
   }
 
-  plan(multisession, workers = ncores)
+  # The session's own plan, such as a cluster, is used as it is (PExEasy,
+  # item 241).
+  if (!isTRUE(use_plan)) plan(multisession, workers = ncores)
   
   arm_list <- arm_list #this is done as otherwise there are problems passing arguments from function to function
   

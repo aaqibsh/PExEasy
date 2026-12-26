@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-146 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+158 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 388 | 34 | 53 | 1 |
+| With the updates | 400 | 24 | 51 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -501,4 +501,16 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | H08 Shifted distributions | Partial | Yes | 2026-12-26 | f226730 |
 | H09 Distributions combined from other distributions | Partial | Yes | 2026-12-26 | f226730 |
 | H27 Choice of random number generator | No | Yes | 2026-12-26 | f226730 |
+| B04 Continuous-time cohort models from hazard rates | Partial | Yes | 2026-12-26 | aa05460 |
+| F05 Optimization of decision variables under constraints | Partial | Yes | 2026-12-26 | aa05460 |
+| G15 Sensitivity analysis of table inputs | Partial | Yes | 2026-12-26 | aa05460 |
+| I02 Value of information by tree restructuring | No | Yes | 2026-12-26 | aa05460 |
+| A04 Logic nodes for conditional branching | Partial | Yes | 2026-12-26 | aa05460 |
+| B14 Termination condition and maximum cycles | Partial | Yes | 2026-12-26 | aa05460 |
+| F10 Regression and prediction models fitted to data | Partial | Yes | 2026-12-26 | 0da9ad3 |
+| F09 Descriptive statistics and hypothesis tests on data | Partial | Yes | 2026-12-26 | 0da9ad3 |
+| F11 Time-series forecasting from historical data | Partial | Yes | 2026-12-26 | 0da9ad3 |
+| I22 User-defined study designs for EVSI | No | Yes | 2026-12-26 | 0da9ad3 |
+| J25 Quantitative benefit-risk models | Partial | Yes | 2026-12-26 | 0da9ad3 |
+| K28 Results sent to external analysis software | Partial | Yes | 2026-12-26 | 0da9ad3 |
 

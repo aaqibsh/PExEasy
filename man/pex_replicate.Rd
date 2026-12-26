@@ -27,7 +27,8 @@ the runs in that many R sessions, which take a few seconds to start; the
 results are the same, as each run's random numbers are set before the
 runs start. Each of those sessions loads the installed PExEasy, so more
 than one core needs PExEasy loaded with \code{library(PExEasy)} (not
-\code{devtools::load_all()}). Not available in the web version.}
+\code{devtools::load_all()}). Not available in the web version. \code{"plan"} runs
+on the future plan the session has set, such as a cluster (item 241).}
 
 \item{object}{A \code{pex_replicate} object.}
 

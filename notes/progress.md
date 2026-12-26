@@ -28596,6 +28596,12 @@ Built as in D368. New files: R/pex_regression_f.R, R/pex_app_data_f.R. Smoke che
 
 Tests written, not run (D157): test-pex_regression_f.R (new), test-pex_app_data_f.R (new), test-pex_data_tools_f.R, test-pex_analysis_f.R, test-pex_priority_f.R, test-pex_xlsx_f.R.
 
+## Batch 20: simulation (items 221, 222, 223, 240, 241, 242, 243; D369)
+
+Built as in D369. New files: R/pex_profile_f.R, R/pex_join_f.R. Smoke checks: a day clock gives the year clock's results to every digit (costs, QALYs, life years, survival, results by year); start dates 2027-03-01, 2028-03-01, 2029-03-01; group sessions of 3 places every 0.002 years: at most 3 per session, every session on its grid, waits growing to 0.18 years when demand exceeds capacity, refused without constrained; the clinic example's patients who arrive over time booked on the analysis's clock; joining cancer_sim with itself: prefixed events, qaly_joint, no errors, fewer life years (two causes of death); the profile of sick_sicker (0.49 s, its slowest formula the calculation p_HD) and a PSA projected to 45 s per 1,000 samples; the event diagram's rules and the states' shares drawn; testServer: the rules checkbox, the time unit and start date inputs.
+
+Tests written, not run (D157): test-pex_des_f.R, test-pex_join_f.R (new), test-pex_profile_f.R (new), test-pex_plot_f.R, test-pex_outcomes_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

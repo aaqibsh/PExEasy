@@ -12,7 +12,8 @@ pex_diagram_svg(
   collapse = NULL,
   reduce = FALSE,
   labels = c("name", "description"),
-  shares = NULL
+  shares = NULL,
+  rules = FALSE
 )
 }
 \arguments{
@@ -46,6 +47,10 @@ node's name on its branch, \code{"description"} its description, in which
 share of the cohort, named by state, such as a row of the trace of
 \code{\link[=pex_run]{pex_run()}}: written under the state's name and filling its box from the
 bottom (item 196).}
+
+\item{rules}{For a simulation, \code{TRUE} writes under each event the items its
+reactions set and gives its hover text each rule, \code{item = formula} and
+its condition (item 243).}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

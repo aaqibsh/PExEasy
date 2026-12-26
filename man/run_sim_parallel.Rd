@@ -34,7 +34,8 @@ run_sim_parallel(
   debug = FALSE,
   accum_backwards = FALSE,
   continue_on_error = FALSE,
-  seed = NULL
+  seed = NULL,
+  use_plan = FALSE
 )
 }
 \arguments{
@@ -98,6 +99,11 @@ run_sim_parallel(
 
 \item{seed}{Starting seed of the random numbers of the whole analysis: any
 integer that \code{\link[=set.seed]{set.seed()}} takes. If NULL, it is 1.}
+
+\item{use_plan}{If TRUE, the simulations run on the future plan the session
+has set, such as a cluster of computers (\code{future::plan(cluster, workers = ...)}), which is left as it is; \code{ncores} then sets how many chunks the
+work is cut into. If FALSE (the default), a multisession plan of
+\code{ncores} workers is set (PExEasy, item 241).}
 }
 \value{
 A list of lists with the analysis results

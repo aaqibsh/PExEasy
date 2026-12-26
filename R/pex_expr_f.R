@@ -1986,6 +1986,9 @@ surv_spline_normal <- function(time, gamma, knots) {
   invisible(TRUE)
 }
 
+# The times of the formulas while pex_profile() runs (item 242).
+.pex_timer <- new.env(parent = emptyenv())
+
 # Evaluates a checked formula for `n` values (runs, or runs x cycles in a block
 # or a tunnel, ordered run-fastest). A shorter result with a whole number of
 # values per run (`n_runs`), such as one value per run, or per run and cycle of
@@ -1993,10 +1996,18 @@ surv_spline_normal <- function(time, gamma, knots) {
 # character vector or a function of the index, used only to describe a failing
 # value.
 .pex_eval <- function(expr, env, n, where, run_labels = NULL, n_runs = n) {
+  # pex_profile() times each formula (item 242); otherwise one test.
+  timing <- isTRUE(.pex_timer$on)
+  if (timing) started <- proc.time()[["elapsed"]]
   val <- tryCatch(
     withCallingHandlers(eval(expr, env), warning = .pex_muffle_warning),
     error = function(e) stop(where, ": ", conditionMessage(e), call. = FALSE)
   )
+  if (timing) {
+    .pex_timer$seconds[[where]] <- (.pex_timer$seconds[[where]] %||% 0) +
+      proc.time()[["elapsed"]] - started
+    .pex_timer$calls[[where]] <- (.pex_timer$calls[[where]] %||% 0L) + 1L
+  }
   if (is.logical(val)) storage.mode(val) <- "double"
   if (!is.numeric(val)) {
     stop(where, ": the formula did not return a number.", call. = FALSE)

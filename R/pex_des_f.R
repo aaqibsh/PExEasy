@@ -21,13 +21,56 @@
 # functions of formulas that use them with the kind of resource each takes,
 # those that only reactions to events can use, and the methods of WARDEN's
 # resources that the others call, as r$method().
-.pex_des_resource_kinds <- c("units", "shared")
+.pex_des_resource_kinds <- c("units", "shared", "sessions")
 .pex_des_resource_funs <- c(seize = "units", n_free = "units", n_using = "units",
                             utilization = "units", queue_size = "units",
                             had_to_queue = "units", queue_time = "units",
                             leave_queue = "units",
-                            shared_value = "shared", shared_add = "shared")
-.pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add", "leave_queue")
+                            shared_value = "shared", shared_add = "shared",
+                            book_session = "sessions")
+.pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add", "leave_queue",
+                         "book_session")
+# The names of the kinds of resources in messages, and examples of their names.
+.pex_des_kind_words <- c(units = "a resource of units", shared = "a shared value",
+                         sessions = "a resource of group sessions")
+.pex_des_kind_examples <- c(units = "beds", shared = "counter", sessions = "groups")
+
+# A resource of group sessions (item 222): patients are seen in groups, in
+# sessions held every `interval` (in the simulation's time) from `first`,
+# each with `seats` places. book_session() gives the patient whose reaction
+# calls it the place in the first session at or after the current time that
+# has one free, and returns that session's time; the places booked are the
+# resource's shared value, so that the patients of a strategy share them (a
+# constrained model, whose patients run in the order of their events).
+.pex_book_session <- function(sessions, now) {
+  s <- sessions$value()
+  if (!(is.numeric(now) && length(now) == 1L && is.finite(now))) {
+    stop("book_session(): the time is not a finite number.", call. = FALSE)
+  }
+  j <- max(1L, as.integer(ceiling((now - s$first) / s$interval - 1e-9)) + 1L)
+  counts <- s$counts
+  while (j <= length(counts) && counts[j] >= s$seats) j <- j + 1L
+  if (j > length(counts)) counts[(length(counts) + 1L):j] <- 0L
+  counts[j] <- counts[j] + 1L
+  s$counts <- counts
+  sessions$modify(s)
+  s$first + (j - 1L) * s$interval
+}
+
+# A schedule of sessions, "interval" or "interval; first" (item 222): a list
+# of the two numbers, or the reason it cannot be read.
+.pex_res_sessions <- function(text) {
+  parts <- trimws(strsplit(trimws(text %||% ""), ";", fixed = TRUE)[[1L]])
+  v <- .pex_as_number(parts)
+  if (!length(parts) %in% 1:2 || anyNA(v)) {
+    return(paste0("write the time between sessions, and optionally the first session's ",
+                  "time, as \"0.25\" or \"0.25; 0.1\""))
+  }
+  if (!is.finite(v[1L]) || v[1L] <= 0) return("the time between sessions must be above 0")
+  first <- if (length(v) == 2L) v[2L] else 0
+  if (!is.finite(first) || first < 0) return("the first session's time must be 0 or more")
+  list(interval = v[1L], first = first)
+}
 .pex_des_resource_methods <- c(n_free = "n_free", n_using = "n_using",
                                utilization = "utilization", queue_size = "queue_size",
                                had_to_queue = "had_to_queue",
@@ -267,6 +310,11 @@
   }
   if (!is.call(e)) return(e)
   if (identical(e[[1L]], as.name("get_event"))) return(call("(", call("-", e, arrival)))
+  # A group session is booked on the analysis's clock, which its patients
+  # share, and its time given on the patient's (item 222).
+  if (identical(e[[1L]], as.name(".pex_book_session"))) {
+    return(call("(", call("-", e, arrival)))
+  }
   for (j in seq_along(e)[-1L]) {
     if (!is.null(e[[j]]) && !identical(e[[j]], quote(expr = ))) {
       e[[j]] <- .pex_des_since_arrival(e[[j]])
@@ -895,11 +943,10 @@
       if (nm %in% names(resources)) {
         fail(if (resources[[nm]] == "shared") "the shared value '" else "the resource '", nm,
              "' is used through its functions, such as ",
-             if (resources[[nm]] == "shared") {
-               paste0("shared_value(", nm, ") or shared_add(", nm, ", 1)")
-             } else {
-               paste0("n_free(", nm, ") or seize(", nm, ")")
-             }, ".")
+             switch(resources[[nm]],
+                    shared = paste0("shared_value(", nm, ") or shared_add(", nm, ", 1)"),
+                    sessions = paste0("book_session(", nm, ")"),
+                    paste0("n_free(", nm, ") or seize(", nm, ")")), ".")
       }
       if (!nm %in% symbols) fail("unknown name '", nm, "'.")
       if (nm %in% streams) {
@@ -912,7 +959,7 @@
       fname <- as.character(fn)
       if (fname %in% names(.pex_des_resource_funs)) {
         kind <- .pex_des_resource_funs[[fname]]
-        what <- if (kind == "units") "a resource of units" else "a shared value"
+        what <- .pex_des_kind_words[[kind]]
         if (fname %in% .pex_des_event_only && !in_reaction) {
           fail(fname, "() can only be used in reactions to events.")
         }
@@ -932,7 +979,7 @@
         }
         if (length(a) != n_args || !is.null(names(a)) || !is.symbol(a[[1L]])) {
           example <- names(resources)[resources == kind][1L]
-          if (is.na(example)) example <- if (kind == "units") "beds" else "counter"
+          if (is.na(example)) example <- .pex_des_kind_examples[[kind]]
           fail(fname, "() takes the name of ", what,
                if (fname == "shared_add") " and the number to add", ", such as ", fname, "(",
                example, if (fname == "shared_add") ", 1", ").")
@@ -1341,11 +1388,26 @@
   rx <- model$reactions
   for (k in which(!rs$kind %in% .pex_des_resource_kinds)) {
     log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": the kind ",
-            "must be 'units' (whole units, such as beds) or 'shared' (a value the patients ",
-            "share, such as a counter), not ", .pex_q(rs$kind[k]), ".")
+            "must be 'units' (whole units, such as beds), 'shared' (a value the patients ",
+            "share, such as a counter) or 'sessions' (group sessions at set times), not ",
+            .pex_q(rs$kind[k]), ".")
+  }
+  # Group sessions (item 222): their times, and patients who share them.
+  for (k in which(rs$kind == "sessions")) {
+    where <- paste0("Resource ", .pex_q(rs$name[k]))
+    plan <- .pex_res_sessions(rs$schedule[k])
+    if (is.character(plan)) {
+      log$add("error", "Resources", rs$name[k], where, ": its sessions' times cannot be read ",
+              "(column schedule): ", plan, ".")
+    }
+    if (!isTRUE(model$settings$constrained)) {
+      log$add("error", "Resources", rs$name[k], where, ": group sessions need the patients ",
+              "to share them: set constrained on (Settings).")
+    }
   }
   # Units that change at set times (item 117, D347).
-  for (k in which(nzchar(trimws(rs$schedule %||% character(nrow(rs)))))) {
+  for (k in which(nzchar(trimws(rs$schedule %||% character(nrow(rs)))) &
+                    rs$kind != "sessions")) {
     where <- paste0("Resource ", .pex_q(rs$name[k]))
     if (!identical(rs$kind[k], "units")) {
       log$add("error", "Resources", rs$name[k], where, ": units over time are for a resource ",
@@ -1549,6 +1611,10 @@
     out <- call(".pex_res_seize", expr[[2L]], as.character(expr[[2L]]))
     if (length(expr) == 3L) out$priority <- .pex_des_rename(expr[[3L]])
     return(out)
+  }
+  # A place in a group session (item 222), at the current time.
+  if (identical(fn, as.name("book_session"))) {
+    return(call(".pex_book_session", expr[[2L]], as.name("curtime")))
   }
   # A patient who stops waiting (item 189).
   if (identical(fn, as.name("leave_queue"))) {
@@ -2140,6 +2206,13 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     resource_names = model$resources$name, resource_kinds = model$resources$kind,
     resource_expr = comp$resource_expr, constrained = constrained,
+    # The times of group sessions (item 222).
+    session_times = stats::setNames(
+      lapply(seq_len(nrow(model$resources)), function(k) {
+        if (identical(model$resources$kind[k], "sessions")) {
+          .pex_res_sessions(model$resources$schedule[k])
+        }
+      }), model$resources$name),
     capacity_plan = .pex_res_plan(model),
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = if (arrives) {
@@ -2168,6 +2241,12 @@
     patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
     r_c = s$discount_costs, r_e = s$discount_effects,
+    # The clock's units per year and the discount rates per unit of it (item
+    # 221): (1 + r)^(1 / k) - 1 discounts as r does per year.
+    clock = .pex_unit_per_year[[s$time_unit %||% "years"]],
+    r_c_clock = (1 + s$discount_costs)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) - 1,
+    r_e_clock = (1 + s$discount_effects)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) -
+      1,
     patient_rows = s$patient_rows, patient_weight = s$patient_weight,
     state_item = if (is.null(s$state_item)) NA_character_ else s$state_item,
     # The warm-up and the costs of the resources (item 136).
@@ -2220,7 +2299,8 @@
     value <- if (length(unique(v)) == 1L) v[1L] else call("[", v, as.name(index))
     call("<-", as.name(nm), value)
   })
-  rates <- list(call("<-", as.name("drc"), prep$r_c), call("<-", as.name("drq"), prep$r_e))
+  rates <- list(call("<-", as.name("drc"), prep$r_c_clock %||% prep$r_c),
+                call("<-", as.name("drq"), prep$r_e_clock %||% prep$r_e))
   # The resources, made after the parameters, calculations and discount
   # rates, and before the run items, which can read them; WARDEN copies them
   # for each strategy.
@@ -2228,7 +2308,8 @@
     nm <- prep$resource_names[k]
     where <- paste0("Resource ", .pex_q(nm))
     v <- .pex_eval(prep$resource_expr[[k]], env, R, where, label)
-    units <- prep$resource_kinds[k] == "units"
+    kind <- prep$resource_kinds[k]
+    units <- kind == "units"
     if (units) {
       bad <- which(v < 0 | v != round(v) | v > .Machine$integer.max)
       if (length(bad) > 0L) {
@@ -2236,9 +2317,21 @@
              format(v[bad[1L]]), " for ", label(bad[1L]), ".", call. = FALSE)
       }
     }
+    if (kind == "sessions") {
+      bad <- which(v < 1 | v != round(v) | v > .Machine$integer.max)
+      if (length(bad) > 0L) {
+        stop(where, ": the places in each session must be a whole number of at least 1, but ",
+             "it is ", format(v[bad[1L]]), " for ", label(bad[1L]), ".", call. = FALSE)
+      }
+    }
     value <- if (length(unique(v)) == 1L) v[1L] else call("[", v, as.name(index))
     made <- if (units) {
       call("resource_discrete", value)
+    } else if (kind == "sessions") {
+      times <- prep$session_times[[nm]]
+      call("shared_input", call("list", seats = value, interval = times$interval,
+                                first = times$first, counts = integer(0)),
+           constrained = prep$constrained)
     } else {
       call("shared_input", value, constrained = prep$constrained)
     }
@@ -2254,9 +2347,13 @@
     plan$apply <- .pex_res_plan_apply
     logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), plan)))
   }
-  # Helpers of simulation formulas (items 208, 224).
+  # Helpers of simulation formulas (items 208, 224), and the booking of group
+  # sessions (item 222).
   logged <- c(logged, list(call("<-", as.name("mat_pow"), .pex_mat_pow),
                            call("<-", as.name("pick_value"), pick_value)))
+  if (any(prep$resource_kinds == "sessions")) {
+    logged <- c(logged, list(call("<-", as.name(".pex_book_session"), .pex_book_session)))
+  }
   common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
                           patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
@@ -2352,15 +2449,24 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   asNamespace("PExEasy")
 }
 
-# Calls run_sim() quietly, or run_sim_parallel() on more than one core. It
+# Calls run_sim() quietly, or run_sim_parallel() on more than one core or on
+# the session's own future plan (`cores = "plan"`, item 241). It
 # is called from an empty environment, as it refuses to run when its caller
 # holds one of its reserved names; its messages and progress bar are kept
 # from the console, its warnings are returned, and an error names the run,
 # strategy, patient and event where it happened. The random numbers, options
 # and future plan of the session are left as they were.
 .pex_des_call <- function(args, run_labels = NULL, index = "sens", cores = 1L) {
-  run_sim <- if (cores > 1L) .pex_warden()$run_sim_parallel else .pex_warden()$run_sim
-  if (cores > 1L) {
+  use_plan <- identical(cores, "plan")
+  if (use_plan) {
+    # The plan the session has set, such as a cluster, cut into as many
+    # chunks as it has workers; it is neither changed nor restored.
+    args$ncores <- max(1L, as.integer(getExportedValue("future", "nbrOfWorkers")()))
+    args$use_plan <- TRUE
+    cores <- args$ncores
+  }
+  run_sim <- if (use_plan || cores > 1L) .pex_warden()$run_sim_parallel else .pex_warden()$run_sim
+  if (!use_plan && cores > 1L) {
     args$ncores <- cores
     plan <- getExportedValue("future", "plan")  # by name: see .pex_cores_available()
     old_plan <- plan("list")
@@ -2430,21 +2536,28 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   as.integer(available_cores(constraints = "connections-16"))
 }
 
-# The number of cores of a simulation's PSA or repeated runs: a whole number
-# from 1 to the cores available (as many as future's multisession plan would
+# The number of cores of a simulation's PSA or repeated runs: "plan" for the
+# future plan the session has set, such as a cluster (item 241), or a whole
+# number from 1 to the cores available (as many as future's multisession plan would
 # use, which follows the mc.cores option). More than one starts that many R
 # sessions, each of which loads the installed PExEasy, which the web version
 # cannot do. A cohort model's PSA does not use them (`simulation = FALSE`).
 .pex_check_cores <- function(cores, fn, simulation = TRUE) {
-  if (!is.numeric(cores) || length(cores) != 1L || !is.finite(cores) || cores < 1 ||
-      cores != round(cores)) {
-    stop(fn, "(): 'cores' must be a whole number of at least 1.", call. = FALSE)
+  plan <- identical(cores, "plan")
+  if (!plan && (!is.numeric(cores) || length(cores) != 1L || !is.finite(cores) || cores < 1 ||
+                cores != round(cores))) {
+    stop(fn, "(): 'cores' must be a whole number of at least 1, or \"plan\" for the ",
+         "future plan the session has set.", call. = FALSE)
   }
-  if (cores == 1) return(1L)
+  if (!plan && cores == 1) return(1L)
   if (isTRUE(getOption("pexeasy.web"))) {
     stop(fn, "(): the web version runs on one core, so 'cores' must be 1.", call. = FALSE)
   }
-  available <- .pex_cores_available()
+  if (plan && !simulation) {
+    stop(fn, "(): the session's future plan runs simulations only; a cohort model's runs ",
+         "take a number of cores.", call. = FALSE)
+  }
+  available <- if (plan) Inf else .pex_cores_available()
   if (cores > available) {
     stop(fn, "(): 'cores' must be a whole number from 1 to ", available,
          ", the cores available on this computer.", call. = FALSE)
@@ -2463,7 +2576,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
            call. = FALSE)
     }
   }
-  as.integer(cores)
+  if (plan) "plan" else as.integer(cores)
 }
 
 # WARDEN's error in plain words, with where it happened from WARDEN's last
@@ -2536,6 +2649,10 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   }
   called <- .pex_des_call(args, run_labels, index, if (index == "simulation") cores else 1L)
   sims <- if (index == "simulation") called$result[[1L]] else lapply(called$result, `[[`, 1L)
+  # A clock in months, weeks or days: the results in years (item 221).
+  if (!is.null(prep$clock) && prep$clock != 1) {
+    sims <- lapply(sims, .pex_des_clock_years, prep = prep)
+  }
   strategies <- prep$strategies
   K <- length(strategies)
   n_cat <- length(prep$cost_outcomes)
@@ -2578,6 +2695,55 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     out$resource_log <- .pex_res_changes(res_log, strategies)
   }
   out
+}
+
+# A run's results of a simulation whose clock is in months, weeks or days
+# (item 221) in years: times, life years and the QALYs accrued over time
+# divided by the clock's units per year; QALYs counted at events or per cycle,
+# and every cost, as computed. `sim` is one run's results, with its patients'
+# rows (merged_df) when kept.
+.pex_des_clock_years <- function(sim, prep) {
+  if (is.null(sim)) return(sim)
+  k <- prep$clock
+  ongoing <- prep$lists$util_ongoing_list %||% character(0)
+  shrink <- 1 - 1 / k
+  for (suffix in c("", "_undisc")) {
+    excess <- 0
+    for (v in paste0(ongoing, suffix)) {
+      if (!is.null(sim[[v]])) {
+        excess <- excess + sim[[v]]
+        sim[[v]] <- sim[[v]] / k
+      }
+    }
+    q <- paste0("total_qalys", suffix)
+    if (!is.null(sim[[q]])) sim[[q]] <- sim[[q]] - excess * shrink
+    l <- paste0("total_lys", suffix)
+    if (!is.null(sim[[l]])) sim[[l]] <- sim[[l]] / k
+  }
+  md <- sim$merged_df
+  if (!is.null(md)) {
+    md <- as.data.frame(md)
+    for (col in intersect(c("evttime", "prevtime", "nexttime", "arrival"), names(md))) {
+      md[[col]] <- md[[col]] / k
+    }
+    key <- paste(md[["arm"]], md[["pat_id"]], sep = "\r")
+    for (suffix in c("", "_undisc")) {
+      cols <- intersect(paste0(ongoing, suffix), names(md))
+      excess <- if (length(cols)) Reduce(`+`, lapply(cols, \(cl) md[[cl]])) else 0
+      for (cl in cols) md[[cl]] <- md[[cl]] / k
+      for (cl in intersect(paste0("qalys", suffix), names(md))) {
+        md[[cl]] <- md[[cl]] - excess * shrink
+      }
+      for (cl in intersect(paste0("total_qalys", suffix), names(md))) {
+        md[[cl]] <- md[[cl]] - stats::ave(excess * shrink + 0 * md[[cl]], key, FUN = sum)
+      }
+      for (cl in intersect(c(paste0("lys", suffix), paste0("total_lys", suffix)), names(md))) {
+        md[[cl]] <- md[[cl]] / k
+      }
+    }
+    sim$merged_df <- md
+  }
+  sim
 }
 
 # Some samples of a simulation's PSA, run in a browser worker of its own
@@ -3139,7 +3305,8 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
 #'   results are the same, as each run's random numbers are set before the
 #'   runs start. Each of those sessions loads the installed PExEasy, so more
 #'   than one core needs PExEasy loaded with `library(PExEasy)` (not
-#'   `devtools::load_all()`). Not available in the web version.
+#'   `devtools::load_all()`). Not available in the web version. `"plan"` runs
+#'   on the future plan the session has set, such as a cluster (item 241).
 #'
 #' @return An object of class `pex_replicate`: a list with the `model`, `n`,
 #'   the numbers of `patients` (sorted) and `runs`, a data frame with one row

@@ -12,6 +12,7 @@
   discount_timing = c("start", "end", "middle"),
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
+  time_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
            "triangular", "pert", "truncnormal", "truncgamma", "trunclognormal", "shiftedgamma",
            "shiftedlognormal", "dirichlet", "samples"),
@@ -121,6 +122,12 @@
   p <- model$parameters
   u <- p$unit %||% rep("", nrow(p))
   f <- unname(.pex_param_units[u])
+  # A simulation whose clock runs in months, weeks or days (item 221): times
+  # and rates with a unit are given in the clock's unit instead of years.
+  y <- 1 / .pex_unit_per_year[[model$settings$time_unit %||% "years"]]
+  if (identical(model$type, "des") && y != 1) {
+    f <- ifelse(startsWith(u, "per "), f * y, f / y)
+  }
   keep <- !is.na(f) & f != 1
   stats::setNames(f[keep], p$name[keep])
 }
@@ -322,6 +329,18 @@
 #'   `"Knuth-TAOCP-2002"` or `"Knuth-TAOCP"`. The session's generator is put
 #'   back afterwards. Simulations keep theirs, which their patients' streams
 #'   need.
+#' @param time_unit For a simulation, the unit of its clock (item 221):
+#'   `"years"` (the default), `"months"`, `"weeks"` or `"days"`. Event times,
+#'   `time` and rates in formulas are in that unit; parameters with a unit
+#'   (column `unit`) are converted to it, and those without one are read in
+#'   it. The discount rates stay yearly and are converted to the clock, and
+#'   the results (life years, QALYs accrued over time, results by year,
+#'   survival and the trace of the health states) are given in years. QALYs
+#'   counted at events and every cost stay as computed. Not for models with
+#'   resources of units, whose statistics are kept in years.
+#' @param start_date The date of time 0, as year-month-day, such as
+#'   `"2027-01-01"`, or `NA`: results by year then also give the date each
+#'   year starts (item 221).
 #' @return A list of settings.
 #' @seealso [pex_model()]
 #' @export
@@ -348,7 +367,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          utility_norms = NA,
                          perspective = c("payer", "societal"), warmup = 0,
                          psa_copula = c("gaussian", "t"), psa_copula_df = 4,
-                         psa_rng = "Mersenne-Twister") {
+                         psa_rng = "Mersenne-Twister",
+                         time_unit = c("years", "months", "weeks", "days"),
+                         start_date = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -359,6 +380,21 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   perspective <- .pex_match_arg(perspective, "perspective")
   psa_copula <- .pex_match_arg(psa_copula, "psa_copula")
   psa_rng <- .pex_match_arg(psa_rng, "psa_rng")
+  time_unit <- .pex_match_arg(time_unit, "time_unit")
+  if (length(start_date) != 1L || !(is.na(start_date) || inherits(start_date, "Date") ||
+                                    is.character(start_date))) {
+    stop("pex_settings(): 'start_date' must be NA or a date, such as \"2027-01-01\".",
+         call. = FALSE)
+  }
+  if (!is.na(start_date)) {
+    start_date <- format(start_date)
+    if (is.na(as.Date(start_date, format = "%Y-%m-%d", optional = TRUE))) {
+      stop("pex_settings(): 'start_date' must be a date written as year-month-day, such as ",
+           "\"2027-01-01\".", call. = FALSE)
+    }
+  } else {
+    start_date <- NA_character_
+  }
   if (!is.numeric(psa_copula_df) || length(psa_copula_df) != 1L || !is.finite(psa_copula_df) ||
       psa_copula_df <= 0) {
     stop("pex_settings(): 'psa_copula_df' must be a number above 0.", call. = FALSE)
@@ -473,7 +509,10 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     # The PSA's copula and random number generator (items 227, 232).
     psa_copula = psa_copula,
     psa_copula_df = as.numeric(psa_copula_df),
-    psa_rng = psa_rng
+    psa_rng = psa_rng,
+    # A simulation's clock and the date of time 0 (item 221).
+    time_unit = time_unit,
+    start_date = start_date
   )
 }
 
@@ -1438,7 +1477,16 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `utilization(r)` (the share of units in use), `queue_size(r)` and
 #'   `shared_value(s)`. The patients share the resources only in a model with
 #'   the setting `constrained` of [pex_settings()], whose events of all the
-#'   patients of a strategy are processed in time order.
+#'   patients of a strategy are processed in time order. A resource of kind
+#'   `"sessions"` (item 222) holds group sessions at set times: `expression`
+#'   gives the places in each session, a whole number of at least 1, and
+#'   `schedule` the time between sessions and optionally the first session's
+#'   time, such as `"0.25"` or `"0.25; 0.1"` (in years, or the simulation's
+#'   unit of time); in a reaction, `book_session(g)` books the patient a
+#'   place in the first session at or after the current time that has one
+#'   free, and returns that session's time, for an event of the session, so
+#'   that the patients of a session are seen together. It needs
+#'   `constrained`.
 #' @param nodes For a decision tree, a data frame of its nodes, in the order
 #'   the tree shows them: `name` (unique, at most 60 characters),
 #'   `description` and `parent` (the node it branches from; empty for the
@@ -2657,6 +2705,17 @@ pex_set_samples <- function(model, samples, set = "Samples",
   # A simulation (see .pex_check_des_settings()) and a decision tree have no
   # cycles.
   cohort <- !model$type %in% c("des", "decision_tree")
+  # A simulation's clock in another unit (item 221).
+  unit <- s$time_unit %||% "years"
+  if (!identical(unit, "years")) {
+    if (!identical(model$type, "des")) {
+      log$add("error", "Settings", "time_unit", "The unit of time is for simulations; a ",
+              "cohort model's cycles take their length in years (cycle_unit shows it).")
+    } else if (any(model$resources$kind == "units")) {
+      log$add("error", "Settings", "time_unit", "A clock in ", unit, " is not for models ",
+              "with resources of units, whose statistics are kept in years: use years.")
+    }
+  }
   if (cohort && (!ok_num(s$cycle_length) || s$cycle_length <= 0)) {
     log$add("error", "Settings", "cycle_length",
             "Cycle length must be a positive number of years.")

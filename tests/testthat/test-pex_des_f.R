@@ -3290,3 +3290,54 @@ test_that("simulation formulas take matrix functions, mat_pow() and pick_value()
   m$settings$patients <- 20
   expect_no_error(pex_run(m))
 })
+
+test_that("group sessions take their places in order and at their times (item 222)", {
+  m <- pex_example("clinic_sim")
+  m$resources <- rbind(m$resources, PExEasy:::.pex_df(list(name = "groups", kind = "sessions",
+                                                           expression = "3",
+                                                           schedule = "0.002; 0.001"),
+                                                      "resources"))
+  m$items <- rbind(m$items, PExEasy:::.pex_df(list(name = "t_group", level = "patient_strategy",
+                                                   expression = "0", output = TRUE), "items"))
+  rx <- m$reactions
+  k <- which(rx$event == "done")[1L]
+  new <- PExEasy:::.pex_df(list(event = "done", action = "set", target = "t_group",
+                                expression = "book_session(groups)"), "reactions")
+  m$reactions <- rbind(rx[seq_len(k - 1L), ], new, rx[k:nrow(rx), ])
+  m$settings$patients <- 200
+  p <- pex_run(m)$patients
+  p <- p[p$strategy == "Usual care", ]
+  at <- round(p$t_group + p$arrival, 9)
+  expect_lte(max(table(at)), 3L)
+  expect_true(all(abs((at - 0.001) / 0.002 - round((at - 0.001) / 0.002)) < 1e-6))
+  m$settings$constrained <- FALSE
+  expect_true(any(grepl("group sessions need", pex_validate(m)$message)))
+})
+
+test_that("a simulation's clock in days gives the results of one in years (item 221)", {
+  mk <- function(unit) {
+    pex_model(type = "des", name = "clock", strategies = "A",
+              settings = pex_settings(patients = 300, simulation_seed = 7, time_unit = unit),
+              parameters = data.frame(name = c("lambda", "c_year"), value = c(0.1, 1000),
+                                      unit = c("per year", "per year")),
+              items = data.frame(name = c("t_death", "q", "c"),
+                                 level = c("patient", "patient_strategy", "patient_strategy"),
+                                 expression = c("rexp(1, lambda)", "0.8", "c_year")),
+              events = data.frame(name = c("start", "death")),
+              reactions = data.frame(event = c("", "", "death"),
+                                     action = c("schedule", "schedule", "end"),
+                                     target = c("start", "death", ""),
+                                     expression = c("0", "t_death", "")),
+              outcomes = data.frame(variable = c("q", "c"), kind = c("qaly", "cost"),
+                                    accrual = "ongoing"))
+  }
+  y <- pex_run(mk("years"))
+  d <- pex_run(mk("days"))
+  expect_equal(d$summary, y$summary)
+  expect_equal(d$survival, y$survival)
+})
+
+test_that("simulations take the session's own future plan (item 241)", {
+  expect_error(PExEasy:::.pex_check_cores("plan", "f", simulation = FALSE), "simulations only")
+  expect_error(PExEasy:::.pex_check_cores("two", "f"), "plan")
+})

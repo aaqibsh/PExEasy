@@ -743,7 +743,8 @@ pex_cost_benefit <- function(results, investment, value_per_qaly = 0, comparator
 #'   survival model.
 #'
 #' @return A data frame with `strategy`, `year`, `cost`, `qaly`, `ly`,
-#'   `cost_disc`, `qaly_disc`, `ly_disc` and a column per state.
+#'   `cost_disc`, `qaly_disc`, `ly_disc`, a column per state and, with the
+#'   setting `start_date`, `date`: the date each year starts (item 221).
 #' @seealso [pex_run()]
 #' @export
 #'
@@ -775,8 +776,22 @@ pex_by_year <- function(results) {
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
+  start <- results$model$settings$start_date
+  if (!is.null(start) && !is.na(start)) out$date <- .pex_date_at(start, out$year - 1)
   attr(out, "cycle_length") <- h
   out
+}
+
+# The dates `years` after `start` (year-month-day) (item 221): whole years
+# by the calendar, the part of a year after them as 365.25 days a year.
+.pex_date_at <- function(start, years) {
+  d0 <- as.Date(start)
+  whole <- floor(years + 1e-9)
+  anniversary <- vapply(whole, function(w) {
+    if (w <= 0) return(as.numeric(d0))
+    as.numeric(seq(d0, by = paste(w, "years"), length.out = 2L)[2L])
+  }, numeric(1))
+  format(as.Date(anniversary + round((years - whole) * 365.25), origin = "1970-01-01"))
 }
 
 #' The spread of outcomes between patients
