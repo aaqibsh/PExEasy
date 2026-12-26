@@ -53,38 +53,47 @@
 </style>
 
 <div class="cmp">
-  <h1 class="cmp-title" id="top">Health economic modelling tools: what each one does</h1>
-  <p class="cmp-lede" id="lede">PExEasy has <b data-draw="pex-yes" class="dash-skeleton" data-source="tool_counts" data-field="yes" data-where="tool=PExEasy&amp;area=All areas">—</b> of the <span data-draw="pex-total" class="dash-skeleton" data-source="tool_counts" data-field="total" data-where="tool=PExEasy&amp;area=All areas">—</span> features in full and <b data-draw="pex-partial" class="dash-skeleton" data-source="tool_counts" data-field="partial" data-where="tool=PExEasy&amp;area=All areas">—</b> in part. Of the other tools in the survey, <span data-draw="top-tool" class="dash-skeleton" data-source="top_other" data-field="tool" data-row="0">—</span> has the most marked Yes, <b data-draw="top-yes" class="dash-skeleton" data-source="top_other" data-field="yes" data-row="0">—</b>, though many of the survey's cells could not be verified.</p>
+  <h1 class="cmp-title" id="top">Health economic modeling tools: what each one documents</h1>
+  <p class="cmp-lede" id="lede">PExEasy has <b data-draw="pex-yes" class="dash-skeleton" data-source="tool_counts" data-field="yes" data-where="tool=PExEasy&amp;area=All areas">—</b> of the <span data-draw="pex-total" class="dash-skeleton" data-source="tool_counts" data-field="total" data-where="tool=PExEasy&amp;area=All areas">—</span> features in full and <b data-draw="pex-partial" class="dash-skeleton" data-source="tool_counts" data-field="partial" data-where="tool=PExEasy&amp;area=All areas">—</b> in part. Of the other tools in the survey, <span data-draw="top-tool" class="dash-skeleton" data-source="top_other" data-field="tool" data-row="0">—</span> has the most marked Yes, <b data-draw="top-yes" class="dash-skeleton" data-source="top_other" data-field="yes" data-row="0">—</b>, though PExEasy was rated from its own code, by its developer, and the other tools from their documentation alone, so the two kinds of count are not comparable on equal terms.</p>
 
   <div class="cmp-tabs" role="group" aria-label="Area of features" id="areas">
     <button type="button" class="cmp-tab" data-area="All areas" aria-pressed="true">All areas</button>
-    <button type="button" class="cmp-tab" data-area="A. Model structures" aria-pressed="false">Model structures</button>
-    <button type="button" class="cmp-tab" data-area="B. Inputs and evidence" aria-pressed="false">Inputs and evidence</button>
-    <button type="button" class="cmp-tab" data-area="C. Analyses" aria-pressed="false">Analyses</button>
-    <button type="button" class="cmp-tab" data-area="D. Outputs and reporting" aria-pressed="false">Outputs and reporting</button>
-    <button type="button" class="cmp-tab" data-area="E. Interface and practicalities" aria-pressed="false">Interface and practicalities</button>
+    <button type="button" class="cmp-tab" data-area="A. Decision trees and decision analysis" aria-pressed="false" title="Decision trees, influence diagrams and other decision networks are built and solved, with results such as roll-back values, optimal policies, risk profiles and multi-criteria choices.">Decision trees and decision analysis</button>
+    <button type="button" class="cmp-tab" data-area="B. Cohort state-transition and partitioned survival models" aria-pressed="false" title="Cohort Markov (state-transition) and partitioned survival models are set up through their states, transition probabilities, cycles, dependence on time, state values and within-cycle correction.">Cohort state-transition and partitioned survival models</button>
+    <button type="button" class="cmp-tab" data-area="C. Individual-level, discrete event and hybrid simulation" aria-pressed="false" title="Individuals or entities are simulated by microsimulation, discrete event simulation or agent-based, system dynamics and hybrid methods, with sampled event times, patient characteristics, arrivals, resources and queues.">Individual-level, discrete event and hybrid simulation</button>
+    <button type="button" class="cmp-tab" data-area="D. Inputs, parameters and data" aria-pressed="false" title="Model inputs are defined, computed and organized as named parameters, formulas, functions and lookup or life tables, or imported from files, spreadsheets and databases.">Inputs, parameters and data</button>
+    <button type="button" class="cmp-tab" data-area="E. Survival analysis and distribution fitting" aria-pressed="false" title="Survival and other probability distributions are fitted to data and checked, survival is summarized, patient data are reconstructed from published curves, and survival curves become model inputs.">Survival analysis and distribution fitting</button>
+    <button type="button" class="cmp-tab" data-area="F. Calibration, optimization and statistical analysis" aria-pressed="false" title="Unknown parameters are calibrated to targets, decisions are optimized over a model, and data are analyzed with statistical methods inside the tool.">Calibration, optimization and statistical analysis</button>
+    <button type="button" class="cmp-tab" data-area="G. Deterministic sensitivity and scenario analysis" aria-pressed="false" title="Inputs or assumptions are varied deterministically in one-way, two-way and multi-way analyses, tornado and spider diagrams, threshold analyses, scenarios and structural sensitivity analyses.">Deterministic sensitivity and scenario analysis</button>
+    <button type="button" class="cmp-tab" data-area="H. Probability distributions and probabilistic analysis" aria-pressed="false" title="In probabilistic sensitivity analysis, uncertain inputs are drawn from distributions, with control of correlation, sampling, random numbers and the number of runs, and the results are summarized in tables and plots.">Probability distributions and probabilistic analysis</button>
+    <button type="button" class="cmp-tab" data-area="I. Value of information" aria-pressed="false" title="The expected value of perfect, partial perfect and sample information is estimated by various methods, with the expected net benefit of sampling and value of information for populations and subgroups.">Value of information</button>
+    <button type="button" class="cmp-tab" data-area="J. Outcomes and economic evaluation results" aria-pressed="false" title="Outcomes are counted and discounted, and strategies are compared by incremental analysis, net benefit at a willingness to pay, budget impact, subgroups and other types of evaluation.">Outcomes and economic evaluation results</button>
+    <button type="button" class="cmp-tab" data-area="K. Model outputs, reports and export" aria-pressed="false" title="Outputs besides the main results, such as traces, results over time, by state or by patient and simulation statistics, are presented in charts, reports and model documentation, and models and results are exported or shared.">Model outputs, reports and export</button>
+    <button type="button" class="cmp-tab" data-area="L. Interface, integration and computing" aria-pressed="false" title="The tool is used through graphical or code interfaces with aids for building and editing models, runs on various platforms, connects to other software, and offers ways to compute faster.">Interface, integration and computing</button>
+    <button type="button" class="cmp-tab" data-area="M. Quality assurance, collaboration and security" aria-pressed="false" title="Models are checked, debugged, validated and tested, their sources are documented, versions and shared editing are managed, and models and data are protected.">Quality assurance, collaboration and security</button>
+    <button type="button" class="cmp-tab" data-area="N. Licensing, support and learning resources" aria-pressed="false" title="The tool is licensed and supported in various ways, and documentation, examples and training help people learn it.">Licensing, support and learning resources</button>
   </div>
 
   <section class="cmp-card" id="counts" data-embeddable>
     <h2>Features each tool has</h2>
-    <p class="cmp-sub">Bars count the features of the chosen area that each tool has in full and in part; the gray part is features the survey could not verify either way, so a tool's true count may be higher. Many tools leave features out by design: an R package for value of information builds no model.</p>
+    <p class="cmp-sub">Bars count the features of the chosen area that each tool documents in full and in part; the gray part is features not found in the tool's documentation, which does not mean the tool lacks them. A tool with a large manual documents more features than a focused package that does fewer things, so the bars are not a ranking.</p>
     <ul class="cmp-legend" aria-hidden="true">
       <li><span class="cmp-swatch st-yes"></span>Yes</li>
       <li><span class="cmp-swatch st-partial"></span>Partial</li>
-      <li><span class="cmp-swatch" style="background: var(--cds-chart-muted)"></span>Not verified</li>
+      <li><span class="cmp-swatch" style="background: var(--cds-chart-muted)"></span>Not documented</li>
     </ul>
     <div class="cmp-bars dash-skeleton" data-draw="bars" data-source="tool_counts"></div>
   </section>
 
   <section class="cmp-card" id="matrix-card" data-embeddable>
     <h2>Every tool against every feature</h2>
-    <p class="cmp-sub">Point at a cell for the evidence; click it to keep the note open and follow its source. PExEasy's row is its own rating from its functions; every other row comes from the survey of 25 December 2026.</p>
+    <p class="cmp-sub">Point at a cell for the evidence; click it to keep the note open and follow its source. PExEasy's row is its own rating from its code and documentation; every other row comes from the tool's own documentation, read on 26 December 2026.</p>
     <label class="cmp-check"><input type="checkbox" id="gaps-only"> Only the features PExEasy lacks or has in part</label>
     <ul class="cmp-legend" aria-hidden="true">
       <li><span class="cmp-swatch st-yes">Y</span>Yes</li>
       <li><span class="cmp-swatch st-partial">P</span>Partial</li>
       <li><span class="cmp-swatch st-no">N</span>No</li>
-      <li><span class="cmp-swatch st-unverified">?</span>Not verified</li>
+      <li><span class="cmp-swatch st-unverified">?</span>Not documented</li>
       <li><span class="cmp-swatch st-out">×</span>Left out on purpose</li>
     </ul>
     <div class="cmp-matrix dash-skeleton" data-draw="matrix" data-source="survey pexeasy features tools"></div>
@@ -93,23 +102,22 @@
 
   <section class="cmp-card" id="gaps" data-embeddable>
     <h2>Where PExEasy falls short</h2>
-    <p class="cmp-sub">The features PExEasy lacks or has only in part, with the tools that have each in full.</p>
+    <p class="cmp-sub">The features PExEasy lacks or has only in part, with the tools that document each in full, the most widely documented first.</p>
     <ul class="cmp-list dash-skeleton" data-draw="gaps" data-source="feature_counts pexeasy survey"></ul>
   </section>
 
   <section class="cmp-card" id="rare" data-embeddable>
     <h2>What few other tools have</h2>
-    <p class="cmp-sub">Features PExEasy has in full that at most two of the 25 surveyed tools have in full.</p>
+    <p class="cmp-sub">Features PExEasy has in full that at most two of the 26 surveyed tools document in full. A feature that no surveyed tool documents is not on the list, so the survey cannot show what PExEasy alone has.</p>
     <ul class="cmp-list dash-skeleton" data-draw="rare" data-source="feature_counts survey"></ul>
   </section>
 
   <details class="cmp-notes" id="method">
     <summary>How the survey was made, and its limits</summary>
-    <p>Each surveyed tool was checked against 88 features in five areas on 25 December 2026, from the tool's own documentation, manual, reference pages or official website, or a peer-reviewed paper about it. A cell is Yes or Partial only with such a source, and No only with evidence (the documentation says so, or the tool's design leaves the feature out); everything else is Not verified, which means the feature was not found, not that it is missing.</p>
-    <p>Partial means possible only with substantial manual work, an add-on or a companion package, or in a limited form. For Excel, its add-ins and the general simulation tools, documented support is Yes and "can be programmed by the user" is Partial. In R packages, Yes means a documented function, so the user still writes code.</p>
-    <p>Limits: Arena's site refused automated access, so most of its cells are Not verified. hēRo3's guide is behind a login, and BaseCase's evidence is mostly marketing material. TreeAge's help is large: features not found there (such as the acceptability frontier and EVSI) are Not verified, not absent; its 2026 releases added survival fitting, calibration, Latin hypercube sampling and correlated inputs. Prices are list prices of 25 December 2026.</p>
-    <p>The 88 features were chosen with PExEasy's own features in mind, next to the lists of published comparisons, so the list favors it: a list drawn from another tool would show PExEasy's gaps instead, such as agent-based models, optimization or the depth of a mature tree editor. A count says how well a tool covers this list, not how good the tool is, and leaves out speed, usability, support and acceptance by HTA bodies.</p>
-    <p>PExEasy's row is a self-rating: it was filled from PExEasy's functions and decisions by the assistant that built them, not by the survey and not by an independent reviewer. It has one feature left out on purpose: infectious disease and transmission models.</p>
+    <p>This survey starts from the tools, not from PExEasy. On 26 December 2026, AI research agents read each of 26 tools' own documentation (manuals, help, reference pages, vignettes, release notes, official feature pages) and peer-reviewed papers about it, and listed every feature it documents, with its source and a quote: 1,924 features in all. Other agents merged features that describe the same capability into a master list of 476 features in 14 areas, leaving out general software capabilities and logging every merge and exclusion; only then was PExEasy rated against the list.</p>
+    <p>A tool's cell is Yes when its documentation describes the feature, Partial when only in a limited form or with substantial manual work, programming or an add-on, No when its documentation says it does not have it, and Not documented otherwise, which means the feature was not found in the pages read, not that it is missing. A feature claimed only on marketing pages is Not documented, with a note. In R packages, Yes means a documented function, so the user still writes code.</p>
+    <p>Limits: documentation is not behavior, and no tool but PExEasy was run. Rockwell's site refused automated access, so Arena's cells rest on older official documents and papers; hēRo3's user guide is behind a browser check and was not used; BaseCase's support site needs a login. General-purpose tools (Excel, the simulation platforms) can do much more with programming than their documentation of health economic features shows. A re-check of 52 randomly chosen features against their sources found none unsupported.</p>
+    <p>PExEasy's row is a self-rating, made against the list by the assistant that built PExEasy, from its code and documentation, by the same rules; infectious disease and transmission models are left out on purpose. The protocol, the agents' briefs, every inventory, the merge log and a list of what a person can check by hand are kept with the survey (notes/tools-survey-2 in PExEasy's repository).</p>
   </details>
 </div>
 
@@ -121,7 +129,7 @@
 
   dash.calc('tool_counts', {
     title: 'Features per tool and area',
-    description: 'How many features each tool has in full, in part, not, or not verified, in each area and in all areas.',
+    description: 'How many features each tool has in full, in part, not, or not documented, in each area and in all areas.',
     inputs: ['survey', 'pexeasy'],
     fn: (survey, pexeasy) => {
       const out = new Map();
@@ -174,6 +182,7 @@
     'Yes': { cls: 'st-yes', glyph: 'Y' },
     'Partial': { cls: 'st-partial', glyph: 'P' },
     'No': { cls: 'st-no', glyph: 'N' },
+    'Not documented': { cls: 'st-unverified', glyph: '?' },
     'Not verified': { cls: 'st-unverified', glyph: '?' },
     'Out of scope': { cls: 'st-out', glyph: '\u00d7' }
   };
@@ -330,7 +339,7 @@
           b.textContent = d.tool;
           const p = document.createElement('div');
           p.textContent = d.yes + ' in full, ' + d.partial + ' in part, ' + d.no + ' not, ' +
-            d.not_verified + ' not verified' + (d.out_of_scope ? ', ' + d.out_of_scope + ' left out on purpose' : '') +
+            d.not_verified + ' not documented' + (d.out_of_scope ? ', ' + d.out_of_scope + ' left out on purpose' : '') +
             ' (of ' + d.total + ')';
           t.append(b, p);
           t.hidden = false;
@@ -560,7 +569,7 @@
         tr.append(th);
         row.cells.forEach((rec, j) => {
           const td = document.createElement('td');
-          const s = (rec && cmpStatus[rec.status]) || cmpStatus['Not verified'];
+          const s = (rec && cmpStatus[rec.status]) || cmpStatus['Not documented'];
           td.className = 'cmp-cell ' + s.cls;
           td.textContent = s.glyph;
           td.dataset.i = i;
@@ -632,7 +641,8 @@
     return s;
   };
   cmpList('gaps',
-    (rows) => rows.filter((r) => r.pexeasy !== 'Yes'),
+    (rows) => rows.filter((r) => r.pexeasy !== 'Yes')
+      .sort((a, b) => b.others_yes - a.others_yes || b.others_partial - a.others_partial),
     (fc, p) => {
       const li = document.createElement('li');
       const b = document.createElement('b');

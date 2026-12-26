@@ -21,7 +21,7 @@ your agreement to add the Mori package.
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
 
-Updated 25 December 2026, after 11.184: groups 3 to 9 of your choice are built. Done items stay in this file, as decisions and notes cite their numbers, but the private page "PExEasy master list" hides them unless "Show done items" is ticked (or the Status filter asks for Done). The page is built from this file by `notes/master/build.R` and republished after every change.
+Updated 26 December 2026: the bottom-up tools survey is complete (`notes/tools-survey-2/REPORT.md`); its candidate features are items 93 to 109, proposed for your choice. Before that, after 11.184: groups 3 to 9 of your choice are built. Done items stay in this file, as decisions and notes cite their numbers, but the private page "PExEasy master list" hides them unless "Show done items" is ticked (or the Status filter asks for Done). The page is built from this file by `notes/master/build.R` and republished after every change.
 
 ## 1. Build: features and tasks for the tool
 
@@ -186,6 +186,36 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 90 | The engine's patient counter `i` named `pat_i` |  | Low | S | Done |
 | 91 | Truncated gamma and lognormal distributions | From the tools comparison: six surveyed tools truncate more than the normal distribution. | Med | S | Done |
 | 92 | An open population in simulations | From the tools comparison: patients who arrive over time, as in Simul8 and simmer; PExEasy's simulations start everyone at time 0. | Med | M | Done |
+
+
+### Found by the bottom-up tools survey (26 December 2026)
+
+Features that other tools document and PExEasy lacks or has only in part, ranked in
+`notes/tools-survey-2/results.md` by how many tools document them (the code in brackets
+is the master feature's). Proposed: your choice. Not proposed: the services of commercial
+products (paid, academic and network licenses, editions, trials, vendor support, training),
+general optimization and forecasting (the Excel add-ins' field), and the animation and
+submodels of general simulation platforms.
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 93 | Plots of the distribution of simulated outcomes | Histograms or densities of the PSA's costs, QALYs and net benefit per strategy; 9 of the 26 surveyed tools document them (H43). | High | S | Proposed |
+| 94 | Lookup tables with interpolation | `lookup()` reads between rows by straight lines, not only steps; 7 tools (D12). | Med | S | Proposed |
+| 95 | Density, cumulative and quantile functions in every formula | `dnorm()`, `qgamma()` and the like in cohort formulas too, not only in simulations; 7 tools (H04). | Med | S | Proposed |
+| 96 | Multi-way sensitivity analysis over a grid | Three or more parameters varied together over a grid of values; 5 tools (G03). | Med | M | Proposed |
+| 97 | A spider diagram | The outcome as each parameter moves from its low to its high value, one line per parameter; 4 tools (G05). | Med | S | Proposed |
+| 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Proposed |
+| 99 | User-defined functions in formulas | A function written once in the model and used in many formulas, inside the formula sandbox; 4 tools (D06). | Med | M | Proposed |
+| 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Proposed |
+| 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Proposed |
+| 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Proposed |
+| 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Proposed |
+| 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 tools have one (N22). Needs you as an author. | Med | M | Proposed |
+| 105 | Copy, paste and append subtrees | Branches of a tree copied and attached elsewhere in the tree editor; 6 tools (A08). | Med | M | Proposed |
+| 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Proposed |
+| 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). | Low | M | Proposed |
+| 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). | Med | M | Proposed |
+| 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Proposed |
 
 ### Not recommended
 
