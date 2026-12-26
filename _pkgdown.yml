@@ -221,6 +221,8 @@ reference:
       - pex_diagram_svg
       - pex_tree_rollback
       - pex_copy_subtree
+      - pex_insert_node
+      - pex_risk_profile
       - pex_tree_policies
       - pex_join_tree
       - pex_diagnostic_tree

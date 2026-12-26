@@ -777,3 +777,76 @@ test_that("a branch of a tree is copied under another node with its values (item
                "choose another suffix")
   expect_error(pex_copy_subtree(m, "Nope", under = "Success"), "not a node")
 })
+
+test_that("a linked node takes the branches of its template, kept in step", {
+  m <- pex_example("migraine_tree")
+  x <- unclass(m)
+  x$nodes$link[x$nodes$name == "Recurrence"] <- "Emergency room"
+  ml <- .pex_as_model(x)
+  expect_false(any(pex_validate(ml)$severity == "error"))
+  e <- .pex_tree_expand(ml)
+  expect_true(all(c("Relief in ER (Recurrence)", "Hospitalization (Recurrence)") %in%
+                    e$nodes$name))
+  expect_equal(e$nodes$parent[e$nodes$name == "Relief in ER (Recurrence)"], "Recurrence")
+  # A change to the template changes the copy.
+  nv <- ml$node_values
+  k <- which(nv$node == "Hospitalization" & nv$value == "cost")
+  r1 <- pex_run(ml)
+  ml2 <- ml
+  ml2$node_values$expression[k] <- paste0("(", nv$expression[k], ") * 2")
+  e2 <- .pex_tree_expand(ml2)
+  expect_equal(e2$node_values$expression[e2$node_values$node == "Hospitalization (Recurrence)" &
+                                           e2$node_values$value == "cost"],
+               ml2$node_values$expression[k])
+  # A local value replaces the template's in the copy only.
+  loc <- nv[k, ]
+  loc$node <- "Hospitalization (Recurrence)"
+  loc$expression <- "0"
+  ml3 <- ml
+  ml3$node_values <- rbind(ml3$node_values, loc)
+  e3 <- .pex_tree_expand(ml3)
+  got <- e3$node_values$expression[e3$node_values$node == "Hospitalization (Recurrence)" &
+                                     e3$node_values$value == "cost" &
+                                     e3$node_values$strategy == loc$strategy]
+  expect_equal(got, "0")
+  expect_false(isTRUE(all.equal(pex_run(ml3)$summary$cost, r1$summary$cost)))
+})
+
+test_that("the checks of linked nodes", {
+  x <- unclass(pex_example("migraine_tree"))
+  x$nodes$link[x$nodes$name == "Relief"] <- "Emergency room"
+  expect_true(any(grepl("has no branches of its own", pex_validate(.pex_as_model(x))$message)))
+  x <- unclass(pex_example("migraine_tree"))
+  x$nodes$link[x$nodes$name == "Relief in ER"] <- "No relief"
+  expect_true(any(grepl("never end", pex_validate(.pex_as_model(x))$message)))
+  x <- unclass(pex_example("migraine_tree"))
+  x$nodes$link[x$nodes$name == "Recurrence"] <- "Nowhere"
+  expect_true(any(grepl("not a node of the tree", pex_validate(.pex_as_model(x))$message)))
+})
+
+test_that("pex_insert_node() puts a node between a node and its branches", {
+  m <- pex_example("migraine_tree")
+  m2 <- pex_insert_node(m, "Relief", "Check-up", "A visit")
+  expect_equal(m2$nodes$parent[m2$nodes$name %in% c("No recurrence", "Recurrence")],
+               c("Check-up", "Check-up"))
+  expect_equal(m2$nodes$parent[m2$nodes$name == "Check-up"], "Relief")
+  expect_equal(pex_run(m2)$summary, pex_run(m)$summary)
+  expect_error(pex_insert_node(m, "Relief", "Recurrence"), "already has a node")
+  expect_error(pex_insert_node(m, "Nowhere", "X"), "not a node")
+})
+
+test_that("pex_risk_profile() gives each strategy's chance of each payoff", {
+  m <- pex_example("migraine_tree")
+  rp <- pex_risk_profile(m, "cost")
+  expect_s3_class(rp, "pex_risk_profile")
+  s <- attr(rp, "summary")
+  expect_equal(s$mean, pex_run(m)$summary$cost)
+  expect_equal(tapply(rp$probability, rp$strategy, sum)[s$strategy], c(1, 1),
+               ignore_attr = TRUE)
+  expect_true(all(diff(rp$cumulative[rp$strategy == s$strategy[1]]) >= 0))
+  expect_error(pex_risk_profile(m, "money"), "'outcome' must be one of")
+  expect_error(pex_risk_profile(pex_example("hiv")), "decision tree")
+  pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(plot(rp))
+})

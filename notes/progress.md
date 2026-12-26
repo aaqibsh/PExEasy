@@ -28526,6 +28526,10 @@ Built: `R/pex_voi_f.R` (`pex_evppi_nested()`, `pex_voi_check()` with plot, `pex_
 
 Built: `R/pex_cycles_f.R` (schedule helpers, checks), engine changes for cycles of different lengths, `R/pex_expected_f.R`, `pex_cycle_matrices()` (engine `keep_matrices`), `pex_to_r_script(all)`, `R/pex_results_io_f.R` (results kept in files), decimal commas (grid R and JS, CSV), `combine_prob()`. App: expected results panel, cycle matrices card, script of every result, keep results tick box, decimal mark select, cycle change inputs (expert). Tests written, not run: test-pex_expr_f.R, test-pex_expected_f.R (new), test-pex_formula_time_f.R, test-pex_engine_f.R, test-pex_io_f.R, test-pex_results_io_f.R (new), test-pex_model_f.R, test-pex_app_grid_f.R, test-pex_import_f.R.
 
+## Batch 6 of the survey's gaps (items 106, 132; D354)
+
+Built: `.pex_tree_expand()` (linked subtrees) with the nodes column `link`, `pex_insert_node()`, `pex_risk_profile()` with plot; app: the nodes grid's column, the Insert form, the Risk profiles card. Tests written, not run: test-pex_tree_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

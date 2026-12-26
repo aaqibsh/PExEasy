@@ -2090,6 +2090,17 @@ pexeasy_app <- function(model = NULL) {
                  shiny::textInput("tree_copy_suffix", "adding to its names", " (copy)",
                                   width = "11rem"),
                  shiny::actionButton("tree_copy", "Copy", class = "pex-btn-inline")),
+      # A node inserted between a node and its branches (item 132).
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tree_insert_node", "Insert a node after", character(0),
+                                    width = "14rem"),
+                 shiny::textInput("tree_insert_name", "named", "", width = "14rem"),
+                 shiny::actionButton("tree_insert", "Insert", class = "pex-btn-inline")),
+      shiny::p(class = "small text-muted",
+               "A node that takes another node's branches (the column 'Takes the branches",
+               "of') keeps them in step: a change to the original changes every copy, and a",
+               "value given for a copied node, named with the node in brackets, replaces the",
+               "original's there."),
       # Choices made inside the tree: one strategy for each combination (D346).
       shiny::div(class = "pex-inline",
                  shiny::selectizeInput("tree_decisions", "Choices made at", character(0),
@@ -2998,6 +3009,17 @@ pexeasy_app <- function(model = NULL) {
       shiny::p(class = "text-muted", .pex_paths_note),
       shiny::selectInput("res_paths_strategy", "Strategy", character(0), width = "14rem"),
       .pex_table_div("res_paths"))),
+    # Each strategy's risk profile (item 132).
+    tree_only(bslib::card(
+      bslib::card_header("Risk profiles"),
+      shiny::p(class = "text-muted",
+               "The chance of each payoff at the end of the tree's paths, by strategy: the",
+               "lines climb to 1 at the largest payoff; a line to the right has larger payoffs."),
+      shiny::selectInput("res_risk_outcome", "Payoff",
+                         c("QALYs" = "qaly", "Costs" = "cost", "Life years" = "ly"),
+                         width = "12rem"),
+      .pex_plot_output("res_risk", 360, readout = TRUE),
+      .pex_table_div("res_risk_summary"))),
     des_only(bslib::card(
       bslib::card_header("Simulated patients"),
       shiny::uiOutput("res_des_note"),
@@ -6945,6 +6967,22 @@ pexeasy_app <- function(model = NULL) {
                    `QALYs gained at best` = sig6(h$qaly_gain_best), check.names = FALSE),
         "rrrrr"))
     })
+    risk_profile <- shiny::reactive({
+      res <- need_results()
+      shiny::validate(shiny::need(!is.null(res$paths), "Only decision trees have paths."))
+      out <- tryCatch(pex_risk_profile(model(), input$res_risk_outcome %||% "qaly"),
+                      error = function(e) conditionMessage(e))
+      shiny::validate(shiny::need(!is.character(out), sub("^pex_risk_profile\\(\\): ", "",
+                                                          out)))
+      out
+    })
+    .pex_readout_plot(input, output, "res_risk", function() plot(risk_profile()))
+    output$res_risk_summary <- shiny::renderTable({
+      s <- attr(risk_profile(), "summary")
+      data.frame(Strategy = s$strategy, Mean = signif(s$mean, 6),
+                 `Standard deviation` = signif(s$sd, 6), Lowest = signif(s$min, 6),
+                 Highest = signif(s$max, 6), check.names = FALSE)
+    }, align = "lrrrr")
     output$res_paths <- shiny::renderTable({
       res <- need_results()
       shiny::validate(shiny::need(!is.null(res$paths), "Only decision trees have paths."))
@@ -7909,7 +7947,7 @@ pexeasy_app <- function(model = NULL) {
       m <- model()
       if (!identical(m$type, "decision_tree")) return()
       nodes <- m$nodes$name
-      for (id in c("tree_copy_node", "tree_copy_under", "tree_decisions")) {
+      for (id in c("tree_copy_node", "tree_copy_under", "tree_decisions", "tree_insert_node")) {
         keep <- shiny::isolate(input[[id]])
         shiny::updateSelectInput(session, id, choices = nodes,
                                  selected = if (isTRUE(keep %in% nodes)) keep)
@@ -8181,6 +8219,18 @@ pexeasy_app <- function(model = NULL) {
                       error = function(e) conditionMessage(e))
       if (is.character(out)) {
         shiny::showNotification(sub("^pex_copy_subtree\\(\\): ", "", out), type = "error",
+                                duration = 10)
+        return()
+      }
+      set_model(out)
+      push_grid("nodes")
+    })
+    shiny::observeEvent(input$tree_insert, {
+      out <- tryCatch(pex_insert_node(model(), input$tree_insert_node,
+                                      input$tree_insert_name %||% ""),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        shiny::showNotification(sub("^pex_insert_node\\(\\): ", "", out), type = "error",
                                 duration = 10)
         return()
       }

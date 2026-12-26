@@ -112,6 +112,9 @@
          .pex_col("parent", "Branches from", "select", c("", nodes),
                   labels = c("(none: the first node)", nodes), initial = c(nodes, "")[1L],
                   names_of = "name"),
+         # Linked subtrees (item 106).
+         .pex_col("link", "Takes the branches of", "select", c("", nodes),
+                  labels = c("(its own)", nodes), names_of = "name"),
          .pex_col("description", "Description"))
   },
   parameters = list(.pex_col("name", "Name"),
@@ -587,6 +590,12 @@
     own <- parent %in% names(map)
     parent[own] <- rename(parent[own])
     rows$parent <- parent
+    # A link follows a renamed node (item 106); one to a deleted node stays,
+    # which the checks report.
+    link <- .pex_text(if (is.null(rows$link)) character(nrow(rows)) else rows$link)
+    own <- link %in% names(map)
+    link[own] <- rename(link[own])
+    rows$link <- link
     nv <- x$node_values
     nv <- nv[nv$node %in% names(map), , drop = FALSE]
     nv$node <- rename(nv$node)

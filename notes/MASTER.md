@@ -211,7 +211,7 @@ submodels of general simulation platforms.
 | 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Done |
 | 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Done |
 | 105 | Copy, paste and append subtrees | Branches of a tree copied and attached elsewhere in the tree editor; 6 tools (A08). | Med | M | Done |
-| 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Partial: Bayes' revision done (`test_positive()`, `ppv()`, `npv()`, 11.218); several decisions as policies and logic nodes as conditions done (`pex_tree_policies()`, D346, 11.230); linked subtrees open (copies, item 105, and *Replace*, D341, edit several copies) |
+| 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Done |
 | 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). Built (D339): each strategy's units in use on average and at most, the share in use, the mean and longest queue, the patients who queued and their waits, from the base case, in the app, the report and the workbook. | Low | M | Done |
 | 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). Done as T27, just before the release. | Med | M | In T27 |
 | 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Done |
@@ -248,7 +248,7 @@ not run; the others are deferred below.
 | 129 | A presenter view | Chosen inputs as sliders with the results updating live, for meetings with stakeholders; survey L23, L25, L26. | High | M | Chosen |
 | 130 | Own pieces and templates; inputs from another model | Pieces and templates of one's own kept in the browser, and chosen inputs imported from another model file; survey L14, D15. | Med | S | Chosen |
 | 131 | Independent probabilities combined | A formula function that combines independent probabilities, 1 - (1 - p1)(1 - p2); survey B10. | Low | S | Done |
-| 132 | Tree editing and risk profiles | A node inserted between a node and its branches, and each option's risk profile (the chance of each payoff); survey A09, A28. | Low | S | Chosen |
+| 132 | Tree editing and risk profiles | A node inserted between a node and its branches, and each option's risk profile (the chance of each payoff); survey A09, A28. | Low | S | Done |
 | 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Med | S | Done |
 | 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Low | S | Done |
 | 135 | Decimal commas | A setting that reads 0,5 as a half; survey D17. | Low | S | Done |

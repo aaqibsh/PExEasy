@@ -15,7 +15,89 @@
 # Rows with nothing in them are dropped.
 .pex_norm_nodes <- function(x) {
   out <- .pex_named_df(x, "nodes")
-  .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$parent))
+  .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$parent) |
+              nzchar(out$link))
+}
+
+# Linked subtrees (item 106): a node with a `link` takes the branches of the
+# node it names (its template), which are not written again: before the
+# checks and the run, the template's branches, and the nodes below them, are
+# copied under the linked node, named "<node> (<linked node>)", with the
+# template's probabilities and values; a row of node_values for a copied name
+# replaces the template's (a local difference). A copied node that is itself
+# linked is expanded in the next pass, up to 20 deep. Problems go to `log`
+# (the checks), else stop the run; the model is returned unexpanded then.
+.pex_tree_expand <- function(model, log = NULL) {
+  nodes <- model$nodes
+  link <- nodes$link %||% character(nrow(nodes))
+  link[is.na(link)] <- ""
+  if (!any(nzchar(link))) return(model)
+  problem <- function(node, ...) {
+    msg <- paste0("Node ", .pex_q(node), ": ", ...)
+    if (is.null(log)) stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+    log$add("error", "Tree", node, msg)
+    NULL
+  }
+  nv <- model$node_values
+  for (pass in seq_len(21L)) {
+    linked <- which(nzchar(link))
+    if (length(linked) == 0L) break
+    if (pass == 21L) {
+      return(problem(nodes$name[linked[1L]], "its links nest more than 20 deep or lead ",
+                     "round in a loop.") %||% model)
+    }
+    for (k in linked) {
+      from <- nodes$name[k]
+      template <- link[k]
+      if (!template %in% nodes$name) {
+        return(problem(from, "it takes the branches of ", .pex_q(template), ", which is not ",
+                       "a node of the tree.") %||% model)
+      }
+      if (any(nodes$parent == from)) {
+        return(problem(from, "a node that takes another node's branches has no branches ",
+                       "of its own; delete them or its link.") %||% model)
+      }
+      below <- template
+      repeat {
+        more <- setdiff(nodes$name[nodes$parent %in% below], below)
+        if (length(more) == 0L) break
+        below <- c(below, more)
+      }
+      if (from %in% below) {
+        return(problem(from, "it takes the branches of ", .pex_q(template), ", which is the ",
+                       "node or a node above it, so the copy would never end.") %||% model)
+      }
+      copied <- nodes$name[nodes$name %in% setdiff(below, template)]
+      if (length(copied) == 0L) {
+        return(problem(from, "it takes the branches of ", .pex_q(template), ", which has ",
+                       "none.") %||% model)
+      }
+      new_names <- paste0(copied, " (", from, ")")
+      clash <- intersect(new_names, nodes$name)
+      if (length(clash) > 0L) {
+        return(problem(from, "the copy of its branches would be called ", .pex_q(clash[1L]),
+                       ", which another node is called.") %||% model)
+      }
+      rows <- nodes[match(copied, nodes$name), , drop = FALSE]
+      rename <- stats::setNames(new_names, copied)
+      rows$parent <- ifelse(rows$parent == template, from, unname(rename[rows$parent]))
+      rows$name <- new_names
+      nodes <- rbind(nodes, rows)
+      link <- c(link, rows$link %||% character(nrow(rows)))
+      link[k] <- ""
+      # The template's values, except where the copy has its own (local).
+      add <- nv[nv$node %in% copied, , drop = FALSE]
+      add$node <- unname(rename[add$node])
+      own <- paste(nv$strategy, nv$node, nv$value, sep = "\r")
+      add <- add[!paste(add$strategy, add$node, add$value, sep = "\r") %in% own, , drop = FALSE]
+      nv <- rbind(nv, add)
+    }
+  }
+  nodes$link <- link
+  x <- unclass(model)
+  x$nodes <- nodes
+  x$node_values <- nv
+  .pex_as_model(x)
 }
 
 # The links between the nodes: each node's parent (its row; 0 for a node
@@ -79,6 +161,8 @@
 
 .pex_check_tree_structure <- function(model) {
   log <- .pex_new_log()
+  # Linked subtrees are checked as they run, copied (item 106).
+  model <- .pex_tree_expand(model, log)
   .pex_check_settings(log, model)
   .pex_check_strategies(log, model)
   .pex_check_categories(log, model)
@@ -93,6 +177,7 @@
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
   .pex_check_constraints(log, model)
+  .pex_check_expected(log, model)
   .pex_check_tables(log, model)
   .pex_check_tree_nodes(log, model)
   .pex_check_tree_values(log, model)
@@ -314,6 +399,7 @@
   refuse <- function() {
     stop("The model has errors; run pex_validate() for details.", call. = FALSE)
   }
+  model <- .pex_tree_expand(model)
   comp <- .pex_tree_compile(model)
   tr <- .pex_tree(model$nodes)
   calc_names <- model$calculations$name
@@ -565,6 +651,8 @@ pex_tree_rollback <- function(model, strategy = NULL) {
 # `rollback`, the strategy's rows of pex_tree_rollback(), each node has its
 # expected cost and QALYs under it (D270).
 .pex_tree_diagram_svg <- function(model, strategy, rollback = NULL) {
+  # Linked subtrees are drawn copied (item 106), when they can be.
+  model <- tryCatch(.pex_tree_expand(model), error = \(e) model)
   nodes <- model$nodes
   if (nrow(nodes) == 0L) return(.pex_svg_note("Add nodes to see the tree."))
   lay <- .pex_tree_layout(nodes)
@@ -1362,6 +1450,140 @@ pex_copy_subtree <- function(model, node, under, suffix = " (copy)") {
   .pex_as_model(x)
 }
 
+#' Insert a node into a decision tree
+#'
+#' Puts a new node between a node and its branches (item 132): the new node
+#' branches from `node`, with probability 1 (`C`, the complement, in every
+#' strategy), and `node`'s branches branch from it, keeping their
+#' probabilities and values. A node without branches gets the new node as
+#' its only branch.
+#'
+#' @param model A decision tree `pex_model`.
+#' @param node Name of the node the new node branches from.
+#' @param name Name of the new node, not used by another node.
+#' @param description Its description.
+#'
+#' @return The model with the node inserted.
+#' @seealso [pex_copy_subtree()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("diet_tree")
+#' m2 <- pex_insert_node(m, m$nodes$name[2], "Follow-up visit")
+#' m2$nodes
+pex_insert_node <- function(model, node, name, description = "") {
+  model <- .pex_read_model(model, "pex_insert_node")
+  fail <- function(...) stop("pex_insert_node(): ", ..., call. = FALSE)
+  if (model$type != "decision_tree") fail("the model must be a decision tree.")
+  nodes <- model$nodes
+  if (!(is.character(node) && length(node) == 1L && node %in% nodes$name)) {
+    fail(.pex_q(as.character(node)[1L]), " is not a node of the tree.")
+  }
+  if (!(is.character(name) && length(name) == 1L && nzchar(trimws(name)))) {
+    fail("'name' must be the new node's name.")
+  }
+  name <- trimws(name)
+  if (name %in% nodes$name) fail("the tree already has a node called ", .pex_q(name), ".")
+  if (nzchar(nodes$link[nodes$name == node] %||% "")) {
+    fail(.pex_q(node), " takes the branches of another node; insert the node there.")
+  }
+  if (!(is.character(description) && length(description) == 1L)) {
+    fail("'description' must be a piece of text.")
+  }
+  nodes$parent[nodes$parent == node] <- name
+  at <- match(node, nodes$name)
+  row <- nodes[at, , drop = FALSE]
+  row$name <- name
+  row$description <- description
+  row$parent <- node
+  if ("link" %in% names(row)) row$link <- ""
+  nodes <- rbind(nodes[seq_len(at), , drop = FALSE], row,
+                 nodes[-seq_len(at), , drop = FALSE])
+  add <- data.frame(strategy = model$strategies$name, node = name, value = "probability",
+                    expression = "C", stringsAsFactors = FALSE)
+  x <- unclass(model)
+  x$nodes <- nodes
+  x$node_values <- rbind(model$node_values, add[names(model$node_values)])
+  .pex_as_model(x)
+}
+
+#' Risk profiles of a decision tree
+#'
+#' Each strategy's risk profile (item 132): the chance of each payoff at the
+#' tree's end nodes, from each path's probability, with the payoffs sorted,
+#' their cumulative chance and the chance that the payoff is above or below
+#' each value. The plot draws the cumulative profiles, one step line per
+#' strategy.
+#'
+#' @param model A decision tree `pex_model`.
+#' @param outcome The payoff: `"cost"`, `"qaly"` (the default), `"ly"`, a
+#'   cost category or an outcome counted in its own units.
+#'
+#' @return A data frame of class `pex_risk_profile`: `strategy`, `value`
+#'   (each distinct payoff), `probability`, `cumulative` (the chance of a
+#'   payoff at most the value) and `above` (the chance of more), with the
+#'   attribute `outcome`; the mean, standard deviation and range of each
+#'   strategy's payoff in the attribute `summary`.
+#' @export
+#'
+#' @examples
+#' rp <- pex_risk_profile(pex_example("migraine_tree"), "cost")
+#' attr(rp, "summary")
+#' plot(rp)
+pex_risk_profile <- function(model, outcome = "qaly") {
+  model <- .pex_read_model(model, "pex_risk_profile")
+  fail <- function(...) stop("pex_risk_profile(): ", ..., call. = FALSE)
+  if (model$type != "decision_tree") fail("the model must be a decision tree.")
+  # Each end node's path: its probability and the payoffs along it.
+  paths <- pex_run(model)$paths
+  col <- if (outcome %in% setdiff(names(paths), c("strategy", "node", "path", "probability"))) {
+    outcome
+  }
+  if (is.null(col)) {
+    fail("'outcome' must be one of ", paste(.pex_q(setdiff(names(paths),
+      c("strategy", "node", "path", "probability"))), collapse = ", "), ".")
+  }
+  rows <- lapply(unique(paths$strategy), function(s) {
+    d <- paths[paths$strategy == s, , drop = FALSE]
+    p <- tapply(d$probability, signif(d[[col]], 12), sum)
+    v <- as.numeric(names(p))
+    o <- order(v)
+    data.frame(strategy = s, value = v[o], probability = unname(as.numeric(p))[o],
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  out$cumulative <- stats::ave(out$probability, out$strategy, FUN = cumsum)
+  out$above <- pmax(0, 1 - out$cumulative)
+  summ <- do.call(rbind, lapply(split(out, factor(out$strategy, unique(out$strategy))), \(d) {
+    m <- sum(d$value * d$probability)
+    data.frame(strategy = d$strategy[1L], mean = m,
+               sd = sqrt(max(0, sum(d$probability * (d$value - m)^2))),
+               min = min(d$value[d$probability > 0]), max = max(d$value[d$probability > 0]))
+  }))
+  rownames(summ) <- NULL
+  structure(out, class = c("pex_risk_profile", "data.frame"), outcome = outcome,
+            summary = summ)
+}
+
+#' @export
+plot.pex_risk_profile <- function(x, ...) {
+  strategies <- unique(x$strategy)
+  op <- .pex_par(c(4.3, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  xr <- range(x$value)
+  if (diff(xr) == 0) xr <- xr + c(-1, 1) * max(abs(xr[1L]) * 0.1, 0.1)
+  .pex_frame(xr, c(0, 1), paste0("Risk profiles: ", attr(x, "outcome")),
+             attr(x, "outcome"), "Chance of a value at most this")
+  for (k in seq_along(strategies)) {
+    d <- x[x$strategy == strategies[k], , drop = FALSE]
+    graphics::lines(c(xr[1L], d$value, xr[2L]), c(0, d$cumulative, 1), type = "s",
+                    col = .pex_series_col(k), lwd = 2)
+  }
+  .pex_legend("bottomright", strategies, col = vapply(seq_along(strategies), .pex_series_col,
+                                                      ""), lwd = 2)
+  invisible(x)
+}
+
 # Decisions inside a tree (item 106, D346) ------------------------------------------
 
 #' Strategies from the decisions inside a tree
@@ -1393,6 +1615,8 @@ pex_copy_subtree <- function(model, node, under, suffix = " (copy)") {
 pex_tree_policies <- function(model, decisions) {
   fn <- "pex_tree_policies(): "
   model <- .pex_read_model(model, "pex_tree_policies")
+  # Decisions in linked subtrees are among the copies (item 106).
+  if (identical(model$type, "decision_tree")) model <- .pex_tree_expand(model)
   if (!identical(model$type, "decision_tree")) {
     stop(fn, "'model' must be a decision tree.", call. = FALSE)
   }

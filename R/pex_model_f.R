@@ -96,7 +96,8 @@
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
                   perspective = "payer"),
   patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
-  nodes = list(name = "", description = "", parent = ""),
+  # `link`: the node whose branches this node takes, kept in step (item 106).
+  nodes = list(name = "", description = "", parent = "", link = ""),
   node_values = list(strategy = "", node = "", value = "", expression = "")
 )
 
