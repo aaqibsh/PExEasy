@@ -33,7 +33,8 @@ pex_settings(
   mortality_table = NA,
   start_age = NA,
   utility_norms = NA,
-  perspective = c("payer", "societal")
+  perspective = c("payer", "societal"),
+  warmup = 0
 )
 }
 \arguments{
@@ -212,6 +213,11 @@ costs counted in the results and analyses. The payer's perspective
 leaves out the cost categories, or a simulation's cost outcomes, whose
 \code{perspective} is \code{"societal"}, such as lost productivity and informal
 care; \code{\link[=pex_perspectives]{pex_perspectives()}} shows both.}
+
+\item{warmup}{For a simulation with resources of units, the years before
+the statistics of the resources start (item 136): their use, queues,
+waits and costs count from then; 0 counts from the start. The patients'
+costs and QALYs are not changed.}
 }
 \value{
 A list of settings.

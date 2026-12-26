@@ -99,6 +99,11 @@
 # it is built for debugging). Values written in a formula are checked before
 # the run, others as it runs (.pex_helpers_checked()).
 .pex_des_value_rules <- list(
+  # A patient's priority in a queue (item 136): lower numbers first.
+  priority = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value) &&
+                 .value == round(.value) && abs(.value) < 1e9),
+    words = "seize(): the priority in the queue of '%s' must be one whole number, not "),
   random_n = list(
     ok = quote(is.numeric(.value) && length(.value) == 1L && !is.na(.value) && .value >= 0 &&
                  .value <= 1),
@@ -323,6 +328,24 @@
 
 .pex_check_des_settings <- function(log, model) {
   s <- model$settings
+  # The warm-up of the resources' statistics (item 136).
+  wu <- s$warmup %||% 0
+  if (!(is.numeric(wu) && length(wu) == 1L && is.finite(wu) && wu >= 0)) {
+    log$add("error", "Settings", "warmup", "The warm-up must be a number of years, 0 or more.")
+  } else if (wu > 0 && !any(model$resources$kind == "units")) {
+    log$add("warning", "Settings", "warmup", "The warm-up is for the statistics of resources ",
+            "of units, and the simulation has none.")
+  }
+  res <- model$resources
+  for (k in which(res$kind == "units")) {
+    for (col in c("cost_per_use", "cost_in_use", "cost_per_unit")) {
+      v <- res[[col]][k] %||% NA_real_
+      if (!is.na(v) && !(is.finite(v) && v >= 0)) {
+        log$add("error", "Resources", res$name[k], "Resource ", .pex_q(res$name[k]), ": its ",
+                gsub("_", " ", col), " must be a number, 0 or more.")
+      }
+    }
+  }
   ok_count <- function(x, lowest, highest = Inf) {
     is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) && x >= lowest &&
       x <= highest
@@ -894,6 +917,18 @@
         }
         a <- as.list(e)[-1L]
         n_args <- if (fname == "shared_add") 2L else 1L
+        # seize() may give the patient's priority in the queue (item 136):
+        # a formula, lower numbers first, 1 by default.
+        if (fname == "seize" && length(a) == 2L) {
+          arg_names <- names(a) %||% c("", "")
+          if (!nzchar(arg_names[1L]) && arg_names[2L] %in% c("", "priority")) {
+            problem <- .pex_des_refusal(a[[2L]], "priority", deparse(a[[1L]]))
+            if (!is.null(problem)) fail(problem, ".")
+            walk(a[[2L]])
+            a <- a[1L]
+            names(a) <- NULL
+          }
+        }
         if (length(a) != n_args || !is.null(names(a)) || !is.symbol(a[[1L]])) {
           example <- names(resources)[resources == kind][1L]
           if (is.na(example)) example <- if (kind == "units") "beds" else "counter"
@@ -1507,9 +1542,12 @@
   if (identical(fn, as.name("shared_add"))) {
     return(call("shared_incr", expr[[2L]], .pex_des_rename(expr[[3L]])))
   }
-  # WARDEN's seize() through .pex_res_seize(), which logs a base case's use.
+  # WARDEN's seize() through .pex_res_seize(), which logs a base case's use,
+  # with the patient's priority in the queue (item 136).
   if (identical(fn, as.name("seize"))) {
-    return(call(".pex_res_seize", expr[[2L]], as.character(expr[[2L]])))
+    out <- call(".pex_res_seize", expr[[2L]], as.character(expr[[2L]]))
+    if (length(expr) == 3L) out$priority <- .pex_des_rename(expr[[3L]])
+    return(out)
   }
   # The patient's value (checked: the name of a variable, in quotes).
   if (identical(fn, as.name("patient_value"))) {
@@ -2125,7 +2163,10 @@
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
     r_c = s$discount_costs, r_e = s$discount_effects,
     patient_rows = s$patient_rows, patient_weight = s$patient_weight,
-    state_item = if (is.null(s$state_item)) NA_character_ else s$state_item
+    state_item = if (is.null(s$state_item)) NA_character_ else s$state_item,
+    # The warm-up and the costs of the resources (item 136).
+    warmup = s$warmup %||% 0,
+    resource_costs = model$resources[model$resources$kind == "units", , drop = FALSE]
   )
 }
 
@@ -2521,7 +2562,10 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     }
   }
   if (keep_patients) out <- c(out, .pex_des_patients(prep, sims[[1L]]))
-  if (!is.null(res_log)) out$resources <- .pex_res_summary(res_log, strategies)
+  if (!is.null(res_log)) {
+    out$resources <- .pex_res_summary(res_log, strategies, prep$warmup %||% 0,
+                                      prep$resource_costs)
+  }
   out
 }
 

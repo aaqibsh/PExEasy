@@ -3227,3 +3227,42 @@ test_that("a simulation's payer perspective leaves out society's cost outcomes (
   m$settings$perspective <- "societal"
   expect_equal(pex_run(m)$summary$cost, all_costs$summary$cost)
 })
+
+test_that("seize() takes a priority in the queue", {
+  m <- pex_example("beds_sim")
+  m$settings$patients <- 100
+  x <- unclass(m)
+  k <- which(grepl("seize\\(beds\\)", x$reactions$expression))
+  x$resources$expression[x$resources$name == "beds"] <- "10"
+  x$reactions$expression[k] <- "seize(beds, ifelse(strategy == \"int\", 1, 2))"
+  m2 <- .pex_as_model(x)
+  expect_false(any(pex_validate(m2)$severity == "error"))
+  expect_true(all(pex_run(m2)$resources$queued > 0))
+  x$reactions$expression[k] <- "seize(beds, 1.5)"
+  expect_true(any(grepl("must be one whole number", pex_validate(.pex_as_model(x))$message)))
+  tr <- .pex_des_rename(quote(seize(beds, 2)))
+  expect_equal(tr$priority, 2)
+})
+
+test_that("a warm-up and costs of the resources", {
+  m <- pex_example("beds_sim")
+  m$settings$patients <- 100
+  x <- unclass(m)
+  b <- x$resources$name == "beds"
+  x$resources$cost_per_use[b] <- 100
+  x$resources$cost_in_use[b] <- 3650
+  x$resources$cost_per_unit[b] <- 500
+  r0 <- pex_run(.pex_as_model(x))$resources
+  expect_equal(r0$cost, 100 * r0$uses + 3650 * r0$unit_years_in_use + 500 * r0$unit_years)
+  x$settings$warmup <- 1
+  r1 <- pex_run(.pex_as_model(x))$resources
+  expect_true(all(r1$warmup == 1))
+  expect_true(all(r1$uses <= r0$uses))
+  expect_true(all(r1$unit_years < r0$unit_years))
+  expect_true("Cost of the resource" %in% names(.pex_res_table(r1)))
+  x$settings$warmup <- -1
+  expect_true(any(grepl("The warm-up must be", pex_validate(.pex_as_model(x))$message)))
+  x$settings$warmup <- 0
+  x$resources$cost_per_use[b] <- -5
+  expect_true(any(grepl("cost per use must be", pex_validate(.pex_as_model(x))$message)))
+})

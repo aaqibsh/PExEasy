@@ -1208,11 +1208,12 @@ pexeasy_app <- function(model = NULL) {
       paste("The time of the patient's next scheduled event (no time at the",
             "patient's last event)"),
       "next_event_time() - time"),
-    c("seize(r)",
+    c("seize(r), seize(r, priority)",
       paste("A unit of the resource r (Build > 3. Events) for the patient: TRUE",
-            "if the patient gets it, FALSE if the patient joins its queue; the action",
+            "if the patient gets it, FALSE if the patient joins its queue, where",
+            "patients with a lower priority number go first (1 by default); the action",
             "Release a resource gives it back (reactions to events)"),
-      "seize(beds)"),
+      "seize(beds, ifelse(severe, 1, 2))"),
     c("n_free(r), n_using(r), utilization(r), queue_size(r)",
       paste("The free units of a resource, the units in use, the share of its",
             "units in use and the number of patients in its queue"),
@@ -1916,6 +1917,10 @@ pexeasy_app <- function(model = NULL) {
                                 updateOn = "blur"),
             shiny::checkboxInput("set_constrained", "Patients share the resources (constrained)",
                                  FALSE),
+            # The years before the statistics of resources start (item 136).
+            shiny::numericInput("set_warmup",
+                                "Warm-up before the resources' statistics (years)", 0, min = 0,
+                                step = 0.5, updateOn = "blur"),
             shiny::p(class = "text-muted small",
                      "Ticked, the events of all the patients of a strategy are processed in",
                      "time order, so that they share the resources of 3. Events (the",
@@ -4613,7 +4618,8 @@ pexeasy_app <- function(model = NULL) {
         set_horizon = signif(s$n_cycles * s$cycle_length, 10),
         set_disc_costs = signif(100 * s$discount_costs, 10),
         set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
-        set_patients = s$patients, set_simulation_seed = s$simulation_seed)
+        set_patients = s$patients, set_simulation_seed = s$simulation_seed,
+        set_warmup = s$warmup %||% 0)
       selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
                       set_transitions = s$transitions,
                       set_discount_timing = s$discount_timing,
@@ -5094,6 +5100,13 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_currency, {
       if (is_echo("set_currency")) return()
       change_settings(currency = input$set_currency)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_warmup, {
+      if (is_echo("set_warmup")) return()
+      v <- input$set_warmup
+      if (!is.numeric(v) || length(v) != 1L) return()
+      if (shows(v, model()$settings$warmup %||% 0)) return()
+      change_settings(warmup = v)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_patients, {
       if (is_echo("set_patients")) return()

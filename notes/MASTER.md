@@ -252,7 +252,7 @@ not run; the others are deferred below.
 | 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Med | S | Done |
 | 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Low | S | Done |
 | 135 | Decimal commas | A setting that reads 0,5 as a half; survey D17. | Low | S | Done |
-| 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Chosen |
+| 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Done |
 | 137 | Cycle lengths that change within a model | Such as monthly cycles in the first year and yearly cycles after; survey B13. | Med | L | Done |
 | 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Med | L | Done |
 | 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Chosen |

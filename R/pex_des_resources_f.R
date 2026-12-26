@@ -35,6 +35,11 @@
     entry$changes <- matrix(NA_real_, 64L, 5L)
     entry$waits <- numeric(0)
     entry$queued <- 0L
+    # When each wait ended, each patient joined the queue and each unit was
+    # taken, for the warm-up and the costs (item 136).
+    entry$wait_at <- numeric(0)
+    entry$queue_at <- numeric(0)
+    entry$use_at <- numeric(0)
     assign(key, entry, envir = log)
   }
   entry
@@ -59,8 +64,15 @@
 # change at set times (D347) gives its free units to the patients in the
 # queue one after another: a patient who gets a unit while units are still
 # free and others wait passes the next one in line its event.
-.pex_res_seize <- function(resource, name) {
+.pex_res_seize <- function(resource, name, priority = 1L) {
   env <- parent.frame()
+  # The patient's priority in the queue (item 136), lower numbers first.
+  if (!(is.numeric(priority) && length(priority) == 1L && is.finite(priority) &&
+        priority == round(priority) && abs(priority) < 1e9)) {
+    stop("seize(): the priority in the queue of '", name, "' must be one whole number, not ",
+         deparse(priority, nlines = 1L), ".", call. = FALSE)
+  }
+  seize_call <- call("seize", resource, priority = as.integer(priority))
   log <- get0(".pex_res_log", envir = env, inherits = TRUE)
   if (is.environment(log)) {
     entry <- .pex_res_entry(log, resource, name, env)
@@ -68,15 +80,18 @@
     now <- get("curtime", envir = env, inherits = TRUE)
     queued <- resource$is_patient_in_queue(i)
     waited <- if (queued) resource$queue_wait_time_current(i, now)
-    out <- eval(call("seize", resource), env)
+    out <- eval(seize_call, env)
     if (queued && isTRUE(out)) {
       entry$waits <- c(entry$waits, waited)
+      entry$wait_at <- c(entry$wait_at, now)
     } else if (!queued && resource$is_patient_in_queue(i)) {
       entry$queued <- entry$queued + 1L
+      entry$queue_at <- c(entry$queue_at, now)
     }
+    if (isTRUE(out)) entry$use_at <- c(entry$use_at, now)
     .pex_res_record(entry, resource, now)
   } else {
-    out <- eval(call("seize", resource), env)
+    out <- eval(seize_call, env)
   }
   plan <- get0(".pex_capacity_plan", envir = env, inherits = TRUE)
   if (isTRUE(out) && !is.null(plan) && name %in% names(plan$resume)) {
@@ -239,7 +254,15 @@
 # (over time) and largest queue, the times a patient joined the queue, and
 # the mean and longest wait of the patients who got the resource after
 # waiting (those still waiting at the end are left out). NULL without logs.
-.pex_res_summary <- function(log, strategies) {
+# With a warm-up (item 136), from `warmup` years on: the averages over the
+# time after it, the largest values after it (and at it), the patients who
+# joined the queue and the waits that ended after it. With `costs` (the
+# resources table), each resource's units taken (`uses`), unit-years in use
+# and unit-years it had, and their cost.
+.pex_res_summary <- function(log, strategies, warmup = 0, costs = NULL) {
+  if (!is.numeric(warmup) || length(warmup) != 1L || !is.finite(warmup) || warmup < 0) {
+    warmup <- 0
+  }
   keys <- ls(log, all.names = TRUE)
   if (length(keys) == 0L) return(NULL)
   rows <- lapply(keys, function(key) {
@@ -250,20 +273,53 @@
     by_patient <- which(m[, 5L] == 0)
     if (length(by_patient) > 0L) m <- m[seq_len(max(by_patient)), , drop = FALSE]
     times <- c(0, m[, 1L])
-    span <- diff(times)
     end <- times[length(times)]
-    over <- function(v) if (end > 0) sum(v[-length(v)] * span) / end else NA_real_
+    from <- min(warmup, end)
+    # Each step's time after the warm-up.
+    span <- pmax(0, pmin(times[-1L], end) - pmax(times[-length(times)], from))
+    total <- end - from
+    over <- function(v) if (total > 0) sum(v[-length(v)] * span) / total else NA_real_
+    # The largest value after the warm-up, with the one in effect at it.
+    after <- function(v) {
+      keep <- times >= from
+      at <- max(which(times <= from))
+      max(v[unique(c(at, which(keep)))])
+    }
     using <- c(0, m[, 2L])
+    have <- c(e$units, m[, 4L])
     in_use <- over(using)
-    units <- over(c(e$units, m[, 4L]))
+    units <- over(have)
     queue <- c(0, m[, 3L])
-    data.frame(strategy = e$strategy, resource = e$name, units = e$units,
-               mean_in_use = in_use, max_in_use = max(using),
-               utilization = if (isTRUE(units > 0)) in_use / units else NA_real_,
-               mean_queue = over(queue), max_queue = max(queue), queued = e$queued,
-               mean_wait = if (length(e$waits)) mean(e$waits) else NA_real_,
-               max_wait = if (length(e$waits)) max(e$waits) else NA_real_,
-               end = end, stringsAsFactors = FALSE)
+    late <- (e$wait_at %||% numeric(0)) >= from
+    waits <- if (from > 0) e$waits[late] else e$waits
+    row <- data.frame(strategy = e$strategy, resource = e$name, units = e$units,
+                      mean_in_use = in_use, max_in_use = after(using),
+                      utilization = if (isTRUE(units > 0)) in_use / units else NA_real_,
+                      mean_queue = over(queue), max_queue = after(queue),
+                      queued = if (from > 0) sum((e$queue_at %||% numeric(0)) >= from) else
+                        e$queued,
+                      mean_wait = if (length(waits)) mean(waits) else NA_real_,
+                      max_wait = if (length(waits)) max(waits) else NA_real_,
+                      end = end, warmup = from, stringsAsFactors = FALSE)
+    # Costs of the resource (item 136), over the time after the warm-up.
+    k <- if (is.data.frame(costs)) match(e$name, costs$name) else NA_integer_
+    if (!is.na(k)) {
+      cu <- costs$cost_per_use[k] %||% NA_real_
+      ci <- costs$cost_in_use[k] %||% NA_real_
+      cp <- costs$cost_per_unit[k] %||% NA_real_
+      row$uses <- sum((e$use_at %||% numeric(0)) >= from)
+      row$unit_years_in_use <- sum(using[-length(using)] * span)
+      row$unit_years <- sum(have[-length(have)] * span)
+      parts <- c(if (is.finite(cu)) cu * row$uses, if (is.finite(ci)) ci * row$unit_years_in_use,
+                 if (is.finite(cp)) cp * row$unit_years)
+      row$cost <- if (length(parts)) sum(parts) else NA_real_
+    }
+    row
+  })
+  cols <- unique(unlist(lapply(rows, names)))
+  rows <- lapply(rows, function(r) {
+    for (nm in setdiff(cols, names(r))) r[[nm]] <- NA_real_
+    r[cols]
   })
   out <- do.call(rbind, rows)
   out <- out[order(match(out$strategy, strategies), out$resource), , drop = FALSE]
@@ -274,13 +330,19 @@
 # A base case's use of resources as a table to read, in the app and the
 # report. Times are in years.
 .pex_res_table <- function(r) {
-  data.frame(Strategy = r$strategy, Resource = r$resource, Units = .pex_fmt(r$units, 0),
+  out <- data.frame(Strategy = r$strategy, Resource = r$resource, Units = .pex_fmt(r$units, 0),
              `Mean in use` = .pex_fmt(r$mean_in_use, 1), `Most in use` = .pex_fmt(r$max_in_use, 0),
              `Share in use` = .pex_pct(r$utilization, certain = TRUE),
              `Mean queue` = .pex_fmt(r$mean_queue, 2), `Longest queue` = .pex_fmt(r$max_queue, 0),
              `Joined the queue` = .pex_fmt(r$queued, 0),
              `Mean wait (years)` = .pex_fmt(r$mean_wait, 3),
              `Longest wait (years)` = .pex_fmt(r$max_wait, 3), check.names = FALSE)
+  # Costs of the resources (item 136).
+  if (!is.null(r$cost) && any(is.finite(r$cost))) {
+    out$`Units taken` <- .pex_fmt(r$uses, 0)
+    out$`Cost of the resource` <- .pex_fmt(r$cost, 0)
+  }
+  out
 }
 
 # What the table of resources shows, under it.
@@ -289,4 +351,5 @@
   "from the start to the last time a patient took or gave back a unit; the waits are those",
   "of the patients who got a unit after queuing, not of those still waiting at the end.",
   "Units are those at the",
-  "start; with units over time, the share in use is of the units the resource had.")
+  "start; with units over time, the share in use is of the units the resource had. With a",
+  "warm-up, the statistics and costs count from its end.")

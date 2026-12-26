@@ -89,8 +89,11 @@
   items = list(name = "", description = "", level = "patient_strategy", expression = "",
                output = FALSE),
   events = list(name = "", description = ""),
+  # Costs of a resource of units (item 136): per use, per unit in use per
+  # year and per unit it has per year.
   resources = list(name = "", description = "", kind = "units", expression = "",
-                   schedule = ""),
+                   schedule = "", cost_per_use = NA_real_, cost_in_use = NA_real_,
+                   cost_per_unit = NA_real_),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
@@ -294,6 +297,10 @@
 #'   `perspective` is `"societal"`, such as lost productivity and informal
 #'   care; [pex_perspectives()] shows both.
 #'
+#' @param warmup For a simulation with resources of units, the years before
+#'   the statistics of the resources start (item 136): their use, queues,
+#'   waits and costs count from then; 0 counts from the start. The patients'
+#'   costs and QALYs are not changed.
 #' @return A list of settings.
 #' @seealso [pex_model()]
 #' @export
@@ -318,7 +325,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_weight = NA, constrained = FALSE, state_item = NA,
                          arrival = NA, mortality_table = NA, start_age = NA,
                          utility_norms = NA,
-                         perspective = c("payer", "societal")) {
+                         perspective = c("payer", "societal"), warmup = 0) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -388,7 +395,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
                    discount_costs = discount_costs,
                    discount_effects = discount_effects, wtp = wtp,
-                   patients = patients, simulation_seed = simulation_seed)
+                   patients = patients, simulation_seed = simulation_seed, warmup = warmup)
   for (nm in names(num_args)) {
     v <- num_args[[nm]]
     if (!is.numeric(v) || length(v) != 1L) {
@@ -431,7 +438,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     mortality_table = .pex_utf8(trimws(mortality_table)),
     start_age = .pex_utf8(start_age),
     utility_norms = .pex_utf8(trimws(utility_norms)),
-    perspective = perspective
+    perspective = perspective,
+    # The years before a simulation's statistics of resources start (item 136).
+    warmup = as.numeric(warmup)
   )
 }
 

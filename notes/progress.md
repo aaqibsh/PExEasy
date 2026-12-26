@@ -28530,6 +28530,10 @@ Built: `R/pex_cycles_f.R` (schedule helpers, checks), engine changes for cycles 
 
 Built: `.pex_tree_expand()` (linked subtrees) with the nodes column `link`, `pex_insert_node()`, `pex_risk_profile()` with plot; app: the nodes grid's column, the Insert form, the Risk profiles card. Tests written, not run: test-pex_tree_f.R.
 
+## Batch 7 of the survey's gaps (item 136; D355)
+
+Built: `seize(r, priority)` (checks, translation, .pex_res_seize()), `warmup` setting with checks and app input, resource cost columns, .pex_res_summary(warmup, costs) and the table's cost columns. Tests written, not run: test-pex_des_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

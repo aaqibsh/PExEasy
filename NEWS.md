@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* Simulations with resources of units can give each patient a priority in the queue (`seize(beds, priority)`, lower numbers first), count the resources' statistics after a warm-up (`pex_settings(warmup)`) and cost the resources per use, per unit in use per year and per unit per year (the resources table's new columns), shown with the base case's use of the resources (item 136).
 * Linked subtrees in decision trees: a node that takes another node's branches (the nodes table's new column `link`, *Takes the branches of* in the app) gets a copy of them that stays in step with the original, and a value given for a copied node replaces the original's there (item 106).
 * A decimal comma for the app's tables (`pex_analysis_settings(decimal_mark = ",")`), and `pex_read_csv(dec = ",")` for files with decimal commas separated by semicolons (item 135).
 * The app keeps the current PSA, DSA, scenarios and simulation in the saved file and shows them again when it is opened, without running them again; they are written as data only and shown only for the same model (item 140).

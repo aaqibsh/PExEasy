@@ -276,7 +276,11 @@
                             labels = c("Units", "Shared value")),
                    .pex_col("expression", "Number of units, or starting value", "formula"),
                    # Units that change at set times (D347): "2: 700; 5: 600".
-                   .pex_col("schedule", "Units over time (year: units; ...)")),
+                   .pex_col("schedule", "Units over time (year: units; ...)"),
+                   # Costs of the resource (item 136).
+                   .pex_col("cost_per_use", "Cost per use", "number"),
+                   .pex_col("cost_in_use", "Cost per unit in use per year", "number"),
+                   .pex_col("cost_per_unit", "Cost per unit per year", "number")),
   items = list(.pex_col("name", "Item"),
                .pex_col("description", "Description"),
                .pex_col("level", "Computed", "select", .pex_des_levels,

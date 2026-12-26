@@ -73,6 +73,7 @@
   discount_costs_after = "Discount rate for costs after the change",
   discount_effects_after = "Discount rate for QALYs and life years after the change",
   cycle_after = "Years at which the cycle length changes",
+  warmup = "Warm-up before the resources' statistics (years)",
   cycle_length_after = "Cycle length after each change",
   wtp = "Willingness to pay per QALY",
   currency = "Currency", comparator = "Comparator", patients = "Number of patients",
