@@ -73,6 +73,7 @@ reference:
       - pex_validate
       - pex_input_map
       - pex_checklist
+      - pex_replace_in_formulas
       - pex_verify
       - pex_event_effects
       - pex_set_covariance

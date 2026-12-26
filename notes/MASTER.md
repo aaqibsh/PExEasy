@@ -218,7 +218,7 @@ submodels of general simulation platforms.
 | 110 | A home page that shows the tool | The website opens on a product page rather than the package's README: the app's results, how it works, the four kinds of model opening examples, what was checked; with pages of every feature, of the examples (each opens in the app) and for R users. Your request, 26 Dec. | Med | M | Done |
 | 111 | Follow one simulated patient | A simulated patient's events, their times and outcomes, step by step, to check and explain a simulation; survey M15, M14. Proposed on 26 Dec; building. | Med | M | Chosen |
 | 112 | A formula plotted over time | Any formula of the model (a transition, a curve, a cost) drawn over the time horizon for each strategy; survey K16. Proposed on 26 Dec; building. | Med | S | Chosen |
-| 113 | Find and replace across formulas | One name or number changed in every formula at once, with a preview; survey L19. Proposed on 26 Dec; building. | Low | S | Chosen |
+| 113 | Find and replace across formulas | One name or number changed in every formula at once, with a preview; survey L19. Proposed on 26 Dec; building. | Low | S | Done |
 | 114 | Ready-made model pieces | Common pieces (death from other causes, a tunnel of states, a waning effect, an adverse event) added in one click; survey L14. Proposed on 26 Dec; building. | Med | M | Chosen |
 | 115 | Version history in the browser | Earlier versions of a model kept in the browser, to compare and go back to; survey M25. Proposed on 26 Dec; building. | Med | M | Chosen |
 | 116 | Gamma and trigonometric functions in formulas | `gamma()`, `lgamma()`, `beta()` and the trigonometric functions; survey D05. Proposed on 26 Dec; building. | Low | S | Done |

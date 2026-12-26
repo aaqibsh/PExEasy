@@ -3939,6 +3939,9 @@ pexeasy_app <- function(model = NULL) {
                           disabled = TRUE, title = "Undo the last change (Ctrl+Z)"),
       shiny::actionButton("redo", "Redo", class = "btn-outline-secondary btn-sm",
                           disabled = TRUE, title = "Redo the change undone (Ctrl+Y)"),
+      # Find and replace in every formula at once (D341).
+      shiny::actionButton("fr_open", "Replace", class = "btn-outline-secondary btn-sm",
+                          title = "Find and replace in every formula of the model"),
       # pex-app.js marks it while the model has unsaved changes.
       shiny::downloadButton("dl_json_nav", "Save", icon = NULL,
                             class = "btn-outline-primary btn-sm pex-save"))),
@@ -7604,6 +7607,72 @@ pexeasy_app <- function(model = NULL) {
         shiny::updateSelectInput(session, id, choices = nodes,
                                  selected = if (isTRUE(keep %in% nodes)) keep)
       }
+    })
+    # Find and replace in every formula (D341): the dialog lists what would
+    # change as the text is typed; Replace changes it in one step that Undo
+    # takes back.
+    shiny::observeEvent(input$fr_open, {
+      shiny::showModal(shiny::modalDialog(
+        title = "Find and replace in the formulas",
+        shiny::p(class = "text-muted",
+                 "Replaces text in every formula of the model at once. A name or a number",
+                 "matches only as a whole: p_d does not change p_death, nor 0.03 change 0.035.",
+                 "Undo takes the replacement back."),
+        shiny::div(class = "pex-inline",
+                   shiny::textInput("fr_find", "Find", width = "16rem"),
+                   shiny::textInput("fr_replace", "Replace with", width = "16rem")),
+        shiny::checkboxInput("fr_whole", "Whole names and numbers only", TRUE),
+        shiny::uiOutput("fr_preview"),
+        footer = shiny::tagList(shiny::modalButton("Close"),
+                                shiny::actionButton("fr_apply", "Replace", class = "btn-primary")),
+        size = "l", easyClose = TRUE))
+    })
+    fr_changes <- shiny::reactive({
+      find <- input$fr_find %||% ""
+      if (!nzchar(find)) return(NULL)
+      .pex_formula_replacements(model(), find, input$fr_replace %||% "",
+                                !isFALSE(input$fr_whole))
+    })
+    output$fr_preview <- shiny::renderUI({
+      ch <- fr_changes()
+      if (is.null(ch)) return(shiny::p(class = "text-muted", "Type the text to find."))
+      if (nrow(ch) == 0L) return(shiny::p("No formula has this text."))
+      bad <- sum(!ch$readable)
+      sections <- .pex_change_sections[ch$section]
+      tab <- data.frame(Table = ifelse(is.na(sections), ch$section, sections), Row = ch$where,
+                        Before = ch$before, After = ch$after, check.names = FALSE)
+      shown <- utils::head(tab, 200L)
+      shiny::tagList(
+        shiny::p(paste0(nrow(ch), if (nrow(ch) == 1L) " formula changes." else
+                          " formulas change."),
+                 if (bad > 0L) shiny::span(class = "text-danger", paste0(
+                   bad, " would then be a formula that cannot be read: change the text."))),
+        shiny::div(class = "pex-table",
+                   shiny::HTML(paste(.pex_html_table(shown, "llll", code = 3:4),
+                                     collapse = "\n"))),
+        if (nrow(tab) > nrow(shown)) shiny::p(class = "text-muted", "The first 200 are shown."))
+    })
+    shiny::observeEvent(input$fr_apply, {
+      out <- tryCatch(pex_replace_in_formulas(model(), input$fr_find %||% "",
+                                              input$fr_replace %||% "",
+                                              !isFALSE(input$fr_whole)),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        shiny::showNotification(sub("^pex_replace_in_formulas\\(\\): ", "", out),
+                                type = "error", duration = 10)
+        return()
+      }
+      n <- nrow(attr(out, "replacements"))
+      if (n == 0L) {
+        shiny::showNotification("No formula has this text.", type = "warning")
+        return()
+      }
+      attr(out, "replacements") <- NULL
+      set_model(out)
+      for (sec in grid_sections) push_grid(sec)
+      shiny::removeModal()
+      shiny::showNotification(paste0("Replaced in ", n, if (n == 1L) " formula." else
+                                       " formulas.", " Undo takes it back."), type = "message")
     })
     shiny::observeEvent(input$tree_copy, {
       out <- tryCatch(pex_copy_subtree(model(), input$tree_copy_node, input$tree_copy_under,

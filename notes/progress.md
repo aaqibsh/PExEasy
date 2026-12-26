@@ -28466,6 +28466,10 @@ D339. `R/pex_des_resources_f.R` (`.pex_res_inputs()`, `.pex_res_entry()`, `.pex_
 
 D340. R/pex_expr_f.R (`.pex_special_funs`, the checker, `.pex_des_funs`, the sandbox, `.pex_formula_functions()`), R/pex_model_f.R (user functions), the formula reference row. Also: a link from the website's examples now selects the example in Start's list. Checked: the new test (5 expectations); the HIV example with a parameter `beta` and `gamma(2)` in a formula runs with the original's results and no errors; the example link's test (2 expectations).
 
+## 11.225 Find and replace in the formulas (item 113)
+
+D341. R/pex_replace_f.R (`.pex_formula_replacements()`, `.pex_single_name()`, `.pex_readable()`, `.pex_row_labels()`, `pex_replace_in_formulas()`), the app's button, dialog and handlers, `_pkgdown.yml`. New tests: test-pex_replace_f.R (8 expectations) and the app's find-and-replace test (3). Checked: the HIV example's `tot_A` to `(tot_A)` changes three calculations and gives the same results; Undo restores the model.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

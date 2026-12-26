@@ -1839,6 +1839,21 @@ test_that("a link from the website's examples opens the example it names", {
   })
 })
 
+test_that("find and replace changes every formula in one step that undo takes back", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(fr_find = "tot_A", fr_replace = "(tot_A)", fr_whole = TRUE)
+    expect_identical(nrow(fr_changes()), 3L)
+    session$setInputs(fr_apply = 1)
+    expect_identical(sum(grepl("(tot_A)", model()$calculations$expression, fixed = TRUE)), 3L)
+    session$setInputs(undo = 1)
+    expect_identical(model(), pex_example("hiv"))
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
