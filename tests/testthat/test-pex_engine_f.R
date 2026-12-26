@@ -316,7 +316,7 @@ test_that("the PSA of a starting share is linear in it, with the same samples", 
   x <- unclass(pex_test_three_state())
   x$parameters <- rbind(x$parameters, data.frame(
     name = "p_start", description = "", value = 0.3, dist = "beta", se = 0.1, min = NA,
-    max = NA, dsa_low = 0.1, dsa_high = 0.5))
+    max = NA, dsa_low = 0.1, dsa_high = 0.5, source = "", unit = "", confidential = FALSE))
   shares <- function(sick) {
     pex_add_initial_shares(.pex_as_model(x), data.frame(
       strategy = "New", state = c("Healthy", "Sick"), expression = c("C", sick)))
@@ -445,7 +445,7 @@ test_that("the PSA of a value at the start adds each sample's value, with the sa
   x <- unclass(pex_test_three_state())
   x$parameters <- rbind(x$parameters, data.frame(
     name = "c_op", description = "", value = 2000, dist = "gamma", se = 500, min = NA,
-    max = NA, dsa_low = 1000, dsa_high = 3000))
+    max = NA, dsa_low = 1000, dsa_high = 3000, source = "", unit = "", confidential = FALSE))
   m <- .pex_as_model(x)
   op <- pex_add_start_values(m, data.frame(strategy = "New", state = "Healthy", value = "cost",
                                            expression = "c_op"))

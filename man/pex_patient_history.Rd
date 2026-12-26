@@ -15,18 +15,21 @@ pex_patient_history(results, strategy = NULL, patient = 1L)
 }
 \value{
 A data frame with \code{event}, \code{time}, \code{until} (the time of the next
-event), \code{life_years} (discounted, to the next event), one column per
-outcome, and \code{cost_so_far}, \code{qaly_so_far} and \code{ly_so_far} (costs as the
-model's perspective counts them).
+event; \code{from}, the previous event's, when outcomes accumulate backward),
+\code{life_years} (discounted, over the row's time), one column per outcome,
+and \code{cost_so_far}, \code{qaly_so_far} and \code{ly_so_far} (costs as the model's
+perspective counts them); the attribute \code{backward} says which way.
 }
 \description{
 The events of one patient of a patient-level simulation's base case, in
-time order: each event's time, the time to the patient's next event, each
+time order: each event's time, the time of the patient's next event, each
 outcome's discounted value from the event to the next (an outcome counted
 at events included), and the patient's discounted costs, QALYs and life
-years so far. It shows how the simulation treats a patient, to check the
-model or to explain it. The base case keeps the first 50 patients of each
-strategy.
+years so far. A model whose outcomes accumulate backward counts each
+row's values from the previous event to the event, and gives the
+previous event's time (\code{from}) in place of the next one's. It shows how
+the simulation treats a patient, to check the model or to explain it. The
+base case keeps the first 50 patients of each strategy.
 }
 \examples{
 \donttest{

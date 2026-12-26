@@ -1320,6 +1320,10 @@
       log$add("error", "Resources", rs$name[k], where, ": its units over time cannot be read: ",
               plan, ".")
     }
+    if (!isTRUE(model$settings$constrained)) {
+      log$add("error", "Resources", rs$name[k], where, ": units over time need the patients ",
+              "to share the resource: set constrained on (Settings).")
+    }
     resume <- unique(rx$expression[rx$action == "release" & rx$target == rs$name[k] &
                                      nzchar(rx$expression)])
     if (length(resume) != 1L) {
@@ -2196,7 +2200,9 @@
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
   logged <- if (any(prep$resource_kinds == "units")) .pex_res_inputs(res_log)
   if (!is.null(prep$capacity_plan)) {
-    logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), prep$capacity_plan)))
+    plan <- prep$capacity_plan
+    plan$apply <- .pex_res_plan_apply
+    logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), plan)))
   }
   common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
                           patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
@@ -2461,7 +2467,9 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   }
   index <- if (psa || replicate) "simulation" else "sens"
   # A base case keeps the use of its resources of units (D339).
-  res_log <- if (keep_patients && any(prep$resource_kinds == "units")) {
+  # Only patients who share the resources (constrained) use it over one clock.
+  res_log <- if (keep_patients && isTRUE(prep$constrained) &&
+                 any(prep$resource_kinds == "units")) {
     new.env(parent = emptyenv())
   }
   args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
@@ -2632,21 +2640,24 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
 }
 
 # Each event of the first `n` patients of each strategy (D305), from WARDEN's
-# patient-level data `md`: strategy, patient, event, time, the time of the
-# patient's next event (`until`), the discounted life years to it, and each
-# outcome's discounted value from the event to the next, at the event
-# included (D343).
+# patient-level data `md`: strategy, patient, event, time, the times of the
+# patient's next and previous events (`until`, `from`), and the discounted
+# life years and outcomes of the row: from the event to the next, or, when
+# outcomes accumulate backward, from the previous event to this one, which
+# the attribute `backward` says (D343).
 .pex_des_histories <- function(md, prep, n = 50L) {
   keep <- as.integer(md[["pat_id"]]) <= n
   out <- data.frame(strategy = as.character(md[["arm"]][keep]),
                     patient = as.integer(md[["pat_id"]][keep]),
                     event = as.character(md[["evtname"]][keep]), time = md[["evttime"]][keep],
                     until = if (is.null(md[["nexttime"]])) NA_real_ else md[["nexttime"]][keep],
+                    from = if (is.null(md[["prevtime"]])) NA_real_ else md[["prevtime"]][keep],
                     life_years = if (is.null(md[["lys"]])) NA_real_ else md[["lys"]][keep],
                     stringsAsFactors = FALSE)
   for (v in setdiff(prep$outcomes$variable, names(out))) {
     if (is.numeric(md[[v]])) out[[v]] <- md[[v]][keep]
   }
+  attr(out, "backward") <- isTRUE(prep$backward)
   out
 }
 
@@ -3410,9 +3421,14 @@ pex_event_effects <- function(model) {
     paste0("# Exported from PExEasy ", .pex_version(), " as an R script of the model's base ",
            "case, run by"),
     "# run_sim() of PExEasy's simulation engine (adapted from WARDEN, by Sanchez",
-    "# Alvarez et al.). It also runs with WARDEN when library(WARDEN) replaces",
-    "# library(PExEasy) below, but WARDEN installed from CRAN draws other numbers,",
-    "# so its results differ from PExEasy's.",
+    if (is.null(prep$capacity_plan)) {
+      c("# Alvarez et al.). It also runs with WARDEN when library(WARDEN) replaces",
+        "# library(PExEasy) below, but WARDEN installed from CRAN draws other numbers,",
+        "# so its results differ from PExEasy's.")
+    } else {
+      c("# Alvarez et al.). Its resources' units over time need PExEasy's engine, which",
+        "# applies them; WARDEN does not.")
+    },
     if (prep$seed > cran_seed_max) {
       c(paste0("# WARDEN from CRAN refuses this seed (", prep$seed, ") for ",
                format(prep$patients, big.mark = ","), " patients: it takes"),

@@ -55,8 +55,10 @@
   current = "People, current mix", new = "People, new mix", level = "Level",
   output = "Kept for each patient", condition = "Condition", kind = "Kind",
   accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent",
-  unit = "Costs in the states", group = "Group", count = "Count", multiplier = "Multiplier",
-  reply = "Reply", status = "Status", author = "Author")
+  unit = "Unit", group = "Group", count = "Count", multiplier = "Multiplier",
+  reply = "Reply", status = "Status", author = "Author", source = "Source",
+  confidential = "Confidential", perspective = "Perspective", discount = "Discounted",
+  better = "Better when", arguments = "Arguments", schedule = "Units over time")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
@@ -249,6 +251,8 @@ pex_changes <- function(old, new) {
                                              n = "People observed"),
                      calibration_parameters = c(lower = "Lower bound", upper = "Upper bound",
                                                 start = "Starting values"),
+                     cost_categories = replace(.pex_change_fields[fields], "unit",
+                                               "Costs in the states"),
                      .pex_change_fields[fields])
     # Each row's key, exact for numbers, and its occurrence among rows with
     # the same key.
@@ -294,10 +298,13 @@ pex_changes <- function(old, new) {
              node_values = paste0(df$node, ": ", df$value, " (", df$strategy, ")"),
              df$name)
     }
-    # The fields of whole rows, as "Label: value; ...", blank fields left out.
+    # The fields of whole rows, as "Label: value; ...", blank fields left out,
+    # as are yes/no fields at their default.
     describe <- function(df) {
       parts <- vapply(fields, function(f) {
         txt <- .pex_change_text(df[[f]])
+        default <- .pex_cols[[sec]][[f]]
+        if (is.logical(default)) txt[!is.na(df[[f]]) & df[[f]] == default] <- ""
         ifelse(nzchar(txt), paste0(labels[[f]], ": ", txt), "")
       }, character(nrow(df)))
       parts <- matrix(parts, nrow = nrow(df))

@@ -25,7 +25,8 @@ test_that("pex_changes lists changed, removed and added rows with their fields",
   p$dist[p$name == "base_rate"] <- "lognormal"
   p <- rbind(p[p$name != "u_S", ],
              data.frame(name = "u_X", description = "", value = 0.5, dist = "beta", se = 0.1,
-                        min = NA, max = NA, dsa_low = NA, dsa_high = NA))
+                        min = NA, max = NA, dsa_low = NA, dsa_high = NA, source = "", unit = "",
+                        confidential = FALSE))
   new$parameters <- p
   tr <- new$transitions
   tr$expression[tr$strategy == "New" & tr$from == "Healthy" & tr$to == "Sick"] <- "p_HS_new * 0.9"
@@ -259,4 +260,18 @@ test_that("pex_add_note keeps reviewers' notes in the model, changing no result 
   expect_match(paste(pex_report(n), collapse = "\n"), "Which trial gives this?", fixed = TRUE)
   expect_error(pex_add_note(m, "nowhere", "x", "y"), "parts")
   expect_error(pex_add_note(m, "parameters", "rr", " "), "empty")
+})
+
+test_that("every column of a compared section has a label in the changes", {
+  special <- c("scenarios", "subgroup_values", "calibration_targets", "calibration_parameters")
+  for (sec in setdiff(names(.pex_change_keys), special)) {
+    fields <- setdiff(names(.pex_cols[[sec]]), .pex_change_keys[[sec]])
+    expect_true(all(fields %in% names(.pex_change_fields)), label = sec)
+  }
+  a <- pex_example("hiv")
+  b <- a
+  b$parameters$source[1] <- "Trial X"
+  b$cost_categories$unit[1] <- "year"
+  ch <- pex_changes(a, b)
+  expect_identical(ch$field, c("Costs in the states", "Source"))
 })

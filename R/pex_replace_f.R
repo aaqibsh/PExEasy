@@ -40,7 +40,13 @@
       readable = vapply(new[hit], .pex_readable, logical(1)), stringsAsFactors = FALSE)
   }
   for (sec in names(.pex_formula_columns)) {
-    for (col in .pex_formula_columns[[sec]]) add(sec, col, seq_len(NROW(model[[sec]])))
+    rows <- seq_len(NROW(model[[sec]]))
+    # In a function, a name that is one of its arguments is the argument.
+    if (sec == "functions" && token && length(rows) > 0L) {
+      own <- vapply(model$functions$arguments, \(a) find %in% .pex_function_args(a), logical(1))
+      rows <- rows[!own]
+    }
+    for (col in .pex_formula_columns[[sec]]) add(sec, col, rows)
   }
   # The scenarios' and subgroups' values that are formulas: those of
   # calculations.

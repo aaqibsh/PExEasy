@@ -274,7 +274,7 @@ test_that("a node without a probability is 0 there, with a warning that a 0 writ
   unused <- m
   unused$parameters <- rbind(unused$parameters, data.frame(
     name = "spare", description = "", value = 1, dist = "fixed", se = NA, min = NA, max = NA,
-    dsa_low = NA, dsa_high = NA))
+    dsa_low = NA, dsa_high = NA, source = "", unit = "", confidential = FALSE))
   expect_tree_check(unused, "Parameters", "Parameter 'spare' does not change the results",
                     "warning")
 })
@@ -761,6 +761,7 @@ test_that("a decision inside a tree makes one strategy per choice (D346)", {
                  5000)
   expect_error(pex_tree_policies(p, "Outcome"), "first node")
   expect_error(pex_tree_policies(p, "Stent"), "two branches")
+  expect_false(any(grepl("has no probability", pex_validate(p)$message)))
 })
 
 test_that("a branch of a tree is copied under another node with its values (item 105)", {

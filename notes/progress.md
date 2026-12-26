@@ -28498,11 +28498,41 @@ D347. Nothing built: the engine's queue gives units only to the first in line, h
 
 D347 (rewritten from 11.231's analysis). The column `schedule` (`.pex_cols`, the grid, the report's table, `?pex_model`), checks in `.pex_check_des_resources()`, `.pex_res_schedule()`, `.pex_res_plan()`, `.pex_res_plan_apply()`, `.pex_res_lose()`, `.pex_res_pass_on()` and the planned paths of `.pex_res_seize()`/`.pex_res_release()` (R/pex_des_resources_f.R), the plan in the run's inputs (`.pex_des_args()`), and the engine's plan step (R/run_engine_constrained.R, inst/COPYRIGHTS). New test in test-pex_des_resources_f.R (6 expectations): the four-patient cases worked out by hand. Checked: `beds_sim` identical to before (costs, QALYs, life years and the resource table); a PSA of three samples runs; the file keeps the schedule. `beds_sim` with 400 beds from year 5 to 10: the mean queue rises from 2.4 to 20.1 (int), the mean wait from 0.62 to 3.05 years, and a PSA runs; the note under the resources table says that units are those at the start. On the preview (6754aa1, engine rebuilt), the browser's engine runs the four-patient model with 1 unit rising to 3 at year 1 as R does: patients finish at years 2, 4, 5 and 7.
 
+## Testing pass: suite, review fixes (T1, T6, T10; 26 December 2026)
+
+The full suite in UTF-8 stopped at testthat's limit of 10 failures (in test-pex_app_f.R), so the files after it ran in a second pass without the limit (`set_max_fails(Inf)`). Failures were stale tests (listed under Changed tests) and four code faults:
+- `pex_changes()` failed on any change of a column added since D80 without a label: parameters' `source` and `confidential`, cost categories' and outcomes' `perspective`, natural outcomes' `discount` and `better`, functions' `arguments`, resources' `schedule`. Labels added (`unit` is *Unit*, and *Costs in the states* for cost categories); a yes/no field at its default is left out of a whole row's description, as a blank one is. Test: every compared column has a label.
+- The fit page's saved part failed while the browser had not reported the typed points (`NULL` text): read as empty text.
+- An independent review of this session's riskiest changes (items 106, 111, 114, 115, 117 and the special functions) found nine faults, all fixed: the plan of units over time held a function, which a browser worker's copy cannot run (D331), so `.pex_des_args()` adds it; *Replace* and the waning piece rewrote a function's own argument of the same name; resource statistics were kept for unconstrained runs, whose patients each have a clock (now only constrained runs, and a schedule needs constrained); `pex_tree_policies()`'s example named a leaf (now `migraine_tree`'s *Emergency room*), the unchosen options get 0 written in and a name over 60 characters is refused; `pex_patient_history()` with backward accumulation gives `from` (the previous event) in place of `until`; steps of the plan after the last event were applied at an infinite time and no-change steps were logged, stretching the averages (now only before a finite event, only real changes, statistics to the last patient action); an unnamed kept version could replace *Version n*; the R script of a model with a schedule said it runs with WARDEN (now: it needs PExEasy's engine; checked with a schedule that binds, `beds_sim` with 5 beds from year 1: the script run with `library(PExEasy)` gives `pex_run()`'s costs and QALYs exactly).
+- T10: the workbook, reports, methods (Word) and slides opened in LibreOffice and converted to PDF (hiv workbook 59 pages, beds 112; reports of 23, 11 and 8 pages; methods 12; slides 7).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+T1, T6 (testing pass, 26 December 2026). Tests written without being run
+(D157) and stale since later decisions:
+- Parameter rows built in the tests lack the columns `source`, `unit` and
+  `confidential` (D234, D262, D277), so `rbind()` fails; each gains
+  `source = "", unit = "", confidential = FALSE`: test-pex_analysis_f.R
+  (two places), test-pex_changes_f.R, test-pex_des_f.R, test-pex_engine_f.R
+  (two), test-pex_model_f.R (two), test-pex_tree_f.R.
+- test-pex_analysis_f.R: the refused sampling is "halton", not "sobol"
+  (D299 made Sobol points valid); the design refused by pex_evsi() is
+  "unknown", not "survival", and the follow-up message is "'followup' is
+  only for the designs" (D247 added designs); pex_enbs()'s message is
+  matched without its final period, as it now goes on to EVSIs estimated
+  elsewhere; `pex_run(low)$results$cost` (no such field) is
+  `pex_run(low)$summary$cost`, and likewise for QALYs.
+- test-pex_app_f.R ("the parts of the app that need time or states"):
+  the calibration targets' grid is shown for every model but a tree, not
+  only for models with cycles (D326, calibration of simulations).
+- test-pex_des_resources_f.R ("the use of a resource is averaged over
+  time"): the hand-built log has a fifth column (0, a patient's change), as
+  the log now marks the scheduled changes (D347, T6); the expected numbers
+  are unchanged.
 
 11.223 (D339; test-pex_des_f.R, "resource functions, release and
 next_event_time() are written for WARDEN's constrained engine"): the

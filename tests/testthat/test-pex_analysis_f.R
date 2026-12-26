@@ -240,7 +240,7 @@ test_that("the budget impact counts values at the start in the first year, even 
   x <- unclass(pex_test_budget(cycle_length = 2, n_cycles = 5))
   x$parameters <- rbind(x$parameters, data.frame(
     name = "c_op", description = "", value = 1000, dist = "gamma", se = 200, min = NA,
-    max = NA, dsa_low = NA, dsa_high = NA))
+    max = NA, dsa_low = NA, dsa_high = NA, source = "", unit = "", confidential = FALSE))
   m <- pex_add_start_values(.pex_as_model(x), data.frame(
     strategy = "A", state = "Alive", value = "drug", expression = "c_op"))
   res <- pex_run(m)
@@ -1007,7 +1007,7 @@ test_that("a Latin hypercube puts one sample in each equal part of every distrib
   psa <- pex_run_psa(m, n_sim = 40, seed = 2, sampling = "latin")
   expect_identical(psa$sampling, "latin")
   expect_equal(unname(psa$params), unname(x))
-  expect_error(pex_analysis_settings(psa_sampling = "sobol"), "'psa_sampling'", fixed = TRUE)
+  expect_error(pex_analysis_settings(psa_sampling = "halton"), "'psa_sampling'", fixed = TRUE)
 })
 
 test_that("without correlations each parameter maps its own seeded uniforms", {
@@ -1166,8 +1166,8 @@ test_that("analyses that set probabilities of a Dirichlet group share the rest a
   low <- m
   low$parameters$value[1:3] <- c(0.6, 0.2 * 0.4 / 0.3, 0.1 * 0.4 / 0.3)
   r <- dsa$runs[dsa$runs$parameter == "p_HH" & dsa$runs$bound == "low", ]
-  expect_equal(r$cost, pex_run(low)$results$cost)
-  expect_equal(r$qaly, pex_run(low)$results$qaly)
+  expect_equal(r$cost, pex_run(low)$summary$cost)
+  expect_equal(r$qaly, pex_run(low)$summary$qaly)
   sc <- pex_add_scenarios(m, data.frame(scenario = "More stay", input = "p_HH", value = "0.8"))
   expect_equal(pex_apply_scenario(sc, "More stay")$parameters$value[1:3],
                c(0.8, 0.2 * 0.2 / 0.3, 0.1 * 0.2 / 0.3))
@@ -2196,7 +2196,7 @@ test_that("pex_evsi explains what it cannot do", {
   for (bad in list(0, 2.5, NA, -1, "10", numeric(0), Inf)) {
     expect_error(pex_evsi(psa, "p_B", n = bad), "'n' must be", fixed = TRUE)
   }
-  expect_error(pex_evsi(psa, "p_B", design = "survival"), "'design' must be one of")
+  expect_error(pex_evsi(psa, "p_B", design = "unknown"), "'design' must be one of")
   expect_error(pex_evsi(psa, "p_B", wtp = -1), "'wtp'")
   expect_error(pex_evsi(psa, "p_B", population = -1), "'population'")
   expect_error(pex_evsi(psa, "p_B", seed = "a"), "'seed'")
@@ -2460,7 +2460,7 @@ test_that("pex_enbs keeps the EVSI's standard error, for its population", {
   expect_true(.pex_is_enbs(pex_enbs(ev, 10, 1, 100)))
   ev$se[2] <- -1
   expect_error(pex_enbs(ev, 10, 1, 100),
-               "pex_enbs(): 'evsi' must be the result of pex_evsi().", fixed = TRUE)
+               "pex_enbs(): 'evsi' must be the result of pex_evsi()", fixed = TRUE)
   en$se[1] <- -1
   expect_false(.pex_is_enbs(en))
 })
@@ -3022,7 +3022,7 @@ test_that("a scenario's PSA leaves out only the DSA warnings and writes its numb
   m$parameters <- rbind(m$parameters, data.frame(
     name = c("cost_DSA", "c_big"), description = "", value = c(500, 70000),
     dist = c("normal", "uniform"), se = c(100, NA), min = c(NA, 50000), max = c(NA, 100000),
-    dsa_low = c(400, NA), dsa_high = c(600, NA)))
+    dsa_low = c(400, NA), dsa_high = c(600, NA), source = "", unit = "", confidential = FALSE))
   m <- pex_add_scenarios(m, data.frame(scenario = "Cheap", input = c("cost_DSA", "c_big"),
                                        value = c("100", "60000")))
   checks <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Cheap")$checks
@@ -3064,7 +3064,8 @@ test_that("pex_evsi studies events, gamma means and normal trials (D247)", {
   expect_true(.pex_is_evsi(tr) && .pex_is_evsi(ev))
   expect_match(.pex_evsi_study(ev), "followed for 2 years each")
   expect_error(pex_evsi(psa, "rr_comb", "poisson", sd = 1), "'sd' is only for")
-  expect_error(pex_evsi(psa, "rr_comb", "binary", followup = 2), "only for the design 'poisson'")
+  expect_error(pex_evsi(psa, "rr_comb", "binary", followup = 2),
+               "'followup' is only for the designs")
   expect_error(pex_evsi(psa, c("c_med_A", "c_med_A"), "trial_normal", sd = 1),
                "use 'normal_known' with twice")
   expect_error(pex_evsi(psa, "c_med_A", "trial_normal", sd = 1), "two parameters")

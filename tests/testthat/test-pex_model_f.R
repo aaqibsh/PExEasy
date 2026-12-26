@@ -833,7 +833,7 @@ test_that("pex_validate flags starting shares it cannot use", {
   x <- unclass(pex_test_three_state())
   x$parameters <- rbind(x$parameters, data.frame(
     name = "p_start", description = "", value = 0.25, dist = "fixed", se = NA, min = NA,
-    max = NA, dsa_low = NA, dsa_high = NA))
+    max = NA, dsa_low = NA, dsa_high = NA, source = "", unit = "", confidential = FALSE))
   only <- pex_add_initial_shares(.pex_as_model(x), data.frame(
     strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_start")))
   chk <- pex_validate(only)
@@ -908,7 +908,7 @@ test_that("pex_validate flags values at the start it cannot use", {
   x <- unclass(pex_test_three_state())
   x$parameters <- rbind(x$parameters, data.frame(
     name = "c_test", description = "", value = 250, dist = "fixed", se = NA, min = NA,
-    max = NA, dsa_low = NA, dsa_high = NA))
+    max = NA, dsa_low = NA, dsa_high = NA, source = "", unit = "", confidential = FALSE))
   only <- pex_add_start_values(.pex_as_model(x), data.frame(
     strategy = "New", state = "Healthy", value = "cost", expression = "c_test"))
   chk <- pex_validate(only)

@@ -34,6 +34,6 @@ give it a probability such as \code{ifelse(age >= 65, 1, 0)} and the other
 branch \code{C}.
 }
 \examples{
-m <- pex_example("diet_tree")
-p <- pex_tree_policies(m, "Failure")
+p <- pex_tree_policies(pex_example("migraine_tree"), "Emergency room")
+p$strategies$name
 }

@@ -1881,6 +1881,10 @@ test_that("named versions come back from the browser and can be forgotten (D344)
     expect_identical(model(), thr)
     session$setInputs(ver_forget = 1)
     expect_length(kept_versions(), 0L)
+    session$setInputs(ver_name = "Version 2", ver_save = 1)
+    session$setInputs(ver_name = "", ver_save = 2)
+    session$setInputs(ver_save = 3)
+    expect_identical(names(kept_versions()), c("Version 2", "Version 1", "Version 3"))
   })
 })
 
@@ -2961,11 +2965,11 @@ test_that("the parts of the app that need time or states are shown for models wi
   not_tree <- "input.set_type != 'decision_tree'"
   for (id in c("set_cycle_length", "set_horizon", "set_correction", "set_discount_timing",
                "grid_state_values", "grid_entry_values", "grid_start_values", "res_trace",
-               "grid_calibration_targets", "res_cycles")) {
+               "res_cycles")) {
     expect_true(inside(cycles, paste0("id=\"", id, "\"")), label = id)
   }
   for (id in c("set_disc_costs", "set_disc_effects", "res_survival", "res_horizon",
-               "res_by_state")) {
+               "res_by_state", "grid_calibration_targets")) {
     expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
   }
   for (id in c("nv_strategy", "grid_node_payoffs", "res_paths")) {

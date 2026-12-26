@@ -32,7 +32,7 @@
     entry$name <- name
     entry$units <- resource$size()
     entry$n <- 0L
-    entry$changes <- matrix(NA_real_, 64L, 4L)
+    entry$changes <- matrix(NA_real_, 64L, 5L)
     entry$waits <- numeric(0)
     entry$queued <- 0L
     assign(key, entry, envir = log)
@@ -41,13 +41,15 @@
 }
 
 # One row of a log: the time, and after the change the units in use, the
-# patients in the queue and the units the resource has.
-.pex_res_record <- function(entry, resource, time) {
+# patients in the queue, the units the resource has, and 1 for a change of
+# units at a set time (D347), 0 for a patient's.
+.pex_res_record <- function(entry, resource, time, plan = FALSE) {
   k <- entry$n + 1L
   if (k > nrow(entry$changes)) {
-    entry$changes <- rbind(entry$changes, matrix(NA_real_, nrow(entry$changes), 4L))
+    entry$changes <- rbind(entry$changes, matrix(NA_real_, nrow(entry$changes), 5L))
   }
-  entry$changes[k, ] <- c(time, resource$n_using(), resource$queue_size(), resource$size())
+  entry$changes[k, ] <- c(time, resource$n_using(), resource$queue_size(), resource$size(),
+                          as.numeric(plan))
   entry$n <- k
 }
 
@@ -150,9 +152,10 @@
 }
 
 # The plan of a model's changes of units (NULL without any): the times in
-# order, the changes at each (`steps`), the event each scheduled resource's
-# releases give the next patient in line (`resume`), and the function the
-# engine calls at each time.
+# order, the changes at each (`steps`) and the event each scheduled
+# resource's releases give the next patient in line (`resume`). It holds no
+# function, as a browser worker receives it (D331): .pex_des_args() adds the
+# function the engine calls at each time.
 .pex_res_plan <- function(model) {
   rs <- model$resources
   rx <- model$reactions
@@ -172,8 +175,7 @@
   }, "")
   steps <- steps[order(steps$time, match(steps$resource, rs$name)), , drop = FALSE]
   rownames(steps) <- NULL
-  list(times = unique(steps$time), steps = steps, resume = resume,
-       apply = .pex_res_plan_apply)
+  list(times = unique(steps$time), steps = steps, resume = resume)
 }
 
 # The changes at the plan's `k`-th time in the strategy whose resources are
@@ -190,6 +192,7 @@
     pending <- .pex_res_pending(resource)
     have <- resource$size() - pending
     want <- steps$units[j]
+    if (want == have) next
     if (want > have) {
       # Units still to be lost are kept first.
       kept <- min(pending, want - have)
@@ -200,7 +203,7 @@
       .pex_res_lose(resource, time)
     }
     .pex_res_pass_on(resource, plan$resume[[name]], time, queue, env)
-    if (!is.null(entry)) .pex_res_record(entry, resource, time)
+    if (!is.null(entry)) .pex_res_record(entry, resource, time, plan = TRUE)
   }
 }
 
@@ -242,6 +245,10 @@
   rows <- lapply(keys, function(key) {
     e <- log[[key]]
     m <- e$changes[seq_len(e$n), , drop = FALSE]
+    # Up to the last time a patient took or gave back a unit: changes of
+    # units after it would only stretch the time the averages cover.
+    by_patient <- which(m[, 5L] == 0)
+    if (length(by_patient) > 0L) m <- m[seq_len(max(by_patient)), , drop = FALSE]
     times <- c(0, m[, 1L])
     span <- diff(times)
     end <- times[length(times)]
@@ -279,6 +286,7 @@
 # What the table of resources shows, under it.
 .pex_res_note <- paste(
   "Each strategy's patients share their own units. Use and queues are averaged over time,",
-  "from the start to the resource's last change; the waits are those of the patients who",
-  "got a unit after queuing, not of those still waiting at the end. Units are those at the",
+  "from the start to the last time a patient took or gave back a unit; the waits are those",
+  "of the patients who got a unit after queuing, not of those still waiting at the end.",
+  "Units are those at the",
   "start; with units over time, the share in use is of the units the resource had.")

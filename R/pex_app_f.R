@@ -7236,9 +7236,11 @@ pexeasy_app <- function(model = NULL) {
                     error = function(e) conditionMessage(e))
       shiny::validate(shiny::need(!is.character(d), sub("^pex_patient_history\\(\\): ", "", d)))
       oc <- unique(r$outcomes[c("variable", "kind")])
-      out <- data.frame(Event = d$event, Time = .pex_fmt(d$time, 2),
-                        `Next event at` = .pex_fmt(d$until, 2),
-                        `Life years` = .pex_fmt(d$life_years, 3), check.names = FALSE)
+      backward <- isTRUE(attr(d, "backward"))
+      out <- data.frame(Event = d$event, Time = .pex_fmt(d$time, 2), check.names = FALSE)
+      if (backward) out$`Previous event at` <- .pex_fmt(d$from, 2) else
+        out$`Next event at` <- .pex_fmt(d$until, 2)
+      out$`Life years` <- .pex_fmt(d$life_years, 3)
       for (v in intersect(oc$variable, names(d))) {
         out[[v]] <- if (oc$kind[oc$variable == v][1L] == "cost") .pex_fmt_cost(d[[v]]) else
           .pex_fmt(d[[v]], 3)
@@ -7247,7 +7249,9 @@ pexeasy_app <- function(model = NULL) {
       out$`QALYs so far` <- .pex_fmt(d$qaly_so_far, 3)
       out$`Life years so far` <- .pex_fmt(d$ly_so_far, 3)
       out
-    }, caption = "One patient, step by step (discounted, from each event to the next)",
+    }, caption = paste("One patient, step by step: discounted values over each row's time,",
+                       "to the next event or, when outcomes accumulate backward, from the",
+                       "previous one"),
     caption.placement = "top")
     output$res_des_events <- shiny::renderTable({
       ev <- need_results()$events
@@ -9300,8 +9304,12 @@ pexeasy_app <- function(model = NULL) {
     ver_compared <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$ver_save, {
       name <- trimws(input$ver_name %||% "")
-      if (!nzchar(name)) name <- paste("Version", length(kept_versions()) + 1L)
       v <- kept_versions()
+      if (!nzchar(name)) {
+        k <- 1L
+        while (paste("Version", k) %in% names(v)) k <- k + 1L
+        name <- paste("Version", k)
+      }
       v[[name]] <- full_model()
       kept_versions(v)
       shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = name)

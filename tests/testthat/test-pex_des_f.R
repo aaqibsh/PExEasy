@@ -1936,7 +1936,7 @@ test_that("a model with resources warns when it is not constrained, draws in rea
   only_res <- beds_model()
   only_res$parameters <- rbind(only_res$parameters, data.frame(
     name = "spare", description = "", value = 1, dist = "fixed", se = NA, min = NA, max = NA,
-    dsa_low = NA, dsa_high = NA))
+    dsa_low = NA, dsa_high = NA, source = "", unit = "", confidential = FALSE))
   only_res$resources$expression[1] <- "n_beds + spare - 1"
   expect_false(any(grepl("spare", des_checks(only_res, "warning")$message)))
 })

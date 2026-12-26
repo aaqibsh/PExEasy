@@ -1387,8 +1387,8 @@ pex_copy_subtree <- function(model, node, under, suffix = " (copy)") {
 #'   analysis become their strategy's first policy.
 #' @export
 #' @examples
-#' m <- pex_example("diet_tree")
-#' p <- pex_tree_policies(m, "Failure")
+#' p <- pex_tree_policies(pex_example("migraine_tree"), "Emergency room")
+#' p$strategies$name
 pex_tree_policies <- function(model, decisions) {
   fn <- "pex_tree_policies(): "
   model <- .pex_read_model(model, "pex_tree_policies")
@@ -1431,6 +1431,11 @@ pex_tree_policies <- function(model, decisions) {
     for (k in seq_len(nrow(combos))) {
       chosen <- unlist(combos[k, ], use.names = FALSE)
       name <- paste0(base, ": ", paste(chosen, collapse = ", "))
+      if (nchar(name) > .pex_max_name_chars) {
+        stop(fn, "the strategy ", .pex_q(name), " would have a name longer than ",
+             .pex_max_name_chars, " characters; shorten the names of the strategy or the ",
+             "branches.", call. = FALSE)
+      }
       if (k == 1L) first[base] <- name
       desc <- strategies$description[s]
       new_strategies[[length(new_strategies) + 1L]] <- data.frame(
@@ -1439,11 +1444,12 @@ pex_tree_policies <- function(model, decisions) {
       rows <- x$node_values[x$node_values$strategy == base, , drop = FALSE]
       rows <- rows[!(rows$value == "probability" & rows$node %in% branches), , drop = FALSE]
       rows$strategy <- rep(name, nrow(rows))
-      picked <- rows[rep(NA_integer_, length(chosen)), , drop = FALSE]
+      # The chosen branch has probability 1 and the others 0.
+      picked <- rows[rep(NA_integer_, length(branches)), , drop = FALSE]
       picked$strategy <- name
-      picked$node <- chosen
+      picked$node <- branches
       picked$value <- "probability"
-      picked$expression <- "1"
+      picked$expression <- ifelse(branches %in% chosen, "1", "0")
       new_values[[length(new_values) + 1L]] <- rbind(rows, picked)
       copies[[name]] <- base
     }

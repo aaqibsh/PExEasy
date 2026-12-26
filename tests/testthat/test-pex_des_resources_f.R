@@ -16,7 +16,7 @@ test_that("the use of a resource is averaged over time", {
   e$name <- "beds"
   e$units <- 2
   e$n <- 3L
-  e$changes <- rbind(c(1, 1, 0, 2), c(2, 2, 1, 2), c(4, 1, 0, 2))
+  e$changes <- rbind(c(1, 1, 0, 2, 0), c(2, 2, 1, 2, 0), c(4, 1, 0, 2, 0))
   e$waits <- 1.5
   e$queued <- 1L
   assign("A\rbeds", e, envir = log)
@@ -61,4 +61,11 @@ test_that("a resource's units change at set times without taking units in use (D
   expect_equal(done(q4(1, "0.5: 0; 3: 1")), c(2, 6, 10, 15))
   v <- pex_validate(q4(1, "2: 1; 1: 3"))
   expect_true(any(grepl("increasing", v$message[v$severity == "error"])))
+  expect_equal(pex_run(q4(1, "100: 1"))$resources, pex_run(q4(1, ""))$resources)
+  u <- unclass(q4(1, "1: 3"))
+  u$settings$constrained <- FALSE
+  v <- pex_validate(.pex_as_model(u))
+  expect_true(any(grepl("need the patients to share", v$message[v$severity == "error"])))
+  u$resources$schedule <- ""
+  expect_null(pex_run(.pex_as_model(u))$resources)
 })

@@ -3,21 +3,24 @@
 #' Follow one simulated patient step by step
 #'
 #' The events of one patient of a patient-level simulation's base case, in
-#' time order: each event's time, the time to the patient's next event, each
+#' time order: each event's time, the time of the patient's next event, each
 #' outcome's discounted value from the event to the next (an outcome counted
 #' at events included), and the patient's discounted costs, QALYs and life
-#' years so far. It shows how the simulation treats a patient, to check the
-#' model or to explain it. The base case keeps the first 50 patients of each
-#' strategy.
+#' years so far. A model whose outcomes accumulate backward counts each
+#' row's values from the previous event to the event, and gives the
+#' previous event's time (`from`) in place of the next one's. It shows how
+#' the simulation treats a patient, to check the model or to explain it. The
+#' base case keeps the first 50 patients of each strategy.
 #'
 #' @param results The results of [pex_run()] for a patient-level simulation.
 #' @param strategy A strategy's name; by default the first.
 #' @param patient The patient's number, from 1 to 50.
 #'
 #' @return A data frame with `event`, `time`, `until` (the time of the next
-#'   event), `life_years` (discounted, to the next event), one column per
-#'   outcome, and `cost_so_far`, `qaly_so_far` and `ly_so_far` (costs as the
-#'   model's perspective counts them).
+#'   event; `from`, the previous event's, when outcomes accumulate backward),
+#'   `life_years` (discounted, over the row's time), one column per outcome,
+#'   and `cost_so_far`, `qaly_so_far` and `ly_so_far` (costs as the model's
+#'   perspective counts them); the attribute `backward` says which way.
 #' @export
 #' @examples
 #' \donttest{
@@ -47,7 +50,9 @@ pex_patient_history <- function(results, strategy = NULL, patient = 1L) {
     stop(fn, "the base case keeps the first ", max(h$patient), " patients of each ",
          "strategy; patient ", patient, " is not among them.", call. = FALSE)
   }
-  d <- d[order(d$time, seq_len(nrow(d))), setdiff(names(d), c("strategy", "patient")),
+  backward <- isTRUE(attr(h, "backward"))
+  d <- d[order(d$time, seq_len(nrow(d))),
+         setdiff(names(d), c("strategy", "patient", if (backward) "until" else "from")),
          drop = FALSE]
   oc <- results$outcomes[results$outcomes$strategy == strategy, , drop = FALSE]
   costs <- intersect(oc$variable[oc$kind == "cost"], names(d))
@@ -60,5 +65,6 @@ pex_patient_history <- function(results, strategy = NULL, patient = 1L) {
   d$qaly_so_far <- cumsum(sum_of(intersect(oc$variable[oc$kind == "qaly"], names(d))))
   d$ly_so_far <- cumsum(d$life_years)
   rownames(d) <- NULL
+  attr(d, "backward") <- backward
   d
 }

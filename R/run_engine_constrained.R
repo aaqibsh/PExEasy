@@ -358,8 +358,9 @@ run_engine_constrained <- function(arm_list,
       plan_k <- 1L
       # Process events while queue is not empty
       while (!queue_empty(event_queue)) {
-        while (plan_k <= plan_n &&
-               isTRUE(plan$times[plan_k] <= next_event(1L, event_queue)$time[1L])) {
+        while (plan_k <= plan_n) {
+          next_time <- next_event(1L, event_queue)$time[1L]
+          if (!isTRUE(is.finite(next_time) && plan$times[plan_k] <= next_time)) break
           .set_last_ctx("Error in engine:units over time", sens = input_list$sens,
                         simulation = input_list$simulation, arm = arm,
                         time = plan$times[plan_k], .warden_ctx = .warden_ctx)

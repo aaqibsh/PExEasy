@@ -1800,7 +1800,8 @@
     d <- file_data()
     curves <- rebuilt()
     values <- .pex_input_values(input, .pex_fit_session_inputs)
-    typed_text <- paste0(values$rb_points, values$rb_at_risk)
+    # Inputs the browser has not reported yet are empty text.
+    typed_text <- paste0(values$rb_points %||% "", values$rb_at_risk %||% "")
     if (is.null(d) && length(curves) == 0L && !grepl("[^[:space:]]", typed_text)) return(NULL)
     list(file_name = file_name, file = d, lines = data_lines,
          rebuilt = lapply(curves, function(x) {

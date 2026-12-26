@@ -9,3 +9,12 @@ test_that("one patient's steps add up to the patient's results", {
   expect_error(pex_patient_history(r, patient = 51), "first 50 patients")
   expect_error(pex_patient_history(pex_run(pex_example("hiv"))), "patient-level simulation")
 })
+
+test_that("a patient of a model that accumulates backward has times since the previous event", {
+  r <- pex_run(pex_example("markov_sim"))
+  h <- pex_patient_history(r, patient = 1)
+  p <- r$patients[r$patients$strategy == r$model$strategies$name[1] & r$patients$patient == 1, ]
+  expect_true(attr(h, "backward"))
+  expect_true("from" %in% names(h) && !"until" %in% names(h))
+  expect_equal(h$ly_so_far[nrow(h)], p$ly)
+})
