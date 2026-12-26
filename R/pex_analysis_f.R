@@ -4020,9 +4020,27 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
                                                  "survival", "trial_survival"),
                      n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL, wtp = NULL,
                      population = 1, seed = psa$seed, se = FALSE, followup = NULL,
-                     rate = NULL) {
+                     rate = NULL,
+                     method = c("regression", "importance", "gaussian", "moment_matching"),
+                     n_datasets = 1000L, q = 30L, n_inner = 1000L) {
   .pex_assert_psa(psa)
   design <- .pex_match_arg(design, "design", "pex_evsi")
+  method <- .pex_match_arg(method, "evsi_method", "pex_evsi")
+  if (method != "regression" && se) {
+    stop("pex_evsi(): standard errors are for the regression method only.", call. = FALSE)
+  }
+  if (method == "gaussian" && .pex_evsi_groups[[design]] != 1L) {
+    stop("pex_evsi(): the Gaussian approximation is for the designs of one parameter.",
+         call. = FALSE)
+  }
+  if (method == "moment_matching" &&
+      (.pex_psa_from_samples(psa) || isTRUE(psa$model$type == "des"))) {
+    stop("pex_evsi(): moment matching runs the model again, so it needs the PSA of a cohort ",
+         "model run by pex_run_psa().", call. = FALSE)
+  }
+  n_datasets <- .pex_check_n(n_datasets, "n_datasets", max = 1e5)
+  q <- .pex_check_n(q, "q", max = 1000)
+  n_inner <- .pex_check_n(n_inner, "n_inner", max = 1e5)
   .pex_check_population(population, "pex_evsi")
   if (!isTRUE(se) && !isFALSE(se)) {
     stop("pex_evsi(): 'se' must be TRUE or FALSE.", call. = FALSE)
@@ -4137,88 +4155,26 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+  # The model of moment matching (item 142), its prior draws of every
+  # parameter shared by its datasets and sizes, and the regression of the net
+  # benefits on the study's parameters that it rescales.
+  mm <- if (method == "moment_matching") {
+    .pex_evsi_mm_setup(psa, x, inb, n_sim, q, n_inner, wtp, ic)
+  }
   values <- vapply(n, function(size) {
-    fit <- switch(design,
-      binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb, posterior = se),
-      normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb,
-                                     posterior = se),
-      poisson = .pex_smooth_fit(stats::qpois(u[, 1L], size * followup * x[, 1L]), inb,
-                                posterior = se),
-      gamma_known = .pex_smooth_fit(stats::qgamma(u[, 1L], shape = size * x[, 1L]^2 / sd^2,
-                                                  rate = size * x[, 1L] / sd^2),
-                                    inb, posterior = se),
-      # The estimated log rate and log hazard ratio, normal with the variance
-      # of the exponential model's estimates for the events expected (D296).
-      survival = {
-        d <- size * (1 - exp(-x[, 1L] * followup))
-        .pex_smooth_fit(log(x[, 1L]) + stats::qnorm(u[, 1L]) / sqrt(d), inb, posterior = se)
-      },
-      trial_survival = {
-        d0 <- size * (1 - exp(-rate * followup))
-        d1 <- size * (1 - exp(-rate * x[, 1L] * followup))
-        .pex_smooth_fit(log(x[, 1L]) + sqrt(1 / d0 + 1 / d1) * stats::qnorm(u[, 1L]), inb,
-                        posterior = se)
-      },
-      trial_normal = {
-        means <- x + sd / sqrt(size) * stats::qnorm(u)
-        tryCatch(.pex_tensor_fit(means, inb, posterior = se), error = function(e) {
-          stop("pex_evsi(): the regression on the means of two groups of ", size,
-               " people failed (", conditionMessage(e), ").", call. = FALSE)
-        })
-      },
-      trial_binary = {
-        counts <- cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
-                        stats::qbinom(u[, 2L], size, x[, 2L]))
-        distinct <- apply(counts, 2L, \(v) length(unique(v)))
-        if (min(distinct) >= .pex_group_knots(2L)) {
-          tryCatch(.pex_tensor_fit(counts, inb, posterior = se), error = function(e) {
-            stop("pex_evsi(): the regression on the counts of two groups of ", size,
-                 " people failed (", conditionMessage(e), ").", call. = FALSE)
-          })
-        } else {
-          # The count with few values as a category: a regression on the
-          # other count for each of its values, whose posteriors are blocks of
-          # its rows.
-          level <- which.min(distinct)
-          by_level <- inb
-          blocks <- rep(list(list()), ncol(inb))
-          residual <- 0
-          for (rows in split(seq_len(n_sim), counts[, level])) {
-            # With se, each fit's posterior is for a residual variance of 1,
-            # scaled below.
-            f <- .pex_smooth_fit(counts[rows, 3L - level], inb[rows, , drop = FALSE],
-                                 posterior = se, sigma2 = if (se) rep(1, ncol(inb)))
-            by_level[rows, ] <- f
-            if (se) {
-              residual <- residual + attr(f, "residual")
-              for (j in seq_along(blocks)) {
-                blocks[[j]] <- c(blocks[[j]], lapply(attr(f, "posterior")[[j]], function(b) {
-                  b$rows <- if (is.null(b$rows)) rows else rows[b$rows]
-                  b
-                }))
-              }
-            }
-          }
-          if (se) {
-            # One residual variance for the fits of all values, as one model
-            # with a fit for each value has: a value with as many values of
-            # the other count as samples leaves no residual of its own.
-            scale <- unname(sqrt(residual["rss", ] / residual["df", ]))
-            attr(by_level, "posterior") <- lapply(seq_along(blocks), function(j) {
-              lapply(blocks[[j]], function(b) {
-                b$L <- b$L * scale[j]
-                b
-              })
-            })
-          }
-          by_level
-        }
-      })
+    stat <- .pex_evsi_statistic(design, size, x, u, sd, followup, rate)
+    fit <- switch(method,
+      regression = .pex_evsi_fit(design, stat, inb, se, size, n_sim),
+      importance = .pex_evsi_importance(design, size, x, u, inb, sd, followup, rate,
+                                        n_datasets),
+      gaussian = .pex_evsi_gaussian(design, size, x, inb, sd, followup, rate),
+      moment_matching = .pex_evsi_mm(mm, design, size, x, u, inb, sd, followup, rate))
     # As for the EVPPI: the mean of the row maxima minus the largest column
     # mean, never negative but for rounding.
     g <- cbind(0, fit)
-    best <- g[cbind(seq_len(n_sim), max.col(g, ties.method = "first"))]
-    evsi <- max(sum(best) / n_sim - max(colSums(g)) / n_sim, 0)
+    rows <- nrow(g)
+    best <- g[cbind(seq_len(rows), max.col(g, ties.method = "first"))]
+    evsi <- max(sum(best) / rows - max(colSums(g)) / rows, 0)
     if (!se) return(c(evsi, NA_real_))
     if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
     c(evsi, .pex_voi_se(fit, attr(fit, "posterior")))
@@ -4234,6 +4190,7 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   attr(out, "followup") <- followup
   attr(out, "rate") <- rate
   attr(out, "seed") <- seed
+  attr(out, "method") <- method
   .pex_voi_population(out, "evsi", population)
 }
 
@@ -4247,6 +4204,224 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
                     trial_survival = 2L)
 .pex_evsi_sd_designs <- c("normal_known", "trial_normal", "gamma_known")
 .pex_evsi_followup_designs <- c("poisson", "survival", "trial_survival")
+
+# The study's statistic for `size` people from the uniforms `u` and the
+# parameters' values `x` (a PSA's, one column per parameter): a vector, or a
+# matrix of the two groups' statistics (D106, D247, D296).
+.pex_evsi_statistic <- function(design, size, x, u, sd, followup, rate) {
+  switch(design,
+    binary = stats::qbinom(u[, 1L], size, x[, 1L]),
+    normal_known = x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]),
+    poisson = stats::qpois(u[, 1L], size * followup * x[, 1L]),
+    gamma_known = stats::qgamma(u[, 1L], shape = size * x[, 1L]^2 / sd^2,
+                                rate = size * x[, 1L] / sd^2),
+    # The estimated log rate and log hazard ratio, normal with the variance of
+    # the exponential model's estimates for the events expected (D296).
+    survival = {
+      d <- size * (1 - exp(-x[, 1L] * followup))
+      log(x[, 1L]) + stats::qnorm(u[, 1L]) / sqrt(d)
+    },
+    trial_survival = {
+      d0 <- size * (1 - exp(-rate * followup))
+      d1 <- size * (1 - exp(-rate * x[, 1L] * followup))
+      log(x[, 1L]) + sqrt(1 / d0 + 1 / d1) * stats::qnorm(u[, 1L])
+    },
+    trial_normal = x + sd / sqrt(size) * stats::qnorm(u),
+    trial_binary = cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
+                         stats::qbinom(u[, 2L], size, x[, 2L])))
+}
+
+# The regression of the net benefits `inb` on the statistic (Strong et al.
+# 2015): a smooth of one statistic, a tensor product of two; a two-group
+# binary trial whose count with fewer values takes fewer than five, a smooth
+# of the other count for each of its values.
+.pex_evsi_fit <- function(design, stat, inb, se, size, n_sim) {
+  if (!is.matrix(stat)) return(.pex_smooth_fit(stat, inb, posterior = se))
+  if (design == "trial_normal") {
+    return(tryCatch(.pex_tensor_fit(stat, inb, posterior = se), error = function(e) {
+      stop("pex_evsi(): the regression on the means of two groups of ", size,
+           " people failed (", conditionMessage(e), ").", call. = FALSE)
+    }))
+  }
+  counts <- stat
+  distinct <- apply(counts, 2L, \(v) length(unique(v)))
+  if (min(distinct) >= .pex_group_knots(2L)) {
+    return(tryCatch(.pex_tensor_fit(counts, inb, posterior = se), error = function(e) {
+      stop("pex_evsi(): the regression on the counts of two groups of ", size,
+           " people failed (", conditionMessage(e), ").", call. = FALSE)
+    }))
+  }
+  # The count with few values as a category: a regression on the other count
+  # for each of its values, whose posteriors are blocks of its rows.
+  level <- which.min(distinct)
+  by_level <- inb
+  blocks <- rep(list(list()), ncol(inb))
+  residual <- 0
+  for (rows in split(seq_len(n_sim), counts[, level])) {
+    # With se, each fit's posterior is for a residual variance of 1, scaled
+    # below.
+    f <- .pex_smooth_fit(counts[rows, 3L - level], inb[rows, , drop = FALSE],
+                         posterior = se, sigma2 = if (se) rep(1, ncol(inb)))
+    by_level[rows, ] <- f
+    if (se) {
+      residual <- residual + attr(f, "residual")
+      for (j in seq_along(blocks)) {
+        blocks[[j]] <- c(blocks[[j]], lapply(attr(f, "posterior")[[j]], function(b) {
+          b$rows <- if (is.null(b$rows)) rows else rows[b$rows]
+          b
+        }))
+      }
+    }
+  }
+  if (se) {
+    # One residual variance for the fits of all values, as one model with a
+    # fit for each value has: a value with as many values of the other count
+    # as samples leaves no residual of its own.
+    scale <- unname(sqrt(residual["rss", ] / residual["df", ]))
+    attr(by_level, "posterior") <- lapply(seq_along(blocks), function(j) {
+      lapply(blocks[[j]], function(b) {
+        b$L <- b$L * scale[j]
+        b
+      })
+    })
+  }
+  by_level
+}
+
+# The log-likelihood of each dataset's statistic `stat` (a vector, or a matrix
+# of two groups' statistics, a row per dataset) under each PSA sample's
+# parameters `x`: a matrix with a row per dataset and a column per sample
+# (item 142).
+.pex_evsi_loglik <- function(design, stat, x, size, sd, followup, rate) {
+  one <- function(s, f) outer(s, seq_len(nrow(x)), f)
+  switch(design,
+    binary = one(stat, \(s, j) stats::dbinom(s, size, x[j, 1L], log = TRUE)),
+    normal_known = one(stat, \(s, j) stats::dnorm(s, x[j, 1L], sd / sqrt(size), log = TRUE)),
+    poisson = one(stat, \(s, j) stats::dpois(s, size * followup * x[j, 1L], log = TRUE)),
+    gamma_known = one(stat, \(s, j) stats::dgamma(s, shape = size * x[j, 1L]^2 / sd^2,
+                                                  rate = size * x[j, 1L] / sd^2, log = TRUE)),
+    survival = one(stat, function(s, j) {
+      d <- size * (1 - exp(-x[j, 1L] * followup))
+      stats::dnorm(s, log(x[j, 1L]), 1 / sqrt(d), log = TRUE)
+    }),
+    trial_survival = one(stat, function(s, j) {
+      d0 <- size * (1 - exp(-rate * followup))
+      d1 <- size * (1 - exp(-rate * x[j, 1L] * followup))
+      stats::dnorm(s, log(x[j, 1L]), sqrt(1 / d0 + 1 / d1), log = TRUE)
+    }),
+    trial_normal = outer(stat[, 1L], x[, 1L], \(s, m) stats::dnorm(s, m, sd / sqrt(size),
+                                                                    log = TRUE)) +
+      outer(stat[, 2L], x[, 2L], \(s, m) stats::dnorm(s, m, sd / sqrt(size), log = TRUE)),
+    trial_binary = outer(stat[, 1L], x[, 1L], \(s, p) stats::dbinom(s, size, p, log = TRUE)) +
+      outer(stat[, 2L], x[, 2L], \(s, p) stats::dbinom(s, size, p, log = TRUE)))
+}
+
+# Importance sampling (Menzies 2016, item 142): each of the first
+# `n_datasets` samples' study gives the posterior mean of the net benefits as
+# the PSA samples' mean weighted by the study's likelihood under each, in
+# blocks of 100 datasets; a matrix with a row per dataset.
+.pex_evsi_importance <- function(design, size, x, u, inb, sd, followup, rate, n_datasets) {
+  k <- min(n_datasets, nrow(x))
+  stat <- .pex_evsi_statistic(design, size, x[seq_len(k), , drop = FALSE],
+                              u[seq_len(k), , drop = FALSE], sd, followup, rate)
+  out <- matrix(0, k, ncol(inb))
+  for (rows in split(seq_len(k), ceiling(seq_len(k) / 100))) {
+    st <- if (is.matrix(stat)) stat[rows, , drop = FALSE] else stat[rows]
+    ll <- .pex_evsi_loglik(design, st, x, size, sd, followup, rate)
+    ll <- ll - apply(ll, 1L, max)
+    w <- exp(ll)
+    out[rows, ] <- (w %*% inb) / rowSums(w)
+  }
+  out
+}
+
+# The Gaussian approximation (Jalal and Alarid-Escudero 2018, item 142): the
+# study's posterior mean of the parameter, on the scale of its statistic (the
+# log for the survival designs), is the prior mean plus sqrt(k) times each
+# sample's distance from it, k the share of the posterior's precision that
+# the study gives (its data's variance against the PSA's); the regression of
+# the net benefits on the parameter, read at those values, gives their
+# posterior means.
+.pex_evsi_gaussian <- function(design, size, x, inb, sd, followup, rate) {
+  log_scale <- design %in% c("survival", "trial_survival")
+  theta <- if (log_scale) log(x[, 1L]) else x[, 1L]
+  mu <- mean(theta)
+  v <- stats::var(theta)
+  m <- mean(x[, 1L])
+  data_var <- switch(design,
+    binary = m * (1 - m) / size,
+    normal_known = ,
+    gamma_known = sd^2 / size,
+    poisson = m / (size * followup),
+    survival = 1 / (size * (1 - exp(-m * followup))),
+    trial_survival = 1 / (size * (1 - exp(-rate * followup))) +
+      1 / (size * (1 - exp(-rate * m * followup))))
+  k <- v / (v + data_var)
+  shrunk <- mu + sqrt(k) * (theta - mu)
+  fit <- .pex_smooth_fit(theta, inb)
+  o <- order(theta)
+  vapply(seq_len(ncol(inb)), function(j) {
+    stats::approx(theta[o], fit[o, j], xout = shrunk, rule = 2, ties = mean)$y
+  }, numeric(length(shrunk)))
+}
+
+# Moment matching (Heath, Manolopoulou and Baio 2018, item 142): the
+# regression of the net benefits on the study's parameters (their EVPPI's),
+# the datasets' samples (`q` samples evenly spread over the first
+# parameter's values) and, for each dataset, prior draws of every parameter
+# of its own, shared by the sizes: draws shared by the datasets too would
+# give every dataset's posterior variance the same error.
+.pex_evsi_mm_setup <- function(psa, x, inb, n_sim, q, n_inner, wtp, ic) {
+  run_model <- .pex_psa_begin(psa$model, psa$scenario)$model
+  fit <- if (ncol(x) == 1L) .pex_smooth_fit(x[, 1L], inb) else .pex_tensor_fit(x, inb)
+  pick <- order(x[, 1L])[unique(round(seq(1, n_sim, length.out = min(q, n_sim))))]
+  priors <- lapply(seq_along(pick), \(k) pex_sample_parameters(run_model, n_inner, seed = NULL))
+  list(model = run_model, prep = .pex_prepare(run_model), fit = fit, pick = pick,
+       priors = priors, wtp = wtp, ic = ic)
+}
+
+# For each dataset at `size`, the posterior of the study's parameters by
+# sampling-importance-resampling of the PSA's values (weights the study's
+# likelihood), the model run on the dataset's prior draws with those values,
+# and the variance of the net benefits; their mean is the expected posterior
+# variance. The regression's values are rescaled to the variance the study
+# leaves to learn, the PSA's less that mean, which cannot exceed the
+# regression's own (the EVSI is at most the EVPPI): with S the regression's
+# covariance, the rescaling is S^-1/2 M^1/2 S^1/2, M = S^-1/2 T S^-1/2 for the
+# target T, its eigenvalues kept within 0 to 1.
+.pex_evsi_mm <- function(mm, design, size, x, u, inb, sd, followup, rate) {
+  pars <- colnames(x)
+  k <- ncol(inb)
+  post <- matrix(0, k, k)
+  for (h in seq_along(mm$pick)) {
+    i <- mm$pick[h]
+    stat <- .pex_evsi_statistic(design, size, x[i, , drop = FALSE], u[i, , drop = FALSE], sd,
+                                followup, rate)
+    ll <- drop(.pex_evsi_loglik(design, stat, x, size, sd, followup, rate))
+    w <- exp(ll - max(ll))
+    pm <- mm$priors[[h]]
+    draws <- sample.int(nrow(x), nrow(pm), replace = TRUE, prob = w)
+    pm[, pars] <- x[draws, , drop = FALSE]
+    out <- .pex_engine(mm$prep, pm, run_labels = \(r) paste("EVSI moment matching run", r))
+    nmb <- mm$wtp * out$qaly - out$cost
+    g <- nmb[, -mm$ic, drop = FALSE] - nmb[, mm$ic]
+    post <- post + stats::cov(g)
+  }
+  post <- post / length(mm$pick)
+  root <- function(m, inverse = FALSE, cap = Inf) {
+    e <- eigen((m + t(m)) / 2, symmetric = TRUE)
+    val <- pmin(pmax(e$values, 0), cap)
+    if (inverse) val <- ifelse(val > 1e-12 * max(val, 1e-300), 1 / val, 0)
+    e$vectors %*% diag(sqrt(val), length(val)) %*% t(e$vectors)
+  }
+  fit <- mm$fit
+  s_fit <- stats::cov(fit)
+  s_inv <- root(s_fit, inverse = TRUE)
+  m_root <- root(s_inv %*% (stats::cov(inb) - post) %*% s_inv, cap = 1)
+  centre <- colMeans(fit)
+  scaled <- sweep(fit, 2L, centre) %*% (s_inv %*% m_root %*% root(s_fit))
+  sweep(scaled, 2L, centre, "+")
+}
 
 # The studies of pex_evsi() in words, as the app's card and the methods name
 # them.

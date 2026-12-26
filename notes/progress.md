@@ -28518,6 +28518,10 @@ Built: `weights`, `entry` and `robust` in `pex_fit_survival()` (all distribution
 
 Built: the constraints section and rejection sampling; `pex_run_psa(parameters =)` and `.pex_psa_only()`; `pex_psa_extremes()` with plot; `pex_run_dsa(parameters, linked, used_only)` with `.pex_used_names()`/`.pex_used_parameters()`; strategies' `excluded` with `.pex_without_excluded()` at analysis entry points and the app's base case; `pex_plot_summary()`; `pex_fit_distribution()` and `pex_distribution(data =)`. App: constraints grid, PSA's chosen inputs, extremes plots, DSA links box, one-page summary card, calculator's sample data. Smoke checks: no constraint broken in 2,000 samples, the tornado's linked row, the summary page, the gamma and beta MLEs. Tests written, not run: test-pex_analysis_f.R (constraints, chosen inputs, DSA), test-pex_model_f.R (left out), test-pex_plot_psa_f.R (extremes), test-pex_plot_f.R (summary), test-pex_distribution_f.R (fits).
 
+## Batch 4 of the survey's gaps (items 127, 142; D352)
+
+Built: `R/pex_voi_f.R` (`pex_evppi_nested()`, `pex_voi_check()` with plot, `pex_evic()` with print); `pex_evsi(method, n_datasets, q, n_inner)` with `.pex_evsi_statistic()`, `.pex_evsi_fit()`, `.pex_evsi_loglik()`, `.pex_evsi_importance()`, `.pex_evsi_gaussian()`, `.pex_evsi_mm_setup()`, `.pex_evsi_mm()`; `pex_run_psa_subgroups()` reads the model for analysis (left-out strategies). App: EVSI method choice, regression check plot, EVIC line under the subgroups. Tests written, not run: test-pex_analysis_f.R (EVSI methods), test-pex_voi_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

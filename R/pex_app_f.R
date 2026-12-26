@@ -738,6 +738,7 @@ pexeasy_app <- function(model = NULL) {
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
+  evsi_method = "select",
   evsi_followup = "numeric", evsi_rate = "numeric", plot_palette = "select",
   dl_title = "text", dl_xmin = "numeric", dl_xmax = "numeric", dl_ymin = "numeric",
   dl_ymax = "numeric",
@@ -3450,6 +3451,7 @@ pexeasy_app <- function(model = NULL) {
       # The plot's height follows the number of subgroups.
       .pex_plot_output("sg_plot", "auto", readout = TRUE),
       .pex_table_div("sg_table"),
+      shiny::uiOutput("sg_evic"),
       .pex_table_div("sg_runs")),
     bslib::nav_panel(
       "Probabilistic (PSA)",
@@ -3688,12 +3690,29 @@ pexeasy_app <- function(model = NULL) {
                                                 "Numbers of people (per group for two groups)",
                                                 "10, 25, 50, 100, 250, 500, 1000",
                                                 width = "20rem", updateOn = "blur"),
-                               shiny::checkboxInput("evsi_se", "Standard errors (slower)"),
+                               # Item 142: other ways of estimating it.
+                               shiny::selectInput("evsi_method", "Method", c(
+                                 "Regression (Strong and others)" = "regression",
+                                 "Importance sampling (Menzies)" = "importance",
+                                 "Gaussian approximation (Jalal and others)" = "gaussian",
+                                 "Moment matching, runs the model (Heath and others)" =
+                                   "moment_matching"), width = "22rem"),
+                               shiny::conditionalPanel(
+                                 "input.evsi_method == 'regression'",
+                                 shiny::checkboxInput("evsi_se", "Standard errors (slower)")),
                                shiny::actionButton("run_evsi", "Estimate",
                                                    class = "btn-primary pex-btn-inline")),
                     shiny::uiOutput("evsi_note"),
                     .pex_plot_output("psa_evsi", 400, readout = TRUE),
-                    .pex_table_div("evsi_table")), "value_of_information"),
+                    .pex_table_div("evsi_table"),
+                    # Item 127: the regression behind the estimates.
+                    shiny::tags$details(
+                      shiny::tags$summary("Check the regression of the EVPPI of the parameter"),
+                      shiny::p(class = "small text-muted",
+                               "Residuals with a pattern against the fitted values, or a",
+                               "normal plot far from its line in the middle, point to a",
+                               "regression that does not follow the net benefit."),
+                      .pex_plot_output("evsi_check", 520))), "value_of_information"),
         .pex_expert(bslib::card(bslib::card_header("Net benefit of a study"),
                     shiny::p(class = "text-muted",
                              "What the study estimated under Value of a study is worth for",
@@ -8289,6 +8308,20 @@ pexeasy_app <- function(model = NULL) {
                          currency = sg_res()$res$model$settings$currency)
     }, height = sg_plot_height)
     output$sg_table <- shiny::renderTable(.pex_subgroup_table(sg_compare()), align = "llrrrrl")
+    # Item 127: what choosing each subgroup's best strategy is worth.
+    output$sg_evic <- shiny::renderUI({
+      r <- sg_res()
+      shiny::req(!is.null(r), nrow(r$res$model$subgroups) >= 2L,
+                 nrow(r$res$model$strategies) >= 2L)
+      e <- tryCatch(pex_evic(r$res), error = function(e) NULL)
+      shiny::req(!is.null(e))
+      cur <- r$res$model$settings$currency
+      shiny::p(class = "text-muted",
+               "Choosing each subgroup's best strategy instead of", shiny::strong(e$best_for_all),
+               "for everyone is worth", shiny::strong(paste(cur, format(signif(e$evic, 4),
+                                                                      big.mark = ","))),
+               "per person at the threshold (the expected value of individualized care).")
+    })
     output$sg_runs <- shiny::renderTable({
       r <- sg_res()
       shiny::req(!is.null(r), nrow(r$res$model$strategies) == 1L)
@@ -9023,8 +9056,11 @@ pexeasy_app <- function(model = NULL) {
       }
       out <- tryCatch(
         shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd,
-                                     se = isTRUE(input$evsi_se), followup = followup,
-                                     rate = rate),
+                                     se = isTRUE(input$evsi_se) &&
+                                       identical(input$evsi_method %||% "regression",
+                                                 "regression"),
+                                     followup = followup, rate = rate,
+                                     method = input$evsi_method %||% "regression"),
                             message = "Estimating the value of the study"),
         error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
@@ -9032,6 +9068,15 @@ pexeasy_app <- function(model = NULL) {
         })
       if (!is.null(out)) evsi_res(list(res = out, psa = r))
     })
+    output$evsi_check <- shiny::renderPlot({
+      p <- psa()
+      par <- input$evsi_parameter
+      shiny::validate(shiny::need(isTRUE(par %in% colnames(p$params)),
+                                  "Choose the study's parameter."))
+      chk <- tryCatch(pex_voi_check(p, par), error = function(e) conditionMessage(e))
+      shiny::validate(shiny::need(!is.character(chk), sub("^pex_[a-z_]+\\(\\): ", "", chk)))
+      plot(chk)
+    }, height = 520)
     # Shown while the PSA it was estimated from is the one shown.
     evsi_current <- shiny::reactive({
       e <- evsi_res()

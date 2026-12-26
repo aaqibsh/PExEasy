@@ -16,7 +16,11 @@ pex_evsi(
   seed = psa$seed,
   se = FALSE,
   followup = NULL,
-  rate = NULL
+  rate = NULL,
+  method = c("regression", "importance", "gaussian", "moment_matching"),
+  n_datasets = 1000L,
+  q = 30L,
+  n_inner = 1000L
 )
 }
 \arguments{

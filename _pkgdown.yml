@@ -198,6 +198,9 @@ reference:
       - pex_evppi
       - pex_evppi_curve
       - pex_evsi
+      - pex_evppi_nested
+      - pex_voi_check
+      - pex_evic
       - pex_enbs
       - pex_population
   - title: Budget impact

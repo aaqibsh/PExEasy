@@ -236,7 +236,7 @@ pex_run_psa_subgroups <- function(model, n_sim = 1000L, seed = 12345L, chunk_siz
                                   progress = NULL, cores = 1L,
                                   sampling = c("random", "latin", "sobol")) {
   fn <- "pex_run_psa_subgroups"
-  model <- .pex_read_model(model, fn)
+  model <- .pex_read_model(model, fn, analysis = TRUE)
   sampling <- .pex_match_arg(sampling, "sampling", fn)
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")

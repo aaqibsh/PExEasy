@@ -3190,3 +3190,16 @@ test_that("the DSA leaves out unused parameters and moves linked ones together (
   expect_identical(d2$unused, "unused_p")
   expect_error(pex_run_dsa(m, linked = list(c("c_H", "nope"))), "not a parameter")
 })
+
+test_that("the EVSI's other methods agree with the regression (item 142)", {
+  psa <- pex_run_psa(pex_example("thr"), n_sim = 1000, seed = 1)
+  est <- vapply(c("regression", "importance", "gaussian"), function(m) {
+    pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200, n = 250, method = m)$evsi
+  }, 1)
+  expect_true(all(est > 0))
+  expect_lt(max(est) / min(est), 1.5)
+  expect_error(pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", method = "gaussian"),
+               "one parameter")
+  expect_error(pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, method = "importance",
+                        se = TRUE), "regression method")
+})

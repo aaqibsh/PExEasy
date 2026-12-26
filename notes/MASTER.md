@@ -243,7 +243,7 @@ not run; the others are deferred below.
 | 124 | PSA of chosen inputs; inputs behind extreme results | A PSA that samples only chosen parameters, and a comparison of the inputs of the most extreme samples with all; survey H23, H52. | Med | S | Done |
 | 125 | DSA from the drivers; inputs that move together | The one-way analysis set up from the main drivers, and parameters linked to move together in it; survey G13, G14. | Med | S | Done |
 | 126 | A strategy left out of the analyses | A strategy kept in the model but left out of every analysis; survey J17. | Med | S | Done |
-| 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualized care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Med | M | Chosen |
+| 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualized care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Med | M | Done |
 | 128 | Transparency of a model's workings | Each cycle's transition matrix and calculations on screen, expected-value checks saved with the model, and one R script that reruns every analysis and the report; survey M09, M19, M20. | High | M | Chosen |
 | 129 | A presenter view | Chosen inputs as sliders with the results updating live, for meetings with stakeholders; survey L23, L25, L26. | High | M | Chosen |
 | 130 | Own pieces and templates; inputs from another model | Pieces and templates of one's own kept in the browser, and chosen inputs imported from another model file; survey L14, D15. | Med | S | Chosen |
@@ -258,7 +258,7 @@ not run; the others are deferred below.
 | 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Chosen |
 | 140 | Results kept with the model | Results saved in the model file and shown again when it is opened, without rerunning; survey K15. | Med | M | Chosen |
 | 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Low | M | Done |
-| 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Low | L | Chosen |
+| 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Low | L | Done |
 
 ### Deferred from the survey's gaps (26 December 2026)
 

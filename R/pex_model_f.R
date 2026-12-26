@@ -5,6 +5,7 @@
 .pex_choices <- list(
   type = c("markov", "psm", "des", "decision_tree"),
   side = c("upper", "lower"),
+  evsi_method = c("regression", "importance", "gaussian", "moment_matching"),
   correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   perspective = c("payer", "societal"),
