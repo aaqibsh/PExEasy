@@ -1,0 +1,262 @@
+{
+ "TreeAge Pro Healthcare": [
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.1007/s40273-017-0510-8",
+  "https://treeage.zendesk.com/hc/en-us/articles/360002682794",
+  "https://www.treeage.com/hc-features/markov/",
+  "https://www.treeage.com/help/Content/1-Introduction-Topics/Whats-New.htm",
+  "https://www.treeage.com/help/Content/13-Cost-Effectiveness-Analysis/3-Identifying-Optimal-Strategy.htm",
+  "https://www.treeage.com/help/Content/13-Cost-Effectiveness-Analysis/4-Net-Benefits-Calculations.htm",
+  "https://www.treeage.com/help/Content/2-Build-Decision-Trees-Topics/0-Intro-Build-Decision-Trees.htm",
+  "https://www.treeage.com/help/Content/20-Excel-related-topics/0-Intro-Excel-Rated-Topics.htm",
+  "https://www.treeage.com/help/Content/24-Markov-to-Excel/0-Intro-Markov-to-Excel.htm",
+  "https://www.treeage.com/help/Content/25-Using-Object-Interface/0-Intro-Using-Object-Interface.htm",
+  "https://www.treeage.com/help/Content/4-Printing-Presenting-Saving/4-Exporting-Graph-Images-from-TP.htm",
+  "https://www.treeage.com/help/Content/40-Patient-Level-Simulation/0-Intro-Patient-Level-Simulation.htm",
+  "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/10-Sensitivity-Tables.htm",
+  "https://www.treeage.com/help/Content/63-Sensitivity-Analysis-on-CEA-Models/8-Threshold-analysis.htm",
+  "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/1a-Creating-and-referencing-distributions-Wizard.htm",
+  "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/4-PSA-Outputs.htm",
+  "https://www.treeage.com/help/Content/66-Probabilistic-Sensitivty-Analysis-on-CE-Models/8-ExpectedVaueOfPerfectInformation.htm",
+  "https://www.treeage.com/help/Content/67-TPWeb-and-Model-Sharing/0-Intro-TPWeb.htm",
+  "https://www.treeage.com/help/Content/7-Navigating-TreeAge-Pro/3-Tree-Diagram-Editor.htm",
+  "https://www.treeage.com/help/Content/70-Markov-Model-Tools/2-Discounting-Rewards.htm",
+  "https://www.treeage.com/help/Content/70-Markov-Model-Tools/21-Within-cycle-correction.htm",
+  "https://www.treeage.com/help/Content/70-Markov-Model-Tools/25-Counting-time-in-state-tunnels.htm",
+  "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/6-Distribution-formulas-2024.htm",
+  "https://www.treeage.com/help/Content/88-Distributions-creating-editing-using/8-Multinormal-Distrributions-and-Correlated-Inputs.htm",
+  "https://www.treeage.com/help/Content/89-Tables-creating-editing-using/4a-FitDistToTable.htm",
+  "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/0-Intro-Partitioned-Survival-Analysis.htm",
+  "https://www.treeage.com/help/Content/91-Partitioned-Survival-Analysis/5-Survival-Functions.htm",
+  "https://www.treeage.com/help/Content/92-DES/0-Intro-DES.htm",
+  "https://www.treeage.com/help/Content/97-Calibration/0-Intro-Calibration.htm",
+  "https://www.treeage.com/help/Content/Home.htm",
+  "https://www.treeage.com/pricing/",
+  "https://www.treeage.com/products/system-requirements/"
+ ],
+ "Microsoft Excel (with VBA)": [
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.1007/s40273-017-0510-8",
+  "https://doi.org/10.17037/DATA.00002980",
+  "https://learn.microsoft.com/en-us/office/client-developer/excel/multithreaded-recalculation-in-excel",
+  "https://learn.microsoft.com/en-us/office/vba/api/overview/excel",
+  "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+  "https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios",
+  "https://support.microsoft.com/en-us/excel/work-with-vba-macros-in-excel-for-the-web",
+  "https://support.microsoft.com/en-us/office/5c1e076f-a9c9-41b8-8ace-f77b9642e2c2",
+  "https://support.microsoft.com/en-us/office/beta-inv-function-e84cb8aa-8df0-4cf6-9892-83a341d252eb",
+  "https://support.microsoft.com/en-us/office/calculate-multiple-results-by-using-a-data-table-e95e2487-6ca6-4413-ad12-77542a5ea50b",
+  "https://support.microsoft.com/en-us/office/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring-7152aa8b-b791-414c-a3bb-3024e46fb104",
+  "https://support.microsoft.com/en-us/office/define-and-solve-a-problem-by-using-solver-5d1a388f-079d-43ac-a7eb-f63e45925040",
+  "https://support.microsoft.com/en-us/office/display-the-relationships-between-formulas-and-cells-a59bef2b-3701-46bf-8ff1-d3518771d507",
+  "https://support.microsoft.com/en-us/office/gamma-inv-function-74991443-c2b0-4be5-aaab-1aa4d71fbb18",
+  "https://support.microsoft.com/en-us/office/import-or-export-text-txt-or-csv-files-5250ac4c-663c-47ce-937b-339e391393ba",
+  "https://support.microsoft.com/en-us/office/language-accessory-pack-for-microsoft-365-82ee1236-0f9a-45ee-9c72-05b026ee809f",
+  "https://support.microsoft.com/en-us/office/lognorm-inv-function-fe79751a-f1f2-4af8-a0a1-e151b2d4f600",
+  "https://support.microsoft.com/en-us/office/norm-inv-function-54b30935-fee7-493c-bedb-2278a9db7e13",
+  "https://support.microsoft.com/en-us/office/rand-function-4cbfa695-8869-4788-8d90-021ea9f5be73",
+  "https://support.microsoft.com/en-us/office/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value-320cb99e-f4a4-417f-b1c3-4f369d6e66c7",
+  "https://support.microsoft.com/en-us/office/use-the-analysis-toolpak-to-perform-complex-data-analysis-6c67ccf0-f4a9-487c-8dec-bdb5a2cefab6",
+  "https://support.microsoft.com/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929",
+  "https://www.microsoft.com/en-us/microsoft-365/excel"
+ ],
+ "@RISK and DecisionTools Suite (Lumivero, formerly Palisade)": [
+  "https://help-risk.lumivero.com/v8/en/@RISK/2-Simulation/1-Settings/Sampling-Settings.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/2-Simulation/2-Simulate/Advanced-Sensitivity-Analysis.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/2-Simulation/2-Simulate/Goal-Seek-Simulations.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Analysis/Sensitivity-Analysis.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Function/1-Distribution/RiskBeta.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Function/1-Distribution/RiskLognorm.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Function/1-Distribution/RiskPert.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Function/1-Distribution/RiskTriang.htm",
+  "https://help-risk.lumivero.com/v8/en/@RISK/Function/Distribution-Functions.htm",
+  "https://help-risk.lumivero.com/v8_2/es/@RISK/2-Simulation/2-Simulate/Goal-Seek-Simulations.htm",
+  "https://lumivero.com/products/atrisk/",
+  "https://shop.lumivero.com/risk-and-decision/at-risk",
+  "https://shop.lumivero.com/risk-and-decision/decisiontools-suite",
+  "https://support.microsoft.com/en-us/office/5c1e076f-a9c9-41b8-8ace-f77b9642e2c2",
+  "https://support.microsoft.com/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929"
+ ],
+ "Oracle Crystal Ball": [
+  "https://docs.oracle.com/cd/E36352_01/epm.1112/cb_user.pdf",
+  "https://docs.oracle.com/cd/F54702_01/index.htm",
+  "https://support.microsoft.com/en-us/office/5c1e076f-a9c9-41b8-8ace-f77b9642e2c2",
+  "https://support.microsoft.com/en-us/office/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value-320cb99e-f4a4-417f-b1c3-4f369d6e66c7",
+  "https://support.microsoft.com/office/xlookup-function-b7fd680e-6d10-43e6-84f9-88eae8bf5929"
+ ],
+ "Simul8 (Minitab)": [
+  "https://doi.org/10.3390/math11071602",
+  "https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/simul8-com/vba-and-simul8-com/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/advanced/integrations/spreadsheets/excel-connections/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/bounded-distribution/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/distributions/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/distributions/external-distributions/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/experiment-builder/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/results-and-validation/scenario-manager/",
+  "https://support.minitab.com/en-us/simul8/help-and-how-to/simulation-key-concepts/trials/",
+  "https://www.simul8.com/shop/",
+  "https://www.simul8.com/software/system-requirements"
+ ],
+ "AnyLogic": [
+  "https://anylogic.help/anylogic/experiments/calibration.html",
+  "https://anylogic.help/anylogic/experiments/monte-carlo-experiment.html",
+  "https://anylogic.help/anylogic/experiments/parameter-variation.html",
+  "https://anylogic.help/anylogic/experiments/sensitivity-analysis-experiment.html",
+  "https://anylogic.help/anylogic/introduction/release-notes.html",
+  "https://anylogic.help/anylogic/stochastic/probability-distributions.html",
+  "https://anylogic.help/anylogic/system-dynamics/index.html",
+  "https://anylogic.help/anylogic/system-dynamics/npv.html",
+  "https://anylogic.help/anylogic/ui/editions.html",
+  "https://anylogic.help/anylogic/ui/system-requirements.html"
+ ],
+ "Arena (Rockwell Automation)": [
+  "https://doi.org/10.2165/11313760-000000000-00000",
+  "https://doi.org/10.3390/math11071602",
+  "https://www.rockwellautomation.com/en-ca/products/software/arena-simulation/academic.html",
+  "https://www.rockwellautomation.com/en-ca/products/software/arena-simulation/support/system-requirements.html"
+ ],
+ "Amua": [
+  "https://github.com/zward/Amua",
+  "https://github.com/zward/Amua/blob/master/src/main/CEAHelper.java",
+  "https://github.com/zward/Amua/tree/master/src/lang",
+  "https://github.com/zward/Amua/wiki/Base-Case",
+  "https://github.com/zward/Amua/wiki/Batch-Runs",
+  "https://github.com/zward/Amua/wiki/Cluster-Run",
+  "https://github.com/zward/Amua/wiki/Distributions",
+  "https://github.com/zward/Amua/wiki/Document-Model",
+  "https://github.com/zward/Amua/wiki/Export",
+  "https://github.com/zward/Amua/wiki/FAQ",
+  "https://github.com/zward/Amua/wiki/Getting-Started",
+  "https://github.com/zward/Amua/wiki/Markov-Models",
+  "https://github.com/zward/Amua/wiki/Model-Calibration",
+  "https://github.com/zward/Amua/wiki/Model-Properties",
+  "https://github.com/zward/Amua/wiki/Parameters",
+  "https://github.com/zward/Amua/wiki/Scenarios",
+  "https://github.com/zward/Amua/wiki/Sensitivity-Analysis",
+  "https://github.com/zward/Amua/wiki/Tables",
+  "https://github.com/zward/Amua/wiki/Tutorials",
+  "https://github.com/zward/Amua/wiki/Value-of-Information",
+  "https://github.com/zward/Amua/wiki/Workspace"
+ ],
+ "OpenMarkov": [
+  "https://doi.org/10.1177/0272989X16685088",
+  "https://www.openmarkov.org/",
+  "https://www.openmarkov.org/docs/tutorial/tutorial-OpenMarkov-0.4.0.pdf",
+  "https://www.openmarkov.org/users.html"
+ ],
+ "SilverDecisions": [
+  "http://silverdecisions.pl/",
+  "https://github.com/SilverDecisions/SilverDecisions/wiki/3.-Actions-supported-by-application",
+  "https://github.com/SilverDecisions/SilverDecisions/wiki/6.-Working-with-variables",
+  "https://github.com/SilverDecisions/SilverDecisions/wiki/7.-Sensitivity-analysis",
+  "https://github.com/SilverDecisions/SilverDecisions/wiki/8.-Multiple-criteria-decision-analysis"
+ ],
+ "h\u0113Ro3 (with the h\u0113Romod engine)": [
+  "https://avalerehealth.com/thought-leadership/the-hero3-revolution-accelerating-and-empowering-heor-analytics-with-cutting-edge-digital-solutions/",
+  "https://github.com/PolicyAnalysisInc/heRoMod",
+  "https://github.com/PolicyAnalysisInc/heRoMod/blob/master/NAMESPACE",
+  "https://github.com/PolicyAnalysisInc/herosurv",
+  "https://heroapps.io/",
+  "https://www.prnewswire.com/news-releases/institute-for-clinical-and-economic-review-to-expand-deployment-of-new-health-economics-modeling-platform-300736923.html"
+ ],
+ "BaseCase (Certara)": [
+  "https://www.biospace.com/certara-launches-basecase-data-studio-enabling-pharma-and-medtech-clients-to-conduct-advanced-data-analyses-during-value-based-product-discussions",
+  "https://www.certara.com/blog/how-interactive-value-communication-tools-strengthen-the-value-proposition-in-healthcare/",
+  "https://www.certara.com/wp-content/uploads/2026/04/BaseCase-Fact-Sheet-8_5x11_DIGITAL_Rev_Final-2026.pdf"
+ ],
+ "heemod (R)": [
+  "https://cran.r-project.org/package=heemod",
+  "https://cran.r-project.org/web/packages/heemod/refman/heemod.html",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "hesim (R)": [
+  "https://cran.r-project.org/package=hesim",
+  "https://cran.r-project.org/web/packages/hesim/refman/hesim.html",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "dampack (R)": [
+  "https://cran.r-project.org/package=dampack",
+  "https://cran.r-project.org/web/packages/dampack/refman/dampack.html",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "BCEA and BCEAweb (R)": [
+  "https://cran.r-project.org/package=BCEA",
+  "https://cran.r-project.org/web/packages/BCEA/refman/BCEA.html",
+  "https://doi.org/10.1007/978-3-319-55718-2",
+  "https://gianluca--gianlucabaio.netlify.app/books/online/bcea/chapter5",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "voi (R)": [
+  "https://cran.r-project.org/package=voi",
+  "https://cran.r-project.org/web/packages/voi/refman/voi.html",
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.1201/9781003156109",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2"
+ ],
+ "survHE (R)": [
+  "https://cran.r-project.org/package=survHE",
+  "https://cran.r-project.org/web/packages/survHE/refman/survHE.html",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://doi.org/10.18637/jss.v095.i14",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "flexsurv with flexsurvcure (R)": [
+  "https://cran.r-project.org/package=flexsurv",
+  "https://cran.r-project.org/web/packages/flexsurv/refman/flexsurv.html",
+  "https://cran.r-project.org/web/packages/flexsurvcure/refman/flexsurvcure.html",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "rdecision (R)": [
+  "https://cran.r-project.org/package=rdecision",
+  "https://cran.r-project.org/web/packages/rdecision/refman/rdecision.html",
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2"
+ ],
+ "WARDEN (R)": [
+  "https://cran.r-project.org/package=WARDEN",
+  "https://cran.r-project.org/web/packages/WARDEN/refman/WARDEN.html",
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://jsanchezalv.github.io/WARDEN/",
+  "https://jsanchezalv.github.io/WARDEN/articles/example_colon_degeling.html",
+  "https://jsanchezalv.github.io/WARDEN/articles/example_ipd.html",
+  "https://jsanchezalv.github.io/WARDEN/articles/example_markov.html",
+  "https://jsanchezalv.github.io/WARDEN/articles/example_ssd_sobol.html",
+  "https://jsanchezalv.github.io/WARDEN/articles/inputs_selector.html"
+ ],
+ "simmer (R)": [
+  "https://cran.r-project.org/package=simmer",
+  "https://cran.r-project.org/web/packages/simmer/refman/simmer.html",
+  "https://doi.org/10.1007/s40258-025-00983-8",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://doi.org/10.18637/jss.v090.i02",
+  "https://www.zorginstituutnederland.nl/binaries/zinl/documenten/publicatie/2022/12/15/bijlage-richtlijn-kosteneffectiviteitsmodellen-in-r/Bijlage+bij+richtlijn+kosteneffectiviteitsmodellen+in+R+-+specificaties+packages+en+versies.pdf"
+ ],
+ "SAVI (Sheffield Accelerated Value of Information)": [
+  "https://savi.shef.ac.uk/SAVI/"
+ ],
+ "DARTH tools (darthtools, darthpack and tutorials)": [
+  "https://dark-peak-analytics.github.io/HTA_acceptance_living_document",
+  "https://doi.org/10.1007/s40273-019-00837-x",
+  "https://doi.org/10.1177/0272989X18754513",
+  "https://doi.org/10.1177/0272989X221103163",
+  "https://doi.org/10.1177/0272989X221121747",
+  "https://doi.org/10.1177/0272989X261437826",
+  "https://doi.org/10.12688/wellcomeopenres.15807.2",
+  "https://github.com/DARTH-git/darthpack",
+  "https://github.com/DARTH-git/darthtools",
+  "https://github.com/DARTH-git/darthtools/blob/main/NAMESPACE",
+  "https://github.com/hjalal/OpenTree"
+ ],
+ "IPDfromKM (R package and Shiny app)": [
+  "https://biostatistics.mdanderson.org/shinyapps/IPDfromKM",
+  "https://cran.r-project.org/package=IPDfromKM",
+  "https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html",
+  "https://doi.org/10.1186/s12874-021-01308-8"
+ ]
+}
