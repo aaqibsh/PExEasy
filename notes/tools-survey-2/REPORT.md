@@ -1,11 +1,29 @@
 # Features of health economic modeling tools: a bottom-up documentary survey, and where PExEasy stands
 
-Draft of 26 December 2026. Results are added when the consolidation and
-rating are complete; the methods below are final.
+26 December 2026.
 
 ## Summary
 
-To be written with the results.
+We surveyed 26 software tools for health economic modeling from their own
+documentation, built the list of features they document from the bottom up,
+and then rated PExEasy against that list. Claude agents (an AI system)
+extracted 1,924 features from the tools' manuals, help pages, vignettes,
+release notes and papers, read on 26 December 2026, and merged them into
+476 master features in 14 areas, with every merge, link and exclusion
+logged. No tool documents more than two-fifths of the list: TreeAge Pro
+Healthcare documents 190 of the features in full, Simul8 108, Amua 98, @RISK
+with the DecisionTools Suite 95 and AnyLogic 93, and most tools specialize
+in a few areas. PExEasy, rated against the same list by the same rules, has
+259 of the features in full and 106 in part, but it was rated from its own
+code and documentation by its developer, while the other tools were rated
+from their documentation alone, so its count is not directly comparable
+with theirs. Its clearest gaps are the editing and decision-analysis
+features of the decision-tree tools, optimization, the features of
+general-purpose simulation platforms, plots of the distribution of
+simulated outcomes, and the support and training of commercial vendors. A
+re-check of a random sample of the extracted features against their sources
+found none unsupported (0 of 47 that could be opened; 95% interval 0% to
+7.5%).
 
 ## 1. Background and aim
 
@@ -157,7 +175,8 @@ Every file of the survey is in this folder: the protocol and briefs, the
 inventories, the working files of each step, the logs, the master list, the
 matrix and the script. `build.py pool` and `build.py build` recompute the
 pooled tables, the merge log, the exclusions and the matrix from the agents'
-files.
+files, and `build.py report` the results tables, the list for checking by
+hand and the comparison page's data.
 
 ## 3. Results
 
@@ -270,13 +289,152 @@ to "in part". The features not confirmed in full are listed in `to-test.md`.
 
 ### 3.4 Coverage of the master list
 
-To be added.
+Of the 12,376 marks of the 26 tools, 10,551 (85%) are Not documented, 1,626
+Yes, 149 Partial and 50 No: each tool documents a small part of a list that
+is the union of all their features. The links of bundled tool features
+(protocol deviation 3) gave 298 of the 1,626 Yes marks; the programming and
+add-on rule (deviation 5) made 79 features that need the user's own
+programming, and 39 that come through add-ons that are separate or not
+known to be part of the tool, count as Partial. Seventeen master features
+have no tool with a Yes (only partial or marketing claims); 122 have one,
+and the median is three tools.
+
+| Tool | Yes | Partial | No | Not documented | Out of scope | Yes or Partial |
+|---|---:|---:|---:|---:|---:|---:|
+| **PExEasy** | 259 | 106 | 110 | 0 | 1 | 365 (77%) |
+| TreeAge Pro Healthcare | 190 | 4 | 0 | 282 | 0 | 194 (41%) |
+| Simul8 | 108 | 8 | 0 | 360 | 0 | 116 (24%) |
+| Amua | 98 | 1 | 10 | 367 | 0 | 99 (21%) |
+| @RISK and DecisionTools Suite | 95 | 5 | 2 | 374 | 0 | 100 (21%) |
+| AnyLogic | 93 | 8 | 0 | 375 | 0 | 101 (21%) |
+| hesim | 86 | 3 | 1 | 386 | 0 | 89 (19%) |
+| heemod | 83 | 4 | 13 | 376 | 0 | 87 (18%) |
+| DARTH tools | 71 | 31 | 0 | 374 | 0 | 102 (21%) |
+| WARDEN | 68 | 10 | 0 | 398 | 0 | 78 (16%) |
+| Oracle Crystal Ball | 63 | 7 | 2 | 404 | 0 | 70 (15%) |
+| OpenMarkov | 63 | 3 | 0 | 410 | 0 | 66 (14%) |
+| hēRo3 (with hēRomod) | 59 | 2 | 1 | 414 | 0 | 61 (13%) |
+| flexsurv with flexsurvcure | 58 | 1 | 0 | 417 | 0 | 59 (12%) |
+| SilverDecisions | 53 | 4 | 0 | 419 | 0 | 57 (12%) |
+| Microsoft Excel (with VBA) | 52 | 3 | 1 | 420 | 0 | 55 (12%) |
+| BCEA and BCEAweb | 51 | 1 | 6 | 418 | 0 | 52 (11%) |
+| rdecision | 49 | 4 | 2 | 421 | 0 | 53 (11%) |
+| Arena | 42 | 11 | 0 | 423 | 0 | 53 (11%) |
+| survHE | 42 | 4 | 0 | 430 | 0 | 46 (10%) |
+| dampack | 40 | 4 | 7 | 425 | 0 | 44 (9%) |
+| simmer | 37 | 13 | 0 | 426 | 0 | 50 (11%) |
+| voi | 34 | 3 | 2 | 437 | 0 | 37 (8%) |
+| SAVI | 29 | 2 | 1 | 444 | 0 | 31 (7%) |
+| DICE simulation (in Excel) | 23 | 12 | 2 | 439 | 0 | 35 (7%) |
+| BaseCase | 20 | 1 | 0 | 455 | 0 | 21 (4%) |
+| IPDfromKM | 19 | 0 | 0 | 457 | 0 | 19 (4%) |
+
+The counts follow the tools' purposes and the size of their documentation
+more than their quality. TreeAge, a commercial program for decision trees
+and Markov models with a large manual, documents the most features, across
+every area. The general-purpose simulation platforms (Simul8, AnyLogic,
+Arena) document many features of interface, computing and individual-level
+simulation and few of survival analysis or value of information; the Excel
+add-ins (@RISK, Crystal Ball) document distributions, sensitivity analysis
+and optimization; the R packages each cover their own field, such as
+flexsurv 44 of the 78 survival features, survHE 29 and voi 21 of the 29
+value-of-information features. The table of Yes marks per tool and area is
+in `results.md`.
 
 ### 3.5 PExEasy against the master list
 
-To be added.
+PExEasy has 259 of the 476 master features in full (54%), 106 in part, 110
+not, and leaves out one on purpose (transmission models of infectious
+disease). Its marks rest on its code, its help and its decision records,
+and every mark names the function, app page or file that supports it
+(`pexeasy.csv`).
 
-## 4. Limitations
+| Area | Features | Yes | Partial | No | Out of scope |
+|---|---:|---:|---:|---:|---:|
+| A. Decision trees and decision analysis | 29 | 7 | 10 | 12 | 0 |
+| B. Cohort state-transition and partitioned survival models | 21 | 17 | 2 | 2 | 0 |
+| C. Individual-level, discrete event and hybrid simulation | 43 | 25 | 8 | 9 | 1 |
+| D. Inputs, parameters and data | 19 | 8 | 8 | 3 | 0 |
+| E. Survival analysis and distribution fitting | 78 | 41 | 19 | 18 | 0 |
+| F. Calibration, optimization and statistical analysis | 12 | 3 | 2 | 7 | 0 |
+| G. Deterministic sensitivity and scenario analysis | 19 | 11 | 7 | 1 | 0 |
+| H. Probability distributions and probabilistic analysis | 53 | 34 | 11 | 8 | 0 |
+| I. Value of information | 29 | 15 | 2 | 12 | 0 |
+| J. Outcomes and economic evaluation results | 26 | 22 | 4 | 0 | 0 |
+| K. Model outputs, reports and export | 34 | 20 | 11 | 3 | 0 |
+| L. Interface, integration and computing | 53 | 29 | 10 | 14 | 0 |
+| M. Quality assurance, collaboration and security | 33 | 15 | 9 | 9 | 0 |
+| N. Licensing, support and learning resources | 27 | 12 | 3 | 12 | 0 |
+
+Its strongest areas are cohort and partitioned survival models (17 of 21),
+outcomes and economic evaluation results (22 of 26), probabilistic analysis
+(34 of 53) and survival analysis (41 of 78). Its weakest are decision trees
+and decision analysis (7 of 29), calibration, optimization and statistics
+(3 of 12), value of information methods (15 of 29) and licensing, support
+and learning (12 of 27).
+
+Features that many other tools document in full and PExEasy lacks or has
+only in part (the full list, with the tools, is in `results.md`) fall into
+six groups:
+
+- **Commercial products' services** that a free, open-source tool does not
+  have: paid licenses, editions, academic, network and trial licenses,
+  vendor support and training courses (N02 to N08, N20). These are not
+  capability gaps.
+- **Analysis and output features** of the broad modeling tools: plots of
+  the distribution of simulated outcomes (9 tools), documented run times
+  (10), lookup tables with interpolation (7), density and quantile
+  functions in formulas (7), user-defined outputs (7), links to spreadsheet
+  models (6), multi-way analysis over a grid (5), survival predictions for
+  covariate profiles (5), user-defined functions in formulas (4), a spider
+  diagram (4) and a number of runs set by a target precision (4).
+- **Decision-tree editing and decision analysis**: copying and pasting
+  subtrees (6), influence diagrams, Bayes' revision, logic nodes, linked
+  subtrees, several sequential decisions and risk attitude through utility
+  functions (2 or 3 each).
+- **Simulation-platform features**: resource and queue statistics (5),
+  stepping through a run (5), capacity schedules (4), reusable component
+  libraries (5), animation, hierarchical submodels and combined discrete
+  and continuous simulation (2 or 3 each).
+- **Optimization and general statistics** of the Excel add-ins:
+  constrained optimization (4), optimization of uncertain outputs,
+  multi-objective optimization and forecasting (2 or 3 each).
+- **Learning and community**: papers describing the tool (8), video
+  tutorials (5), a companion book (5) and a user community (4).
+
+PExEasy has in full 146 features that at most two other tools document in
+full, including 5 that none does (treatment sequence models, Sobol
+sampling, a check of the number of simulated individuals, extended
+cost-effectiveness analysis and model review checklists) and others that one
+tool shares, such as budget impact analysis (BaseCase), the expected net
+benefit of sampling and optimal sample size (voi), a model-building wizard
+(TreeAge), offline use and use on phones (BaseCase) and digitizing survival
+curves from images (IPDfromKM).
+
+## 4. Discussion
+
+Built from the tools' own documentation, the list shows how wide the field
+is: 476 features, most documented by one to three tools, and no tool
+documenting more than 40% of them. Read by area rather than as a total,
+the matrix shows where each tool is strong, and where PExEasy is: in cohort
+and partitioned survival models, survival analysis, probabilistic analysis
+and value of information, and in results and reporting for HTA. It is
+weaker in the editing of decision trees, in what general-purpose simulation
+platforms and Excel add-ins add (optimization, animation, resource
+schedules), and in what a commercial vendor provides (support, training,
+editions).
+
+For PExEasy's development, the survey gives a list of candidate features
+that other tools document and PExEasy lacks, ranked by how many tools
+document them. The analysis and output features (distribution plots of
+simulated outcomes, lookup tables with interpolation, multi-way grids, a
+spider diagram, survival predictions for covariate profiles, user-defined
+functions in formulas, runs set by a target precision) and the documented
+run times and a paper describing the tool are within its aims; the
+commercial services are not, and optimization and forecasting belong to
+general tools.
+
+## 5. Limitations
 
 - Documentation is not behavior: a documented feature may work otherwise,
   and some features are undocumented. No tool was installed or run except
@@ -300,8 +458,24 @@ To be added.
   with programming than their documentation of health economic features
   shows; their marks of Partial or Not documented do not mean a feature
   cannot be built in them.
+- PExEasy was rated from its code as well as its documentation, by its
+  developer, and every one of its marks is Yes, Partial or No, while a
+  feature that another tool's pages do not mention is Not documented. Its
+  count of Yes is therefore not comparable with the other tools' on equal
+  terms: theirs are lower bounds of what their documentation states.
+- The list is the union of all the tools' documented features, so a tool's
+  share of it says how much of the whole field it covers, not how well it
+  serves its own purpose; the counts per area are more informative.
+- A tool with a large manual documents more features than a focused tool
+  that does fewer things; the counts are not a ranking of quality.
+- A feature that no surveyed tool documents cannot be on the list, so the
+  survey cannot show what only PExEasy has.
+- Merging, linking bundled features and judging add-ons involved the
+  agents' judgment; their logs record every decision and
+  `work/agent-reports.md` lists the judgments they found hardest. Deviations 3 to 5 were decided after
+  some agents had reported, all before any rating.
 
-## 5. Files
+## 6. Files
 
 | File | What it holds |
 |---|---|
@@ -315,7 +489,12 @@ To be added.
 | `merge-log.csv`, `exclusions.csv` | Where each tool feature went, or why it was left out |
 | `matrix.csv` | Each tool's mark for each master feature, with its source |
 | `pexeasy.csv` | PExEasy's marks with their evidence |
+| `results.md` | The results tables, generated from the matrix |
 | `work/verification.csv` | The re-checked sample |
+| `work/also-covers-*.csv`, `work/addons-*.csv` | The links of bundled features and the add-on judgments |
+| `work/adjustments.csv` | The one change made to an agent's file, with its reason |
+| `work/agent-reports.md`, `work/agent-scripts/` | The agents' final reports, condensed, and their scripts |
+| `page/` | The data of the comparison page |
 | `to-test.md` | What a person can check by hand |
 | `build.py` | The script of the mechanical steps |
 
