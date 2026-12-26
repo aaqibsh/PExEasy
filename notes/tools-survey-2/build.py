@@ -347,7 +347,66 @@ def to_test():
             out.append(f"- **{clean(x.get('claim'))}** Why unconfirmed: "
                        f"{clean(x.get('why_unverified'))} How to check: {clean(x.get('how_to_test'))}")
         out.append("")
-    return out
+    return out + checked_sample() + marks_sample()
+
+
+def checked_sample():
+    """The re-checked features that the re-check could not confirm in full."""
+    path = os.path.join(WORK, "verification.csv")
+    if not os.path.exists(path):
+        return []
+    pool_rows = {r["key"]: r for r in read_csv(os.path.join(WORK, "pool.csv"))}
+    rows = [r for r in read_csv(path) if r["verdict"] != "confirmed"]
+    out = ["## 3. Re-checked features not confirmed in full", "",
+           "From the re-check of a random sample of the extracted features (two per tool) "
+           "against their sources by a separate agent. How to check: open the page and "
+           "read whether it supports the whole description.", ""]
+    for r in sorted(rows, key=lambda r: (r["verdict"], r["key"])):
+        p = pool_rows[r["key"]]
+        out.append(f"- **{TOOLS.get(p['tool'], (p['tool'],))[0]}, {clean(p['name'])}** "
+                   f"({r['verdict']}): {clean(p['description'])} Note: {clean(r['note'])} "
+                   f"Page: {r['checked_url']}")
+    return out + [""]
+
+
+def marks_sample(per_tool=2, n_pexeasy=30):
+    """A random sample of the marks, for a person to check against the sources."""
+    path = os.path.join(HERE, "matrix.csv")
+    if not os.path.exists(path):
+        return []
+    rng = random.Random(SEED)
+    name = {m["id"]: m for m in read_csv(os.path.join(HERE, "master-features.csv"))}
+    matrix = read_csv(path)
+    out = ["## 4. A random sample of the tools' marks", "",
+           f"{per_tool} marks of Yes or Partial per tool, and one No where a tool has any, "
+           f"drawn with seed {SEED}. How to check: open the source and read whether it shows "
+           "that the tool has the master feature as described (for No, that it lacks it).", ""]
+    by_tool = collections.defaultdict(list)
+    for r in matrix:
+        if r["tool"] != "pexeasy":
+            by_tool[r["tool"]].append(r)
+    for tool in sorted(by_tool):
+        rows = by_tool[tool]
+        have = [r for r in rows if r["mark"] in ("Yes", "Partial")]
+        no = [r for r in rows if r["mark"] == "No"]
+        pick = rng.sample(have, min(per_tool, len(have))) + rng.sample(no, min(1, len(no)))
+        for r in pick:
+            m = name[r["master_id"]]
+            out.append(f"- **{TOOLS.get(tool, (tool,))[0]}: {m['feature']}** ({r['master_id']}, "
+                       f"{r['mark']}). {clean(m['description'])} Evidence: "
+                       f"{clean(r['evidence'])} Source: {r['source_url']}")
+    own = [r for r in matrix if r["tool"] == "pexeasy"]
+    if own:
+        out += ["", "## 5. A random sample of PExEasy's marks", "",
+                f"{n_pexeasy} of PExEasy's marks, drawn with seed {SEED}. PExEasy's marks are "
+                "self-assessments; how to check: find the function or app page the evidence "
+                "names and try the feature (for No, look for it).", ""]
+        for r in sorted(rng.sample(own, min(n_pexeasy, len(own))), key=lambda r: r["master_id"]):
+            m = name[r["master_id"]]
+            out.append(f"- **{m['feature']}** ({r['master_id']}, {r['mark']}). "
+                       f"{clean(m['description'])} Evidence: {clean(r['evidence'])}"
+                       + (f" Note: {clean(r['note'])}" if r["note"] else ""))
+    return out + [""]
 
 
 if __name__ == "__main__":
