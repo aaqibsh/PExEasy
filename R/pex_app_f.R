@@ -3966,6 +3966,10 @@ pexeasy_app <- function(model = NULL) {
       # Find and replace in every formula at once (D341).
       shiny::actionButton("fr_open", "Replace", class = "btn-outline-secondary btn-sm",
                           title = "Find and replace in every formula of the model"),
+      # Ready-made pieces of a model (D345).
+      shiny::actionButton("pc_open", "Pieces", class = "btn-outline-secondary btn-sm",
+                          title = paste("Add a ready-made piece: an adverse event, a waning",
+                                        "effect or death from other causes")),
       # pex-app.js marks it while the model has unsaved changes.
       shiny::downloadButton("dl_json_nav", "Save", icon = NULL,
                             class = "btn-outline-primary btn-sm pex-save"))),
@@ -7739,6 +7743,132 @@ pexeasy_app <- function(model = NULL) {
       shiny::removeModal()
       shiny::showNotification(paste0("Replaced in ", n, if (n == 1L) " formula." else
                                        " formulas.", " Undo takes it back."), type = "message")
+    })
+    # Ready-made pieces (D345): the dialog is made from the model as it is
+    # when opened; the strategies it asks about must still be the model's.
+    pc_strategies <- character(0)
+    shiny::observeEvent(input$pc_open, {
+      m <- model()
+      if (!m$type %in% c("markov", "psm")) {
+        shiny::showModal(shiny::modalDialog(
+          title = "Ready-made pieces",
+          "Pieces are for Markov and partitioned survival models.", easyClose = TRUE))
+        return()
+      }
+      pc_strategies <<- m$strategies$name
+      shares <- lapply(seq_along(pc_strategies), function(k) {
+        shiny::numericInput(paste0("pc_ae_p_", k), paste("Share with it:", pc_strategies[k]),
+                            0, min = 0, max = 1, step = 0.01, width = "13rem")
+      })
+      shiny::showModal(shiny::modalDialog(
+        title = "Add a ready-made piece",
+        shiny::radioButtons("pc_kind", NULL,
+                            c("An adverse event at the start" = "ae",
+                              "A treatment effect that wanes" = "waning",
+                              "Death from other causes (a life table)" = "death")),
+        shiny::conditionalPanel(
+          "input.pc_kind == 'ae'",
+          shiny::p(class = "text-muted",
+                   "Some patients of each strategy have the event at the start: its cost,",
+                   "and the QALYs lost (the drop in utility times the weeks it lasts), are",
+                   "counted once at the start, in the cost category adverse_events."),
+          shiny::textInput("pc_ae_event", "Adverse event", "", placeholder = "nausea",
+                           width = "16rem"),
+          shiny::div(class = "pex-inline", shares),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("pc_ae_cost", "Cost of one", 0, min = 0,
+                                         width = "10rem"),
+                     shiny::numericInput("pc_ae_drop", "Drop in utility", 0, min = 0,
+                                         step = 0.01, width = "10rem"),
+                     shiny::numericInput("pc_ae_weeks", "Weeks it lasts", 0, min = 0,
+                                         width = "10rem"))),
+        shiny::conditionalPanel(
+          "input.pc_kind == 'waning'",
+          shiny::p(class = "text-muted",
+                   "The hazard ratio keeps its value until the year given, then moves to 1",
+                   "over the years given; the waned ratio is a new calculation."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("pc_wn_hr", "Hazard ratio",
+                                        c(m$parameters$name, m$calculations$name),
+                                        width = "14rem"),
+                     shiny::numericInput("pc_wn_start", "Wanes from year", 0, min = 0,
+                                         width = "10rem"),
+                     shiny::numericInput("pc_wn_years", "Over years", 1, min = 0,
+                                         width = "8rem"),
+                     shiny::selectInput("pc_wn_type", "How",
+                                        c("Linearly" = "linear", "Exponentially" = "exponential",
+                                          "At once" = "instant"), width = "10rem")),
+          if (m$type == "markov") {
+            shiny::checkboxInput("pc_wn_use", paste("Use the waned ratio in every formula that",
+                                                    "uses the ratio"), TRUE)
+          } else {
+            shiny::p(class = "text-muted",
+                     "A partitioned survival model's curve takes a ratio that changes over",
+                     "time only cycle by cycle: use the waned ratio in a curve written with",
+                     shiny::code("surv_from_tp()", .noWS = "after"), ".")
+          }),
+        shiny::conditionalPanel(
+          "input.pc_kind == 'death'",
+          shiny::p(class = "text-muted",
+                   "A country's life table, from the United Nations' World Population",
+                   "Prospects 2024, as the least risk of death at each age."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectizeInput("pc_dt_country", "Life table of",
+                                           .pex_life_table_choices(), width = "15rem"),
+                     shiny::selectInput("pc_dt_sex", "For",
+                                        c("Men and women" = "both", "Men" = "male",
+                                          "Women" = "female"), width = "10rem"),
+                     shiny::numericInput("pc_dt_age", "Age at the start", 50, min = 0,
+                                         max = 100, width = "9rem"))),
+        footer = shiny::tagList(shiny::modalButton("Close"),
+                                shiny::actionButton("pc_apply", "Add", class = "btn-primary")),
+        size = "l", easyClose = TRUE))
+    })
+    shiny::observeEvent(input$pc_apply, {
+      m <- model()
+      kind <- input$pc_kind %||% "ae"
+      num <- \(id) if (is.numeric(input[[id]]) && length(input[[id]]) == 1L) input[[id]] else
+        NA_real_
+      use <- m$type == "markov" && !isFALSE(input$pc_wn_use)
+      out <- tryCatch(switch(
+        kind,
+        ae = {
+          if (!identical(m$strategies$name, pc_strategies)) {
+            stop("the strategies have changed: open the dialog again.", call. = FALSE)
+          }
+          p <- vapply(seq_along(pc_strategies), \(k) num(paste0("pc_ae_p_", k)), numeric(1))
+          pex_add_adverse_event(m, input$pc_ae_event %||% "", stats::setNames(p, pc_strategies),
+                                num("pc_ae_cost"), num("pc_ae_drop"), num("pc_ae_weeks"))
+        },
+        waning = pex_add_waning(m, input$pc_wn_hr %||% "", num("pc_wn_start"),
+                                num("pc_wn_years"), input$pc_wn_type %||% "linear", use),
+        death = pex_add_background_mortality(m, input$pc_dt_country %||% "", num("pc_dt_age"),
+                                             input$pc_dt_sex %||% "both")),
+        error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        shiny::showNotification(sub("^pex_[a-z_]+\\(\\): ", "", out), type = "warning",
+                                duration = 12)
+        return()
+      }
+      note <- switch(
+        kind,
+        ae = paste("The adverse event's parameters are on the Parameters page and its values",
+                   "at the start on the Costs and utilities page; give the parameters",
+                   "distributions for the PSA."),
+        waning = {
+          hr <- input$pc_wn_hr
+          n <- if (use) nrow(.pex_formula_replacements(m, hr, paste0(hr, "_waned"), TRUE)) else 0L
+          paste0(hr, "_waned is a new calculation", if (use) paste0(
+            ", now in ", n, if (n == 1L) " formula" else " formulas", " in place of ", hr),
+            "; its parameters are ", hr, "_wane_start and ", hr, "_wane_years.")
+        },
+        death = paste("The life table life_table is now the least risk of death at each age",
+                      "(Settings)."))
+      set_model(out)
+      for (sec in grid_sections) push_grid(sec)
+      if (kind == "death") update_setting_inputs()
+      shiny::removeModal()
+      shiny::showNotification(paste("Added.", note, "Undo takes it back."), duration = 15)
     })
     shiny::observeEvent(input$tree_copy, {
       out <- tryCatch(pex_copy_subtree(model(), input$tree_copy_node, input$tree_copy_under,

@@ -28482,6 +28482,10 @@ D343. `.pex_des_histories()` (until, life years, outcomes), R/pex_patient_histor
 
 D344. pex-app.js (`pex-versions` handler, `stored_versions` on connecting, `versions_full`), R/pex_app_f.R (save, restore from the browser, *Forget it*, the Save card's button and texts), about.Rmd, pexeasy.Rmd and README texts. New test: in test-pex_app_f.R (3 expectations). Checked in Chromium on the desktop app: a version kept, the page reloaded, the version back and chosen; *Forget it* empties the store; the Save card's button removes it and later versions are not stored.
 
+## 11.229 Ready-made model pieces (item 114)
+
+D345. R/pex_pieces_f.R (`pex_add_adverse_event()`, `pex_add_waning()`, `pex_add_background_mortality()`, helpers), the app's *Pieces* button and dialog. New tests: test-pex_pieces_f.R (10 expectations) and the app's (3). Checked on `hiv`: an adverse event adds exactly 0.05 x 400 and 0.08 x 400 to the costs and 0.05 x 0.1 x 4 weeks of QALYs; the waning rewrites the calculation `rr`; the floor at age 90 lowers QALYs from 7.99 to 3.74; on `cancer_psm`, an adverse event in the progression-free state.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

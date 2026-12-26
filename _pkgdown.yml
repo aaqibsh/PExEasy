@@ -68,6 +68,7 @@ reference:
       - pex_thresholds
       - pex_life_table
       - pex_utility_norms
+      - pex_add_adverse_event
       - pex_eq5d
       - pex_analysis_settings
       - pex_validate

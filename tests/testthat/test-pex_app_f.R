@@ -1884,6 +1884,24 @@ test_that("named versions come back from the browser and can be forgotten (D344)
   })
 })
 
+test_that("the Pieces dialog adds an adverse event and death from other causes (D345)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(pc_open = 1)
+    session$setInputs(pc_kind = "ae", pc_ae_event = "nausea", pc_ae_p_1 = 0.1, pc_ae_p_2 = 0.2,
+                      pc_ae_cost = 100, pc_ae_drop = 0.1, pc_ae_weeks = 2, pc_apply = 1)
+    expect_true("c_nausea" %in% model()$parameters$name)
+    session$setInputs(undo = 1)
+    expect_false("c_nausea" %in% model()$parameters$name)
+    session$setInputs(pc_kind = "death", pc_dt_country = "GBR", pc_dt_age = 60,
+                      pc_dt_sex = "both", pc_apply = 2)
+    expect_identical(model()$settings$mortality_table, "life_table")
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
