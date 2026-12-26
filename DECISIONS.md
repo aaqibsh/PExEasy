@@ -9455,6 +9455,13 @@ later), **Open** (needs your input before going further).
 ### D292. A Markov model run person by person — Adopted
 - **What:** new R/pex_microsim_f.R: `pex_microsim(model, n, seed)` reuses `.pex_prepare()`'s compiled cells (`st$cells`, `st$sv`, `st$ev`, `st$bv`) with each person as one entry of the formulas' vectors: per cycle the calculations in order, the transitions of each person's state (complements as 1 minus the rest), a draw of the next state, values with the start, end or trapezoid weights of the start and end states, entry values on arriving, values at the start, the model's discount factors and category weights; `cycle_in_state` and `time_in_state` are each person's own, untruncated. Starting states are drawn from the cohort's starting shares. Refused: rates, Simpson's rule, the general population's floor and utility norms. The seed is local (the session's random numbers are restored). Counts of past events as formula variables are not added (gap L41). The results page's card *Person by person (microsimulation)*.
 - **Why:** person-level time in state without tunnel states; agreement with the cohort within Monte Carlo error is the built-in check.
+- **Not added (11.206, L41):** counts of past events as formula variables.
+  A cohort cannot hold them, so a model using them would be refused by the
+  base case, the DSA, the PSA and every other analysis, which run the
+  cohort; models whose risks depend on past events are patient-level
+  simulations (`type = "des"`), whose items count events (the example
+  `exacerbations`). `pex_microsim()` stays a check of a Markov model's time
+  in state.
 
 ### D293. A state-transition check of a partitioned survival model — Adopted
 - **What:** `pex_psm_to_stm(data, arm, pfs_time, pfs_event, os_time, os_event, distribution, unit, cycle_length, n_cycles)`: progression = a PFS event that is not a death at the same time; death before progression = a PFS event at the time of death; death after progression on the time from progression (clock time_in_state, a semi-Markov model); each fitted by `pex_fit_survival()` with the arm as group (no death before progression: probability 0); transitions out of progression-free as `competing_prob()` of the two cause-specific probabilities, complements C, utility 1 in alive states, no discounting, fits added with `pex_add_survival_fit()`, the fits kept as an attribute. `pex_compare_psm(psm, stm)`: undiscounted life years by alive state (matched by order) and in all, per shared strategy, with differences. Page 6a's panel uses the file's columns and the group column, compares with the current model when it is a PSM, and saves the check model.

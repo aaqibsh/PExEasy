@@ -737,6 +737,8 @@ pexeasy_app <- function(model = NULL) {
   evppi_se = "checkbox", evsi_design = "select", evsi_parameter = "select",
   evsi_parameter2 = "select", evsi_n = "text", evsi_sd = "numeric", evsi_se = "checkbox",
   evsi_followup = "numeric", evsi_rate = "numeric", plot_palette = "select",
+  dl_title = "text", dl_xmin = "numeric", dl_xmax = "numeric", dl_ymin = "numeric",
+  dl_ymax = "numeric",
   enbs_per_person = "numeric", enbs_per_person_low = "numeric",
   enbs_per_person_high = "numeric", enbs_setup = "numeric", enbs_setup_low = "numeric",
   enbs_setup_high = "numeric", enbs_smooth = "checkbox")
@@ -1485,6 +1487,19 @@ pexeasy_app <- function(model = NULL) {
           size <- shiny::isolate(c(cd[[paste0("output_", id, "_width")]],
                                    cd[[paste0("output_", id, "_height")]]))
           if (length(size) != 2L || any(!is.finite(size) | size <= 0)) size <- c(720, 450)
+          # The title and axis ranges of the setting Downloaded plots (L45); a
+          # range needs both ends, from lower to upper.
+          own <- shiny::isolate({
+            range <- function(a, b) {
+              v <- c(input[[a]], input[[b]])
+              if (length(v) == 2L && all(is.finite(v)) && v[1L] < v[2L]) v
+            }
+            title <- trimws(input$dl_title %||% "")
+            list(title = if (nzchar(title)) title, xlim = range("dl_xmin", "dl_xmax"),
+                 ylim = range("dl_ymin", "dl_ymax"))
+          })
+          old <- do.call(pex_plot_frame, own)
+          on.exit(do.call(pex_plot_frame, old), add = TRUE)
           shiny::isolate(.pex_plot_file(draw, file, kind, size[1L], size[2L]))
         })
     })
@@ -1950,7 +1965,18 @@ pexeasy_app <- function(model = NULL) {
           shiny::selectInput("plot_palette", "Plot colors",
                              c("Default" = "default",
                                "Color-blind safe (Okabe and Ito)" = "colorblind",
-                               "Greys, for printing" = "grey"))))),
+                               "Greys, for printing" = "grey")),
+          # A title and axis ranges of the user's own for the downloads (L45).
+          shiny::tags$fieldset(
+            shiny::tags$legend(class = "fs-6", "Downloaded plots"),
+            shiny::textInput("dl_title", "Title (blank: the plot's own)", ""),
+            shiny::div(class = "d-flex gap-2",
+                       shiny::numericInput("dl_xmin", "x axis from", NA, width = "8rem"),
+                       shiny::numericInput("dl_xmax", "to", NA, width = "8rem"),
+                       shiny::numericInput("dl_ymin", "y axis from", NA, width = "8rem"),
+                       shiny::numericInput("dl_ymax", "to", NA, width = "8rem")),
+            shiny::helpText("Ranges in the plot's own units (probabilities from 0 to 1); ",
+                            "they apply to the PNG, SVG and PDF downloads only."))))),
     bslib::nav_panel(
       "3. Health states", value = "states",
       .pex_intro(shiny::p(

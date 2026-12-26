@@ -1009,3 +1009,18 @@ test_that("the diagram marks states and arrows, and the model is drawn with the 
   expect_identical(utils::tail(m3$states$name, 1L), "Remission")
   expect_error(.pex_add_state(m, "Healthy"), "unique")
 })
+
+test_that("pex_plot_frame gives the plots a title and axis ranges of one's own (L45)", {
+  old <- pex_plot_frame(title = "Figure 1", xlim = c(0, 50000), ylim = c(0, 1))
+  on.exit(do.call(pex_plot_frame, old))
+  expect_identical(getOption("pexeasy.plot_frame")$title, "Figure 1")
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 30, seed = 1)
+  grDevices::pdf(NULL)
+  pex_plot_ceac(pex_ceac(psa, seq(0, 100000, 5000)))
+  usr <- graphics::par("usr")
+  grDevices::dev.off()
+  expect_equal(usr[1:2], c(0, 50000) + c(-1, 1) * 0.04 * 50000)
+  expect_error(pex_plot_frame(xlim = c(5, 1)), "two numbers from lower to upper")
+  do.call(pex_plot_frame, old)
+  expect_null(getOption("pexeasy.plot_frame"))
+})

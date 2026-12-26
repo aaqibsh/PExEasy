@@ -28394,6 +28394,10 @@ R/pex_price_f.R (`.pex_check_price_results()`, `.pex_report_prices()`, `.pex_met
 
 R/pex_model_f.R (`.pex_cols$outcomes$perspective`, `.pex_cat_weights()` for simulations, docs), R/pex_des_f.R (normalization, checks, `cost_weights` in the prepared model, totals of each run, patients' costs, yearly totals), R/pex_cost_f.R (`.pex_societal_costs()`, `pex_perspectives()` for simulations), R/pex_report_f.R (the table in a simulation's results), R/pex_app_f.R (results card), R/pex_app_grid_f.R (the outcomes grid's Perspective column). Test added in test-pex_des_f.R (its checks pass when run alone). Changed tests: test-pex_des_f.R, "a simulation model has its sections and settings": the outcomes' names now end with "perspective" (a new column, D278 changed).
 
+## 11.206 A title and axis ranges for plots (L45); counts of past events kept to simulations (L41)
+
+R/pex_plot_f.R (`pex_plot_frame()`; `.pex_frame()` reads the option `pexeasy.plot_frame`: ranges in every panel, the title in the page's first panel), R/pex_app_f.R (Settings: *Downloaded plots*, title and both ends of each axis, kept in session files; the download handlers set them around `.pex_plot_file()`), _pkgdown.yml. L41 recorded as by design (D292). Test added in test-pex_plot_f.R (passes when run alone).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

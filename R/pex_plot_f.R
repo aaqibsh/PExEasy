@@ -59,9 +59,15 @@
   widen <- function(lim, log) {
     if (!log) .pex_widen(lim) else if (diff(lim) > 0) lim else lim * c(0.5, 2)
   }
+  # A title and axis ranges of the user's own (pex_plot_frame(), L45): the
+  # ranges in every panel, the title in the first panel of the page.
+  own <- getOption("pexeasy.plot_frame")
+  if (!is.null(own$xlim)) xlim <- own$xlim
+  if (!is.null(own$ylim)) ylim <- own$ylim
   xlim <- widen(xlim, xlog)
   ylim <- widen(ylim, ylog)
   graphics::plot.new()
+  if (!is.null(own$title) && all(graphics::par("mfg")[1:2] == 1L)) main <- own$title
   graphics::plot.window(xlim, ylim, log = paste0(if (xlog) "x" else "", if (ylog) "y" else ""))
   log_ticks <- function(side, lim) {
     if (diff(log10(lim)) < 3) return(graphics::axTicks(side))
@@ -2550,6 +2556,45 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
   invisible(h)
 }
 
+
+#' A title and axis ranges for the plots
+#'
+#' Gives the plots drawn afterwards a title and axis ranges of your own (L45),
+#' as for a figure in a report: the ranges apply to every panel of a plot,
+#' the title to its first panel. The ranges are in the plot's own units, such
+#' as probabilities from 0 to 1 on an axis labeled in percent. The app's
+#' *Downloaded plots* setting does the same for its downloads. Plots that
+#' draw no axes, such as the model's diagram, keep their own.
+#'
+#' @param title A title, or `NULL` for each plot's own.
+#' @param xlim,ylim Two numbers, the lower and the upper end of the axis, or
+#'   `NULL` for each plot's own.
+#' @return The settings before, invisibly, to restore them with
+#'   `do.call(pex_plot_frame, old)`.
+#' @seealso [pex_plot_style()] for the colors.
+#' @export
+#' @examples
+#' old <- pex_plot_frame(title = "Figure 2. Acceptability", xlim = c(0, 50000))
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 100, seed = 1)
+#' pex_plot_ceac(pex_ceac(psa, seq(0, 50000, 1000)))
+#' do.call(pex_plot_frame, old)
+pex_plot_frame <- function(title = NULL, xlim = NULL, ylim = NULL) {
+  range_ok <- function(x) {
+    is.null(x) || (is.numeric(x) && length(x) == 2L && all(is.finite(x)) && x[1L] < x[2L])
+  }
+  if (!is.null(title) && !(is.character(title) && length(title) == 1L && !is.na(title))) {
+    stop("pex_plot_frame(): 'title' must be one piece of text, or NULL.", call. = FALSE)
+  }
+  if (!range_ok(xlim) || !range_ok(ylim)) {
+    stop("pex_plot_frame(): 'xlim' and 'ylim' must each be two numbers from lower to upper, ",
+         "or NULL.", call. = FALSE)
+  }
+  old <- getOption("pexeasy.plot_frame") %||% list()
+  own <- list(title = title, xlim = xlim, ylim = ylim)
+  own <- own[!vapply(own, is.null, logical(1))]
+  options(pexeasy.plot_frame = if (length(own)) own)
+  invisible(old)
+}
 
 #' Colors of the plots
 #'

@@ -103,6 +103,7 @@ reference:
       - pex_microsim
       - pex_plot_histories
       - pex_plot_style
+      - pex_plot_frame
       - pex_patient_spread
       - pex_nnt
       - pex_price_curve
