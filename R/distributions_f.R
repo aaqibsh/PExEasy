@@ -176,6 +176,72 @@ rgengamma <- function(n, mu = 0, sigma = 1, Q) {
   d$out
 }
 
+# The generalized F (item 141), as flexsurv's pgenf(), qgenf() and rgenf():
+# the generalized gamma where P is 0, and otherwise log T = mu + (sigma /
+# delta) log F with F an F variable (.pex_genf_shapes()). qgenf() and
+# rgenf() compute s1 and s2 as flexsurv does, so that a seed gives
+# flexsurv's draws; pgenf() takes PExEasy's survival of the curve, whose s1
+# and s2 keep their digits where P is small.
+pgenf <- function(q, mu = 0, sigma = 1, Q, P, lower.tail = TRUE, log.p = FALSE) {
+  .pex_dist_numeric(q = q, mu = mu, sigma = sigma, Q = Q, P = P)
+  if (length(q) == 0L) return(numeric(0))
+  n <- max(length(q), length(mu), length(sigma), length(Q), length(P))
+  q <- rep_len(q, n)
+  mu <- rep_len(mu, n)
+  sigma <- rep_len(sigma, n)
+  Q <- rep_len(Q, n)
+  P <- rep_len(P, n)
+  bad <- !.pex_genf_ok(mu, sigma, Q, P)
+  out <- rep(NA_real_, n)
+  below <- !bad & !is.na(q) & q < 0
+  out[below] <- .pex_dist_below(lower.tail, log.p)
+  todo <- !bad & !below & !is.na(P)
+  gg <- todo & P == 0
+  out[gg] <- pgengamma(q[gg], mu[gg], sigma[gg], Q[gg], lower.tail, log.p)
+  f <- todo & P != 0
+  log_s <- .pex_genf_logS(q[f], mu[f], sigma[f], Q[f], P[f])
+  value <- if (lower.tail) log(-expm1(log_s)) else log_s
+  out[f] <- if (log.p) value else exp(value)
+  out
+}
+
+qgenf <- function(p, mu = 0, sigma = 1, Q, P, lower.tail = TRUE, log.p = FALSE) {
+  d <- .pex_dist_prep(list(p = .pex_dist_p(p, lower.tail, log.p), mu = mu, sigma = sigma, Q = Q,
+                           P = P), .pex_genf_ok)
+  a <- d$args
+  x <- numeric(length(a$p))
+  gg <- a$P == 0
+  x[gg] <- qgengamma(a$p[gg], a$mu[gg], a$sigma[gg], a$Q[gg])
+  f <- !gg
+  tmp <- a$Q[f]^2 + 2 * a$P[f]
+  delta <- sqrt(tmp)
+  s1 <- 2 / (tmp + a$Q[f] * delta)
+  s2 <- 2 / (tmp - a$Q[f] * delta)
+  x[f] <- exp(log(stats::qf(a$p[f], 2 * s1, 2 * s2)) * a$sigma[f] / delta + a$mu[f])
+  d$out[d$ok] <- x
+  d$out
+}
+
+rgenf <- function(n, mu = 0, sigma = 1, Q, P) {
+  if (length(n) > 1L) n <- length(n)
+  d <- .pex_dist_prep(list(mu = mu, sigma = sigma, Q = Q, P = P), .pex_genf_ok, n)
+  a <- d$args
+  x <- numeric(length(a$P))
+  # As flexsurv: the generalized gamma's draws first, then the F's.
+  gg <- a$P == 0
+  x[gg] <- rgengamma(sum(gg), a$mu[gg], a$sigma[gg], a$Q[gg])
+  f <- !gg
+  if (any(f)) {
+    tmp <- a$Q[f]^2 + 2 * a$P[f]
+    delta <- sqrt(tmp)
+    s1 <- 2 / (tmp + a$Q[f] * delta)
+    s2 <- 2 / (tmp - a$Q[f] * delta)
+    x[f] <- exp(log(stats::rf(sum(f), 2 * s1, 2 * s2)) * a$sigma[f] / delta + a$mu[f])
+  }
+  d$out[d$ok] <- x
+  d$out
+}
+
 # flexsurv's dbase() (quantiles, `p` first) and rbase() (draws): the arguments
 # recycled to one length; NaN where a parameter is out of range or NaN, or a
 # probability outside 0 to 1; NA where an argument is NA; `ok` the other
@@ -233,4 +299,12 @@ rgengamma <- function(n, mu = 0, sigma = 1, Q) {
   bad <- !is.na(sigma) & sigma < 0
   if (any(bad)) warning("Negative scale parameter \"sigma\"", call. = FALSE)
   !bad
+}
+
+.pex_genf_ok <- function(mu, sigma, Q, P) {
+  bad_sigma <- !is.na(sigma) & sigma < 0
+  if (any(bad_sigma)) warning("Negative scale parameter \"sigma\"", call. = FALSE)
+  bad_p <- !is.na(P) & P < 0
+  if (any(bad_p)) warning("Negative shape parameter \"P\"", call. = FALSE)
+  !(bad_sigma | bad_p)
 }

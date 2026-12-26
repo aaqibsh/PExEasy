@@ -10,6 +10,7 @@
 \alias{tp_lognormal}
 \alias{tp_gamma}
 \alias{tp_gengamma}
+\alias{tp_genf}
 \alias{tp_spline}
 \alias{tp_spline_odds}
 \alias{tp_spline_normal}
@@ -21,6 +22,7 @@
 \alias{surv_lognormal}
 \alias{surv_gamma}
 \alias{surv_gengamma}
+\alias{surv_genf}
 \alias{tp_pwexp}
 \alias{surv_pwexp}
 \alias{surv_spline}
@@ -44,6 +46,8 @@ tp_gamma(time, cycle_length, shape, rate)
 
 tp_gengamma(time, cycle_length, mu, sigma, Q)
 
+tp_genf(time, cycle_length, mu, sigma, Q, P)
+
 tp_spline(time, cycle_length, gamma, knots)
 
 tp_spline_odds(time, cycle_length, gamma, knots)
@@ -65,6 +69,8 @@ surv_lognormal(time, meanlog, sdlog)
 surv_gamma(time, shape, rate)
 
 surv_gengamma(time, mu, sigma, Q)
+
+surv_genf(time, mu, sigma, Q, P)
 
 tp_pwexp(time, cycle_length, cuts, rates)
 
@@ -154,6 +160,15 @@ with \eqn{w = (\log t - mu) / sigma}{w = (log(t) - mu) / sigma} and
 gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 lower tail when Q < 0, and the lognormal with \code{meanlog = mu} and
 \code{sdlog = sigma} when Q = 0.
+\item \code{tp_genf()} (\code{"genf"}, the generalized F of Prentice 1975): with
+\eqn{\delta = \sqrt{Q^2 + 2P}}{delta = sqrt(Q^2 + 2 * P)},
+\eqn{s_1 = 2 / (\delta (\delta + Q))}{s1 = 2 / (delta * (delta + Q))}
+and \eqn{s_2 = 2 / (\delta (\delta - Q))}{s2 = 2 / (delta * (delta -
+  Q))}, log T is mu plus sigma / delta times the log of an F variable with
+\eqn{2 s_1}{2 * s1} and \eqn{2 s_2}{2 * s2} degrees of freedom; P must
+be above 0. It is the generalized gamma as P falls to 0, and the
+log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
+\eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
 \item \code{tp_spline()}, \code{tp_spline_odds()} and \code{tp_spline_normal()}
 (\code{flexsurvspline()}, the flexible parametric models of Royston and Parmar
 2002): a natural cubic spline of log time,

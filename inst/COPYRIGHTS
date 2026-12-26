@@ -165,7 +165,8 @@ by others, so that the app also runs in a web browser:
 - The survival helpers (surv_*(), tp_*()), pex_survival_fit() and
   pex_fit_survival(): the parametrizations of the flexsurv package
   (Christopher Jackson; GPL (>= 2)), whose fitted models
-  pex_survival_fit() reads.
+  pex_survival_fit() reads; with weights, the spline knots at weighted
+  quantiles as flexsurvspline()'s quantile_weighted().
 - R/distributions_f.R: the Gompertz, log-logistic, Weibull (proportional
   hazards) and generalized gamma distribution functions of flexsurv 2.4.0
   (Christopher Jackson; GPL (>= 2)), written again in base R with its

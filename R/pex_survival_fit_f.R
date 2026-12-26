@@ -8,12 +8,14 @@
 # parametrization.
 .pex_fit_helpers <- c(exp = "exponential", weibull = "weibull", weibull.quiet = "weibull",
                       weibullPH = "weibull_ph", gompertz = "gompertz", llogis = "loglogistic",
-                      lnorm = "lognormal", gamma = "gamma", gengamma = "gengamma")
+                      lnorm = "lognormal", gamma = "gamma", gengamma = "gengamma",
+                      genf = "genf")
 
 .pex_fit_labels <- c(exponential = "exponential", weibull = "Weibull",
                      weibull_ph = "Weibull, proportional hazards", gompertz = "Gompertz",
                      loglogistic = "log-logistic", lognormal = "lognormal", gamma = "gamma",
-                     gengamma = "generalized gamma", spline = "spline, hazard scale",
+                     gengamma = "generalized gamma", genf = "generalized F",
+                     spline = "spline, hazard scale",
                      spline_odds = "spline, odds scale", spline_normal = "spline, normal scale")
 
 .pex_software_labels <- c(flexsurv = "flexsurv", survreg = "survival's survreg()",

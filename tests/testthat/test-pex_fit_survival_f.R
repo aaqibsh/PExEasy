@@ -1070,3 +1070,55 @@ test_that("spline knots can be placed at chosen times (item 134)", {
   expect_error(pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
                                 distributions = "spline_1", knots = 100), "between")
 })
+
+test_that("weights and delayed entry give flexsurv's likelihood (item 122)", {
+  skip_if_not_installed("flexsurv")
+  set.seed(11)
+  d <- data.frame(t = rweibull(300, 1.3, 5), arm = rep(c("A", "B"), each = 150))
+  d$cens <- runif(300, 2, 12)
+  d$status <- as.integer(d$t <= d$cens)
+  d$time <- pmin(d$t, d$cens)
+  d$entry <- runif(300, 0, 1)
+  d <- d[d$entry < d$time, ]
+  d$w <- runif(nrow(d), 0.2, 2)
+  for (dist in c("weibull", "lognormal")) {
+    fs <- flexsurv::flexsurvreg(survival::Surv(entry, time, status) ~ arm, data = d, dist = dist,
+                                weights = w)
+    px <- pex_fit_survival(d, "time", "status", "os", group = "arm", distributions = dist,
+                           weights = "w", entry = "entry")[[dist]]
+    expect_equal(px$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  }
+  sp <- flexsurv::flexsurvspline(survival::Surv(time, status) ~ arm, data = d, k = 1, weights = w)
+  px <- pex_fit_survival(d, "time", "status", "os", group = "arm", distributions = "spline_1",
+                         weights = "w")$spline_1
+  expect_equal(px$statistics$log_likelihood, sp$loglik, tolerance = 1e-6)
+  expect_equal(px$curve$knots, unname(sp$knots), tolerance = 1e-10)
+  d1 <- transform(d, w = 1)
+  robust <- pex_fit_survival(d1, "time", "status", "os", distributions = "weibull",
+                             weights = "w")$weibull
+  plain <- pex_fit_survival(d1, "time", "status", "os", distributions = "weibull")$weibull
+  expect_equal(robust$parameters$value, plain$parameters$value, tolerance = 1e-6)
+  expect_false(isTRUE(all.equal(robust$parameters$se, plain$parameters$se)))
+  expect_error(pex_fit_survival(transform(d, entry = time), "time", "status", "os",
+                                entry = "entry"), "not before")
+  expect_error(pex_fit_survival(transform(d, w = -1), "time", "status", "os", weights = "w"),
+               "at least 0")
+})
+
+test_that("the generalized F is fitted as flexsurv fits it (item 141)", {
+  skip_if_not_installed("flexsurv")
+  set.seed(5)
+  x <- flexsurv::rgenf(600, 1.2, 0.6, 0.4, 1.5)
+  g <- rep(c("a", "b"), each = 300)
+  x[g == "b"] <- x[g == "b"] * 1.6
+  cens <- runif(600, 1, 25)
+  d <- data.frame(time = pmin(x, cens), event = as.integer(x <= cens), g = g)
+  fs <- flexsurv::flexsurvreg(survival::Surv(time, event) ~ g, data = d, dist = "genf")
+  px <- pex_fit_survival(d, "time", "event", "os", group = "g", distributions = "genf")$genf
+  expect_equal(px$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  expect_equal(px$parameters$value, unname(fs$res[, "est"]), tolerance = 1e-3)
+  expect_false("genf" %in% names(pex_fit_survival(d, "time", "event", "os")))
+  bc <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                         distributions = "genf")
+  expect_match(attr(bc, "table")$note, "generalized gamma")
+})

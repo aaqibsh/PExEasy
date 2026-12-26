@@ -86,7 +86,9 @@ pex_fit_estimates <- function(fits, level = 0.95) {
 #' @param distributions The curves, by default all of them.
 #'
 #' @return A data frame with a row per person and curve: `distribution`,
-#'   `group` (`NA` without groups), `time`, `event` and `residual`.
+#'   `group` (`NA` without groups), `time`, `event`, `residual`, and, for a
+#'   fit with delayed entry, `entry_residual`, the cumulative hazard at the
+#'   person's entry, from which they count (item 122).
 #' @seealso [pex_fit_estimates()]
 #' @export
 #'
@@ -125,9 +127,22 @@ pex_fit_residuals <- function(fits, distributions = names(fits)) {
       s <- .pex_fit_survival_values(fits[[nm]], g, years[w])
       r[w] <- -log(pmax(s, .Machine$double.xmin))
     }
-    data.frame(distribution = nm,
-               group = if (is.null(dat$group)) NA_character_ else dat$levels[groups],
-               time = dat$time, event = dat$event, residual = r, stringsAsFactors = FALSE)
+    out <- data.frame(distribution = nm,
+                      group = if (is.null(dat$group)) NA_character_ else dat$levels[groups],
+                      time = dat$time, event = dat$event, residual = r,
+                      stringsAsFactors = FALSE)
+    if (!is.null(dat$entry)) {
+      re <- numeric(length(years))
+      entry_years <- dat$entry / .pex_unit_per_year[[dat$unit]]
+      for (g in unique(groups)) {
+        w <- which(groups == g & entry_years > 0)
+        if (length(w) == 0L) next
+        se <- .pex_fit_survival_values(fits[[nm]], g, entry_years[w])
+        re[w] <- -log(pmax(se, .Machine$double.xmin))
+      }
+      out$entry_residual <- re
+    }
+    out
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
@@ -136,13 +151,19 @@ pex_fit_residuals <- function(fits, distributions = names(fits)) {
 
 # The Nelson-Aalen cumulative hazard of right-censored data at each event
 # time (ties summed): the events at a time over those still at risk there.
-.pex_nelson_aalen <- function(time, event) {
+.pex_nelson_aalen <- function(time, event, w = NULL, entry = NULL) {
   t <- sort(time)
   at <- sort(unique(time[event == 1]))
   if (length(at) == 0L) return(data.frame(time = numeric(), cumhaz = numeric()))
-  d <- tabulate(match(time[event == 1], at), length(at))
-  at_risk <- length(t) - findInterval(at, t, left.open = TRUE)
-  data.frame(time = at, cumhaz = cumsum(d / at_risk))
+  if (is.null(w) && is.null(entry)) {
+    d <- tabulate(match(time[event == 1], at), length(at))
+    at_risk <- length(t) - findInterval(at, t, left.open = TRUE)
+  } else {
+    risk <- .pex_risk_sets(time, event, at, w, entry)
+    d <- risk$events
+    at_risk <- risk$at_risk
+  }
+  data.frame(time = at, cumhaz = cumsum(ifelse(at_risk > 0, d / at_risk, 0)))
 }
 
 # The residual plot of plot.pex_survival_fits(): each curve's Nelson-Aalen
@@ -153,9 +174,10 @@ pex_fit_residuals <- function(fits, distributions = names(fits)) {
     stop(sub("^pex_fit_residuals\\(\\)", "plot()", conditionMessage(e)), call. = FALSE)
   })
   k <- match(distributions, c(names(.pex_mle_dists), .pex_spline_fits))
+  dat <- attr(fits, "data")
   na <- lapply(distributions, function(d) {
     r <- res[res$distribution == d, , drop = FALSE]
-    .pex_nelson_aalen(r$residual, r$event)
+    .pex_nelson_aalen(r$residual, r$event, dat$weights, r$entry_residual)
   })
   top <- max(1, unlist(lapply(na, \(z) c(z$time, z$cumhaz))), na.rm = TRUE)
   labels <- c("Line of equality", vapply(fits[distributions], \(cv) cv$curve$label, ""))

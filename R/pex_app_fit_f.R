@@ -376,6 +376,11 @@
                       "and 1 - Phi(w) when Q = 0, where w = (log(t) - mu) / sigma and u = ",
                       "exp(Q * w) / Q^2", flexsurv, ": Prentice's generalized gamma, the Weibull ",
                       "when Q = 1 and the gamma when Q = sigma."),
+    genf = paste0("log T = mu + sigma / delta * log F, F an F variable with 2 s1 and 2 s2 ",
+                  "degrees of freedom, delta = sqrt(Q^2 + 2 P), s1 = 2 / (delta (delta + Q)) ",
+                  "and s2 = 2 / (delta (delta - Q))", flexsurv, ": Prentice's generalized F, ",
+                  "the generalized gamma as P falls to 0 and the log-logistic when Q = 0 and ",
+                  "P = 1."),
     spline = paste0("S(t) = exp(-exp(s(x)))", spline),
     spline_odds = paste0("S(t) = 1 / (1 + exp(s(x)))", spline),
     spline_normal = paste0("S(t) = Phi(-s(x))", spline))
@@ -537,8 +542,8 @@
 }
 
 .pex_fit_ui <- function() {
-  dists <- names(.pex_mle_dists)
-  dist_choices <- stats::setNames(dists, .pex_fit_labels[dists])
+  dists <- .pex_mle_default
+  dist_choices <- stats::setNames(names(.pex_mle_dists), .pex_fit_labels[names(.pex_mle_dists)])
   splines <- c("spline", "spline_odds", "spline_normal")
   is_spline <- "['spline', 'spline_odds', 'spline_normal'].indexOf(input.pc_dist)"
   bslib::nav_panel(
@@ -581,6 +586,12 @@
                    shiny::selectInput("fit_background",
                                       "Background hazard column (optional, relative survival)",
                                       character(0), width = "16rem"),
+                   # Case weights and delayed entry (item 122).
+                   shiny::selectInput("fit_weights", "Case weights column (optional)",
+                                      character(0), width = "14rem"),
+                   shiny::selectInput("fit_entry",
+                                      "Entry time column (optional, delayed entry)",
+                                      character(0), width = "16rem"),
                    # Survival known from outside the trial (D301).
                    shiny::textAreaInput("fit_external",
                                         "Survival known from outside the trial (optional)",
@@ -611,7 +622,34 @@
                        shiny::actionButton("stm_run", "Fit and compare", class = "mt-4"),
                        shiny::downloadButton("stm_download", "Save the check model (.json)",
                                              class = "mt-4")),
-            shiny::uiOutput("stm_result")))),
+            shiny::uiOutput("stm_result")),
+          # Multi-state data of any structure (item 138).
+          bslib::accordion_panel(
+            "Fit a multi-state model (any structure)",
+            shiny::p(class = "text-muted",
+                     "For data with a row per person and move they could make from the state",
+                     "they are in (the long form of mstate's msprep()): each move is fitted",
+                     "with the distributions ticked below, the other moves out of its state",
+                     "counted as censoring, and the moves of lowest AIC make a cohort model.",
+                     "The group column, if any, gives the strategies."),
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("ms_from", "From state", character(0), width = "10rem"),
+                       shiny::selectInput("ms_to", "To state", character(0), width = "10rem"),
+                       shiny::selectInput("ms_start", "Time entering", character(0),
+                                          width = "10rem"),
+                       shiny::selectInput("ms_stop", "Time leaving", character(0),
+                                          width = "10rem"),
+                       shiny::selectInput("ms_status", "Move made (1 or 0)", character(0),
+                                          width = "11rem")),
+            shiny::radioButtons("ms_clock", "Each move's time",
+                                c("Since entering the state (semi-Markov)" = "reset",
+                                  "Since the start (Markov)" = "forward"), inline = TRUE),
+            shiny::div(class = "pex-inline",
+                       shiny::actionButton("ms_run", "Fit the moves", class = "mt-2"),
+                       shiny::actionButton("ms_open", "Open as the model", class = "mt-2"),
+                       shiny::downloadButton("ms_download", "Save the model (.json)",
+                                             class = "mt-2")),
+            shiny::uiOutput("ms_result")))),
       shiny::conditionalPanel(
         "input.fit_source == 'published'",
         shiny::p(class = "text-muted",
@@ -1007,7 +1045,8 @@
         if (ncol(x) > length(shown)) ", ...", "."))
     }
     columns <- c("Choose a column" = "", names(x))
-    for (id in c("stm_pfs_time", "stm_pfs_event", "stm_os_time", "stm_os_event")) {
+    for (id in c("stm_pfs_time", "stm_pfs_event", "stm_os_time", "stm_os_event", "ms_from",
+                 "ms_to", "ms_start", "ms_stop", "ms_status")) {
       shiny::updateSelectInput(session, id, choices = columns, selected = "")
     }
     shiny::updateSelectInput(session, "fit_time", choices = columns, selected = "")
@@ -1017,6 +1056,9 @@
     shiny::updateSelectInput(session, "fit_covariates", choices = names(x), selected = character(0))
     shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(x)),
                              selected = "")
+    for (id in c("fit_weights", "fit_entry")) {
+      shiny::updateSelectInput(session, id, choices = c("None" = "", names(x)), selected = "")
+    }
     for (id in c("sw_arm", "sw_treated")) {
       shiny::updateSelectInput(session, id, choices = c("Choose a column" = "", names(x)),
                                selected = "")
@@ -1068,6 +1110,76 @@
       r <- stm()
       if (is.null(r$model)) {
         writeLines("Fit the check model first.", file)
+      } else {
+        pex_write_json(r$model, file)
+      }
+    })
+
+  # Multi-state data of any structure (item 138).
+  ms <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$ms_run, {
+    x <- file_data()
+    ids <- c(input$ms_from, input$ms_to, input$ms_start, input$ms_stop, input$ms_status)
+    if (is.null(x) || length(ids) < 5L || any(!nzchar(ids))) {
+      ms(list(error = "Read a file and choose its five columns of states, times and moves."))
+      return()
+    }
+    dists <- intersect(input$fit_dists %||% character(0), names(.pex_mle_dists))
+    if (length(dists) == 0L) {
+      ms(list(error = "Tick at least one distribution."))
+      return()
+    }
+    m <- model()
+    group <- input$fit_group %||% ""
+    res <- shiny::withProgress(message = "Fitting the moves", tryCatch({
+      f <- pex_fit_multistate(x, ids[1L], ids[2L], ids[3L], ids[4L], ids[5L],
+                              distributions = dists, clock = input$ms_clock %||% "reset",
+                              group = if (nzchar(group)) group,
+                              unit = input$fit_unit %||% "years")
+      built <- pex_multistate_model(f, cycle_length = m$settings$cycle_length,
+                                    n_cycles = m$settings$n_cycles)
+      list(fits = f, model = built)
+    }, error = function(e) list(error = sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)))))
+    ms(res)
+  })
+  output$ms_result <- shiny::renderUI({
+    r <- ms()
+    if (is.null(r)) return(NULL)
+    if (!is.null(r$error)) return(shiny::p(class = "text-danger", r$error))
+    tr <- r$fits$transitions
+    best <- .pex_ms_best(r$fits)[tr$name]
+    aic <- vapply(seq_len(nrow(tr)), function(k) {
+      if (is.na(best[k])) return(NA_real_)
+      tb <- r$fits$table
+      tb$aic[tb$transition == tr$name[k] & tb$distribution == best[k]]
+    }, 1)
+    shiny::tagList(
+      shiny::renderTable(data.frame(
+        Move = paste(tr$from, "to", tr$to), Events = .pex_report_num(tr$events),
+        Curve = ifelse(tr$events == 0, "(no events: left out)",
+                       ifelse(is.na(best), "(none converged)", .pex_fit_labels[best])),
+        AIC = ifelse(is.na(aic), "", format(round(aic, 1), nsmall = 1)), check.names = FALSE),
+        align = "lrlr"),
+      shiny::p(class = "text-muted",
+               "Open the model to see it in the app, or save it; its alive states have a",
+               "utility of 1, so its QALYs are life years until you add costs and utilities."))
+  })
+  shiny::observeEvent(input$ms_open, {
+    r <- ms()
+    if (is.null(r$model)) {
+      shiny::showNotification("Fit the moves first.", type = "warning")
+      return()
+    }
+    set_model(r$model)
+    show_model()
+    shiny::showNotification("The multi-state model is open.", type = "message")
+  })
+  output$ms_download <- shiny::downloadHandler(
+    filename = function() "multistate_model.json",
+    content = function(file) {
+      r <- ms()
+      if (is.null(r$model)) {
+        writeLines("Fit the moves first.", file)
       } else {
         pex_write_json(r$model, file)
       }
@@ -1272,7 +1384,9 @@
     args <- list(data = d, time = time, event = event, name = name, group = group,
                  unit = value("fit_unit"), clock = clock, cure = cure,
                  covariates = if (length(input$fit_covariates) > 0L) input$fit_covariates,
-                 background = if (chosen(value("fit_background"))) value("fit_background"))
+                 background = if (chosen(value("fit_background"))) value("fit_background"),
+                 weights = if (chosen(value("fit_weights"))) value("fit_weights"),
+                 entry = if (chosen(value("fit_entry"))) value("fit_entry"))
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         args$external <- .pex_parse_external(input$fit_external)
@@ -1901,6 +2015,10 @@
                                                   names(d)))
     shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(d)),
                              selected = column("fit_background"))
+    for (id in c("fit_weights", "fit_entry")) {
+      shiny::updateSelectInput(session, id, choices = c("None" = "", names(d)),
+                               selected = column(id))
+    }
     # Saved ticks wait for their groups; none saved leaves the page's rule (new
     # groups are ticked).
     ticks <- as.character(unlist(values$fit_groups))
@@ -1936,7 +2054,7 @@
 .pex_fit_session_inputs <- c(
   fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
   fit_group = "select", fit_groups = "group", fit_covariates = "multi",
-  fit_background = "select",
+  fit_background = "select", fit_weights = "select", fit_entry = "select",
   fit_external = "textarea", fit_name = "text",
   fit_cure = "select",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",

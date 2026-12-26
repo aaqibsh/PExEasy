@@ -238,7 +238,7 @@ not run; the others are deferred below.
 | 119 | Fit diagnostics | A table of each fit's parameters with 95% intervals, residual plots and the hazard ratio over time from fitted models; survey E45, E34, E43. | High | M | Done |
 | 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitized one: a plot, the largest gap and other error measures; survey E51. | Med | S | Done |
 | 121 | A distribution fitted to data for a parameter | Sample data (such as patients' costs) fitted by candidate distributions, compared, and the chosen fit put into a parameter; survey E74. | Med | M | Chosen |
-| 122 | Delayed entry and case weights in survival fits | Left-truncated data and weighted fits (such as after matching), with robust standard errors; survey E20, E23. | Med | M | Chosen |
+| 122 | Delayed entry and case weights in survival fits | Left-truncated data and weighted fits (such as after matching), with robust standard errors; survey E20, E23. | Med | M | Done |
 | 123 | Constraints between sampled parameters | PSA samples kept in order where they must be, such as a worse state's utility below a better one's; survey H14. | High | M | Chosen |
 | 124 | PSA of chosen inputs; inputs behind extreme results | A PSA that samples only chosen parameters, and a comparison of the inputs of the most extreme samples with all; survey H23, H52. | Med | S | Chosen |
 | 125 | DSA from the drivers; inputs that move together | The one-way analysis set up from the main drivers, and parameters linked to move together in it; survey G13, G14. | Med | S | Chosen |
@@ -254,10 +254,10 @@ not run; the others are deferred below.
 | 135 | Decimal commas | A setting that reads 0,5 as a half; survey D17. | Low | S | Chosen |
 | 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Chosen |
 | 137 | Cycle lengths that change within a model | Such as monthly cycles in the first year and yearly cycles after; survey B13. | Med | L | Chosen |
-| 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Med | L | Chosen |
+| 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Med | L | Done |
 | 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Chosen |
 | 140 | Results kept with the model | Results saved in the model file and shown again when it is opened, without rerunning; survey K15. | Med | M | Chosen |
-| 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Low | M | Chosen |
+| 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Low | M | Done |
 | 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Low | L | Chosen |
 
 ### Deferred from the survey's gaps (26 December 2026)

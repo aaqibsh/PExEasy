@@ -808,3 +808,22 @@ test_that("test_positive(), ppv() and npv() revise a probability by a test (item
                          2L, "f"), c(0.09 / 0.27, 0.18 / 0.34))
   expect_error(ppv(1.2, 0.9, 0.8), "prevalence")
 })
+
+test_that("surv_genf() and tp_genf() are flexsurv's generalized F (item 141)", {
+  skip_if_not_installed("flexsurv")
+  t <- c(0.3, 1, 2.5, 6, 20)
+  expect_equal(surv_genf(t, 1.2, 0.6, 0.4, 1.5),
+               flexsurv::pgenf(t, 1.2, 0.6, 0.4, 1.5, lower.tail = FALSE), tolerance = 1e-12)
+  expect_equal(surv_genf(t, 0.3, 0.8, -1.2, 1e-4),
+               flexsurv::pgenf(t, 0.3, 0.8, -1.2, 1e-4, lower.tail = FALSE), tolerance = 1e-10)
+  expect_equal(surv_genf(t, 0.3, 0.8, 0, 1), surv_loglogistic(t, sqrt(2) / 0.8, exp(0.3)))
+  expect_equal(tp_genf(1, 0.5, 1.2, 0.6, 0.4, 1.5),
+               1 - surv_genf(1.5, 1.2, 0.6, 0.4, 1.5) / surv_genf(1, 1.2, 0.6, 0.4, 1.5))
+  expect_error(surv_genf(1, 1, 1, 0.5, 0), "P")
+  set.seed(3)
+  a <- PExEasy:::rgenf(5, 1.2, 0.6, 0.4, 1.5)
+  set.seed(3)
+  expect_equal(a, flexsurv::rgenf(5, 1.2, 0.6, 0.4, 1.5))
+  expect_equal(PExEasy:::qgenf(c(0.1, 0.5, 0.9), 1.2, 0.6, 0.4, 1.5),
+               flexsurv::qgenf(c(0.1, 0.5, 0.9), 1.2, 0.6, 0.4, 1.5))
+})

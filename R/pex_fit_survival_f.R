@@ -19,17 +19,24 @@
                    location = "meanlog"),
   gamma = list(pars = c("shape", "rate"), log_scale = c(TRUE, TRUE), location = "rate"),
   gengamma = list(pars = c("mu", "sigma", "Q"), log_scale = c(FALSE, TRUE, FALSE),
-                  location = "mu")
+                  location = "mu"),
+  genf = list(pars = c("mu", "sigma", "Q", "P"), log_scale = c(FALSE, TRUE, FALSE, TRUE),
+              location = "mu")
 )
+# The curves fitted when no distributions are named: all but the generalized
+# F (item 141), which is slow and often fails to converge, as in flexsurv's
+# own examples.
+.pex_mle_default <- setdiff(names(.pex_mle_dists), "genf")
 
 # The fits whose estimates start each fit, and an order in which every fit
 # comes after them.
 .pex_mle_starts <- list(exponential = character(0), weibull = "exponential",
                         gompertz = "exponential", loglogistic = "lognormal",
                         lognormal = "weibull", gamma = "exponential",
-                        gengamma = c("weibull", "lognormal", "gamma"))
+                        gengamma = c("weibull", "lognormal", "gamma"),
+                        genf = c("gengamma", "loglogistic"))
 .pex_mle_fit_order <- c("exponential", "weibull", "gompertz", "gamma", "lognormal",
-                        "loglogistic", "gengamma")
+                        "loglogistic", "gengamma", "genf")
 
 # Royston-Parmar spline curves (D112): the name of the survival helper and the
 # number of internal knots, 1 to 5, and the standard curve that starts each
@@ -151,6 +158,11 @@
     e <- dat$ev
     list(f = .pex_gengamma_logf(dat$t[e], p$mu[e], p$sigma[e], p$Q[e]),
          S = .pex_gengamma_logS(dat$t[s], p$mu[s], p$sigma[s], p$Q[s]))
+  },
+  genf = function(p, dat, s) {
+    e <- dat$ev
+    list(f = .pex_genf_logf(dat$t[e], p$mu[e], p$sigma[e], p$Q[e], p$P[e]),
+         S = .pex_genf_logS(dat$t[s], p$mu[s], p$sigma[s], p$Q[s], p$P[s]))
   }
 )
 
@@ -176,6 +188,89 @@
              sum(pmax(cured, not_cured) + log1p(exp(-abs(cured - not_cured)))))
   }
   sum(log(-log_theta[e]) + u$f) - sum(expm1(u$S) * log_theta)
+}
+
+# Each person's log-likelihood contribution (item 122), with the same terms
+# as .pex_cure_loglik() and .pex_relative_loglik(): `u$S` at the censored
+# rows for cure "none" and "mixture" without background hazards, at every row
+# otherwise. A weighted or truncated fit sums these with the weights.
+.pex_person_loglik <- function(u, eta, dat, cure, log_bh, n) {
+  out <- numeric(n)
+  e <- dat$ev
+  ce <- dat$ce
+  if (!is.null(log_bh)) {
+    log_s <- u$S
+    log_f <- u$f
+    if (cure != "none") {
+      log_theta <- -.pex_log1pexp(-eta)
+      log_rest <- -.pex_log1pexp(eta)
+      if (cure == "mixture") {
+        b <- log_rest + u$S
+        log_s <- pmax(log_theta, b) + log1p(exp(-abs(log_theta - b)))
+        log_f <- log_rest[e] + u$f
+      } else {
+        log_s <- -expm1(u$S) * log_theta
+        log_f <- log(-log_theta[e]) + u$f + log_s[e]
+      }
+    }
+    x <- log_bh + log_s[e]
+    out[e] <- pmax(x, log_f) + log1p(exp(-abs(x - log_f)))
+    out[ce] <- log_s[ce]
+    return(out)
+  }
+  if (cure == "none") {
+    out[e] <- u$f
+    out[ce] <- u$S
+    return(out)
+  }
+  log_theta <- -.pex_log1pexp(-eta)
+  if (cure == "mixture") {
+    out[e] <- -.pex_log1pexp(eta[e]) + u$f
+    cured <- log_theta[ce]
+    not_cured <- -.pex_log1pexp(eta[ce]) + u$S
+    out[ce] <- pmax(cured, not_cured) + log1p(exp(-abs(cured - not_cured)))
+    return(out)
+  }
+  out <- -expm1(u$S) * log_theta
+  out[e] <- out[e] + log(-log_theta[e]) + u$f
+  out
+}
+
+# The log survival (net survival, for a relative survival fit) at the entry
+# times `entry` of the people `rows`, whose contributions it divides by in a
+# fit of left-truncated data (item 122).
+.pex_entry_logS <- function(logfs, p, eta, rows, entry, cure) {
+  ps <- lapply(p, \(v) v[rows])
+  de <- list(t = entry, lt = log(entry), ev = integer(0), ce = seq_along(rows))
+  ls <- logfs(ps, de, seq_along(rows))$S
+  if (cure == "none") return(ls)
+  log_theta <- -.pex_log1pexp(-eta[rows])
+  if (cure == "mixture") {
+    b <- -.pex_log1pexp(eta[rows]) + ls
+    return(pmax(log_theta, b) + log1p(exp(-abs(log_theta - b))))
+  }
+  -expm1(ls) * log_theta
+}
+
+# The robust (sandwich) covariance of a weighted fit (item 122): H^-1 B H^-1,
+# with H^-1 the fit's covariance and B the sum over people of the weighted
+# scores' outer products, the scores from central differences of each
+# person's contribution. The fit's own covariance where a score is not
+# finite.
+.pex_sandwich <- function(person, theta, cov, w) {
+  h <- 1e-5 * pmax(1, abs(theta))
+  scores <- vapply(seq_along(theta), function(j) {
+    up <- theta
+    dn <- theta
+    up[j] <- up[j] + h[j]
+    dn[j] <- dn[j] - h[j]
+    (person(up) - person(dn)) / (2 * h[j])
+  }, numeric(length(w)))
+  scores <- matrix(scores, nrow = length(w))
+  if (!all(is.finite(scores[w > 0, , drop = FALSE]))) return(cov)
+  ws <- scores * w
+  ws[w == 0, ] <- 0
+  cov %*% crossprod(ws) %*% cov
 }
 
 # The log-likelihood of a relative survival fit (D302), with `log_bh` each
@@ -240,12 +335,37 @@
 # b' and b''. Each term is concave in s or s', which are linear in theta, so
 # the log-likelihood has at most one maximum. Where s' is not above 0 at an
 # event, the curve has no density there, and the value is infinite.
-.pex_spline_nll <- function(scale, B, D, X, dat) {
+.pex_spline_nll <- function(scale, B, D, X, dat, w = NULL, entry = NULL) {
   BX <- cbind(B, X)
   Be <- BX[dat$ev, , drop = FALSE]
   Bc <- BX[dat$ce, , drop = FALSE]
   De <- cbind(D, matrix(0, nrow(D), ncol(X)))[dat$ev, , drop = FALSE]
-  sum_log_t <- sum(dat$lt[dat$ev])
+  # Weights (item 122): each person's terms times their weight, which is 1
+  # without weights, so that the sums are those of the unweighted fit.
+  wv <- if (is.null(w)) rep(1, nrow(BX)) else w
+  we <- wv[dat$ev]
+  wc <- wv[dat$ce]
+  sum_log_t <- sum(we * dat$lt[dat$ev])
+  # Delayed entry (item 122): the log survival at each entry, with its first
+  # and second derivatives in s, is taken off the person's contribution.
+  Ben <- entry$B
+  wen <- if (is.null(entry)) NULL else wv[entry$rows]
+  log_surv <- function(s) {
+    switch(scale,
+           hazard = {
+             e <- exp(s)
+             list(value = -e, d1 = -e, d2 = -e)
+           },
+           odds = {
+             q <- stats::plogis(s)
+             list(value = -.pex_log1pexp(s), d1 = -q, d2 = -q * (1 - q))
+           },
+           normal = {
+             v <- stats::pnorm(s, lower.tail = FALSE, log.p = TRUE)
+             ratio <- exp(stats::dnorm(s, log = TRUE) - v)
+             list(value = v, d1 = -ratio, d2 = -ratio * (ratio - s))
+           })
+  }
   # The log-likelihood with s' and the derivatives of a and b, or NULL where
   # theta is outside the model.
   terms <- function(theta) {
@@ -258,22 +378,27 @@
       hazard = {
         ee <- exp(se)
         ec <- exp(sc)
-        list(ll = sum(se - ee) - sum(ec), a1 = 1 - ee, a2 = -ee, b1 = -ec, b2 = -ec)
+        list(ll = sum(we * (se - ee)) - sum(wc * ec), a1 = 1 - ee, a2 = -ee, b1 = -ec,
+             b2 = -ec)
       },
       odds = {
         pe <- stats::plogis(se)
         pc <- stats::plogis(sc)
-        list(ll = sum(se - 2 * .pex_log1pexp(se)) - sum(.pex_log1pexp(sc)),
+        list(ll = sum(we * (se - 2 * .pex_log1pexp(se))) - sum(wc * .pex_log1pexp(sc)),
              a1 = 1 - 2 * pe, a2 = -2 * pe * (1 - pe), b1 = -pc, b2 = -pc * (1 - pc))
       },
       normal = {
         log_s <- stats::pnorm(sc, lower.tail = FALSE, log.p = TRUE)
         # phi(s) / Phi(-s), the derivative of -log Phi(-s).
         ratio <- exp(stats::dnorm(sc, log = TRUE) - log_s)
-        list(ll = sum(stats::dnorm(se, log = TRUE)) + sum(log_s), a1 = -se,
+        list(ll = sum(we * stats::dnorm(se, log = TRUE)) + sum(wc * log_s), a1 = -se,
              a2 = rep(-1, length(se)), b1 = -ratio, b2 = -ratio * (ratio - sc))
       })
-    r$ll <- r$ll + sum(log(ds)) - sum_log_t
+    r$ll <- r$ll + sum(we * log(ds)) - sum_log_t
+    if (!is.null(entry)) {
+      r$entry <- log_surv(drop(Ben %*% theta))
+      r$ll <- r$ll - sum(wen * r$entry$value)
+    }
     if (!is.finite(r$ll)) return(NULL)
     r$ds <- ds
     r
@@ -286,12 +411,31 @@
     gradient = function(theta) {
       r <- terms(theta)
       if (is.null(r)) return(rep(NA_real_, length(theta)))
-      -(colSums(De / r$ds) + colSums(Be * r$a1) + colSums(Bc * r$b1))
+      g <- colSums(De * (we / r$ds)) + colSums(Be * (we * r$a1)) + colSums(Bc * (wc * r$b1))
+      if (!is.null(entry)) g <- g - colSums(Ben * (wen * r$entry$d1))
+      -g
     },
     hessian = function(theta) {
       r <- terms(theta)
       if (is.null(r)) return(matrix(NA_real_, length(theta), length(theta)))
-      crossprod(De / r$ds) - crossprod(Be * r$a2, Be) - crossprod(Bc * r$b2, Bc)
+      h <- crossprod(De / r$ds * sqrt(we)) - crossprod(Be * (we * r$a2), Be) -
+        crossprod(Bc * (wc * r$b2), Bc)
+      if (!is.null(entry)) h <- h + crossprod(Ben * (wen * r$entry$d2), Ben)
+      h
+    },
+    # Each person's contribution, for the robust covariance (item 122).
+    person = function(theta) {
+      ds <- drop(De %*% theta)
+      se <- drop(Be %*% theta)
+      out <- numeric(nrow(BX))
+      out[dat$ev] <- switch(scale, hazard = se - exp(se),
+                            odds = se - 2 * .pex_log1pexp(se),
+                            normal = stats::dnorm(se, log = TRUE)) + log(ds) - dat$lt[dat$ev]
+      out[dat$ce] <- log_surv(drop(Bc %*% theta))$value
+      if (!is.null(entry)) {
+        out[entry$rows] <- out[entry$rows] - log_surv(drop(Ben %*% theta))$value
+      }
+      out
     })
 }
 
@@ -434,12 +578,29 @@
 
 # Kaplan-Meier estimate at the event times: people censored at an event time
 # are at risk at that time, as in survival::survfit().
-.pex_kaplan_meier <- function(time, event) {
+.pex_kaplan_meier <- function(time, event, w = NULL, entry = NULL) {
   times <- sort(unique(time[event == 1]))
-  at_risk <- length(time) - findInterval(times, sort(time), left.open = TRUE)
-  events <- tabulate(match(time[event == 1], times), length(times))
+  if (is.null(w) && is.null(entry)) {
+    at_risk <- length(time) - findInterval(times, sort(time), left.open = TRUE)
+    events <- tabulate(match(time[event == 1], times), length(times))
+  } else {
+    # Weighted, and each person at risk from their entry time (item 122).
+    risk <- .pex_risk_sets(time, event, times, w, entry)
+    at_risk <- risk$at_risk
+    events <- risk$events
+  }
   data.frame(time = times, at_risk = at_risk, events = events,
-             survival = cumprod(1 - events / at_risk))
+             survival = cumprod(1 - ifelse(at_risk > 0, events / at_risk, 0)))
+}
+
+# The weighted number at risk and of events at each of `times`, counting each
+# person from their entry time: at risk at u when entry < u <= time (item
+# 122); weights 1 and entries 0 by default.
+.pex_risk_sets <- function(time, event, times, w = NULL, entry = NULL) {
+  if (is.null(w)) w <- rep(1, length(time))
+  if (is.null(entry)) entry <- rep(0, length(time))
+  list(at_risk = vapply(times, \(u) sum(w[entry < u & time >= u]), 1),
+       events = vapply(times, \(u) sum(w[event == 1 & time == u]), 1))
 }
 
 # The data's hazard, constant within intervals that hold equal numbers of
@@ -448,14 +609,26 @@
 # from 1 to 10; interval j < k ends at the time of event round(j E / k), the
 # last at the last time, and an event at an end belongs to the interval it
 # ends (tied event times can merge two ends).
-.pex_data_hazard <- function(time, event) {
+.pex_data_hazard <- function(time, event, w = NULL, entry = NULL) {
   ev <- sort(time[event == 1])
   E <- length(ev)
   k <- max(1L, min(10L, E %/% 10L))
   ends <- unique(c(ev[round(seq_len(k - 1L) * E / k)], max(time)))
   starts <- c(0, ends[-length(ends)])
-  at_risk <- vapply(seq_along(ends), \(j) sum(pmax(0, pmin(time, ends[j]) - starts[j])), 1)
-  events <- tabulate(findInterval(ev, ends, left.open = TRUE) + 1L, length(ends))
+  if (is.null(w) && is.null(entry)) {
+    at_risk <- vapply(seq_along(ends), \(j) sum(pmax(0, pmin(time, ends[j]) - starts[j])), 1)
+    events <- tabulate(findInterval(ev, ends, left.open = TRUE) + 1L, length(ends))
+  } else {
+    # Weighted time at risk from each person's entry, and weighted events
+    # (item 122).
+    if (is.null(w)) w <- rep(1, length(time))
+    if (is.null(entry)) entry <- rep(0, length(time))
+    at_risk <- vapply(seq_along(ends), function(j) {
+      sum(w * pmax(0, pmin(time, ends[j]) - pmax(entry, starts[j])))
+    }, 1)
+    slot <- findInterval(time, ends, left.open = TRUE) + 1L
+    events <- vapply(seq_along(ends), \(j) sum(w[event == 1 & slot == j]), 1)
+  }
   data.frame(start = starts, end = ends, events = events, time_at_risk = at_risk,
              hazard = events / at_risk)
 }
@@ -466,11 +639,16 @@
 # within b of time 0 and of the last time, so that the hazard does not fall
 # towards them; negative values of the boundary kernels' estimate are 0.
 # By default b is a quarter of the last time, times (8 / E)^(1/5) for E events.
-.pex_smooth_hazard <- function(time, event, at, bandwidth = NULL) {
+.pex_smooth_hazard <- function(time, event, at, bandwidth = NULL, w = NULL, entry = NULL) {
   ev <- time[event == 1]
   tj <- sort(unique(ev))
-  d <- tabulate(match(ev, tj), length(tj))
-  dH <- d / vapply(tj, \(t) sum(time >= t), 1)
+  if (is.null(w) && is.null(entry)) {
+    d <- tabulate(match(ev, tj), length(tj))
+    dH <- d / vapply(tj, \(t) sum(time >= t), 1)
+  } else {
+    risk <- .pex_risk_sets(time, event, tj, w, entry)
+    dH <- ifelse(risk$at_risk > 0, risk$events / risk$at_risk, 0)
+  }
   last <- max(time)
   b <- if (is.null(bandwidth)) 0.25 * last * (8 / length(ev))^0.2 else bandwidth
   # Each point's side: the nearer boundary within b (left +1, right -1), and
@@ -594,7 +772,8 @@
 #'   names beside it.
 #' @param distributions Distributions to fit: any of `"exponential"`,
 #'   `"weibull"`, `"gompertz"`, `"loglogistic"`, `"lognormal"`, `"gamma"` and
-#'   `"gengamma"` (all of them by default), and spline curves on the hazard,
+#'   `"gengamma"` (all of them by default), the generalized F `"genf"`, with
+#'   four parameters (only when named), and spline curves on the hazard,
 #'   odds or normal scale with 1 to 5 internal knots, such as `"spline_2"`,
 #'   `"spline_odds_2"` or `"spline_normal_2"` (2 internal knots). In
 #'   `plot()`, the fitted curves to draw (all of them by default).
@@ -641,6 +820,22 @@
 #'   times (item 134); every spline curve asked for must have that many knots.
 #'   By default the knots are flexsurvspline's, at quantiles of the log event
 #'   times.
+#' @param weights The name of a column of case weights, numbers of at least
+#'   0, such as weights from matching to another population (item 122): each
+#'   person's contribution to the likelihood counts their weight times. The
+#'   log-likelihood, AIC and BIC are then those of the weighted likelihood,
+#'   for comparing curves fitted with the same weights, and the Kaplan-Meier
+#'   curve and the data's hazard in the plots are weighted too.
+#' @param entry The name of a column of entry times, for left-truncated
+#'   (delayed entry) data, such as people who join a registry some time after
+#'   diagnosis (item 122): each person is counted only from their entry time,
+#'   which must be before their time, by dividing their contribution by their
+#'   survival at entry; the Kaplan-Meier curve, the numbers at risk and the
+#'   data's hazard count them from it too.
+#' @param robust `TRUE` for robust (sandwich) standard errors and
+#'   correlations of the parameters, from each person's score; by default
+#'   `TRUE` with `weights`, as the weights are not counts of people, and
+#'   `FALSE` otherwise.
 #' @param at The covariates' values of the curves' formulas: a list or a data
 #'   frame of one row, named by the covariates (a number, or a value of a
 #'   column of values); by default the data's means, and for a column of values
@@ -759,10 +954,10 @@
 #' summary(splines)
 #' plot(splines, max_time = 15, type = "hazard")
 pex_fit_survival <- function(data, time, event, name, group = NULL,
-                             distributions = names(.pex_mle_dists), unit = "years",
+                             distributions = .pex_mle_default, unit = "years",
                              clock = "time", cure = "none", covariates = NULL, at = NULL,
                              external = NULL, background = NULL, standardize = FALSE,
-                             knots = NULL) {
+                             knots = NULL, weights = NULL, entry = NULL, robust = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -799,6 +994,33 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   }
   if (!any(d == 1)) refuse(.pex_q(event), " has no events, so no curve can be fitted.")
   n <- length(t)
+  # Case weights and delayed entry (item 122).
+  wv <- NULL
+  if (!is.null(weights)) {
+    wv <- column("weights", weights)
+    if (!is.numeric(wv) || any(!is.finite(wv)) || any(wv < 0)) {
+      refuse(.pex_q(weights), " must hold weights, numbers of at least 0.")
+    }
+    if (!any(wv[d == 1] > 0)) refuse("every event has the weight 0, so no curve can be fitted.")
+  }
+  entry_t <- NULL
+  if (!is.null(entry)) {
+    entry_t <- column("entry", entry)
+    if (!is.numeric(entry_t) || any(!is.finite(entry_t)) || any(entry_t < 0)) {
+      refuse(.pex_q(entry), " must hold entry times, numbers of at least 0.")
+    }
+    bad <- which(entry_t >= t)
+    if (length(bad) > 0L) {
+      refuse("row ", bad[1L], ": the entry time ", format(entry_t[bad[1L]]), " is not before ",
+             "the time ", format(t[bad[1L]]), "; each person enters before their event or ",
+             "censoring.")
+    }
+  }
+  if (is.null(robust)) robust <- !is.null(wv)
+  if (!isTRUE(robust) && !isFALSE(robust)) refuse("'robust' must be NULL, TRUE or FALSE.")
+  ent <- if (is.null(entry_t)) integer(0) else which(entry_t > 0)
+  weighted <- !is.null(wv) || length(ent) > 0L
+  w_all <- if (is.null(wv)) rep(1, n) else wv
   levels <- NULL
   gi <- rep(1L, n)
   if (!is.null(group)) {
@@ -891,6 +1113,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   if (standardize && !is.null(at)) {
     refuse("a standardized curve takes every person's covariates: leave out 'at'.")
   }
+  if (standardize && !is.null(wv)) {
+    refuse("standardized curves take every person once: fit them without 'weights'.")
+  }
   combos <- NULL
   if (standardize) {
     key <- do.call(paste, c(lapply(seq_len(n_cov), \(j) format(z$x[, j], digits = 15)),
@@ -939,7 +1164,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     logfs <- .pex_mle_logfs[[dist]]
     best <- Inf
     best_low <- integer(0)
-    nll <- function(theta) {
+    # The generalized F's best log P so far (item 141).
+    best_genf <- Inf
+    best_log_p <- 0
+    pars_of <- function(theta) {
       lin <- lapply(theta[seq_len(k)], rep_len, n)
       # The reference group has no coefficient.
       lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[gi]
@@ -953,12 +1181,38 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
         on_cure <- theta[k + n_coef + n_cov + seq_len(n_coef + 1L)]
         eta <- on_cure[1L] + c(0, on_cure[-1L])
       }
+      list(p = p, eta = eta)
+    }
+    # Each person's contribution, less their log survival at entry (item
+    # 122).
+    person_of <- function(p, eta) {
+      v <- .pex_person_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure, log_bh, n)
+      if (length(ent) > 0L) {
+        v[ent] <- v[ent] - .pex_entry_logS(logfs, p, eta[gi], ent, entry_t[ent], cure)
+      }
+      v
+    }
+    person <- function(theta) {
+      q <- pars_of(theta)
+      suppressWarnings(person_of(q$p, q$eta))
+    }
+    nll <- function(theta) {
+      q <- pars_of(theta)
+      p <- q$p
+      eta <- q$eta
       # Values the optimizer tries far from the maximum can make pgamma() and
       # others warn; they give an infinite value, which the optimizer avoids.
-      v <- -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure,
-                                              log_bh))
+      v <- if (weighted) {
+        -sum(w_all * suppressWarnings(person_of(p, eta)))
+      } else {
+        -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure, log_bh))
+      }
       if (!is.null(ext)) v <- v + penalty(theta)
       if (!is.finite(v)) return(Inf)
+      if (dist == "genf" && v < best_genf) {
+        best_genf <<- v
+        best_log_p <<- theta[4L]
+      }
       # Where the likelihood keeps rising as a cure fraction falls towards 0,
       # there is no maximum. The groups whose cure fraction is below 0.0001 at
       # the best value decide the fit at the end, so that a trial step past
@@ -994,6 +1248,15 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     }
     start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none", n_cov)
     fit <- tryCatch(.pex_mle(nll, start), pex_cure_floor = \(e) list(converged = FALSE))
+    if (robust && isTRUE(fit$converged)) {
+      fit$cov <- .pex_sandwich(person, fit$theta, fit$cov, w_all)
+    }
+    # A generalized F whose likelihood keeps rising as P falls to 0 has no
+    # maximum: it tends to the generalized gamma (item 141).
+    if (dist == "genf" && !isTRUE(fit$converged) && best_log_p < log(1e-3)) {
+      fit$note <- paste0("did not converge: its P falls towards 0, where the generalized F is ",
+                         "the generalized gamma, which fits the data as well; use \"gengamma\"")
+    }
     # The log-likelihood of the data alone, at the estimates that also fit the
     # external survival.
     if (!is.null(ext) && isTRUE(fit$converged)) {
@@ -1013,10 +1276,18 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   log_events <- dat$lt[dat$ev]
   for (i in seq_along(splines)) {
     k <- as.integer(sub("^.*_", "", splines[i]))
-    inner <- if (is.null(knots)) {
-      stats::quantile(log_events, seq(0, 1, length.out = k + 2L)[-c(1L, k + 2L)], names = FALSE)
-    } else {
+    probs <- seq(0, 1, length.out = k + 2L)[-c(1L, k + 2L)]
+    inner <- if (!is.null(knots)) {
       log(knots)
+    } else if (!is.null(wv)) {
+      # Weighted quantiles as flexsurvspline's quantile_weighted() (flexsurv,
+      # Christopher Jackson, GPL (>= 2)): each log event time repeated
+      # round(E * 100 * w / sum(w)) times (item 122).
+      we <- wv[dat$ev]
+      reps <- round(length(log_events) * 100 * we / sum(we))
+      stats::quantile(rep(log_events, reps), probs, names = FALSE)
+    } else {
+      stats::quantile(log_events, probs, names = FALSE)
     }
     spline_knots <- c(min(log_events), inner, max(log_events))
     fit <- list(converged = FALSE,
@@ -1025,7 +1296,12 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                               if (k > 1L) "s"))
     if (all(diff(spline_knots) > 0)) {
       basis <- .pex_spline_basis(dat$lt, spline_knots)
-      lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat)
+      entry_b <- if (length(ent) > 0L) {
+        list(rows = ent, B = cbind(.pex_spline_basis(log(entry_t[ent]), spline_knots)$B,
+                                   X[ent, , drop = FALSE]))
+      }
+      lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat, w = wv,
+                             entry = entry_b)
       start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k, n_cov)
       # BFGS works on each estimate times the spread of its basis column, as
       # the cubic columns of log time in days reach the hundreds.
@@ -1033,6 +1309,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                   apply(zc, 2L, stats::sd))
       spread[!(spread > 0)] <- 1
       fit <- .pex_mle(lik$value, start, lik$gradient, lik$hessian, parscale = 1 / spread)
+      if (robust && isTRUE(fit$converged)) {
+        fit$cov <- .pex_sandwich(lik$person, fit$theta, fit$cov, w_all)
+      }
       rise <- if (fit$converged) .pex_spline_rise(fit$theta[seq_len(k + 2L)], spline_knots)
       if (!is.null(rise)) {
         times <- vapply(exp(rise), \(v) format(signif(v, 3)), "")
@@ -1150,7 +1429,8 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                         covariates = covariates, at = if (n_cov > 0L && !standardize) {
                           stats::setNames(z$at, colnames(z$x))
                         }, external = external, background = background,
-                        standardized = if (standardize) nrow(z$x)))
+                        standardized = if (standardize) nrow(z$x), weights = wv,
+                        entry = entry_t, robust = robust))
 }
 
 # The external survival of a fit (D301), checked: times, survivals, standard
@@ -1329,7 +1609,15 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       none = c(mean(lt), log(spread), 0, rep(0, n_coef_all)),
       weibull = c(w[2L], -w[1L], 1, coef(2L)),
       lognormal = c(w[1L], w[2L], 0, coef(2L)),
-      gamma = c(w[1L] - w[2L], -w[1L] / 2, exp(-w[1L] / 2), -coef(2L)))
+      gamma = c(w[1L] - w[2L], -w[1L] / 2, exp(-w[1L] / 2), -coef(2L))),
+    # The generalized F is the generalized gamma as P falls to 0 (from P =
+    # 0.01), and the log-logistic with scale exp(mu) and shape sqrt(2) / sigma
+    # at Q = 0, P = 1; without either, the log-logistic of the data's spread.
+    genf = switch(
+      if (is.null(from)) "none" else from,
+      none = c(mean(lt), log(spread * sqrt(6) / pi), 0, 0, rep(0, n_coef_all)),
+      gengamma = c(w[1L], w[2L], w[3L], log(0.01), coef(3L)),
+      loglogistic = c(w[2L], log(sqrt(2)) - w[1L], 0, 0, coef(2L)))
   )
   if (!cure) return(start)
   if (!is.null(from)) return(c(start, x[length(x) - n_cure + seq_len(n_cure)]))
@@ -1532,7 +1820,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     if (type == "survival") {
       .pex_frame(c(0, max_time), c(0, 1), main, xlab, "Survival", ypct = TRUE)
     } else if (cloglog) {
-      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows], dat$weights[rows],
+                              dat$entry[rows])
       above <- km$survival > 0
       steps <- list(x = km$time[above], y = -log(km$survival[above]))
       last <- max(dat$time[rows])
@@ -1551,10 +1840,12 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
         tg <- dat$time[rows]
         end <- if (length(tg) >= 20L) sort(tg, decreasing = TRUE)[10L] else max(tg)
         at <- seq(0, end, length.out = 201L)
-        steps <- list(x = at, y = .pex_smooth_hazard(tg, dat$event[rows], at, bandwidth))
+        steps <- list(x = at, y = .pex_smooth_hazard(tg, dat$event[rows], at, bandwidth,
+                                                     dat$weights[rows], dat$entry[rows]))
         top <- max(steps$y)
       } else {
-        steps <- .pex_data_hazard(dat$time[rows], dat$event[rows])
+        steps <- .pex_data_hazard(dat$time[rows], dat$event[rows], dat$weights[rows],
+                                  dat$entry[rows])
         top <- max(steps$hazard)
       }
       # Up to twice the data's largest hazard, so that the data stay readable
@@ -1573,7 +1864,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     }
     # The data on top, to the group's last time.
     if (type == "survival") {
-      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows], dat$weights[rows],
+                              dat$entry[rows])
       surv <- c(1, km$survival)
       data <- list(x = c(0, km$time, max(dat$time[rows])), y = c(surv, surv[length(surv)]))
     } else if (smooth || cloglog) {
@@ -1587,7 +1879,10 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     if (risk) {
       at <- pretty(c(0, max_time))
       at <- at[at <= max_time]
-      n <- vapply(at, \(t) sum(dat$time[rows] >= t), 0L)
+      # People count from their entry time (item 122), and are counted once
+      # whatever their weight.
+      entered <- if (is.null(dat$entry)) rep(0, length(rows)) else dat$entry[rows]
+      n <- vapply(at, \(t) sum(dat$time[rows] >= t & entered <= t), 0L)
       n <- prettyNum(n, big.mark = ",")
       cex <- 0.85 * graphics::par("cex")
       graphics::mtext(n, side = 1, line = 3.9, at = at, cex = cex, col = .pex_ink[["secondary"]])
@@ -1621,7 +1916,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   G <- max(1L, length(dat$levels))
   steps <- lapply(seq_len(G), function(g) {
     rows <- if (is.null(dat$group)) seq_along(dat$time) else which(dat$group == g)
-    km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+    km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows], dat$weights[rows],
+                            dat$entry[rows])
     above <- km$survival > 0
     time <- km$time[above]
     H <- -log(km$survival[above])
@@ -1733,7 +2029,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
               gamma = exp(stats::dgamma(t, a[[2L]], a[[3L]], log = TRUE) -
                             stats::pgamma(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
               gengamma = exp(.pex_gengamma_logf(t, a[[2L]], a[[3L]], a[[4L]]) -
-                               .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])))
+                               .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])),
+              genf = exp(.pex_genf_logf(t, a[[2L]], a[[3L]], a[[4L]], a[[5L]]) -
+                           .pex_genf_logS(t, a[[2L]], a[[3L]], a[[4L]], a[[5L]])))
   cure <- curve$curve$cure
   if (is.null(cure)) return(h)
   theta <- value(.pex_parse(curve$formulas$cure_fraction[row], "plot"))

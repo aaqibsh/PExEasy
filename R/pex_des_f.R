@@ -38,7 +38,8 @@
 # can change the order of its events, and so which of its random numbers each
 # event gets.
 .pex_des_random_funs <- c("rexp", "rweibull", "rgamma", "rlnorm", "rnorm", "runif", "rbeta",
-                          "rbinom", "rpois", "rlogis", "rnbinom", "rgengamma", "rgompertz",
+                          "rbinom", "rpois", "rlogis", "rnbinom", "rgengamma", "rgenf",
+                          "rgompertz",
                           "rllogis", "rweibullPH", "mvrnorm", "sample", "sample.int")
 .pex_des_seeded <- list(
   draw_tte = \(n_chosen, dist, coef1 = NULL, coef2 = NULL, coef3 = NULL, ..., beta_tx = NULL,

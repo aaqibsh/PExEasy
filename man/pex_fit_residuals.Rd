@@ -15,7 +15,9 @@ person's curve is their group's.}
 }
 \value{
 A data frame with a row per person and curve: \code{distribution},
-\code{group} (\code{NA} without groups), \code{time}, \code{event} and \code{residual}.
+\code{group} (\code{NA} without groups), \code{time}, \code{event}, \code{residual}, and, for a
+fit with delayed entry, \code{entry_residual}, the cumulative hazard at the
+person's entry, from which they count (item 122).
 }
 \description{
 The Cox-Snell residual of each person in the data of curves from

@@ -12,7 +12,7 @@ pex_fit_survival(
   event,
   name,
   group = NULL,
-  distributions = names(.pex_mle_dists),
+  distributions = .pex_mle_default,
   unit = "years",
   clock = "time",
   cure = "none",
@@ -21,7 +21,10 @@ pex_fit_survival(
   external = NULL,
   background = NULL,
   standardize = FALSE,
-  knots = NULL
+  knots = NULL,
+  weights = NULL,
+  entry = NULL,
+  robust = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -58,7 +61,8 @@ names beside it.}
 
 \item{distributions}{Distributions to fit: any of \code{"exponential"},
 \code{"weibull"}, \code{"gompertz"}, \code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"} and
-\code{"gengamma"} (all of them by default), and spline curves on the hazard,
+\code{"gengamma"} (all of them by default), the generalized F \code{"genf"}, with
+four parameters (only when named), and spline curves on the hazard,
 odds or normal scale with 1 to 5 internal knots, such as \code{"spline_2"},
 \code{"spline_odds_2"} or \code{"spline_normal_2"} (2 internal knots). In
 \code{plot()}, the fitted curves to draw (all of them by default).}
@@ -119,6 +123,25 @@ unit of the data, increasing and between the first and the last event
 times (item 134); every spline curve asked for must have that many knots.
 By default the knots are flexsurvspline's, at quantiles of the log event
 times.}
+
+\item{weights}{The name of a column of case weights, numbers of at least
+0, such as weights from matching to another population (item 122): each
+person's contribution to the likelihood counts their weight times. The
+log-likelihood, AIC and BIC are then those of the weighted likelihood,
+for comparing curves fitted with the same weights, and the Kaplan-Meier
+curve and the data's hazard in the plots are weighted too.}
+
+\item{entry}{The name of a column of entry times, for left-truncated
+(delayed entry) data, such as people who join a registry some time after
+diagnosis (item 122): each person is counted only from their entry time,
+which must be before their time, by dividing their contribution by their
+survival at entry; the Kaplan-Meier curve, the numbers at risk and the
+data's hazard count them from it too.}
+
+\item{robust}{\code{TRUE} for robust (sandwich) standard errors and
+correlations of the parameters, from each person's score; by default
+\code{TRUE} with \code{weights}, as the weights are not counts of people, and
+\code{FALSE} otherwise.}
 
 \item{...}{Not used.}
 

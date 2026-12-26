@@ -104,6 +104,8 @@ reference:
       - pex_fit_survival
       - pex_fit_estimates
       - pex_fit_residuals
+      - pex_fit_multistate
+      - pex_multistate_model
       - pex_bootstrap_fit
       - pex_rpsftm
       - pex_two_stage

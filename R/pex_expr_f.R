@@ -36,12 +36,12 @@
 # (for partitioned survival models).
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
-                        "tp_gamma", "tp_gengamma", "tp_spline", "tp_spline_odds",
+                        "tp_gamma", "tp_gengamma", "tp_genf", "tp_spline", "tp_spline_odds",
                         "tp_spline_normal", "tp_pwexp")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
-                     "surv_gamma", "surv_gengamma", "surv_spline", "surv_spline_odds",
-                     "surv_spline_normal", "surv_pwexp")
+                     "surv_gamma", "surv_gengamma", "surv_genf", "surv_spline",
+                     "surv_spline_odds", "surv_spline_normal", "surv_pwexp")
 # Spline curves take their coefficients and knots as c(...), and piecewise
 # exponential curves their times and rates (D269), the only places where
 # formulas allow c() (see .pex_check_ast()).
@@ -60,6 +60,7 @@
   list(tp_gompertz = "shape", surv_gompertz = "shape",
        tp_lognormal = "meanlog", surv_lognormal = "meanlog",
        tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"),
+       tp_genf = c("mu", "Q"), surv_genf = c("mu", "Q"),
        waning_hr = c("time_on_tx", "start")),
   # The value of a density or a distribution function, and the location of
   # the normal, lognormal, logistic and uniform distributions.
@@ -81,7 +82,8 @@
   qcond_lnorm = "meanlog", pgompertz = "shape", qgompertz = "shape", rgompertz = "shape",
   qcond_gompertz = "shape", pcond_gompertz = "shape", rcond_gompertz = "shape",
   rcond_gompertz_lu = "shape", pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"),
-  rgengamma = c("mu", "Q"), mvrnorm = "mu"
+  rgengamma = c("mu", "Q"), pgenf = c("mu", "Q"), qgenf = c("mu", "Q"), rgenf = c("mu", "Q"),
+  mvrnorm = "mu"
 )
 # draw_tte()'s distributions, as WARDEN draws them (R/calculator_f.R): what
 # each coefficient a distribution uses is and the numbers it takes, "any",
@@ -170,7 +172,8 @@
 .pex_des_sim_funs <- c(
   .pex_des_stats_funs,
   "pgompertz", "qgompertz", "rgompertz", "pllogis", "qllogis", "rllogis", "pweibullPH",
-  "qweibullPH", "rweibullPH", "pgengamma", "qgengamma", "rgengamma", "mvrnorm",
+  "qweibullPH", "rweibullPH", "pgengamma", "qgengamma", "rgengamma", "pgenf", "qgenf",
+  "rgenf", "mvrnorm",
   "draw_tte", "get_event", "has_event", "luck_adj", "qcond_exp", "qcond_weibull",
   "qcond_weibullPH", "qcond_llogis", "qcond_gompertz", "qcond_lnorm", "qcond_norm",
   "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",
@@ -672,6 +675,15 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #'   gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 #'   lower tail when Q < 0, and the lognormal with `meanlog = mu` and
 #'   `sdlog = sigma` when Q = 0.
+#' * `tp_genf()` (`"genf"`, the generalized F of Prentice 1975): with
+#'   \eqn{\delta = \sqrt{Q^2 + 2P}}{delta = sqrt(Q^2 + 2 * P)},
+#'   \eqn{s_1 = 2 / (\delta (\delta + Q))}{s1 = 2 / (delta * (delta + Q))}
+#'   and \eqn{s_2 = 2 / (\delta (\delta - Q))}{s2 = 2 / (delta * (delta -
+#'   Q))}, log T is mu plus sigma / delta times the log of an F variable with
+#'   \eqn{2 s_1}{2 * s1} and \eqn{2 s_2}{2 * s2} degrees of freedom; P must
+#'   be above 0. It is the generalized gamma as P falls to 0, and the
+#'   log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
+#'   \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
 #' * `tp_spline()`, `tp_spline_odds()` and `tp_spline_normal()`
 #'   (`flexsurvspline()`, the flexible parametric models of Royston and Parmar
 #'   2002): a natural cubic spline of log time,
@@ -927,6 +939,60 @@ tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
   -expm1(log_s(time + cycle_length) - log_s(time))
 }
 
+# The generalized F of Prentice 1975 in flexsurv's parametrization (item
+# 141): log T = mu + (sigma / delta) log F, F an F variable with 2 s1 and
+# 2 s2 degrees of freedom, delta = sqrt(Q^2 + 2 P), s1 = 2 / (delta (delta +
+# Q)) and s2 = 2 / (delta (delta - Q)), as in flexsurv's qgenf(). delta - Q
+# (Q > 0) and delta + Q (Q < 0) are 2 P / (delta + |Q|), which keeps their
+# digits where P is small.
+.pex_genf_shapes <- function(Q, P) {
+  delta <- sqrt(Q^2 + 2 * P)
+  small <- 2 * P / (delta + abs(Q))
+  plus <- ifelse(Q < 0, small, delta + Q)
+  minus <- ifelse(Q > 0, small, delta - Q)
+  list(delta = delta, s1 = 2 / (delta * plus), s2 = 2 / (delta * minus),
+       log_ratio = log(minus) - log(plus))
+}
+
+# Log survival and log density of the generalized F: with r = log(s1 / s2) +
+# delta (log t - mu) / sigma, B = plogis(r) is the beta(s1, s2) variable
+# s1 F / (s1 F + s2) at t, so S = 1 - pbeta(plogis(r), s1, s2), taken as the
+# lower tail of beta(s2, s1) at plogis(-r) where r > 0, and
+# log f = log(delta / (sigma t)) + s1 r - (s1 + s2) log(1 + e^r) - lbeta(s1, s2).
+.pex_genf_logS <- function(t, mu, sigma, Q, P) {
+  n <- max(length(t), length(mu), length(sigma), length(Q), length(P))
+  sh <- .pex_genf_shapes(rep_len(Q, n), rep_len(P, n))
+  r <- sh$log_ratio + sh$delta * (log(rep_len(t, n)) - rep_len(mu, n)) / rep_len(sigma, n)
+  out <- numeric(n)
+  up <- !is.na(r) & r > 0
+  out[up] <- stats::pbeta(stats::plogis(-r[up]), sh$s2[up], sh$s1[up], log.p = TRUE)
+  out[!up] <- stats::pbeta(stats::plogis(r[!up]), sh$s1[!up], sh$s2[!up], lower.tail = FALSE,
+                           log.p = TRUE)
+  out
+}
+
+.pex_genf_logf <- function(t, mu, sigma, Q, P) {
+  n <- max(length(t), length(mu), length(sigma), length(Q), length(P))
+  t <- rep_len(t, n)
+  sigma <- rep_len(sigma, n)
+  sh <- .pex_genf_shapes(rep_len(Q, n), rep_len(P, n))
+  r <- sh$log_ratio + sh$delta * (log(t) - rep_len(mu, n)) / sigma
+  log(sh$delta / (sigma * t)) + sh$s1 * r - (sh$s1 + sh$s2) * .pex_log1pexp(r) -
+    lbeta(sh$s1, sh$s2)
+}
+
+#' @rdname pex_survival
+#' @export
+tp_genf <- function(time, cycle_length, mu, sigma, Q, P) {
+  time <- .pex_check_tp(time, cycle_length, "tp_genf")
+  .pex_check_finite(mu, "mu", "tp_genf")
+  .pex_check_positive(sigma, "sigma", "tp_genf")
+  .pex_check_finite(Q, "Q", "tp_genf")
+  .pex_check_positive(P, "P", "tp_genf")
+  -expm1(.pex_genf_logS(time + cycle_length, mu, sigma, Q, P) -
+           .pex_genf_logS(time, mu, sigma, Q, P))
+}
+
 # The Royston-Parmar spline of log time, as flexsurv builds it: with knots
 # k_min < k_1 < ... < k_m < k_max on log time and x = log(time),
 # s(x) = gamma0 + gamma1 * x + sum_j gamma_(j+1) * v_j(x), where
@@ -1101,6 +1167,17 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   zero <- rep_len(Q == 0, n)
   out[zero] <- rep_len(stats::pnorm(w, lower.tail = FALSE), n)[zero]
   out
+}
+
+#' @rdname pex_survival
+#' @export
+surv_genf <- function(time, mu, sigma, Q, P) {
+  time <- .pex_check_time(time, "surv_genf")
+  .pex_check_finite(mu, "mu", "surv_genf")
+  .pex_check_positive(sigma, "sigma", "surv_genf")
+  .pex_check_finite(Q, "Q", "surv_genf")
+  .pex_check_positive(P, "P", "surv_genf")
+  exp(.pex_genf_logS(time, mu, sigma, Q, P))
 }
 
 # The cumulative hazard of a piecewise exponential curve (D269): the rates
@@ -1297,6 +1374,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$tp_lognormal <- tp_lognormal
   env$tp_gamma <- tp_gamma
   env$tp_gengamma <- tp_gengamma
+  env$tp_genf <- tp_genf
   env$tp_spline <- tp_spline
   env$tp_spline_odds <- tp_spline_odds
   env$tp_spline_normal <- tp_spline_normal
@@ -1308,6 +1386,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$surv_lognormal <- surv_lognormal
   env$surv_gamma <- surv_gamma
   env$surv_gengamma <- surv_gengamma
+  env$surv_genf <- surv_genf
   env$surv_spline <- surv_spline
   env$surv_spline_odds <- surv_spline_odds
   env$surv_spline_normal <- surv_spline_normal

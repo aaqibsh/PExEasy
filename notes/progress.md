@@ -28510,6 +28510,10 @@ The full suite in UTF-8 stopped at testthat's limit of 10 failures (in test-pex_
 
 Built, tests written and not run (D157); one smoke run: estimates, residuals and both new plots on flexsurv's `bc`, the hazard ratio of the lognormal curve with intervals, knots at 1.5 and 4 (log(1.5) and log(4) between the boundary knots), the accuracy of a rebuilt curve, and `cancer_psm`'s curves with intervals, whose share alive equals the overall survival formula evaluated with the same samples; Markov curves for `hiv`. App: two plot types, *Knots at times*, a table of estimates, accuracy columns in the table of rebuilt curves, the formula card's PSA interval and the PSA card *Curves with their interval*.
 
+## Batch 2 of the survey's gaps (items 122, 141, 138; D350)
+
+Built: `weights`, `entry` and `robust` in `pex_fit_survival()` (all distributions, cure and relative survival fits, splines with exact gradients), the weighted and truncated Kaplan-Meier, numbers at risk and data hazards in the plots and residuals; the generalized F in fits, formulas (`surv_genf()`, `tp_genf()`), simulation formulas (`pgenf()`, `qgenf()`, `rgenf()`), the app's lists and help; `R/pex_multistate_f.R` (`pex_fit_multistate()`, `pex_multistate_model()`, print and plot methods) and page 6a's multi-state panel; page 6a's weights and entry columns. Smoke checks against flexsurv (see D350). Tests written, not run: test-pex_fit_survival_f.R (weights and entry, generalized F), test-pex_expr_f.R (surv_genf), test-pex_multistate_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
