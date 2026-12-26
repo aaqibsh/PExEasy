@@ -1,4 +1,4 @@
-# Features of health economic modelling tools: a bottom-up documentary survey, and where PExEasy stands
+# Features of health economic modeling tools: a bottom-up documentary survey, and where PExEasy stands
 
 Draft of 26 December 2026. Results are added when the consolidation and
 rating are complete; the methods below are final.
@@ -9,19 +9,19 @@ To be written with the results.
 
 ## 1. Background and aim
 
-Software for health economic and decision-analytic modelling ranges from
+Software for health economic and decision-analytic modeling ranges from
 commercial desktop programs and spreadsheet add-ins to general simulation
 platforms, free graphical tools, web platforms and R packages. Comparisons of
 such tools usually start from a list of features chosen by the authors, which
-favours the features of the tool they know best. A first survey of 25 tools
+favors the features of the tool they know best. A first survey of 25 tools
 for PExEasy (25 December 2026) did so, starting from PExEasy's own feature
 list, so that a feature that another tool has and PExEasy lacks could not
 appear.
 
 This survey reverses the order. Its aim is to describe which features health
-economic modelling tools document, building the list of features from the
+economic modeling tools document, building the list of features from the
 tools' own documentation, and to place PExEasy among them, with every
-judgement traceable to a source.
+judgment traceable to a source.
 
 ## 2. Methods
 
@@ -51,7 +51,7 @@ missed, ranked them by use and inventoried the top four. Tools were excluded
 by design when they were evidence synthesis or network meta-analysis tools
 (a separate project), infectious-disease transmission tools (outside
 PExEasy's scope), or general-purpose software without dedicated health
-economic modelling features. The decisions, with their reasons, are in
+economic modeling features. The decisions, with their reasons, are in
 `tool-selection.md`: DICE simulation was added; Python, MATLAB and Shiny were
 assessed and excluded; Excel was kept as pre-specified, as the reference
 platform for HTA models.
@@ -61,7 +61,7 @@ platform for HTA models.
 Six Claude research agents (an AI system, Anthropic), working in parallel,
 each inventoried a group of tools from the same written brief
 (`agent-brief.md`, kept verbatim). The sources were each tool's official
-documentation (manuals, help centres, reference indexes and function help,
+documentation (manuals, help centers, reference indexes and function help,
 vignettes, release notes, official feature pages) and peer-reviewed papers
 about the tool, read on 26 December 2026; pages had to be opened (a search
 snippet is not a source). The agents started from the source pages of the
@@ -72,7 +72,7 @@ one-sentence description, an area, how it is provided (built-in interface,
 built-in function or code, add-on or companion, user must program), its
 status (documented, partial, or marketing only) and the source page with a
 quote or paraphrase of at most 30 words. For each tool they recorded its
-version, maintainer, kind, licence and price, platforms, the limits its
+version, maintainer, kind, license and price, platforms, the limits its
 documentation states, and claims they could not confirm ("to test"), each
 with a check a person could carry out. Memory was not a source; silence was
 not taken as absence; there was no rating or comparison at this step. The
@@ -86,9 +86,9 @@ agents' areas. Because about 3,000 features are more than one agent can read
 at once, consolidation was done in two stages (protocol deviation 1). In the
 first, six agents each consolidated one group into candidate master features
 (`consolidate-brief.md`): features describing the same capability in
-different words were merged; capabilities a modeller would look for
+different words were merged; capabilities a modeler would look for
 separately were kept apart; a capability documented by one tool only was
-kept if relevant to modelling; general software capabilities and duplicates
+kept if relevant to modeling; general software capabilities and duplicates
 within a tool were left out with a reason; features whose only source was
 neither the tool's documentation nor a peer-reviewed paper about it were left
 out. In the second, one agent joined the six groups, merged duplicates across
@@ -159,7 +159,7 @@ files.
 Twenty-nine tools were assessed: the 25 pre-specified and four found by the
 search for tools the first survey missed. DICE simulation was included;
 Python, MATLAB and Shiny were excluded as general-purpose software without
-dedicated health economic modelling features (`tool-selection.md`; their
+dedicated health economic modeling features (`tool-selection.md`; their
 inventories are kept in `inventories/excluded/`). The 26 included tools gave
 1,924 features, of which 1,816 were documented,
 47 partial and 61 claimed only on marketing
@@ -231,7 +231,7 @@ To be added.
 
 ## 4. Limitations
 
-- Documentation is not behaviour: a documented feature may work otherwise,
+- Documentation is not behavior: a documented feature may work otherwise,
   and some features are undocumented. No tool was installed or run except
   PExEasy.
 - Extraction, consolidation and rating were done by an AI system. Errors of
@@ -246,7 +246,7 @@ To be added.
   per tool in the inventories and in `to-test.md`.
 - A snapshot: documentation changes; each inventory records the version and
   the date read (26 December 2026).
-- Granularity and merging involve judgement; the merge log makes each
+- Granularity and merging involve judgment; the merge log makes each
   decision visible.
 - PExEasy's marks are self-assessments by its developer.
 - General-purpose tools (Excel, the simulation platforms) can do much more
