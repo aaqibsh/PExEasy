@@ -116,6 +116,15 @@ A documentary analysis of software documentation, in four steps:
 - Granularity and merging involve judgement; the merge log makes it visible.
 - PExEasy's ratings are self-assessments by its developer.
 
+## Note on timing (added 26 December 2026)
+
+The extraction brief (`agent-brief.md`) was written and the six extraction
+agents were started before this protocol was written. When it was written,
+two inventories (Amua and heemod) were complete and had been checked for
+format, with ten of their features read; no consolidation or rating had
+been done. "Before any results were read" in the first paragraph should be
+read in that sense.
+
 ## Deviations
 
 1. 26 December 2026, before consolidation started. Step 3 was split in two

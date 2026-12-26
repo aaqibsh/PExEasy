@@ -20,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INV = os.path.join(HERE, "inventories")
 WORK = os.path.join(HERE, "work")
 SEED = 20261226
+# Inventoried by the omissions search and excluded at step 1 (tool-selection.md).
+EXCLUDED = {"python", "matlab", "shiny"}
 GROUPS = {
     "g1": ["model structures", "computing and performance"],
     "g2": ["inputs and parameters"],
@@ -62,10 +64,11 @@ def clean(x):
 
 def pool(source=None):
     if source:
-        os.makedirs(INV, exist_ok=True)
+        os.makedirs(os.path.join(INV, "excluded"), exist_ok=True)
         for f in glob.glob(os.path.join(source, "*.json")):
             json.load(open(f, encoding="utf-8"))  # refuses a file that does not parse
-            shutil.copy(f, INV)
+            slug = os.path.basename(f)[:-5]
+            shutil.copy(f, os.path.join(INV, "excluded") if slug in EXCLUDED else INV)
     os.makedirs(WORK, exist_ok=True)
     rows, limits, tools = [], [], []
     for slug, d in inventories():

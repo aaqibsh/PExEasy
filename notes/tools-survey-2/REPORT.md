@@ -1,0 +1,198 @@
+# Features of health economic modelling tools: a bottom-up documentary survey, and where PExEasy stands
+
+Draft of 26 December 2026. Results are added when the consolidation and
+rating are complete; the methods below are final.
+
+## Summary
+
+To be written with the results.
+
+## 1. Background and aim
+
+Software for health economic and decision-analytic modelling ranges from
+commercial desktop programs and spreadsheet add-ins to general simulation
+platforms, free graphical tools, web platforms and R packages. Comparisons of
+such tools usually start from a list of features chosen by the authors, which
+favours the features of the tool they know best. A first survey of 25 tools
+for PExEasy (25 December 2026) did so, starting from PExEasy's own feature
+list, so that a feature that another tool has and PExEasy lacks could not
+appear.
+
+This survey reverses the order. Its aim is to describe which features health
+economic modelling tools document, building the list of features from the
+tools' own documentation, and to place PExEasy among them, with every
+judgement traceable to a source.
+
+## 2. Methods
+
+### 2.1 Design
+
+A documentary analysis of software documentation in four steps: tool
+selection, feature extraction (one inventory per tool, from its own
+documentation), consolidation into a master feature list built from all
+inventories, and rating of each tool and of PExEasy against that list. The
+protocol (`PROTOCOL.md`) was committed to the project's repository on 26
+December 2026 at 03:51 UTC (commit dc7b7d5), the briefs of the consolidation
+and the script that joins its results at 03:55 UTC (commit d13db44), before
+any consolidation or rating. The extraction brief was written and the
+extraction started before the protocol; the protocol's note on timing says
+what had been seen when it was written.
+
+### 2.2 Tool selection
+
+The 25 tools of the first survey were pre-specified: TreeAge Pro Healthcare,
+Microsoft Excel with VBA, @RISK and the DecisionTools Suite, Oracle Crystal
+Ball, Simul8, AnyLogic, Arena, Amua, OpenMarkov, SilverDecisions, hēRo3,
+BaseCase, heemod, hesim, dampack, BCEA with BCEAweb, voi, survHE, flexsurv
+with flexsurvcure, rdecision, WARDEN, simmer, SAVI, the DARTH tools and
+IPDfromKM. A separate agent searched published evidence on the software used
+for health economic models and HTA submissions for tools the first survey
+missed, ranked them by use and inventoried the top four. Tools were excluded
+by design when they were evidence synthesis or network meta-analysis tools
+(a separate project), infectious-disease transmission tools (outside
+PExEasy's scope), or general-purpose software without dedicated health
+economic modelling features. The decisions, with their reasons, are in
+`tool-selection.md`: DICE simulation was added; Python, MATLAB and Shiny were
+assessed and excluded; Excel was kept as pre-specified, as the reference
+platform for HTA models.
+
+### 2.3 Feature extraction
+
+Six Claude research agents (an AI system, Anthropic), working in parallel,
+each inventoried a group of tools from the same written brief
+(`agent-brief.md`, kept verbatim). The sources were each tool's official
+documentation (manuals, help centres, reference indexes and function help,
+vignettes, release notes, official feature pages) and peer-reviewed papers
+about the tool, read on 26 December 2026; pages had to be opened (a search
+snippet is not a source). The agents started from the source pages of the
+first survey (`starting-sources.json`), which list pages, not features.
+
+For each feature the agents recorded its name (at most 8 words), a
+one-sentence description, an area, how it is provided (built-in interface,
+built-in function or code, add-on or companion, user must program), its
+status (documented, partial, or marketing only) and the source page with a
+quote or paraphrase of at most 30 words. For each tool they recorded its
+version, maintainer, kind, licence and price, platforms, the limits its
+documentation states, and claims they could not confirm ("to test"), each
+with a check a person could carry out. Memory was not a source; silence was
+not taken as absence; there was no rating or comparison at this step. The
+inventories are in `inventories/`, one JSON file per tool.
+
+### 2.4 Consolidation into a master feature list
+
+All tool features were pooled by a script (`build.py pool`), which gave each
+a key (`tool:number`) and split them into six groups by the extraction
+agents' areas. Because about 3,000 features are more than one agent can read
+at once, consolidation was done in two stages (protocol deviation 1). In the
+first, six agents each consolidated one group into candidate master features
+(`consolidate-brief.md`): features describing the same capability in
+different words were merged; capabilities a modeller would look for
+separately were kept apart; a capability documented by one tool only was
+kept if relevant to modelling; general software capabilities and duplicates
+within a tool were left out with a reason; features whose only source was
+neither the tool's documentation nor a peer-reviewed paper about it were left
+out. In the second, one agent joined the six groups, merged duplicates across
+them, settled the areas and gave each master feature an id
+(`reconcile-brief.md`), and mapped each limit stated by a tool's
+documentation to the master features it concerns, as absent or restricted.
+Every decision is in the logs: `merge-log.csv` (each tool feature and the
+master feature it went to), `exclusions.csv` (each tool feature left out,
+with its reason) and the agents' working files in `work/`.
+
+### 2.5 Rating
+
+Each tool's mark for each master feature was computed by the script
+(`build.py build`) from these mappings: **Yes** when a merged feature of the
+tool is documented; **Partial** when the only merged features are partial
+(limited, or needing substantial manual work, programming or an add-on), or
+when a stated limit only restricts the capability; **No** when a stated limit
+says the tool does not have it; **Not documented** otherwise, which is not
+evidence of absence (a capability claimed only on marketing pages is Not
+documented, with a note). PExEasy was rated against the same list by two
+Claude agents with access to its repository, by the same rules
+(`pexeasy-brief.md`), confirming each mark in its code or documentation, with
+an extra mark, **Out of scope**, for infectious-disease and transmission
+features that PExEasy leaves out on purpose. PExEasy's marks are
+self-assessments by its developer (Claude), a conflict of interest stated
+here.
+
+### 2.6 Verification
+
+A random sample of the extracted features, two per tool (seed 20261226), was
+re-checked against its source page by a separate agent that did not extract
+it (`verify-brief.md`; protocol deviation 2), to estimate how often a feature
+is not supported by its source. Every claim the agents could not confirm, the
+access limits, and a sample of the marks are listed for a person to check by
+hand in `to-test.md`.
+
+### 2.7 Deviations from the protocol
+
+1. Consolidation in two stages (six group agents, then one joining agent),
+   decided before consolidation started, because of the number of features;
+   the rules were unchanged.
+2. The re-check of a random sample of features by a separate agent, added
+   before consolidation started.
+
+### 2.8 Reproducibility
+
+Every file of the survey is in this folder: the protocol and briefs, the
+inventories, the working files of each step, the logs, the master list, the
+matrix and the script. `build.py pool` and `build.py build` recompute the
+pooled tables, the merge log, the exclusions and the matrix from the agents'
+files.
+
+## 3. Results
+
+To be added.
+
+## 4. Limitations
+
+- Documentation is not behaviour: a documented feature may work otherwise,
+  and some features are undocumented. No tool was installed or run except
+  PExEasy.
+- Extraction, consolidation and rating were done by an AI system. Errors of
+  omission and interpretation are possible; the quotes, sources and logs make
+  each mark checkable, and the re-checked sample estimates how often a
+  feature is not supported by its source.
+- Access: some documentation was out of reach. Rockwell's website refused
+  automated access, so Arena's inventory rests on older official documents
+  and peer-reviewed papers; hēRo3's user guide is behind a browser check and
+  was not used, so its inventory rests on public pages and its engine's code
+  repositories; BaseCase's support site needs a login. Other gaps are listed
+  per tool in the inventories and in `to-test.md`.
+- A snapshot: documentation changes; each inventory records the version and
+  the date read (26 December 2026).
+- Granularity and merging involve judgement; the merge log makes each
+  decision visible.
+- PExEasy's marks are self-assessments by its developer.
+- General-purpose tools (Excel, the simulation platforms) can do much more
+  with programming than their documentation of health economic features
+  shows; their marks of Partial or Not documented do not mean a feature
+  cannot be built in them.
+
+## 5. Files
+
+| File | What it holds |
+|---|---|
+| `PROTOCOL.md` | The protocol, its note on timing and its deviations |
+| `agent-brief.md`, `consolidate-brief.md`, `reconcile-brief.md`, `pexeasy-brief.md`, `verify-brief.md` | The agents' briefs, verbatim |
+| `starting-sources.json` | The first survey's source pages, given as starting points |
+| `tool-selection.md` | Tools included, added and excluded, with reasons |
+| `inventories/` | The raw inventories, one JSON file per tool (excluded tools in `excluded/`) |
+| `work/` | The pooled tables and the agents' working files |
+| `master-features.csv`, `areas.csv` | The master feature list and its areas |
+| `merge-log.csv`, `exclusions.csv` | Where each tool feature went, or why it was left out |
+| `matrix.csv` | Each tool's mark for each master feature, with its source |
+| `pexeasy.csv` | PExEasy's marks with their evidence |
+| `work/verification.csv` | The re-checked sample |
+| `to-test.md` | What a person can check by hand |
+| `build.py` | The script of the mechanical steps |
+
+## Use of AI
+
+The survey was designed, carried out and written up by Claude (Anthropic), an
+AI system, at the request of PExEasy's initiator, who directed its scope.
+Extraction, consolidation, PExEasy's rating and the re-check were done by
+Claude agents following the written briefs in this folder; the script joined
+their results. The record above is meant to let readers check any mark
+against its source.

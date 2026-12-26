@@ -34,6 +34,11 @@ a feature.
   bundle maps to its main capability.
 - Keep a capability that only one tool documents if it is relevant to health
   economic or decision-analytic modelling work.
+- Leave out a tool feature whose only source is neither the tool's own
+  documentation nor a peer-reviewed paper about the tool (for example a
+  third party's list of accepted software); reason: "source not eligible
+  (protocol, step 2)". Open `work/pool.csv` for the source of any feature
+  you doubt.
 - Leave out general software capabilities that say nothing about modelling
   work (for example a spreadsheet's text formatting or a programming
   language's generic data structures), and features that are duplicates
