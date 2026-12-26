@@ -216,9 +216,10 @@
   calc <- model$calculations$name
   symbols <- c(model$parameters$name, calc, .pex_time_vars)
   tables <- unique(model$tables$name)
+  defs <- .pex_function_defs(model)
   try_formula <- function(text, where, section) {
     tryCatch({
-      e <- .pex_parse(text, where)
+      e <- .pex_expand_functions(.pex_parse(text, where), defs, where)
       .pex_check_ast(e, symbols, tables, where)
       e
     }, error = function(err) {

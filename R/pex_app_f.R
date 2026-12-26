@@ -2306,6 +2306,16 @@ pexeasy_app <- function(model = NULL) {
                shiny::code("rate_to_prob(rate)", .noWS = "after"),
                ". See Help for what you can write."),
       .pex_grid_div("grid_calculations"),
+      # Functions written once and used in many formulas (item 99).
+      shiny::conditionalPanel(
+        "input.set_type != 'des'",
+        shiny::h5("Functions"),
+        shiny::p(class = "text-muted",
+                 "A formula written once and used in many: the name", shiny::code("adj"),
+                 ", the arguments", shiny::code("p, hr"), "and the formula",
+                 shiny::code("1 - (1 - p)^hr"), "let any formula write",
+                 shiny::code("adj(p_death, hr_new)", .noWS = "after"), "."),
+        .pex_grid_div("grid_functions")),
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel(
@@ -4007,7 +4017,8 @@ pexeasy_app <- function(model = NULL) {
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "natural_outcomes",
                      "parameters",
-                     "correlations", "dirichlet", "calculations", "tables", "transitions",
+                     "correlations", "dirichlet", "calculations", "functions", "tables",
+                     "transitions",
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",

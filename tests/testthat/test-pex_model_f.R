@@ -2063,3 +2063,32 @@ test_that("pex_thresholds lists thresholds by country with sources (D273)", {
   expect_true(is.na(pex_thresholds("Poland")$threshold))
   expect_error(pex_thresholds("Atlantis"), "must be among")
 })
+
+test_that("functions written once expand in formulas, checked as written out (item 99)", {
+  m <- pex_example("hiv")
+  base <- pex_run(m)$summary
+  k <- grep("rr_comb", m$calculations$expression, fixed = TRUE)[1L]
+  f <- m
+  f$functions <- data.frame(name = c("times_rr", "twice"), arguments = c("p, rr", "x"),
+                            expression = c("p * rr", "x * 2"), description = "")
+  f$calculations$expression[k] <- sub("rr_comb", "times_rr(1, rr_comb)",
+                                      m$calculations$expression[k], fixed = TRUE)
+  f <- .pex_as_model(unclass(f))
+  expect_match(f$calculations$expression[k], "times_rr(1, rr_comb)", fixed = TRUE)
+  expect_false(any(pex_validate(f)$severity == "error"))
+  expect_equal(pex_run(f)$summary, base)
+  expect_identical(pex_from_json(pex_to_json(f))$functions, f$functions)
+  expect_match(pex_to_r_script(f), "times_rr")
+  e <- .pex_expand_functions(quote(twice(times_rr(a, b))), .pex_function_defs(f), "f")
+  expect_identical(deparse(e), "((a) * (b)) * 2")
+  loop <- f
+  loop$functions$expression[2] <- "twice(x)"
+  expect_match(paste(pex_validate(loop)$message, collapse = " "), "calls itself")
+  bad <- f
+  bad$calculations$expression[k] <- sub("times_rr(1, rr_comb)", "times_rr(rr_comb)",
+                                        f$calculations$expression[k], fixed = TRUE)
+  expect_match(paste(pex_validate(bad)$message, collapse = " "), "takes 2 arguments")
+  clash <- f
+  clash$functions$name[2] <- "rr_comb"
+  expect_match(paste(pex_validate(clash)$message, collapse = " "), "is taken by")
+})

@@ -22,13 +22,14 @@
   calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
   patient_data = c("patient", "variable"), nodes = "name",
-  node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"))
+  node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"),
+  functions = "name")
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
   natural_outcomes = "Outcomes in their own units",
   parameters = "Parameters", correlations = "Correlations", samples = "Samples",
-  dirichlet = "Dirichlet groups", calculations = "Calculations",
+  dirichlet = "Dirichlet groups", calculations = "Calculations", functions = "Functions",
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",
   initial_shares = "Starting shares", state_values = "Values in each state",
   entry_values = "One-off values on entry", start_values = "Values at the start",

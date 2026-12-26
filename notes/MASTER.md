@@ -205,7 +205,7 @@ submodels of general simulation platforms.
 | 96 | Multi-way sensitivity analysis over a grid | Three or more parameters varied together over a grid of values; 5 tools (G03). | Med | M | Done |
 | 97 | A spider diagram | The outcome as each parameter moves from its low to its high value, one line per parameter; 4 tools (G05). | Med | S | Done |
 | 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Done |
-| 99 | User-defined functions in formulas | A function written once in the model and used in many formulas, inside the formula sandbox; 4 tools (D06). | Med | M | Proposed |
+| 99 | User-defined functions in formulas | A function written once in the model and used in many formulas, inside the formula sandbox; 4 tools (D06). | Med | M | Done |
 | 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Done |
 | 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Done |
 | 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Done |

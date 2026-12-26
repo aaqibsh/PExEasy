@@ -45,7 +45,8 @@ pex_model(
   budget_scenarios = NULL,
   budget_prevalent = NULL,
   natural_outcomes = NULL,
-  review_notes = NULL
+  review_notes = NULL,
+  functions = NULL
 )
 }
 \arguments{
@@ -388,6 +389,14 @@ each strategy's total and the cost of each one avoided or gained.}
 per note, \code{section} (the part of the model, as \code{\link[=pex_add_note]{pex_add_note()}} names it),
 \code{row} (the row's name or key), \code{note}, \code{reply}, \code{status} (\code{"open"}, the
 default, or \code{"resolved"}) and \code{author}. They change no result.}
+
+\item{functions}{Data frame of functions written once and used in many
+formulas (item 99): \code{name}, \code{arguments} (their names, separated by
+commas), \code{expression} (a formula of the arguments, which can also use
+the parameters, calculations and other functions) and \code{description}. A
+call such as \code{f(a, b)} in a formula of a Markov, partitioned survival or
+decision tree model stands for the function's formula with \code{a} and \code{b}
+in place of its arguments, and is checked as that formula is.}
 }
 \value{
 An object of class \code{pex_model}.

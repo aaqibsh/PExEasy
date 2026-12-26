@@ -48,6 +48,8 @@
                     max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = "",
                     unit = "", confidential = FALSE),
   calculations = list(name = "", description = "", expression = ""),
+  # Functions written once and used in many formulas (item 99).
+  functions = list(name = "", arguments = "", expression = "", description = ""),
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
   curves = list(strategy = "", state = "", expression = ""),
@@ -1061,6 +1063,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   show.
 #' @param calculations Data frame of calculated parameters: `name`,
 #'   `description`, `expression`. They may be listed in any order.
+#' @param functions Data frame of functions written once and used in many
+#'   formulas (item 99): `name`, `arguments` (their names, separated by
+#'   commas), `expression` (a formula of the arguments, which can also use
+#'   the parameters, calculations and other functions) and `description`. A
+#'   call such as `f(a, b)` in a formula of a Markov, partitioned survival or
+#'   decision tree model stands for the function's formula with `a` and `b`
+#'   in place of its arguments, and is checked as that formula is.
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
 #'   value for the largest key at or below `x`. Either a long data frame with
 #'   columns `name`, `x` and `y`, or a named list of data frames with columns
@@ -1458,7 +1467,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
                       budget_prevalent = NULL, natural_outcomes = NULL,
-                      review_notes = NULL) {
+                      review_notes = NULL, functions = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1477,7 +1486,7 @@ pex_model <- function(name = "Untitled model", description = "",
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
     calibration_targets = calibration_targets,
     calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values,
-    review_notes = review_notes
+    review_notes = review_notes, functions = functions
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -2144,6 +2153,114 @@ pex_set_samples <- function(model, samples, set = "Samples",
   out
 }
 
+.pex_norm_functions <- function(x) {
+  out <- .pex_df(x, "functions")
+  .pex_rows(out, nzchar(trimws(out$name)) | nzchar(trimws(out$expression)))
+}
+
+# The model's functions (item 99) that can be read, by name: their argument
+# names and parsed formula. Rows with mistakes are left out; the checks
+# report them (.pex_check_functions()).
+.pex_function_defs <- function(model) {
+  f <- model$functions
+  if (is.null(f) || nrow(f) == 0L) return(list())
+  defs <- list()
+  for (k in seq_len(nrow(f))) {
+    args <- .pex_function_args(f$arguments[k])
+    body <- tryCatch(.pex_parse(f$expression[k], "Function"), error = function(e) NULL)
+    if (!is.null(args) && !is.null(body) && grepl("^[A-Za-z][A-Za-z0-9_.]*$", f$name[k])) {
+      defs[[f$name[k]]] <- list(args = args, body = body)
+    }
+  }
+  defs
+}
+
+# A function's argument names from text such as "p, hr", or NULL when one is
+# not a name or a name repeats.
+.pex_function_args <- function(text) {
+  args <- trimws(strsplit(text, ",", fixed = TRUE)[[1L]])
+  args <- args[nzchar(args)]
+  if (!all(grepl("^[A-Za-z][A-Za-z0-9_.]*$", args)) || anyDuplicated(args)) return(NULL)
+  args
+}
+
+# A formula with each call to one of the model's functions (`defs`, from
+# .pex_function_defs()) replaced by the function's formula, its arguments
+# replaced by the call's, each in brackets; the arguments first, then the
+# formula put in, so that a function can use another. A function that calls
+# itself, directly or through others, is refused.
+.pex_expand_functions <- function(e, defs, where, depth = 0L) {
+  if (length(defs) == 0L || !is.call(e)) return(e)
+  if (depth > 25L) {
+    stop(where, ": a function calls itself, directly or through other functions.",
+         call. = FALSE)
+  }
+  for (i in seq_along(e)[-1L]) {
+    if (!is.null(e[[i]])) e[[i]] <- .pex_expand_functions(e[[i]], defs, where, depth)
+  }
+  fname <- if (is.symbol(e[[1L]])) as.character(e[[1L]]) else ""
+  def <- defs[[fname]]
+  if (is.null(def)) return(e)
+  given <- as.list(e)[-1L]
+  if (length(given) != length(def$args) || any(nzchar(names(given) %||% ""))) {
+    stop(where, ": ", fname, "() takes ", length(def$args), " argument",
+         if (length(def$args) != 1L) "s", " (", paste(def$args, collapse = ", "),
+         "), given in that order without names.", call. = FALSE)
+  }
+  wrapped <- lapply(given, \(a) call("(", a))
+  body <- do.call(substitute, list(def$body, stats::setNames(wrapped, def$args)))
+  .pex_expand_functions(body, defs, where, depth + 1L)
+}
+
+# The checks of the model's functions (item 99): names that are new and
+# valid, arguments that are names, and formulas that read when given their
+# own arguments, in a model whose formulas can use them.
+.pex_check_functions <- function(log, model) {
+  f <- model$functions
+  if (is.null(f) || nrow(f) == 0L) return(invisible())
+  if (model$type == "des") {
+    log$add("error", "Functions", paste(f$name, collapse = ", "),
+            "Functions are for the formulas of Markov, partitioned survival and decision ",
+            "tree models; a simulation's formulas cannot use them.")
+    return(invisible())
+  }
+  builtin <- c(.pex_operators, .pex_math_funs, .pex_stats_funs, .pex_he_funs)
+  taken <- c(model$parameters$name, model$calculations$name, unique(model$tables$name))
+  .pex_check_identifiers(log, "Functions", "Function", f$name)
+  defs <- .pex_function_defs(model)
+  tree <- model$type == "decision_tree"
+  for (k in seq_len(nrow(f))) {
+    nm <- f$name[k]
+    item <- if (nzchar(nm)) nm else paste("row", k)
+    if (!nzchar(nm)) {
+      log$add("error", "Functions", item, "Give the function's name.")
+      next
+    }
+    if (nm %in% c(builtin, taken) || sum(f$name == nm) > 1L) {
+      log$add("error", "Functions", item, "The name ", .pex_q(nm), " is taken by ",
+              if (nm %in% builtin) "a built-in function" else if (nm %in% taken)
+                "a parameter, calculation or table" else "another function",
+              "; choose another.")
+      next
+    }
+    args <- .pex_function_args(f$arguments[k])
+    if (is.null(args) || length(args) == 0L) {
+      log$add("error", "Functions", item, "Give the arguments' names, separated by commas, ",
+              "such as \"p, hr\".")
+      next
+    }
+    where <- paste0("Function ", .pex_q(nm))
+    probe <- as.call(c(as.name(nm), lapply(args, as.name)))
+    msg <- tryCatch({
+      e <- .pex_expand_functions(probe, defs, where)
+      .pex_check_ast(e, c(args, taken, if (!tree) .pex_time_vars), unique(model$tables$name),
+                     where)
+      NULL
+    }, error = conditionMessage)
+    if (!is.null(msg)) log$add("error", "Functions", item, msg)
+  }
+}
+
 .pex_norm_price_changes <- function(x) {
   out <- .pex_df(x, "price_changes")
   .pex_rows(out, nzchar(out$strategy) | nzchar(out$category) | !is.na(out$year) |
@@ -2289,6 +2406,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     samples = .pex_norm_samples(x[["samples"]]),
     dirichlet = .pex_norm_dirichlet(x[["dirichlet"]]),
     calculations = .pex_df(x[["calculations"]], "calculations"),
+    functions = .pex_norm_functions(x[["functions"]]),
     tables = .pex_norm_tables(x[["tables"]]),
     transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
                               strategies$name,
@@ -3179,9 +3297,10 @@ pex_set_samples <- function(model, samples, set = "Samples",
   calc <- model$calculations$name
   tbl <- unique(model$tables$name)
   symbols <- c(par, calc, .pex_time_vars)
+  defs <- .pex_function_defs(model)
   try_formula <- function(text, where, section, item, curve = FALSE) {
     tryCatch({
-      e <- .pex_parse(text, where)
+      e <- .pex_expand_functions(.pex_parse(text, where), defs, where)
       .pex_check_ast(e, symbols, tbl, where, curve = curve)
       e
     }, error = function(err) {
@@ -3245,7 +3364,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   age <- model$settings$start_age
   age_expr <- if (model$type %in% c("markov", "psm") && length(age) == 1L && !is.na(age)) {
     tryCatch({
-      e <- .pex_parse(age, .pex_age_where)
+      e <- .pex_expand_functions(.pex_parse(age, .pex_age_where),
+                                 .pex_function_defs(model), .pex_age_where)
       .pex_check_ast(e, par, tbl, .pex_age_where)
       e
     }, error = function(err) {
@@ -3685,6 +3805,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   if (model$type == "decision_tree") return(.pex_check_tree_structure(model))
   log <- .pex_new_log()
   .pex_check_settings(log, model)
+  .pex_check_functions(log, model)
   .pex_check_states(log, model)
   .pex_check_strategies(log, model)
   .pex_check_categories(log, model)
@@ -3837,7 +3958,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
     if (kind[k] != "setting") {
       return(.pex_input_value_problem(lab, paste0("Scenario ", .pex_q(name), ", formula of ",
                                                   .pex_q(input)),
-                                      input, kind[k], value, number[k], symbols, tables))
+                                      input, kind[k], value, number[k], symbols, tables,
+                                      .pex_function_defs(model)))
     }
     if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
     if (input %in% .pex_scenario_words) {
@@ -3909,11 +4031,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # and `tables`. `lab` starts the messages and `where` names the formula in
 # the errors of its checks.
 .pex_input_value_problem <- function(lab, where, input, kind, value, number, symbols,
-                                     tables) {
+                                     tables, defs = list()) {
   if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
   if (kind == "calculation") {
     return(tryCatch({
-      .pex_check_ast(.pex_parse(value, where), symbols, tables, where)
+      .pex_check_ast(.pex_expand_functions(.pex_parse(value, where), defs, where), symbols,
+                     tables, where)
       NA_character_
     }, error = conditionMessage))
   }
@@ -4021,7 +4144,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
     .pex_input_value_problem(lab(name), paste0("Subgroup ", .pex_q(name), ", formula of ",
                                                .pex_q(input)),
-                             input, kind[k], sv$value[k], number[k], symbols, tables)
+                             input, kind[k], sv$value[k], number[k], symbols, tables,
+                             .pex_function_defs(model))
   }
   problem <- vapply(seq_len(nrow(sv)), value_problem, character(1))
   values <- data.frame(subgroup = sv$subgroup, input = sv$input, kind = kind,

@@ -31,7 +31,8 @@
                             "initial_shares", "start_values", "node_values")
 
 # The formula columns of each section, which renames rewrite.
-.pex_formula_columns <- list(calculations = "expression", transitions = "expression",
+.pex_formula_columns <- list(calculations = "expression", functions = "expression",
+                             transitions = "expression",
                              state_values = "expression", entry_values = "expression",
                              curves = "expression", initial_shares = "expression",
                              start_values = "expression", items = "expression",
@@ -131,6 +132,10 @@
   calculations = list(.pex_col("name", "Name"),
                       .pex_col("description", "Description"),
                       .pex_col("expression", "Formula", "formula")),
+  functions = list(.pex_col("name", "Name"),
+                   .pex_col("arguments", "Arguments"),
+                   .pex_col("expression", "Formula of the arguments"),
+                   .pex_col("description", "Description")),
   tables = list(.pex_col("name", "Table"),
                 .pex_col("x", "Key (x)", "number"),
                 .pex_col("y", "Value (y)", "number")),
@@ -449,7 +454,7 @@
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
-                              "patient_data", "review_notes")) {
+                              "patient_data", "review_notes", "functions")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

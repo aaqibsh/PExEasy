@@ -1671,8 +1671,10 @@ surv_spline_normal <- function(time, gamma, knots) {
   calc <- model$calculations$name
   tbl <- unique(model$tables$name)
   symbols <- c(par, calc, if (!tree) .pex_time_vars)
-  checked <- tryCatch(.pex_check_ast(e, symbols, tbl, where, curve = curve),
-                      error = function(err) err)
+  checked <- tryCatch({
+    e <- .pex_expand_functions(e, .pex_function_defs(model), where)
+    .pex_check_ast(e, symbols, tbl, where, curve = curve)
+  }, error = function(err) err)
   if (inherits(checked, "error")) return(fail(checked))
   # The first cycle's environment, as the engine builds it for a base case.
   env <- new.env(parent = .pex_sandbox())

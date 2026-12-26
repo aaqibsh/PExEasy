@@ -28442,6 +28442,10 @@ New R/pex_multiway_f.R (`pex_multiway()`, print, `pex_plot_multiway()`: the comb
 
 `test_positive()`, `ppv()` and `npv()` (R/pex_expr_f.R, topic `pex_conversions`, exported) in `.pex_he_funs` and the sandbox; 0 where no one has the result, so a branch of probability 0 stays finite; the app's formula reference row. No example used the names. Test block in test-pex_expr_f.R (run once, passes). Item 106 is Partial: logic nodes, linked subtrees and several decisions in one tree remain.
 
+## 11.219 Functions written once and used in many formulas (item 99)
+
+D337. The `functions` section (template, `pex_model(functions = )`, `.pex_norm_functions()`, `.pex_sections` for files and the R script), `.pex_function_defs()`, `.pex_function_args()`, `.pex_expand_functions()` and `.pex_check_functions()` (R/pex_model_f.R); expansion hooks in `.pex_compile()`, `.pex_tree_compile()`, `.pex_formula_probe()`, the age at the start and `.pex_input_value_problem()`; the app's grid Functions under Calculations (hidden for simulations), renames of parameters rewrite function formulas (`.pex_formula_columns`); the changes list. The unused-parameter check reads the compiled (expanded) formulas, so a parameter used only inside a function counts as used. Test block in test-pex_model_f.R (run once, passes).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
