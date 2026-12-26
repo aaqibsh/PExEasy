@@ -173,6 +173,7 @@ reference:
   - title: Plots and diagrams
     contents:
       - pex_plots
+      - pex_psa_plots
       - pex_plot_calibration
       - pex_diagram_svg
       - pex_tree_rollback

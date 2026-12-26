@@ -28426,6 +28426,10 @@ notes/tools-survey-2/: 26 tools' documentation (1,924 features) merged into 476 
 
 R/pex_expr_f.R (`.pex_stats_funs`, `.pex_stats_flags`, the check of their calls, the sandbox, `.pex_lookup_linear()`, d functions in simulations), docs (`pex_model()`, `pex_validate()`, the article), the app's formula reference and tables help. Test added and one changed (Changed tests); test-pex_expr_f.R run once: passes. No example uses a name that is now reserved.
 
+## 11.214 Plots of the PSA's distributions, inputs, net benefit and a spider diagram (items 93, 97, 101, 102)
+
+New R/pex_plot_psa_f.R (four exported plots, topic `pex_psa_plots`, _pkgdown.yml) and test-pex_plot_psa_f.R (run once: 11 passed). App: the card *More plots of the samples* on the probabilistic page (its kind and input saved with the session), and *Spider diagram* in the one-way card's Show. The spider's axis is the change from the base case value as a share of it, or the position in the range when a base value is 0; the histogram counts samples, its density scaled to the counts.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

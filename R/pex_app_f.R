@@ -731,6 +731,7 @@ pexeasy_app <- function(model = NULL) {
   res_state_trace_strategy = "select", res_state_discounted = "checkbox",
   res_state_shares = "checkbox",
   dsa_intervention = "select", dsa_outcome = "select", psa_intervention = "select",
+  psa_more_kind = "select", psa_more_param = "select",
   scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
   sg_outcome = "select", cv_strategy = "select", rep_strategy = "select",
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
@@ -3195,7 +3196,8 @@ pexeasy_app <- function(model = NULL) {
                  "high values takes 50 values across its range, the others at their base",
                  "values: where the strategy with the highest net benefit changes."),
         shiny::div(class = "pex-inline",
-                   shiny::selectInput("ow_show", "Show", c("Every parameter" = "*"),
+                   shiny::selectInput("ow_show", "Show",
+                                      c("Every parameter" = "*", "Spider diagram" = "~spider"),
                                       width = "16rem"),
                    shiny::actionButton("run_ow", "Run", class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("ow_text"),
@@ -3392,6 +3394,26 @@ pexeasy_app <- function(model = NULL) {
                     .pex_plot_output("psa_ce", 400, readout = TRUE)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480, readout = TRUE)),
+        # More plots of the samples (items 93, 101, 102): incremental outcomes
+        # of the plane's strategy against the comparator.
+        bslib::card(bslib::card_header("More plots of the samples"),
+                    shiny::div(class = "pex-inline",
+                               shiny::selectInput("psa_more_kind", "Plot", c(
+                                 "Distribution of the INMB" = "inmb",
+                                 "Distribution of the incremental cost" = "inc_cost",
+                                 "Distribution of the incremental QALYs" = "inc_qaly",
+                                 "Cost of each strategy" = "cost",
+                                 "QALYs of each strategy" = "qaly",
+                                 "Net benefit across thresholds" = "nb",
+                                 "An input against the INMB" = "scatter"), width = "18rem"),
+                               shiny::conditionalPanel(
+                                 "input.psa_more_kind == 'scatter'",
+                                 shiny::selectInput("psa_more_param", "Input", character(0),
+                                                    width = "14rem"))),
+                    shiny::p(class = "small text-muted",
+                             "Incremental outcomes are those of the strategy chosen on the",
+                             "plane's card against the comparator."),
+                    .pex_plot_output("psa_more", 400, readout = TRUE)),
         # Prices (D264): the samples run again at two prices of a parameter.
         bslib::card(bslib::card_header("Prices"),
                     shiny::p(class = "text-muted",
@@ -7348,8 +7370,9 @@ pexeasy_app <- function(model = NULL) {
                         error = analysis_error)
         if (is.null(out)) return()
         ow_res(list(res = out, version = results_version()))
-        choices <- c("Every parameter" = "*", stats::setNames(ranged, ranged))
-        keep <- isTRUE(input$ow_show %in% ranged)
+        choices <- c("Every parameter" = "*", "Spider diagram" = "~spider",
+                     stats::setNames(ranged, ranged))
+        keep <- isTRUE(input$ow_show %in% c("~spider", ranged))
         shiny::updateSelectInput(session, "ow_show", choices = choices,
                                  selected = if (keep) input$ow_show else "*")
       }, about = TRUE)
@@ -7368,6 +7391,9 @@ pexeasy_app <- function(model = NULL) {
       r <- ow_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run."))
       pars <- r$res$parameters$parameter
+      # The spider diagram (item 97): the INMB of the first strategy other than
+      # the comparator, as each parameter moves from its base case value.
+      if (identical(input$ow_show, "~spider")) return(pex_plot_spider(r$res))
       pex_plot_oneway(r$res, if (isTRUE(input$ow_show %in% pars)) input$ow_show)
     })
 
@@ -8142,6 +8168,31 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "psa_ceac", function() {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
+    })
+    shiny::observe({
+      r <- psa_res()
+      pars <- if (is.null(r)) character(0) else colnames(r$res$params) %||% character(0)
+      current <- shiny::isolate(input$psa_more_param)
+      shiny::updateSelectInput(session, "psa_more_param", choices = pars,
+                               selected = if (isTRUE(current %in% pars)) current else
+                                 utils::head(pars, 1L))
+    })
+    .pex_readout_plot(input, output, "psa_more", function() {
+      p <- psa()
+      kind <- input$psa_more_kind %||% "inmb"
+      if (kind == "nb") return(pex_plot_net_benefit(p))
+      if (kind %in% c("cost", "qaly")) return(pex_plot_psa_distribution(p, kind))
+      iv <- input$psa_intervention
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies &&
+                                    iv != .pex_comparator(p$model),
+                                  "Choose a strategy on the plane's card."))
+      if (kind == "scatter") {
+        par <- input$psa_more_param
+        shiny::validate(shiny::need(isTRUE(par %in% colnames(p$params)),
+                                    "This PSA has no sampled input to show."))
+        return(pex_plot_psa_scatter(p, par, "inmb", iv))
+      }
+      pex_plot_psa_distribution(p, kind, iv)
     })
     # Prices (D264), for the PSA as it ran: computed on the button, cleared
     # by a new PSA.
