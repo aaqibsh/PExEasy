@@ -1,0 +1,222 @@
+# The mechanical steps of the second tools survey (PROTOCOL.md).
+#
+#   python3 -I build.py pool [inventory_dir]   copy the inventories here, pool
+#                                              their features, draw the sample
+#   python3 -I build.py build                  join the agents' mappings into the
+#                                              merge log, exclusions and matrix
+#
+# Everything a person judged is in the agents' files under work/ and in the
+# final CSV files; this script only joins and counts them.
+import collections
+import csv
+import glob
+import json
+import os
+import random
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INV = os.path.join(HERE, "inventories")
+WORK = os.path.join(HERE, "work")
+SEED = 20261226
+GROUPS = {
+    "g1": ["model structures", "computing and performance"],
+    "g2": ["inputs and parameters"],
+    "g3": ["evidence and survival analysis", "budget impact and population", "other"],
+    "g4": ["deterministic sensitivity", "probabilistic analysis", "value of information"],
+    "g5": ["results and outcomes", "reporting and export"],
+    "g6": ["interface and workflow", "collaboration, versioning and governance",
+           "validation and quality assurance", "licensing, cost and support",
+           "learning resources"],
+}
+AREA_GROUP = {a: g for g, areas in GROUPS.items() for a in areas}
+MARKS = ["Yes", "Partial", "No", "Not documented"]
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8", newline="") as h:
+        return list(csv.DictReader(h))
+
+
+def write_csv(path, rows, fields):
+    with open(path, "w", encoding="utf-8", newline="") as h:
+        w = csv.DictWriter(h, fieldnames=fields, extrasaction="ignore",
+                           quoting=csv.QUOTE_NONNUMERIC, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def inventories():
+    out = []
+    for f in sorted(glob.glob(os.path.join(INV, "*.json"))):
+        slug = os.path.basename(f)[:-5]
+        if not slug.startswith("_"):
+            out.append((slug, json.load(open(f, encoding="utf-8"))))
+    return out
+
+
+def clean(x):
+    return str(x if x is not None else "").replace("\r", " ").replace("\n", " ").strip()
+
+
+def pool(source=None):
+    if source:
+        os.makedirs(INV, exist_ok=True)
+        for f in glob.glob(os.path.join(source, "*.json")):
+            json.load(open(f, encoding="utf-8"))  # refuses a file that does not parse
+            shutil.copy(f, INV)
+    os.makedirs(WORK, exist_ok=True)
+    rows, limits, tools = [], [], []
+    for slug, d in inventories():
+        tools.append({"slug": slug, "tool": clean(d.get("tool", slug)),
+                      "version": clean(d.get("version")), "kind": clean(d.get("kind")),
+                      "licence_price": clean(d.get("licence_price")),
+                      "platforms": clean(d.get("platforms")),
+                      "maintainer": clean(d.get("maintainer")),
+                      "date_read": clean(d.get("date_read")),
+                      "n_features": len(d.get("features", [])),
+                      "n_sources": len(d.get("sources", [])),
+                      "n_limits": len(d.get("limits", [])),
+                      "n_to_test": len(d.get("to_test", []))})
+        for i, x in enumerate(d.get("features", []), 1):
+            r = {k: clean(x.get(k)) for k in ("name", "description", "area", "how", "status",
+                                              "source_url", "evidence")}
+            r.update(key=f"{slug}:{i}", tool=slug, group=AREA_GROUP.get(r["area"], "g3"))
+            rows.append(r)
+        for i, x in enumerate(d.get("limits", []), 1):
+            limits.append({"key": f"{slug}:L{i}", "tool": slug, "what": clean(x.get("what")),
+                           "source_url": clean(x.get("source_url"))})
+    write_csv(os.path.join(WORK, "pool.csv"), rows,
+              ["key", "tool", "group", "area", "name", "description", "how", "status",
+               "source_url", "evidence"])
+    write_csv(os.path.join(WORK, "limits.csv"), limits, ["key", "tool", "what", "source_url"])
+    write_csv(os.path.join(WORK, "tools.csv"), tools, list(tools[0].keys()))
+    for g in GROUPS:
+        write_csv(os.path.join(WORK, f"pool_{g}.csv"), [r for r in rows if r["group"] == g],
+                  ["key", "area", "name", "description", "how", "status"])
+    rng = random.Random(SEED)
+    sample = []
+    for t in tools:
+        own = [r for r in rows if r["tool"] == t["slug"] and r["status"] != "marketing"]
+        sample += rng.sample(own, min(2, len(own)))
+    write_csv(os.path.join(WORK, "verify-sample.csv"), sample,
+              ["key", "tool", "name", "description", "status", "source_url", "evidence"])
+    by_group = collections.Counter(r["group"] for r in rows)
+    print(f"{len(tools)} tools, {len(rows)} features, {len(limits)} limits, "
+          f"{len(sample)} sampled; by group {dict(sorted(by_group.items()))}")
+
+
+def build():
+    pool_rows = {r["key"]: r for r in read_csv(os.path.join(WORK, "pool.csv"))}
+    tools = read_csv(os.path.join(WORK, "tools.csv"))
+    master = read_csv(os.path.join(HERE, "master-features.csv"))
+    ids = [m["id"] for m in master]
+    to_id = {r["local_id"]: r["id"] for r in read_csv(os.path.join(WORK, "reconcile.csv"))}
+    problems = []
+    merge_log, exclusions = [], []
+    for g in GROUPS:
+        for r in read_csv(os.path.join(WORK, f"map_{g}.csv")):
+            p = pool_rows.get(r["key"])
+            if p is None:
+                problems.append(f"map_{g}: unknown key {r['key']}")
+                continue
+            if r["local_id"]:
+                fid = to_id.get(r["local_id"])
+                if fid not in ids:
+                    problems.append(f"map_{g}: {r['key']} goes to {r['local_id']}, no master id")
+                    continue
+                merge_log.append({"master_id": fid, "tool": p["tool"], "key": p["key"],
+                                  "tool_feature": p["name"], "status": p["status"],
+                                  "how": p["how"], "source_url": p["source_url"],
+                                  "evidence": p["evidence"]})
+            else:
+                exclusions.append({"tool": p["tool"], "key": p["key"],
+                                   "tool_feature": p["name"], "reason": r["excluded_reason"]})
+    seen = collections.Counter([m["key"] for m in merge_log] + [e["key"] for e in exclusions])
+    missing = [k for k in pool_rows if seen[k] == 0]
+    twice = [k for k, c in seen.items() if c > 1]
+    if missing or twice:
+        problems.append(f"{len(missing)} tool features unmapped, {len(twice)} mapped twice")
+    limits = {r["key"]: r for r in read_csv(os.path.join(WORK, "limits.csv"))}
+    lim_by = collections.defaultdict(list)
+    for r in read_csv(os.path.join(WORK, "limits-map.csv")):
+        if r["id"]:
+            if r["id"] not in ids:
+                problems.append(f"limits-map: unknown id {r['id']}")
+                continue
+            lim_by[(limits[r["key"]]["tool"], r["id"])].append(dict(r, **limits[r["key"]]))
+    if problems:
+        print("\n".join(problems))
+        sys.exit(1)
+    rank = {"documented": 0, "partial": 1, "marketing": 2}
+    feats = collections.defaultdict(list)
+    for m in merge_log:
+        feats[(m["tool"], m["master_id"])].append(m)
+    matrix = []
+    for t in tools:
+        for fid in ids:
+            got = sorted(feats.get((t["slug"], fid), []), key=lambda m: rank.get(m["status"], 3))
+            lim = lim_by.get((t["slug"], fid), [])
+            absent = [x for x in lim if x["kind"] == "absent"]
+            restricted = [x for x in lim if x["kind"] == "restricted"]
+            row = {"tool": t["slug"], "master_id": fid, "source_url": "", "evidence": "",
+                   "note": ""}
+            if got and got[0]["status"] in ("documented", "partial"):
+                best = got[0]
+                row.update(mark="Yes" if best["status"] == "documented" else "Partial",
+                           source_url=best["source_url"], evidence=best["evidence"])
+                if best["status"] == "partial":
+                    row["note"] = "limited or needs manual work (see the tool feature)"
+                if restricted:
+                    row["note"] = ("restricted: " + restricted[0]["what"]).strip()
+            elif absent:
+                row.update(mark="No", source_url=absent[0]["source_url"],
+                           evidence=absent[0]["what"], note="stated as a limit")
+            elif restricted:
+                row.update(mark="Partial", source_url=restricted[0]["source_url"],
+                           evidence=restricted[0]["what"], note="only in a restricted form")
+            else:
+                row["mark"] = "Not documented"
+                if got:
+                    row.update(source_url=got[0]["source_url"], evidence=got[0]["evidence"],
+                               note="claimed on marketing pages only")
+            matrix.append(row)
+    own = []
+    for f in sorted(glob.glob(os.path.join(WORK, "pexeasy_*.csv"))):
+        own += read_csv(f)
+    if own:
+        got = collections.Counter(r["master_id"] for r in own)
+        bad = [r for r in own if r["mark"] not in ("Yes", "Partial", "No", "Out of scope")]
+        if sorted(got) != sorted(ids) or max(got.values()) > 1 or bad:
+            print(f"PExEasy's rows: {len(set(ids) - set(got))} ids missing, "
+                  f"{sum(c > 1 for c in got.values())} twice, {len(bad)} bad marks")
+            sys.exit(1)
+        own.sort(key=lambda r: ids.index(r["master_id"]))
+        write_csv(os.path.join(HERE, "pexeasy.csv"), own, ["master_id", "mark", "evidence", "note"])
+        tools = [{"slug": "pexeasy"}] + tools
+        matrix = [{"tool": "pexeasy", "master_id": r["master_id"], "mark": r["mark"],
+                   "source_url": "", "evidence": r["evidence"], "note": r["note"]}
+                  for r in own] + matrix
+    write_csv(os.path.join(HERE, "merge-log.csv"), merge_log,
+              ["master_id", "tool", "key", "tool_feature", "status", "how", "source_url",
+               "evidence"])
+    write_csv(os.path.join(HERE, "exclusions.csv"), exclusions,
+              ["tool", "key", "tool_feature", "reason"])
+    write_csv(os.path.join(HERE, "matrix.csv"), matrix,
+              ["tool", "master_id", "mark", "source_url", "evidence", "note"])
+    counts = collections.Counter((r["tool"], r["mark"]) for r in matrix)
+    print(f"{len(ids)} master features; {len(merge_log)} tool features merged, "
+          f"{len(exclusions)} excluded; matrix {len(matrix)} rows")
+    for t in tools:
+        print(f"  {t['slug']:22s}" + "  ".join(f"{m} {counts[(t['slug'], m)]}"
+                                               for m in MARKS + ["Out of scope"]))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "pool":
+        pool(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif len(sys.argv) > 1 and sys.argv[1] == "build":
+        build()
+    else:
+        print(__doc__ or "usage: build.py pool [dir] | build")

@@ -118,4 +118,15 @@ A documentary analysis of software documentation, in four steps:
 
 ## Deviations
 
-None so far.
+1. 26 December 2026, before consolidation started. Step 3 was split in two
+   because about 3,000 tool features are more than one agent can read at
+   once: six agents each consolidate one group of the extraction agents'
+   areas (`consolidate-brief.md`), then one agent joins the groups, merges
+   duplicates across them, settles the areas and maps each tool's stated
+   limits to the list (`reconcile-brief.md`). The marks of step 4 for the
+   tools surveyed are then computed from these mappings by a script
+   (`build.py`), not by an agent. The rules are unchanged.
+2. 26 December 2026, before consolidation started. Added: a random sample of
+   the extracted features, two per tool, is re-checked against its source
+   page by a separate agent that did not extract it (`verify-brief.md`), to
+   estimate how often a feature is not supported by its source.
