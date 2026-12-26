@@ -366,7 +366,7 @@ recommended; each waits on your choice.
 | 215 | Low and high versions of tables in the one-way analysis | Survey G15. A table's low and high versions, such as a life table 20% lower and higher, as inputs of the one-way analysis and its tornado. | Med | M | Done |
 | 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Low | S | Done |
 | 217 | Value of information by restructuring a tree | Survey I02. The value of knowing a chance node's outcome before choosing, found by moving the node before the decision, as decision-analysis software does. | Med | M | Done |
-| 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | High | M | Recommended |
+| 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | High | M | Done |
 | 219 | Logic nodes in trees | Survey A04. A node kind whose branches carry conditions, the first true one taken, instead of probabilities of 1 and C. | Low | S | Done |
 | 220 | A stopping rule written as a formula | Survey B14. The horizon ends at the first cycle where a condition of your own on the trace holds, beside the share alive. | Low | S | Done |
 | 221 | Time units and a start date for simulations | Survey C06. Simulation times in days, weeks or months, and results by calendar date. | Low | M | Done |
@@ -384,16 +384,16 @@ recommended; each waits on your choice.
 | 233 | Study designs of your own for the EVSI | Survey I22. In R, a design given as a function that simulates the study's data, its EVSI by regression on a summary of the data. | Low | M | Done |
 | 234 | Benefit-risk with uncertain weights | Survey J25. Stochastic multicriteria acceptability analysis (SMAA) beside the MCDA. | Low | M | Done |
 | 235 | Results as JSON for other software | Survey K28. Every table of results in one JSON file for dashboards and scripts. | Low | S | Done |
-| 236 | Pieces that cannot be changed | Survey L14. Sealed pieces and templates that others reuse as they are. | Low | S | Optional |
-| 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialog. | Med | M | Optional |
-| 238 | Buttons on the Present page | Survey L23. Buttons that run the PSA or switch scenarios in a meeting. | Low | S | Optional |
-| 239 | Questions for stakeholders | Survey L26. Questions on the Present page whose answers are saved to a file. | Low | S | Optional |
+| 236 | Pieces that cannot be changed | Survey L14. Sealed pieces and templates that others reuse as they are. | Low | S | Done |
+| 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialog. | Med | M | Done |
+| 238 | Buttons on the Present page | Survey L23. Buttons that run the PSA or switch scenarios in a meeting. | Low | S | Done |
+| 239 | Questions for stakeholders | Survey L26. Questions on the Present page whose answers are saved to a file. | Low | S | Done |
 | 240 | Simulated patients animated | Survey L27. A simulation's patients moving between states on the diagram over time. | Low | M | Done |
 | 241 | Simulations on a cluster from R | Survey L43. run_sim_parallel() using the future plan you set, such as a cluster; R only (item 143 keeps servers out of the website). | Low | S | Done |
 | 242 | Where a model spends its run time | Survey L52. The time each formula and analysis takes, for slow models. | Low | S | Done |
 | 243 | Rules shown on the event diagram | Survey M10. Each event's reactions drawn on the simulation's diagram. | Low | S | Done |
-| 244 | A formula debugger | Survey M14. A formula's parts evaluated at a chosen cycle or patient; the formula over time already exists. | Low | S | Optional |
-| 245 | Who changed each version | Survey M25. A name kept with each saved version and shown with its changes. | Low | S | Optional |
+| 244 | A formula debugger | Survey M14. A formula's parts evaluated at a chosen cycle or patient; the formula over time already exists. | Low | S | Done |
+| 245 | Who changed each version | Survey M25. A name kept with each saved version and shown with its changes. | Low | S | Done |
 | 246 | Pre-emption in queues | Survey C29. A higher-priority patient interrupting a lower one, who keeps the rest of their time: a change to the engine's compiled queue. | Low | L | Large project |
 | 247 | Cohort and individual parts in one model | Survey C42. A cohort model handing people to a simulation, or events added to a Markov model. | Low | L | Large project |
 | 248 | Nested submodels | Survey L13. Submodels shown at several levels, beyond linked subtrees. | Low | L | Large project |

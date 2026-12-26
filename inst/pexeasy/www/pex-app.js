@@ -184,8 +184,10 @@
 
   window.Shiny.addCustomMessageHandler("pex-versions", function (msg) {
     if (msg.op === "forget_all") {
+      keepAuthor = false;
       try {
         window.localStorage.removeItem(VERSIONS);
+        window.localStorage.removeItem(AUTHOR);
       } catch (e) {
         // Storage is refused: nothing was kept.
       }
@@ -193,7 +195,9 @@
     }
     var all = readVersions();
     if (msg.op === "save" && typeof msg.json === "string") {
-      all[msg.name] = { json: msg.json, time: new Date().toLocaleString() };
+      // Who kept the version (item 245) is kept with it.
+      all[msg.name] = { json: msg.json, time: new Date().toLocaleString(),
+                        author: typeof msg.author === "string" ? msg.author : "" };
     } else if (msg.op === "forget") {
       delete all[msg.name];
     }
@@ -251,11 +255,30 @@
     var list = Object.keys(all).filter(function (name) {
       return all[name] && typeof all[name].json === "string";
     }).map(function (name) {
-      return { name: name, json: all[name].json, time: all[name].time || "" };
+      return { name: name, json: all[name].json, time: all[name].time || "",
+               author: all[name].author || "" };
     });
     if (list.length > 0) {
       window.Shiny.setInputValue("stored_versions", { items: list }, { priority: "event" });
     }
+  });
+
+  // The name kept with each version (item 245): remembered by this browser
+  // and put back in its box at the next visit.
+  var AUTHOR = "pexeasy_author";
+  var keepAuthor = true;
+  window.jQuery(document).one("shiny:connected", function () {
+    var name = "";
+    try { name = window.localStorage.getItem(AUTHOR) || ""; } catch (e) { name = ""; }
+    var box = document.getElementById("ver_author");
+    if (box && name && !box.value) {
+      box.value = name;
+      window.jQuery(box).trigger("change");
+    }
+  });
+  window.jQuery(document).on("change", "#ver_author", function () {
+    if (!keepAuthor) return;
+    try { window.localStorage.setItem(AUTHOR, this.value || ""); } catch (e) { /* refused */ }
   });
 
   // R numbers each flush that puts values in inputs and sends the number

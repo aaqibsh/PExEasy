@@ -175,6 +175,287 @@ pex_add_background_mortality <- function(model, country, start_age,
   .pex_piece_checked(model, .pex_as_model(x), fn)
 }
 
+#' More ready-made pieces: screening, stopping rules and tunnels
+#'
+#' Three more pieces of cohort models (item 237), added with their parameters
+#' and formulas in one step, as [pex_add_adverse_event()]'s are.
+#'
+#' * `pex_add_screening()`: a screening programme before a Markov model. The
+#'   screened strategies' patients start in `detected` (prevalence x
+#'   sensitivity), `missed` (prevalence x (1 - sensitivity)) or `healthy`
+#'   (1 - prevalence); the other strategies' patients with the disease all
+#'   start in `missed`. It adds the parameters `prev_<name>`, `sens_<name>`,
+#'   `spec_<name>`, `c_test_<name>` and `c_fp_<name>`, sets every strategy's
+#'   starting shares (`initial_shares`, replacing those it had), and counts at
+#'   the start, in the cost category `screening`, each screened person's test
+#'   and, for the healthy, the cost of a false positive with probability
+#'   1 - specificity.
+#' * `pex_add_stopping_rule()`: a strategy's treatment stopped at `at` years
+#'   for all but a share `continue` (those who respond, say). It adds the
+#'   parameters `stop_<strategy>_at` and `stop_<strategy>_continue` and the
+#'   calculation `on_<strategy>`, the share still treated in each cycle (read
+#'   at the middle of the cycle, so the treatment stops in the cycle that
+#'   starts at `at`). The strategy's values in `categories` are multiplied by
+#'   it; with `hr`, in a Markov model, the ratio takes its effect only in
+#'   those still treated: `<hr>_on_<strategy>` = on x hr + (1 - on) takes
+#'   its place in every formula, the cohort's average ratio, which leaves out
+#'   that those who stay on treatment may differ from those who stop.
+#' * `pex_add_tunnel()`: a Markov model's state left after at most `cycles`
+#'   cycles: in the last of them, all who have not left otherwise move to
+#'   `to`. It writes the strategies' transitions out of the state with
+#'   `cycle_in_state` (the state is then split into tunnel states, one per
+#'   cycle in it) and sets its `max_cycle_in_state` to at least `cycles`.
+#'   The number of cycles is written in the formulas: change it there.
+#'
+#' Parameters added are fixed: give them distributions for the PSA. A piece
+#' that would leave the model with errors it did not have is refused, and the
+#' message names them.
+#'
+#' @param model A `pex_model`: a Markov model, or for
+#'   `pex_add_stopping_rule()` also a partitioned survival model.
+#' @param strategy The strategies that screen (`pex_add_screening()`), or the
+#'   strategy whose treatment stops (`pex_add_stopping_rule()`).
+#' @param healthy,missed,detected The states where the healthy, the patients
+#'   whose disease screening misses (or who are not screened) and those whose
+#'   disease it finds start; three different states.
+#' @param prevalence,sensitivity,specificity The share with the disease, and
+#'   the test's sensitivity and specificity.
+#' @param cost_test The cost of a test per person screened.
+#' @param cost_false_positive The cost of a false positive, such as further
+#'   tests.
+#' @param name The programme's name; its letters and digits make the
+#'   parameters' names.
+#' @param at The years after the start at which the treatment stops.
+#' @param continue The share who continue the treatment after `at`.
+#' @param categories The cost categories of the strategy's values that stop
+#'   with the treatment, such as its drug costs.
+#' @param hr The name of the parameter or calculation that holds the
+#'   treatment's hazard ratio, or `NULL`.
+#' @param state The state to leave.
+#' @param cycles The most cycles spent in the state.
+#' @param to The state that all who are left move to.
+#'
+#' @return The model with the piece added.
+#' @export
+#' @examples
+#' m <- pex_example("hiv")
+#' m <- pex_add_stopping_rule(m, "Combination", at = 2, continue = 0.5,
+#'                            categories = "drug")
+#' pex_run(m)
+#' s <- pex_example("sick_sicker")
+#' s <- pex_add_tunnel(s, "Sick", cycles = 3, to = "Sicker")
+#' s <- pex_add_screening(s, "AB", healthy = "Healthy", missed = "Sicker",
+#'                        detected = "Sick", prevalence = 0.2,
+#'                        sensitivity = 0.8, specificity = 0.9,
+#'                        cost_test = 50, cost_false_positive = 300)
+#' pex_run(s)
+pex_add_screening <- function(model, strategy, healthy, missed, detected, prevalence,
+                              sensitivity, specificity = 1, cost_test = 0,
+                              cost_false_positive = 0, name = "screening") {
+  fn <- "pex_add_screening(): "
+  model <- .pex_read_model(model, "pex_add_screening")
+  .pex_piece_markov(model, fn, "a screening programme sets where patients start")
+  strategies <- model$strategies$name
+  if (!is.character(strategy) || length(strategy) == 0L || anyNA(strategy) ||
+      !all(strategy %in% strategies)) {
+    stop(fn, "'strategy' must be one or more of the model's strategies.", call. = FALSE)
+  }
+  where <- c(healthy = healthy, missed = missed, detected = detected)
+  for (k in names(where)) .pex_piece_state(model, where[[k]], k, fn)
+  if (anyDuplicated(unname(where))) {
+    stop(fn, "'healthy', 'missed' and 'detected' must be three different states.",
+         call. = FALSE)
+  }
+  shares <- c(prevalence = prevalence, sensitivity = sensitivity, specificity = specificity)
+  for (a in names(shares)) .pex_piece_number(get(a), a, fn, upper = 1)
+  for (a in c("cost_test", "cost_false_positive")) .pex_piece_number(get(a), a, fn)
+  key <- .pex_wizard_key(trimws(as.character(name)[1L]), "screening")
+  pn <- paste0(c("prev_", "sens_", "spec_", "c_test_", "c_fp_"), key)
+  .pex_piece_free(model, pn, fn)
+  x <- unclass(model)
+  x$parameters <- .pex_piece_parameters(
+    x$parameters, pn, c(prevalence, sensitivity, specificity, cost_test, cost_false_positive),
+    paste(c("Share with the disease", "Sensitivity of the test", "Specificity of the test",
+            "Cost of a test", "Cost of a false positive"), "in", name),
+    rep("", 5L))
+  prev <- pn[1L]
+  sens <- pn[2L]
+  screened <- strategies %in% strategy
+  rows <- list()
+  for (k in seq_along(strategies)) {
+    st <- strategies[k]
+    if (screened[k]) {
+      rows[[length(rows) + 1L]] <- data.frame(
+        strategy = st, state = c(detected, missed, healthy),
+        expression = c(paste(prev, "*", sens), paste0(prev, " * (1 - ", sens, ")"),
+                       paste("1 -", prev)))
+    } else {
+      rows[[length(rows) + 1L]] <- data.frame(strategy = st, state = c(missed, healthy),
+                                              expression = c(prev, paste("1 -", prev)))
+    }
+  }
+  x$initial_shares <- do.call(rbind, rows)
+  cat_name <- "screening"
+  if (!cat_name %in% x$cost_categories$name) {
+    x$cost_categories <- .pex_bind_rows(x$cost_categories, list(
+      name = cat_name, description = "Screening, counted once at the start",
+      unit = "cycle", perspective = "payer"))
+  }
+  for (st in strategy) {
+    for (state in c(detected, missed)) {
+      x$start_values <- .pex_piece_add_term(x$start_values, st, state, cat_name, pn[4L])
+    }
+    x$start_values <- .pex_piece_add_term(x$start_values, st, healthy, cat_name,
+                                          paste0(pn[4L], " + (1 - ", pn[3L], ") * ", pn[5L]))
+  }
+  .pex_piece_checked(model, .pex_as_model(x), fn)
+}
+
+#' @rdname pex_add_screening
+#' @export
+pex_add_stopping_rule <- function(model, strategy, at, continue = 0,
+                                  categories = character(0), hr = NULL) {
+  fn <- "pex_add_stopping_rule(): "
+  model <- .pex_read_model(model, "pex_add_stopping_rule")
+  .pex_piece_cohort(model, fn)
+  if (!is.character(strategy) || length(strategy) != 1L || !strategy %in% model$strategies$name) {
+    stop(fn, "'strategy' must be one of the model's strategies.", call. = FALSE)
+  }
+  .pex_piece_number(at, "at", fn)
+  .pex_piece_number(continue, "continue", fn, upper = 1)
+  if (!is.character(categories) || anyNA(categories) ||
+      !all(categories %in% model$cost_categories$name)) {
+    stop(fn, "'categories' must be cost categories of the model.", call. = FALSE)
+  }
+  if (!is.null(hr)) {
+    known <- c(model$parameters$name, model$calculations$name)
+    if (!is.character(hr) || length(hr) != 1L || !hr %in% known) {
+      stop(fn, "'hr' must be NULL or the name of a parameter or calculation of the model.",
+           call. = FALSE)
+    }
+    if (model$type == "psm") {
+      stop(fn, "a partitioned survival model's curve takes a ratio that changes over time ",
+           "only cycle by cycle, with surv_from_tp(); stop its costs here and write the ",
+           "ratio's change in such a curve.", call. = FALSE)
+    }
+  }
+  if (length(categories) == 0L && is.null(hr)) {
+    stop(fn, "give the cost categories that stop, a hazard ratio, or both.", call. = FALSE)
+  }
+  key <- .pex_wizard_key(strategy, "strategy")
+  pn <- paste0("stop_", key, c("_at", "_continue"))
+  on <- paste0("on_", key)
+  hr_on <- if (!is.null(hr)) paste0(hr, "_on_", key)
+  .pex_piece_free(model, c(pn, on, hr_on), fn)
+  out <- if (is.null(hr)) model else pex_replace_in_formulas(model, hr, hr_on, whole_name = TRUE)
+  x <- unclass(out)
+  attr(x, "replacements") <- NULL
+  x$parameters <- .pex_piece_parameters(
+    x$parameters, pn, c(at, continue),
+    c(paste("Years after the start at which", strategy, "stops"),
+      paste("Share who continue", strategy, "after it stops for the others")),
+    c("years", ""))
+  x$calculations <- .pex_bind_rows(x$calculations, list(
+    name = on, description = paste("Share still treated with", strategy),
+    expression = paste0("ifelse(time + cycle_length / 2 < ", pn[1L], ", 1, ", pn[2L], ")")))
+  if (!is.null(hr)) {
+    x$calculations <- .pex_bind_rows(x$calculations, list(
+      name = hr_on, description = paste0("The hazard ratio ", hr, " in those still treated"),
+      expression = paste0(on, " * ", hr, " + (1 - ", on, ")")))
+  }
+  if (length(categories) > 0L) {
+    sv <- x$state_values
+    hit <- which(sv$strategy == strategy & sv$value %in% categories &
+                   nzchar(trimws(sv$expression)))
+    if (length(hit) == 0L) {
+      stop(fn, strategy, " has no values in ", paste(.pex_q(categories), collapse = ", "),
+           ".", call. = FALSE)
+    }
+    sv$expression[hit] <- paste0("(", sv$expression[hit], ") * ", on)
+    x$state_values <- sv
+  }
+  .pex_piece_checked(model, .pex_as_model(x), fn)
+}
+
+#' @rdname pex_add_screening
+#' @export
+pex_add_tunnel <- function(model, state, cycles, to) {
+  fn <- "pex_add_tunnel(): "
+  model <- .pex_read_model(model, "pex_add_tunnel")
+  .pex_piece_markov(model, fn, "a tunnel is a Markov model's state")
+  if (identical(model$settings$transitions, "rates")) {
+    stop(fn, "a model of rates moves people continuously; a tunnel needs probabilities.",
+         call. = FALSE)
+  }
+  .pex_piece_state(model, state, "state", fn)
+  .pex_piece_state(model, to, "to", fn)
+  if (identical(state, to)) stop(fn, "'to' must be another state.", call. = FALSE)
+  if (!is.numeric(cycles) || length(cycles) != 1L || !is.finite(cycles) || cycles < 1 ||
+      cycles != round(cycles)) {
+    stop(fn, "'cycles' must be a whole number of at least 1.", call. = FALSE)
+  }
+  tr <- model$transitions
+  if (!any(tr$from == state & nzchar(trimws(tr$expression)))) {
+    stop(fn, .pex_q(state), " has no transitions out of it to change.", call. = FALSE)
+  }
+  done <- paste0("cycle_in_state >= ", format(cycles, scientific = FALSE))
+  wrap <- \(e) paste0("(", e, ")")
+  for (st in model$strategies$name) {
+    own <- which(tr$strategy == st & tr$from == state & nzchar(trimws(tr$expression)))
+    stay <- own[tr$to[own] == state]
+    if (length(stay) == 0L) next
+    move <- own[tr$to[own] == to]
+    if (length(move) == 0L) {
+      tr <- .pex_bind_rows(tr, list(strategy = st, from = state, to = to, expression = "0"))
+      move <- nrow(tr)
+    }
+    complement <- \(k) trimws(tr$expression[k]) %in% c("C", "#")
+    if (complement(stay)) {
+      others <- setdiff(own, c(stay, move))
+      left <- if (length(others) == 0L) "1" else
+        paste0("1 - ", paste(wrap(tr$expression[others]), collapse = " - "))
+      tr$expression[move] <- paste0("ifelse(", done, ", ", left, ", ",
+                                    wrap(tr$expression[move]), ")")
+    } else {
+      if (!complement(move)) {
+        tr$expression[move] <- paste0("ifelse(", done, ", ", wrap(tr$expression[move]), " + ",
+                                      wrap(tr$expression[stay]), ", ",
+                                      wrap(tr$expression[move]), ")")
+      }
+      tr$expression[stay] <- paste0("ifelse(", done, ", 0, ", wrap(tr$expression[stay]), ")")
+    }
+  }
+  x <- unclass(model)
+  x$transitions <- tr
+  k <- match(state, x$states$name)
+  old <- x$states$max_cycle_in_state[k]
+  x$states$max_cycle_in_state[k] <- max(cycles, if (is.finite(old)) old else 0)
+  .pex_piece_checked(model, .pex_as_model(x), fn)
+}
+
+# A piece for Markov models alone.
+.pex_piece_markov <- function(model, fn, why) {
+  if (!identical(model$type, "markov")) {
+    stop(fn, "this piece is for Markov models: ", why, ".", call. = FALSE)
+  }
+}
+
+# A state of the model, named by the argument `arg`.
+.pex_piece_state <- function(model, x, arg, fn) {
+  if (!is.character(x) || length(x) != 1L || !x %in% model$states$name) {
+    stop(fn, "'", arg, "' must be one of the model's states.", call. = FALSE)
+  }
+}
+
+# One number of at least 0 (and at most `upper`).
+.pex_piece_number <- function(x, arg, fn, upper = Inf) {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0 || x > upper) {
+    stop(fn, "'", arg, "' must be a number ",
+         if (is.finite(upper)) paste("from 0 to", upper) else "of at least 0", ".",
+         call. = FALSE)
+  }
+}
+
 # A piece is for Markov and partitioned survival models.
 .pex_piece_cohort <- function(model, fn) {
   if (!model$type %in% c("markov", "psm")) {

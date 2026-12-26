@@ -2035,9 +2035,10 @@ surv_spline_normal <- function(time, gamma, knots) {
 # The values that a base case's formulas see in the cycles `cycles`: every
 # parameter at its base value, the tables, the time (one value per cycle;
 # cycle_in_state and time_in_state as cycle and time, as for someone in the
-# state from the start; none in a tree) and the calculations, in their order.
-# A calculation that cannot be computed is left out.
-.pex_base_env <- function(model, cycles = 1L, values = NULL) {
+# state from the start, unless `in_state` gives the cycle in the state; none
+# in a tree) and the calculations, in their order. A calculation that cannot
+# be computed is left out.
+.pex_base_env <- function(model, cycles = 1L, values = NULL, in_state = NULL) {
   par <- model$parameters$name
   calc <- model$calculations$name
   env <- new.env(parent = .pex_sandbox())
@@ -2066,6 +2067,12 @@ surv_spline_normal <- function(time, gamma, knots) {
     assign("cycle_length", h, envir = env)
     assign("cycle_in_state", cycles, envir = env)
     assign("time_in_state", time, envir = env)
+    # The cycle in the state chosen (item 244), counted as cycles are.
+    if (!is.null(in_state)) {
+      assign("cycle_in_state", in_state, envir = env)
+      assign("time_in_state", get("time", envir = .pex_base_env(model, in_state)),
+             envir = env)
+    }
   }
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm

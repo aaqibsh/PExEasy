@@ -233,6 +233,15 @@
                        .pex_col("multiplier", "Multiplier", "number")),
   # Reviewers' notes (D325): the part of the model, the row, the note and its
   # answer.
+  # The Present page's design (items 218, 238, 239).
+  present = list(.pex_col("kind", "Kind", "select", c("text", "input", "button", "question"),
+                          labels = c("Text", "Input (slider)", "Button", "Question")),
+                 .pex_col("name", "Parameter, psa or scenario"),
+                 .pex_col("label", "Words shown"),
+                 .pex_col("min", "Lowest", "number"),
+                 .pex_col("max", "Highest (samples of a PSA)", "number"),
+                 .pex_col("step", "Step", "number"),
+                 .pex_col("choices", "Choices (separated by ;)")),
   review_notes = list(.pex_col("section", "Part of the model", "select",
                                setdiff(.pex_sections, "review_notes"),
                                labels = unname(.pex_change_sections[setdiff(.pex_sections,
@@ -496,7 +505,7 @@
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
-                              "patient_data", "review_notes", "functions")) {
+                              "patient_data", "review_notes", "functions", "present")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

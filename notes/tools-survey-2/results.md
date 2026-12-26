@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-158 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+165 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 400 | 24 | 51 | 1 |
+| With the updates | 404 | 24 | 47 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -513,4 +513,11 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | I22 User-defined study designs for EVSI | No | Yes | 2026-12-26 | 0da9ad3 |
 | J25 Quantitative benefit-risk models | Partial | Yes | 2026-12-26 | 0da9ad3 |
 | K28 Results sent to external analysis software | Partial | Yes | 2026-12-26 | 0da9ad3 |
+| C06 Time units and run length | Partial | Yes | 2026-12-26 | 8ce7718 |
+| C31 Batching and splitting entities | No | Partial | 2026-12-26 | 8ce7718 |
+| C36 Several diseases modeled at once | Partial | Yes | 2026-12-26 | 8ce7718 |
+| L27 Animation of simulation runs | Partial | Yes | 2026-12-26 | 8ce7718 |
+| L43 Distributed runs on clusters or cloud servers | No | Partial | 2026-12-26 | 8ce7718 |
+| L52 Profiling of run time and memory | No | Partial | 2026-12-26 | 8ce7718 |
+| M10 Visual overlays of model rules | No | Yes | 2026-12-26 | 8ce7718 |
 

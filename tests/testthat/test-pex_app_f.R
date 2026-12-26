@@ -3400,3 +3400,13 @@ test_that("the model runs only when asked, and the watch window shows values (it
     expect_match(paste(output$watch_table), "2,278", fixed = TRUE)
   })
 })
+
+test_that("a link to the Present page opens its model, and kept versions show who kept them", {
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(present_model = .pex_link_payload(pex_example("sick_sicker")))
+    expect_identical(model()$name, pex_example("sick_sicker")$name)
+    session$setInputs(ver_author = "Ann", ver_name = "V1")
+    session$setInputs(ver_save = 1)
+    expect_match(output$ver_list, "Ann")
+  })
+})

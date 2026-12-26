@@ -49,3 +49,19 @@ test_that("pex_cycle_matrices() averages a tunnel's rows over its cycles in the 
   cm <- pex_cycle_matrices(.pex_as_model(x))
   expect_lt(cm$check, 1e-12)
 })
+
+test_that("a formula's parts are computed at the cycle chosen", {
+  m <- pex_example("sick_sicker_time")
+  p <- pex_formula_parts(m, "rate_to_prob(r_S1S2_cycle) * 2", cycle = 5)
+  expect_identical(p$part, c("rate_to_prob(r_S1S2_cycle) * 2", "rate_to_prob(r_S1S2_cycle)",
+                             "r_S1S2_cycle"))
+  expect_identical(p$depth, c(0L, 1L, 2L))
+  over <- pex_formula_over_time(m, "rate_to_prob(r_S1S2_cycle) * 2", cycles = 5)
+  expect_equal(p$value[1], over$value)
+  h <- pex_example("hiv")
+  q <- pex_formula_parts(h, "rr * p_AB", cycle = 1, values = list(rr_comb = 0.3))
+  expect_equal(q$value[q$part == "rr"], 0.3)
+  expect_error(pex_formula_parts(h, "rr", cycle = 2, cycle_in_state = 3), "more than")
+  expect_error(pex_formula_parts(h, "rr", values = list(nothing = 1)), "parameters of the model")
+  expect_error(pex_formula_parts(pex_example("ssd_sim"), "x"), "patients' own")
+})

@@ -24,6 +24,7 @@
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
   patient_data = c("patient", "variable"), nodes = "name",
   node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"),
+  present = c("kind", "name", "label"), sealed = c("section", "name"),
   functions = "name")
 
 .pex_change_sections <- c(
@@ -44,7 +45,7 @@
   calibration_parameters = "Parameters to calibrate", items = "Items",
   events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
   patient_data = "Patient data", nodes = "Tree", node_values = "Tree values",
-  review_notes = "Review notes")
+  review_notes = "Review notes", present = "Present page", sealed = "Sealed parts")
 
 # The app's names of the columns that are not keys (the value of a scenario
 # or subgroup is named apart, see pex_changes()), and of the settings.
@@ -293,6 +294,9 @@ pex_changes <- function(old, new) {
              price_changes = paste0(df$strategy, ", ", df$category, ", from year ",
                                     num(df$year)),
              review_notes = paste0(df$section, ", ", df$row, ": ", substr(df$note, 1L, 40L)),
+             present = paste0(df$kind, ": ", ifelse(nzchar(df$name), df$name,
+                                                    substr(df$label, 1L, 40L))),
+             sealed = paste0(df$section, ifelse(nzchar(df$name), paste0(": ", df$name), "")),
              budget_scenarios = paste0(df$scenario, ": year ", num(df$year), ", ",
                                        df$strategy),
              calibration_targets = paste0(df$strategy, ", ", df$state, ", ", num(df$time)),

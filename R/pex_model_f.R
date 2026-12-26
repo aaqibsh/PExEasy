@@ -83,6 +83,13 @@
   # Reviewers' notes on rows of the model, with the answers (D325).
   review_notes = list(section = "", row = "", note = "", reply = "", status = "open",
                       author = ""),
+  # The Present page as the modeler designs it (items 218, 238, 239): its
+  # texts, inputs, buttons and questions, in order.
+  present = list(kind = "", name = "", label = "", min = NA_real_, max = NA_real_,
+                 step = NA_real_, choices = ""),
+  # Seals of rows or parts of the model, with a copy of what each covers
+  # (item 236).
+  sealed = list(section = "", name = "", content = "", by = "", note = ""),
   budget_scenarios = list(scenario = "", year = NA_real_, strategy = "", current = NA_real_,
                           new = NA_real_),
   budget_prevalent = list(strategy = "", state = "", current = NA_real_, new = NA_real_),
@@ -1318,6 +1325,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param present The Present page as the modeler designs it (items 218,
+#'   238, 239), changing no result: a row per element, in order, with `kind`
+#'   `"text"` (a paragraph, `label`), `"input"` (a slider of the parameter
+#'   `name`, labelled `label`, from `min` to `max` in steps of `step`, blank
+#'   for its DSA range), `"button"` (`name` `"psa"` runs a PSA of `max`
+#'   samples, 500 by default; any other `name` applies that scenario) or
+#'   `"question"` (a question for stakeholders, `label`, answered in a box or,
+#'   with `choices` separated by `;`, by choosing; the answers are saved to a
+#'   file). A link to the page alone opens it without the build pages.
 #' @param review_notes Reviewers' notes on the model, kept in its file: one row
 #'   per note, `section` (the part of the model, as [pex_add_note()] names it),
 #'   `row` (the row's name or key), `note`, `reply`, `status` (`"open"`, the
@@ -1638,7 +1654,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
                       budget_prevalent = NULL, natural_outcomes = NULL,
-                      review_notes = NULL, functions = NULL, constraints = NULL,
+                      review_notes = NULL, functions = NULL, constraints = NULL, present = NULL,
                       expected = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
@@ -1659,7 +1675,7 @@ pex_model <- function(name = "Untitled model", description = "",
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
     calibration_targets = calibration_targets,
     calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values,
-    review_notes = review_notes, functions = functions
+    review_notes = review_notes, functions = functions, present = present
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -2331,6 +2347,17 @@ pex_set_samples <- function(model, samples, set = "Samples",
 
 # Reviewers' notes (D325): rows without a note dropped; a status that is not
 # "resolved" is open.
+.pex_norm_sealed <- function(x) {
+  out <- .pex_df(x, "sealed")
+  .pex_rows(out, nzchar(trimws(out$section)))
+}
+
+.pex_norm_present <- function(x) {
+  out <- .pex_df(x, "present")
+  out$kind <- tolower(trimws(out$kind))
+  .pex_rows(out, nzchar(out$kind) | nzchar(trimws(out$name)) | nzchar(trimws(out$label)))
+}
+
 .pex_norm_review_notes <- function(x) {
   out <- .pex_df(x, "review_notes")
   out <- .pex_rows(out, nzchar(trimws(out$note)))
@@ -2620,6 +2647,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
     budget = .pex_norm_budget(x[["budget"]]),
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
     review_notes = .pex_norm_review_notes(x[["review_notes"]]),
+    present = .pex_norm_present(x[["present"]]),
+    sealed = .pex_norm_sealed(x[["sealed"]]),
     budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
     budget_prevalent = .pex_norm_budget_prevalent(x[["budget_prevalent"]]),
     calibration_targets = .pex_norm_calibration_targets(x[["calibration_targets"]]),
@@ -3518,6 +3547,50 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # The expected results (item 128): a known strategy and outcome, a number and
 # a tolerance of at least 0, each pair once; warnings, as they change no
 # result.
+# The Present page's design (items 218, 238, 239): known kinds, inputs of
+# parameters with sensible ranges, buttons of a PSA or a scenario. As the
+# page changes no result, its problems are warnings: an element that cannot
+# work is left out of the page.
+.pex_check_present <- function(log, model) {
+  pr <- model$present
+  if (is.null(pr) || nrow(pr) == 0L) return(invisible(NULL))
+  kinds <- c("text", "input", "button", "question")
+  for (k in seq_len(nrow(pr))) {
+    where <- paste0("Present page, row ", k)
+    if (!pr$kind[k] %in% kinds) {
+      log$add("warning", "Present page", paste("row", k), where, ": the kind must be text, ",
+              "input, button or question, not ", .pex_q(pr$kind[k]), ".")
+      next
+    }
+    if (pr$kind[k] == "input") {
+      if (!pr$name[k] %in% model$parameters$name) {
+        log$add("warning", "Present page", paste("row", k), where, ": ", .pex_q(pr$name[k]),
+                " is not a parameter of the model.")
+      }
+      lo <- pr$min[k]
+      hi <- pr$max[k]
+      if (is.finite(lo) && is.finite(hi) && lo >= hi) {
+        log$add("warning", "Present page", paste("row", k), where, ": the lowest value must be ",
+                "below the highest.")
+      }
+      if (is.finite(pr$step[k]) && pr$step[k] <= 0) {
+        log$add("warning", "Present page", paste("row", k), where, ": the step must be above 0.")
+      }
+    }
+    if (pr$kind[k] == "button" && !identical(pr$name[k], "psa") &&
+        !pr$name[k] %in% (model$scenarios$scenario %||% character(0))) {
+      log$add("warning", "Present page", paste("row", k), where, ": a button runs the PSA ",
+              "(name psa) or applies a scenario of the model; ", .pex_q(pr$name[k]),
+              " is neither.")
+    }
+    if (pr$kind[k] %in% c("text", "question") && !nzchar(trimws(pr$label[k]))) {
+      log$add("warning", "Present page", paste("row", k), where, ": the ", pr$kind[k],
+              " has no words (column label).")
+    }
+  }
+  invisible(NULL)
+}
+
 .pex_check_expected <- function(log, model) {
   ex <- model$expected
   if (is.null(ex) || nrow(ex) == 0L) return(invisible(NULL))
@@ -4142,6 +4215,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_correlations(log, model)
   .pex_check_constraints(log, model)
   .pex_check_expected(log, model)
+  .pex_check_present(log, model)
+  .pex_check_sealed(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)
@@ -5322,7 +5397,7 @@ pex_checklist <- function(model, checks = NULL) {
 .pex_same_results <- function(a, b) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
-               "analysis_settings", "review_notes", "expected")
+               "analysis_settings", "review_notes", "expected", "present", "sealed")
   # A parameter's source changes no result (D234).
   strip <- function(m) {
     m <- m[!names(m) %in% neutral]

@@ -85,6 +85,16 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
                       tb[, names(x$tables), drop = FALSE])
     done$tables <- unique(tb$name)
   }
+  # The seals of the rows imported come with them (item 236).
+  fs <- from$sealed
+  carry <- fs[(fs$section == "parameters" & fs$name %in% done$parameters) |
+                (fs$section == "calculations" & fs$name %in% done$calculations) |
+                (fs$section == "tables" & fs$name %in% done$tables), , drop = FALSE]
+  if (nrow(carry) > 0L) {
+    key <- \(d) paste(d$section, d$name, sep = "\r")
+    x$sealed <- rbind(x$sealed[!key(x$sealed) %in% key(carry), , drop = FALSE], carry)
+    rownames(x$sealed) <- NULL
+  }
   out <- .pex_as_model(x)
   attr(out, "imported") <- done
   out
@@ -136,30 +146,161 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
 
 .pex_present_ui <- function() {
   shiny::tagList(
-    shiny::p(class = "text-muted",
-             "For a meeting: choose the inputs to show as sliders, and the results change as",
-             "they move. The model keeps its values until you keep these. Markov models,",
-             "partitioned survival models and decision trees; a simulation runs on its own",
-             "page."),
+    shiny::conditionalPanel(
+      "!output.pr_designed",
+      shiny::p(class = "text-muted",
+               "For a meeting: choose the inputs to show as sliders, and the results change as",
+               "they move. The model keeps its values until you keep these. Markov models,",
+               "partitioned survival models and decision trees; a simulation runs on its own",
+               "page. The page can also be designed for the model, in its part Present page",
+               "(Build > 8. Check), with words, inputs, buttons and questions.")),
     bslib::layout_columns(
       col_widths = c(4, 8),
-      bslib::card(
-        bslib::card_header("Inputs"),
-        shiny::selectizeInput("pr_params", "Inputs to show", character(0), multiple = TRUE,
-                              options = list(maxItems = .pex_present_max)),
-        shiny::uiOutput("pr_sliders"),
-        shiny::div(class = "pex-actions",
-                   shiny::actionButton("pr_keep", "Keep these values", class = "btn-primary"),
-                   shiny::actionButton("pr_reset", "Back to the model's values",
-                                       class = "btn-outline-secondary"))),
+      shiny::div(
+        # The page as the modeler designed it (items 218, 238, 239).
+        shiny::conditionalPanel(
+          "output.pr_designed",
+          bslib::card(
+            bslib::card_header("Inputs"),
+            shiny::uiOutput("pr_design_ui"),
+            shiny::div(class = "pex-actions",
+                       shiny::actionButton("pr_keep_d", "Keep these values",
+                                           class = "btn-primary")))),
+        shiny::conditionalPanel(
+          "!output.pr_designed",
+          bslib::card(
+            bslib::card_header("Inputs"),
+            shiny::selectizeInput("pr_params", "Inputs to show", character(0), multiple = TRUE,
+                                  options = list(maxItems = .pex_present_max)),
+            shiny::uiOutput("pr_sliders"),
+            shiny::div(class = "pex-actions",
+                       shiny::actionButton("pr_keep", "Keep these values", class = "btn-primary"),
+                       shiny::actionButton("pr_reset", "Back to the model's values",
+                                           class = "btn-outline-secondary"))))),
       bslib::card(
         bslib::card_header("Results"),
         shiny::uiOutput("pr_text"),
         .pex_table_div("pr_table"),
-        .pex_plot_output("pr_plot", 360, readout = TRUE))))
+        .pex_plot_output("pr_plot", 360, readout = TRUE),
+        # A PSA started by a button of the designed page (item 238).
+        shiny::uiOutput("pr_psa_text"),
+        shiny::conditionalPanel("output.pr_has_psa",
+                                .pex_plot_output("pr_psa_plot", 320, readout = TRUE)))))
+}
+
+# The design of the Present page (items 218, 238, 239): the rows of the
+# model's part `present`.
+.pex_present_design <- function(model) {
+  pr <- model$present
+  if (is.null(pr)) pr <- .pex_df(list(), "present")
+  pr
+}
+
+# The element of a row of the designed page: a paragraph, a slider of a
+# parameter, a button or a question.
+.pex_present_element <- function(row, k, model) {
+  label <- if (nzchar(trimws(row$label))) row$label else row$name
+  switch(row$kind,
+    text = shiny::p(row$label),
+    input = {
+      j <- match(row$name, model$parameters$name)
+      if (is.na(j)) return(NULL)
+      r <- .pex_present_range(model$parameters[j, ])
+      lo <- if (is.finite(row$min)) row$min else r$min
+      hi <- if (is.finite(row$max)) row$max else r$max
+      v <- min(max(model$parameters$value[j], lo), hi)
+      step <- if (is.finite(row$step)) row$step else r$step
+      shiny::sliderInput(paste0("pr_d_", k), label, min = signif(lo, 6), max = signif(hi, 6),
+                         value = v, step = step, width = "100%")
+    },
+    button = shiny::actionButton(paste0("pr_b_", k), label, class = "btn-outline-primary mb-2"),
+    question = {
+      choices <- trimws(strsplit(row$choices, ";", fixed = TRUE)[[1L]])
+      choices <- choices[nzchar(choices)]
+      if (length(choices)) {
+        shiny::radioButtons(paste0("pr_q_", k), label, choices, selected = character(0))
+      } else {
+        shiny::textAreaInput(paste0("pr_q_", k), label, "", rows = 2, width = "100%")
+      }
+    },
+    NULL)
 }
 
 .pex_present_server <- function(input, output, session, model, set_model, push_grid) {
+  # The page as the modeler designed it (items 218, 238, 239).
+  output$pr_designed <- shiny::reactive(nrow(.pex_present_design(model())) > 0L)
+  shiny::outputOptions(output, "pr_designed", suspendWhenHidden = FALSE)
+  scenario_on <- shiny::reactiveVal(NULL)
+  pr_psa <- shiny::reactiveVal(NULL)
+  output$pr_design_ui <- shiny::renderUI({
+    m <- model()
+    pr <- .pex_present_design(m)
+    if (nrow(pr) == 0L) return(NULL)
+    if (m$type == "des") {
+      return(shiny::p(class = "text-muted", "A simulation runs on demand, on its own page."))
+    }
+    shiny::tagList(lapply(seq_len(nrow(pr)), \(k) .pex_present_element(pr[k, ], k, m)),
+                   if (any(pr$kind == "question")) {
+                     shiny::downloadButton("pr_answers", "Save the answers", class = "btn-sm mt-2")
+                   })
+  })
+  # A button: the PSA, or a scenario switched on and off (item 238).
+  pressed <- new.env(parent = emptyenv())
+  shiny::observe({
+    pr <- .pex_present_design(model())
+    for (k in which(pr$kind == "button")) {
+      id <- paste0("pr_b_", k)
+      v <- input[[id]] %||% 0
+      if (v > (pressed[[id]] %||% 0)) {
+        pressed[[id]] <- v
+        row <- pr[k, ]
+        shiny::isolate({
+          if (identical(row$name, "psa")) {
+            n <- if (is.finite(row$max) && row$max >= 10) as.integer(row$max) else 500L
+            res <- tryCatch(shiny::withProgress(pex_run_psa(shown(), n_sim = n, seed = 1),
+                                                message = "Running the PSA"),
+                            error = function(e) {
+                              shiny::showNotification(conditionMessage(e), type = "error")
+                              NULL
+                            })
+            pr_psa(res)
+          } else {
+            on <- if (identical(scenario_on(), row$name)) NULL else row$name
+            scenario_on(on)
+            shiny::showNotification(if (is.null(on)) "Back to the base case." else
+              paste0("Scenario: ", on, "."), type = "message")
+          }
+        })
+      }
+    }
+  })
+  output$pr_answers <- shiny::downloadHandler(
+    filename = function() "answers.csv",
+    content = function(file) {
+      pr <- .pex_present_design(shiny::isolate(model()))
+      ks <- which(pr$kind == "question")
+      answers <- vapply(ks, function(k) {
+        a <- shiny::isolate(input[[paste0("pr_q_", k)]])
+        if (is.null(a) || length(a) == 0L) "" else paste(a, collapse = "; ")
+      }, character(1))
+      utils::write.csv(data.frame(question = pr$label[ks], answer = answers,
+                                  model = shiny::isolate(model())$name,
+                                  saved = format(Sys.time(), "%Y-%m-%d %H:%M")),
+                       file, row.names = FALSE, fileEncoding = "UTF-8")
+    })
+  output$pr_has_psa <- shiny::reactive(!is.null(pr_psa()))
+  shiny::outputOptions(output, "pr_has_psa", suspendWhenHidden = FALSE)
+  output$pr_psa_text <- shiny::renderUI({
+    p <- pr_psa()
+    if (is.null(p)) return(NULL)
+    shiny::p(class = "small text-muted", "The PSA of ", format(nrow(p$params), big.mark = ","),
+             " samples, with the values shown.")
+  })
+  .pex_readout_plot(input, output, "pr_psa_plot", function() {
+    p <- pr_psa()
+    shiny::validate(shiny::need(!is.null(p), "Press the PSA's button."))
+    pex_plot_ceac(p)
+  })
   # The sliders' parameters, kept while the model has them.
   shiny::observe({
     m <- model()
@@ -186,6 +327,22 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
   # The model with the sliders' values, a moment after they stop moving.
   shown <- shiny::reactive({
     m <- model()
+    pr <- .pex_present_design(m)
+    if (nrow(pr) > 0L) {
+      # The designed page's sliders, and the scenario switched on (item 238).
+      for (k in which(pr$kind == "input")) {
+        v <- input[[paste0("pr_d_", k)]]
+        j <- match(pr$name[k], m$parameters$name)
+        if (!is.na(j) && is.numeric(v) && length(v) == 1L && is.finite(v)) {
+          m$parameters$value[j] <- v
+        }
+      }
+      sc <- scenario_on()
+      if (!is.null(sc) && sc %in% m$scenarios$scenario) {
+        m <- .pex_apply_changes(m, .pex_scenario_rows(m, sc, "present"))
+      }
+      return(m)
+    }
     chosen <- input$pr_params %||% character(0)
     for (k in seq_along(chosen)) {
       v <- input[[slider_id(k)]]
@@ -224,6 +381,25 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
     r <- run()
     shiny::validate(shiny::need(nrow(r$summary) > 1L, "Add a second strategy to compare."))
     pex_plot_frontier(r)
+  })
+  # The designed page's values kept in the model (not the scenario's).
+  shiny::observeEvent(input$pr_keep_d, {
+    m <- shiny::isolate(model())
+    pr <- .pex_present_design(m)
+    for (k in which(pr$kind == "input")) {
+      v <- input[[paste0("pr_d_", k)]]
+      j <- match(pr$name[k], m$parameters$name)
+      if (!is.na(j) && is.numeric(v) && length(v) == 1L && is.finite(v)) {
+        m$parameters$value[j] <- v
+      }
+    }
+    if (identical(m$parameters, shiny::isolate(model())$parameters)) {
+      return(shiny::showNotification("The model already has these values.", type = "message"))
+    }
+    set_model(m)
+    push_grid("parameters")
+    shiny::showNotification("The model now has these values; Undo takes them back.",
+                            type = "message")
   })
   shiny::observeEvent(input$pr_keep, {
     m <- shiny::isolate(shown())

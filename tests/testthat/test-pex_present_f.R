@@ -41,3 +41,35 @@ test_that("the presenter view runs the model with the sliders' values and keeps 
     expect_equal(model()$parameters$value[model()$parameters$name == "rr_comb"], 0.7)
   })
 })
+
+test_that("a designed Present page has its sliders, buttons and questions", {
+  m <- pex_example("hiv")
+  sc <- unique(m$scenarios$scenario)[1]
+  m$present <- data.frame(kind = c("text", "input", "button", "button", "question"),
+                          name = c("", "rr_comb", "psa", sc, ""),
+                          label = c("Words", "Relative risk", "PSA", "Scenario", "Credible?"),
+                          min = c(NA, 0.3, NA, NA, NA), max = c(NA, 0.8, 50, NA, NA),
+                          step = NA, choices = c("", "", "", "", "yes; no"))
+  m <- .pex_as_model(unclass(m))
+  expect_identical(nrow(m$present), 5L)
+  v <- pex_validate(m)
+  expect_false(any(v$section == "Present page"))
+  bad <- m
+  bad$present$name[2] <- "nothing"
+  v <- pex_validate(bad)
+  expect_match(v$message[v$section == "Present page"], "not a parameter")
+  shiny::testServer(.pex_server(m), {
+    expect_match(output$pr_design_ui$html, "pr_d_2")
+    session$setInputs(pr_d_2 = 0.4)
+    session$setInputs(pr_d_2 = 0.35)
+    session$elapse(400)
+    before <- output$pr_table
+    session$setInputs(pr_b_4 = 1)
+    session$elapse(400)
+    expect_false(identical(before, output$pr_table))
+    session$setInputs(pr_b_3 = 1)
+    expect_match(output$pr_psa_text$html, "50")
+    session$setInputs(pr_keep_d = 1)
+    expect_equal(model()$parameters$value[model()$parameters$name == "rr_comb"], 0.35)
+  })
+})

@@ -1,0 +1,36 @@
+test_that("seals keep rows as they were and say when they change", {
+  m <- pex_seal(pex_example("hiv"), "parameters", c("c_zido", "c_lami"), by = "Team")
+  m <- pex_seal(m, "settings")
+  expect_identical(pex_seal_status(m)$status, rep("unchanged", 3))
+  f <- tempfile(fileext = ".json")
+  pex_write_json(m, f)
+  m2 <- pex_read_json(f)
+  expect_identical(pex_seal_status(m2)$status, rep("unchanged", 3))
+  m2$parameters$value[m2$parameters$name == "c_zido"] <- 3000
+  expect_identical(pex_seal_status(m2)$status, c("changed", "unchanged", "unchanged"))
+  v <- pex_validate(m2)
+  expect_match(v$message[v$section == "Sealed parts"], "c_zido")
+  expect_identical(.pex_seal_newly_broken(m, m2), "Parameters 'c_zido'")
+  expect_length(.pex_seal_newly_broken(m2, m2), 0L)
+  m3 <- pex_unseal(m2, "parameters", "c_zido")
+  expect_identical(pex_seal_status(m3)$name, c("c_lami", ""))
+  expect_equal(nrow(pex_unseal(m3)$sealed), 0L)
+  expect_error(pex_seal(m, "parameters", "nothing"), "name rows")
+  expect_error(pex_seal(m, "review_notes"), "one of the model's parts")
+  expect_error(pex_seal(m, "transitions", "x"), "seal it whole")
+})
+
+test_that("imported rows keep their seals, and the app refuses to change sealed rows", {
+  sealed <- pex_seal(pex_example("hiv"), "parameters", "c_lami")
+  imp <- pex_import_inputs(pex_example("hiv"), sealed, parameters = "c_lami")
+  expect_identical(pex_seal_status(imp)$name, "c_lami")
+  shiny::testServer(.pex_server(sealed), {
+    x <- model()
+    x$parameters$value[x$parameters$name == "c_lami"] <- 1
+    expect_false(set_model(x))
+    expect_false(identical(model()$parameters, x$parameters))
+    session$setInputs(seal_section = "parameters", seal_names = "c_lami")
+    session$setInputs(seal_remove = 1)
+    expect_equal(nrow(model()$sealed), 0L)
+  })
+})

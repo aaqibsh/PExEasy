@@ -96,6 +96,124 @@ pex_formula_over_time <- function(model, formula, cycles = NULL, psa = NULL, lev
   out
 }
 
+#' A formula's parts at one cycle
+#'
+#' A formula debugger (item 244): every part of a formula of a Markov or
+#' partitioned survival model, or of a decision tree, computed at a chosen
+#' cycle with every parameter at its base value (or at the values given), to
+#' find which part gives an unexpected value. The whole formula comes first,
+#' then each call and each name it uses, in the order they are written; a
+#' part's `depth` says how deep it lies. Numbers written in the formula are
+#' not listed. A simulation's formulas are its patients' own, with their
+#' random draws: follow a patient with [pex_patient_history()].
+#'
+#' @inheritParams pex_formula_over_time
+#' @param cycle The cycle, counted from 1 (not used by a tree).
+#' @param cycle_in_state The cycle in the state, for formulas that use
+#'   `cycle_in_state` or `time_in_state`; by default `cycle`, as for someone
+#'   in the state from the start.
+#' @param values Values of parameters in place of their base values: a named
+#'   list or vector of numbers, such as `list(hr = 0.8)`.
+#'
+#' @return A data frame of class `pex_formula_parts` with `part` (the part's
+#'   text), `depth` (0 for the whole formula) and `value` (`NA` where the part
+#'   is not one number) and `shown` (the value as text, a vector's values or
+#'   the error a part gives); the attributes `cycle` and `cycle_in_state`.
+#' @export
+#' @examples
+#' m <- pex_example("sick_sicker_time")
+#' pex_formula_parts(m, "rate_to_prob(r_S1S2_cycle)", cycle = 5)
+pex_formula_parts <- function(model, formula, cycle = 1L, cycle_in_state = cycle,
+                              values = NULL) {
+  model <- .pex_read_model(model, "pex_formula_parts")
+  fn <- "pex_formula_parts(): "
+  if (identical(model$type, "des")) {
+    stop(fn, "a simulation's formulas are its patients' own, with their random draws; ",
+         "follow a patient with pex_patient_history().", call. = FALSE)
+  }
+  if (!is.character(formula) || length(formula) != 1L || is.na(formula) ||
+      !nzchar(trimws(formula))) {
+    stop(fn, "'formula' must be one formula, as text.", call. = FALSE)
+  }
+  tree <- identical(model$type, "decision_tree")
+  whole <- function(x, arg) {
+    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x)) {
+      stop(fn, "'", arg, "' must be a whole number from 1.", call. = FALSE)
+    }
+    as.integer(x)
+  }
+  if (tree) {
+    cycle <- 1L
+    cycle_in_state <- 1L
+  } else {
+    cycle <- whole(cycle, "cycle")
+    cycle_in_state <- whole(cycle_in_state, "cycle_in_state")
+    if (cycle_in_state > cycle) {
+      stop(fn, "'cycle_in_state' cannot be more than 'cycle'.", call. = FALSE)
+    }
+  }
+  par <- model$parameters$name
+  if (!is.null(values)) {
+    values <- as.list(values)
+    ok <- !is.null(names(values)) && all(names(values) %in% par) &&
+      all(vapply(values, \(v) is.numeric(v) && length(v) == 1L && is.finite(v), logical(1)))
+    if (!ok) stop(fn, "'values' must give parameters of the model one number each.",
+                  call. = FALSE)
+  }
+  where <- paste0(fn, "the formula")
+  e <- .pex_parse(formula, where)
+  e <- .pex_expand_functions(e, .pex_function_defs(model), where)
+  known <- c(par, model$calculations$name, if (!tree) .pex_time_vars)
+  .pex_check_ast(e, known, unique(model$tables$name), where)
+  env <- .pex_base_env(model, cycle, values, in_state = if (!tree) cycle_in_state)
+  rows <- list()
+  add <- function(x, depth) {
+    v <- tryCatch(suppressWarnings(eval(x, env)), error = function(err) err)
+    shown <- if (inherits(v, "error")) {
+      paste("error:", conditionMessage(v))
+    } else if ((is.numeric(v) || is.logical(v)) && length(v) >= 1L) {
+      paste(format(signif(as.numeric(utils::head(v, 6L)), 6)), collapse = ", ")
+    } else {
+      "not a number"
+    }
+    one <- !inherits(v, "error") && (is.numeric(v) || is.logical(v)) && length(v) == 1L
+    rows[[length(rows) + 1L]] <<- data.frame(
+      part = paste(deparse(x, width.cutoff = 500L), collapse = " "), depth = depth,
+      value = if (one) as.numeric(v) else NA_real_, shown = shown, stringsAsFactors = FALSE)
+  }
+  walk <- function(x, depth) {
+    if (is.call(x)) {
+      # Brackets add nothing: their inside is the part.
+      if (identical(x[[1L]], as.name("("))) return(walk(x[[2L]], depth))
+      add(x, depth)
+      for (a in as.list(x)[-1L]) walk(a, depth + 1L)
+    } else if (is.name(x) && as.character(x) %in% known) {
+      add(x, depth)
+    }
+  }
+  walk(e, 0L)
+  out <- if (length(rows) > 0L) do.call(rbind, rows) else
+    data.frame(part = formula, depth = 0L, value = NA_real_, shown = "not a number")
+  rownames(out) <- NULL
+  attr(out, "cycle") <- cycle
+  attr(out, "cycle_in_state") <- cycle_in_state
+  class(out) <- c("pex_formula_parts", "data.frame")
+  out
+}
+
+#' @export
+print.pex_formula_parts <- function(x, ...) {
+  cat("A formula's parts at cycle ", attr(x, "cycle"),
+      if (!identical(attr(x, "cycle"), attr(x, "cycle_in_state"))) {
+        paste0(" (cycle ", attr(x, "cycle_in_state"), " in the state)")
+      }, ":\n", sep = "")
+  text <- paste0(strrep("  ", x$depth), x$part)
+  width <- min(max(nchar(text)), 70L)
+  text <- ifelse(nchar(text) > width, paste0(substr(text, 1L, width - 3L), "..."), text)
+  cat(paste0(formatC(text, width = -width), "  ", x$shown), sep = "\n")
+  invisible(x)
+}
+
 #' @rdname pex_formula_over_time
 #' @export
 pex_plot_formula <- function(model, formula, cycles = NULL, psa = NULL, level = 0.95) {

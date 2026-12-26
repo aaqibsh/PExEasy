@@ -112,6 +112,21 @@
     window.parent.history.replaceState(null, "", page.pathname + page.search);
   });
 
+  // A link to the Present page alone (item 218) carries its model after
+  // "#present=": R opens it on that page, without the build pages.
+  jQuery(document).on("shiny:connected", function () {
+    var page = hostLocation();
+    if (!page || page.hash.indexOf("#present=") !== 0) return;
+    var payload = page.hash.slice(9);
+    try {
+      payload = decodeURIComponent(payload);
+    } catch (e) {
+      // R says that the link was changed.
+    }
+    window.Shiny.setInputValue("present_model", payload);
+    window.parent.history.replaceState(null, "", page.pathname + page.search);
+  });
+
   // Tell R where the simulation engine is (D181): the folder wasm next to
   // the page that holds the app's frame (app/wasm), or, if the browser does
   // not reveal that page, in the folder above the frame. R looks there only
@@ -233,6 +248,8 @@
     var address = page ? page.origin + page.pathname + page.search
                        : new URL("..", window.location.href).href;
     box.querySelector(".pex-share-url").value = payload ? address + "#model=" + payload : "";
+    var present = box.querySelector(".pex-share-present-url");
+    if (present) present.value = payload ? address + "#present=" + payload : "";
     box.hidden = !payload;
   });
 
@@ -245,8 +262,11 @@
   // Copy the link. Shinylive's frame may not allow the Clipboard API, so try
   // the older copy command first; the link stays selected either way.
   document.addEventListener("click", function (event) {
-    if (!event.target.closest(".pex-share-copy")) return;
-    var input = document.querySelector(".pex-share-url");
+    var button = event.target.closest(".pex-share-copy");
+    if (!button) return;
+    // The link of the button's own row: the model's, or the Present page's.
+    var row = button.closest(".pex-share-row");
+    var input = (row && row.querySelector("input")) || document.querySelector(".pex-share-url");
     if (!input || !input.value) return;
     input.focus();
     input.select();

@@ -2852,7 +2852,38 @@ pexeasy_app <- function(model = NULL) {
           shiny::actionButton("expected_keep", "Keep the current results as expected",
                               class = "btn-sm btn-outline-secondary mb-2"),
           shiny::uiOutput("expected_check"),
-          .pex_grid_div("grid_expected"))),
+          .pex_grid_div("grid_expected")),
+        # The Present page as the modeler designs it (items 218, 238, 239).
+        bslib::accordion_panel(
+          "Present page", value = "present",
+          shiny::p(class = "text-muted",
+                   "The Present page for those who see the model's results without building",
+                   "it: a row per element, in order. Text shows its words; an input is a",
+                   "slider of a parameter (blank lowest and highest: its DSA range); a button",
+                   "runs the PSA (name psa, its samples in Highest) or switches a scenario on",
+                   "and off (its name); a question is answered in a box or, with choices",
+                   "separated by ;, by choosing, and the answers are saved to a file. The",
+                   "model file keeps the page, and Save and export gives a link to it alone."),
+          .pex_grid_div("grid_present")),
+        # Sealed parts (item 236).
+        bslib::accordion_panel(
+          "Sealed parts", value = "sealed",
+          shiny::p(class = "text-muted",
+                   "Rows or parts of the model kept as they are, as a template's or a",
+                   "piece's: the app refuses edits that would change them, and the checks",
+                   "warn if they change elsewhere. A seal guards against changes made by",
+                   "mistake, not against someone who edits the file or unseals it."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("seal_section", "Part", character(0), width = "14rem"),
+                     shiny::selectizeInput("seal_names", "Rows (none: all of it)",
+                                           character(0), multiple = TRUE, width = "18rem"),
+                     shiny::textInput("seal_by", "Sealed by", "", width = "12rem"),
+                     shiny::textInput("seal_note", "Note", "", width = "16rem")),
+          shiny::div(class = "pex-actions",
+                     shiny::actionButton("seal_add", "Seal", class = "btn-sm btn-primary"),
+                     shiny::actionButton("seal_remove", "Unseal the part or rows chosen",
+                                         class = "btn-sm btn-outline-secondary")),
+          shiny::div(class = "pex-table", shiny::tableOutput("seal_table")))),
       shiny::h5(class = "mt-4", "Checklist"),
       shiny::p(class = "text-muted",
                "What the model needs before its results are used. Tasks to do change the",
@@ -2895,7 +2926,14 @@ pexeasy_app <- function(model = NULL) {
                                       width = "16rem"),
                    shiny::checkboxInput("ft_band", "With the PSA's 95% interval (after a PSA)",
                                         FALSE)),
-        .pex_plot_output("ft_plot", 340, readout = TRUE)),
+        .pex_plot_output("ft_plot", 340, readout = TRUE),
+        # The formula's parts at one cycle (item 244).
+        shiny::div(class = "pex-inline",
+                   shiny::numericInput("ft_cycle", "Its parts at cycle", 1, min = 1, step = 1,
+                                       width = "10rem"),
+                   shiny::numericInput("ft_in_state", "Cycle in the state", NA, min = 1,
+                                       step = 1, width = "10rem")),
+        shiny::div(class = "pex-table", shiny::tableOutput("ft_parts"))),
       # Each cycle's matrix of transitions and calculations (item 128).
       shiny::conditionalPanel(
         "input.set_type == 'markov'",
@@ -4135,6 +4173,18 @@ pexeasy_app <- function(model = NULL) {
                                       shiny::tags$button(
                                         type = "button",
                                         class = "btn btn-outline-secondary pex-share-copy",
+                                        "Copy link")),
+                           # The Present page alone, without the build pages
+                           # (item 218).
+                           shiny::p(class = "small text-muted mt-2 mb-1",
+                                    "A link that opens the Present page alone:"),
+                           shiny::div(class = "pex-share-row",
+                                      shiny::tags$input(type = "text", readonly = NA,
+                                                        class = "form-control pex-share-present-url",
+                                                        `aria-label` = "Link to the Present page"),
+                                      shiny::tags$button(
+                                        type = "button",
+                                        class = "btn btn-outline-secondary pex-share-copy",
                                         "Copy link"))),
                 shiny::uiOutput("share_note")))
   export <- shiny::tagList(
@@ -4300,6 +4350,8 @@ pexeasy_app <- function(model = NULL) {
                 shiny::div(class = "pex-inline",
                            shiny::textInput("ver_name", "Keep this version as", "",
                                             width = "14rem", placeholder = "Version 1"),
+                           # Who kept it (item 245), remembered by this browser.
+                           shiny::textInput("ver_author", "Your name", "", width = "12rem"),
                            shiny::actionButton("ver_save", "Keep", class = "pex-btn-inline")),
                 shiny::div(class = "pex-inline",
                            shiny::selectInput("ver_pick", "Kept versions", character(0),
@@ -4314,6 +4366,7 @@ pexeasy_app <- function(model = NULL) {
                          "Kept versions stay in this browser for your next visits to the",
                          "website; save the model as a file to keep it elsewhere."),
                 .pex_table_div("ver_results"),
+                shiny::div(class = "pex-table", shiny::tableOutput("ver_list")),
                 shiny::uiOutput("chg_note"),
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
 
@@ -4511,7 +4564,7 @@ pexeasy_app <- function(model = NULL) {
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
                      "nodes", "node_probabilities", "node_payoffs", "review_notes",
-                     "expected")
+                     "expected", "present")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
@@ -4710,15 +4763,26 @@ pexeasy_app <- function(model = NULL) {
       }
     }
 
-    set_model <- function(m) {
+    set_model <- function(m, guard = TRUE) {
       current <- shiny::isolate(model())
       if (!identical(m, current)) {
+        # Sealed rows (item 236) are not changed in the app.
+        broken <- if (guard) .pex_seal_newly_broken(current, m) else character(0)
+        if (length(broken) > 0L) {
+          shiny::showNotification(paste0(
+            "Sealed, so not changed: ", paste(utils::head(broken, 3L), collapse = "; "),
+            ". To change it, unseal it first (Build > 8. Check, Sealed parts)."),
+            type = "error", duration = 10)
+          for (sec in grid_sections) push_grid(sec)
+          return(invisible(FALSE))
+        }
         history <<- c(utils::tail(history, .pex_max_undo - 1L), list(current))
         future <<- list()
         count_change(m)
         model(m)
         update_history_buttons()
       }
+      invisible(TRUE)
     }
 
     # Every push of a grid's rows numbers them (`version`): the grid sends the
@@ -4962,9 +5026,8 @@ pexeasy_app <- function(model = NULL) {
 
     # A model with its analysis settings, as the grids give it after a
     # rename (D83), goes in as one step.
-    set_full_model <- function(m) {
-      analysis(m$analysis_settings)
-      set_model(without_analysis(m))
+    set_full_model <- function(m, guard = TRUE) {
+      if (isTRUE(set_model(without_analysis(m), guard))) analysis(m$analysis_settings)
     }
 
     # The display choices of an opened file (D83), put in their inputs once the
@@ -4979,7 +5042,7 @@ pexeasy_app <- function(model = NULL) {
     # Another model starts a new history. `app` is the app's part of an opened
     # file, if any: its choices and page 6a's data (D83, D77).
     load_model <- function(m, app = NULL) {
-      set_full_model(m)
+      set_full_model(m, guard = FALSE)
       opened_model(m)
       saved_model(m)
       chg_file_model(NULL)
@@ -8560,6 +8623,22 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.character(out),
                                   sub("^pex_formula_over_time\\(\\): ", "", out)))
     })
+    # The formula's parts at one cycle (item 244).
+    output$ft_parts <- shiny::renderTable({
+      f <- input$ft_formula %||% ""
+      if (!nzchar(trimws(f))) return(NULL)
+      cyc <- input$ft_cycle
+      ins <- input$ft_in_state
+      if (!is.numeric(cyc) || length(cyc) != 1L || is.na(cyc)) cyc <- 1
+      ins <- if (is.numeric(ins) && length(ins) == 1L && !is.na(ins)) ins else cyc
+      out <- tryCatch(pex_formula_parts(model(), f, cyc, ins),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        return(data.frame(Note = sub("^pex_formula_parts\\(\\): ", "", out)))
+      }
+      data.frame(Part = paste0(strrep("\u00a0\u00a0", out$depth), out$part),
+                 Value = out$shown, check.names = FALSE)
+    }, caption = "Each part of the formula", caption.placement = "top")
     # Each cycle's matrix (item 128), computed when the model changes.
     cycle_mats <- shiny::reactive({
       m <- model()
@@ -8685,6 +8764,8 @@ pexeasy_app <- function(model = NULL) {
         return()
       }
       pc_strategies <<- m$strategies$name
+      # A default state for a choice, within the model's states.
+      nth_state <- \(k) m$states$name[min(k, nrow(m$states))]
       shares <- lapply(seq_along(pc_strategies), function(k) {
         shiny::numericInput(paste0("pc_ae_p_", k), paste("Share with it:", pc_strategies[k]),
                             0, min = 0, max = 1, step = 0.01, width = "13rem")
@@ -8694,7 +8775,10 @@ pexeasy_app <- function(model = NULL) {
         shiny::radioButtons("pc_kind", NULL,
                             c("An adverse event at the start" = "ae",
                               "A treatment effect that wanes" = "waning",
-                              "Death from other causes (a life table)" = "death")),
+                              "Death from other causes (a life table)" = "death",
+                              "A screening programme (Markov)" = "screen",
+                              "A treatment stopping rule" = "stop",
+                              "A state left after some cycles, a tunnel (Markov)" = "tunnel")),
         shiny::conditionalPanel(
           "input.pc_kind == 'ae'",
           shiny::p(class = "text-muted",
@@ -8749,6 +8833,72 @@ pexeasy_app <- function(model = NULL) {
                                           "Women" = "female"), width = "10rem"),
                      shiny::numericInput("pc_dt_age", "Age at the start", 50, min = 0,
                                          max = 100, width = "9rem"))),
+        # More pieces (item 237).
+        shiny::conditionalPanel(
+          "input.pc_kind == 'screen'",
+          shiny::p(class = "text-muted",
+                   "The screened strategies' patients with the disease start in the state",
+                   "of those it finds (prevalence times sensitivity) or of those it misses;",
+                   "the other strategies' all start as missed. Each screened person's test,",
+                   "and a false positive's cost for the healthy, are counted at the start in",
+                   "the cost category screening. Every strategy's starting shares are set."),
+          shiny::selectizeInput("pc_sc_strategies", "Strategies that screen", pc_strategies,
+                                multiple = TRUE, width = "24rem"),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("pc_sc_healthy", "The healthy start in",
+                                        m$states$name, width = "11rem"),
+                     shiny::selectInput("pc_sc_missed", "Disease missed", m$states$name,
+                                        selected = nth_state(2L), width = "11rem"),
+                     shiny::selectInput("pc_sc_detected", "Disease found", m$states$name,
+                                        selected = nth_state(3L), width = "11rem")),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("pc_sc_prev", "Prevalence", 0.1, min = 0, max = 1,
+                                         step = 0.01, width = "8rem"),
+                     shiny::numericInput("pc_sc_sens", "Sensitivity", 0.8, min = 0, max = 1,
+                                         step = 0.01, width = "8rem"),
+                     shiny::numericInput("pc_sc_spec", "Specificity", 0.9, min = 0, max = 1,
+                                         step = 0.01, width = "8rem"),
+                     shiny::numericInput("pc_sc_cost", "Cost of a test", 0, min = 0,
+                                         width = "9rem"),
+                     shiny::numericInput("pc_sc_fp", "Cost of a false positive", 0, min = 0,
+                                         width = "11rem"))),
+        shiny::conditionalPanel(
+          "input.pc_kind == 'stop'",
+          shiny::p(class = "text-muted",
+                   "The strategy's treatment stops at the year given for all but the share",
+                   "who continue: its values in the cost categories chosen are multiplied",
+                   "by the share still treated, and a hazard ratio, if chosen, acts only in",
+                   "them (the cohort's average ratio)."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("pc_st_strategy", "Strategy", pc_strategies,
+                                        selected = utils::tail(pc_strategies, 1L),
+                                        width = "13rem"),
+                     shiny::numericInput("pc_st_at", "Stops at year", 2, min = 0,
+                                         width = "9rem"),
+                     shiny::numericInput("pc_st_continue", "Share who continue", 0, min = 0,
+                                         max = 1, step = 0.05, width = "10rem")),
+          shiny::div(class = "pex-inline",
+                     shiny::selectizeInput("pc_st_categories", "Cost categories that stop",
+                                           m$cost_categories$name, multiple = TRUE,
+                                           width = "18rem"),
+                     if (m$type == "markov") {
+                       shiny::selectInput("pc_st_hr", "Hazard ratio of the treatment",
+                                          c("None" = "", m$parameters$name,
+                                            m$calculations$name), width = "14rem")
+                     })),
+        shiny::conditionalPanel(
+          "input.pc_kind == 'tunnel'",
+          shiny::p(class = "text-muted",
+                   "Patients stay in the state at most the cycles given: in the last of",
+                   "them, all who have not left otherwise move to the state chosen. The",
+                   "transitions out of the state are written with cycle_in_state."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("pc_tn_state", "State", m$states$name,
+                                        width = "12rem"),
+                     shiny::numericInput("pc_tn_cycles", "At most cycles", 2, min = 1,
+                                         step = 1, width = "9rem"),
+                     shiny::selectInput("pc_tn_to", "Then move to", m$states$name,
+                                        selected = nth_state(2L), width = "12rem"))),
         footer = shiny::tagList(shiny::modalButton("Close"),
                                 shiny::actionButton("pc_apply", "Add", class = "btn-primary")),
         size = "l", easyClose = TRUE))
@@ -8772,7 +8922,18 @@ pexeasy_app <- function(model = NULL) {
         waning = pex_add_waning(m, input$pc_wn_hr %||% "", num("pc_wn_start"),
                                 num("pc_wn_years"), input$pc_wn_type %||% "linear", use),
         death = pex_add_background_mortality(m, input$pc_dt_country %||% "", num("pc_dt_age"),
-                                             input$pc_dt_sex %||% "both")),
+                                             input$pc_dt_sex %||% "both"),
+        screen = pex_add_screening(m, as.character(input$pc_sc_strategies %||% character(0)),
+                                   input$pc_sc_healthy %||% "", input$pc_sc_missed %||% "",
+                                   input$pc_sc_detected %||% "", num("pc_sc_prev"),
+                                   num("pc_sc_sens"), num("pc_sc_spec"), num("pc_sc_cost"),
+                                   num("pc_sc_fp")),
+        stop = pex_add_stopping_rule(
+          m, input$pc_st_strategy %||% "", num("pc_st_at"), num("pc_st_continue"),
+          as.character(input$pc_st_categories %||% character(0)),
+          if (nzchar(input$pc_st_hr %||% "")) input$pc_st_hr),
+        tunnel = pex_add_tunnel(m, input$pc_tn_state %||% "", num("pc_tn_cycles"),
+                                input$pc_tn_to %||% "")),
         error = function(e) conditionMessage(e))
       if (is.character(out)) {
         shiny::showNotification(sub("^pex_[a-z_]+\\(\\): ", "", out), type = "warning",
@@ -8792,12 +8953,66 @@ pexeasy_app <- function(model = NULL) {
             "; its parameters are ", hr, "_wane_start and ", hr, "_wane_years.")
         },
         death = paste("The life table life_table is now the least risk of death at each age",
-                      "(Settings)."))
+                      "(Settings)."),
+        screen = paste("The screening parameters are on the Parameters page, the starting",
+                       "shares on the Transitions page and the test costs at the start on the",
+                       "Costs and utilities page."),
+        stop = paste0("on_", .pex_wizard_key(input$pc_st_strategy, "strategy"), " is the share",
+                      " still treated; its parameters are on the Parameters page."),
+        tunnel = paste("The transitions out of", input$pc_tn_state, "now use cycle_in_state."))
       set_model(out)
       for (sec in grid_sections) push_grid(sec)
       if (kind == "death") update_setting_inputs()
       shiny::removeModal()
       shiny::showNotification(paste("Added.", note, "Undo takes it back."), duration = 15)
+    })
+    # Sealed parts (item 236).
+    shiny::observe({
+      m <- model()
+      parts <- c(setdiff(.pex_sections, .pex_seal_never), "settings")
+      has <- vapply(parts, \(p) p == "settings" || NROW(m[[p]]) > 0L, logical(1))
+      parts <- parts[has]
+      lab <- unname(.pex_change_sections[parts])
+      lab[is.na(lab)] <- "Settings"
+      keep <- shiny::isolate(input$seal_section)
+      shiny::updateSelectInput(session, "seal_section", choices = stats::setNames(parts, lab),
+                               selected = if (isTRUE(keep %in% parts)) keep else "parameters")
+    })
+    shiny::observe({
+      sec <- input$seal_section %||% ""
+      m <- model()
+      key <- if (sec %in% names(.pex_seal_keys)) .pex_seal_keys[[sec]]
+      nm <- if (!is.null(key)) unique(m[[sec]][[key]]) else character(0)
+      shiny::updateSelectizeInput(session, "seal_names", choices = nm,
+                                  selected = intersect(shiny::isolate(input$seal_names), nm))
+    })
+    shiny::observeEvent(input$seal_add, {
+      chosen <- as.character(input$seal_names %||% character(0))
+      out <- tryCatch(pex_seal(model(), input$seal_section %||% "",
+                               if (length(chosen) > 0L) chosen,
+                               trimws(input$seal_by %||% ""), trimws(input$seal_note %||% "")),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        return(shiny::showNotification(sub("^pex_seal\\(\\): ", "", out), type = "warning"))
+      }
+      set_model(out)
+      shiny::showNotification("Sealed; Undo takes the seal back.", type = "message")
+    })
+    shiny::observeEvent(input$seal_remove, {
+      chosen <- as.character(input$seal_names %||% character(0))
+      m <- model()
+      out <- pex_unseal(m, input$seal_section %||% "", if (length(chosen) > 0L) chosen)
+      if (identical(out$sealed, m$sealed)) {
+        return(shiny::showNotification("Nothing chosen is sealed.", type = "warning"))
+      }
+      set_model(out)
+      shiny::showNotification("Unsealed.", type = "message")
+    })
+    output$seal_table <- shiny::renderTable({
+      st <- pex_seal_status(model())
+      if (nrow(st) == 0L) return(NULL)
+      data.frame(Sealed = .pex_seal_label(st$section, st$name), By = st$by, Note = st$note,
+                 Now = st$status, check.names = FALSE)
     })
     shiny::observeEvent(input$tree_copy, {
       out <- tryCatch(pex_copy_subtree(model(), input$tree_copy_node, input$tree_copy_under,
@@ -10416,9 +10631,12 @@ pexeasy_app <- function(model = NULL) {
     # the reference of the changes and puts both versions' results side by
     # side; going back is an edit that can be undone.
     kept_versions <- shiny::reactiveVal(list())
+    # Who kept each version, and when (item 245).
+    version_info <- shiny::reactiveVal(list())
     ver_compared <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$ver_save, {
       name <- trimws(input$ver_name %||% "")
+      author <- trimws(input$ver_author %||% "")
       v <- kept_versions()
       if (!nzchar(name)) {
         k <- 1L
@@ -10426,13 +10644,17 @@ pexeasy_app <- function(model = NULL) {
         name <- paste("Version", k)
       }
       v[[name]] <- full_model()
+      info <- version_info()
+      info[[name]] <- list(author = author, time = format(Sys.time(), "%Y-%m-%d %H:%M"))
+      version_info(info)
       kept_versions(v)
       shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = name)
       shiny::updateTextInput(session, "ver_name", value = "")
       # Also kept in this browser (D344), unless the user asked it to keep nothing.
       if (keep_copy) {
         session$sendCustomMessage("pex-versions", list(op = "save", name = name,
-                                                       json = pex_to_json(v[[name]], FALSE)))
+                                                       json = pex_to_json(v[[name]], FALSE),
+                                                       author = author))
       }
       shiny::showNotification(paste0("Kept as '", name, "'."), type = "message")
     })
@@ -10642,12 +10864,18 @@ pexeasy_app <- function(model = NULL) {
       x <- if (is.list(x)) x$items
       if (!is.list(x)) return()
       v <- kept_versions()
+      info <- version_info()
+      text1 <- \(t) if (is.character(t) && length(t) == 1L && !is.na(t)) t else ""
       for (item in x) {
         if (!is.list(item) || !is.character(item$name) || length(item$name) != 1L ||
             !is.character(item$json) || item$name %in% names(v)) next
         m <- tryCatch(suppressWarnings(pex_from_json(item$json)), error = \(e) NULL)
-        if (!is.null(m)) v[[item$name]] <- m
+        if (!is.null(m)) {
+          v[[item$name]] <- m
+          info[[item$name]] <- list(author = text1(item$author), time = text1(item$time))
+        }
       }
+      version_info(info)
       kept_versions(v)
       sel <- shiny::isolate(input$ver_pick)
       if (!isTRUE(sel %in% names(v))) sel <- names(v)[1L]
@@ -10665,6 +10893,9 @@ pexeasy_app <- function(model = NULL) {
                                                                type = "warning"))
       v[[name]] <- NULL
       kept_versions(v)
+      info <- version_info()
+      info[[name]] <- NULL
+      version_info(info)
       shiny::updateSelectInput(session, "ver_pick", choices = names(v) %||% character(0))
       session$sendCustomMessage("pex-versions", list(op = "forget", name = name))
       shiny::showNotification(paste0("'", name, "' is forgotten."), type = "message")
@@ -10672,7 +10903,10 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$ver_compare, {
       v <- kept_versions()[[input$ver_pick %||% ""]]
       if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
-      chg_file_model(list(model = v, name = paste0("the version '", input$ver_pick, "'")))
+      who <- version_info()[[input$ver_pick]]
+      kept_by <- if (nzchar(who$author %||% "")) paste0(" (kept by ", who$author, ")") else ""
+      chg_file_model(list(model = v, name = paste0("the version '", input$ver_pick, "'",
+                                                   kept_by)))
       out <- tryCatch(pex_compare_versions(v, full_model(), c(input$ver_pick, "Now")),
                       error = function(e) conditionMessage(e))
       ver_compared(out)
@@ -10684,6 +10918,22 @@ pexeasy_app <- function(model = NULL) {
       shiny::showNotification(paste0("Back to '", input$ver_pick, "'; Undo returns."),
                               type = "message")
     })
+    # The kept versions, who kept each and how many rows changed from the one
+    # kept before (item 245).
+    output$ver_list <- shiny::renderTable({
+      v <- kept_versions()
+      if (length(v) == 0L) return(NULL)
+      info <- version_info()
+      n <- vapply(seq_along(v), function(k) {
+        if (k == 1L) return("")
+        ch <- tryCatch(pex_changes(v[[k - 1L]], v[[k]]), error = function(e) NULL)
+        if (is.null(ch)) "" else format(nrow(ch))
+      }, character(1))
+      data.frame(Version = names(v),
+                 `Kept by` = vapply(names(v), \(k) info[[k]]$author %||% "", character(1)),
+                 Kept = vapply(names(v), \(k) info[[k]]$time %||% "", character(1)),
+                 `Changes from the one before` = n, check.names = FALSE)
+    }, caption = "Kept versions", caption.placement = "top")
     output$ver_results <- shiny::renderTable({
       x <- ver_compared()
       if (is.null(x)) return(NULL)
@@ -10798,6 +11048,22 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectInput(session, "example", selected = id)
       shiny::showNotification(paste0("Opened the example: ", m$name, "."), type = "message",
                               duration = 8)
+    })
+    # A link to the Present page alone (item 218): its model opened there,
+    # the build, results, sensitivity and export pages hidden.
+    shiny::observeEvent(input$present_model, once = TRUE, {
+      m <- tryCatch(pex_from_link(input$present_model), error = function(e) {
+        shiny::showNotification(paste("The model in this link could not be opened:",
+                                      sub("^pex_from_link\\(\\): ", "", conditionMessage(e))),
+                                type = "error", duration = 15)
+        NULL
+      })
+      if (is.null(m)) return()
+      replace_model(m)
+      bslib::nav_select("main_nav", "Present")
+      for (page in c("Build", "Results", "Sensitivity", "Save and export")) {
+        bslib::nav_hide("main_nav", page)
+      }
     })
     # pex-web.js sends the part of the page's address after "#model=" once,
     # when the app starts.

@@ -28602,6 +28602,10 @@ Built as in D369. New files: R/pex_profile_f.R, R/pex_join_f.R. Smoke checks: a 
 
 Tests written, not run (D157): test-pex_des_f.R, test-pex_join_f.R (new), test-pex_profile_f.R (new), test-pex_plot_f.R, test-pex_outcomes_f.R.
 
+## Batch 21: app and sharing (items 218, 236-239, 244, 245; D370)
+
+Done (tests written, not run, D157): the modeler's Present page with buttons and questions and a link to it alone (`R/pex_present_f.R`, part `present`, `pex-web.js` `#present=`), sealed parts (`R/pex_seal_f.R`, part `sealed`, the app's guard in `set_model()`), three more pieces (`R/pex_pieces_f.R`), the formula debugger (`pex_formula_parts()`), who kept each version (`ver_author`, `version_info`). New tests: test-pex_seal_f.R; blocks in test-pex_pieces_f.R, test-pex_formula_time_f.R, test-pex_present_f.R, test-pex_app_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

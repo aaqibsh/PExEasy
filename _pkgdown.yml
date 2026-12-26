@@ -72,6 +72,7 @@ reference:
       - pex_life_table
       - pex_utility_norms
       - pex_add_adverse_event
+      - pex_add_screening
       - pex_eq5d
       - pex_analysis_settings
       - pex_validate
@@ -79,6 +80,7 @@ reference:
       - pex_checklist
       - pex_replace_in_formulas
       - pex_formula_over_time
+      - pex_formula_parts
       - pex_psa_curves
       - pex_verify
       - pex_check_expected
@@ -283,6 +285,7 @@ reference:
       - pex_changes
       - pex_compare_versions
       - pex_import_inputs
+      - pex_seal
       - pex_add_note
       - pex_exercises
       - pex_report

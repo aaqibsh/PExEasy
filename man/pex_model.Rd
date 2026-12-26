@@ -48,6 +48,7 @@ pex_model(
   review_notes = NULL,
   functions = NULL,
   constraints = NULL,
+  present = NULL,
   expected = NULL
 )
 }
@@ -431,6 +432,16 @@ a worse state and of a better one, for \code{lower} at most \code{upper} (item
 parameters, so the samples come from the parameters' joint distribution
 restricted to the orders (\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}). The base case must
 keep them; parameters drawn from sets of samples cannot be in them.}
+
+\item{present}{The Present page as the modeler designs it (items 218,
+238, 239), changing no result: a row per element, in order, with \code{kind}
+\code{"text"} (a paragraph, \code{label}), \code{"input"} (a slider of the parameter
+\code{name}, labelled \code{label}, from \code{min} to \code{max} in steps of \code{step}, blank
+for its DSA range), \code{"button"} (\code{name} \code{"psa"} runs a PSA of \code{max}
+samples, 500 by default; any other \code{name} applies that scenario) or
+\code{"question"} (a question for stakeholders, \code{label}, answered in a box or,
+with \code{choices} separated by \verb{;}, by choosing; the answers are saved to a
+file). A link to the page alone opens it without the build pages.}
 
 \item{expected}{Data frame of results the model is expected to give, kept
 with it as checks to rerun after every change (item 128): \code{strategy},
