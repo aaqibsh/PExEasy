@@ -1902,6 +1902,20 @@ test_that("the Pieces dialog adds an adverse event and death from other causes (
   })
 })
 
+test_that("the tree page makes a strategy of each choice at a decision node (D346)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  x <- unclass(pex_example("diet_tree"))
+  x$nodes <- rbind(x$nodes, data.frame(name = c("Stent", "Bypass"), description = "",
+                                       parent = "Failure"))
+  shiny::testServer(.pex_server(.pex_as_model(x)), {
+    session$flushReact()
+    session$setInputs(tree_decisions = "Failure", tree_policies = 1)
+    expect_length(model()$strategies$name, 4L)
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

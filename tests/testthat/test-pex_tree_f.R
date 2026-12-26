@@ -745,6 +745,24 @@ test_that("pex_diagnostic_tree builds test strategies from sensitivity and speci
   expect_equal(pex_run(d)$summary$cost, s$cost[1:3])
 })
 
+test_that("a decision inside a tree makes one strategy per choice (D346)", {
+  m <- pex_example("diet_tree")
+  x <- unclass(m)
+  x$nodes <- rbind(x$nodes, data.frame(name = c("Stent", "Bypass"), description = "",
+                                       parent = "Failure"))
+  x$node_values <- rbind(x$node_values, data.frame(
+    strategy = c("Diet", "Exercise"), node = "Bypass", value = "cost", expression = "5000"))
+  p <- pex_tree_policies(.pex_as_model(x), "Failure")
+  expect_identical(p$strategies$name,
+                   c("Diet: Stent", "Diet: Bypass", "Exercise: Stent", "Exercise: Bypass"))
+  expect_identical(p$settings$comparator, "Diet: Stent")
+  s <- pex_run(p)$summary
+  expect_equal(s$cost[2] - s$cost[1], (1 - m$parameters$value[m$parameters$name == "p_diet"]) *
+                 5000)
+  expect_error(pex_tree_policies(p, "Outcome"), "first node")
+  expect_error(pex_tree_policies(p, "Stent"), "two branches")
+})
+
 test_that("a branch of a tree is copied under another node with its values (item 105)", {
   m <- pex_example("diet_tree")
   m2 <- pex_copy_subtree(m, "Failure", under = "Success", suffix = " later")

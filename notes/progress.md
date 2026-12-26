@@ -28486,6 +28486,10 @@ D344. pex-app.js (`pex-versions` handler, `stored_versions` on connecting, `vers
 
 D345. R/pex_pieces_f.R (`pex_add_adverse_event()`, `pex_add_waning()`, `pex_add_background_mortality()`, helpers), the app's *Pieces* button and dialog. New tests: test-pex_pieces_f.R (10 expectations) and the app's (3). Checked on `hiv`: an adverse event adds exactly 0.05 x 400 and 0.08 x 400 to the costs and 0.05 x 0.1 x 4 weeks of QALYs; the waning rewrites the calculation `rr`; the floor at age 90 lowers QALYs from 7.99 to 3.74; on `cancer_psm`, an adverse event in the progression-free state.
 
+## 11.230 Decisions inside a tree (item 106)
+
+D346. `pex_tree_policies()` in R/pex_tree_f.R, the tree page's *Choices made at* box and button, the note on logic nodes. New test in test-pex_tree_f.R (5 expectations): the diet tree with a decision after failure (stent or bypass at 5,000) gives four policies, and the bypass policy costs (1 - p_diet) x 5,000 more. MASTER 106 stays Partial: linked subtrees open.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

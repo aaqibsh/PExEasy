@@ -1360,3 +1360,113 @@ pex_copy_subtree <- function(model, node, under, suffix = " (copy)") {
   x$node_values <- rbind(nv, add)
   .pex_as_model(x)
 }
+
+# Decisions inside a tree (item 106, D346) ------------------------------------------
+
+#' Strategies from the decisions inside a tree
+#'
+#' A decision tree's strategies are the choices at its first node. A choice
+#' made later, such as the treatment after a positive test, is a node whose
+#' branches are the options: `pex_tree_policies()` puts in place of each
+#' strategy one strategy for each combination of options at the nodes
+#' `decisions` (a policy), in which the chosen branch has probability 1 and
+#' the other branches 0. The policies are then compared as any strategies
+#' are, by their costs and effects.
+#'
+#' A branch can also be taken by a condition, as a logic node routes people:
+#' give it a probability such as `ifelse(age >= 65, 1, 0)` and the other
+#' branch `C`.
+#'
+#' @param model A decision tree (`type = "decision_tree"`).
+#' @param decisions The names of the nodes where a choice is made, each with
+#'   two branches or more.
+#' @return The model with the policies as its strategies, named by the
+#'   strategy and the options chosen, such as `"Test: Treat A"`. A policy has
+#'   its strategy's values, and the rows of its budget tables and
+#'   calibration targets; the comparator and the strategy of the threshold
+#'   analysis become their strategy's first policy.
+#' @export
+#' @examples
+#' m <- pex_example("diet_tree")
+#' p <- pex_tree_policies(m, "Failure")
+pex_tree_policies <- function(model, decisions) {
+  fn <- "pex_tree_policies(): "
+  model <- .pex_read_model(model, "pex_tree_policies")
+  if (!identical(model$type, "decision_tree")) {
+    stop(fn, "'model' must be a decision tree.", call. = FALSE)
+  }
+  tr <- .pex_tree(model$nodes)
+  if (is.null(tr)) stop(fn, "the tree has errors; run pex_validate().", call. = FALSE)
+  if (!is.character(decisions) || length(decisions) == 0L || anyNA(decisions) ||
+      anyDuplicated(decisions) > 0L) {
+    stop(fn, "'decisions' must be names of nodes of the tree.", call. = FALSE)
+  }
+  j <- match(decisions, model$nodes$name)
+  if (anyNA(j)) stop(fn, "the tree has no node ", .pex_q(decisions[is.na(j)][1L]), ".",
+                     call. = FALSE)
+  if (any(j == tr$root)) {
+    stop(fn, "the first node's choice is between the strategies themselves.", call. = FALSE)
+  }
+  options <- lapply(j, \(k) model$nodes$name[tr$children[[k]]])
+  few <- lengths(options) < 2L
+  if (any(few)) {
+    stop(fn, .pex_q(decisions[few][1L]), " needs two branches or more to choose from.",
+         call. = FALSE)
+  }
+  # The combinations, the first decision's options changing slowest.
+  combos <- rev(expand.grid(rev(options), stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE))
+  strategies <- model$strategies
+  if (nrow(strategies) * nrow(combos) > 50L) {
+    stop(fn, "these decisions make ", nrow(strategies) * nrow(combos), " policies; ",
+         "at most 50 can be compared.", call. = FALSE)
+  }
+  branches <- unlist(options)
+  x <- unclass(model)
+  first <- character(0)
+  new_strategies <- list()
+  new_values <- list()
+  copies <- list()
+  for (s in seq_len(nrow(strategies))) {
+    base <- strategies$name[s]
+    for (k in seq_len(nrow(combos))) {
+      chosen <- unlist(combos[k, ], use.names = FALSE)
+      name <- paste0(base, ": ", paste(chosen, collapse = ", "))
+      if (k == 1L) first[base] <- name
+      desc <- strategies$description[s]
+      new_strategies[[length(new_strategies) + 1L]] <- data.frame(
+        name = name, description = paste0(desc, if (nzchar(desc)) "; ", "chooses ",
+                                          paste(chosen, collapse = ", ")))
+      rows <- x$node_values[x$node_values$strategy == base, , drop = FALSE]
+      rows <- rows[!(rows$value == "probability" & rows$node %in% branches), , drop = FALSE]
+      rows$strategy <- rep(name, nrow(rows))
+      picked <- rows[rep(NA_integer_, length(chosen)), , drop = FALSE]
+      picked$strategy <- name
+      picked$node <- chosen
+      picked$value <- "probability"
+      picked$expression <- "1"
+      new_values[[length(new_values) + 1L]] <- rbind(rows, picked)
+      copies[[name]] <- base
+    }
+  }
+  x$strategies <- do.call(rbind, new_strategies)
+  x$node_values <- do.call(rbind, new_values)
+  rownames(x$strategies) <- rownames(x$node_values) <- NULL
+  for (sec in c("budget", "price_changes", "budget_scenarios", "budget_prevalent",
+                "calibration_targets")) {
+    df <- x[[sec]]
+    if (!is.data.frame(df) || nrow(df) == 0L || is.null(df$strategy)) next
+    parts <- lapply(names(copies), function(name) {
+      d <- df[df$strategy == copies[[name]], , drop = FALSE]
+      d$strategy <- rep(name, nrow(d))
+      d
+    })
+    x[[sec]] <- do.call(rbind, c(list(df[!df$strategy %in% strategies$name, , drop = FALSE]),
+                                 parts))
+    rownames(x[[sec]]) <- NULL
+  }
+  comp <- x$settings$comparator
+  if (!is.na(comp) && comp %in% names(first)) x$settings$comparator <- first[[comp]]
+  iv <- x$analysis_settings$threshold_strategy
+  if (isTRUE(iv %in% names(first))) x$analysis_settings$threshold_strategy <- first[[iv]]
+  .pex_as_model(x)
+}

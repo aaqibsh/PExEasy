@@ -2069,6 +2069,17 @@ pexeasy_app <- function(model = NULL) {
                  shiny::textInput("tree_copy_suffix", "adding to its names", " (copy)",
                                   width = "11rem"),
                  shiny::actionButton("tree_copy", "Copy", class = "pex-btn-inline")),
+      # Choices made inside the tree: one strategy for each combination (D346).
+      shiny::div(class = "pex-inline",
+                 shiny::selectizeInput("tree_decisions", "Choices made at", character(0),
+                                       multiple = TRUE, width = "20rem"),
+                 shiny::actionButton("tree_policies", "Make a strategy of each combination",
+                                     class = "pex-btn-inline")),
+      shiny::p(class = "small text-muted",
+               "A node chosen here is a decision: each strategy becomes one strategy for each",
+               "combination of its branches, the chosen branch taken by everyone who reaches",
+               "it. A branch taken by a condition (a logic node) has a probability such as",
+               shiny::code("ifelse(age >= 65, 1, 0)"), "and the other branch C."),
       bslib::card(
         bslib::card_header("Tree diagram"),
         shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
@@ -7655,7 +7666,7 @@ pexeasy_app <- function(model = NULL) {
       m <- model()
       if (!identical(m$type, "decision_tree")) return()
       nodes <- m$nodes$name
-      for (id in c("tree_copy_node", "tree_copy_under")) {
+      for (id in c("tree_copy_node", "tree_copy_under", "tree_decisions")) {
         keep <- shiny::isolate(input[[id]])
         shiny::updateSelectInput(session, id, choices = nodes,
                                  selected = if (isTRUE(keep %in% nodes)) keep)
@@ -7881,6 +7892,19 @@ pexeasy_app <- function(model = NULL) {
       }
       set_model(out)
       push_grid("nodes")
+    })
+    shiny::observeEvent(input$tree_policies, {
+      out <- tryCatch(pex_tree_policies(model(), input$tree_decisions %||% character(0)),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        shiny::showNotification(sub("^pex_tree_policies\\(\\): ", "", out), type = "error",
+                                duration = 10)
+        return()
+      }
+      set_model(out)
+      for (sec in grid_sections) push_grid(sec)
+      shiny::showNotification(paste0("The tree now compares ", nrow(out$strategies),
+                                     " strategies. Undo takes it back."), type = "message")
     })
     shiny::observeEvent(input$apply_preset, {
       presets <- .pex_hta_presets

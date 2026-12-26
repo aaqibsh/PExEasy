@@ -207,6 +207,7 @@ reference:
       - pex_diagram_svg
       - pex_tree_rollback
       - pex_copy_subtree
+      - pex_tree_policies
       - pex_join_tree
       - pex_diagnostic_tree
   - title: Save, share and report
