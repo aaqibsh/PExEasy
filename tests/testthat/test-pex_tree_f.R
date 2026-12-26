@@ -744,3 +744,17 @@ test_that("pex_diagnostic_tree builds test strategies from sensitivity and speci
     dx_outcomes = "TP; 100; 0\nFN; 500; 0\nFP; 50; 0\nTN; 0; 0"))
   expect_equal(pex_run(d)$summary$cost, s$cost[1:3])
 })
+
+test_that("a branch of a tree is copied under another node with its values (item 105)", {
+  m <- pex_example("diet_tree")
+  m2 <- pex_copy_subtree(m, "Failure", under = "Success", suffix = " later")
+  expect_equal(m2$nodes$parent[m2$nodes$name == "Failure later"], "Success")
+  old <- m$node_values[m$node_values$node == "Failure", c("strategy", "value", "expression")]
+  new <- m2$node_values[m2$node_values$node == "Failure later",
+                        c("strategy", "value", "expression")]
+  expect_equal(new, old, ignore_attr = TRUE)
+  expect_error(pex_copy_subtree(m, "Outcome", under = "Success"), "or a node below it")
+  expect_error(pex_copy_subtree(m2, "Failure", under = "Success", suffix = " later"),
+               "choose another suffix")
+  expect_error(pex_copy_subtree(m, "Nope", under = "Success"), "not a node")
+})

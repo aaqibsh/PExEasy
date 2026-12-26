@@ -28446,6 +28446,10 @@ New R/pex_multiway_f.R (`pex_multiway()`, print, `pex_plot_multiway()`: the comb
 
 D337. The `functions` section (template, `pex_model(functions = )`, `.pex_norm_functions()`, `.pex_sections` for files and the R script), `.pex_function_defs()`, `.pex_function_args()`, `.pex_expand_functions()` and `.pex_check_functions()` (R/pex_model_f.R); expansion hooks in `.pex_compile()`, `.pex_tree_compile()`, `.pex_formula_probe()`, the age at the start and `.pex_input_value_problem()`; the app's grid Functions under Calculations (hidden for simulations), renames of parameters rewrite function formulas (`.pex_formula_columns`); the changes list. The unused-parameter check reads the compiled (expanded) formulas, so a parameter used only inside a function counts as used. Test block in test-pex_model_f.R (run once, passes).
 
+## 11.220 Copy a branch of a decision tree (item 105)
+
+`pex_copy_subtree()` (R/pex_tree_f.R, exported, in _pkgdown.yml): the node and the nodes below it, in the order of the rows, copied as the last branch of `under`, with their node values for every strategy; the names take a suffix, and a clash, a copy under itself or under a node below it are refused. The app: a form under the tree's grid (boxes that follow the nodes, `set_model()` for undo). Test block in test-pex_tree_f.R (run once, passes).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

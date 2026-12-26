@@ -1299,3 +1299,64 @@ pex_diagnostic_tree <- function(tests, strategies, prevalence, rule = "all", out
   }
   pex_diagnostic_tree(tests, strategies, input$dx_prev, rule, outcomes)
 }
+
+#' Copy a branch of a decision tree
+#'
+#' Copies a node with every node below it and attaches the copy under
+#' another node, with each strategy's probabilities and values (item 105).
+#' The copied nodes take their names with `suffix` added, as a tree's node
+#' names are unique.
+#'
+#' @param model A decision tree `pex_model`.
+#' @param node Name of the node to copy, with the nodes below it.
+#' @param under Name of the node the copy branches from; not `node` or a
+#'   node below it.
+#' @param suffix Text added to the names of the copied nodes.
+#'
+#' @return The model with the copy, as the last branch of `under`.
+#' @seealso [pex_model()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("diet_tree")
+#' m2 <- pex_copy_subtree(m, "Failure", under = "Success", suffix = " later")
+#' m2$nodes
+pex_copy_subtree <- function(model, node, under, suffix = " (copy)") {
+  model <- .pex_read_model(model, "pex_copy_subtree")
+  fail <- function(...) stop("pex_copy_subtree(): ", ..., call. = FALSE)
+  if (model$type != "decision_tree") fail("the model must be a decision tree.")
+  nodes <- model$nodes
+  for (nm in list(node, under)) {
+    if (!(is.character(nm) && length(nm) == 1L && nm %in% nodes$name)) {
+      fail(.pex_q(as.character(nm)[1L]), " is not a node of the tree.")
+    }
+  }
+  if (!(is.character(suffix) && length(suffix) == 1L && nzchar(suffix))) {
+    fail("'suffix' must be a piece of text.")
+  }
+  # The node and the nodes below it, in the order of the rows.
+  copied <- node
+  repeat {
+    more <- setdiff(nodes$name[nodes$parent %in% copied], copied)
+    if (length(more) == 0L) break
+    copied <- c(copied, more)
+  }
+  copied <- nodes$name[nodes$name %in% copied]
+  if (under %in% copied) fail(.pex_q(under), " is ", .pex_q(node), " or a node below it.")
+  new_names <- paste0(copied, suffix)
+  clash <- intersect(new_names, nodes$name)
+  if (length(clash) > 0L) {
+    fail("the tree already has a node called ", .pex_q(clash[1L]), ": choose another suffix.")
+  }
+  rows <- nodes[match(copied, nodes$name), , drop = FALSE]
+  rename <- stats::setNames(new_names, copied)
+  rows$parent <- ifelse(rows$name == node, under, unname(rename[rows$parent]))
+  rows$name <- new_names
+  nv <- model$node_values
+  add <- nv[nv$node %in% copied, , drop = FALSE]
+  add$node <- unname(rename[add$node])
+  x <- unclass(model)
+  x$nodes <- rbind(nodes, rows)
+  x$node_values <- rbind(nv, add)
+  .pex_as_model(x)
+}

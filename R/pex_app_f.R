@@ -2056,6 +2056,14 @@ pexeasy_app <- function(model = NULL) {
         "its values in every strategy.")),
       .pex_guided("tree"),
       .pex_grid_div("grid_nodes"),
+      # A branch copied under another node, with its values (item 105).
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tree_copy_node", "Copy the branch from", character(0),
+                                    width = "14rem"),
+                 shiny::selectInput("tree_copy_under", "under", character(0), width = "14rem"),
+                 shiny::textInput("tree_copy_suffix", "adding to its names", " (copy)",
+                                  width = "11rem"),
+                 shiny::actionButton("tree_copy", "Copy", class = "pex-btn-inline")),
       bslib::card(
         bslib::card_header("Tree diagram"),
         shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
@@ -7569,6 +7577,29 @@ pexeasy_app <- function(model = NULL) {
 
     # Scenarios
     # A body's discount rates, currency and threshold (D190).
+    # The boxes of the branch to copy follow the tree's nodes (item 105).
+    shiny::observe({
+      m <- model()
+      if (!identical(m$type, "decision_tree")) return()
+      nodes <- m$nodes$name
+      for (id in c("tree_copy_node", "tree_copy_under")) {
+        keep <- shiny::isolate(input[[id]])
+        shiny::updateSelectInput(session, id, choices = nodes,
+                                 selected = if (isTRUE(keep %in% nodes)) keep)
+      }
+    })
+    shiny::observeEvent(input$tree_copy, {
+      out <- tryCatch(pex_copy_subtree(model(), input$tree_copy_node, input$tree_copy_under,
+                                       input$tree_copy_suffix),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        shiny::showNotification(sub("^pex_copy_subtree\\(\\): ", "", out), type = "error",
+                                duration = 10)
+        return()
+      }
+      set_model(out)
+      push_grid("nodes")
+    })
     shiny::observeEvent(input$apply_preset, {
       presets <- .pex_hta_presets
       id <- input$set_preset
