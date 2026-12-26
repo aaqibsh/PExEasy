@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-14 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+66 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 273 | 97 | 105 | 1 |
+| With the updates | 318 | 70 | 87 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -369,4 +369,56 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | D06 User-defined functions in formulas | No | Yes | 2026-12-26 | 4f42b03 |
 | A08 Copy, paste and append subtrees | Partial | Yes | 2026-12-26 | 62485f6 |
 | L53 Documented run times and benchmarks | Partial | Yes | 2026-12-26 | 0069433 |
+| L19 Search, replace and rename across a model | Partial | Yes | 2026-12-26 | fc87ae3 |
+| D05 Built-in math and logic functions | Partial | Yes | 2026-12-26 | 6ae2ff8 |
+| M13 Trace one simulated individual | Partial | Yes | 2026-12-26 | 8f7e74c |
+| M25 Version history and change tracking | Partial | Partial | 2026-12-26 | e0462b5 |
+| M06 Plot an expression or distribution | Partial | Yes | 2026-12-26 | 25827a9 |
+| K12 Resource use and queue statistics | Partial | Yes | 2026-12-26 | e6f503a |
+| C28 Time-varying resource capacity schedules | Partial | Yes | 2026-12-26 | 67f24b4 |
+| A12 Several sequential decisions in one model | Partial | Yes | 2026-12-26 | f3d987a |
+| A25 Impose a non-optimal choice at a decision | Partial | Yes | 2026-12-26 | f3d987a |
+| E36 Survival curve plots with probabilistic uncertainty | No | Yes | 2026-12-26 | c13be39 |
+| E45 Standard table of fitted parameter estimates | Partial | Yes | 2026-12-26 | c13be39 |
+| E34 Residuals of fitted survival models | No | Yes | 2026-12-26 | c13be39 |
+| E43 Hazard ratio over time with intervals | Partial | Yes | 2026-12-26 | c13be39 |
+| E51 Accuracy checks of reconstructed patient data | Partial | Yes | 2026-12-26 | c13be39 |
+| E74 Fit probability distributions to data | Partial | Yes | 2026-12-26 | 5364f25 |
+| E20 Left-truncated (delayed entry) survival data | No | Yes | 2026-12-26 | 1003d86 |
+| E23 Case weights with robust standard errors | No | Yes | 2026-12-26 | 1003d86 |
+| H14 Constraints between sampled parameters | No | Yes | 2026-12-26 | 5364f25 |
+| H23 Sampling only selected inputs | Partial | Yes | 2026-12-26 | 5364f25 |
+| H52 Inputs behind extreme simulated outcomes | No | Yes | 2026-12-26 | 5364f25 |
+| G13 Automatic detection of inputs affecting an output | Partial | Yes | 2026-12-26 | 5364f25 |
+| G14 Linked inputs in deterministic sensitivity analysis | Partial | Yes | 2026-12-26 | 5364f25 |
+| J17 Analysis restricted to chosen strategies | Partial | Yes | 2026-12-26 | 5364f25 |
+| I15 Regression diagnostics for EVPPI and metamodels | Partial | Yes | 2026-12-26 | ecd8792 |
+| I28 Expected value of individualized care | No | Yes | 2026-12-26 | ecd8792 |
+| I10 EVPPI by nested two-level Monte Carlo | No | Yes | 2026-12-26 | ecd8792 |
+| M09 Inspect computed values and matrices | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| M19 Automated tests of the user's model | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| M20 Regenerate all results with one script | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| L23 Input controls such as sliders and buttons | No | Partial | 2026-12-26 | f4ae92a |
+| L25 Custom front end for model users | Partial | Partial | 2026-12-26 | f4ae92a |
+| L26 Presentation mode for stakeholders | No | Partial | 2026-12-26 | f4ae92a |
+| L14 Reusable components, libraries and templates | Partial | Partial | 2026-12-26 | f4ae92a |
+| D15 Inputs shared between models | Partial | Yes | 2026-12-26 | f4ae92a |
+| B10 Combine independent probabilities | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| A07 Linked reusable subtrees | Partial | Yes | 2026-12-26 | 68099a3 |
+| A09 Insert nodes and change node types | Partial | Yes | 2026-12-26 | 68099a3 |
+| A28 Risk profiles of decision options | Partial | Yes | 2026-12-26 | 68099a3 |
+| H47 Combined summary figure of cost-effectiveness results | No | Yes | 2026-12-26 | 5364f25 |
+| E12 Royston-Parmar spline survival fit | Partial | Yes | 2026-12-26 | c13be39 |
+| D17 Regional decimal and separator settings | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| C32 Warm-up period | No | Yes | 2026-12-26 | bba8594 |
+| K13 Costs of resources and activities in processes | Partial | Yes | 2026-12-26 | bba8594 |
+| C29 Priorities and pre-emption | Partial | Partial | 2026-12-26 | bba8594 |
+| B13 Cycle lengths that vary within a model | No | Yes | 2026-12-26 | b5b9ed6 |
+| E28 Transition models from multi-state model fits | Partial | Yes | 2026-12-26 | 1003d86 |
+| F05 Optimization of decision variables under constraints | No | Partial | 2026-12-26 | 63572cc |
+| K15 Save and reload simulation results | Partial | Yes | 2026-12-26 | b5b9ed6 |
+| E11 Generalized F survival fit | No | Yes | 2026-12-26 | 1003d86 |
+| I18 EVSI by importance sampling | No | Yes | 2026-12-26 | ecd8792 |
+| I19 EVSI by moment matching | No | Yes | 2026-12-26 | ecd8792 |
+| I20 EVSI by Gaussian approximation | No | Yes | 2026-12-26 | ecd8792 |
 
