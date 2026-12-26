@@ -28410,6 +28410,10 @@ R/pex_fit_survival_f.R (`standardize`: the design gets a row per group and diffe
 
 R/input_f.R (`ast_as_list()` keeps a call to `function` as it is; `extract_elements_from_list()` does not read inside one; notice at the top), inst/COPYRIGHTS. Test added in test-input_f.R; the file and the test of `pex_event_effects()` against `extract_from_reactions()` in test-pex_des_f.R pass when run alone (the latter now reads every statement of each start).
 
+## 11.210 Two-stage adjustment for treatment switching (L44)
+
+New R/pex_switching_f.R (`pex_two_stage()`, its print method), _pkgdown.yml. A simulation with a true time ratio of 1.6 (6,000 patients) gives 1.635 (1.52 to 1.76), and the adjusted control arm's survival at 1, 2 and 3 years 0.871, 0.603, 0.365 against the true 0.871, 0.608, 0.369 (observed with switching 0.892, 0.663, 0.442). New test file test-pex_switching_f.R (passes). IPCW is still to come (L44).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

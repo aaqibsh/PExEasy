@@ -344,6 +344,10 @@
 - `.pex_relative_loglik()` [L186–204]: Log-likelihood of a relative survival fit, standard or cure, with each event's background hazard (D302)
 - `pex_bootstrap_fit()` [L2422–2478] / `print.pex_bootstrap()` [L2481–2487] *(exported)*: A curve refitted to resamples of the patients within groups; samples for the PSA and SEs beside the normal approximation (D303)
 - `pex_rpsftm()` [L2532–2613] / `print.pex_rpsftm()` [L2616–2622] *(exported)*: RPSFTM adjustment for treatment switching: psi by log-rank g-estimation, interval, recensoring, adjusted times (D304)
+
+**`R/pex_switching_f.R`** — Two-stage adjustment for treatment switching (L44)
+- `pex_two_stage()` [L80–163] *(exported)*: simplified two-stage method: an AFT fit (`pex_fit_survival()`, covariate `switch`) of the control arm's time after the secondary baseline, switchers' times S + (T - S) exp(-beta), recensoring at S + (C - S) min(1, exp(-beta))
+- `print.pex_two_stage()` [L169–177] *(exported)*: the time ratio and its interval
 - `.pex_logrank_z()` [L2627–2638]: Base-R log-rank statistic of a group (D304)
 - `pex_average_curves()` [L1751–1843] *(exported)*: one curve whose survival is the weighted mean of fitted curves, AIC or BIC weights (D253)
 - `pex_add_curve_scenarios()` [L1870–1895] *(exported)*: a scenario for each curve of an average, that curve alone (D254)
