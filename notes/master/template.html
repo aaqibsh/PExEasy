@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PExEasy master list</title>
-<meta name="claude:search" content="The master list of the PExEasy project: what is left to build, what to test, check and release, and the known gaps and limits of its code. Each item is a row of a ruled table with its value, size, status, owner or kind, under three numbered sections. A search box and filters narrow the lists. Also called a backlog, roadmap, release checklist or to-do list.">
+<meta name="claude:search" content="The master list of the PExEasy project: what is left to build, what to test, check and release, and the known gaps and limits of its code. Each item is a row of a ruled table with its value, size, status, owner or kind, under four numbered sections. A search box and filters narrow the lists. Also called a backlog, roadmap, release checklist or to-do list.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#eef1f4,#1f2428);--ink:light-dark(#191919,#e9ecef);--soft:light-dark(#59636d,#a7b0b9);--rule:light-dark(#d5dbe0,#343a40);--blue:light-dark(#1f6fcc,#6aa9f2);--red:light-dark(#c8302f,#ff8078);--top:light-dark(#1f6fcc,#0f3258)}
@@ -125,12 +125,13 @@ endPara();
 const SEC = [
   {id: 'build', short: 'Build', label: 'to build', sum: 'Status', filters: ['Value', 'Size', 'Status']},
   {id: 'checks', short: 'Check and release', label: 'checks and release tasks', sum: 'Status', filters: ['Who', 'When', 'Status']},
-  {id: 'gaps', short: 'Gaps', label: 'gaps and limits', sum: 'Kind', filters: ['Kind']}
+  {id: 'gaps', short: 'Gaps', label: 'gaps and limits', sum: 'Kind', filters: ['Kind']},
+  {id: 'after', short: 'After release', label: 'to do after the release', sum: 'Status', filters: ['Value', 'Size', 'Status']}
 ];
 const ORDER = {
   Value: ['High', 'Med-High', 'Med', 'Low'],
   Size: ['S', 'S each', 'S-M', 'M', 'M each', 'M and S', 'M-L', 'L'],
-  When: ['Before release', 'At release', 'Each publication', 'After release', 'If ever']
+  When: ['Before release', 'Just before release', 'At release', 'Each publication', 'After release', 'If ever']
 };
 const rank = (col, v) => { const i = (ORDER[col] || []).indexOf(v); return i < 0 ? 99 : i; };
 const TAGS = ['Value', 'Size', 'Status', 'Who', 'When', 'Kind'];

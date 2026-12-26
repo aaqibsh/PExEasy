@@ -1,7 +1,8 @@
 # PExEasy master list
 
 Everything still open in PExEasy, in one place: what to build, what to test,
-check and release, and the gaps of the code as it stands. Claude keeps it.
+check and release, the gaps of the code as it stands, and what waits until
+after the release. Claude keeps it.
 Numbers never change, so items can be picked by number.
 
 **Your choice (25 December 2026):** build 1 to 6, 76, 12 to 42, 78 to 84, 44 to 48,
@@ -135,7 +136,6 @@ waits for the testing pass; Done items stay listed with their numbers. Items 1 t
 | 51 | A plain-language summary | For patients and the public. | Med | S | Done |
 | 52 | A model imported | From an Excel template, CSV files or heemod. | Med-High | M | Done |
 | 53 | More checklists filled in | Philips and AdViSHE, beside CHEERS 2022. | Low | S | Done |
-| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | Chosen |
 
 ### Working in the app
 
@@ -210,11 +210,10 @@ submodels of general simulation platforms.
 | 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Proposed |
 | 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Proposed |
 | 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Proposed |
-| 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 tools have one (N22). Needs you as an author. | Med | M | Proposed |
 | 105 | Copy, paste and append subtrees | Branches of a tree copied and attached elsewhere in the tree editor; 6 tools (A08). | Med | M | Proposed |
 | 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Proposed |
 | 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). | Low | M | Proposed |
-| 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). | Med | M | Proposed |
+| 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). Done as T27, just before the release. | Med | M | In T27 |
 | 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Proposed |
 
 ### Not recommended
@@ -270,7 +269,7 @@ or both. Status: To do, Waiting on you, Optional, Not the goal.
 | T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
 | T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
-| T27 | A tutorial and three short videos | After the pilot's feedback. | Both | After release | Optional |
+| T27 | A tutorial and short videos (item 108) | Screen recordings of building and analyzing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
 | T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Not the goal |
 
 ## 3. Gaps and limits of the code
@@ -350,3 +349,13 @@ Engine (WARDEN's code), Data, Code health.
 |---|---|---|---|---|
 | L32 | Five files over 4,000 lines | `pex_app_f.R` 6,810, `pex_analysis_f.R` 6,073, `pex_des_f.R` 5,237, `pex_model_f.R` 4,671, `pex_app_wizard_f.R` 4,354: slow to review. | Code health | Item 88 |
 | L33 | The engine's build cache misses after most commits | Its key covers every R file, kept for correctness; previews take minutes longer. | Code health | Keep (D239) |
+
+## 4. After the release
+
+Work that waits until version 1.0.0 is out (your choices: the live Excel model on 25
+December 2026, the paper on 26 December 2026).
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. | Med | M | Right after release |
+| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | After release |

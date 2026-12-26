@@ -474,43 +474,86 @@ def checked_sample():
     return out + [""]
 
 
+def draw_samples(per_tool=2, n_pexeasy=30, n_blind=50, n_not_documented=52):
+    """The random samples of the checks (seeded), written once to work/ so that
+    to-test.md and the agents' checks use the same rows. A sample file that
+    exists is kept, so that rerunning the build does not redraw it."""
+    matrix = read_csv(os.path.join(HERE, "matrix.csv"))
+    master = {m["id"]: m for m in read_csv(os.path.join(HERE, "master-features.csv"))}
+    fields = ["tool", "master_id", "feature", "description", "mark", "source_url", "evidence"]
+
+    def rows_of(picks):
+        return [{"tool": r["tool"], "master_id": r["master_id"],
+                 "feature": master[r["master_id"]]["feature"],
+                 "description": master[r["master_id"]]["description"], "mark": r["mark"],
+                 "source_url": r["source_url"], "evidence": r["evidence"]} for r in picks]
+
+    path = os.path.join(WORK, "sample-marks.csv")
+    if not os.path.exists(path):
+        rng = random.Random(SEED)
+        by_tool = collections.defaultdict(list)
+        for r in matrix:
+            if r["tool"] != "pexeasy":
+                by_tool[r["tool"]].append(r)
+        picks = []
+        for tool in sorted(by_tool):
+            have = [r for r in by_tool[tool] if r["mark"] in ("Yes", "Partial")]
+            no = [r for r in by_tool[tool] if r["mark"] == "No"]
+            picks += rng.sample(have, min(per_tool, len(have))) + rng.sample(no, min(1, len(no)))
+        write_csv(path, rows_of(picks), fields)
+    path = os.path.join(WORK, "sample-pexeasy.csv")
+    if not os.path.exists(path):
+        rng = random.Random(SEED + 1)
+        own = [r for r in matrix if r["tool"] == "pexeasy"]
+        write_csv(path, rows_of(sorted(rng.sample(own, min(n_pexeasy, len(own))),
+                                       key=lambda r: r["master_id"])), fields)
+    path = os.path.join(WORK, "sample-not-documented.csv")
+    if not os.path.exists(path):
+        rng = random.Random(SEED + 2)
+        by_tool = collections.defaultdict(list)
+        for r in matrix:
+            if r["tool"] != "pexeasy" and r["mark"] == "Not documented":
+                by_tool[r["tool"]].append(r)
+        picks = [p for tool in sorted(by_tool)
+                 for p in rng.sample(by_tool[tool], n_not_documented // len(by_tool))]
+        write_csv(path, rows_of(picks), fields)
+    path = os.path.join(WORK, "sample-blind.csv")
+    if not os.path.exists(path):
+        rng = random.Random(SEED + 3)
+        ids = sorted(rng.sample(sorted(master), n_blind))
+        write_csv(path, [{"master_id": i, "feature": master[i]["feature"],
+                          "description": master[i]["description"]} for i in ids],
+                  ["master_id", "feature", "description"])
+
+
 def marks_sample(per_tool=2, n_pexeasy=30):
     """A random sample of the marks, for a person to check against the sources."""
     path = os.path.join(HERE, "matrix.csv")
     if not os.path.exists(path):
         return []
-    rng = random.Random(SEED)
+    draw_samples()
     name = {m["id"]: m for m in read_csv(os.path.join(HERE, "master-features.csv"))}
     matrix = read_csv(path)
     out = ["## 4. A random sample of the tools' marks", "",
            f"{per_tool} marks of Yes or Partial per tool, and one No where a tool has any, "
            f"drawn with seed {SEED}. How to check: open the source and read whether it shows "
            "that the tool has the master feature as described (for No, that it lacks it).", ""]
-    by_tool = collections.defaultdict(list)
-    for r in matrix:
-        if r["tool"] != "pexeasy":
-            by_tool[r["tool"]].append(r)
-    for tool in sorted(by_tool):
-        rows = by_tool[tool]
-        have = [r for r in rows if r["mark"] in ("Yes", "Partial")]
-        no = [r for r in rows if r["mark"] == "No"]
-        pick = rng.sample(have, min(per_tool, len(have))) + rng.sample(no, min(1, len(no)))
-        for r in pick:
-            m = name[r["master_id"]]
-            out.append(f"- **{TOOLS.get(tool, (tool,))[0]}: {m['feature']}** ({r['master_id']}, "
-                       f"{r['mark']}). {clean(m['description'])} Evidence: "
-                       f"{clean(r['evidence'])} Source: {r['source_url']}")
-    own = [r for r in matrix if r["tool"] == "pexeasy"]
+    for r in read_csv(os.path.join(WORK, "sample-marks.csv")):
+        out.append(f"- **{TOOLS.get(r['tool'], (r['tool'],))[0]}: {r['feature']}** "
+                   f"({r['master_id']}, {r['mark']}). {clean(r['description'])} Evidence: "
+                   f"{clean(r['evidence'])} Source: {r['source_url']}")
+    own = read_csv(os.path.join(WORK, "sample-pexeasy.csv"))
     if own:
         out += ["", "## 5. A random sample of PExEasy's marks", "",
                 f"{n_pexeasy} of PExEasy's marks, drawn with seed {SEED}. PExEasy's marks are "
                 "self-assessments; how to check: find the function or app page the evidence "
                 "names and try the feature (for No, look for it).", ""]
-        for r in sorted(rng.sample(own, min(n_pexeasy, len(own))), key=lambda r: r["master_id"]):
-            m = name[r["master_id"]]
-            out.append(f"- **{m['feature']}** ({r['master_id']}, {r['mark']}). "
-                       f"{clean(m['description'])} Evidence: {clean(r['evidence'])}"
-                       + (f" Note: {clean(r['note'])}" if r["note"] else ""))
+        notes = {r["master_id"]: r["note"] for r in matrix if r["tool"] == "pexeasy"}
+        for r in own:
+            out.append(f"- **{r['feature']}** ({r['master_id']}, {r['mark']}). "
+                       f"{clean(r['description'])} Evidence: {clean(r['evidence'])}"
+                       + (f" Note: {clean(notes[r['master_id']])}" if notes.get(r["master_id"])
+                          else ""))
     return out + [""]
 
 

@@ -165,3 +165,11 @@ read in that sense.
    for each add-on feature by the agents of deviation 3 (`bundle-brief.md`);
    PExEasy's brief states the same rule for PExEasy. Ratings in the PExEasy
    rating step are split by area among four agents, as consolidation was.
+6. 26 December 2026, after the results. Three checks added, which change no
+   mark (`checks-brief.md`): a re-check of a random sample of the tools'
+   marks against their sources; a search of each tool's documentation for a
+   random sample of its Not documented features, to estimate how often a
+   documented feature was missed; and a blind second rating of a random
+   sample of PExEasy's features by an agent that did not see the first,
+   from the repository as it was when PExEasy was rated, to estimate the
+   agreement of the self-assessment.
