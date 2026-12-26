@@ -1551,7 +1551,8 @@ pexeasy_app <- function(model = NULL) {
   scen_plot = "The results of each scenario",
   sg_plot = "The results of each subgroup",
   th_plot = "The threshold analysis: the net benefit over a parameter's range",
-  tw_plot = "The two-way sensitivity analysis"
+  tw_plot = "The two-way sensitivity analysis",
+  mw_plot = "The multi-way sensitivity analysis"
 )
 
 # A diagram between 80% and 125% of its natural size, the `width` of its SVG
@@ -3255,6 +3256,25 @@ pexeasy_app <- function(model = NULL) {
                    shiny::selectInput("tw_strategy", "Strategy", character(0),
                                       width = "14rem"))),
       .pex_plot_output("tw_plot", 520, readout = TRUE)),
+    # Several parameters on a coarse grid (item 96).
+    bslib::nav_panel(
+      "Multi-way", value = "multiway",
+      shiny::p(class = "text-muted",
+               "The strategy with the highest net monetary benefit at every combination",
+               "of a few values of three or more parameters, the others at their base",
+               "values, each parameter from its DSA low to its high value. The plot has",
+               "the first two across and up, and a panel for each value of the others."),
+      shiny::div(class = "pex-inline",
+                 shiny::selectizeInput("mw_params", "Parameters (two to four)", character(0),
+                                       multiple = TRUE, width = "30rem",
+                                       options = list(maxItems = 4L)),
+                 shiny::selectInput("mw_n", "Values of each",
+                                    c("3" = "3", "5" = "5", "7" = "7"), selected = "5",
+                                    width = "8rem"),
+                 shiny::actionButton("run_mw", "Run multi-way",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("mw_text"),
+      .pex_plot_output("mw_plot", 560)),
     bslib::nav_panel(
       "Scenarios",
       shiny::p(class = "text-muted",
@@ -4078,6 +4098,7 @@ pexeasy_app <- function(model = NULL) {
     sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
     tw_res <- shiny::reactiveVal(NULL)
+    mw_res <- shiny::reactiveVal(NULL)
     ow_res <- shiny::reactiveVal(NULL)
     # The value of a study, with the PSA it was estimated from (D106).
     evsi_res <- shiny::reactiveVal(NULL)
@@ -4273,6 +4294,8 @@ pexeasy_app <- function(model = NULL) {
                        pr_param = utils::head(p, 1L), hr_param = utils::head(p, 1L),
                        pt_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
+      shiny::updateSelectizeInput(session, "mw_params", choices = p,
+                                  selected = intersect(shiny::isolate(input$mw_params), p))
     }
 
     # The boxes of the budget impact's cost categories show the saved choice
@@ -4454,6 +4477,7 @@ pexeasy_app <- function(model = NULL) {
       sg_res(NULL)
       th_res(NULL)
       tw_res(NULL)
+      mw_res(NULL)
       ow_res(NULL)
       evsi_res(NULL)
       sim_res(NULL)
@@ -7474,6 +7498,32 @@ pexeasy_app <- function(model = NULL) {
           message = "Running the two-way analysis", value = 0), error = analysis_error)
         if (!is.null(out)) tw_res(list(res = out, version = results_version()))
       })
+    })
+    # Multi-way (item 96): each parameter over its DSA range.
+    shiny::observeEvent(input$run_mw, {
+      m <- model()
+      pars <- intersect(input$mw_params, m$parameters$name)
+      if (length(pars) < 2L) {
+        shiny::showNotification("Choose two to four parameters.", type = "error")
+        return()
+      }
+      n <- if (isTRUE(input$mw_n %in% c("3", "5", "7"))) as.integer(input$mw_n) else 5L
+      start_analysis(n^length(pars) + 1L, function() {
+        out <- tryCatch(shiny::withProgress(
+          pex_multiway(m, pars, n = n,
+                       progress = function(done, total) shiny::setProgress(done / total)),
+          message = "Running the multi-way analysis", value = 0), error = analysis_error)
+        if (!is.null(out)) mw_res(list(res = out, version = results_version()))
+      })
+    })
+    output$mw_text <- shiny::renderUI({
+      r <- mw_res()
+      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_multiway_sentence(r$res)))
+    })
+    .pex_readout_plot(input, output, "mw_plot", function() {
+      r <- mw_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run multi-way."))
+      pex_plot_multiway(r$res)
     })
     output$tw_text <- shiny::renderUI({
       r <- tw_res()

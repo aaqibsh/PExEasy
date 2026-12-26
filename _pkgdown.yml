@@ -83,6 +83,8 @@ reference:
       - pex_fit_piecewise
       - pex_ph_test
       - pex_survival_report
+      - pex_survival_predict
+      - pex_plot_survival_predict
       - pex_psm_to_stm
       - pex_compare_psm
       - pex_average_curves
@@ -137,6 +139,8 @@ reference:
       - pex_threshold
       - pex_oneway
       - pex_twoway
+      - pex_multiway
+      - pex_plot_multiway
       - pex_run_scenarios
       - pex_apply_scenario
       - pex_add_discount_scenarios

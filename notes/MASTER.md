@@ -202,9 +202,9 @@ submodels of general simulation platforms.
 | 93 | Plots of the distribution of simulated outcomes | Histograms or densities of the PSA's costs, QALYs and net benefit per strategy; 9 of the 26 surveyed tools document them (H43). | High | S | Done |
 | 94 | Lookup tables with interpolation | `lookup()` reads between rows by straight lines, not only steps; 7 tools (D12). | Med | S | Done |
 | 95 | Density, cumulative and quantile functions in every formula | `dnorm()`, `qgamma()` and the like in cohort formulas too, not only in simulations; 7 tools (H04). | Med | S | Done |
-| 96 | Multi-way sensitivity analysis over a grid | Three or more parameters varied together over a grid of values; 5 tools (G03). | Med | M | Proposed |
+| 96 | Multi-way sensitivity analysis over a grid | Three or more parameters varied together over a grid of values; 5 tools (G03). | Med | M | Done |
 | 97 | A spider diagram | The outcome as each parameter moves from its low to its high value, one line per parameter; 4 tools (G05). | Med | S | Done |
-| 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Proposed |
+| 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Done |
 | 99 | User-defined functions in formulas | A function written once in the model and used in many formulas, inside the formula sandbox; 4 tools (D06). | Med | M | Proposed |
 | 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Done |
 | 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Done |
