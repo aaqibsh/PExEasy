@@ -278,10 +278,13 @@ def page_data():
     out = os.path.join(HERE, "page")
     os.makedirs(out, exist_ok=True)
     area_of = {m["id"]: f"{m['id'][0]}. {areas.get(m['id'][0], m['area'])}" for m in master}
-    name_of = {m["id"]: m["feature"] for m in master}
+    # The page joins the marks by the feature's name, so names must be unique.
+    n_name = collections.Counter(m["feature"] for m in master)
+    name_of = {m["id"]: m["feature"] + (f" ({m['id']})" if n_name[m["feature"]] > 1 else "")
+               for m in master}
     write_csv(os.path.join(out, "features.csv"),
               [{"id": m["id"], "code": m["id"], "area": area_of[m["id"]],
-                "feature": m["feature"]} for m in master], ["id", "code", "area", "feature"])
+                "feature": name_of[m["id"]]} for m in master], ["id", "code", "area", "feature"])
     slugs = ["pexeasy"] + sorted({r["tool"] for r in matrix} - {"pexeasy"},
                                  key=lambda s: list(TOOLS).index(s) if s in TOOLS else 999)
     write_csv(os.path.join(out, "tools.csv"),
