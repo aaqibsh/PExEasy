@@ -28490,6 +28490,10 @@ D345. R/pex_pieces_f.R (`pex_add_adverse_event()`, `pex_add_waning()`, `pex_add_
 
 D346. `pex_tree_policies()` in R/pex_tree_f.R, the tree page's *Choices made at* box and button, the note on logic nodes. New test in test-pex_tree_f.R (5 expectations): the diet tree with a decision after failure (stent or bypass at 5,000) gives four policies, and the bypass policy costs (1 - p_diet) x 5,000 more. MASTER 106 stays Partial: linked subtrees open.
 
+## 11.231 Resource capacity that changes over time (item 117): analysis only
+
+D347. Nothing built: the engine's queue gives units only to the first in line, has no events outside patients, and takes units from patients when capacity falls; the design an exact result needs is in D347. MASTER 117 stays Chosen with the note.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
