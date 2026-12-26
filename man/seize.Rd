@@ -12,7 +12,9 @@ seize(resource, amount = 1L, priority = 1L, ...)
 \item{amount}{Integer. Number of resource units to seize (default \code{1L}).}
 
 \item{priority}{Integer. Queue priority for the patient (default \code{1L}).
-Lower values are higher priority.}
+Larger values are served first, as the compiled queue orders it (PExEasy
+corrected this help, which said the opposite). PExEasy's models, whose
+\code{seize()} goes through PExEasy's own code, serve lower numbers first.}
 
 \item{...}{Not used. Passing \code{seize_all()}-specific arguments here
 (e.g., \code{accum_queue}, \code{force_unblock}, \code{policy}) will raise an error.}

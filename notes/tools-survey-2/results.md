@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-165 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+172 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 404 | 24 | 47 | 1 |
+| With the updates | 409 | 21 | 45 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -520,4 +520,11 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | L43 Distributed runs on clusters or cloud servers | No | Partial | 2026-12-26 | 8ce7718 |
 | L52 Profiling of run time and memory | No | Partial | 2026-12-26 | 8ce7718 |
 | M10 Visual overlays of model rules | No | Yes | 2026-12-26 | 8ce7718 |
+| L25 Custom front end for model users | Partial | Yes | 2026-12-26 | fb1b48a |
+| L14 Reusable components, libraries and templates | Partial | Yes | 2026-12-26 | fb1b48a |
+| L15 Domain-specific block libraries | No | Partial | 2026-12-26 | fb1b48a |
+| L23 Input controls such as sliders and buttons | Partial | Yes | 2026-12-26 | fb1b48a |
+| L26 Presentation mode for stakeholders | Partial | Yes | 2026-12-26 | fb1b48a |
+| M14 Breakpoints and step-by-step code debugging | No | Partial | 2026-12-26 | fb1b48a |
+| M25 Version history and change tracking | Partial | Yes | 2026-12-26 | fb1b48a |
 

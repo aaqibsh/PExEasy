@@ -135,6 +135,11 @@ Changes made to these files for PExEasy (December 2026):
   extract_from_reactions() reads reactions that define a function, where
   WARDEN stopped with an error (its formals hold arguments without
   defaults, which the list form could not rebuild).
+- seize() (input_f.R): its help says that larger priorities are served
+  first, as the compiled queue and WARDEN's own tests do, where it said
+  lower values are higher priority. PExEasy's models, whose seize() goes
+  through PExEasy's own code, keep lower numbers first, as PExEasy's help
+  says (item 246, D371).
 - The tests load PExEasy instead of WARDEN.
 - Files were renamed or moved as listed above.
 

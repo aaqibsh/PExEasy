@@ -73,9 +73,11 @@ reference:
       - pex_utility_norms
       - pex_add_adverse_event
       - pex_add_screening
+      - pex_tree_front
       - pex_eq5d
       - pex_analysis_settings
       - pex_validate
+      - pex_check_units
       - pex_input_map
       - pex_checklist
       - pex_replace_in_formulas
@@ -198,6 +200,9 @@ reference:
       - pex_compare_targets
       - pex_replicate
       - pex_join_simulations
+      - pex_hybrid
+      - pex_hybrid_example_sim
+      - pex_simulation_from_log
       - pex_profile
   - title: Sensitivity analyses
     contents:

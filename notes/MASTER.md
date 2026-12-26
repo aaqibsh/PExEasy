@@ -394,11 +394,11 @@ recommended; each waits on your choice.
 | 243 | Rules shown on the event diagram | Survey M10. Each event's reactions drawn on the simulation's diagram. | Low | S | Done |
 | 244 | A formula debugger | Survey M14. A formula's parts evaluated at a chosen cycle or patient; the formula over time already exists. | Low | S | Done |
 | 245 | Who changed each version | Survey M25. A name kept with each saved version and shown with its changes. | Low | S | Done |
-| 246 | Pre-emption in queues | Survey C29. A higher-priority patient interrupting a lower one, who keeps the rest of their time: a change to the engine's compiled queue. | Low | L | Large project |
-| 247 | Cohort and individual parts in one model | Survey C42. A cohort model handing people to a simulation, or events added to a Markov model. | Low | L | Large project |
-| 248 | Nested submodels | Survey L13. Submodels shown at several levels, beyond linked subtrees. | Low | L | Large project |
-| 249 | A simulation built from an event log | Survey L17. Events and the times between them taken from records of patient, activity and time; visit records already give Markov transitions. | Low | L | Large project |
-| 250 | Units checked through formulas | Survey M04. Units on every input and each formula checked for consistent units. | Low | L | Large project |
+| 246 | Pre-emption in queues | Survey C29. A higher-priority patient interrupting a lower one, who keeps the rest of their time: a change to the engine's compiled queue. | Low | L | Done |
+| 247 | Cohort and individual parts in one model | Survey C42. A cohort model handing people to a simulation, or events added to a Markov model. | Low | L | Done |
+| 248 | Nested submodels | Survey L13. Submodels shown at several levels, beyond linked subtrees. | Low | L | Done |
+| 249 | A simulation built from an event log | Survey L17. Events and the times between them taken from records of patient, activity and time; visit records already give Markov transitions. | Low | L | Done |
+| 250 | Units checked through formulas | Survey M04. Units on every input and each formula checked for consistent units. | Low | L | Done |
 | 251 | Password-locked model files | Survey M32. Files encrypted in the browser with a password; reading them in R would need a package (openssl) you would have to agree to. | Low | M | Needs your OK |
 | 252 | Interaction among simulated people | Survey C23. Links between people beyond shared resources lead toward transmission models, which you ruled out. | Low | L | Not recommended |
 | 253 | Routing by trained machine-learning models | Survey C26. Models in other languages cannot run inside the formula sandbox; a fitted regression's coefficients already can. | Low | L | Not recommended |

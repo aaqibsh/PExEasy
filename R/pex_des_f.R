@@ -1433,6 +1433,28 @@
                 paste0("they name ", paste(.pex_q(resume), collapse = " and "), "."))
     }
   }
+  # Pre-emptive resources (item 246): units, shared by the patients, and one
+  # event that ends a use.
+  for (k in which(rs$preempt %in% TRUE)) {
+    where <- paste0("Resource ", .pex_q(rs$name[k]))
+    if (!identical(rs$kind[k], "units")) {
+      log$add("error", "Resources", rs$name[k], where, ": only a resource of units can be ",
+              "pre-emptive.")
+      next
+    }
+    if (!isTRUE(model$settings$constrained)) {
+      log$add("error", "Resources", rs$name[k], where, ": a pre-emptive resource needs the ",
+              "patients to share it: set constrained on (Settings).")
+    }
+    ends <- unique(rx$event[rx$action == "release" & rx$target == rs$name[k]])
+    if (length(ends) != 1L || !nzchar(ends)) {
+      log$add("error", "Resources", rs$name[k], where, ": to be pre-emptive, one event must ",
+              "release it, the end of a patient's use, set ahead when the unit is taken; ",
+              if (length(ends) == 0L) "no event releases it." else
+                paste0("it is released ", if (any(!nzchar(ends))) "at the start and " else "",
+                       "by ", paste(.pex_q(ends[nzchar(ends)]), collapse = " and "), "."))
+    }
+  }
   constrained <- isTRUE(model$settings$constrained)
   if (nrow(rs) > 0L && !constrained) {
     log$add("warning", "Resources", "", "The patients do not share the resources: the ",
@@ -2214,6 +2236,7 @@
         }
       }), model$resources$name),
     capacity_plan = .pex_res_plan(model),
+    preempt = .pex_res_preempt_events(model),
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = if (arrives) {
       # The arrival time first among the patient's values, one number of
@@ -2346,6 +2369,10 @@
     plan <- prep$capacity_plan
     plan$apply <- .pex_res_plan_apply
     logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), plan)))
+  }
+  # Pre-emptive resources (item 246): each one's event that ends a use.
+  if (length(prep$preempt) > 0L) {
+    logged <- c(logged, list(call("<-", as.name(".pex_preempt"), as.list(prep$preempt))))
   }
   # Helpers of simulation formulas (items 208, 224), and the booking of group
   # sessions (item 222).

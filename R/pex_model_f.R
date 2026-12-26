@@ -104,7 +104,7 @@
   # year and per unit it has per year.
   resources = list(name = "", description = "", kind = "units", expression = "",
                    schedule = "", cost_per_use = NA_real_, cost_in_use = NA_real_,
-                   cost_per_unit = NA_real_),
+                   cost_per_unit = NA_real_, preempt = FALSE),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
@@ -1502,7 +1502,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   place in the first session at or after the current time that has one
 #'   free, and returns that session's time, for an event of the session, so
 #'   that the patients of a session are seen together. It needs
-#'   `constrained`.
+#'   `constrained`. `seize(r, priority)` gives the patient a priority in the
+#'   queue, a whole number, lower numbers first (1 before 2). A resource of
+#'   units with `preempt` ticked (item 246) is pre-emptive: a patient who
+#'   asks for a unit when none is free takes one from the patient using it
+#'   with the lowest priority, if lower than the patient's own; that patient
+#'   waits at the front of its priority and, given a unit, goes on for the
+#'   time it still needed. The event whose reactions release the resource
+#'   (one event) is the end of a use, and it must be set ahead when the unit
+#'   is taken. It needs `constrained`.
 #' @param nodes For a decision tree, a data frame of its nodes, in the order
 #'   the tree shows them: `name` (unique, at most 60 characters),
 #'   `description` and `parent` (the node it branches from; empty for the
@@ -3108,11 +3116,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
       next
     }
     u <- p$unit[k] %||% ""
-    if (nzchar(u) && !u %in% names(.pex_param_units)) {
+    if (nzchar(u) && !u %in% c(names(.pex_param_units), .pex_dimension_units)) {
       log$add("error", "Parameters", nm, lab, "unknown unit ", .pex_q(u), ". Use one of: ",
-              paste(names(.pex_param_units), collapse = ", "), ", or none.")
-    } else if (nzchar(u) && identical(p$dist[k], "dirichlet")) {
-      log$add("error", "Parameters", nm, lab, "a share of a Dirichlet group has no unit.")
+              paste(c(names(.pex_param_units), .pex_dimension_units), collapse = ", "),
+              ", or none.")
+    } else if (u %in% names(.pex_param_units) && identical(p$dist[k], "dirichlet")) {
+      log$add("error", "Parameters", nm, lab, "a share of a Dirichlet group has no time or ",
+              "rate unit.")
     }
     d <- p$dist[k]
     if (!d %in% .pex_choices$dist) {
@@ -4217,6 +4227,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_expected(log, model)
   .pex_check_present(log, model)
   .pex_check_sealed(log, model)
+  .pex_check_units(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)

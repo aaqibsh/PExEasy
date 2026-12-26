@@ -125,8 +125,10 @@
                     .pex_col("description", "Description"),
                     .pex_col("value", "Value", "number"),
                     # A time or rate typed as published, made years (D262).
-                    .pex_col("unit", "Unit", "select", c("", names(.pex_param_units)),
-                             labels = c("(as used)", names(.pex_param_units)), initial = ""),
+                    .pex_col("unit", "Unit", "select",
+                             c("", names(.pex_param_units), .pex_dimension_units),
+                             labels = c("(as used)", names(.pex_param_units),
+                                        .pex_dimension_units), initial = ""),
                     .pex_col("dist", "Distribution (PSA)", "select",
                              .pex_choices$dist),
                     .pex_col("se", "SE", "number"),
@@ -299,7 +301,9 @@
                    # Costs of the resource (item 136).
                    .pex_col("cost_per_use", "Cost per use", "number"),
                    .pex_col("cost_in_use", "Cost per unit in use per year", "number"),
-                   .pex_col("cost_per_unit", "Cost per unit per year", "number")),
+                   .pex_col("cost_per_unit", "Cost per unit per year", "number"),
+                   # A higher priority takes a unit (item 246).
+                   .pex_col("preempt", "Pre-emptive", "check")),
   items = list(.pex_col("name", "Item"),
                .pex_col("description", "Description"),
                .pex_col("level", "Computed", "select", .pex_des_levels,

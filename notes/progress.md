@@ -28606,6 +28606,10 @@ Tests written, not run (D157): test-pex_des_f.R, test-pex_join_f.R (new), test-p
 
 Done (tests written, not run, D157): the modeler's Present page with buttons and questions and a link to it alone (`R/pex_present_f.R`, part `present`, `pex-web.js` `#present=`), sealed parts (`R/pex_seal_f.R`, part `sealed`, the app's guard in `set_model()`), three more pieces (`R/pex_pieces_f.R`), the formula debugger (`pex_formula_parts()`), who kept each version (`ver_author`, `version_info`). New tests: test-pex_seal_f.R; blocks in test-pex_pieces_f.R, test-pex_formula_time_f.R, test-pex_present_f.R, test-pex_app_f.R.
 
+## Batch 22: large projects (items 246-250; D371)
+
+Done (tests written, not run, D157): pre-emptive resources and the corrected priority order (`R/pex_des_resources_f.R`, column `preempt`), cohort then simulation (`R/pex_hybrid_f.R`), a tree in front of a Markov model (`R/pex_nested_f.R`), a simulation from an event log (`R/pex_log_sim_f.R`), units through formulas (`R/pex_units_f.R`). New tests: test-pex_hybrid_f.R, test-pex_nested_f.R, test-pex_log_sim_f.R, test-pex_units_f.R; a block in test-pex_des_f.R. Results change for simulations with queue priorities (D371 (1)).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

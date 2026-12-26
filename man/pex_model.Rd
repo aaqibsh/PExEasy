@@ -313,7 +313,15 @@ unit of time); in a reaction, \code{book_session(g)} books the patient a
 place in the first session at or after the current time that has one
 free, and returns that session's time, for an event of the session, so
 that the patients of a session are seen together. It needs
-\code{constrained}.}
+\code{constrained}. \code{seize(r, priority)} gives the patient a priority in the
+queue, a whole number, lower numbers first (1 before 2). A resource of
+units with \code{preempt} ticked (item 246) is pre-emptive: a patient who
+asks for a unit when none is free takes one from the patient using it
+with the lowest priority, if lower than the patient's own; that patient
+waits at the front of its priority and, given a unit, goes on for the
+time it still needed. The event whose reactions release the resource
+(one event) is the end of a use, and it must be set ahead when the unit
+is taken. It needs \code{constrained}.}
 
 \item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
 for a Markov model, the share of the cohort that starts in each state in

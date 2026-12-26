@@ -3341,3 +3341,33 @@ test_that("simulations take the session's own future plan (item 241)", {
   expect_error(PExEasy:::.pex_check_cores("plan", "f", simulation = FALSE), "simulations only")
   expect_error(PExEasy:::.pex_check_cores("two", "f"), "plan")
 })
+
+test_that("lower priority numbers are served first, and a higher priority can pre-empt", {
+  r <- resource_discrete(0)
+  r$attempt_block(patient_id = 1L, priority = .pex_res_rank(2), start_time = 0)
+  r$attempt_block(patient_id = 2L, priority = .pex_res_rank(1), start_time = 0)
+  expect_identical(as.integer(r$next_patient_in_line(2)), c(2L, 1L))
+  m <- pex_example("clinic_sim")
+  m$settings$patients <- 400L
+  x <- unclass(m)
+  x$items <- rbind(data.frame(name = "urgent", description = "Urgent", level = "patient",
+                              expression = "ifelse(runif(1) < 0.2, 1, 0)", output = TRUE),
+                   x$items)
+  k <- x$reactions$action == "set" & x$reactions$target == "got"
+  x$reactions$expression[k] <- "seize(doctors, ifelse(urgent == 1, 1, 2))"
+  x$resources$preempt <- TRUE
+  m2 <- .pex_as_model(x)
+  expect_false(any(pex_validate(m2)$severity == "error"))
+  r2 <- pex_run(m2)
+  expect_true(any(r2$resources$preempted > 0))
+  p <- r2$patients[r2$patients$strategy == "Usual care", ]
+  expect_equal(sum(p$cost_undisc), 40 * 400)
+  expect_true(all(p$waited[p$urgent == 1] == 0))
+  expect_true(all(r2$resources$max_in_use <= r2$resources$units))
+  b <- x
+  b$settings$constrained <- FALSE
+  expect_true(any(grepl("pre-emptive resource needs", pex_validate(.pex_as_model(b))$message)))
+  b <- x
+  b$reactions <- b$reactions[b$reactions$action != "release", ]
+  expect_true(any(grepl("one event must release it", pex_validate(.pex_as_model(b))$message)))
+})

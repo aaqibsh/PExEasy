@@ -1,6 +1,6 @@
 # Changed for PExEasy (December 2026; see inst/COPYRIGHTS): ast_as_list() and
 # extract_elements_from_list() keep a function definition as it is and do not
-# read inside it.
+# read inside it; seize()'s help says that larger priorities are served first.
 
 
 # Global variables for CRAN check -----------------------------------------
@@ -1494,7 +1494,9 @@ print.resource_discrete <- function(x, ...) {
 #' @param resource A `resource_discrete` object.
 #' @param amount Integer. Number of resource units to seize (default `1L`).
 #' @param priority Integer. Queue priority for the patient (default `1L`).
-#'   Lower values are higher priority.
+#'   Larger values are served first, as the compiled queue orders it (PExEasy
+#'   corrected this help, which said the opposite). PExEasy's models, whose
+#'   `seize()` goes through PExEasy's own code, serve lower numbers first.
 #' @param ... Not used. Passing `seize_all()`-specific arguments here
 #'   (e.g., `accum_queue`, `force_unblock`, `policy`) will raise an error.
 #'
