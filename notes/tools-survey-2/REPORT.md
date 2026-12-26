@@ -211,7 +211,47 @@ counts are not a ranking.
 
 ### 3.2 Consolidation
 
-To be added.
+The six group agents turned the 1,924 tool features into 571 candidate
+features (groups of 232 to 506 tool features gave 73 to 120 candidates) and
+left out 66 tool features: 39 general software capabilities (such as a
+spreadsheet's dynamic arrays, a document inspector or macro security), 16
+duplicates within a tool, 8 whose only source was not eligible (a Dutch HTA
+body's list of accepted R packages, examples in a NICE DSU technical support
+document, course materials) and 3 that were not capabilities (such as a
+study's judgment of a tool's ease of use); each is in `exclusions.csv` with
+its reason. One feature left out by one group was restored when the source
+rule was settled (protocol deviation 4).
+
+The joining agent merged 95 candidates into 84 others across groups, which
+gave a master list of 476 features in 14 areas, and mapped the
+252 stated limits: 18 say the tool lacks a feature (50 links to master
+features), 208 restrict a feature (237 links), 5 do both and 31 concern
+nothing on the list (such as a file size).
+
+| Area | Features | What it covers |
+|---|---:|---|
+| A. Decision trees and decision analysis | 29 | Decision trees, influence diagrams and other decision networks are built and solved, with results such as roll-back values, optimal policies, risk profiles and multi-criteria choices. |
+| B. Cohort state-transition and partitioned survival models | 21 | Cohort Markov (state-transition) and partitioned survival models are set up through their states, transition probabilities, cycles, dependence on time, state values and within-cycle correction. |
+| C. Individual-level, discrete event and hybrid simulation | 43 | Individuals or entities are simulated by microsimulation, discrete event simulation or agent-based, system dynamics and hybrid methods, with sampled event times, patient characteristics, arrivals, resources and queues. |
+| D. Inputs, parameters and data | 19 | Model inputs are defined, computed and organized as named parameters, formulas, functions and lookup or life tables, or imported from files, spreadsheets and databases. |
+| E. Survival analysis and distribution fitting | 78 | Survival and other probability distributions are fitted to data and checked, survival is summarized, patient data are reconstructed from published curves, and survival curves become model inputs. |
+| F. Calibration, optimization and statistical analysis | 12 | Unknown parameters are calibrated to targets, decisions are optimized over a model, and data are analyzed with statistical methods inside the tool. |
+| G. Deterministic sensitivity and scenario analysis | 19 | Inputs or assumptions are varied deterministically in one-way, two-way and multi-way analyses, tornado and spider diagrams, threshold analyses, scenarios and structural sensitivity analyses. |
+| H. Probability distributions and probabilistic analysis | 53 | In probabilistic sensitivity analysis, uncertain inputs are drawn from distributions, with control of correlation, sampling, random numbers and the number of runs, and the results are summarized in tables and plots. |
+| I. Value of information | 29 | The expected value of perfect, partial perfect and sample information is estimated by various methods, with the expected net benefit of sampling and value of information for populations and subgroups. |
+| J. Outcomes and economic evaluation results | 26 | Outcomes are counted and discounted, and strategies are compared by incremental analysis, net benefit at a willingness to pay, budget impact, subgroups and other types of evaluation. |
+| K. Model outputs, reports and export | 34 | Outputs besides the main results, such as traces, results over time, by state or by patient and simulation statistics, are presented in charts, reports and model documentation, and models and results are exported or shared. |
+| L. Interface, integration and computing | 53 | The tool is used through graphical or code interfaces with aids for building and editing models, runs on various platforms, connects to other software, and offers ways to compute faster. |
+| M. Quality assurance, collaboration and security | 33 | Models are checked, debugged, validated and tested, their sources are documented, versions and shared editing are managed, and models and data are protected. |
+| N. Licensing, support and learning resources | 27 | The tool is licensed and supported in various ways, and documentation, examples and training help people learn it. |
+| **All areas** | **476** | |
+
+Most master features are documented by few tools: before the links of
+bundled features were added, 154 of the 476 (32%) came from one tool
+only and the median was two tools; the most widely documented were a free
+and open-source license (17 tools), probabilistic sensitivity analysis (16),
+tutorials and worked examples (15), a library of probability distributions
+(14) and one-way sensitivity analysis (13).
 
 ### 3.3 The re-check of a random sample
 
