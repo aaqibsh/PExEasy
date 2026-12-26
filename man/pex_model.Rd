@@ -82,7 +82,10 @@ costs at the start are counted once in either unit.}
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
 \code{"lognormal"}, \code{"uniform"}, \code{"triangular"}, \code{"pert"} (beta-PERT),
 \code{"truncnormal"}, \code{"truncgamma"} and \code{"trunclognormal"} (a normal, gamma
-or lognormal distribution cut at \code{min} and \code{max}), \code{"dirichlet"}, drawn
+or lognormal distribution cut at \code{min} and \code{max}), \code{"shiftedgamma"} and
+\code{"shiftedlognormal"} (a gamma or lognormal distribution moved to start at
+\code{min}, with \code{value} its mean or median and \code{se} that of the distribution
+before the move; item 230), \code{"dirichlet"}, drawn
 with its group of the \code{dirichlet} table, or \code{"samples"}, drawn from the
 \code{samples}), \code{se} (standard error for normal, beta and gamma, and for a
 truncated normal or gamma before it is cut; standard error on the log

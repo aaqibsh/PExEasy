@@ -28578,6 +28578,12 @@ Tests written, not run (D157): test-pex_fit_survival_f.R (truncation against fle
 
 Built pex_mdp() (R/pex_mdp_f.R), the engine's keep_rewards, print and plot methods and the app's card (Markov models only). Smoke checks as in D365. Tests written, not run (D157): tests/testthat/test-pex_mdp_f.R.
 
+## Batch 17: formulas, parameters and distributions (items 208, 212, 224, 225, 227, 230, 231, 232; D366)
+
+Built as in D366. New files: R/pex_copula_f.R, R/pex_inputs_tools_f.R. Smoke checks: copula taus as in D366; t copula tau 0.425 against 0.410 expected (5,000 draws); the generator choice changes the draws and leaves Mersenne-Twister; shifted gamma mean 1251.0 (value 1251), minimum above the shift; pick_value(c(1, 2, 3, 5), ...) gives 10, 20, 30, 30; tp_weibull_prob over its period gives the probability; mixture mean 1728 (1700 expected), sum 9001, compound 2001; a simulation runs with det(), solve(), crossprod(), mat_pow() and pick_value() in an item; pex_fit_copula() picks the Gaussian for Gaussian data.
+
+Tests written, not run (D157): test-pex_analysis_f.R, test-pex_expr_f.R, test-pex_des_f.R, test-pex_copula_f.R and test-pex_inputs_tools_f.R (new).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

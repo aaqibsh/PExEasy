@@ -34,7 +34,10 @@ pex_settings(
   start_age = NA,
   utility_norms = NA,
   perspective = c("payer", "societal"),
-  warmup = 0
+  warmup = 0,
+  psa_copula = c("gaussian", "t"),
+  psa_copula_df = 4,
+  psa_rng = "Mersenne-Twister"
 )
 }
 \arguments{
@@ -218,6 +221,23 @@ care; \code{\link[=pex_perspectives]{pex_perspectives()}} shows both.}
 the statistics of the resources start (item 136): their use, queues,
 waits and costs count from then; 0 counts from the start. The patients'
 costs and QALYs are not changed.}
+
+\item{psa_copula}{The copula of the PSA's correlations of kind \code{"normal"}
+and \code{"rank"}: \code{"gaussian"} (the default) or \code{"t"}, Student's t with
+\code{psa_copula_df} degrees of freedom, whose correlated parameters take
+extreme values together more often (tail dependence; item 227). Pairs of
+the Archimedean kinds (\code{"clayton"}, \code{"gumbel"}, \code{"frank"}) have their own
+copulas whatever this setting.}
+
+\item{psa_copula_df}{The degrees of freedom of the t copula, above 0 (4 by
+default); the larger, the nearer the Gaussian.}
+
+\item{psa_rng}{R's random number generator for the cohort PSA's draws
+(item 232): \code{"Mersenne-Twister"} (R's default), \code{"L'Ecuyer-CMRG"},
+\code{"Wichmann-Hill"}, \code{"Marsaglia-Multicarry"}, \code{"Super-Duper"},
+\code{"Knuth-TAOCP-2002"} or \code{"Knuth-TAOCP"}. The session's generator is put
+back afterwards. Simulations keep theirs, which their patients' streams
+need.}
 }
 \value{
 A list of settings.

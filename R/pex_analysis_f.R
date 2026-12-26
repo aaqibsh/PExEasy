@@ -1780,6 +1780,9 @@ print.pex_summary <- function(x, ...) {
          truncnormal = .pex_qtruncnorm(u, v, par$se, par$min, par$max),
          truncgamma = .pex_qtruncgamma(u, v, par$se, par$min, par$max),
          trunclognormal = .pex_qtrunclnorm(u, v, par$se, par$min, par$max),
+         # Moved to start at min (item 230).
+         shiftedgamma = par$min + qgamma_mse(u, v - par$min, par$se),
+         shiftedlognormal = par$min + stats::qlnorm(u, log(v - par$min), par$se),
          rep(v, length(u)))
 }
 
@@ -2026,17 +2029,42 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
   groups <- .pex_dirichlet_groups(model)
   alpha <- stats::setNames(unlist(lapply(groups, `[[`, "alpha")),
                            unlist(lapply(groups, `[[`, "parameter")))
+  # The PSA's generator (item 232), the session's put back afterwards.
+  rng <- model$settings$psa_rng %||% "Mersenne-Twister"
+  if (!identical(rng, RNGkind()[1L])) {
+    old_kind <- RNGkind()
+    restore <- .pex_keep_random()
+    on.exit({
+      RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+      restore()
+    }, add = TRUE)
+    suppressWarnings(RNGkind(rng))
+  }
   if (!is.null(seed)) set.seed(seed)
   u <- .pex_psa_uniforms(n_sim, length(unc), sampling)
+  inside <- \(x) pmin(pmax(x, .Machine$double.xmin), 1 - .Machine$double.eps / 2)
   r <- .pex_correlation_matrix(model)
   if (!is.null(r)) {
-    # Gaussian copula. pnorm() rounds to exactly 1 above about 8.3 standard
+    # Gaussian copula, or Student's t (item 227): the normal scores divided by
+    # the square root of a chi-squared over its degrees of freedom, one per
+    # sample, drawn after the uniforms so that the Gaussian's draws stay as
+    # they were. pnorm() rounds to exactly 1 above about 8.3 standard
     # deviations; the uniforms stay inside (0, 1), as those of runif() do, so
     # that every quantile is finite.
     cols <- match(rownames(r), p$name[unc])
     z <- stats::qnorm(u[, cols, drop = FALSE]) %*% chol(r)
-    u[, cols] <- pmin(pmax(stats::pnorm(z), .Machine$double.xmin),
-                      1 - .Machine$double.eps / 2)
+    if (identical(model$settings$psa_copula, "t")) {
+      df <- model$settings$psa_copula_df %||% 4
+      z <- z / sqrt(stats::rchisq(n_sim, df) / df)
+      u[, cols] <- inside(stats::pt(z, df))
+    } else {
+      u[, cols] <- inside(stats::pnorm(z))
+    }
+  }
+  # Archimedean copulas, a group of parameters each (item 227).
+  for (g in .pex_archimedean_groups(model)) {
+    cols <- match(g$parameters, p$name[unc])
+    u[, cols] <- inside(.pex_archimedean_uniforms(u[, cols, drop = FALSE], g$kind, g$tau))
   }
   for (q in seq_along(unc)) {
     k <- unc[q]

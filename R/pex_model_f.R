@@ -13,13 +13,16 @@
   discount_steps = c("cycle", "year"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular", "pert", "truncnormal", "truncgamma", "trunclognormal", "dirichlet",
-           "samples"),
+           "triangular", "pert", "truncnormal", "truncgamma", "trunclognormal", "shiftedgamma",
+           "shiftedlognormal", "dirichlet", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known", "trial_normal", "poisson",
              "gamma_known", "survival", "trial_survival"),
-  sampling = c("random", "latin", "sobol", "antithetic")
+  sampling = c("random", "latin", "sobol", "antithetic"),
+  psa_copula = c("gaussian", "t"),
+  psa_rng = c("Mersenne-Twister", "L'Ecuyer-CMRG", "Wichmann-Hill", "Marsaglia-Multicarry",
+              "Super-Duper", "Knuth-TAOCP-2002", "Knuth-TAOCP")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
@@ -301,6 +304,20 @@
 #'   the statistics of the resources start (item 136): their use, queues,
 #'   waits and costs count from then; 0 counts from the start. The patients'
 #'   costs and QALYs are not changed.
+#' @param psa_copula The copula of the PSA's correlations of kind `"normal"`
+#'   and `"rank"`: `"gaussian"` (the default) or `"t"`, Student's t with
+#'   `psa_copula_df` degrees of freedom, whose correlated parameters take
+#'   extreme values together more often (tail dependence; item 227). Pairs of
+#'   the Archimedean kinds (`"clayton"`, `"gumbel"`, `"frank"`) have their own
+#'   copulas whatever this setting.
+#' @param psa_copula_df The degrees of freedom of the t copula, above 0 (4 by
+#'   default); the larger, the nearer the Gaussian.
+#' @param psa_rng R's random number generator for the cohort PSA's draws
+#'   (item 232): `"Mersenne-Twister"` (R's default), `"L'Ecuyer-CMRG"`,
+#'   `"Wichmann-Hill"`, `"Marsaglia-Multicarry"`, `"Super-Duper"`,
+#'   `"Knuth-TAOCP-2002"` or `"Knuth-TAOCP"`. The session's generator is put
+#'   back afterwards. Simulations keep theirs, which their patients' streams
+#'   need.
 #' @return A list of settings.
 #' @seealso [pex_model()]
 #' @export
@@ -325,7 +342,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_weight = NA, constrained = FALSE, state_item = NA,
                          arrival = NA, mortality_table = NA, start_age = NA,
                          utility_norms = NA,
-                         perspective = c("payer", "societal"), warmup = 0) {
+                         perspective = c("payer", "societal"), warmup = 0,
+                         psa_copula = c("gaussian", "t"), psa_copula_df = 4,
+                         psa_rng = "Mersenne-Twister") {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   discount_steps <- .pex_match_arg(discount_steps, "discount_steps")
   correction <- .pex_match_arg(correction, "correction")
@@ -334,6 +353,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   accumulate <- .pex_match_arg(accumulate, "accumulate")
   patient_rows <- .pex_match_arg(patient_rows, "patient_rows")
   perspective <- .pex_match_arg(perspective, "perspective")
+  psa_copula <- .pex_match_arg(psa_copula, "psa_copula")
+  psa_rng <- .pex_match_arg(psa_rng, "psa_rng")
+  if (!is.numeric(psa_copula_df) || length(psa_copula_df) != 1L || !is.finite(psa_copula_df) ||
+      psa_copula_df <= 0) {
+    stop("pex_settings(): 'psa_copula_df' must be a number above 0.", call. = FALSE)
+  }
   if (length(patient_weight) != 1L || !is.atomic(patient_weight) ||
       !(is.na(patient_weight) || is.character(patient_weight))) {
     stop("pex_settings(): 'patient_weight' must be NA or the name of a variable of the ",
@@ -440,7 +465,11 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     utility_norms = .pex_utf8(trimws(utility_norms)),
     perspective = perspective,
     # The years before a simulation's statistics of resources start (item 136).
-    warmup = as.numeric(warmup)
+    warmup = as.numeric(warmup),
+    # The PSA's copula and random number generator (items 227, 232).
+    psa_copula = psa_copula,
+    psa_copula_df = as.numeric(psa_copula_df),
+    psa_rng = psa_rng
   )
 }
 
@@ -1112,7 +1141,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
 #'   `"lognormal"`, `"uniform"`, `"triangular"`, `"pert"` (beta-PERT),
 #'   `"truncnormal"`, `"truncgamma"` and `"trunclognormal"` (a normal, gamma
-#'   or lognormal distribution cut at `min` and `max`), `"dirichlet"`, drawn
+#'   or lognormal distribution cut at `min` and `max`), `"shiftedgamma"` and
+#'   `"shiftedlognormal"` (a gamma or lognormal distribution moved to start at
+#'   `min`, with `value` its mean or median and `se` that of the distribution
+#'   before the move; item 230), `"dirichlet"`, drawn
 #'   with its group of the `dirichlet` table, or `"samples"`, drawn from the
 #'   `samples`), `se` (standard error for normal, beta and gamma, and for a
 #'   truncated normal or gamma before it is cut; standard error on the log
@@ -2654,6 +2686,20 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
   }
   .pex_check_cycle_changes(log, model)
+  # The PSA's copula and random number generator (items 227, 232); files
+  # written before have neither.
+  if (!is.null(s$psa_copula) && !isTRUE(s$psa_copula %in% .pex_choices$psa_copula)) {
+    log$add("error", "Settings", "psa_copula", "The PSA's copula must be \"gaussian\" or ",
+            "\"t\".")
+  }
+  if (!is.null(s$psa_copula_df) && (!ok_num(s$psa_copula_df) || s$psa_copula_df <= 0)) {
+    log$add("error", "Settings", "psa_copula_df", "The t copula's degrees of freedom must be ",
+            "a number above 0.")
+  }
+  if (!is.null(s$psa_rng) && !isTRUE(s$psa_rng %in% .pex_choices$psa_rng)) {
+    log$add("error", "Settings", "psa_rng", "The PSA's random number generator must be one of ",
+            paste(.pex_choices$psa_rng, collapse = ", "), ".")
+  }
   # Rates that change after some years (D249), in one or more steps (D261),
   # for cohort models.
   after <- s$discount_after %||% NA_real_
@@ -3074,6 +3120,21 @@ pex_set_samples <- function(model, samples, set = "Samples",
                   "cut it.")
         }
       },
+      shiftedgamma = ,
+      shiftedlognormal = {
+        # A gamma or lognormal distribution that starts at min (item 230).
+        kind <- sub("^shifted", "", d)
+        if (!is.finite(lo)) {
+          log$add("error", "Parameters", nm, lab, "a shifted ", kind, " distribution needs ",
+                  "min, where it starts.")
+        } else if (!(v > lo)) {
+          log$add("error", "Parameters", nm, lab, "the value (the ",
+                  if (kind == "lognormal") "median" else "mean", " of the shifted ", kind,
+                  " distribution) must be above min, where it starts.")
+        } else {
+          need_se(paste("shifted", kind))
+        }
+      },
       dirichlet = {
         if (v <= 0 || v >= 1) {
           log$add("error", "Parameters", nm, lab, "a Dirichlet distribution needs a value ",
@@ -3333,9 +3394,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
     } else if (!is.finite(cr$correlation[k]) || abs(cr$correlation[k]) >= 1) {
       paste0(lab, "the correlation must be a number between -1 and 1, not -1 or 1 ",
              "themselves.")
-    } else if (!cr$kind[k] %in% c("normal", "rank")) {
-      paste0(lab, "the kind must be \"normal\" (a correlation between normal scores) or ",
-             "\"rank\" (a rank correlation), not ", .pex_q(cr$kind[k]), ".")
+    } else if (!cr$kind[k] %in% c("normal", "rank", .pex_archimedean)) {
+      paste0(lab, "the kind must be \"normal\" (a correlation between normal scores), ",
+             "\"rank\" (a rank correlation) or an Archimedean copula, \"clayton\", ",
+             "\"gumbel\" or \"frank\" (the value Kendall's tau), not ", .pex_q(cr$kind[k]),
+             ".")
+    } else if (cr$kind[k] %in% c("clayton", "gumbel") && !(cr$correlation[k] > 0)) {
+      paste0(lab, "a ", cr$kind[k], " copula has Kendall's tau above 0: use a \"frank\" ",
+             "copula, or a correlation, for a negative one.")
     } else if (repeated[k]) {
       paste0(lab, "this pair is given more than once.")
     }
@@ -3345,7 +3411,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
   }
   if (!usable) return(invisible(NULL))
+  # The Archimedean copulas' groups (item 227).
+  for (problem in .pex_archimedean_problems(model)) {
+    log$add("error", "Parameters", problem$where, problem$text)
+    usable <- FALSE
+  }
+  if (!usable) return(invisible(NULL))
   r <- .pex_correlation_matrix(model)
+  if (is.null(r)) return(invisible(NULL))
   # Parameters linked directly or through others form a group: repeated
   # products of the links reach every parameter of a group.
   link <- r != 0
@@ -3440,6 +3513,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # that pass the row checks of .pex_check_correlations().
 .pex_correlation_matrix <- function(model) {
   cr <- model$correlations
+  # Pairs of an Archimedean copula are drawn by their groups (item 227).
+  if (!is.null(cr$kind)) cr <- cr[!cr$kind %in% .pex_archimedean, , drop = FALSE]
   if (nrow(cr) == 0L) return(NULL)
   par <- model$parameters$name
   used <- par[par %in% c(cr$parameter_1, cr$parameter_2)]

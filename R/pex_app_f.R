@@ -640,8 +640,16 @@ pexeasy_app <- function(model = NULL) {
 # "fit" takes the standard error fitted to both limits and "width" the normal
 # approximation, and the sentence gives the other too (D60).
 .pex_ci_note <- function(par, lower, upper, level, method = "width") {
+  # A shifted distribution's interval and value are those of the distribution
+  # before the move to min (item 230).
+  if (par$dist %in% c("shiftedgamma", "shiftedlognormal") && is.finite(par$min)) {
+    lower <- lower - par$min
+    upper <- upper - par$min
+    par$value <- par$value - par$min
+  }
   # A truncated distribution's standard error is the one before it is cut.
   d <- c(truncnormal = "normal", truncgamma = "gamma", trunclognormal = "lognormal",
+         shiftedgamma = "gamma", shiftedlognormal = "lognormal",
          stats::setNames(par$dist, par$dist))[[par$dist]]
   none <- function(...) list(se = NA_real_, text = paste0(...))
   if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
@@ -1290,6 +1298,10 @@ pexeasy_app <- function(model = NULL) {
             "length from, as a study observed them, for a period of length to (both by",
             "name); alone = TRUE gives the way's probability alone, for competing_prob()"),
       "rescale_competing(q_transplant, q_death, from = 3, to = cycle_length)"),
+    c("pick_value(i, ...)",
+      paste("The value at position i among the values given in order, the last one past",
+            "the end: a parameter that is a vector, each element with its own distribution"),
+      "pick_value(cycle, c_year1, c_year2, c_later)"),
     c("waning_hr(base_hr, time_on_tx, start, duration, type)",
       paste("Hazard ratio that wanes: base_hr until start, then moving to 1, reached at",
             "start + duration; type \"linear\" (the default), \"exponential\" (linear on",
@@ -1332,6 +1344,9 @@ pexeasy_app <- function(model = NULL) {
       "tp_gengamma(time, cycle_length, 2.2, 0.7, 0.6)"),
     c("tp_genf(time, cycle_length, mu, sigma, Q, P)", "Generalized F curve (P above 0)",
       "tp_genf(time, cycle_length, 2.2, 0.7, 0.6, 0.5)"),
+    c("tp_weibull_prob(time, cycle_length, p, period, shape)",
+      "Weibull of a given shape whose probability over the period is p",
+      "tp_weibull_prob(time, cycle_length, 0.3, 5, 1.4)"),
     c("tp_polyweibull(time, cycle_length, shape1, scale1, shape2, scale2)",
       "Poly-Weibull curve: two Weibull hazards added, one falling and one rising",
       "tp_polyweibull(time, cycle_length, 0.5, 40, 3, 12)"),
@@ -1363,6 +1378,9 @@ pexeasy_app <- function(model = NULL) {
       "surv_gengamma(time, 0.2, 0.7, 0.6)"),
     c("surv_genf(time, mu, sigma, Q, P)", "Generalized F curve (P above 0)",
       "surv_genf(time, 0.2, 0.7, 0.6, 0.5)"),
+    c("surv_weibull_prob(time, p, period, shape)",
+      "Weibull of a given shape whose probability over the period is p",
+      "surv_weibull_prob(time, 0.3, 5, 1.4)"),
     c("surv_polyweibull(time, shape1, scale1, shape2, scale2)",
       "Poly-Weibull curve: two Weibull hazards added, one falling and one rising",
       "surv_polyweibull(time, 0.5, 40, 3, 12)"),

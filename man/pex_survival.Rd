@@ -11,6 +11,7 @@
 \alias{tp_gamma}
 \alias{tp_gengamma}
 \alias{tp_genf}
+\alias{tp_weibull_prob}
 \alias{tp_polyweibull}
 \alias{tp_spline}
 \alias{tp_spline_odds}
@@ -28,6 +29,7 @@
 \alias{surv_pwexp}
 \alias{tp_fp}
 \alias{surv_fp}
+\alias{surv_weibull_prob}
 \alias{surv_polyweibull}
 \alias{surv_spline}
 \alias{surv_spline_odds}
@@ -51,6 +53,8 @@ tp_gamma(time, cycle_length, shape, rate)
 tp_gengamma(time, cycle_length, mu, sigma, Q)
 
 tp_genf(time, cycle_length, mu, sigma, Q, P)
+
+tp_weibull_prob(time, cycle_length, p, period, shape)
 
 tp_polyweibull(time, cycle_length, shape1, scale1, shape2, scale2)
 
@@ -85,6 +89,8 @@ surv_pwexp(time, cuts, rates)
 tp_fp(time, cycle_length, b0, b1, b2 = 0, p1, p2 = p1, step = 1)
 
 surv_fp(time, b0, b1, b2 = 0, p1, p2 = p1, step = 1)
+
+surv_weibull_prob(time, p, period, shape)
 
 surv_polyweibull(time, shape1, scale1, shape2, scale2)
 
@@ -190,6 +196,11 @@ and \eqn{s_2 = 2 / (\delta (\delta - Q))}{s2 = 2 / (delta * (delta -
 be above 0. It is the generalized gamma as P falls to 0, and the
 log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
 \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
+\item \code{tp_weibull_prob()} (item 212): the Weibull of a given \code{shape} whose
+probability of the event over \code{period} years is \code{p}, its scale
+\eqn{period / (-\log(1 - p))^{1 / shape}}{period / (-log(1 - p))^(1 /
+  shape)}, as when a fixed probability is turned into a hazard that changes
+with time before the shape is calibrated; shape 1 is the constant rate.
 \item \code{tp_polyweibull()} (the poly-Weibull of Demiris, Lunn and Sharples 2015:
 two Weibull hazards added together, item 209):
 \eqn{S(t) = e^{-(t / scale1)^{shape1} - (t / scale2)^{shape2}}}{S(t) =

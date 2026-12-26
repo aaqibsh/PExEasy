@@ -37,12 +37,13 @@
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
                         "tp_gamma", "tp_gengamma", "tp_genf", "tp_spline", "tp_spline_odds",
-                        "tp_spline_normal", "tp_pwexp", "tp_fp", "tp_polyweibull")
+                        "tp_spline_normal", "tp_pwexp", "tp_fp", "tp_polyweibull",
+                        "tp_weibull_prob")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
                      "surv_gamma", "surv_gengamma", "surv_genf", "surv_spline",
                      "surv_spline_odds", "surv_spline_normal", "surv_pwexp", "surv_fp",
-                     "surv_polyweibull")
+                     "surv_polyweibull", "surv_weibull_prob")
 # Spline curves take their coefficients and knots as c(...), and piecewise
 # exponential curves their times and rates (D269), the only places where
 # formulas allow c() (see .pex_check_ast()).
@@ -145,6 +146,7 @@
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "apply_or_surv", "competing_prob", "combine_prob", "rescale_competing",
+                  "pick_value",
                   "waning_hr", "lookup",
                   "lookup_linear", "test_positive", "ppv", "npv",
                   "surv_blend", "blend_weight",
@@ -183,7 +185,7 @@
   "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
   "draw_categorical", "qcategorical", "qtimecov", "qpiecewise", "adj_val", "next_event_time",
   "patient_value", "paste0", "seize", "n_free", "n_using", "utilization", "queue_size",
-  "had_to_queue", "queue_time", "shared_value", "shared_add"
+  "had_to_queue", "queue_time", "shared_value", "shared_add", "mat_pow", "pick_value"
 )
 
 # The functions of patient-level simulations' formulas (D86), which WARDEN
@@ -197,7 +199,8 @@
   .pex_special_funs, "is.na", "is.finite", "as.numeric", "as.integer", "unlist",
   "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
   "which.min", "which.max", "findInterval", "any", "all",
-  "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", "draw_n",
+  "matrix", "nrow", "ncol", "t", "diag", "%*%", "solve", "det", "chol", "crossprod",
+  "tcrossprod", "outer", "rowSums", "colSums", "kronecker", "sample", "sample.int", "draw_n",
   "random_n", .pex_des_sim_funs
 )
 
@@ -277,6 +280,11 @@
 #' * `combine_prob()`: the probability of an event from two or more
 #'   independent probabilities of it, \eqn{1 - \prod_k (1 - p_k)}{1 - (1 -
 #'   p1)(1 - p2)...}, such as the risk of a fall from two causes (item 131).
+#' * `pick_value()`: the value at a position among values given in order,
+#'   such as a cost for each year after diagnosis, `pick_value(cycle, c1, c2,
+#'   c3)`: a parameter that is a vector, each of its elements a parameter
+#'   with its own distribution (item 224). The position is a whole number of
+#'   at least 1; past the last value, the last one stays.
 #' * `rescale_competing()`: the same from the shares of a cohort that left
 #'   by each way over a period `from`, observed with the ways competing, for
 #'   a period `to`: with constant hazards, the probability of leaving,
@@ -526,6 +534,46 @@ competing_prob <- function(prob, ...) {
 
 #' @rdname pex_conversions
 #' @export
+pick_value <- function(i, ...) {
+  values <- list(...)
+  if (length(values) == 0L) {
+    stop("pick_value() needs a position and one or more values.", call. = FALSE)
+  }
+  i <- .pex_check_num(i, "position", "pick_value", lower = 1)
+  if (any(i != round(i))) {
+    stop("pick_value(): the position must be a whole number of at least 1.", call. = FALSE)
+  }
+  for (k in seq_along(values)) {
+    values[[k]] <- .pex_check_num(values[[k]], paste("value", k), "pick_value")
+  }
+  n <- max(length(i), lengths(values))
+  at <- pmin(rep_len(i, n), length(values))
+  out <- numeric(n)
+  for (k in unique(at)) {
+    sel <- at == k
+    out[sel] <- rep_len(values[[k]], n)[sel]
+  }
+  out
+}
+
+# A matrix to a whole power of at least 0, by repeated squaring (item 208),
+# for simulation formulas, which get it among their inputs.
+.pex_mat_pow <- function(m, k) {
+  if (!is.matrix(m) || nrow(m) != ncol(m)) stop("mat_pow() needs a square matrix.", call. = FALSE)
+  if (!is.numeric(k) || length(k) != 1L || k < 0 || k != round(k)) {
+    stop("mat_pow(): the power must be a whole number of at least 0.", call. = FALSE)
+  }
+  out <- diag(nrow(m))
+  while (k > 0) {
+    if (k %% 2 == 1) out <- out %*% m
+    m <- m %*% m
+    k <- k %/% 2
+  }
+  out
+}
+
+#' @rdname pex_conversions
+#' @export
 combine_prob <- function(...) {
   ways <- list(...)
   if (length(ways) < 2L) {
@@ -724,6 +772,11 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #'   be above 0. It is the generalized gamma as P falls to 0, and the
 #'   log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
 #'   \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
+#' * `tp_weibull_prob()` (item 212): the Weibull of a given `shape` whose
+#'   probability of the event over `period` years is `p`, its scale
+#'   \eqn{period / (-\log(1 - p))^{1 / shape}}{period / (-log(1 - p))^(1 /
+#'   shape)}, as when a fixed probability is turned into a hazard that changes
+#'   with time before the shape is calibrated; shape 1 is the constant rate.
 #' * `tp_polyweibull()` (the poly-Weibull of Demiris, Lunn and Sharples 2015:
 #'   two Weibull hazards added together, item 209):
 #'   \eqn{S(t) = e^{-(t / scale1)^{shape1} - (t / scale2)^{shape2}}}{S(t) =
@@ -1109,6 +1162,23 @@ tp_genf <- function(time, cycle_length, mu, sigma, Q, P) {
 
 #' @rdname pex_survival
 #' @export
+tp_weibull_prob <- function(time, cycle_length, p, period, shape) {
+  time <- .pex_check_tp(time, cycle_length, "tp_weibull_prob")
+  scale <- .pex_weibull_prob_scale(p, period, shape, "tp_weibull_prob")
+  tp_weibull(time, cycle_length, shape, scale)
+}
+
+# The scale of the Weibull with `shape` whose probability over `period` is p
+# (item 212).
+.pex_weibull_prob_scale <- function(p, period, shape, fn) {
+  .pex_check_num(p, "p", fn, lower = 0, upper = 1, lower_open = TRUE, upper_open = TRUE)
+  .pex_check_positive(period, "period", fn)
+  .pex_check_positive(shape, "shape", fn)
+  period / (-log1p(-p))^(1 / shape)
+}
+
+#' @rdname pex_survival
+#' @export
 tp_polyweibull <- function(time, cycle_length, shape1, scale1, shape2, scale2) {
   time <- .pex_check_tp(time, cycle_length, "tp_polyweibull")
   .pex_check_positive(shape1, "shape1", "tp_polyweibull")
@@ -1366,6 +1436,13 @@ surv_fp <- function(time, b0, b1, b2 = 0, p1, p2 = p1, step = 1) {
 
 #' @rdname pex_survival
 #' @export
+surv_weibull_prob <- function(time, p, period, shape) {
+  time <- .pex_check_time(time, "surv_weibull_prob")
+  surv_weibull(time, shape, .pex_weibull_prob_scale(p, period, shape, "surv_weibull_prob"))
+}
+
+#' @rdname pex_survival
+#' @export
 surv_polyweibull <- function(time, shape1, scale1, shape2, scale2) {
   time <- .pex_check_time(time, "surv_polyweibull")
   .pex_check_positive(shape1, "shape1", "surv_polyweibull")
@@ -1551,6 +1628,9 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_or_surv <- apply_or_surv
   env$competing_prob <- competing_prob
   env$combine_prob <- combine_prob
+  env$pick_value <- pick_value
+  env$tp_weibull_prob <- tp_weibull_prob
+  env$surv_weibull_prob <- surv_weibull_prob
   env$rescale_competing <- rescale_competing
   env$surv_blend <- surv_blend
   env$blend_weight <- blend_weight

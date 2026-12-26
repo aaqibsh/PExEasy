@@ -854,6 +854,17 @@ test_that("surv_genf() and tp_genf() are flexsurv's generalized F (item 141)", {
                flexsurv::qgenf(c(0.1, 0.5, 0.9), 1.2, 0.6, 0.4, 1.5))
 })
 
+test_that("pick_value() reads by position; tp_weibull_prob() keeps a probability (items 212, 224)", {
+  expect_equal(pick_value(c(1, 2, 3, 5), c(10, 11, 12, 13), 20, 30), c(10, 20, 30, 30))
+  expect_error(pick_value(1.5, 1, 2), "whole number")
+  expect_error(pick_value(1), "one or more values")
+  expect_equal(tp_weibull_prob(0, 5, 0.3, 5, 1.4), 0.3)
+  expect_equal(surv_weibull_prob(c(0, 5), 0.3, 5, 2), c(1, 0.7))
+  expect_equal(tp_weibull_prob(2, 1, 0.3, 5, 1), 1 - 0.7^(1 / 5))
+  expect_equal(PExEasy:::.pex_mat_pow(matrix(c(0.9, 0, 0.1, 1), 2), 3),
+               matrix(c(0.729, 0, 0.271, 1), 2))
+})
+
 test_that("combine_prob() combines independent probabilities of one event", {
   expect_equal(combine_prob(0.1, 0.2), 1 - 0.9 * 0.8)
   expect_equal(combine_prob(c(0.1, 0.5), 0.2, 0), 1 - c(0.9, 0.5) * 0.8)

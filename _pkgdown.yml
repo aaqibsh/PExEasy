@@ -117,6 +117,9 @@ reference:
       - pex_survival_distribution
       - pex_fit_competing
       - pex_mcmc_diagnostics
+      - pex_fit_copula
+      - pex_add_combined_distribution
+      - pex_add_wide_table
       - pex_fit_estimates
       - pex_fit_residuals
       - pex_fit_multistate

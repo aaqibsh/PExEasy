@@ -2254,6 +2254,9 @@
     plan$apply <- .pex_res_plan_apply
     logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), plan)))
   }
+  # Helpers of simulation formulas (items 208, 224).
+  logged <- c(logged, list(call("<-", as.name("mat_pow"), .pex_mat_pow),
+                           call("<-", as.name("pick_value"), pick_value)))
   common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
                           patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,

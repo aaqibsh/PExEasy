@@ -3279,3 +3279,14 @@ test_that("the clinic example's patients wait for doctors and some leave (item 2
   left <- tapply(r$patients$left, r$patients$strategy, sum)
   expect_true(left[["Usual care"]] >= left[["Nurse triage"]])
 })
+
+test_that("simulation formulas take matrix functions, mat_pow() and pick_value() (items 208, 224)", {
+  m <- pex_example("markov_sim")
+  it <- m$items[1, , drop = FALSE]
+  it$name <- "x_test"
+  it$expression <- paste("pick_value(2, 5, 7) + det(diag(2)) + sum(mat_pow(diag(2), 3)) +",
+                         "sum(crossprod(diag(2))) + sum(solve(diag(2)))")
+  m$items <- rbind(m$items, it)
+  m$settings$patients <- 20
+  expect_no_error(pex_run(m))
+})

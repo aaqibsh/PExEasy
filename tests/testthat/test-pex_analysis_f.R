@@ -998,6 +998,44 @@ test_that("truncated gamma and lognormal parameters stay within their bounds (D3
   expect_lte(d$quantiles[["97.5%"]], 1400)
 })
 
+test_that("Archimedean and t copulas, shifted distributions, the generator (items 227, 230, 232)", {
+  m <- pex_example("hiv")
+  m$correlations <- data.frame(parameter_1 = "n_AA", parameter_2 = "n_AB", correlation = 0.5,
+                               kind = "clayton")
+  for (k in c("clayton", "gumbel", "frank")) {
+    m$correlations$kind <- k
+    x <- pex_sample_parameters(m, 4000, seed = 1)
+    expect_equal(cor(x[, "n_AA"], x[, "n_AB"], method = "kendall"), 0.5, tolerance = 0.06)
+  }
+  m$correlations$correlation <- -0.4
+  x <- pex_sample_parameters(m, 4000, seed = 1)
+  expect_equal(cor(x[, "n_AA"], x[, "n_AB"], method = "kendall"), -0.4, tolerance = 0.08)
+  m$correlations$kind <- "clayton"
+  expect_error(pex_sample_parameters(m, 10, seed = 1), "above 0")
+  m$correlations <- data.frame(parameter_1 = "n_AA", parameter_2 = "n_AB", correlation = 0.6,
+                               kind = "normal")
+  m$settings$psa_copula <- "t"
+  m$settings$psa_copula_df <- 3
+  x <- pex_sample_parameters(m, 4000, seed = 1)
+  expect_equal(cor(x[, "n_AA"], x[, "n_AB"], method = "kendall"), 2 / pi * asin(0.6),
+               tolerance = 0.06)
+  h <- pex_example("hiv")
+  h$settings$psa_rng <- "L'Ecuyer-CMRG"
+  kind <- RNGkind()[1L]
+  expect_false(identical(pex_sample_parameters(h, 5, seed = 1),
+                         pex_sample_parameters(pex_example("hiv"), 5, seed = 1)))
+  expect_identical(RNGkind()[1L], kind)
+  s <- pex_example("hiv")
+  k <- match("n_AA", s$parameters$name)
+  s$parameters$dist[k] <- "shiftedgamma"
+  s$parameters$min[k] <- 100
+  x <- pex_sample_parameters(s, 20000, seed = 2)[, "n_AA"]
+  expect_equal(mean(x), s$parameters$value[k], tolerance = 0.01)
+  expect_true(all(x > 100))
+  s$parameters$min[k] <- NA
+  expect_error(pex_sample_parameters(s, 10, seed = 2), "needs min")
+})
+
 test_that("a Latin hypercube puts one sample in each equal part of every distribution", {
   u <- .pex_psa_uniforms(40, 3, "latin")
   for (j in 1:3) expect_identical(sort(ceiling(40 * u[, j])), as.numeric(1:40))

@@ -1,0 +1,12 @@
+test_that("pex_fit_copula finds the copula the data come from (item 227)", {
+  set.seed(2)
+  z <- matrix(rnorm(1200), ncol = 2) %*% chol(matrix(c(1, 0.6, 0.6, 1), 2))
+  fit <- pex_fit_copula(exp(z[, 1]), qgamma(pnorm(z[, 2]), 2))
+  expect_equal(fit$copula[1], "gaussian")
+  expect_named(fit, c("copula", "tau", "parameter", "df", "log_likelihood", "aic"))
+  u <- runif(600)
+  v <- (u^(-2) * (runif(600)^(-2 / 3) - 1) + 1)^(-1 / 2)
+  expect_equal(pex_fit_copula(u, v)$copula[1], "clayton")
+  expect_false("clayton" %in% pex_fit_copula(u, 1 - v)$copula)
+  expect_error(pex_fit_copula(1:5, 1:5), "at least 10")
+})

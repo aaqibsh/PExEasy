@@ -16,6 +16,7 @@
 \alias{apply_or}
 \alias{apply_or_surv}
 \alias{competing_prob}
+\alias{pick_value}
 \alias{combine_prob}
 \alias{rescale_competing}
 \title{Convert between rates, probabilities and odds}
@@ -47,6 +48,8 @@ apply_or(prob, or)
 apply_or_surv(surv, or)
 
 competing_prob(prob, ...)
+
+pick_value(i, ...)
 
 combine_prob(...)
 
@@ -128,6 +131,10 @@ the same probabilities: \code{competing_prob(p1, p2)} and
 \item \code{combine_prob()}: the probability of an event from two or more
 independent probabilities of it, \eqn{1 - \prod_k (1 - p_k)}{1 - (1 -
   p1)(1 - p2)...}, such as the risk of a fall from two causes (item 131).
+\item \code{pick_value()}: the value at a position among values given in order,
+such as a cost for each year after diagnosis, \code{pick_value(cycle, c1, c2, c3)}: a parameter that is a vector, each of its elements a parameter
+with its own distribution (item 224). The position is a whole number of
+at least 1; past the last value, the last one stays.
 \item \code{rescale_competing()}: the same from the shares of a cohort that left
 by each way over a period \code{from}, observed with the ways competing, for
 a period \code{to}: with constant hazards, the probability of leaving,

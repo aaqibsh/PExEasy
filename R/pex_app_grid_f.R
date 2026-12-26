@@ -184,8 +184,9 @@
     list(.pex_col("parameter_1", "Parameter", "select", uncertain),
          .pex_col("parameter_2", "Correlated with", "select", uncertain),
          .pex_col("correlation", "Correlation", "number"),
-         .pex_col("kind", "Kind", "select", c("normal", "rank"),
-                  c("Between normal scores", "Rank (Spearman)")))
+         .pex_col("kind", "Kind", "select", c("normal", "rank", "clayton", "gumbel", "frank"),
+                  c("Between normal scores", "Rank (Spearman)", "Clayton copula (tau)",
+                    "Gumbel copula (tau)", "Frank copula (tau)")))
   },
   dirichlet = list(.pex_col("group", "Group"),
                    .pex_col("parameter", "Parameter", "select",

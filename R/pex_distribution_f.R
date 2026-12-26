@@ -362,6 +362,7 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
 .pex_dist_labels <- c(normal = "Normal", lognormal = "Lognormal", beta = "Beta",
                       gamma = "Gamma", truncnormal = "Truncated normal",
                       truncgamma = "Truncated gamma", trunclognormal = "Truncated lognormal",
+                      shiftedgamma = "Shifted gamma", shiftedlognormal = "Shifted lognormal",
                       uniform = "Uniform", triangular = "Triangular", pert = "Beta-PERT")
 
 # One sentence on a distribution: what it is, its value and mean, and the

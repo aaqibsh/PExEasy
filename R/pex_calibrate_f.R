@@ -914,6 +914,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
       pa <- p(a)
       pmin(pmax((p(x) - pa) / (p(b) - pa), 0), 1)
     },
+    shiftedgamma = stats::pgamma(x - par$min, shape = (v - par$min)^2 / se^2,
+                                 scale = se^2 / (v - par$min)),
+    shiftedlognormal = stats::plnorm(x - par$min, log(v - par$min), se),
     rep(NA_real_, length(x)))
 }
 
@@ -966,6 +969,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                      trunclognormal = stats::dlnorm(x, log(v), se, log = TRUE))
       ifelse(x < a | x > b, -Inf, dens - log(p(b) - p(a)))
     },
+    shiftedgamma = stats::dgamma(x - par$min, shape = (v - par$min)^2 / se^2,
+                                 scale = se^2 / (v - par$min), log = TRUE),
+    shiftedlognormal = stats::dlnorm(x - par$min, log(v - par$min), se, log = TRUE),
     rep(-Inf, length(x)))
   out[is.na(out)] <- -Inf
   out
@@ -1347,6 +1353,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   cut <- p$dist %in% c("truncnormal", "truncgamma", "trunclognormal")
   ok[cut] <- ok[cut] & (is.na(p$min[cut]) | x[cut] >= p$min[cut]) &
     (is.na(p$max[cut]) | x[cut] <= p$max[cut])
+  moved <- p$dist %in% c("shiftedgamma", "shiftedlognormal")
+  ok[moved] <- ok[moved] & x[moved] > p$min[moved]
   ok
 }
 
