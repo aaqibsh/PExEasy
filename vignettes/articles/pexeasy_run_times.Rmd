@@ -1,0 +1,87 @@
+---
+title: "PExEasy: run times"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{pexeasy_run_times}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE, echo = FALSE)
+```
+
+```{r setup}
+# The times written by tools/pex_timings.R in the source repository: one
+# row per example and analysis, on one core.
+path <- "pexeasy-timings.csv"
+machine <- sub("^# ", "", readLines(path, n = 1L))
+times <- read.csv(path, comment.char = "#")
+fmt <- function(s) {
+  ifelse(is.na(s), "-", ifelse(s < 1, paste0(format(round(1000 * s)), " ms"),
+                               paste0(formatC(s, format = "f", digits = 1), " s")))
+}
+type_label <- c(markov = "Markov cohort", psm = "Partitioned survival",
+                decision_tree = "Decision tree", des = "Patient-level simulation")
+cohort <- times[times$type %in% c("markov", "psm"), ]
+med <- function(d, a) stats::median(d$seconds[d$analysis == a], na.rm = TRUE)
+```
+
+How long PExEasy takes to run each of its examples in R, on one core of an
+ordinary computer: the base case, the one-way analysis of every parameter
+with a range, and a probabilistic analysis (PSA) of 1,000 samples for the
+cohort models, or of 10 samples for a patient-level simulation, each sample
+a run with all its patients. The times were taken on `r machine`.
+
+## In short
+
+- A cohort model's base case takes a median of `r fmt(med(cohort, "Base case"))`;
+  its one-way analysis `r fmt(med(cohort, "One-way analysis"))`, and a PSA of
+  1,000 samples `r fmt(med(cohort, "PSA 1000 samples"))`, as the samples are
+  run together as vectors.
+- A decision tree runs in milliseconds.
+- A patient-level simulation takes from seconds to minutes, by its number of
+  patients and events; its PSA multiplies that by the number of samples, so
+  PExEasy offers several cores for it in R and up to four browser workers on
+  the website.
+
+## Every example
+
+```{r table}
+shown <- data.frame(
+  Example = times$example,
+  Model = unname(type_label[times$type]),
+  Analysis = sub("^PSA ([0-9]+) samples$", "PSA of \\1 samples",
+                 sub("1000", "1,000", times$analysis)),
+  Runs = format(times$runs, big.mark = ","),
+  Time = fmt(times$seconds),
+  check.names = FALSE)
+knitr::kable(shown, align = "lllrr")
+```
+
+A simulation's PSA is left out where its base case alone takes more than 20
+seconds; `-` marks a run that failed.
+
+## On the website
+
+The website runs the same R code in the browser, through WebAssembly, which
+is slower than R on a desktop and varies with the device. Before a long
+simulation, the website times a short trial run on the device itself and
+offers the files to run it in R instead; a simulation's PSA runs in up to
+four browser workers, with results identical to one run.
+
+## Doing it again
+
+The times come from `tools/pex_timings.R` in the source repository, run with
+PExEasy installed (not loaded with `devtools::load_all()`, whose compiled code
+is built without optimization):
+
+```
+Rscript tools/pex_timings.R
+```
+
+It writes `vignettes/articles/pexeasy-timings.csv`, which this article reads.
+Fast analyses are repeated five times and their median kept.

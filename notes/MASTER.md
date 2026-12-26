@@ -209,10 +209,10 @@ submodels of general simulation platforms.
 | 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Done |
 | 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Done |
 | 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Done |
-| 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Proposed |
+| 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Done |
 | 105 | Copy, paste and append subtrees | Branches of a tree copied and attached elsewhere in the tree editor; 6 tools (A08). | Med | M | Done |
 | 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Partial: Bayes' revision done (`test_positive()`, `ppv()`, `npv()`, 11.218); logic nodes, linked subtrees and several decisions open |
-| 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). | Low | M | Proposed |
+| 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). Left for later (26 Dec): statistics over time need the engine's event loop to record each resource's use and queue; today `n_free()`, `utilization()` and `queue_size()` in a simulation's formulas let a modeler record them as outcomes. | Low | M | Proposed |
 | 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). Done as T27, just before the release. | Med | M | In T27 |
 | 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Done |
 

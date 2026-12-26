@@ -1,0 +1,78 @@
+# R version 4.3.3 (2024-02-29); PExEasy 1.0.0; Intel(R) Xeon(R) Processor @ 2.10GHz; 2026-12-26
+example,type,analysis,runs,seconds
+hiv,markov,Base case,1,0.029
+hiv,markov,One-way analysis,26,0.037
+hiv,markov,PSA 1000 samples,1000,0.077
+heart_valve,markov,Base case,1,0.016
+heart_valve,markov,PSA 1000 samples,1000,0.027
+thr,markov,Base case,1,0.04
+thr,markov,One-way analysis,24,0.055
+thr,markov,PSA 1000 samples,1000,0.149
+tkr,markov,Base case,1,0.056
+tkr,markov,One-way analysis,98,0.096
+tkr,markov,PSA 1000 samples,1000,0.296
+sick_sicker,markov,Base case,1,0.052
+sick_sicker,markov,One-way analysis,30,0.069
+sick_sicker,markov,PSA 1000 samples,1000,0.145
+sick_sicker_time,markov,Base case,1,0.068
+sick_sicker_time,markov,One-way analysis,40,0.115
+sick_sicker_time,markov,PSA 1000 samples,1000,0.622
+vaccination,markov,Base case,1,0.03
+vaccination,markov,One-way analysis,20,0.043
+vaccination,markov,PSA 1000 samples,1000,0.092
+cancer_psm,psm,Base case,1,0.1
+cancer_psm,psm,One-way analysis,22,0.152
+cancer_psm,psm,PSA 1000 samples,1000,0.333
+cancer_severity,psm,Base case,1,0.099
+cancer_severity,psm,One-way analysis,22,0.151
+cancer_severity,psm,PSA 1000 samples,1000,0.337
+lines_psm,psm,Base case,1,0.095
+lines_psm,psm,One-way analysis,50,0.147
+lines_psm,psm,PSA 1000 samples,1000,0.315
+diet_tree,decision_tree,Base case,1,0.014
+diet_tree,decision_tree,One-way analysis,4,0.015
+diet_tree,decision_tree,PSA 1000 samples,1000,0.024
+migraine_tree,decision_tree,Base case,1,0.017
+migraine_tree,decision_tree,One-way analysis,2,0.019
+migraine_tree,decision_tree,PSA 1000 samples,1000,0.029
+tegaderm_tree,decision_tree,Base case,1,0.018
+tegaderm_tree,decision_tree,One-way analysis,22,0.022
+tegaderm_tree,decision_tree,PSA 1000 samples,1000,0.038
+screening_tree,decision_tree,Base case,1,0.016
+screening_tree,decision_tree,One-way analysis,22,0.019
+screening_tree,decision_tree,PSA 1000 samples,1000,0.038
+ssd_sim,des,Base case,1,0.621
+ssd_sim,des,PSA 10 samples,10,7.478
+sick_sicker_microsim,des,Base case,1,3.273
+sick_sicker_microsim,des,PSA 10 samples,10,36.445
+markov_sim,des,Base case,1,0.075
+markov_sim,des,PSA 10 samples,10,0.577
+thr_sim,des,Base case,1,1.016
+thr_sim,des,PSA 10 samples,10,14.23
+cancer_sim,des,Base case,1,1.097
+cancer_sim,des,PSA 10 samples,10,12.914
+exacerbations,des,Base case,1,1.171
+exacerbations,des,PSA 10 samples,10,15.672
+ebc_sim,des,Base case,1,3.417
+ebc_sim,des,PSA 10 samples,10,35.591
+ipd_sim,des,Base case,1,0.579
+ipd_sim,des,PSA 10 samples,10,6.516
+colon_sim,des,Base case,1,12.418
+colon_sim,des,PSA 10 samples,10,130.25
+colon_cycles_sim,des,Base case,1,5.153
+colon_cycles_sim,des,PSA 10 samples,10,60.703
+scotcvd_sim,des,Base case,1,66.849
+cycles_sim,des,Base case,1,15.325
+cycles_sim,des,PSA 10 samples,10,163.887
+no_cycles_sim,des,Base case,1,3.954
+no_cycles_sim,des,PSA 10 samples,10,47.805
+ranges_sim,des,Base case,1,0.065
+ranges_sim,des,PSA 10 samples,10,0.481
+ssd_streams_sim,des,Base case,1,0.638
+ssd_streams_sim,des,PSA 10 samples,10,7.73
+ebc_psa_sim,des,Base case,1,1.716
+ebc_psa_sim,des,PSA 10 samples,10,21.444
+beds_sim,des,Base case,1,1.025
+beds_sim,des,PSA 10 samples,10,16.276
+chronic_sim,des,Base case,1,1.026
+chronic_sim,des,PSA 10 samples,10,11.435

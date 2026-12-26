@@ -23,6 +23,8 @@ navbar:
       href: articles/pexeasy.html
     - text: "Validation"
       href: articles/pexeasy_validation.html
+    - text: "Run times"
+      href: articles/pexeasy_run_times.html
     - text: "About"
       href: articles/about.html
     - text: "Reference"

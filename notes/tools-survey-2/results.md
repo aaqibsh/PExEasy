@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-8 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+14 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 267 | 102 | 106 | 1 |
+| With the updates | 273 | 97 | 105 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -363,4 +363,10 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | H45 Scatter plots of simulated inputs and outputs | No | Yes | 2026-12-26 | 47c39e2 |
 | H34 Number of runs set by target precision | No | Yes | 2026-12-26 | f60834f |
 | G16 Discount rates varied in sensitivity analysis | Partial | Yes | 2026-12-26 | f60834f |
+| G03 Multi-way sensitivity analysis over a grid | Partial | Yes | 2026-12-26 | d24a8cb |
+| E37 Survival predictions for covariate profiles | Partial | Yes | 2026-12-26 | d24a8cb |
+| A10 Bayes' revision of probabilities | Partial | Yes | 2026-12-26 | fe9bfe3 |
+| D06 User-defined functions in formulas | No | Yes | 2026-12-26 | 4f42b03 |
+| A08 Copy, paste and append subtrees | Partial | Yes | 2026-12-26 | 62485f6 |
+| L53 Documented run times and benchmarks | Partial | Yes | 2026-12-26 | see progress |
 
