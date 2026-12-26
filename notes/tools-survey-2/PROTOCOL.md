@@ -147,3 +147,12 @@ read in that sense.
    each mapped tool feature, the other master features its own text names
    (`bundle-brief.md`); each such link counts toward its tool's marks like
    a mapping and is shown as such in the merge log.
+4. 26 December 2026, after the six group agents reported and before the
+   groups were joined. The group agents read "a peer-reviewed paper about
+   the tool" in two ways: most kept features whose only source was a
+   peer-reviewed paper describing a model built with the tool, one left such
+   a feature out. The reading was settled for all groups: a peer-reviewed
+   paper that describes the tool, or how it was used in a model, is an
+   eligible source; third parties' lists, course materials and technical
+   support documents are not. One feature changed (dice:26, restored to its
+   candidate); the change is logged in `work/adjustments.csv`.

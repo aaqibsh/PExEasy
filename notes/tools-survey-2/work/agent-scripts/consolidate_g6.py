@@ -1,0 +1,501 @@
+"""Consolidate group g6 (step 3a): write work/master_g6.csv and work/map_g6.csv."""
+import csv
+import sys
+from collections import Counter
+
+WORK = "/home/user/PExEasy/notes/tools-survey-2/work/"
+
+A = "Interface and model building"
+B = "Scripting and interoperability"
+C = "Collaboration, versioning and governance"
+D = "Sharing and security"
+E = "Model checking and debugging"
+F = "Validation, testing and reproducibility"
+G = "Licensing, cost and support"
+H = "Learning resources"
+SURV = "Evidence and survival analysis"
+PSA = "Probabilistic analysis"
+VOI = "Value of information"
+RES = "Results and outcomes"
+REP = "Reporting and export"
+INP = "Inputs and parameters"
+COMP = "Computing and performance"
+
+# (feature, description, area, member keys)
+CANDIDATES = [
+    # Interface and model building
+    ("Point-and-click graphical interface",
+     "Models are built or analysed through a graphical point-and-click interface, such as a drawing canvas with palettes, without writing code.",
+     A, ["simul8:92", "anylogic:77", "openmarkov:47", "arena:41", "treeage:164", "amua:80",
+         "darth:62", "bcea:41", "ipdfromkm:19"]),
+    ("Runs in a web browser",
+     "Models are built, run or viewed in a web browser, with no software to install.",
+     A, ["hero3:1", "silverdecisions:35", "simul8:105", "basecase:27"]),
+    ("Code-based interface",
+     "Models and analyses are written and run as code through documented functions in a programming language, rather than through a graphical interface.",
+     A, ["rdecision:43", "hesim:79", "simmer:35", "dampack:47", "heemod:83", "warden:61",
+         "heemod:44", "voi:31", "bcea:46", "dice:33"]),
+    ("Runs on Windows, macOS and Linux",
+     "The software runs on several operating systems, for example as a Java application or in versions for Windows, macOS and Linux.",
+     A, ["amua:90", "openmarkov:51", "anylogic:112"]),
+    ("Use on tablets and phones",
+     "Models or apps can be used on tablets and phones, with touch gestures or layouts that adapt to the screen.",
+     A, ["silverdecisions:41", "basecase:24"]),
+    ("Offline use of shared models",
+     "Shared models or apps can be stored on a device, viewed and presented without an internet connection, and synchronised when the connection returns.",
+     A, ["basecase:25", "basecase:26"]),
+    ("Interface in several languages",
+     "The interface, or the models and apps built with the tool, can be shown in languages other than English.",
+     A, ["simul8:104", "openmarkov:50", "amua:87", "silverdecisions:40", "risk_decisiontools:71",
+         "basecase:23"]),
+    ("AI assistant",
+     "A chat assistant based on a large language model answers questions about the tool or the model and, in some tools, suggests inputs, drafts, edits or reviews models or interprets results.",
+     A, ["risk_decisiontools:73", "anylogic:84", "excel:79", "dice:34", "treeage:175"]),
+    ("Setup wizard for new models",
+     "A wizard takes the user through the settings of a new model, such as its calculation method and payoffs, before the model is built.",
+     A, ["treeage:7"]),
+    ("Build a model by filling in tables",
+     "A model is specified entirely in standard tables, with its events, conditions, outputs or flows written as rows and formulas, instead of being drawn or programmed.",
+     A, ["dice:20", "dice:21", "simul8:23"]),
+    ("Undo and redo",
+     "Edits to the model can be undone and redone step by step.",
+     A, ["amua:83", "silverdecisions:37", "simul8:101", "anylogic:85", "openmarkov:48"]),
+    ("Search, replace and rename across a model",
+     "Text, names and formulas can be found and replaced across the whole model, an element can be renamed with every reference to it updated, and the places where an element is used can be listed.",
+     A, ["treeage:166", "amua:82", "anylogic:88", "anylogic:87"]),
+    ("Copy and paste model parts",
+     "Nodes, subtrees or element definitions can be cut, copied and pasted, including to several places at once.",
+     A, ["treeage:165", "crystal_ball:54", "silverdecisions:36"]),
+    ("Diagram layout and display settings",
+     "Model diagrams can be laid out automatically or by hand, collapsed, aligned and zoomed, with settings for fonts, colours and number formats.",
+     A, ["treeage:168", "amua:84", "silverdecisions:38", "silverdecisions:39"]),
+    ("Overview of all model elements",
+     "One view lists the model's elements, inputs and outputs with their links, to navigate large models and open each element for editing.",
+     A, ["treeage:170", "treeage:171", "simul8:102", "risk_decisiontools:68"]),
+    ("Formula editor with completion",
+     "Formula and code editors offer completion or pick lists of variables, functions and objects while an expression is written.",
+     A, ["anylogic:79", "simul8:96", "simul8:100"]),
+    ("Input controls such as sliders and buttons",
+     "Sliders, check boxes, lists or buttons placed on the model change linked inputs or run actions, also while a simulation runs.",
+     A, ["anylogic:37", "simul8:41", "excel:65", "excel:66", "excel:67", "excel:68", "excel:69"]),
+    ("Custom front end for model users",
+     "Model builders can give non-modellers a simplified interface, such as dialogs, wizards, a spreadsheet front end or a web app, to change inputs and run the model.",
+     A, ["simul8:42", "treeage:178", "simul8:43", "darth:37", "basecase:19"]),
+    ("Presentation mode for stakeholders",
+     "Models are shown to stakeholders in a dedicated presentation mode, with guided navigation, meeting support or questions that collect their input.",
+     A, ["simul8:103", "basecase:20", "basecase:22", "basecase:21"]),
+    ("Animation of simulation runs",
+     "Simulated entities, queues and resources move on screen in 2D or 3D animations while the model runs, with imported drawings or symbol libraries as backgrounds and pictures.",
+     A, ["simul8:93", "anylogic:90", "arena:38", "arena:39", "arena:21", "arena:40"]),
+    ("Automatic saving and backups",
+     "Models are saved automatically or backed up on save, so that work can be recovered after a crash.",
+     A, ["excel:87", "anylogic:86", "treeage:174"]),
+    ("Progress display during runs",
+     "The progress of a long run, such as the iterations completed and the time taken, is shown while it runs.",
+     A, ["warden:51", "hesim:82", "risk_decisiontools:38"]),
+    ("Change inputs without rebuilding the model",
+     "Inputs or settings of an existing model or analysis can be changed and the results recomputed, automatically or with one call, without rebuilding it.",
+     A, ["rdecision:19", "bcea:7", "savi:7"]),
+    ("Stored analyses run as a batch",
+     "Analysis settings can be saved and several stored analyses run in sequence as a batch.",
+     A, ["treeage:172"]),
+    ("Reusable libraries, templates and settings",
+     "Model blocks, sub-models, code, configured elements or settings can be saved in libraries, templates or named sets and reused in other models.",
+     A, ["anylogic:24", "simul8:99", "simmer:25", "simmer:17", "anylogic:89", "treeage:169"]),
+
+    # Scripting and interoperability
+    ("Programming interface to control the tool",
+     "Other programs or scripts can open, change, run and save models through a documented programming interface.",
+     B, ["treeage:176", "treeage:177", "anylogic:82", "crystal_ball:62", "risk_decisiontools:72",
+         "arena:42", "openmarkov:52"]),
+    ("Built-in scripting for custom logic",
+     "Custom logic or automation is written in a scripting or programming language inside the tool, recorded from the user's actions or run at chosen events.",
+     B, ["anylogic:78", "simul8:94", "simul8:95", "excel:71", "excel:73", "excel:74", "excel:70"]),
+    ("User-defined functions",
+     "Users write their own functions, in code or as visual flowcharts, and call them from model formulas.",
+     B, ["simul8:97", "excel:72", "excel:76", "anylogic:80"]),
+    ("Run Python or other language code",
+     "Code in another language, such as Python or C/C++, can be called from a model or written in its cells.",
+     B, ["anylogic:83", "anylogic:81", "excel:78"]),
+    ("Extend the tool with plug-ins",
+     "Developers can add new functions, algorithms or panels to the tool as plug-ins or add-ins.",
+     B, ["openmarkov:53", "excel:75"]),
+    ("Exchange objects with other R packages",
+     "Inputs, results or fitted models can be converted to or from other packages' objects, or processed with their standard methods, without re-entering data.",
+     B, ["dampack:40", "voi:30", "flexsurv:53", "survhe:37", "flexsurv:41", "flexsurv:42"]),
+    ("Analyse results from any model",
+     "Analyses take the costs, effects or probabilistic samples produced by any model, in any software, without access to the model itself.",
+     B, ["dampack:1", "savi:1"]),
+    ("Same analyses from a GUI or code",
+     "The same analyses can be run from a point-and-click interface or from code, and objects can pass between the two.",
+     B, ["ipdfromkm:20", "bcea:42"]),
+    ("Text-based model files such as XML",
+     "Models are saved as text in a documented structure such as XML, which can be read or edited outside the tool or changed by other programs.",
+     B, ["simul8:26", "treeage:173", "amua:89"]),
+
+    # Collaboration, versioning and governance
+    ("Version history and change tracking",
+     "Earlier versions of a model are kept, with who changed what and when, so that changes can be reviewed and earlier versions restored.",
+     C, ["simul8:106", "basecase:28", "treeage:180", "excel:86", "excel:84"]),
+    ("Compare two model versions",
+     "Two versions of a model are compared and their differences in structure, formulas, values or labels are listed or highlighted.",
+     C, ["treeage:179", "simul8:108", "excel:101", "excel:104"]),
+    ("Integration with Git or Subversion",
+     "Models can be committed to, branched in and updated from an external version control system from within the tool.",
+     C, ["anylogic:93", "anylogic:94"]),
+    ("Several people edit one model",
+     "Several people work on the same model, editing it at the same time in a shared workspace or merging their separate changes or inputs into one file.",
+     C, ["excel:83", "simul8:107", "hero3:11", "excel:6"]),
+    ("Notes and comments on the model",
+     "Notes or comments can be attached to the model, its nodes or its cells to record sources, assumptions, changes or discussion with collaborators.",
+     C, ["treeage:167", "openmarkov:49", "excel:85", "treeage:181"]),
+    ("Approval workflow before release",
+     "Models or apps pass through permission, versioning and approval steps before they are released to their users.",
+     C, ["basecase:29"]),
+    ("Standard model structure and conventions",
+     "Models follow a standard structure, terminology or coding conventions, such as a project template or textbook terms, so that they are easier to build, read and review.",
+     C, ["darth:24", "darth:25", "dice:36", "rdecision:42"]),
+    ("Citable versions of the software",
+     "The documentation gives a citation for the software or an archived identifier (DOI) for each release, so that the exact version used can be cited and retrieved.",
+     C, ["darth:39", "amua:101"]),
+    ("Release notes and published corrections",
+     "Changes, bug fixes and corrections of published results are listed by version.",
+     C, ["anylogic:118", "darth:50"]),
+    ("Models from earlier versions still open",
+     "Models made with earlier versions open or convert in the current version, or the earlier version stays available to run them.",
+     C, ["crystal_ball:75", "silverdecisions:42"]),
+
+    # Sharing and security
+    ("Share models online for others to run",
+     "Models can be shared through a web platform, a link or a free viewer, so that others, including people without the software or a licence, can open, view and run them, sometimes changing only chosen inputs.",
+     D, ["anylogic:72", "anylogic:73", "treeage:182", "treeage:183", "treeage:184", "simul8:109",
+         "simul8:110", "simul8:112", "hero3:12", "silverdecisions:33", "silverdecisions:34",
+         "risk_decisiontools:74", "risk_decisiontools:75", "basecase:33", "arena:47"]),
+    ("Access control for shared content",
+     "The owner controls who can see or use shared models and apps, by role, region or brand, with single sign-on and the option to revoke access later.",
+     D, ["basecase:30", "basecase:31", "basecase:32"]),
+    ("Password protection of models",
+     "A model can be locked, optionally with a password, so that others can open, run or view it without seeing or changing its formulas, structure or chosen cells.",
+     D, ["simul8:111", "excel:88", "excel:89", "excel:90", "excel:91", "basecase:36"]),
+    ("Data security on hosted platforms",
+     "A hosted service protects model data with encryption, separate storage for each user, certified security management or two-factor login.",
+     D, ["savi:27", "savi:28", "excel:93", "basecase:39", "hero3:49"]),
+    ("Local or self-hosted use for confidential data",
+     "The tool can run on the user's own computer or on the organisation's own servers, so that confidential data need not be sent to an outside service.",
+     D, ["bcea:50", "anylogic:76"]),
+
+    # Model checking and debugging
+    ("Automatic checks of model structure",
+     "The tool checks the model before or during a run and lists errors or warnings, such as probabilities that do not sum to one, invalid transition matrices, incomplete branches or unused elements.",
+     E, ["amua:91", "treeage:188", "treeage:189", "silverdecisions:43", "risk_decisiontools:99",
+         "warden:54", "rdecision:39", "heemod:85", "darth:3", "simul8:113", "excel:100"]),
+    ("Input validation with informative errors",
+     "Inputs of the wrong type, misspelled or reserved names and missing values or bounds are refused with messages that point to the problem.",
+     E, ["hesim:81", "heemod:86", "warden:58", "heemod:84", "dampack:46", "amua:92"]),
+    ("Formula and syntax error flags",
+     "Errors in formulas, code or function arguments, including circular references, are flagged as they are typed or compiled, with an explanation.",
+     E, ["amua:81", "excel:98", "excel:99", "risk_decisiontools:39", "anylogic:96"]),
+    ("Units of measure with consistency checks",
+     "Units can be given to parameters, variables and functions, and formulas are checked for consistent units.",
+     E, ["anylogic:16"]),
+    ("Calculation trace and execution log",
+     "The tool writes a trace of its internal calculations or of each executed step, with the changes to values, to a console or file for checking.",
+     E, ["treeage:185", "treeage:186", "warden:55", "dice:40", "simul8:120", "anylogic:100",
+         "simmer:34"]),
+    ("Trace one simulated individual",
+     "One nominated individual or entity is followed through a simulation, with a log of each move and pauses where custom logic acts on it.",
+     E, ["simul8:118", "simul8:119"]),
+    ("Breakpoints and step-by-step code debugging",
+     "Custom code can be paused at breakpoints, stepped line by line and its expressions evaluated while the model runs.",
+     E, ["anylogic:97", "simul8:117"]),
+    ("Step through a run and inspect it",
+     "A run can be paused, stepped one event, trial or cycle at a time, resumed or reset, while upcoming events, object contents and values are inspected.",
+     E, ["crystal_ball:31", "crystal_ball:32", "simmer:32", "simul8:115", "anylogic:92",
+         "simul8:121", "rdecision:22"]),
+    ("Error handling during runs",
+     "Errors raised during a run are caught by a custom handler, or the failing run is skipped so that the remaining runs continue.",
+     E, ["anylogic:101", "warden:56"]),
+    ("Evaluate or inspect a single expression",
+     "A single formula or expression can be evaluated step by step or in the context of a node, or the expression behind a displayed value can be shown, to check it.",
+     E, ["excel:96", "treeage:187", "silverdecisions:44"]),
+    ("Trace dependencies between inputs and formulas",
+     "The tool shows which inputs feed a calculation and which calculations depend on an input, as arrows, diagrams or a table.",
+     E, ["excel:95", "excel:102", "warden:57"]),
+    ("Watch window for chosen values",
+     "Chosen cells, variables or properties are shown in a window while the user works or the model runs, optionally stopping the run when they change.",
+     E, ["excel:97", "simul8:116"]),
+    ("Inspect computed values and matrices",
+     "Values or transition matrices computed by the model can be printed, tabulated or plotted by cycle, strategy or patient to check them.",
+     E, ["treeage:144", "hesim:80"]),
+    ("Visual overlays of model rules",
+     "The rules of each model object, such as routing, capacities or batching, are shown on screen so that the model logic can be checked visually.",
+     E, ["simul8:114"]),
+    ("Colour-coded input and output cells",
+     "Cells that hold uncertain inputs, outputs, decisions or statistics are highlighted in their own colours.",
+     E, ["crystal_ball:53", "risk_decisiontools:69"]),
+
+    # Validation, testing and reproducibility
+    ("Validation against published results",
+     "The documentation or peer-reviewed papers show the tool or its method reproducing published models, textbook results, true values in simulations, or the results of other software, methods or model types.",
+     F, ["heemod:87", "hero3:16", "hesim:83", "rdecision:40", "warden:59", "dice:37", "dice:38",
+         "dice:39", "hero3:13", "ipdfromkm:25", "savi:30"]),
+    ("Automated test suite of the software",
+     "The software's own code is checked by an automated test suite, often with continuous integration and reported test coverage.",
+     F, ["bcea:40", "heemod:88", "silverdecisions:45", "voi:39", "darth:23", "rdecision:41",
+         "hero3:15", "openmarkov:54", "warden:60"]),
+    ("Automated tests of the user's model",
+     "The user's model code comes with automated tests, such as base-case values and matrix checks, that can be rerun after every change in a fixed package environment.",
+     F, ["darth:36", "darth:49"]),
+    ("Reproducible simulation results",
+     "Simulation runs can be repeated with identical results, under documented conditions such as fixed seeds and a set order for simultaneous events.",
+     F, ["anylogic:30", "simmer:33"]),
+    ("Regenerate all results with one script",
+     "All results, figures and tables of an analysis are regenerated by running a single master script.",
+     F, ["darth:40"]),
+    ("Generic engine with no model-specific code",
+     "A short, fixed engine runs every model that is defined as data, so that no model-specific code has to be written or verified.",
+     F, ["dice:31", "dice:32"]),
+    ("Model review checklist",
+     "A checklist guides the people who review or receive a model through what to check.",
+     F, ["treeage:190"]),
+    ("Check the number of simulated individuals",
+     "Results are compared across increasing numbers of simulated individuals, with intervals or coefficients of variation, to choose enough individuals for stable results.",
+     F, ["simmer:28", "darth:60", "warden:45"]),
+    ("Model outputs compared with calibration targets",
+     "Model outputs at calibrated parameter values are summarised and plotted against the calibration targets as internal validation.",
+     F, ["darth:30"]),
+
+    # Candidates whose content belongs with other groups' areas
+    ("Accuracy checks of reconstructed patient data",
+     "Reconstructed survival data are compared with the published curve by plots, error statistics, a Kolmogorov-Smirnov test and recommended accuracy thresholds.",
+     SURV, ["ipdfromkm:9", "ipdfromkm:10", "ipdfromkm:11", "ipdfromkm:12"]),
+    ("Information criteria to compare survival fits",
+     "Fitted survival models are compared by AIC, BIC, DIC or log-likelihood, in tables or plots.",
+     SURV, ["survhe:20", "survhe:21", "flexsurv:37"]),
+    ("Fitted curves plotted over nonparametric estimates",
+     "Fitted survival, cumulative hazard or hazard curves are drawn over Kaplan-Meier or kernel hazard estimates to check the fit.",
+     SURV, ["flexsurv:35", "flexsurv:36"]),
+    ("Diagnostic plots for choosing a survival distribution",
+     "Transformed Kaplan-Meier plots, such as log cumulative hazard against log time, check whether a distribution or proportional hazards suits the data.",
+     SURV, ["survhe:25"]),
+    ("Residuals of fitted survival models",
+     "Cox-Snell or response residuals of a fitted survival model are computed to check its fit.",
+     SURV, ["flexsurv:38"]),
+    ("Multi-state fit check against Aalen-Johansen estimates",
+     "State occupancy probabilities from a fitted multi-state model are compared with Aalen-Johansen nonparametric estimates.",
+     SURV, ["flexsurv:58"]),
+    ("Hazard predictions from fitted models",
+     "Hazards and cumulative hazards over time are predicted from fitted multi-state or partitioned survival curves, to check the model's assumptions.",
+     SURV, ["hesim:37"]),
+    ("Handling of crossing PFS and OS curves",
+     "In partitioned survival models, curves where progression-free survival exceeds overall survival are flagged or corrected so that state probabilities stay valid.",
+     SURV, ["hesim:41", "heemod:9", "darth:11"]),
+    ("Correlation matrix consistency check",
+     "A correlation matrix is checked for consistency (positive semi-definite) and the closest valid matrix can be generated.",
+     PSA, ["crystal_ball:19", "risk_decisiontools:19"]),
+    ("Checks of uploaded or sampled parameter values",
+     "Uploaded or sampled parameter values are previewed, summarised or plotted against their intended distribution to check the import and the sampling.",
+     PSA, ["bcea:38", "hesim:54", "crystal_ball:41", "savi:5"]),
+    ("MCMC convergence diagnostics",
+     "For inputs from Bayesian models with several chains, trace plots, Gelman-Rubin plots, effective sample sizes and autocorrelation check convergence.",
+     PSA, ["bcea:39"]),
+    ("Regression diagnostics for EVPPI and metamodels",
+     "Residual plots, fit statistics and summaries check the regression or metamodel fitted to probabilistic results to estimate EVPPI or explain outputs.",
+     VOI, ["bcea:37", "voi:27", "dampack:39"]),
+    ("Strategy names and choice of reference",
+     "Strategies are named freely, the names appear unchanged in tables and plots, and one strategy is chosen as the reference for incremental results.",
+     RES, ["bcea:5", "dampack:44"]),
+    ("Select a subset of strategy comparisons",
+     "Results and plots can be restricted to chosen pairwise comparisons against the reference strategy.",
+     RES, ["bcea:6"]),
+    ("Read results at a chosen threshold",
+     "Results such as acceptability or the expected value of perfect information can be read for any willingness-to-pay threshold of the grid.",
+     RES, ["bcea:43"]),
+    ("Interactive plots",
+     "Plots of results can be drawn as interactive graphics as well as static images, chosen per plot or for the whole session.",
+     REP, ["bcea:44"]),
+    ("Plot an expression or distribution",
+     "Any expression, distribution or table can be plotted over a range of values, as several lines or as a 3D surface, to compare and check them.",
+     INP, ["amua:85", "amua:86"]),
+    ("Mathematical functions in expressions",
+     "Expressions can use built-in mathematical functions such as exponentials, logarithms, trigonometric and random-number functions.",
+     INP, ["simul8:98"]),
+    ("Automatic names for inputs and outputs",
+     "Inputs and outputs without a name are named automatically from nearby row and column labels.",
+     INP, ["risk_decisiontools:17"]),
+    ("Load observed evidence from a file",
+     "Sets of observed findings for a network or model are loaded from a file rather than entered by hand.",
+     INP, ["openmarkov:46"]),
+    ("Memory and performance profiling",
+     "A built-in analyser shows which model objects use memory, to find leaks and heavy objects.",
+     COMP, ["anylogic:98"]),
+
+    # Licensing, cost and support
+    ("Free and open-source licence",
+     "The software, or its calculation engine, is free and its source code is published under an open-source licence, so that it can be inspected and reused.",
+     G, ["savi:31", "survhe:44", "flexsurv:70", "ipdfromkm:28", "bcea:51", "voi:37", "dampack:48",
+         "rdecision:45", "warden:63", "heemod:91", "hesim:87", "darth:65", "simmer:37", "amua:99",
+         "silverdecisions:48", "openmarkov:57", "hero3:52", "hero3:14"]),
+    ("Paid commercial licence",
+     "The tool is sold under a paid licence, by subscription or perpetual purchase, with list prices published or given on request.",
+     G, ["treeage:195", "simul8:132", "arena:52", "basecase:40", "excel:112", "excel:113",
+         "risk_decisiontools:110", "anylogic:111", "arena:49"]),
+    ("Free trial",
+     "A free, time-limited trial of the full software is available.",
+     G, ["risk_decisiontools:112", "treeage:199", "simul8:136"]),
+    ("Academic and student licences",
+     "Licences for students, teaching, academic research or HTA agencies are offered at reduced or no cost, sometimes with limits.",
+     G, ["crystal_ball:69", "simul8:135", "risk_decisiontools:111", "treeage:196", "dice:43"]),
+    ("Editions, plans and optional modules",
+     "The tool comes in editions, plans or optional modules that differ in features, model size limits, permitted use, price or licence.",
+     G, ["anylogic:106", "crystal_ball:67", "arena:48", "simul8:131", "risk_decisiontools:101",
+         "anylogic:107", "anylogic:108", "excel:114", "survhe:43", "openmarkov:58"]),
+    ("Network and multi-user licences",
+     "Licences can be shared or managed centrally, for example as network or concurrent licences on a licence server, shareable dongles, single sign-on or activation without a key.",
+     G, ["treeage:197", "simul8:134", "risk_decisiontools:113", "anylogic:95", "simul8:133",
+         "anylogic:109", "crystal_ball:68"]),
+    ("Maintenance plan for upgrades and support",
+     "A renewable maintenance plan gives upgrades, technical support and access to some features.",
+     G, ["anylogic:110", "treeage:198"]),
+    ("Technical support from the vendor",
+     "The vendor gives technical support through tickets, a support portal, phone or e-mail, usually to customers with an active licence.",
+     G, ["basecase:42", "treeage:200", "arena:51", "hero3:50", "simul8:137"]),
+    ("Support from the developers",
+     "Users get help from the developers through a public issue tracker, discussion forum, e-mail or contact form, without a support contract.",
+     G, ["amua:100", "flexsurv:71", "survhe:45", "bcea:53", "simmer:38", "voi:38", "heemod:92",
+         "silverdecisions:49", "openmarkov:59", "savi:32", "ipdfromkm:26"]),
+    ("Consulting and model-building services",
+     "The vendor offers paid services such as building or adapting models, quality assurance testing, consulting hours or start-up packages.",
+     G, ["basecase:41", "basecase:37", "hero3:51", "arena:50"]),
+    ("Software updates delivered to users",
+     "New versions reach users easily, through an update check at start-up, a maintained hosted app or a frequently updated development release.",
+     G, ["amua:88", "ipdfromkm:27", "bcea:52"]),
+    ("User community",
+     "A user community, forum or list of user groups lets users exchange help and see who else uses the tool.",
+     G, ["anylogic:117", "silverdecisions:50"]),
+
+    # Learning resources
+    ("User manual or help system",
+     "An installed or online manual, wiki or context-sensitive help explains how to use the software, with practical guidance.",
+     H, ["treeage:202", "amua:102", "silverdecisions:51", "risk_decisiontools:115", "arena:43",
+         "ipdfromkm:22", "ipdfromkm:23", "openmarkov:61"]),
+    ("Reference guide to functions and distributions",
+     "A reference lists every function, variable or distribution with its syntax, formulas, parameters and defaults.",
+     H, ["excel:116", "crystal_ball:5", "flexsurv:68", "arena:56", "crystal_ball:65"]),
+    ("Tutorials and worked examples",
+     "Step-by-step tutorials, vignettes or articles show how to build and analyse models, with worked examples and code.",
+     H, ["hesim:88", "rdecision:46", "hero3:53", "heemod:93", "dampack:49", "voi:36", "flexsurv:66",
+         "flexsurv:67", "simmer:40", "warden:64", "bcea:56", "anylogic:113", "crystal_ball:64",
+         "simul8:141", "amua:104", "darth:64", "simmer:41"]),
+    ("Video tutorials",
+     "Videos introduce the software and show how to carry out its main tasks.",
+     H, ["amua:103", "ipdfromkm:21", "excel:115", "treeage:204"]),
+    ("Companion book",
+     "A book documents the tool or teaches modelling methods with it, sometimes with its code shipped in the package.",
+     H, ["bcea:55", "voi:35", "silverdecisions:53", "arena:57"]),
+    ("Papers describing the tool",
+     "Journal papers, preprints or technical reports describe the tool's methods, design and implementation.",
+     H, ["heemod:94", "simmer:39", "dice:46", "savi:25", "survhe:42", "openmarkov:64"]),
+    ("Example models of diseases and health economics",
+     "Ready-made example models of diseases, treatments or health economic and HTA problems, including published models, come with the tool or its documentation.",
+     H, ["openmarkov:62", "anylogic:66", "anylogic:67", "voi:34", "simul8:140", "dice:35",
+         "anylogic:115", "basecase:44"]),
+    ("Library of example models",
+     "A library of example or tutorial models shows common modelling techniques and opens directly in the tool.",
+     H, ["anylogic:114", "treeage:201", "arena:55", "risk_decisiontools:114", "simul8:139",
+         "silverdecisions:52", "arena:54"]),
+    ("Example datasets and input files",
+     "Example datasets, input files or templates come with the tool so that users can try its analyses.",
+     H, ["ipdfromkm:24", "rdecision:44", "dampack:45", "flexsurv:69", "hesim:45", "survhe:41",
+         "bcea:57", "openmarkov:63", "savi:23", "bcea:58"]),
+    ("Developer documentation",
+     "A developer guide or code documentation explains the architecture, building, testing and extension of the software.",
+     H, ["openmarkov:65", "silverdecisions:54"]),
+    ("Training courses",
+     "Live or on-demand training courses, workshops or certification on the tool are offered.",
+     H, ["treeage:203", "basecase:43", "dice:45", "openmarkov:60", "risk_decisiontools:116"]),
+    ("Documented use in health economics and HTA",
+     "Documentation, case studies or peer-reviewed papers describe the tool's use for economic evaluation, budget impact or HTA submissions.",
+     H, ["simul8:142", "simul8:145", "warden:62", "basecase:45"]),
+    ("Healthcare operations case studies",
+     "Documentation or peer-reviewed papers describe healthcare operations uses such as patient flow, staffing, hospital planning or pharmacy stock.",
+     H, ["simul8:143", "anylogic:116", "arena:58"]),
+    ("Plain-language explanations of results",
+     "The interface explains in non-technical words what a result, such as the expected value of perfect information, means.",
+     H, ["savi:24"]),
+]
+
+GENERAL = "general software capability, says nothing about modelling"
+SOURCE = "source not eligible (protocol, step 2)"
+EXCLUDED = {
+    "arena:45": "not a capability: a peer-reviewed study's comparative judgement of ease of implementation and flexibility",
+    "simul8:138": "not a capability: a platform requirement (Windows desktop; Mac only through the web version), recorded in tools.csv",
+    "arena:53": "not a capability: a platform requirement (Windows), recorded in tools.csv",
+    "ipdfromkm:8": "duplicate of ipdfromkm:6",
+    "excel:94": GENERAL + " (removing hidden data and personal information from documents)",
+    "excel:92": GENERAL + " (macro security settings)",
+    "risk_decisiontools:77": GENERAL + " (anonymous usage reporting)",
+    "anylogic:91": GENERAL + " (the tool's own model file formats)",
+    "heemod:29": GENERAL + " (re-indenting code for readability)",
+    "excel:103": GENERAL + " (cleaning cell formatting and managing workbook passwords)",
+    "amua:93": GENERAL + " (application error log for bug reports)",
+    "excel:117": SOURCE,
+    "excel:118": SOURCE,
+    "simul8:144": SOURCE,
+    "dice:44": SOURCE,
+}
+
+
+def main():
+    pool_rows = list(csv.DictReader(open(WORK + "pool_g6.csv", encoding="utf-8")))
+    keys = [r["key"] for r in pool_rows]
+    tool_of = {r["key"]: r["key"].split(":")[0] for r in pool_rows}
+    problems = []
+
+    master, key_to_id = [], {}
+    for i, (feature, description, area, members) in enumerate(CANDIDATES, start=1):
+        lid = f"g6-{i:03d}"
+        if len(feature.split()) > 8:
+            problems.append(f"{lid}: feature has more than 8 words")
+        if not members:
+            problems.append(f"{lid}: no members")
+        master.append({"local_id": lid, "feature": feature, "description": description,
+                       "area_name": area})
+        for k in members:
+            if k in key_to_id:
+                problems.append(f"{k} mapped twice ({key_to_id[k]} and {lid})")
+            key_to_id[k] = lid
+
+    unknown = [k for k in list(key_to_id) + list(EXCLUDED) if k not in tool_of]
+    both = [k for k in EXCLUDED if k in key_to_id]
+    missing = [k for k in keys if k not in key_to_id and k not in EXCLUDED]
+    if unknown:
+        problems.append(f"unknown keys: {unknown}")
+    if both:
+        problems.append(f"mapped and excluded: {both}")
+    if missing:
+        problems.append(f"unmapped keys: {missing}")
+    names = Counter(m["feature"].lower() for m in master)
+    if any(c > 1 for c in names.values()):
+        problems.append(f"duplicate feature names: {[n for n, c in names.items() if c > 1]}")
+    if problems:
+        print("\n".join(problems))
+        sys.exit(1)
+
+    with open(WORK + "master_g6.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, ["local_id", "feature", "description", "area_name"],
+                           quoting=csv.QUOTE_NONNUMERIC)
+        w.writeheader()
+        w.writerows(master)
+    with open(WORK + "map_g6.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, ["key", "local_id", "excluded_reason"],
+                           quoting=csv.QUOTE_NONNUMERIC)
+        w.writeheader()
+        for k in keys:
+            w.writerow({"key": k, "local_id": key_to_id.get(k, ""),
+                        "excluded_reason": EXCLUDED.get(k, "")})
+    print(f"wrote {len(master)} candidates and {len(keys)} map rows")
+
+
+if __name__ == "__main__":
+    main()

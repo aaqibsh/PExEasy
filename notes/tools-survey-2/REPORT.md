@@ -139,6 +139,10 @@ hand in `to-test.md`.
 3. The links of bundled tool features to every master feature their text
    names, added after two group agents reported that such features cost
    their tools marks, and before the groups were joined.
+4. The reading of "a peer-reviewed paper about the tool" settled for all
+   groups after the group agents had read it in two ways: a paper describing
+   a model built with the tool is eligible. One feature, left out by one
+   group, was restored before the join (`work/adjustments.csv`).
 
 ### 2.8 Reproducibility
 
