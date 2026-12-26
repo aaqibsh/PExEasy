@@ -33,6 +33,9 @@
 #'   [pex_run_psa_scenarios()] and [pex_run_psa_subgroups()] on this version
 #'   of the model: each run's means, net benefits and probabilities of being
 #'   the most cost-effective at the threshold.
+#' @param price_curve,headroom,implementation Optional results of
+#'   [pex_price_curve()], [pex_headroom()] and [pex_implementation()] for
+#'   this model, each on a sheet.
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
 #' @param template `TRUE` for a template of the model's inputs (see Details).
@@ -46,7 +49,8 @@
 #' @export
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
-                           template = FALSE) {
+                           template = FALSE, price_curve = NULL, headroom = NULL,
+                           implementation = NULL) {
   model <- .pex_read_model(model, "pex_write_xlsx")
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
@@ -59,10 +63,13 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL)
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
   .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
+  .pex_check_price_results(price_curve, headroom, implementation, model, "pex_write_xlsx")
   res <- pex_run(model)
   writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
-                                           psa_subgroups = psa_subgroups, dcea = dcea)),
+                                           psa_subgroups = psa_subgroups, dcea = dcea,
+                                           price_curve = price_curve, headroom = headroom,
+                                           implementation = implementation)),
            file)
   invisible(file)
 }
@@ -180,6 +187,32 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
               "equity-efficiency impact plane."))
     add("DCEA groups", extra$dcea$groups,
         "Each group's shares, gains, losses and net health benefit, for each strategy.")
+  }
+  if (!is.null(extra$price_curve)) {
+    x <- extra$price_curve
+    add("Prices", x$curve,
+        paste0("The probability that ", x$strategy, " is the most cost-effective at each ",
+               "price (parameter ", x$parameter, ") and threshold, from the ", x$n_sim,
+               " samples of the PSA."))
+    add("Value-based prices", x$vbp,
+        paste("At each threshold, the price at which the expected net benefit of", x$strategy,
+              "equals the best of the others', and the price with a 50% probability."))
+  }
+  if (!is.null(extra$headroom)) {
+    h <- extra$headroom
+    best <- attr(h, "best")
+    add("Headroom", h,
+        paste0("The value-based price of ", attr(h, "strategy"), " (price: parameter ",
+               attr(h, "parameter"), ") from the base case",
+               if (length(best)) paste0(", and its headroom with ", .pex_best_text(best)),
+               "."))
+  }
+  if (!is.null(extra$implementation)) {
+    v <- extra$implementation
+    add("Implementation", v,
+        paste0("The value of perfect implementation, with the strategies in use now: ",
+               .pex_shares_text(attr(v, "shares")), "; ",
+               .pex_people_text(attr(v, "population")), "."))
   }
   items <- data.frame(
     Item = c("Model", "Description", "Type", "Written", "Results", names(about)),

@@ -35,7 +35,8 @@ An object of class \code{pex_price_curve}: \code{curve} (a data frame of
 \code{wtp}, \code{price} and \code{probability}), \code{vbp} (a data frame of \code{wtp},
 \code{value_based_price}, the expected net benefit's, and \code{price_50}, the
 price at which the probability is 50\%, \code{NA} where the curve does not
-cross it), \code{parameter}, \code{strategy}, \code{base_price} and \code{currency}.
+cross it), \code{parameter}, \code{strategy}, \code{base_price}, \code{currency} and \code{n_sim}
+(the samples).
 }
 \description{
 Prices a strategy from a probabilistic analysis (D264): with the price, a

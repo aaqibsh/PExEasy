@@ -98,7 +98,8 @@
 #'   `wtp`, `price` and `probability`), `vbp` (a data frame of `wtp`,
 #'   `value_based_price`, the expected net benefit's, and `price_50`, the
 #'   price at which the probability is 50%, `NA` where the curve does not
-#'   cross it), `parameter`, `strategy`, `base_price` and `currency`.
+#'   cross it), `parameter`, `strategy`, `base_price`, `currency` and `n_sim`
+#'   (the samples).
 #' @seealso [pex_run_psa()], [pex_threshold()]
 #' @export
 #'
@@ -166,7 +167,7 @@ pex_price_curve <- function(psa, parameter, prices = NULL, wtp = NULL, strategy 
   structure(list(curve = curve, vbp = data.frame(wtp = wtp, value_based_price = vbp,
                                                  price_50 = price_50),
                  parameter = parameter, strategy = strategy, base_price = base,
-                 currency = model$settings$currency),
+                 currency = model$settings$currency, n_sim = nrow(psa$params)),
             class = "pex_price_curve")
 }
 
@@ -234,7 +235,9 @@ plot.pex_price_curve <- function(x, ...) {
 #'
 #' @return A data frame with `wtp`, `value_based_price`, `headroom` (`NA`
 #'   without `best`), `qaly_gain` and `qaly_gain_best` (the strategy's QALYs
-#'   minus the best of the others' as the model has it, and with `best`).
+#'   minus the best of the others' as the model has it, and with `best`), and
+#'   the attributes `parameter`, `strategy`, `best`, `base_price` and
+#'   `currency`.
 #' @references Cosh E, Girling A, Lilford R, McAteer H, Young T (2007).
 #'   Investing in new medical technologies: a decision framework. *Journal of
 #'   Commercial Biotechnology* 13: 263-271.
@@ -280,6 +283,164 @@ pex_headroom <- function(model, parameter, best = NULL, strategy = NULL, wtp = N
     lb <- .pex_price_line(m, parameter, fn)
     out$headroom <- .pex_vbp(wtp, s, lb$qaly, lb$intercept, lb$slope)
     out$qaly_gain_best <- gain(lb$qaly)
+  }
+  # What was priced, for the report and methods (D235).
+  attr(out, "parameter") <- parameter
+  attr(out, "strategy") <- strategy
+  attr(out, "best") <- best
+  attr(out, "base_price") <- model$parameters$value[match(parameter, pars)]
+  attr(out, "currency") <- model$settings$currency
+  out
+}
+
+# Prices, headroom and the value of implementation in the report, methods and
+# workbook (D235, L36) ----------------------------------------------------------
+
+# The results given to pex_report(), pex_methods() or pex_write_xlsx() (`fn`):
+# of their functions, and of this model's strategies and parameters.
+.pex_check_price_results <- function(price_curve, headroom, implementation, model, fn) {
+  strategies <- model$strategies$name
+  pars <- model$parameters$name
+  if (!is.null(price_curve) && (!inherits(price_curve, "pex_price_curve") ||
+                                !isTRUE(price_curve$strategy %in% strategies) ||
+                                !isTRUE(price_curve$parameter %in% pars))) {
+    stop(fn, "(): 'price_curve' must be the result of pex_price_curve() for this model.",
+         call. = FALSE)
+  }
+  if (!is.null(headroom) && (!is.data.frame(headroom) ||
+                             !isTRUE(attr(headroom, "strategy") %in% strategies) ||
+                             !isTRUE(attr(headroom, "parameter") %in% pars))) {
+    stop(fn, "(): 'headroom' must be the result of pex_headroom() for this model.",
+         call. = FALSE)
+  }
+  shares <- attr(implementation, "shares")
+  if (!is.null(implementation) && (!is.data.frame(implementation) || is.null(shares) ||
+                                   !all(names(shares) %in% strategies))) {
+    stop(fn, "(): 'implementation' must be the result of pex_implementation() for this ",
+         "model.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+.pex_price_num <- function(v) {
+  ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE, trim = TRUE))
+}
+
+.pex_shares_text <- function(shares) {
+  shares <- shares[shares > 0]
+  .pex_and(paste0(names(shares), " ", signif(100 * shares, 3), "%"))
+}
+
+.pex_best_text <- function(best) .pex_and(paste(names(best), "=", format(unname(best))))
+
+.pex_people_text <- function(population) {
+  if (population == 1) "per person" else paste("for", .pex_num_label(population, 6), "people")
+}
+
+# The report's section: each result given, with its table, and the price
+# curve's plot.
+.pex_report_prices <- function(price_curve, headroom, implementation) {
+  if (is.null(price_curve) && is.null(headroom) && is.null(implementation)) return(NULL)
+  f <- .pex_price_num
+  p <- \(...) paste0("<p>", .pex_xml(paste0(...)), "</p>")
+  out <- "<h2>Prices and implementation</h2>"
+  if (!is.null(price_curve)) {
+    x <- price_curve
+    out <- c(out, "<h3>Price and the probability of being cost-effective</h3>",
+             p("The price of ", x$strategy, " (the parameter ", x$parameter, ", ",
+               f(x$base_price), " in the base case) set to each value in turn in every one ",
+               "of the ", formatC(x$n_sim, format = "d", big.mark = ","), " samples of the ",
+               "probabilistic analysis: the probability that it has the highest net monetary ",
+               "benefit at each price. The value-based price is the price at which its ",
+               "expected net benefit equals the best of the other strategies'."),
+             .pex_html_table(data.frame(
+               `Per QALY` = f(x$vbp$wtp), `Value-based price` = f(x$vbp$value_based_price),
+               `Price with a 50% probability` = f(x$vbp$price_50), check.names = FALSE),
+               "rrr", caption = paste("Prices of", x$strategy)),
+             .pex_html_plot(function() plot(x),
+                            paste("Probability that", x$strategy, "is cost-effective by price")))
+  }
+  if (!is.null(headroom)) {
+    h <- headroom
+    best <- attr(h, "best")
+    out <- c(out, "<h3>Headroom</h3>",
+             p("The value-based price of ", attr(h, "strategy"), " (its price is the ",
+               "parameter ", attr(h, "parameter"), ", ", f(attr(h, "base_price")),
+               " in the base case) from the base case",
+               if (length(best) > 0L) {
+                 paste0(", and its headroom: the value-based price if it worked as well as it ",
+                        "possibly could, with ", .pex_best_text(best), " (Cosh et al. 2007). ",
+                        "No price above the headroom can be cost-effective at that threshold.")
+               } else "."),
+             .pex_html_table(data.frame(
+               `Per QALY` = f(h$wtp), `Value-based price` = f(h$value_based_price),
+               Headroom = f(h$headroom), `QALYs gained` = f(h$qaly_gain),
+               `QALYs gained at best` = f(h$qaly_gain_best), check.names = FALSE),
+               "rrrrr", caption = paste("Headroom of", attr(h, "strategy"))))
+  }
+  if (!is.null(implementation)) {
+    v <- implementation
+    n_sim <- attr(v, "n_sim")
+    out <- c(out, "<h3>Value of implementation</h3>",
+             p("The strategies in use now: ", .pex_shares_text(attr(v, "shares")), ". The ",
+               "value of perfect implementation is the net monetary benefit of the strategy ",
+               "best on average minus that of the strategies as they are used now (Fenwick, ",
+               "Claxton and Sculpher 2008), ", .pex_people_text(attr(v, "population")),
+               if (!is.null(n_sim)) {
+                 paste0(", from the means of the ", formatC(n_sim, format = "d", big.mark = ","),
+                        " samples of the probabilistic analysis, with their expected value of ",
+                        "perfect information beside it")
+               } else ", from the base case", "."),
+             .pex_html_table(data.frame(
+               `Per QALY` = f(v$wtp), `Best on average` = v$optimal,
+               `Its share now` = paste0(signif(100 * v$share_optimal, 3), "%"),
+               `Value of perfect implementation` = .pex_fmt_cost(v$implementation),
+               `Value of perfect information` = ifelse(is.na(v$evpi), "",
+                                                       .pex_fmt_cost(v$evpi)),
+               check.names = FALSE), "rlrrr", caption = "Value of implementation"))
+  }
+  out
+}
+
+# The methods' section: how each result given was worked out.
+.pex_methods_prices <- function(price_curve, headroom, implementation) {
+  if (is.null(price_curve) && is.null(headroom) && is.null(implementation)) return(NULL)
+  out <- list(.pex_doc_h(2, "Prices and implementation"))
+  if (!is.null(price_curve)) {
+    x <- price_curve
+    out <- c(out, list(.pex_doc_p(
+      "The price of ", x$strategy, ", the parameter ", x$parameter, ", was set to each value ",
+      "from 0 upwards in every sample of the probabilistic analysis, with the other ",
+      "parameters as they were sampled. Costs are linear in a price, so each sample was run ",
+      "at two prices and its costs at any other price read on the line through them (a run ",
+      "of the base case at a third price checked the line). The probability of being ",
+      "cost-effective at a price is the share of samples in which the strategy has the ",
+      "highest net monetary benefit; the value-based price is the price at which its expected ",
+      "net benefit equals the best of the other strategies'.")))
+  }
+  if (!is.null(headroom)) {
+    best <- attr(headroom, "best")
+    out <- c(out, list(.pex_doc_p(
+      "The value-based price of ", attr(headroom, "strategy"), " was worked out in the base ",
+      "case, from the line of its costs in its price (the parameter ",
+      attr(headroom, "parameter"), ")",
+      if (length(best) > 0L) {
+        paste0(", and its headroom (Cosh et al. 2007) as the value-based price with ",
+               .pex_best_text(best), ", the strategy working as well as it possibly could: no ",
+               "price above the headroom can be cost-effective at that threshold, whatever ",
+               "further evidence shows")
+      }, ".")))
+  }
+  if (!is.null(implementation)) {
+    v <- implementation
+    out <- c(out, list(.pex_doc_p(
+      "The value of perfect implementation (Fenwick, Claxton and Sculpher 2008) is the ",
+      "expected net monetary benefit of the strategy best on average minus that of the ",
+      "strategies in their shares of use now (", .pex_shares_text(attr(v, "shares")), "), ",
+      .pex_people_text(attr(v, "population")),
+      if (!is.null(attr(v, "n_sim"))) {
+        "; the expected value of perfect information of the probabilistic analysis is beside it"
+      }, ".")))
   }
   out
 }

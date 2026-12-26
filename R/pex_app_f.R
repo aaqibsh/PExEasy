@@ -6482,27 +6482,29 @@ pexeasy_app <- function(model = NULL) {
                                   caption = paste("Against", .pex_comparator(res$model))))
     })
     # The value of implementation (D266): the PSA's means and EVPI once a PSA
-    # has run, else the base case.
-    output$vi_result <- shiny::renderUI({
+    # has run, else the base case. NULL without shares; a message when they
+    # cannot be read.
+    implementation <- shiny::reactive({
       res <- need_results()
       pairs <- trimws(strsplit(input$vi_shares %||% "", ",", fixed = TRUE)[[1L]])
       pairs <- pairs[nzchar(pairs)]
-      if (length(pairs) == 0L) {
-        return(shiny::p(class = "text-muted", "Enter the shares of the strategies in use now."))
-      }
+      if (length(pairs) == 0L) return(NULL)
       kv <- strsplit(pairs, "=", fixed = TRUE)
-      if (any(lengths(kv) != 2L)) {
-        return(shiny::p(class = "text-danger", "Write the shares as name = share."))
-      }
+      if (any(lengths(kv) != 2L)) return("Write the shares as name = share.")
       shares <- stats::setNames(.pex_as_number(trimws(vapply(kv, `[`, "", 2L))),
                                 trimws(vapply(kv, `[`, "", 1L)))
-      p <- psa_res()
-      x <- if (!is.null(p) && inherits(p$res, "pex_psa")) p$res else res
+      p <- fresh(psa_res())
+      x <- if (inherits(p, "pex_psa")) p else res
       pop <- input$vi_population
-      v <- tryCatch(pex_implementation(x, shares, population = if (is.numeric(pop) &&
-                                                                   is.finite(pop)) pop else 1),
-                    error = function(e) sub("^pex_implementation\\(\\): ", "",
-                                            conditionMessage(e)))
+      tryCatch(pex_implementation(x, shares, population = if (is.numeric(pop) &&
+                                                              is.finite(pop)) pop else 1),
+               error = function(e) sub("^pex_implementation\\(\\): ", "", conditionMessage(e)))
+    })
+    output$vi_result <- shiny::renderUI({
+      v <- implementation()
+      if (is.null(v)) {
+        return(shiny::p(class = "text-muted", "Enter the shares of the strategies in use now."))
+      }
       if (is.character(v)) return(shiny::p(class = "text-danger", v))
       f <- \(z) ifelse(is.na(z), "", format(round(z), big.mark = ",", trim = TRUE))
       shiny::HTML(.pex_html_table(
@@ -6512,26 +6514,35 @@ pexeasy_app <- function(model = NULL) {
                    `Value of perfect information` = f(v$evpi), check.names = FALSE),
         "rlrrr"))
     })
-    # Headroom (D265): best values written as "name = value" pairs.
-    headroom <- shiny::eventReactive(input$hr_run, {
+    # Headroom (D265): best values written as "name = value" pairs; the result
+    # goes with the model's results version, for the report (fresh()).
+    hr_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$hr_run, {
       pairs <- trimws(strsplit(input$hr_best %||% "", ",", fixed = TRUE)[[1L]])
       pairs <- pairs[nzchar(pairs)]
       best <- NULL
+      value <- NULL
       if (length(pairs)) {
         kv <- strsplit(pairs, "=", fixed = TRUE)
         if (any(lengths(kv) != 2L)) {
-          return("Write the best values as name = value, separated by commas.")
+          value <- "Write the best values as name = value, separated by commas."
+        } else {
+          best <- stats::setNames(.pex_as_number(trimws(vapply(kv, `[`, "", 2L))),
+                                  trimws(vapply(kv, `[`, "", 1L)))
         }
-        best <- stats::setNames(.pex_as_number(trimws(vapply(kv, `[`, "", 2L))),
-                                trimws(vapply(kv, `[`, "", 1L)))
       }
-      parts <- trimws(strsplit(input$hr_wtp %||% "", ",", fixed = TRUE)[[1L]])
-      wtp <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
-      tryCatch(pex_headroom(model(), input$hr_param, best = best, wtp = wtp),
-               error = function(e) sub("^pex_headroom\\(\\): ", "", conditionMessage(e)))
+      if (is.null(value)) {
+        parts <- trimws(strsplit(input$hr_wtp %||% "", ",", fixed = TRUE)[[1L]])
+        wtp <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
+        value <- tryCatch(pex_headroom(model(), input$hr_param, best = best, wtp = wtp),
+                          error = function(e) sub("^pex_headroom\\(\\): ", "",
+                                                  conditionMessage(e)))
+      }
+      hr_res(list(version = results_version(), res = value))
     })
     output$hr_result <- shiny::renderUI({
-      h <- headroom()
+      h <- hr_res()$res
+      if (is.null(h)) return(NULL)
       if (is.character(h)) return(shiny::p(class = "text-danger", h))
       f <- \(v) ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE,
                                            trim = TRUE))
@@ -8632,6 +8643,21 @@ pexeasy_app <- function(model = NULL) {
     current_enbs <- \() if (!is.null(fresh(psa_res()))) enbs_state()$res
     # A calibration goes in while it is current (cal_current()).
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
+    # Prices go with their PSA while it is current, the headroom with the
+    # model's results, and the value of implementation is worked out from the
+    # shares entered (D235).
+    current_price <- function() {
+      x <- price_res()
+      if (!is.null(fresh(psa_res())) && inherits(x, "pex_price_curve")) x
+    }
+    current_headroom <- function() {
+      x <- fresh(hr_res())
+      if (is.data.frame(x)) x
+    }
+    current_implementation <- function() {
+      x <- tryCatch(implementation(), error = function(e) NULL)
+      if (is.data.frame(x)) x
+    }
     # The workbook (D227) holds the inputs whatever their state; the results
     # when the model has them, and else says why on its About sheet.
     output$dl_xlsx <- shiny::downloadHandler(
@@ -8650,7 +8676,11 @@ pexeasy_app <- function(model = NULL) {
                                       note = note,
                                       extra = list(psa_scenarios = fresh(psa_all_res()),
                                                    psa_subgroups = fresh(psa_sub_res()),
-                                                   dcea = fresh(dcea_res()))), file)
+                                                   dcea = fresh(dcea_res()),
+                                                   price_curve = current_price(),
+                                                   headroom = current_headroom(),
+                                                   implementation = current_implementation())),
+                 file)
         }, error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
           writeBin(.pex_xlsx(list(About = data.frame(
@@ -8697,7 +8727,9 @@ pexeasy_app <- function(model = NULL) {
                          evppi_se = isTRUE(input$evppi_se), short = short, format = format,
                          verify = if (!short) fresh(verify_res()),
                          psa_scenarios = fresh(psa_all_res()),
-                         psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res())),
+                         psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res()),
+                         price_curve = current_price(), headroom = current_headroom(),
+                         implementation = current_implementation()),
               message = paste("Writing the", what)),
             error = function(e) failed_download(file, what, e, format))
         })
@@ -8726,7 +8758,9 @@ pexeasy_app <- function(model = NULL) {
                           evsi = current_evsi(), enbs = current_enbs(),
                           evppi_se = isTRUE(input$evppi_se), verify = fresh(verify_res()),
                           psa_scenarios = fresh(psa_all_res()),
-                          psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res())),
+                          psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res()),
+                          price_curve = current_price(), headroom = current_headroom(),
+                          implementation = current_implementation()),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, format))
         })

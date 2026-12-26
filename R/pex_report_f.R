@@ -80,6 +80,11 @@
 #'   cost-effective at the threshold, and their acceptability curves.
 #' @param dcea Optional result of [pex_dcea()] for this model: who gains and
 #'   who loses, by group, and the equity-efficiency impact plane.
+#' @param price_curve,headroom,implementation Optional results of
+#'   [pex_price_curve()], [pex_headroom()] and [pex_implementation()] for
+#'   this model: the prices of a strategy and its probability of being
+#'   cost-effective at each, its value-based price and headroom, and the
+#'   value of implementation.
 #'
 #' The full report ends with the CHEERS 2022 checklist of [pex_cheers()].
 #'
@@ -100,7 +105,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                        replicate = NULL, subgroups = NULL, calibration = NULL,
                        evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
                        oneway = NULL, format = NULL, verify = NULL, psa_scenarios = NULL,
-                       psa_subgroups = NULL, dcea = NULL) {
+                       psa_subgroups = NULL, dcea = NULL, price_curve = NULL,
+                       headroom = NULL, implementation = NULL) {
   model <- .pex_read_model(model, "pex_report")
   format <- .pex_doc_format(format, file, c("html", "docx"), "html", "pex_report")
   .pex_need("jsonlite", "pex_report")
@@ -117,6 +123,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   verify_html <- if (!is.null(verify)) .pex_report_verify(verify, model, "pex_report")
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_report")
   .pex_check_dcea_result(dcea, model, "pex_report")
+  .pex_check_price_results(price_curve, headroom, implementation, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -145,7 +152,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others),
     if (!is.null(psa_scenarios)) .pex_report_psa_runs(psa_scenarios, "scenario", wtp),
     if (!is.null(psa_subgroups)) .pex_report_psa_runs(psa_subgroups, "subgroup", wtp),
-    if (!is.null(dcea)) .pex_report_dcea(dcea))
+    if (!is.null(dcea)) .pex_report_dcea(dcea),
+    .pex_report_prices(price_curve, headroom, implementation))
   if (short) {
     n <- nrow(checks)
     body <- c(

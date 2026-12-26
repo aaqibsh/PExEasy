@@ -776,6 +776,16 @@ pex_to_r_script <- function(model, path = NULL) {
     lines <- c(lines, "# dcea <- pex_dcea(model, groups = pex_dcea_england())",
                "# print(dcea)")
   }
+  # Prices (D264, D265) and the value of implementation (D266), with
+  # everyone on the comparator now; the price's parameter is not saved with
+  # the model (D235).
+  if (length(others) > 0L && model$type != "des") {
+    lines <- c(lines, "# Prices: write the name of the parameter that is the price.",
+               "# price <- pex_price_curve(psa, \"price parameter\")",
+               "# print(pex_headroom(model, \"price parameter\"))",
+               paste0("# print(pex_implementation(psa, c(", .pex_r_str(.pex_comparator(model)),
+                      " = 1)))"))
+  }
   if (model$type != "decision_tree" && nrow(model$calibration_targets) > 0L &&
       nrow(model$calibration_parameters) > 0L) {
     lines <- c(lines, "# calibration <- pex_calibrate(model)", "# print(calibration)",

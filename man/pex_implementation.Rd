@@ -22,7 +22,10 @@ the default 1 gives values per person.}
 A data frame with \code{wtp}, \code{optimal} (the strategy best on average),
 \code{share_optimal} (its share now), \code{nmb_optimal} and \code{nmb_current} (per
 person), \code{implementation} (their difference times the population) and
-\code{evpi} (times the population, \code{NA} without a probabilistic analysis).
+\code{evpi} (times the population, \code{NA} without a probabilistic analysis),
+with the attributes \code{shares} (every strategy's), \code{population}, \code{n_sim}
+(the samples of the probabilistic analysis, \code{NULL} for a base case) and
+\code{currency}.
 }
 \description{
 What getting everyone onto the best strategy is worth (D266): the expected

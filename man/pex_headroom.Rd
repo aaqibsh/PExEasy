@@ -22,7 +22,9 @@ change with the price.}
 \value{
 A data frame with \code{wtp}, \code{value_based_price}, \code{headroom} (\code{NA}
 without \code{best}), \code{qaly_gain} and \code{qaly_gain_best} (the strategy's QALYs
-minus the best of the others' as the model has it, and with \code{best}).
+minus the best of the others' as the model has it, and with \code{best}), and
+the attributes \code{parameter}, \code{strategy}, \code{best}, \code{base_price} and
+\code{currency}.
 }
 \description{
 For early health technology assessment (D265), the value-based price of a

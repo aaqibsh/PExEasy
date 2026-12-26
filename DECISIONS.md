@@ -8944,6 +8944,14 @@ later), **Open** (needs your input before going further).
   model's; (3) the CHEERS checklist is in every full report (not optional),
   and not in the short summary; (4) the value of information by scenario or
   subgroup is still not offered (D185 (2)).
+- **Changed (11.204, L36):** they also take the results of
+  `pex_price_curve()`, `pex_headroom()` and `pex_implementation()` (D264 to
+  D266), which carry what was priced (the headroom's parameter, strategy and
+  best values; the implementation's shares and population); the app passes
+  the price curve while its PSA is current, the headroom while the model's
+  results are, and the value of implementation from the shares entered. The
+  script writes their calls as a template (the price's parameter and the
+  shares are not saved with the model, as (1)).
 
 ### D236. A Kaplan-Meier curve with a tail fitted to the later data only — Adopted **[discuss]**
 - **What:** `pex_km_tail(fit = "after")` (D184 (1)): the chosen

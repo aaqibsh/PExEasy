@@ -324,7 +324,10 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
 #' @return A data frame with `wtp`, `optimal` (the strategy best on average),
 #'   `share_optimal` (its share now), `nmb_optimal` and `nmb_current` (per
 #'   person), `implementation` (their difference times the population) and
-#'   `evpi` (times the population, `NA` without a probabilistic analysis).
+#'   `evpi` (times the population, `NA` without a probabilistic analysis),
+#'   with the attributes `shares` (every strategy's), `population`, `n_sim`
+#'   (the samples of the probabilistic analysis, `NULL` for a base case) and
+#'   `currency`.
 #' @references Fenwick E, Claxton K, Sculpher M (2008). The value of
 #'   implementation and the value of information: combined and uneven
 #'   development. *Medical Decision Making* 28(1): 21-32.
@@ -376,6 +379,11 @@ pex_implementation <- function(x, shares, wtp = NULL, population = 1) {
   out <- do.call(rbind, rows)
   out$implementation <- (out$nmb_optimal - out$nmb_current) * population
   out$evpi <- if (psa) pex_evpi(x, wtp, population)$evpi else NA_real_
+  # The inputs, for the report and methods (D235).
+  attr(out, "shares") <- share
+  attr(out, "population") <- population
+  attr(out, "n_sim") <- if (psa) nrow(x$cost)
+  attr(out, "currency") <- model$settings$currency
   out
 }
 

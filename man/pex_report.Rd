@@ -26,7 +26,10 @@ pex_report(
   verify = NULL,
   psa_scenarios = NULL,
   psa_subgroups = NULL,
-  dcea = NULL
+  dcea = NULL,
+  price_curve = NULL,
+  headroom = NULL,
+  implementation = NULL
 )
 }
 \arguments{
@@ -110,7 +113,13 @@ each run's means, net benefits and probabilities of being the most
 cost-effective at the threshold, and their acceptability curves.}
 
 \item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: who gains and
-who loses, by group, and the equity-efficiency impact plane.
+who loses, by group, and the equity-efficiency impact plane.}
+
+\item{price_curve, headroom, implementation}{Optional results of
+\code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
+this model: the prices of a strategy and its probability of being
+cost-effective at each, its value-based price and headroom, and the
+value of implementation.
 
 The full report ends with the CHEERS 2022 checklist of \code{\link[=pex_cheers]{pex_cheers()}}.}
 }

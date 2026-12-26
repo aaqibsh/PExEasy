@@ -28386,6 +28386,10 @@ R/pex_io_f.R (`.pex_example_lines_psm()`, name, source, docs), R/pex_app_f.R (li
 
 R/pex_io_f.R (`.pex_example_cancer_severity()`, name, docs), R/pex_app_f.R (list), tests/testthat/test-pex_io_f.R (passes when run alone). The examples proposed on 25 December, as built: hesim's partitioned survival vignette (`lines_psm`, D333, which also shows subgroups), this one; budget impact with market shares (`hiv`) and calibration (`thr`) were already in examples.
 
+## 11.204 Prices, headroom and the value of implementation in the report, methods and workbook (L36, D235)
+
+R/pex_price_f.R (`.pex_check_price_results()`, `.pex_report_prices()`, `.pex_methods_prices()` and small text helpers; `pex_headroom()` returns its parameter, strategy, best values, base price and currency as attributes; the price curve its samples), R/pex_outcomes_f.R (`pex_implementation()`: shares, population, samples, currency as attributes), R/pex_report_f.R, R/pex_methods_f.R (references Cosh 2007, Fenwick 2008), R/pex_xlsx_f.R (sheets Prices, Value-based prices, Headroom, Implementation), R/pex_io_f.R (script template), R/pex_app_f.R (the headroom kept with the results version, the value of implementation a reactive, both and the current price curve passed to the downloads; the value of implementation now uses the PSA only while it is current). Test added in test-pex_price_f.R (the file passes when run alone).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -29,3 +29,24 @@ test_that("pex_headroom gives the value-based price and the headroom (D265)", {
   expect_equal(at_head[2], at_head[1], tolerance = 1e-8)
   expect_gt(h$headroom, h$value_based_price)
 })
+
+test_that("prices, headroom and implementation go into the report, methods and workbook (L36)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 30, seed = 1)
+  pc <- pex_price_curve(psa, "c_lami", wtp = 30000)
+  hr <- pex_headroom(m, "c_lami", best = c(rr_comb = 0), wtp = 30000)
+  vi <- pex_implementation(psa, c(Monotherapy = 0.6, Combination = 0.4), wtp = 30000)
+  expect_identical(attr(hr, "best"), c(rr_comb = 0))
+  expect_identical(attr(vi, "n_sim"), 30L)
+  h <- pex_report(m, psa = psa, price_curve = pc, headroom = hr, implementation = vi)
+  expect_match(h, "Headroom of Combination", fixed = TRUE)
+  expect_match(h, "Monotherapy 60% and Combination 40%", fixed = TRUE)
+  md <- pex_methods(m, price_curve = pc, headroom = hr, implementation = vi)
+  expect_match(md, "## Prices and implementation", fixed = TRUE)
+  expect_match(md, "Fenwick E, Claxton K, Sculpher M", fixed = TRUE)
+  sheets <- names(.pex_xlsx_sheets(m, pex_run(m), NULL, NULL, NULL, NULL,
+                                   extra = list(price_curve = pc, headroom = hr,
+                                                implementation = vi)))
+  expect_true(all(c("Prices", "Headroom", "Implementation") %in% sheets))
+  expect_error(pex_methods(m, headroom = data.frame(a = 1)), "result of pex_headroom")
+})

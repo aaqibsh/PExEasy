@@ -77,6 +77,10 @@
 #' @param dcea Optional result of [pex_dcea()] for this model: how the health
 #'   gained and lost was shared among the groups, and the measures of
 #'   inequality.
+#' @param price_curve,headroom,implementation Optional results of
+#'   [pex_price_curve()], [pex_headroom()] and [pex_implementation()] for
+#'   this model: how the prices, the headroom and the value of implementation
+#'   were worked out.
 #'
 #' @return The text, invisibly when it is written to a file; for a Word
 #'   document, its bytes (a raw vector), invisibly.
@@ -100,7 +104,8 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
                         format = NULL, replicate = NULL, subgroups = NULL,
                         calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE,
                         oneway = NULL, verify = NULL, psa_scenarios = NULL,
-                        psa_subgroups = NULL, dcea = NULL) {
+                        psa_subgroups = NULL, dcea = NULL, price_curve = NULL,
+                        headroom = NULL, implementation = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
@@ -114,6 +119,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   if (!is.null(verify)) .pex_report_verify(verify, model, "pex_methods")
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_methods")
   .pex_check_dcea_result(dcea, model, "pex_methods")
+  .pex_check_price_results(price_curve, headroom, implementation, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
   blocks <- c(.pex_methods_head(model),
@@ -128,12 +134,15 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_psa_runs(psa_scenarios, psa_subgroups),
               .pex_methods_dcea(dcea),
+              .pex_methods_prices(price_curve, headroom, implementation),
               .pex_methods_verify(verify),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
               .pex_methods_severity(res),
               .pex_methods_results(res),
               .pex_methods_cheers(model, analyses),
-              .pex_methods_references(model, analyses, population, calibration, dcea))
+              .pex_methods_references(model, analyses, population, calibration, dcea,
+                                      prices = list(headroom = headroom,
+                                                    implementation = implementation)))
   # Sections leave out what does not apply as NULL.
   blocks <- Filter(Negate(is.null), blocks)
   if (format == "docx") {
@@ -3116,7 +3125,7 @@ li { margin: 0.2em 0; }"
 }
 
 .pex_methods_references <- function(model, analyses, population, calibration = NULL,
-                                    dcea = NULL) {
+                                    dcea = NULL, prices = list()) {
   url <- .pex_doc_url
   b <- .pex_budget(model)
   refs <- list(
@@ -3162,6 +3171,13 @@ li { margin: 0.2em 0; }"
                          "calibrating health policy models: a tutorial. Pharmacoeconomics.",
                          "2017;35(6):613-624. "),
                    url("https://doi.org/10.1007/s40273-017-0494-4")),
+    cosh = list(paste("Cosh E, Girling A, Lilford R, McAteer H, Young T. Investing in new",
+                      "medical technologies: a decision framework. J Commer Biotechnol.",
+                      "2007;13:263-271.")),
+    fenwick = list(paste("Fenwick E, Claxton K, Sculpher M. The value of implementation and",
+                         "the value of information: combined and uneven development. Med Decis",
+                         "Making. 2008;28(1):21-32. "),
+                   url("https://doi.org/10.1177/0272989X07308751")),
     love_koh = list(paste("Love-Koh J, Cookson R, Gutacker N, Patton T, Griffin S. Aggregate",
                           "distributional cost-effectiveness analysis of health technologies.",
                           "Value Health. 2019;22(5):518-526. "),
@@ -3213,9 +3229,11 @@ li { margin: 0.2em 0; }"
   used <- c(ades = voi && length(analyses$enbs) > 0L, alarid = voi,
             alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
             briggs = !is.null(analyses$replicate),
+            cosh = length(attr(prices$headroom, "best")) > 0L,
             elbasha = !model$type %in% c("des", "decision_tree") &&
               model$settings$correction %in% c("trapezoid", "simpson"),
             husereau = TRUE,
+            fenwick = !is.null(prices$implementation),
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),
             love_koh = !is.null(dcea),

@@ -13,7 +13,10 @@ pex_write_xlsx(
   psa_scenarios = NULL,
   psa_subgroups = NULL,
   dcea = NULL,
-  template = FALSE
+  template = FALSE,
+  price_curve = NULL,
+  headroom = NULL,
+  implementation = NULL
 )
 }
 \arguments{
@@ -33,6 +36,10 @@ the most cost-effective at the threshold.}
 and its groups.}
 
 \item{template}{\code{TRUE} for a template of the model's inputs (see Details).}
+
+\item{price_curve, headroom, implementation}{Optional results of
+\code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
+this model, each on a sheet.}
 }
 \value{
 \code{file}, invisibly.

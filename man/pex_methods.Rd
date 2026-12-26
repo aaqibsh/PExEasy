@@ -25,7 +25,10 @@ pex_methods(
   verify = NULL,
   psa_scenarios = NULL,
   psa_subgroups = NULL,
-  dcea = NULL
+  dcea = NULL,
+  price_curve = NULL,
+  headroom = NULL,
+  implementation = NULL
 )
 }
 \arguments{
@@ -99,6 +102,11 @@ population, was run.}
 \item{dcea}{Optional result of \code{\link[=pex_dcea]{pex_dcea()}} for this model: how the health
 gained and lost was shared among the groups, and the measures of
 inequality.}
+
+\item{price_curve, headroom, implementation}{Optional results of
+\code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
+this model: how the prices, the headroom and the value of implementation
+were worked out.}
 }
 \value{
 The text, invisibly when it is written to a file; for a Word
