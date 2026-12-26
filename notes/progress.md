@@ -28414,6 +28414,10 @@ R/input_f.R (`ast_as_list()` keeps a call to `function` as it is; `extract_eleme
 
 New R/pex_switching_f.R (`pex_two_stage()`, its print method), _pkgdown.yml. A simulation with a true time ratio of 1.6 (6,000 patients) gives 1.635 (1.52 to 1.76), and the adjusted control arm's survival at 1, 2 and 3 years 0.871, 0.603, 0.365 against the true 0.871, 0.608, 0.369 (observed with switching 0.892, 0.663, 0.442). New test file test-pex_switching_f.R (passes). IPCW is still to come (L44).
 
+## 11.211 The about page and README brought up to date
+
+Found by the tools survey's PExEasy rating (notes/tools-survey-2): the about page said nothing is kept when the page closes, but the browser keeps a copy of the model worked on (D143) and the website's files (D327); it and the README said simulations run only in R, but the website runs them since D181; and it listed costs entered only per cycle as a limitation, which D178 removed. vignettes/articles/about.Rmd, README.Rmd and README.md corrected.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

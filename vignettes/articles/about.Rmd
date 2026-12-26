@@ -48,17 +48,15 @@ This is version `r version`, the first public release.
   complete in the web version and in R. Their results agree, number by
   number, with published models and with 11 other R packages: see [the
   validation article](pexeasy_validation.html).
-- **Patient-level simulations** are built, checked and saved in both
-  versions, but run only in R: in the web version, *Run simulation* gives
-  the model file and an R script to run on your computer. They run on
-  PExEasy's simulation engine (adapted from WARDEN), checked against exact
-  results and against hesim and flexsurv.
+- **Patient-level simulations** run in both versions, on PExEasy's
+  simulation engine (adapted from WARDEN), checked against exact results
+  and against hesim and flexsurv. In the web version, the first run of a
+  visit installs the engine from the website itself, after showing its
+  size; for a long run, *Run simulation* also gives the model file and an R
+  script to run on your computer.
 
 Known limitations:
 
-- Costs are entered per cycle and utilities per year: a yearly cost in a
-  model with monthly cycles must be divided by 12. A unit for each cost is
-  planned.
 - Large analyses, such as a probabilistic analysis of thousands of samples
   of a large model, take longer in the web version than in R on your
   computer.
@@ -75,9 +73,13 @@ Each version's changes are listed in the [news](../news/index.html).
 **The web version** runs in your browser: R and the app run inside the page.
 The models, files and figures you open (model files, patient data, a figure
 of a Kaplan-Meier curve) are read in your browser and are not sent anywhere.
-Nothing is kept when you close the page, so save your model as a file
-first. The app keeps one cookie, `pexeasy_view`, for your choice of the
-guided or the expert view.
+The browser keeps a copy of the model you work on (without the patient
+data of page 6a) and offers it when the app opens again; on a shared
+computer, remove it with *Forget the copy in this browser* on the *Save the
+model* card, and save your model as a file to keep it. The browser also
+keeps the website's own files, so that the app opens without a network
+after the first visit. The app keeps one cookie, `pexeasy_view`, for your
+choice of the guided or the expert view.
 
 A link to a model holds the whole model, including any patient data in it,
 after the `#` sign, which browsers do not send to the website. Anyone who

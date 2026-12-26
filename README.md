@@ -93,9 +93,10 @@ article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
 ## Status
 
 This is version 1.0.0, the first public release. Markov models,
-partitioned survival models and decision trees are complete in the web
-version and in R; patient-level simulations are built in both but run
-only in R. [About
+partitioned survival models, decision trees and patient-level
+simulations are complete in the web version and in R; the web version
+installs the simulation engine from the website at a visit’s first
+simulation run. [About
 PExEasy](https://pexeasy.ipen.page/articles/about.html) lists the known
 limitations.
 
@@ -103,7 +104,8 @@ limitations.
 
 In the web version, R and the app run inside the web page: the models,
 files and figures you open are not sent anywhere, and a link keeps its
-model after the `#` sign, which browsers do not send to the website.
+model after the `#` sign, which browsers do not send to the website. The
+browser keeps a copy of the model you work on until you forget it.
 Cloudflare, which serves the website, sees the IP address of each visit
 and counts visits without keeping anything in your browser. In R,
 everything runs on your computer. [About
