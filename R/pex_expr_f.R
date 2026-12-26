@@ -37,11 +37,12 @@
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
                         "tp_gamma", "tp_gengamma", "tp_genf", "tp_spline", "tp_spline_odds",
-                        "tp_spline_normal", "tp_pwexp", "tp_fp")
+                        "tp_spline_normal", "tp_pwexp", "tp_fp", "tp_polyweibull")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
                      "surv_gamma", "surv_gengamma", "surv_genf", "surv_spline",
-                     "surv_spline_odds", "surv_spline_normal", "surv_pwexp", "surv_fp")
+                     "surv_spline_odds", "surv_spline_normal", "surv_pwexp", "surv_fp",
+                     "surv_polyweibull")
 # Spline curves take their coefficients and knots as c(...), and piecewise
 # exponential curves their times and rates (D269), the only places where
 # formulas allow c() (see .pex_check_ast()).
@@ -723,6 +724,11 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #'   be above 0. It is the generalized gamma as P falls to 0, and the
 #'   log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
 #'   \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
+#' * `tp_polyweibull()` (the poly-Weibull of Demiris, Lunn and Sharples 2015:
+#'   two Weibull hazards added together, item 209):
+#'   \eqn{S(t) = e^{-(t / scale1)^{shape1} - (t / scale2)^{shape2}}}{S(t) =
+#'   exp(-(t / scale1)^shape1 - (t / scale2)^shape2)}, whose hazard can fall
+#'   and then rise, as after surgery.
 #' * `tp_spline()`, `tp_spline_odds()` and `tp_spline_normal()`
 #'   (`flexsurvspline()`, the flexible parametric models of Royston and Parmar
 #'   2002): a natural cubic spline of log time,
@@ -1103,6 +1109,18 @@ tp_genf <- function(time, cycle_length, mu, sigma, Q, P) {
 
 #' @rdname pex_survival
 #' @export
+tp_polyweibull <- function(time, cycle_length, shape1, scale1, shape2, scale2) {
+  time <- .pex_check_tp(time, cycle_length, "tp_polyweibull")
+  .pex_check_positive(shape1, "shape1", "tp_polyweibull")
+  .pex_check_positive(scale1, "scale1", "tp_polyweibull")
+  .pex_check_positive(shape2, "shape2", "tp_polyweibull")
+  .pex_check_positive(scale2, "scale2", "tp_polyweibull")
+  log_s <- function(t) -(t / scale1)^shape1 - (t / scale2)^shape2
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
 tp_spline <- function(time, cycle_length, gamma, knots) {
   time <- .pex_check_tp(time, cycle_length, "tp_spline")
   log_s <- function(t) -exp(.pex_spline(t, gamma, knots, "tp_spline"))
@@ -1348,6 +1366,17 @@ surv_fp <- function(time, b0, b1, b2 = 0, p1, p2 = p1, step = 1) {
 
 #' @rdname pex_survival
 #' @export
+surv_polyweibull <- function(time, shape1, scale1, shape2, scale2) {
+  time <- .pex_check_time(time, "surv_polyweibull")
+  .pex_check_positive(shape1, "shape1", "surv_polyweibull")
+  .pex_check_positive(scale1, "scale1", "surv_polyweibull")
+  .pex_check_positive(shape2, "shape2", "surv_polyweibull")
+  .pex_check_positive(scale2, "scale2", "surv_polyweibull")
+  exp(-(time / scale1)^shape1 - (time / scale2)^shape2)
+}
+
+#' @rdname pex_survival
+#' @export
 surv_spline <- function(time, gamma, knots) {
   time <- .pex_check_time(time, "surv_spline")
   exp(-exp(.pex_spline(time, gamma, knots, "surv_spline")))
@@ -1537,6 +1566,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$tp_gamma <- tp_gamma
   env$tp_gengamma <- tp_gengamma
   env$tp_genf <- tp_genf
+  env$tp_polyweibull <- tp_polyweibull
   env$tp_spline <- tp_spline
   env$tp_spline_odds <- tp_spline_odds
   env$tp_spline_normal <- tp_spline_normal
@@ -1549,6 +1579,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$surv_gamma <- surv_gamma
   env$surv_gengamma <- surv_gengamma
   env$surv_genf <- surv_genf
+  env$surv_polyweibull <- surv_polyweibull
   env$surv_spline <- surv_spline
   env$surv_spline_odds <- surv_spline_odds
   env$surv_spline_normal <- surv_spline_normal

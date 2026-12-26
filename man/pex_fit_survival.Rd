@@ -30,7 +30,10 @@ pex_fit_survival(
   on_shape = NULL,
   time_upper = NULL,
   fixed = NULL,
-  start = NULL
+  start = NULL,
+  truncation = NULL,
+  custom = NULL,
+  bayes = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -69,7 +72,9 @@ names beside it.}
 \item{distributions}{Distributions to fit: any of \code{"exponential"},
 \code{"weibull"}, \code{"gompertz"}, \code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"} and
 \code{"gengamma"} (all of them by default), the generalized F \code{"genf"}, with
-four parameters (only when named), and spline curves on the hazard,
+four parameters (only when named), the poly-Weibull \code{"polyweibull"}, two
+Weibull hazards added (only when named, without groups, covariates or
+cure; item 209), and spline curves on the hazard,
 odds or normal scale with 1 to 5 internal knots, such as \code{"spline_2"},
 \code{"spline_odds_2"} or \code{"spline_normal_2"} (2 internal knots). In
 \code{plot()}, the fitted curves to draw (all of them by default).}
@@ -179,6 +184,34 @@ no standard error and is not counted in the AIC. Not with spline curves.}
 
 \item{start}{Starting values of estimates, as \code{fixed} names them, for a
 fit that does not converge from its own.}
+
+\item{truncation}{The name of a column of right-truncation times, for data
+seen only because the event happened by then, such as cases found
+looking back from a date (item 211): each person's contribution is
+divided by the chance of the event by their truncation time, 1 - S(R).
+\code{Inf} in a row is no truncation. Not with spline curves.}
+
+\item{custom}{A distribution of your own from \code{\link[=pex_survival_distribution]{pex_survival_distribution()}},
+or a list of them, fitted beside \code{distributions} (item 210), which can be
+\code{NULL} to fit only these. They take groups and covariates, on their
+\code{location}, but no cure model, effects on the shape, background hazards
+or external survival.}
+
+\item{bayes}{\code{NULL} (the default) for maximum likelihood, or \code{TRUE} or a
+list of settings for Bayesian fits (item 147): each curve asked for, but
+not the spline curves, is then also fitted by an adaptive random-walk
+Metropolis sampler started at its maximum likelihood fit, with normal
+priors on the estimates' scales (the log scale for positive parameters).
+The list can hold \code{draws} (kept per chain, 2000), \code{burn} (1000),
+\code{chains} (2), \code{seed} (1), \code{prior_sd} (10, the standard deviation of the
+priors centred at 0) and \code{prior}, a named list of priors \code{c(mean, sd)}
+for estimates named as in \code{fixed}, such as \code{list(shape = c(0, 0.5))}.
+The curve's values are then the posterior medians, its standard errors
+and correlations the posterior's, and its draws (\code{samples}) become a set
+of samples for the PSA when \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}} adds it; \code{summary()}
+adds the DIC, the largest split R-hat and the smallest effective sample
+size, which \code{\link[=pex_mcmc_diagnostics]{pex_mcmc_diagnostics()}} gives for each estimate. Not with
+\code{weights}.}
 
 \item{...}{Not used.}
 

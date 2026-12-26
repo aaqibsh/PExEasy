@@ -21,12 +21,16 @@
   gengamma = list(pars = c("mu", "sigma", "Q"), log_scale = c(FALSE, TRUE, FALSE),
                   location = "mu"),
   genf = list(pars = c("mu", "sigma", "Q", "P"), log_scale = c(FALSE, TRUE, FALSE, TRUE),
-              location = "mu")
+              location = "mu"),
+  # Two Weibull hazards added (item 209), fitted without groups or covariates.
+  polyweibull = list(pars = c("shape1", "scale1", "shape2", "scale2"),
+                     log_scale = rep(TRUE, 4L), location = "scale1")
 )
 # The curves fitted when no distributions are named: all but the generalized
 # F (item 141), which is slow and often fails to converge, as in flexsurv's
-# own examples.
-.pex_mle_default <- setdiff(names(.pex_mle_dists), "genf")
+# own examples, and the poly-Weibull, whose two hazards the data often cannot
+# tell apart.
+.pex_mle_default <- setdiff(names(.pex_mle_dists), c("genf", "polyweibull"))
 
 # The fits whose estimates start each fit, and an order in which every fit
 # comes after them.
@@ -34,9 +38,9 @@
                         gompertz = "exponential", loglogistic = "lognormal",
                         lognormal = "weibull", gamma = "exponential",
                         gengamma = c("weibull", "lognormal", "gamma"),
-                        genf = c("gengamma", "loglogistic"))
+                        genf = c("gengamma", "loglogistic"), polyweibull = "weibull")
 .pex_mle_fit_order <- c("exponential", "weibull", "gompertz", "gamma", "lognormal",
-                        "loglogistic", "gengamma", "genf")
+                        "loglogistic", "gengamma", "genf", "polyweibull")
 
 # Royston-Parmar spline curves (D112): the name of the survival helper and the
 # number of internal knots, 1 to 5, and the standard curve that starts each
@@ -251,6 +255,18 @@
     e <- dat$ev
     list(f = .pex_genf_logf(dat$t[e], p$mu[e], p$sigma[e], p$Q[e], p$P[e]),
          S = .pex_genf_logS(dat$t[s], p$mu[s], p$sigma[s], p$Q[s], p$P[s]))
+  },
+  # h = shape1 / t (t / scale1)^shape1 + shape2 / t (t / scale2)^shape2, its
+  # log as the log of a sum of exponentials.
+  polyweibull = function(p, dat, s) {
+    e <- dat$ev
+    l1 <- p$shape1 * (dat$lt - log(p$scale1))
+    l2 <- p$shape2 * (dat$lt - log(p$scale2))
+    log_s <- -(exp(l1) + exp(l2))
+    a1 <- log(p$shape1[e]) + l1[e]
+    a2 <- log(p$shape2[e]) + l2[e]
+    log_h <- pmax(a1, a2) + log1p(exp(-abs(a1 - a2))) - dat$lt[e]
+    list(f = log_h + log_s[e], S = log_s[s])
   }
 )
 
@@ -877,7 +893,9 @@
 #' @param distributions Distributions to fit: any of `"exponential"`,
 #'   `"weibull"`, `"gompertz"`, `"loglogistic"`, `"lognormal"`, `"gamma"` and
 #'   `"gengamma"` (all of them by default), the generalized F `"genf"`, with
-#'   four parameters (only when named), and spline curves on the hazard,
+#'   four parameters (only when named), the poly-Weibull `"polyweibull"`, two
+#'   Weibull hazards added (only when named, without groups, covariates or
+#'   cure; item 209), and spline curves on the hazard,
 #'   odds or normal scale with 1 to 5 internal knots, such as `"spline_2"`,
 #'   `"spline_odds_2"` or `"spline_normal_2"` (2 internal knots). In
 #'   `plot()`, the fitted curves to draw (all of them by default).
@@ -910,6 +928,31 @@
 #'   no standard error and is not counted in the AIC. Not with spline curves.
 #' @param start Starting values of estimates, as `fixed` names them, for a
 #'   fit that does not converge from its own.
+#' @param custom A distribution of your own from [pex_survival_distribution()],
+#'   or a list of them, fitted beside `distributions` (item 210), which can be
+#'   `NULL` to fit only these. They take groups and covariates, on their
+#'   `location`, but no cure model, effects on the shape, background hazards
+#'   or external survival.
+#' @param bayes `NULL` (the default) for maximum likelihood, or `TRUE` or a
+#'   list of settings for Bayesian fits (item 147): each curve asked for, but
+#'   not the spline curves, is then also fitted by an adaptive random-walk
+#'   Metropolis sampler started at its maximum likelihood fit, with normal
+#'   priors on the estimates' scales (the log scale for positive parameters).
+#'   The list can hold `draws` (kept per chain, 2000), `burn` (1000),
+#'   `chains` (2), `seed` (1), `prior_sd` (10, the standard deviation of the
+#'   priors centred at 0) and `prior`, a named list of priors `c(mean, sd)`
+#'   for estimates named as in `fixed`, such as `list(shape = c(0, 0.5))`.
+#'   The curve's values are then the posterior medians, its standard errors
+#'   and correlations the posterior's, and its draws (`samples`) become a set
+#'   of samples for the PSA when [pex_add_survival_fit()] adds it; `summary()`
+#'   adds the DIC, the largest split R-hat and the smallest effective sample
+#'   size, which [pex_mcmc_diagnostics()] gives for each estimate. Not with
+#'   `weights`.
+#' @param truncation The name of a column of right-truncation times, for data
+#'   seen only because the event happened by then, such as cases found
+#'   looking back from a date (item 211): each person's contribution is
+#'   divided by the chance of the event by their truncation time, 1 - S(R).
+#'   `Inf` in a row is no truncation. Not with spline curves.
 #' @param covariates Names of columns of patient characteristics, such as age
 #'   or sex, adjusted for as covariates on the location parameter, as
 #'   flexsurv's are by default (D300): numbers as they are, other columns as a
@@ -1092,7 +1135,8 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                              external = NULL, background = NULL, standardize = FALSE,
                              knots = NULL, weights = NULL, entry = NULL, robust = NULL,
                              link = "logistic", cure_covariates = NULL, on_shape = NULL,
-                             time_upper = NULL, fixed = NULL, start = NULL) {
+                             time_upper = NULL, fixed = NULL, start = NULL, truncation = NULL,
+                             custom = NULL, bayes = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -1192,10 +1236,30 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
              "censoring.")
     }
   }
+  # Right truncation (item 211): a person is in the data only because the
+  # event happened by their truncation time, so their contribution is
+  # divided by the chance of that, F(R) = 1 - S(R).
+  trunc_t <- NULL
+  if (!is.null(truncation)) {
+    trunc_t <- column("truncation", truncation)
+    if (!is.numeric(trunc_t) || any(is.na(trunc_t)) || any(trunc_t <= 0)) {
+      refuse(.pex_q(truncation), " must hold truncation times, numbers above 0 (Inf for none).")
+    }
+    bad <- which(trunc_t < t)
+    if (length(bad) > 0L) {
+      refuse("row ", bad[1L], ": the truncation time ", format(trunc_t[bad[1L]]), " is before ",
+             "the time ", format(t[bad[1L]]), "; each person's time is at or before it.")
+    }
+  }
+  bayes <- .pex_bayes_settings(bayes, fn)
+  if (!is.null(bayes) && !is.null(wv)) {
+    refuse("a Bayesian fit takes no 'weights': a weighted likelihood gives no posterior.")
+  }
   if (is.null(robust)) robust <- !is.null(wv)
   if (!isTRUE(robust) && !isFALSE(robust)) refuse("'robust' must be NULL, TRUE or FALSE.")
   ent <- if (is.null(entry_t)) integer(0) else which(entry_t > 0)
-  weighted <- !is.null(wv) || length(ent) > 0L || length(int_rows) > 0L
+  trn <- if (is.null(trunc_t)) integer(0) else which(is.finite(trunc_t))
+  weighted <- !is.null(wv) || length(ent) > 0L || length(int_rows) > 0L || length(trn) > 0L
   w_all <- if (is.null(wv)) rep(1, n) else wv
   levels <- NULL
   gi <- rep(1L, n)
@@ -1227,6 +1291,20 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
              " has no events, so its curve cannot be fitted.")
     }
   }
+  # Distributions of one's own (item 210) join the built-in ones here: these
+  # copies of the tables shadow the package's within this call.
+  custom <- .pex_custom_list(custom, fn)
+  if (length(custom) > 0L) {
+    .pex_mle_dists <- c(.pex_mle_dists, lapply(custom, function(d) {
+      list(pars = d$pars, log_scale = d$positive, location = d$location)
+    }))
+    .pex_mle_logfs <- c(.pex_mle_logfs, lapply(custom, .pex_custom_logfs))
+    .pex_mle_fit_order <- c(.pex_mle_fit_order, names(custom))
+    if (is.null(distributions)) distributions <- character(0)
+    if (is.character(distributions)) {
+      distributions <- c(distributions, setdiff(names(custom), distributions))
+    }
+  }
   if (!is.character(distributions) || length(distributions) == 0L || anyNA(distributions)) {
     refuse("'distributions' must name one or more of ",
            paste(.pex_q(names(.pex_mle_dists)), collapse = ", "), ", or spline curves such ",
@@ -1248,6 +1326,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   }
   if (length(splines) > 0L && !is.null(on_shape)) {
     refuse("spline curves take effects on gamma0 only: fit them without 'on_shape'.")
+  }
+  if (length(splines) > 0L && length(trn) > 0L) {
+    refuse("spline curves take no right-truncated data: fit them without 'truncation'.")
   }
   if (length(splines) > 0L && length(int_rows) > 0L) {
     refuse("spline curves take no interval-censored events: fit them without 'time_upper'.")
@@ -1431,6 +1512,24 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
              "values move it.")
     }
   }
+  # The poly-Weibull is fitted to one set of data without groups, covariates
+  # or cure (item 209); a distribution of one's own takes groups and
+  # covariates but no cure, effects on its shape, background hazards or
+  # external survival (item 210).
+  poly_note <- ""
+  poly_parts <- c(group = n_coef > 0L, covariates = n_cov > 0L, cure = cure != "none",
+                  on_shape = !is.null(on_shape), background = !is.null(background),
+                  external = !is.null(ext))
+  if ("polyweibull" %in% distributions && any(poly_parts)) {
+    poly_note <- paste0("not fitted: the poly-Weibull takes no '", names(which(poly_parts))[1L],
+                        "'; fit it to each group's rows alone")
+  }
+  own_parts <- poly_parts[c("cure", "on_shape", "background", "external")]
+  own_note <- if (any(own_parts)) {
+    paste0("not fitted: a distribution of your own takes no '", names(which(own_parts))[1L], "'")
+  } else {
+    ""
+  }
   fits <- list()
   for (dist in intersect(.pex_mle_fit_order, needed)) {
     spec <- .pex_mle_dists[[dist]]
@@ -1491,6 +1590,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       if (length(ent) > 0L) {
         v[ent] <- v[ent] - .pex_entry_logS(logfs, p, eta, ent, entry_t[ent], cure)
       }
+      if (length(trn) > 0L) {
+        ls <- .pex_entry_logS(logfs, p, eta, trn, trunc_t[trn], cure)
+        v[trn] <- v[trn] - log(-expm1(ls))
+      }
       v
     }
     person <- function(theta) {
@@ -1550,9 +1653,12 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
       0.5 * sum(((su - ext$survival) / ext$se)^2)
     }
-    theta0 <- .pex_mle_start(dist, fits, t_mid, d, gi, n_coef, cure != "none", n_cov,
-                             link = link, n_cure_cov = n_cc,
-                             n_shape = length(i_sg) + length(i_sc))
+    theta0 <- if (dist %in% names(custom)) {
+      .pex_custom_start(custom[[dist]], n_coef + n_cov)
+    } else {
+      .pex_mle_start(dist, fits, t_mid, d, gi, n_coef, cure != "none", n_cov, link = link,
+                     n_cure_cov = n_cc, n_shape = length(i_sg) + length(i_sc))
+    }
     # Starting values and values held fixed (E24); the optimizer moves the
     # others.
     # Only the curves asked for take them, not those fitted to start them.
@@ -1568,14 +1674,40 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       out[free] <- x
       out
     }
-    fit <- tryCatch(.pex_mle(\(x) nll(full(x)), theta0[free]),
+    starts <- list(theta0)
+    if (dist == "polyweibull") {
+      weibull <- if (isTRUE(fits$weibull$converged)) fits$weibull$theta[1:2]
+      starts <- .pex_polyweibull_starts(theta0, weibull, stats::median(t_mid), held$idx)
+    }
+    fit <- list(converged = FALSE)
+    for (s0 in starts) {
+      f <- tryCatch(.pex_mle(\(x) nll(full(x)), s0[free]),
                     pex_cure_floor = \(e) list(converged = FALSE))
+      better <- isTRUE(f$converged) &&
+        (!isTRUE(fit$converged) || f$log_likelihood > fit$log_likelihood)
+      if (better || (!isTRUE(fit$converged) && is.null(fit$note))) fit <- f
+    }
+    if (dist == "polyweibull" && poly_note != "") fit <- list(converged = FALSE, note = poly_note)
+    if (dist %in% names(custom) && own_note != "") fit <- list(converged = FALSE, note = own_note)
     if (isTRUE(fit$converged)) {
       if (robust) fit$cov <- .pex_sandwich(\(x) person(full(x)), fit$theta, fit$cov, w_all)
       cv <- matrix(0, length(theta0), length(theta0))
       cv[free, free] <- fit$cov
       fit$cov <- cv
       fit$theta <- full(fit$theta)
+      # The component with the smaller shape first, so that the same fit
+      # always reads the same (the likelihood is the same either way), unless
+      # values are held.
+      if (dist == "polyweibull" && length(held$idx) == 0L && fit$theta[1L] > fit$theta[3L]) {
+        o <- c(3L, 4L, 1L, 2L)
+        fit$theta <- fit$theta[o]
+        fit$cov <- fit$cov[o, o]
+      }
+      # A Bayesian fit (item 147): the posterior from the maximum likelihood
+      # fit, for the curves asked for.
+      if (!is.null(bayes) && own) {
+        fit$bayes <- .pex_bayes_fit(\(x) -nll(full(x)), fit, free, names_here, bayes)
+      }
     }
     fit$free <- free
     # A generalized F whose likelihood keeps rising as P falls to 0 has no
@@ -1682,7 +1814,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     } else {
       helper <- dist
       spec <- .pex_mle_dists[[dist]]
-      label <- .pex_fit_label(dist, cure_spec)
+      label <- if (dist %in% names(custom)) custom[[dist]]$label else .pex_fit_label(dist, cure_spec)
     }
     n_par <- length(spec$pars)
     anc_name <- if (spline) NA_character_ else unname(.pex_mle_shape[dist])
@@ -1695,7 +1827,13 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                       parameters = k, log_likelihood = NA_real_, aic = NA_real_,
                       bic = NA_real_, bic_events = NA_real_, converged = fit$converged,
                       note = fit$note)
+    if (!is.null(bayes)) row[c("dic", "rhat", "ess")] <- NA_real_
     if (!fit$converged) return(list(row = row, curve = NULL))
+    if (!is.null(fit$bayes)) {
+      row$dic <- fit$bayes$dic
+      row$rhat <- max(fit$bayes$rhat)
+      row$ess <- min(fit$bayes$ess)
+    }
     ll <- fit$log_likelihood
     n_events <- length(dat$ev) + length(int_rows)
     statistics <- list(n = n, events = n_events, log_likelihood = ll, aic = -2 * ll + 2 * k,
@@ -1721,6 +1859,18 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     if (n_cc > 0L) a[i_cure[1L], i_cure[1L + n_coef + seq_len(n_cc)]] <- -z$means[cure_cols]
     theta <- drop(a %*% theta)
     v <- a %*% v %*% t(a)
+    # A Bayesian fit's draws of every estimate, held ones included, on the
+    # curve's scale (centring undone, as for the estimates).
+    bayes_est <- NULL
+    if (!is.null(fit$bayes)) {
+      b <- fit$bayes
+      nd <- dim(b$chains)[1L]
+      nc <- dim(b$chains)[2L]
+      full_draws <- matrix(fit$theta, nd * nc, length(fit$theta), byrow = TRUE)
+      full_draws[, fit$free] <- matrix(b$chains, ncol = length(fit$free))
+      bayes_est <- c(b[c("acceptance", "dic", "p_d", "prior")],
+                     list(draws = full_draws %*% t(a), n_draws = nd, n_chains = nc))
+    }
     # Each block of coefficients: its estimates, names, the parameter it acts
     # on, the columns of its covariates and its design over the rows.
     cn <- colnames(z$x)
@@ -1762,7 +1912,12 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                                 owner = unlist(lapply(blocks, `[[`, "owner")) %||% character(0),
                                 column = unlist(lapply(blocks, `[[`, "column")) %||%
                                   character(0)),
-                knots = fit$knots, statistics = statistics, cure = cure_spec)
+                knots = fit$knots, statistics = statistics, cure = cure_spec,
+                custom = custom[[dist]], label = if (dist %in% names(custom)) label)
+    if (!is.null(bayes_est)) {
+      bayes_est$draws <- bayes_est$draws[, ord, drop = FALSE]
+      est$bayes <- bayes_est
+    }
     curve <- .pex_fit_curve(est, name, unit, clock, fn)
     if (!is.null(combos)) {
       labels <- if (is.null(levels)) data.frame(row.names = 1L) else
@@ -1924,6 +2079,33 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
 # contains, so that it fits at least as well; a cure fit also keeps that
 # fit's cure fraction, and effects on the shape carry over as the shapes do
 # (.pex_shape_start_factor).
+# A poly-Weibull's starting values from a Weibull's log shape and log scale
+# `w` (item 209): shapes the Weibull's times exp(-spread) and exp(spread),
+# each component half of the Weibull's cumulative hazard H at the median time
+# m, (m / scale_k)^shape_k = H(m) / 2.
+.pex_polyweibull_start <- function(w, m, spread) {
+  shape <- exp(w[1L])
+  log_half <- log(0.5) + shape * (log(m) - w[2L])
+  pars <- vapply(c(-spread, spread), function(sp) {
+    a <- shape * exp(sp)
+    c(log(a), log(m) - log_half / a)
+  }, numeric(2))
+  as.vector(pars)
+}
+
+# The starts a poly-Weibull fit tries (item 209), as its likelihood often has
+# more than one maximum: the first from .pex_mle_start(), then splits of the
+# Weibull's shape that are wider and narrower, its held values kept.
+.pex_polyweibull_starts <- function(theta0, weibull, m, held) {
+  if (is.null(weibull)) return(list(theta0))
+  out <- lapply(c(0.5, 1, 1.5, 0.25), function(sp) {
+    x <- .pex_polyweibull_start(weibull, m, sp)
+    x[held] <- theta0[held]
+    x
+  })
+  c(list(theta0), out[-1L])
+}
+
 .pex_mle_start <- function(dist, fits, t, d, gi, n_coef, cure = FALSE, n_cov = 0L,
                            link = "logistic", n_cure_cov = 0L, n_shape = 0L) {
   sources <- Filter(\(s) isTRUE(fits[[s]]$converged), .pex_mle_starts[[dist]])
@@ -1992,7 +2174,12 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       if (is.null(from)) "none" else from,
       none = c(mean(lt), log(spread * sqrt(6) / pi), 0, 0, rep(0, n_coef_all)),
       gengamma = c(w[1L], w[2L], w[3L], log(0.01), coef(3L)),
-      loglogistic = c(w[2L], log(sqrt(2)) - w[1L], 0, 0, coef(2L)))
+      loglogistic = c(w[2L], log(sqrt(2)) - w[1L], 0, 0, coef(2L))),
+    # The Weibull split into a falling and a rising hazard, each half of its
+    # cumulative hazard at the median time (.pex_polyweibull_starts() tries
+    # other splits).
+    polyweibull = .pex_polyweibull_start(if (is.null(from)) c(0, -exponential[1L]) else w[1:2],
+                                         stats::median(t), 0.5)
   )
   if (!cure) return(c(start, on_shape))
   if (!is.null(from)) return(c(start, cure_from, on_shape))
@@ -2381,6 +2568,15 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 # (1 - theta) h_u S_u / (theta + (1 - theta) S_u) (mixture) or
 # -log(theta) h_u S_u (non-mixture).
 .pex_fit_hazard_values <- function(curve, row, time) {
+  # A distribution of one's own (item 210): -d log S / dt by central
+  # differences of its survival formula.
+  if (!is.null(curve$curve$custom)) {
+    e <- 1e-5 * pmax(time, 1e-6)
+    up <- .pex_fit_survival_values(curve, row, time + e)
+    down <- .pex_fit_survival_values(curve, row, pmax(time - e, 0))
+    per_year <- c(years = 1, months = 12, weeks = 365.25 / 7, days = 365.25)[[curve$curve$unit]]
+    return((log(down) - log(up)) / (time + e - pmax(time - e, 0)) / per_year)
+  }
   env <- new.env(parent = .pex_sandbox())
   p <- curve$parameters
   for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
@@ -2430,7 +2626,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
               gengamma = exp(.pex_gengamma_logf(t, a[[2L]], a[[3L]], a[[4L]]) -
                                .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])),
               genf = exp(.pex_genf_logf(t, a[[2L]], a[[3L]], a[[4L]], a[[5L]]) -
-                           .pex_genf_logS(t, a[[2L]], a[[3L]], a[[4L]], a[[5L]])))
+                           .pex_genf_logS(t, a[[2L]], a[[3L]], a[[4L]], a[[5L]])),
+              polyweibull = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1) +
+                a[[4L]] / a[[5L]] * (t / a[[5L]])^(a[[4L]] - 1))
   cure <- curve$curve$cure
   if (is.null(cure)) return(h)
   theta <- value(.pex_parse(curve$formulas$cure_fraction[row], "plot"))

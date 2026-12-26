@@ -28566,6 +28566,14 @@ Done: lifetime horizon, carbon footprint (new R/pex_cohort_tools_f.R); resource 
 
 Done: diagram shares and the cohort animation card with stepping; run on demand and the watch window in the Status panel; tints in the grids; patient event stepping; chart builder (`pex_chart_data()`, `pex_chart()`), templates (`pex_fill_template()`), precomputed results (`pex_precompute()`) in new R/pex_custom_f.R and app cards; drag-to-zoom on every app plot; example clinic_sim; article developers.Rmd. Tests written in test-pex_custom_f.R, test-pex_plot_f.R, test-pex_des_f.R and test-pex_app_f.R, not run (D157). Smoke checks: charts drawn; template gives the ICER 6,276; nine precomputed combinations, Combination optimal in all; clinic utilization 88% and 60%.
 
+## Batch 16: survival fits (items 147, 209, 210, 211, 216, 226; D364)
+
+Built: right truncation, poly-Weibull curves and formula functions, distributions of one's own, Bayesian fits with samples sets, MCMC diagnostics, competing risks mixtures (see D364). New files: R/pex_survival_custom_f.R, R/pex_mcmc_f.R, R/pex_competing_fit_f.R.
+
+Smoke checks (not the test suite): truncated Weibull shape 1.47 and scale 4.00 (true 1.5, 4; ignoring truncation 1.58, 2.73); poly-Weibull shapes 0.48 and 3.86 (true 0.5, 4), hazards near the truth, AIC far below the Weibull's; a Weibull of one's own equals the built-in one to every digit shown; a log-logistic of one's own with a numerical hazard equals the built-in one; Bayesian Weibull with groups: medians within 1% of the MLE, R-hat 1.01-1.04, 2 seconds for two curves; mixture shares 0.396/0.604 (true 0.4/0.6) and Weibull parameters within 2%; the per-cycle probabilities add up to 1 - S(t + h)/S(t) exactly.
+
+Tests written, not run (D157): test-pex_fit_survival_f.R (truncation against flexsurv's rtrunc, poly-Weibull, own distributions, Bayesian fits), test-pex_expr_f.R (polyweibull functions), test-pex_competing_fit_f.R and test-pex_mcmc_f.R (new).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

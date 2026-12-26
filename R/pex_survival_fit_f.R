@@ -15,6 +15,7 @@
                      weibull_ph = "Weibull, proportional hazards", gompertz = "Gompertz",
                      loglogistic = "log-logistic", lognormal = "lognormal", gamma = "gamma",
                      gengamma = "generalized gamma", genf = "generalized F",
+                     polyweibull = "poly-Weibull",
                      spline = "spline, hazard scale",
                      spline_odds = "spline, odds scale", spline_normal = "spline, normal scale")
 
@@ -1024,6 +1025,11 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   v <- est$cov
   knots <- est$knots
   estimates <- est$estimates
+  # A Bayesian fit (item 147): the posterior medians and covariance.
+  if (!is.null(est$bayes)) {
+    estimates <- apply(est$bayes$draws, 2L, stats::median)
+    v <- stats::cov(est$bayes$draws[, opt, drop = FALSE])
+  }
   n_est <- length(estimates)
   cure <- est$cure
   link <- if (!is.null(cure)) .pex_cure_links[[cure$link]]
@@ -1051,7 +1057,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     refuse(.pex_q(reserved[1L]), " is a reserved name: choose another 'name'.")
   }
 
-  label <- .pex_fit_label(helper, cure, knots)
+  label <- est$label %||% .pex_fit_label(helper, cure, knots)
   on_log <- c(log_scale, rep(FALSE, length(coefs)))
   coef_text <- character(0)
   if (length(coefs) > 0L) {
@@ -1103,7 +1109,15 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   }, "")
   formulas <- patterns$labels
   surv_at_start <- paste0("surv_", helper, "(", clock, per_year, ", ", arguments, ")")
-  if (is.null(cure)) {
+  if (!is.null(est$custom)) {
+    # A distribution of one's own (item 210): its cumulative hazard written
+    # out with the model's time and the parameters.
+    end <- if (nzchar(per_year)) paste0("(", clock, " + cycle_length)", per_year) else
+      paste0(clock, " + cycle_length")
+    own <- .pex_custom_formulas(est$custom, rows, parameter_text, paste0(clock, per_year), end)
+    formulas$survival <- own$survival
+    formulas$probability <- own$probability
+  } else if (is.null(cure)) {
     formulas$survival <- surv_at_start
     formulas$probability <- paste0("tp_", helper, "(", clock, per_year, ", cycle_length",
                                    per_year, ", ", arguments, ")")
@@ -1129,6 +1143,21 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   out <- list(parameters = parameters, correlations = correlations, formulas = formulas)
   curve <- list(name = name, distribution = helper, label = label, unit = unit, clock = clock)
   if (!is.null(knots)) curve$knots <- unname(knots)
+  if (!is.null(est$custom)) {
+    curve$custom <- est$custom[c("name", "label", "cumhaz", "hazard", "pars", "location")]
+  }
+  if (!is.null(est$bayes)) {
+    b <- est$bayes
+    draws <- b$draws[, opt, drop = FALSE]
+    colnames(draws) <- par_names[opt]
+    natural <- draws
+    natural[, on_log[opt]] <- exp(draws[, on_log[opt]])
+    out$samples <- as.data.frame(natural)
+    chains <- array(draws, c(b$n_draws, b$n_chains, length(opt)),
+                    dimnames = list(NULL, NULL, par_names[opt]))
+    out$bayes <- list(chains = chains, acceptance = b$acceptance, rhat = .pex_rhat(chains),
+                      ess = .pex_ess(chains), dic = b$dic, p_d = b$p_d, prior = b$prior)
+  }
   if (!is.null(cure)) {
     curve$cure <- if (cure$mixture) "mixture" else "non_mixture"
     curve$link <- cure$link
@@ -1368,6 +1397,15 @@ print.pex_survival_fit <- function(x, ...) {
     wt <- x$weights
     cat("Weights: ", paste0(wt$label, " ", format(round(wt$weight, 3), nsmall = 3),
                             collapse = ", "), "\n", sep = "")
+  }
+  if (!is.null(x$bayes)) {
+    b <- x$bayes
+    cat("Bayesian fit: ", dim(b$chains)[2L], " chains of ",
+        prettyNum(dim(b$chains)[1L], big.mark = ","), " draws, ",
+        format(round(100 * mean(b$acceptance))), "% accepted; largest R-hat ",
+        format(round(max(b$rhat), 3), nsmall = 3), ", smallest effective sample size ",
+        prettyNum(round(min(b$ess)), big.mark = ","), "; DIC ", format(round(b$dic, 2), nsmall = 2),
+        "; values are posterior medians\n", sep = "")
   }
   st <- x$statistics
   if (!is.null(st)) {
@@ -1773,9 +1811,10 @@ pex_combine_relative <- function(x, table = "life_table", age) {
 #' pex_run(m)$summary
 pex_add_survival_fit <- function(model, x) {
   model <- .pex_read_model(model, "pex_add_survival_fit")
-  if (!inherits(x, "pex_survival_fit")) {
+  if (!inherits(x, c("pex_survival_fit", "pex_competing_fit"))) {
     stop("pex_add_survival_fit(): 'x' must be a curve from pex_survival_fit(), ",
-         "pex_fit_survival() or pex_survival_curve().", call. = FALSE)
+         "pex_fit_survival() or pex_survival_curve(), or a fit from pex_fit_competing().",
+         call. = FALSE)
   }
   p <- x$parameters
   used <- intersect(p$name, c(model$calculations$name, model$tables$name))
@@ -1805,5 +1844,9 @@ pex_add_survival_fit <- function(model, x) {
     out$tables <- rbind(old[!old$name %in% tb$name, , drop = FALSE],
                         .pex_df(tb[c("name", "x", "y")], "tables"))
   }
-  .pex_as_model(out)
+  out <- .pex_as_model(out)
+  # A Bayesian curve's posterior draws (item 147): a set of samples for the
+  # PSA, named after the curve.
+  if (!is.null(x$samples)) out <- pex_set_samples(out, x$samples, set = x$curve$name)
+  out
 }

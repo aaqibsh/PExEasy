@@ -826,6 +826,15 @@ test_that("test_positive(), ppv() and npv() revise a probability by a test (item
   expect_error(ppv(1.2, 0.9, 0.8), "prevalence")
 })
 
+test_that("surv_polyweibull() and tp_polyweibull() add two Weibull hazards (item 209)", {
+  t <- c(0.5, 2, 7)
+  expect_equal(surv_polyweibull(t, 0.5, 30, 4, 6),
+               surv_weibull(t, 0.5, 30) * surv_weibull(t, 4, 6))
+  expect_equal(tp_polyweibull(2, 1, 0.5, 30, 4, 6),
+               1 - surv_polyweibull(3, 0.5, 30, 4, 6) / surv_polyweibull(2, 0.5, 30, 4, 6))
+  expect_error(surv_polyweibull(1, 0.5, 30, -4, 6), "shape2")
+})
+
 test_that("surv_genf() and tp_genf() are flexsurv's generalized F (item 141)", {
   skip_if_not_installed("flexsurv")
   t <- c(0.3, 1, 2.5, 6, 20)

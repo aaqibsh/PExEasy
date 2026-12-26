@@ -1232,6 +1232,83 @@ test_that("interval-censored events give flexsurv's likelihood (E21)", {
                                 time_upper = "hi"), "interval-censored")
 })
 
+test_that("right-truncated data give flexsurv's likelihood (item 211)", {
+  skip_if_not_installed("flexsurv")
+  set.seed(3)
+  tt <- rweibull(2000, 1.5, 4)
+  rr <- runif(2000, 0.5, 8)
+  d <- data.frame(time = tt, status = 1, trunc = rr)[tt <= rr, ]
+  px <- pex_fit_survival(d, "time", "status", "w", distributions = "weibull",
+                         truncation = "trunc")
+  fs <- flexsurv::flexsurvreg(survival::Surv(time, status) ~ 1, data = d, dist = "weibull",
+                              rtrunc = d$trunc)
+  expect_equal(px$weibull$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  expect_error(pex_fit_survival(transform(d, trunc = time / 2), "time", "status", "w",
+                                truncation = "trunc"), "before")
+  expect_error(pex_fit_survival(d, "time", "status", "w", distributions = "spline_1",
+                                truncation = "trunc"), "right-truncated")
+})
+
+test_that("poly-Weibull curves add two Weibull hazards (item 209)", {
+  set.seed(11)
+  t1 <- rweibull(3000, 0.5, 30)
+  t2 <- rweibull(3000, 4, 6)
+  cens <- runif(3000, 2, 10)
+  d <- data.frame(time = pmin(t1, t2, cens), status = as.integer(pmin(t1, t2) <= cens))
+  f <- pex_fit_survival(d, "time", "status", "pw", distributions = c("weibull", "polyweibull"))
+  p <- f$polyweibull$parameters
+  expect_equal(p$name, paste0("pw_", c("shape1", "scale1", "shape2", "scale2")))
+  expect_equal(p$value[c(1, 3, 4)], c(0.5, 4, 6), tolerance = 0.1)
+  expect_lt(f$polyweibull$statistics$aic, f$weibull$statistics$aic)
+  expect_equal(f$polyweibull$formulas$survival,
+               "surv_polyweibull(time, pw_shape1, pw_scale1, pw_shape2, pw_scale2)")
+  d$arm <- rep(c("A", "B"), 1500)
+  g <- pex_fit_survival(d, "time", "status", "pw", group = "arm",
+                        distributions = c("weibull", "polyweibull"))
+  expect_match(summary(g)$note[summary(g)$distribution == "polyweibull"], "no 'group'")
+})
+
+test_that("a distribution of one's own fits as the built-in one it writes out (item 210)", {
+  skip_if_not_installed("flexsurv")
+  own <- pex_survival_distribution("own_weibull", "(t / b)^a", start = c(a = 1, b = 5),
+                                   location = "b")
+  f <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                        distributions = "weibull", custom = own)
+  expect_equal(f$own_weibull$statistics$log_likelihood, f$weibull$statistics$log_likelihood,
+               tolerance = 1e-8)
+  expect_equal(f$own_weibull$parameters$value, f$weibull$parameters$value, tolerance = 1e-5)
+  expect_equal(f$own_weibull$parameters$se, f$weibull$parameters$se, tolerance = 1e-4)
+  numeric_d <- pex_survival_distribution("own_ll", "log(1 + pmax(t, 0)^a / b)",
+                                         start = c(a = 1.2, b = 20))
+  expect_true(is.na(numeric_d$hazard))
+  g <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = NULL,
+                        custom = numeric_d)
+  expect_named(g, "own_ll")
+  expect_error(pex_survival_distribution("weibull", "(t / b)^a", c(a = 1, b = 5)), "has")
+  expect_error(pex_survival_distribution("x", "(t / b)^a", c(a = 1, t = 5)), "cannot name")
+  expect_error(pex_survival_distribution("x", "system(t)", c(a = 1)), "not allowed")
+})
+
+test_that("Bayesian fits give posterior draws that become a set of samples (item 147)", {
+  skip_if_not_installed("flexsurv")
+  f <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                        bayes = list(draws = 1000, burn = 500))
+  mle <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  w <- f$weibull
+  expect_equal(w$parameters$value, mle$weibull$parameters$value, tolerance = 0.03)
+  expect_equal(dim(w$bayes$chains), c(1000L, 2L, 2L))
+  expect_named(w$samples, c("rfs_shape", "rfs_scale"))
+  expect_true(all(c("dic", "rhat", "ess") %in% names(summary(f))))
+  expect_lt(max(pex_mcmc_diagnostics(w)$rhat), 1.1)
+  m <- pex_add_survival_fit(pex_example("hiv"), w)
+  expect_equal(m$parameters$dist[m$parameters$name %in% c("rfs_shape", "rfs_scale")],
+               c("samples", "samples"))
+  expect_error(pex_fit_survival(transform(flexsurv::bc, w = 1), "recyrs", "censrec", "rfs",
+                                weights = "w", bayes = TRUE), "no 'weights'")
+  expect_error(pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                                bayes = list(draw = 10)), "not a setting")
+})
+
 test_that("pex_add_curve_scenarios adds every combination of several averages (item 167)", {
   skip_if_not_installed("flexsurv")
   f1 <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "pfs",

@@ -271,8 +271,9 @@ or not planned elsewhere in this list: other languages (L04, item 74), network m
 | 143 | Runs on a server or a cluster | Survey L35, L43. PExEasy runs in the browser or in R on one computer; a server breaks the free, private website (see Not recommended). | Deferred |
 | 144 | Bayesian networks and influence diagrams | Survey A13 to A15, A17 to A20, F12. Another kind of decision model, with probabilistic inference; a project of its own. A noisy-OR of independent causes is already `combine_prob()`. | Deferred |
 | 145 | Agent-based, spatial and system dynamics models | Survey C37 to C41. Other kinds of simulation; infectious disease and transmission stay out for good. | Deferred |
-| 146 | Markov decision processes and reinforcement learning | Survey A16, F08. Policies optimized over states; a project of its own. The best strategy per state and cycle over a Markov model's strategies (backward induction) would be feasible in base R; POMDPs and reinforcement learning are not. | Deferred |
-| 147 | Bayesian survival fits | Survey E03. Feasible without Stan or JAGS: a random-walk Metropolis sampler on PExEasy's own likelihoods, with priors you set, that runs in the browser too (slower than Stan). Claude's call: recommended. | Recommended |
+| 146 | Markov decision processes (optimal policies) | Survey A16, F08. To build (your choice, 26 Dec 2026), as an option of Markov cohort models: the best strategy in each state at each cycle at a threshold, by backward induction, with its value against each fixed strategy, a policy map and an app card. POMDPs and reinforcement learning stay out. | Chosen |
+| 262 | POMDPs and reinforcement learning | Split from item 146 on 26 Dec 2026 (your choice: deferred). Policies when the true state is hidden and only test results are seen (partially observable Markov decision processes), and policies learned by trial and error over many simulations (reinforcement learning): research-grade, slow, hard to validate and a poor fit for the browser. Item 146 builds the plain Markov decision process. | Deferred |
+| 147 | Bayesian survival fits | Survey E03. Feasible without Stan or JAGS: a random-walk Metropolis sampler on PExEasy's own likelihoods, with priors you set, that runs in the browser too (slower than Stan). Claude's call: recommended. | Done |
 | 148 | EVPPI by INLA, BART or MARS | Survey I05 to I07. Each needs a new package; the regression and Gaussian process methods cover the need. | Deferred |
 | 149 | Zoomable, interactive charts | Survey K18. Done without a charting library: drag over any app plot to zoom, double-click to reset (item 204), with the readout line under each plot. | Done |
 | 150 | User code, outside programs, plug-ins and databases | Survey H37, L39, L40, D18. Against the formula sandbox that keeps strangers' model files safe (D21); in R, users can already write their own code around PExEasy. | Deferred |
@@ -356,14 +357,14 @@ recommended; each waits on your choice.
 |---|---|---|---|---|---|
 | 207 | Exact time in each state for models of rates | Survey B04. With yearly rates, each cycle's time in each state integrated exactly (the exponential of an augmented matrix) instead of a half-cycle correction: continuous-time results on the cycles. | Med | S | Recommended |
 | 208 | Matrix functions in simulation formulas | Survey D04. solve(), det(), chol(), crossprod() and a matrix power beside %*%, t() and diag(). | Low | S | Recommended |
-| 209 | Poly-Weibull survival fits | Survey E14. A sum of two or more Weibull hazards, such as one per cause, fitted and used as a curve in formulas. | Med | M | Recommended |
-| 210 | Survival distributions of your own | Survey E15. A hazard written as a formula with its parameters, fitted to data by maximum likelihood and used as a curve. | Med | M | Recommended |
-| 211 | Right-truncated survival data | Survey E22. Fits to data seen only when the event happened before a date, beside the delayed entry already there. | Low | S | Recommended |
+| 209 | Poly-Weibull survival fits | Survey E14. A sum of two or more Weibull hazards, such as one per cause, fitted and used as a curve in formulas. | Med | M | Done |
+| 210 | Survival distributions of your own | Survey E15. A hazard written as a formula with its parameters, fitted to data by maximum likelihood and used as a curve. | Med | M | Done |
+| 211 | Right-truncated survival data | Survey E22. Fits to data seen only when the event happened before a date, beside the delayed entry already there. | Low | S | Done |
 | 212 | A fixed probability turned into a Weibull form | Survey F03. A formula function giving each cycle's Weibull probability that matches a fixed probability over a period, for a chosen shape, such as before calibrating the shape. | Low | S | Recommended |
 | 213 | Limits on outputs in the optimizer | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Low | S | Recommended |
 | 214 | Regression models fitted to data | Survey F10. Linear, logistic and Poisson regressions (base R's glm()) of patient data, their coefficients and covariance put into the model as parameters, such as risk equations. | Med | M | Recommended |
 | 215 | Low and high versions of tables in the one-way analysis | Survey G15. A table's low and high versions, such as a life table 20% lower and higher, as inputs of the one-way analysis and its tornado. | Med | M | Recommended |
-| 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Low | S | Recommended |
+| 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Low | S | Done |
 | 217 | Value of information by restructuring a tree | Survey I02. The value of knowing a chance node's outcome before choosing, found by moving the node before the decision, as decision-analysis software does. | Med | M | Recommended |
 | 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | High | M | Recommended |
 | 219 | Logic nodes in trees | Survey A04. A node kind whose branches carry conditions, the first true one taken, instead of probabilities of 1 and C. | Low | S | Optional |
@@ -373,7 +374,7 @@ recommended; each waits on your choice.
 | 223 | Two simulations joined into one | Survey C36. The events and items of two simulations combined with prefixes, for several diseases at once. | Low | M | Optional |
 | 224 | Parameters that are vectors | Survey D03. A parameter holding a vector, read by index in formulas; lookup tables with two keys already cover most uses. | Low | M | Optional |
 | 225 | Tables with several value columns | Survey D14. A table read by column name, such as costs by age for several resources. | Low | S | Optional |
-| 226 | Competing risks as a mixture model | Survey E27. The probability of each cause and the time to it given that cause, fitted together. | Low | M | Optional |
+| 226 | Competing risks as a mixture model | Survey E27. The probability of each cause and the time to it given that cause, fitted together. | Low | M | Done |
 | 227 | Copulas other than the Gaussian | Survey E76, H17. Clayton, Gumbel, Frank and t copulas for the PSA's dependence, fitted to data by Kendall's tau. | Low | M | Optional |
 | 228 | Statistics and tests of data in the app | Survey F09. Summaries, correlations and standard tests of an uploaded table. | Low | M | Optional |
 | 229 | Smoothing and ARIMA forecasts | Survey F11. Exponential smoothing and autoregressive models (base R) beside pex_forecast()'s trends. | Low | S | Optional |
@@ -403,10 +404,10 @@ recommended; each waits on your choice.
 | 253 | Routing by trained machine-learning models | Survey C26. Models in other languages cannot run inside the formula sandbox; a fitted regression's coefficients already can. | Low | L | Not recommended |
 | 254 | Saving and resuming a running simulation | Survey C33. The engine's event queue lives in compiled code; the warm-up covers the main use. | Low | L | Not recommended |
 | 255 | Automatic names for inputs | Survey D11. A spreadsheet's need: every input in PExEasy has a name. | Low | S | Not recommended |
-| 256 | Interactive value dossiers | Survey K33. A dossier tool of its own; the report, slides and Present page cover the model's part. | Low | L | Not recommended |
+| 256 | Interactive value dossiers | Survey K33. Moved to section 4, after the release (your choice, 26 Dec 2026). | Low | L | Moved |
 | 257 | An AI assistant | Survey L05. Needs a server and an API key, and would send models elsewhere; the website keeps them in the browser. | Low | L | Not recommended |
 | 258 | Inputs changed while a simulation runs | Survey L24. Runs take seconds; inputs change between runs. | Low | M | Not recommended |
-| 259 | Exact fractions | Survey L51. Rounding errors are far below any decision's precision. | Low | M | Not recommended |
+| 259 | Exact fractions | Survey L51. Cancelled on 26 Dec 2026 (your choice): rounding errors are far below any decision's precision. | Low | M | Cancelled |
 | 260 | Pausing a running simulation | Survey M15. The engine runs as one call; stepping through a run afterwards is there (item 200). | Low | L | Not recommended |
 | 261 | Version control from inside the tool | Survey M27. Needs git in the browser or a server; model files and R scripts go into git outside. | Low | L | Not recommended |
 
@@ -547,9 +548,10 @@ Engine (WARDEN's code), Data, Code health.
 ## 4. After the release
 
 Work that waits until version 1.0.0 is out (your choices: the live Excel model on 25
-December 2026, the paper on 26 December 2026).
+December 2026, the paper and interactive value dossiers on 26 December 2026).
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. | Med | M | Right after release |
 | 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | After release |
+| 256 | Interactive value dossiers | Survey K33. A value dossier made with the model: the clinical evidence, burden of disease, the model and its results and the references in one page that payers can browse, its results kept live from the model. The report, slides, Present page and precomputed results page already cover the model's part. | Low | L | After release |
