@@ -14,6 +14,8 @@ pex_settings(
   discount_after = NA,
   discount_costs_after = NA,
   discount_effects_after = NA,
+  cycle_after = NA,
+  cycle_length_after = NA,
   correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   wtp = 20000,
@@ -75,6 +77,20 @@ simulation discounts at one rate.}
 \item{discount_costs_after, discount_effects_after}{The annual discount
 rates after the changes of \code{discount_after}: one rate after every change,
 or one rate for each change; \code{NA} keeps the rate of the period before.}
+
+\item{cycle_after, cycle_length_after}{\code{NA} (cycles of one length), or the
+years at which the cycles change length and their lengths from then on
+(item 137), as monthly cycles in the first year and yearly cycles after:
+\verb{cycle_length = 1/12, cycle_after = 1, cycle_length_after = 1}. Several
+changes go in increasing order, with a length for each. Each change falls
+on a cycle boundary: it is a whole number of cycles of the length before
+it after the change before. \code{n_cycles} counts all the cycles, so 12
+monthly and 20 yearly cycles are \code{n_cycles = 32} (21 years). Formulas
+see each cycle's own \code{cycle_length}; a transition probability or a cost
+per cycle that does not use it is the same in a cycle of any length, which
+the checks point out. For Markov and partitioned survival models without
+a limit on the time in a state (tunnels), with the trapezoid, start or end
+correction.}
 
 \item{correction}{Within-cycle correction: \code{"trapezoid"} (life-table method,
 the average of the cohort at the start and end of each cycle), \code{"start"}

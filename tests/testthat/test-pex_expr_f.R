@@ -827,3 +827,15 @@ test_that("surv_genf() and tp_genf() are flexsurv's generalized F (item 141)", {
   expect_equal(PExEasy:::qgenf(c(0.1, 0.5, 0.9), 1.2, 0.6, 0.4, 1.5),
                flexsurv::qgenf(c(0.1, 0.5, 0.9), 1.2, 0.6, 0.4, 1.5))
 })
+
+test_that("combine_prob() combines independent probabilities of one event", {
+  expect_equal(combine_prob(0.1, 0.2), 1 - 0.9 * 0.8)
+  expect_equal(combine_prob(c(0.1, 0.5), 0.2, 0), 1 - c(0.9, 0.5) * 0.8)
+  expect_equal(combine_prob(0, 0), 0)
+  expect_equal(combine_prob(1, 0.3), 1)
+  expect_error(combine_prob(0.1), "two or more")
+  expect_error(combine_prob(0.1, 1.2), "combine_prob")
+  m <- pex_example("hiv")
+  expect_equal(pex_formula_over_time(m, "combine_prob(p_AB, p_AC)", cycles = 1)$value,
+               combine_prob(.pex_base_env(m)$p_AB, .pex_base_env(m)$p_AC))
+})

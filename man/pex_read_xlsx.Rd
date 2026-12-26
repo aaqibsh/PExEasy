@@ -7,12 +7,16 @@
 \usage{
 pex_read_xlsx(file)
 
-pex_read_csv(files)
+pex_read_csv(files, dec = ".")
 }
 \arguments{
 \item{file}{Path of an \code{.xlsx} workbook.}
 
 \item{files}{Paths of CSV files, or one folder whose \code{.csv} files are read.}
+
+\item{dec}{The files' decimal mark: \code{"."}, or \code{","} for files whose numbers
+have decimal commas and whose fields are separated by semicolons, as
+spreadsheets in many countries save them (item 135).}
 }
 \value{
 A \code{pex_model}.

@@ -100,8 +100,11 @@
       any(vapply(comp$calc_expr, is.null, logical(1)))) {
     stop("The model has errors; run pex_validate() for details.", call. = FALSE)
   }
-  # td: depends on the cycle; sd: depends on the time in the state.
-  calc_td <- .pex_calc_depends(calc_names, calc_vars, calc_order, c("cycle", "time"))
+  # td: depends on the cycle; sd: depends on the time in the state. With
+  # cycles that change length (item 137), cycle_length changes with the cycle.
+  varying <- .pex_varying_cycles(model$settings)
+  td_vars <- c("cycle", "time", if (varying) "cycle_length")
+  calc_td <- .pex_calc_depends(calc_names, calc_vars, calc_order, td_vars)
   calc_sd <- .pex_calc_depends(calc_names, calc_vars, calc_order, .pex_state_vars)
   depends <- function(vars, on, calc_dep) {
     any(vars %in% on) || any(calc_dep[match(intersect(vars, calc_names), calc_names)])
@@ -115,7 +118,7 @@
 
   cell <- function(expr, where, ...) {
     vars <- all.vars(expr)
-    list(expr = expr, where = where, td = depends(vars, c("cycle", "time"), calc_td),
+    list(expr = expr, where = where, td = depends(vars, td_vars, calc_td),
          sd = depends(vars, .pex_state_vars, calc_sd), ...)
   }
   tr <- model$transitions
@@ -258,6 +261,11 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)),
     strat = strat, tables = tables,
     h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
+    # Cycles that change length (item 137): their boundaries and lengths, and
+    # which categories and outcomes count per year.
+    varying = varying, times = .pex_cycle_times(s), hs = diff(.pex_cycle_times(s)),
+    cat_year = .pex_cost_units(model) == "year",
+    out_year = model$natural_outcomes$unit == "year",
     # A category's costs per year count for the length of each cycle (D178).
     cat_h = ifelse(.pex_cost_units(model) == "year", s$cycle_length, 1),
     # Categories counted in the costs of the perspective chosen (D278).
@@ -286,6 +294,14 @@
 # or end, or by whole years, the start, middle or end of the year it starts in.
 .pex_discount_times <- function(s) {
   at <- c(start = 0, middle = 0.5, end = 1)[[s$discount_timing]]
+  # Cycles that change length (item 137): each cycle's start plus its share
+  # of its own length, or by whole years the start of the year it starts in.
+  if (.pex_varying_cycles(s)) {
+    times <- .pex_cycle_times(s)
+    start <- times[-length(times)]
+    if (identical(s$discount_steps, "year")) return(floor(start + 1e-9) + at)
+    return(start + at * diff(times))
+  }
   before <- seq_len(s$n_cycles) - 1L
   if (.pex_discount_by_year(s)) {
     floor(before * s$cycle_length + 1e-9) + at
@@ -459,7 +475,7 @@
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         keep_trace = FALSE, max_cells = .pex_max_cells,
-                        budget_years = 0L) {
+                        budget_years = 0L, keep_matrices = FALSE) {
   pm <- .pex_dirichlet_rescale(pm, prep$dirichlet, run_labels)
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
@@ -472,11 +488,22 @@
   N <- prep$N
   h <- prep$h
   L <- prep$L
+  # Cycles that change length (item 137): a cycle's length, the start of
+  # cycle `cyc` and the time after `e` cycles; with cycles of one length the
+  # arithmetic is as before.
+  varying <- isTRUE(prep$varying)
+  hs <- prep$hs
+  times <- prep$times
+  h_at <- function(t) if (varying) hs[t] else h
+  time_at <- function(cyc) if (varying) times[cyc] else (cyc - 1) * h
+  bound_at <- function(e) if (varying) times[e + 1L] else e * h
   n_cat <- length(prep$cats)
   cat_h <- prep$cat_h
   cat_w <- prep$cat_w
   n_out <- length(prep$outs)
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
+  # Each cycle's matrix of transitions of the single run (item 128).
+  keep_matrices <- keep_matrices && keep_cycles && prep$type == "markov"
   # Rates cannot follow the time in a state (D186); the checks refuse it.
   rates <- isTRUE(prep$rates)
   if (rates && any(L > 1L)) {
@@ -529,7 +556,7 @@
   # Each cycle's costs go to the years it spans, in proportion to its time in
   # each, as in pex_budget_impact(): the years of cycle t are years_of[[t]].
   if (budget_years > 0L) {
-    year_share <- .pex_year_shares(N, h, budget_years)
+    year_share <- .pex_year_shares(N, h, budget_years, times = if (varying) times)
     years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
   }
 
@@ -589,7 +616,7 @@
   }
   if (floored) {
     gp_cum <- function(t) {
-      a <- age0 + t * h
+      a <- age0 + bound_at(t)
       k <- findInterval(a, fl$x)
       over <- a - fl$x[k]
       fl$cum[k] + ifelse(over > 0, fl$rate[k] * over, 0)
@@ -617,7 +644,7 @@
     # from its first age to the cohort's age t cycles later.
     u0 <- nr$y[findInterval(age0, nr$x)]
     u_cum <- function(t) {
-      a <- age0 + t * h
+      a <- age0 + bound_at(t)
       k <- findInterval(a, nr$x)
       nr$cum[k] + nr$y[k] * (a - nr$x[k])
     }
@@ -801,7 +828,8 @@
     # them update, and Prow the probabilities, from all the rows at once.
     if (rates) {
       Qrow <- Prow
-      if (!any(st$row_td)) Prow <- .pex_rates_expm(Qrow, h)
+      if (!any(st$row_td) && !varying) Prow <- .pex_rates_expm(Qrow, h)
+      last_h <- NA_real_
     }
 
     # An environment for the runs at the cycles `cyc` and the years `time`
@@ -811,6 +839,7 @@
       e <- new.env(parent = env)
       assign("cycle", cyc, envir = e)
       assign("time", time, envir = e)
+      if (varying) assign("cycle_length", hs[pmin(pmax(round(cyc), 1), N)], envir = e)
       for (k in calcs) {
         assign(prep$calc_names[k],
                .pex_eval(prep$calc_expr[[k]], e, length(cyc), prep$calc_where[k], lab,
@@ -827,9 +856,9 @@
       n <- R * length(ends)
       cyc_end <- rep(ends, each = R)
       lab <- function(idx) {
-        paste0(label((idx - 1L) %% R + 1L), ", at year ", signif(cyc_end[idx] * h, 6))
+        paste0(label((idx - 1L) %% R + 1L), ", at year ", signif(bound_at(cyc_end[idx]), 6))
       }
-      e <- at_times(cyc_end, cyc_end * h, lab)
+      e <- at_times(cyc_end, bound_at(cyc_end), lab)
       lapply(seq_along(st$curves), function(q) {
         cl <- st$curves[[q]]
         for (i in seq_along(cl$products)) {
@@ -847,7 +876,7 @@
     # boundaries: the summary then joins the boundaries by straight lines.
     psm_medians <- function(trace) {
       lim <- trace[, alive_states, drop = FALSE] %*% (1 * upper.tri(diag(J), diag = TRUE))
-      time <- (seq_len(nrow(lim)) - 1L) * h
+      time <- bound_at(seq_len(nrow(lim)) - 1L)
       vapply(seq_len(J), function(q) {
         k <- match(TRUE, lim[, q] <= 0.5)
         if (is.na(k)) return(NA_real_)
@@ -857,7 +886,7 @@
         if (floored && any(floor_from[q:J] < time[k], na.rm = TRUE)) return(NA_real_)
         lab <- "the median"
         above_half <- function(t) {
-          e <- at_times(t / h, t, lab)
+          e <- at_times(if (varying) stats::approx(times, 0:N, t, rule = 2)$y else t / h, t, lab)
           v <- vapply(later, \(cl) .pex_eval(cl$expr, e, 1L, cl$where, lab, n_runs = 1L), 0)
           min(pmin(pmax(v, 0), 1)) - 0.5
         }
@@ -873,7 +902,7 @@
       nb <- length(tb)
       cyc <- rep(tb, each = R)
       lab <- \(idx) paste0(label((idx - 1L) %% R + 1L), ", cycle ", cyc[idx])
-      e <- at_times(cyc, (cyc - 1) * h, lab, calc_block[st$product_calcs[calc_block]])
+      e <- at_times(cyc, time_at(cyc), lab, calc_block[st$product_calcs[calc_block]])
       lapply(seq_along(st$curves), function(q) {
         cl <- st$curves[[q]]
         lapply(seq_along(cl$products), function(i) {
@@ -999,6 +1028,10 @@
       tr_s <- out$traces[[s]]
       tr_s[, 1L, ] <- m_prev
     }
+    if (keep_matrices) {
+      mats <- array(0, c(S, S, N), dimnames = list(from = prep$states, to = prep$states,
+                                                   cycle = NULL))
+    }
     if (keep_cycles) {
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- m_prev[1L, ]
@@ -1032,7 +1065,8 @@
         }
         cyc_vec <- rep(tb, each = R)
         assign("cycle", cyc_vec, envir = env)
-        assign("time", (cyc_vec - 1) * h, envir = env)
+        assign("time", time_at(cyc_vec), envir = env)
+        if (varying) assign("cycle_length", hs[cyc_vec], envir = env)
         for (k in calc_block) {
           assign(prep$calc_names[k],
                  .pex_eval(prep$calc_expr[[k]], env, n_blk, prep$calc_where[k],
@@ -1072,6 +1106,14 @@
 
       for (ti in seq_len(nb)) {
         t <- tb[ti]
+        h_t <- h_at(t)
+        if (varying) {
+          cat_ht <- ifelse(prep$cat_year, h_t, 1)
+          out_ht <- ifelse(prep$out_year, h_t, 1)
+        } else {
+          cat_ht <- cat_h
+          out_ht <- prep$out_h
+        }
         if (floored) {
           H_now <- gp_cum(t)
           g <- ifelse(is.infinite(H_prev), 1, -expm1(H_prev - H_now))
@@ -1079,7 +1121,7 @@
         }
         if (normed) {
           U_now <- u_cum(t)
-          u_fac <- (U_now - U_prev) / (h * u0)
+          u_fac <- (U_now - U_prev) / (h_t * u0)
           U_prev <- U_now
         }
         if (st$any_td) {
@@ -1092,7 +1134,7 @@
               .pex_row_rates(Qrow[[i]], row_ctx(i, paste("at cycle", t)))
               if (min(Qrow[[i]]) < 0) Qrow[[i]][Qrow[[i]] < 0] <- 0
             }
-            if (any(st$row_td) && !floored) Prow <- .pex_rates_expm(Qrow, h)
+            if (any(st$row_td) && !floored) Prow <- .pex_rates_expm(Qrow, h_t)
           } else {
             for (q in seq_along(td_cells)) {
               cl <- td_cells[[q]]
@@ -1125,6 +1167,12 @@
           }
         }
 
+        # Rates over a cycle whose length changes (item 137): the
+        # probabilities again when the length differs from the last cycle's.
+        if (rates && varying && !floored && !any(st$row_td) && !identical(h_t, last_h)) {
+          Prow <- .pex_rates_expm(Qrow, h_t)
+          last_h <- h_t
+        }
         # The cycle's transitions (Pt, and Tt of the tunnels), with the
         # general population's risk of death as the lowest (D225).
         if (!psm) {
@@ -1132,9 +1180,9 @@
           Tt <- t_row
           if (floored && rates) {
             Qt <- Qrow
-            mu <- -log1p(-pmin(g, 1 - 1e-12)) / h
+            mu <- -log1p(-pmin(g, 1 - 1e-12)) / h_t
             for (i in alive) Qt[[i]] <- raise_death(Qrow[[i]], mu, rates = TRUE)
-            Pt <- .pex_rates_expm(Qt, h)
+            Pt <- .pex_rates_expm(Qt, h_t)
           } else if (floored) {
             for (i in alive) {
               Pt[[i]] <- raise_death(Prow[[i]], rep(g, L[i]))
@@ -1147,15 +1195,15 @@
         }
         if (psm) {
           sh <- psm_shares(do.call(cbind, lapply(cv_blk, function(x) x[, ti])), C_prev,
-                           t * h, st$curves, A_prev, if (floored) g)
+                           bound_at(t), st$curves, A_prev, if (floored) g)
           m_new <- sh$m
           C_prev <- sh$C
           A_prev <- sh$A
           if (keep_cycles) {
-            limited <- track_limits(limited, sh, t * h)
+            limited <- track_limits(limited, sh, bound_at(t))
             if (floored) {
               now <- is.na(floor_from) & sh$A[1L, ] < sh$C[1L, ] - .pex_tol_cell
-              floor_from[now] <- (t - 1) * h
+              floor_from[now] <- time_at(t)
             }
           }
         } else if (length(tunnels) == 0L) {
@@ -1197,15 +1245,38 @@
             m_new[, X] <- flow[, X] + rowSums(stay[[X]])
           }
         }
+        # The cycle's matrix (item 128): a row of an ordinary state is its
+        # transitions; a row of a tunnel is the share of the people in it
+        # who go to each state, over its cycles in the state, so that the
+        # trace at the end of the cycle is the trace at its start times the
+        # matrix. A tunnel no one is in shows its first cycle's transitions.
+        if (keep_matrices) {
+          for (i in plain) mats[i, , t] <- Pt[[i]][1L, ]
+          for (X in tunnels) {
+            if (!(m_prev[1L, X] > 0)) {
+              mats[X, , t] <- Pt[[X]][1L, ]
+              next
+            }
+            tr_x <- Tt[[X]]
+            row <- numeric(S)
+            for (j in st$targets[[X]]) {
+              pj <- tr_x$cols[[j]]
+              row[j] <- if (is.null(pj)) tr_x$first[1L, j] else
+                sum(tun_prev[[X]][1L, ] * pj) / m_prev[1L, X]
+            }
+            row[X] <- sum(stay[[X]][1L, ]) / m_prev[1L, X]
+            mats[X, , t] <- row
+          }
+        }
         occ <- occupancy(m_prev, m_new, t)
         occ_t <- list()
         for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]], t)
         dfc <- if (is.matrix(df_c)) df_c[, t] else df_c[t]
         dfe <- if (is.matrix(df_e)) df_e[, t] else df_e[t]
 
-        q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
+        q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h_t else numeric(R)
         if (normed) q_t <- q_t * u_fac
-        l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h else numeric(R)
+        l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h_t else numeric(R)
         if (st$has_entry) {
           if (psm) {
             # Arrivals: the new deaths (values on entry are only for death).
@@ -1221,7 +1292,7 @@
         }
         c_tot <- numeric(R)
         for (c in seq_len(n_cat)) {
-          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) * cat_h[c] else numeric(R)
+          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) * cat_ht[c] else numeric(R)
           if (st$has_entry && ev_used[c + 1L]) c_t <- c_t + rowSums(inflow * Ve[[c + 1L]])
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
@@ -1238,7 +1309,7 @@
         # discounted at the effects' rate or not at all.
         for (o in seq_len(n_out)) {
           v <- 1L + n_cat + o
-          o_t <- if (sv_used[v]) value(v, occ, occ_t) * prep$out_h[o] else numeric(R)
+          o_t <- if (sv_used[v]) value(v, occ, occ_t) * out_ht[o] else numeric(R)
           if (st$has_entry && ev_used[v]) o_t <- o_t + rowSums(inflow * Ve[[v]])
           oc_u[, o] <- oc_u[, o] + o_t
           oc_d[, o] <- oc_d[, o] + if (prep$out_disc[o]) o_t * dfe else o_t
@@ -1252,12 +1323,12 @@
           trace[t + 1L, ] <- m_new[1L, ]
           cyc[t, ] <- c(c_tot, q_t, l_t, c_tot * dfc, q_t * dfe, l_t * dfe)
           # The same values by state; values on entry count for the state entered.
-          l_s <- occ[1L, ] * h * !prep$dead
-          q_s <- value_by_state(1L, occ, occ_t) * h
+          l_s <- occ[1L, ] * h_t * !prep$dead
+          q_s <- value_by_state(1L, occ, occ_t) * h_t
           if (normed) q_s <- q_s * u_fac[1L]
           c_s <- 0
           for (c in seq_len(n_cat)) {
-            c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_h[c] * cat_w[c]
+            c_s <- c_s + value_by_state(c + 1L, occ, occ_t) * cat_ht[c] * cat_w[c]
           }
           if (st$has_entry) {
             q_s <- q_s + inflow[1L, ] * Ve[[1L]][1L, ]
@@ -1308,10 +1379,11 @@
       cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, cat_cols]
       out$start_values[[nm]] <- v0[1L, c(1L, cat_cols)]
       out$trace[[nm]] <- trace
+      if (keep_matrices) out$matrices[[nm]] <- mats
       if (psm) out$medians[[nm]] <- psm_medians(trace)
       out$by_state[[nm]] <- by_state
       out$cycles[[nm]] <- data.frame(
-        cycle = seq_len(N), time = (seq_len(N) - 1) * h,
+        cycle = seq_len(N), time = time_at(seq_len(N)),
         df_cost = if (is.matrix(df_c)) df_c[1L, ] else df_c,
         df_effect = if (is.matrix(df_e)) df_e[1L, ] else df_e,
         cost = cyc[, 1L], qaly = cyc[, 2L], ly = cyc[, 3L],

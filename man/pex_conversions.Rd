@@ -15,6 +15,7 @@
 \alias{apply_rr}
 \alias{apply_or}
 \alias{competing_prob}
+\alias{combine_prob}
 \alias{rescale_competing}
 \title{Convert between rates, probabilities and odds}
 \usage{
@@ -43,6 +44,8 @@ apply_rr(prob, rr)
 apply_or(prob, or)
 
 competing_prob(prob, ...)
+
+combine_prob(...)
 
 rescale_competing(prob, ..., from, to, alone = FALSE)
 }
@@ -112,6 +115,9 @@ people twice. Ways that are certain on their own (a probability of 1)
 share the probability of leaving equally. Write one for each way, with
 the same probabilities: \code{competing_prob(p1, p2)} and
 \code{competing_prob(p2, p1)}.
+\item \code{combine_prob()}: the probability of an event from two or more
+independent probabilities of it, \eqn{1 - \prod_k (1 - p_k)}{1 - (1 -
+  p1)(1 - p2)...}, such as the risk of a fall from two causes (item 131).
 \item \code{rescale_competing()}: the same from the shares of a cohort that left
 by each way over a period \code{from}, observed with the ways competing, for
 a period \code{to}: with constant hazards, the probability of leaving,

@@ -1860,6 +1860,15 @@ pexeasy_app <- function(model = NULL) {
                                            width = "9rem", updateOn = "blur"),
                        shiny::selectInput("set_cycle_unit", "Unit", .pex_choices$cycle_unit,
                                           width = "9rem")),
+            # Cycles that change length (item 137), such as monthly cycles in the
+            # first year and yearly ones after.
+            .pex_expert(shiny::div(
+              class = "pex-inline",
+              shiny::textInput("set_cycle_after",
+                               "Cycle length changes at (years, such as 1; empty: never)", "",
+                               width = "18rem", updateOn = "blur"),
+              shiny::textInput("set_cycle_len_after", "To (years, one per change)", "",
+                               width = "12rem", updateOn = "blur")), "cycle_after"),
             shiny::numericInput("set_horizon",
                                 .pex_term("Time horizon (years)", "Time horizon"), 20, min = 0,
                                 updateOn = "blur"),
@@ -1990,6 +1999,9 @@ pexeasy_app <- function(model = NULL) {
                              c("Payer (leaves out categories of society only)" = "payer",
                                "Societal (every cost category)" = "societal")),
           shiny::selectInput("set_comparator", "Comparator", character(0)),
+          # The tables' decimal mark, saved with the model (item 135).
+          shiny::selectInput("decimal_mark", "Decimal mark in the tables",
+                             c("Point (0.5)" = ".", "Comma (0,5)" = ",")),
           # The plots' colors, a choice of this browser's session (D306).
           shiny::selectInput("plot_palette", "Plot colors",
                              c("Default" = "default",
@@ -2710,7 +2722,18 @@ pexeasy_app <- function(model = NULL) {
                    "A reviewer's points on any row of the model, and their answers: one row",
                    "a note, with the part of the model and the row's name. They are kept in",
                    "the model file and change no result."),
-          .pex_grid_div("grid_review_notes"))),
+          .pex_grid_div("grid_review_notes")),
+        # Results the model is expected to give, checked at every run (item 128).
+        bslib::accordion_panel(
+          shiny::textOutput("expected_title", inline = TRUE), value = "expected",
+          shiny::p(class = "text-muted",
+                   "Results the model is expected to give, kept in the model file and",
+                   "checked each time the base case runs, as automated tests check code: a",
+                   "change that moves a result beyond its largest difference shows here."),
+          shiny::actionButton("expected_keep", "Keep the current results as expected",
+                              class = "btn-sm btn-outline-secondary mb-2"),
+          shiny::uiOutput("expected_check"),
+          .pex_grid_div("grid_expected"))),
       shiny::h5(class = "mt-4", "Checklist"),
       shiny::p(class = "text-muted",
                "What the model needs before its results are used. Tasks to do change the",
@@ -2753,7 +2776,20 @@ pexeasy_app <- function(model = NULL) {
                                       width = "16rem"),
                    shiny::checkboxInput("ft_band", "With the PSA's 95% interval (after a PSA)",
                                         FALSE)),
-        .pex_plot_output("ft_plot", 340, readout = TRUE))))
+        .pex_plot_output("ft_plot", 340, readout = TRUE)),
+      # Each cycle's matrix of transitions and calculations (item 128).
+      shiny::conditionalPanel(
+        "input.set_type == 'markov'",
+        shiny::h5(class = "mt-4", "Each cycle's transitions"),
+        shiny::p(class = "text-muted",
+                 "The matrix of transitions a strategy used in a cycle, as the model computed",
+                 "it, and each calculation's value then: the trace at the end of the cycle is",
+                 "the trace at its start times the matrix."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("cm_strategy", "Strategy", character(0), width = "16rem"),
+                   shiny::numericInput("cm_cycle", "Cycle", 1, min = 1, step = 1,
+                                       width = "8rem")),
+        shiny::uiOutput("cm_table"))))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
@@ -3868,6 +3904,11 @@ pexeasy_app <- function(model = NULL) {
                   shiny::checkboxInput("hide_confidential",
                                        paste("Leave confidential values out of the saved file",
                                              "and the R script"), FALSE),
+                  # Results kept in the file (item 140).
+                  shiny::checkboxInput("keep_results",
+                                       paste("Keep the current PSA, DSA, scenarios and",
+                                             "simulation in the file, to show them again",
+                                             "when it is opened"), TRUE),
                   shiny::p(class = "small text-muted mt-3",
                            "This browser also keeps a copy of the model you work on, without",
                            "page 6a's data, and offers it when the app opens again, and the",
@@ -3880,7 +3921,13 @@ pexeasy_app <- function(model = NULL) {
         bslib::card_header("R script"),
         shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
                  "for review, version control or further work in R."),
-        shiny::downloadButton("dl_r", "Download R script")), "r_script"),
+        shiny::downloadButton("dl_r", "Download R script"),
+        # One script that regenerates every result (item 128).
+        shiny::p(class = "small text-muted mt-2 mb-1",
+                 "Or one script that runs every analysis and writes their figures, the",
+                 "report, the methods and the workbook into a folder:"),
+        shiny::downloadButton("dl_r_all", "Download the script of every result",
+                              class = "btn-sm")), "r_script"),
       bslib::card(bslib::card_header("Results"),
                   shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
                   shiny::downloadButton("dl_results", "Download results (.csv)")),
@@ -4117,12 +4164,14 @@ pexeasy_app <- function(model = NULL) {
   if (minutes < 90) paste(round(minutes), "minutes") else paste(signif(minutes / 60, 2), "hours")
 }
 
-# Numbers in the grid are sent as text that reads back exactly.
-.pex_grid_payload <- function(g) {
+# Numbers in the grid are sent as text that reads back exactly, with the
+# model's decimal mark (item 135).
+.pex_grid_payload <- function(g, decimal = ".") {
   cols <- lapply(g$rows, function(v) {
     if (is.numeric(v)) {
       s <- .pex_num_text(v)
       s[is.na(v)] <- ""
+      if (identical(decimal, ",")) s <- sub(".", ",", s, fixed = TRUE)
       I(s)
     } else if (is.logical(v)) {
       I(v)
@@ -4164,7 +4213,8 @@ pexeasy_app <- function(model = NULL) {
                      "price_changes", "budget_scenarios", "budget_prevalent",
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
-                     "nodes", "node_probabilities", "node_payoffs", "review_notes")
+                     "nodes", "node_probabilities", "node_payoffs", "review_notes",
+                     "expected")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
@@ -4182,11 +4232,11 @@ pexeasy_app <- function(model = NULL) {
                                 "budget_prevalent", "calibration_targets"),
                      strategies = c(.pex_matrix_sections, "observed", "budget",
                                     "price_changes", "budget_scenarios", "budget_prevalent",
-                                    "calibration_targets", "items", "reactions"),
+                                    "calibration_targets", "items", "reactions", "expected"),
                      cost_categories = c("state_values", "entry_values", "start_values",
-                                         "node_payoffs", "price_changes"),
+                                         "node_payoffs", "price_changes", "expected"),
                      natural_outcomes = c("state_values", "entry_values", "start_values",
-                                          "node_payoffs"),
+                                          "node_payoffs", "expected"),
                      outcomes = "price_changes",
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
@@ -4391,8 +4441,10 @@ pexeasy_app <- function(model = NULL) {
         ids[[section]] <- stats::setNames(g$rows$name, g$rows$.id)
       }
       versions[[section]] <- (versions[[section]] %||% 0) + 1
-      payload <- .pex_grid_payload(g)
+      decimal <- shiny::isolate(analysis())$decimal_mark %||% "."
+      payload <- .pex_grid_payload(g, decimal)
       payload$version <- versions[[section]]
+      payload$options$decimal <- decimal
       session$sendInputMessage(paste0("grid_", section), payload)
     }
 
@@ -4485,6 +4537,8 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectInput(session, "tw_n", selected = grid)
       expect_echo("psa_sampling", a$psa_sampling)
       shiny::updateSelectInput(session, "psa_sampling", selected = a$psa_sampling)
+      expect_echo("decimal_mark", a$decimal_mark %||% ".")
+      shiny::updateSelectInput(session, "decimal_mark", selected = a$decimal_mark %||% ".")
       p <- a$replicate_patients
       patients <- if (is.null(p)) "" else paste(.pex_num_text(p), collapse = " ")
       expect_echo("rep_patients", patients)
@@ -4563,6 +4617,8 @@ pexeasy_app <- function(model = NULL) {
                       ""
                     },
                     set_disc_after = later_text(s$discount_after, 1),
+                    set_cycle_after = later_text(s$cycle_after, 1),
+                    set_cycle_len_after = later_text(s$cycle_length_after, 1),
                     set_disc_costs_after = later_text(s$discount_costs_after, 100),
                     set_disc_effects_after = later_text(s$discount_effects_after, 100),
                     set_start_age = if (length(s$start_age) == 1L && !is.na(s$start_age)) {
@@ -4640,10 +4696,33 @@ pexeasy_app <- function(model = NULL) {
       cal_res(NULL)
       show_model(opening = TRUE)
       if (is.list(app$inputs)) restore_inputs(app$inputs)
+      restore_results(app$results, m)
       if (is.list(app$survival) && fit_page$restore(app$survival)) {
         shiny::showNotification(paste("This file holds patient data, shown on page 6a",
                                       "(Fit survival curves)."), duration = 10)
       }
+    }
+
+    # The results a file keeps (item 140), shown again when they are for the
+    # opened model.
+    restore_results <- function(part, m) {
+      kept <- tryCatch(.pex_results_read(part, m), error = \(e) NULL)
+      if (length(kept) == 0L) return(invisible())
+      v <- shiny::isolate(results_version())
+      if (!is.null(kept$psa)) psa_res(list(res = kept$psa, version = v))
+      if (!is.null(kept$dsa)) dsa_res(list(res = kept$dsa, version = v))
+      if (!is.null(kept$scenarios)) scen_res(list(res = kept$scenarios, version = v))
+      s <- kept$simulation
+      if (is.list(s) && !is.null(s$out) && identical(m$type, "des")) {
+        sim_res(list(inputs = .pex_des_run_inputs(.pex_without_excluded(m, "Strategies")),
+                     out = s$out, run_checks = s$run_checks %||% .pex_checks_df(),
+                     seconds = s$seconds))
+      }
+      labels <- c(psa = "the PSA", dsa = "the DSA", scenarios = "the scenarios",
+                  simulation = "the simulation's base case")
+      shown <- labels[intersect(names(labels), names(kept))]
+      shiny::showNotification(paste0("The file's results are shown again without running: ",
+                                     paste(shown, collapse = ", "), "."), duration = 8)
     }
 
     # Undo and redo show another version of the same model. It counts as a
@@ -4781,7 +4860,8 @@ pexeasy_app <- function(model = NULL) {
         }
         # The full model, so that renames reach the analysis settings.
         current <- full_model()
-        res <- .pex_grid_set(current, sec, inp$rows, ids = ids[[sec]], context = inp$context)
+        res <- .pex_grid_set(current, sec, inp$rows, ids = ids[[sec]], context = inp$context,
+                             decimal = shiny::isolate(analysis())$decimal_mark %||% ".")
         # The box under the strategy's select sets the changed cells in every
         # strategy (D217).
         if (is.null(res$error) && sec %in% names(strategy_input) &&
@@ -4872,13 +4952,16 @@ pexeasy_app <- function(model = NULL) {
       per_year <- .pex_unit_per_year[[unit]]
       if (unit == s$cycle_unit && shows(len, s$cycle_length * per_year)) return()
       cl <- len / per_year
-      horizon <- s$n_cycles * s$cycle_length
-      if (!is.finite(horizon)) horizon <- input$set_horizon
+      horizon <- .pex_horizon_years(s)
+      if (!isTRUE(is.finite(horizon))) horizon <- input$set_horizon
+      s_new <- s
+      s_new$cycle_length <- cl
       n <- if (isTRUE(is.finite(cl) && cl > 0 && is.finite(horizon))) {
-        round(horizon / cl)
+        round(.pex_cycles_for_years(s_new, horizon))
       } else {
         s$n_cycles
       }
+      if (!isTRUE(is.finite(n))) n <- s$n_cycles
       change_settings(cycle_length = cl, cycle_unit = unit, n_cycles = n)
     }
     shiny::observeEvent(input$set_cycle_length, if (!is_echo("set_cycle_length")) set_cycle(),
@@ -4888,9 +4971,9 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$set_horizon, {
       if (is_echo("set_horizon")) return()
       s <- model()$settings
-      if (shows(input$set_horizon, s$n_cycles * s$cycle_length)) return()
-      n <- input$set_horizon / s$cycle_length
-      change_settings(n_cycles = if (is.finite(n)) round(n) else NA_real_)
+      if (shows(input$set_horizon, .pex_horizon_years(s))) return()
+      n <- tryCatch(.pex_cycles_for_years(s, input$set_horizon), error = \(e) NA_real_)
+      change_settings(n_cycles = if (isTRUE(is.finite(n))) round(n) else NA_real_)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_disc_costs, {
       if (is_echo("set_disc_costs")) return()
@@ -4906,10 +4989,12 @@ pexeasy_app <- function(model = NULL) {
     # numbers separated by commas, an empty box none, the rates in percent.
     after_inputs <- c(set_disc_after = "discount_after",
                       set_disc_costs_after = "discount_costs_after",
-                      set_disc_effects_after = "discount_effects_after")
+                      set_disc_effects_after = "discount_effects_after",
+                      set_cycle_after = "cycle_after", set_cycle_len_after = "cycle_length_after")
     lapply(names(after_inputs), function(id) {
       setting <- after_inputs[[id]]
-      scale <- if (id == "set_disc_after") 1 else 100
+      scale <- if (id %in% c("set_disc_after", "set_cycle_after", "set_cycle_len_after")) 1 else
+        100
       shiny::observeEvent(input[[id]], {
         if (is_echo(id)) return()
         parts <- trimws(strsplit(input[[id]] %||% "", ",", fixed = TRUE)[[1L]])
@@ -4926,6 +5011,16 @@ pexeasy_app <- function(model = NULL) {
             isTRUE(all.equal(v[!is.na(v)], now[!is.na(now)]))) return()
         args <- list(v)
         names(args) <- setting
+        # A change of the cycles' schedule keeps the time horizon in years
+        # (item 137) where the new schedule can reach it.
+        if (setting %in% c("cycle_after", "cycle_length_after")) {
+          s <- model()$settings
+          s_new <- s
+          s_new[[setting]] <- v
+          n <- tryCatch(.pex_cycles_for_years(s_new, .pex_horizon_years(s)),
+                        error = \(e) NA_real_)
+          if (isTRUE(is.finite(n) && n >= 1)) args$n_cycles <- round(n)
+        }
         do.call(change_settings, args)
       }, ignoreInit = TRUE)
     })
@@ -5096,6 +5191,13 @@ pexeasy_app <- function(model = NULL) {
       len <- s$cycle_length * .pex_unit_per_year[[s$cycle_unit]]
       if (!is.finite(s$n_cycles) || !is.finite(len)) return("")
       unit <- if (len == 1) sub("s$", "", s$cycle_unit) else s$cycle_unit
+      if (.pex_varying_cycles(s)) {
+        # Cycles that change length (item 137).
+        horizon <- tryCatch(.pex_horizon_years(s), error = \(e) NA_real_)
+        return(paste0(s$n_cycles, " cycles: ", signif(len, 4), " ", unit, " at first, ",
+                      "changing at ", paste(signif(s$cycle_after, 4), collapse = ", "),
+                      " years (", signif(horizon, 4), " years in all)."))
+      }
       paste0(s$n_cycles, if (s$n_cycles == 1) " cycle" else " cycles", " of ",
              signif(len, 4), " ", unit, " (", signif(s$n_cycles * s$cycle_length, 4),
              " years).")
@@ -5133,6 +5235,14 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$psa_sampling, {
       if (is_echo("psa_sampling")) return()
       store_analysis("psa_sampling", input$psa_sampling)
+    }, ignoreInit = TRUE)
+    # The decimal mark (item 135): the grids are shown again with it.
+    shiny::observeEvent(input$decimal_mark, {
+      if (is_echo("decimal_mark")) return()
+      if (!isTRUE(input$decimal_mark %in% c(".", ","))) return()
+      if (identical(input$decimal_mark, shiny::isolate(analysis())$decimal_mark)) return()
+      store_analysis("decimal_mark", input$decimal_mark)
+      for (section in grid_sections) try(push_grid(section), silent = TRUE)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$tw_n, {
       if (is_echo("tw_n")) return()
@@ -7826,6 +7936,53 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.character(out),
                                   sub("^pex_formula_over_time\\(\\): ", "", out)))
     })
+    # Each cycle's matrix (item 128), computed when the model changes.
+    cycle_mats <- shiny::reactive({
+      m <- model()
+      if (m$type != "markov") return(NULL)
+      tryCatch(pex_cycle_matrices(m), error = function(e) conditionMessage(e))
+    })
+    shiny::observe({
+      s <- model()$strategies$name
+      shiny::updateSelectInput(session, "cm_strategy", choices = s,
+                               selected = intersect(shiny::isolate(input$cm_strategy), s)[1L])
+    })
+    output$cm_table <- shiny::renderUI({
+      cm <- cycle_mats()
+      if (is.null(cm)) return(NULL)
+      if (is.character(cm)) return(shiny::p(class = "text-danger", cm))
+      s <- input$cm_strategy
+      if (!isTRUE(s %in% names(cm$matrices))) return(NULL)
+      n <- dim(cm$matrices[[s]])[3L]
+      t <- suppressWarnings(as.integer(input$cm_cycle))
+      if (length(t) != 1L || is.na(t) || t < 1L || t > n) {
+        return(shiny::p(class = "text-muted", paste0("Choose a cycle from 1 to ", n, ".")))
+      }
+      P <- cm$matrices[[s]][, , t]
+      states <- rownames(P)
+      tab <- data.frame(From = states, check.names = FALSE)
+      for (j in seq_along(states)) tab[[states[j]]] <- format(signif(P[, j], 6))
+      tr <- cm$trace[[s]]
+      shares <- data.frame(State = states, Start = format(signif(tr[t, ], 6)),
+                           End = format(signif(tr[t + 1L, ], 6)), check.names = FALSE)
+      calc <- cm$calculations[t, -(1:2), drop = FALSE]
+      shiny::tagList(
+        shiny::div(class = "pex-table", shiny::HTML(paste(
+          .pex_html_table(tab, paste(c("l", rep("r", length(states))), collapse = "")),
+          collapse = "\n"))),
+        shiny::div(class = "pex-table mt-2", shiny::HTML(paste(
+          .pex_html_table(shares, "lrr"), collapse = "\n"))),
+        if (ncol(calc) > 0L) {
+          calc_tab <- data.frame(Calculation = names(calc),
+                                 Value = format(signif(unlist(calc), 6)), check.names = FALSE)
+          shiny::div(class = "pex-table mt-2", shiny::HTML(paste(
+            .pex_html_table(calc_tab, "lr"), collapse = "\n")))
+        },
+        shiny::p(class = "text-muted small",
+                 paste0("Cycle ", t, " of ", n, ", years ",
+                        format(signif(cm$calculations$time[t], 6)), " to ",
+                        format(signif(.pex_cycle_times(model()$settings)[t + 1L], 6)), ".")))
+    })
     # Find and replace in every formula (D341): the dialog lists what would
     # change as the text is typed; Replace changes it in one step that Undo
     # takes back.
@@ -9246,7 +9403,8 @@ pexeasy_app <- function(model = NULL) {
         content = function(file) {
           m <- full_model()
           app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
-                      survival = fit_page$session_part())
+                      survival = fit_page$session_part(),
+                      results = if (!isFALSE(input$keep_results)) kept_results_part(m))
           app <- app[!vapply(app, is.null, logical(1))]
           writeLines(enc2utf8(.pex_session_json(shared_model(m), app)), file, useBytes = TRUE)
           saved_model(m)
@@ -9262,13 +9420,16 @@ pexeasy_app <- function(model = NULL) {
     }
     # The script of a simulation with errors cannot be written: the file
     # says why.
-    for (id in c("dl_r", "dl_r_run")) {
-      output[[id]] <- shiny::downloadHandler(
-        filename = function() paste0(file_stub(), ".R"),
-        content = function(file) {
-          tryCatch(pex_to_r_script(shared_model(full_model()), path = file),
-                   error = function(e) failed_download(file, "R script", e, "text"))
-        })
+    for (id in c("dl_r", "dl_r_run", "dl_r_all")) {
+      local({
+        all <- id == "dl_r_all"
+        output[[id]] <- shiny::downloadHandler(
+          filename = function() paste0(file_stub(), if (all) "_all", ".R"),
+          content = function(file) {
+            tryCatch(pex_to_r_script(shared_model(full_model()), path = file, all = all),
+                     error = function(e) failed_download(file, "R script", e, "text"))
+          })
+      })
     }
     # What the model gives for each item of CHEERS 2022 (D189).
     # The summary in plain words (D320), from the base case and the PSA.
@@ -9302,6 +9463,54 @@ pexeasy_app <- function(model = NULL) {
     output$dl_sub_docx <- sub_download("docx", "docx")
     output$dl_sub_html <- sub_download("html", "html")
     output$dl_sub_md <- sub_download("markdown", "md")
+    # The expected results (item 128), checked against the base case.
+    expected_now <- shiny::reactive({
+      m <- model()
+      r <- base_run()$results
+      if (nrow(m$expected) == 0L || is.null(r)) return(NULL)
+      tryCatch(pex_check_expected(m, r), error = \(e) NULL)
+    })
+    output$expected_title <- shiny::renderText({
+      n <- nrow(model()$expected)
+      x <- expected_now()
+      paste0("Expected results (", n,
+             if (!is.null(x)) paste0(", ", sum(x$holds), " hold"), ")")
+    })
+    output$expected_check <- shiny::renderUI({
+      x <- expected_now()
+      if (is.null(x)) return(NULL)
+      bad <- which(!x$holds)
+      if (length(bad) == 0L) {
+        return(shiny::p(class = "text-success small",
+                        paste0("All ", nrow(x), " expected results hold.")))
+      }
+      shiny::div(class = "alert alert-warning small py-2",
+                 shiny::strong(paste0(length(bad), " of ", nrow(x),
+                                      " expected results do not hold:")),
+                 shiny::tags$ul(lapply(bad, function(k) {
+                   shiny::tags$li(paste0(x$outcome[k], " of ", x$strategy[k], ": expected ",
+                                         format(signif(x$expected[k], 8)), ", now ",
+                                         if (is.finite(x$result[k])) {
+                                           format(signif(x$result[k], 8))
+                                         } else {
+                                           "not computed"
+                                         }))
+                 })))
+    })
+    shiny::observeEvent(input$expected_keep, {
+      r <- shiny::isolate(base_run())$results
+      if (is.null(r)) {
+        shiny::showNotification("Run the base case first; it has no results now.",
+                                type = "warning")
+        return()
+      }
+      m <- tryCatch(pex_set_expected(shiny::isolate(model()), r), error = identity)
+      if (inherits(m, "error")) {
+        shiny::showNotification(conditionMessage(m), type = "error")
+        return()
+      }
+      set_model(m)
+    })
     output$review_title <- shiny::renderText({
       n <- model()$review_notes
       open <- sum(n$status == "open")
@@ -9378,6 +9587,18 @@ pexeasy_app <- function(model = NULL) {
     # Only analyses of the current version of the model go in the report and
     # the methods.
     fresh <- function(r) if (!is.null(r) && isTRUE(r$version == results_version())) r$res
+    # The analyses kept in a saved file while they are current (item 140): the
+    # PSA, DSA, scenarios and a simulation's base case.
+    kept_results_part <- function(m) {
+      r <- sim_res()
+      sim <- if (!is.null(r) && !is.null(r$out) && identical(r$inputs, .pex_des_run_inputs(
+        .pex_without_excluded(model(), "Strategies")))) {
+        list(out = r$out, run_checks = r$run_checks, seconds = r$seconds)
+      }
+      tryCatch(.pex_results_part(m, list(psa = fresh(psa_res()), dsa = fresh(dsa_res()),
+                                         scenarios = fresh(scen_res()), simulation = sim)),
+               error = \(e) NULL)
+    }
     # The value of a study and its net benefit go with their PSA, while that
     # is current.
     current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()

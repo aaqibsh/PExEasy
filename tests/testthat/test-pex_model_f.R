@@ -2103,3 +2103,11 @@ test_that("a strategy left out of the analyses is dropped from them (item 126)",
   x$strategies$excluded <- x$strategies$name == "SoC"
   expect_error(pex_run(.pex_as_model(x)), "comparator")
 })
+
+test_that("the decimal mark of the tables", {
+  expect_equal(pex_analysis_settings(decimal_mark = ",")$decimal_mark, ",")
+  expect_error(pex_analysis_settings(decimal_mark = ";"), "decimal_mark")
+  expect_equal(.pex_decimal_text(c("0,5", "1.5", "2", "1.234,5", ""), ","),
+               c("0.5", "1.5", "2", "not a number", ""))
+  expect_equal(.pex_decimal_text(c("0,5"), "."), "0,5")
+})

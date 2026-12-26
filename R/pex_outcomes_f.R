@@ -235,15 +235,14 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
       ", which has no dead state to use by default"
     }, ".", call. = FALSE)
   }
-  h <- model$settings$cycle_length
-  horizon <- model$settings$n_cycles * h
+  horizon <- .pex_horizon_years(model$settings)
   if (is.null(years)) years <- unique(c(c(1, 5, 10, 20)[c(1, 5, 10, 20) < horizon], horizon))
   if (!is.numeric(years) || length(years) == 0L || anyNA(years) || any(years < 0) ||
       any(years > horizon + 1e-9)) {
     stop(fn, "(): 'years' must be numbers from 0 to the time horizon (",
          .pex_num_label(horizon, 6), " years).", call. = FALSE)
   }
-  times <- (seq_len(model$settings$n_cycles + 1L) - 1L) * h
+  times <- .pex_cycle_times(model$settings)
   risk <- vapply(strategies, function(s) {
     share <- rowSums(x$trace[[s]][, states, drop = FALSE])
     stats::approx(times, share, xout = years, rule = 2)$y
@@ -705,8 +704,8 @@ pex_cost_benefit <- function(results, investment, value_per_qaly = 0, comparator
     inv <- tapply(d[[ccol]] * (d$category %in% investment), d$cycle, sum)
     other <- tapply(d[[ccol]] * !(d$category %in% investment), d$cycle, sum)
     q <- results$cycles[[s]][[if (discounted) "qaly_disc" else "qaly"]]
-    list(inv = inv, other = other, q = q, end = results$cycles[[s]]$time +
-           model$settings$cycle_length)
+    list(inv = inv, other = other, q = q,
+         end = .pex_cycle_times(model$settings)[results$cycles[[s]]$cycle + 1L])
   }
   base <- by_cycle(comp)
   rows <- lapply(setdiff(strategies, comp), function(s) {

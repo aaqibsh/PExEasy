@@ -236,7 +236,8 @@
 
 # The options hidden in the guided view, and why (D85).
 .pex_expert_options <- data.frame(
-  option = c("correlations", "value_of_information", "r_script", "accumulate", "transitions"),
+  option = c("correlations", "value_of_information", "r_script", "accumulate", "transitions",
+             "cycle_after"),
   reason = c(paste("they come from the covariance matrix of a regression or the samples",
                    "of a Bayesian analysis"),
              paste("they inform decisions about further research, after the standard",
@@ -244,7 +245,9 @@
              "for R users",
              "a convention; the default, forward from each event, is the usual one",
              paste("transitions are usually probabilities per cycle; yearly rates suit models",
-                   "with short-lived states that people pass through within a cycle")))
+                   "with short-lived states that people pass through within a cycle"),
+             paste("most models keep one cycle length; shorter cycles at the start suit",
+                   "early events, with probabilities written from rates")))
 
 # An expert-only element: hidden in the guided view, never removed, so its
 # inputs keep their values and work as in the expert view.

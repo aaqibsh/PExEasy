@@ -133,11 +133,11 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                 "time from the start to its last change; times in years (D339)."))
     }
     if (type %in% c("markov", "psm")) {
-      h <- model$settings$cycle_length
+      times <- .pex_cycle_times(model$settings)
       trace <- do.call(rbind, lapply(names(res$trace), function(s) {
         tr <- res$trace[[s]]
         data.frame(strategy = s, cycle = seq_len(nrow(tr)) - 1L,
-                   time = (seq_len(nrow(tr)) - 1L) * h, tr, check.names = FALSE)
+                   time = times[seq_len(nrow(tr))], tr, check.names = FALSE)
       }))
       add("Trace", trace, paste("The share of the cohort in each state at the start of each",
                                 "cycle (time in years); cycle 0 is the start."))

@@ -28,7 +28,8 @@ pex_analysis_settings(
   psa_scenario = NA,
   psa_sampling = "random",
   general_qalys = NA,
-  psa_target_se = NA
+  psa_target_se = NA,
+  decimal_mark = "."
 )
 }
 \arguments{
@@ -93,6 +94,10 @@ severity weight.}
 mean incremental net monetary benefit: with a number, the app's PSA, and
 the R script's, takes as many samples as it needs, starting from
 \code{psa_samples} (\code{\link[=pex_run_psa]{pex_run_psa()}}'s \code{target_se}); \code{NA} runs \code{psa_samples}.}
+
+\item{decimal_mark}{The decimal mark of the app's tables, pasted numbers and
+imports: \code{"."} (0.5) or \code{","} (0,5); numbers are stored the same either way
+(item 135).}
 }
 \value{
 A list of analysis settings, for the \code{analysis_settings} argument

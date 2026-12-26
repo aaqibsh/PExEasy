@@ -362,7 +362,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
     prep$strat <- prep$strat[run]
     prep$K <- sum(run)
     base <- .pex_base_values(model)
-    cells <- .pex_target_cells(tg$time, prep$h, prep$N)
+    cells <- .pex_target_cells(tg$time, prep$h, prep$N, if (isTRUE(prep$varying)) prep$times)
     si <- match(tg$strategy, prep$strategies)
     xi <- match(tg$state, prep$states)
     # The traces of the strategies with targets (runs x cycle boundaries x
@@ -609,7 +609,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   prep$strategies <- prep$strategies[run]
   prep$strat <- prep$strat[run]
   prep$K <- sum(run)
-  cells <- .pex_target_cells(tg$time, prep$h, prep$N)
+  cells <- .pex_target_cells(tg$time, prep$h, prep$N, if (isTRUE(prep$varying)) prep$times)
   si <- match(tg$strategy, prep$strategies)
   xi <- match(tg$state, prep$states)
   base <- .pex_base_values(model)
@@ -1179,7 +1179,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 # of at least 1, or none (D250).
 .pex_target_problems <- function(tg, model) {
   s <- model$settings
-  horizon <- s$n_cycles * s$cycle_length
+  horizon <- .pex_horizon_years(s)
   missing_text <- function(x) is.na(x) | !nzchar(x)
   time <- tg$time
   share <- tg$share
@@ -1318,8 +1318,10 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 # Where each target's time falls: the cycle boundaries k0 and k1 (counted from
 # 0) whose shares it joins, with the weight w1 on the later one; a time at a
 # boundary takes the share there.
-.pex_target_cells <- function(time, h, N) {
-  pos <- time / h
+.pex_target_cells <- function(time, h, N, times = NULL) {
+  # With cycles that change length (item 137), the position among the
+  # boundaries `times`.
+  pos <- if (is.null(times)) time / h else stats::approx(times, 0:N, time, rule = 2)$y
   k0 <- pmin(floor(pos + 1e-9), N)
   w1 <- pos - k0
   w1[w1 < 1e-9] <- 0
@@ -1640,7 +1642,7 @@ pex_compare_targets <- function(results) {
       tryCatch(.pex_des_target_shares(st, tg[i, , drop = FALSE]), error = \(e) NA_real_)
     }, numeric(1))
   } else {
-    cells <- .pex_target_cells(tg$time, s$cycle_length, s$n_cycles)
+    cells <- .pex_target_cells(tg$time, s$cycle_length, s$n_cycles, .pex_varying_times(s))
     vapply(seq_len(nrow(tg)), function(i) {
       tr <- results$trace[[tg$strategy[i]]]
       (1 - cells$w1[i]) * tr[cells$k0[i] + 1L, tg$state[i]] +
@@ -1715,7 +1717,7 @@ pex_plot_calibration <- function(x, show = "targets") {
   s <- model$settings
   # A simulation's traces carry their own times (D326).
   des <- identical(model$type, "des")
-  cohort_time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  cohort_time <- .pex_cycle_times(s)
   time_of <- function(tr) attr(tr, "time") %||% cohort_time
   time <- time_of(traces)
   all_strategies <- model$strategies$name

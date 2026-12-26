@@ -142,7 +142,8 @@
 # curves can use it (D129).
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
-                  "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
+                  "apply_or", "competing_prob", "combine_prob", "rescale_competing",
+                  "waning_hr", "lookup",
                   "lookup_linear", "test_positive", "ppv", "npv",
                   "surv_blend", "blend_weight",
                   .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
@@ -266,6 +267,9 @@
 #'   share the probability of leaving equally. Write one for each way, with
 #'   the same probabilities: `competing_prob(p1, p2)` and
 #'   `competing_prob(p2, p1)`.
+#' * `combine_prob()`: the probability of an event from two or more
+#'   independent probabilities of it, \eqn{1 - \prod_k (1 - p_k)}{1 - (1 -
+#'   p1)(1 - p2)...}, such as the risk of a fall from two causes (item 131).
 #' * `rescale_competing()`: the same from the shares of a cohort that left
 #'   by each way over a period `from`, observed with the ways competing, for
 #'   a period `to`: with constant hazards, the probability of leaving,
@@ -499,6 +503,23 @@ competing_prob <- function(prob, ...) {
     out[inf] <- (ways[[1L]][inf] == 1) / certain
   }
   out
+}
+
+#' @rdname pex_conversions
+#' @export
+combine_prob <- function(...) {
+  ways <- list(...)
+  if (length(ways) < 2L) {
+    stop("combine_prob() needs two or more probabilities of the same event.", call. = FALSE)
+  }
+  for (i in seq_along(ways)) {
+    ways[[i]] <- .pex_check_num(ways[[i]], paste("probability", i), "combine_prob", lower = 0,
+                                upper = 1)
+  }
+  ways <- .pex_recycle(ways, "combine_prob", "probabilities")
+  if (is.null(ways)) return(numeric(0))
+  # 1 - (1 - p1)(1 - p2)..., as a sum of logs of 1 - p (item 131).
+  -expm1(Reduce(`+`, lapply(ways, \(p) log1p(-p))))
 }
 
 #' Blended survival curves
@@ -1360,6 +1381,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
   env$competing_prob <- competing_prob
+  env$combine_prob <- combine_prob
   env$rescale_competing <- rescale_competing
   env$surv_blend <- surv_blend
   env$blend_weight <- blend_weight
@@ -1760,6 +1782,14 @@ surv_spline_normal <- function(time, gamma, knots) {
   if (!identical(model$type, "decision_tree")) {
     h <- model$settings$cycle_length %||% 1
     time <- (cycles - 1) * h
+    # Cycles that change length (item 137): each cycle's start and length.
+    if (is.list(model$settings) && .pex_varying_cycles(model$settings)) {
+      ct <- .pex_cycle_times(model$settings)
+      inside <- cycles >= 1 & cycles < length(ct)
+      time[inside] <- ct[cycles[inside]]
+      h <- rep(h, length(cycles))
+      h[inside] <- diff(ct)[cycles[inside]]
+    }
     assign("cycle", cycles, envir = env)
     assign("time", time, envir = env)
     assign("cycle_length", h, envir = env)

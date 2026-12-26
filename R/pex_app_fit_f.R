@@ -1021,7 +1021,7 @@
   # The model's time horizon in years, or NULL while it is not set.
   horizon_years <- function() {
     s <- model()$settings
-    h <- s$n_cycles * s$cycle_length
+    h <- .pex_horizon_years(s)
     if (length(h) == 1L && is.finite(h) && h > 0) h
   }
 
@@ -1455,7 +1455,7 @@
     shown <- intersect(input$fit_show, names(f))
     if (length(shown) == 0L) shown <- names(f)
     s <- model()$settings
-    horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
+    horizon <- .pex_horizon_years(s) * .pex_unit_per_year[[attr(f, "data")$unit]]
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
     dat <- attr(f, "data")
     shiny::validate(

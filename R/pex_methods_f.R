@@ -591,7 +591,7 @@ li { margin: 0.2em 0; }"
 
 # "20 cycles of 1 year, a time horizon of 20 years".
 .pex_methods_cycles <- function(s) {
-  years <- signif(s$n_cycles * s$cycle_length, 6)
+  years <- signif(.pex_horizon_years(s), 6)
   paste0(format(s$n_cycles, big.mark = ","), " cycle", if (s$n_cycles != 1) "s", " of ",
          .pex_cycle_text(s), ", a time horizon of ", format(years), " year",
          if (years != 1) "s")
@@ -843,7 +843,16 @@ li { margin: 0.2em 0; }"
   dead <- st$name[st$dead]
   tracked <- st$name[.pex_tracked_states(model) > 1L]
   h_text <- paste0(.pex_report_num(s$cycle_length), " year", if (s$cycle_length != 1) "s",
-                   if (s$cycle_unit != "years") paste0(" (", .pex_cycle_text(s), ")"))
+                   if (s$cycle_unit != "years") paste0(" (", .pex_cycle_text(s), ")"),
+                   if (.pex_varying_cycles(s)) " at first")
+  # Cycles that change length (item 137).
+  varying_text <- if (.pex_varying_cycles(s)) {
+    paste0(" The cycle length changed at ", paste(.pex_report_num(s$cycle_after), collapse = ", "),
+           " years to ", paste(.pex_report_num(rep_len(s$cycle_length_after,
+                                                       length(s$cycle_after))), collapse = ", "),
+           " years; each cycle's values counted for its own length, and the start of cycle ",
+           "t was the sum of the lengths before it.")
+  }
   horizon <- list(math("T", "<i>T</i>"), " = ", format(N, big.mark = ","), " cycles, the time horizon")
 
   shares <- if (psm) {
@@ -905,7 +914,8 @@ li { margin: 0.2em 0; }"
                       " and ", code("time"), " is ",
                       math("(t - 1) h", "(<i>t</i> &minus; 1)<i>h</i>"), ", the years from ",
                       "the start of the model to the start of the cycle, where ",
-                      math("h", "<i>h</i>"), " = ", h_text, " is the length of a cycle.")),
+                      math("h", "<i>h</i>"), " = ", h_text, " is the length of a cycle.",
+                      varying_text)),
       if (length(tracked) > 0L) {
         list(.pex_doc_p("In ", .pex_and(tracked), ", which ",
                         if (length(tracked) == 1L) "tracks" else "track", " the time spent ",

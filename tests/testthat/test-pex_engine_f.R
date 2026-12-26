@@ -1402,3 +1402,61 @@ test_that("parameters typed in months or per week are made years (D262)", {
   expect_match(paste(pex_validate(.pex_as_model(unclass(odd)))$message, collapse = " "),
                "unknown unit")
 })
+
+test_that("cycles that change length to the same length change no result", {
+  m <- pex_example("hiv")
+  m1 <- m
+  m1$settings$cycle_after <- 5
+  m1$settings$cycle_length_after <- 1
+  expect_identical(pex_run(m1)$summary, pex_run(m)$summary)
+})
+
+test_that("monthly then yearly cycles of yearly rates keep the trace at whole years", {
+  x <- unclass(pex_example("hiv"))
+  x$settings$transitions <- "rates"
+  tr <- x$transitions
+  own <- tr$expression != "C" & tr$from != tr$to
+  tr$expression[own] <- paste0("prob_to_rate(", tr$expression[own], ")")
+  tr$expression[tr$from == tr$to] <- "C"
+  x$transitions <- tr
+  x$calculations$expression[x$calculations$name %in% c("rr", "c_lami_t")] <-
+    c("ifelse(time < 2, rr_comb, 1)", "ifelse(time < 2, c_lami, 0)")
+  x$cost_categories$unit <- "year"
+  yearly <- .pex_as_model(x)
+  x$settings$cycle_length <- 1 / 12
+  x$settings$n_cycles <- 31L
+  x$settings$cycle_after <- 1
+  x$settings$cycle_length_after <- 1
+  mixed <- .pex_as_model(x)
+  expect_equal(.pex_cycle_times(mixed$settings)[c(13, 14, 32)], c(1, 2, 20))
+  ry <- pex_run(yearly)
+  rm <- pex_run(mixed)
+  expect_equal(rm$trace$Monotherapy[c(13, 32), ], ry$trace$Monotherapy[c(2, 21), ],
+               tolerance = 1e-10)
+  expect_equal(rm$cycles$Monotherapy$time[c(1, 2, 13)], c(0, 1 / 12, 1))
+  expect_equal(.pex_horizon_years(mixed$settings), 20)
+})
+
+test_that("the checks of cycles that change length", {
+  m <- pex_example("hiv")
+  m$settings$cycle_length <- 1 / 12
+  m$settings$n_cycles <- 31L
+  m$settings$cycle_after <- 1.05
+  m$settings$cycle_length_after <- 1
+  expect_true(any(grepl("not a whole number of cycles", pex_validate(m)$message)))
+  m$settings$cycle_after <- 1
+  m$settings$correction <- "simpson"
+  expect_true(any(grepl("Simpson's rule needs cycles of one length", pex_validate(m)$message)))
+  m$settings$correction <- "trapezoid"
+  v <- pex_validate(m)
+  expect_true(any(grepl("does not change with cycle_length", v$message)))
+  expect_false(any(v$severity == "error"))
+  x <- unclass(pex_example("sick_sicker"))
+  k <- which(x$transitions$from == "Sick" & x$transitions$to == "Sicker")
+  x$transitions$expression[k] <- "0.1 * cycle_in_state"
+  x$states$max_cycle_in_state[x$states$name == "Sick"] <- 6
+  x$settings$cycle_after <- 2
+  x$settings$cycle_length_after <- 2
+  expect_true(any(grepl("which cycles that change length cannot count",
+                        pex_validate(.pex_as_model(x))$message)))
+})

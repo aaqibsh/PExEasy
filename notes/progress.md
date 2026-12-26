@@ -28522,6 +28522,10 @@ Built: the constraints section and rejection sampling; `pex_run_psa(parameters =
 
 Built: `R/pex_voi_f.R` (`pex_evppi_nested()`, `pex_voi_check()` with plot, `pex_evic()` with print); `pex_evsi(method, n_datasets, q, n_inner)` with `.pex_evsi_statistic()`, `.pex_evsi_fit()`, `.pex_evsi_loglik()`, `.pex_evsi_importance()`, `.pex_evsi_gaussian()`, `.pex_evsi_mm_setup()`, `.pex_evsi_mm()`; `pex_run_psa_subgroups()` reads the model for analysis (left-out strategies). App: EVSI method choice, regression check plot, EVIC line under the subgroups. Tests written, not run: test-pex_analysis_f.R (EVSI methods), test-pex_voi_f.R.
 
+## Batch 5 of the survey's gaps (items 128, 131, 135, 137, 140; D353)
+
+Built: `R/pex_cycles_f.R` (schedule helpers, checks), engine changes for cycles of different lengths, `R/pex_expected_f.R`, `pex_cycle_matrices()` (engine `keep_matrices`), `pex_to_r_script(all)`, `R/pex_results_io_f.R` (results kept in files), decimal commas (grid R and JS, CSV), `combine_prob()`. App: expected results panel, cycle matrices card, script of every result, keep results tick box, decimal mark select, cycle change inputs (expert). Tests written, not run: test-pex_expr_f.R, test-pex_expected_f.R (new), test-pex_formula_time_f.R, test-pex_engine_f.R, test-pex_io_f.R, test-pex_results_io_f.R (new), test-pex_model_f.R, test-pex_app_grid_f.R, test-pex_import_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -953,3 +953,32 @@ test_that("pex_redact leaves confidential values out of files, links and reports
   expect_identical(.pex_parameter_table(m)$Value[k], "Confidential")
   expect_true(pex_from_json(pex_to_json(m))$parameters$confidential[k])
 })
+
+test_that("the script of every result runs the analyses and writes their outputs", {
+  m <- pex_example("hiv")
+  s <- pex_to_r_script(m, all = TRUE)
+  expect_match(s, "\ndsa <- pex_run_dsa(model)", fixed = TRUE)
+  expect_match(s, "\npsa <- pex_run_psa(model", fixed = TRUE)
+  expect_match(s, "pex_report(model, file.path(out, \"report.html\"), dsa = dsa, psa = psa",
+               fixed = TRUE)
+  expect_match(s, "pex_write_xlsx(model, file.path(out, \"results.xlsx\")", fixed = TRUE)
+  expect_match(s, "grDevices::pdf(file.path(out, \"figures.pdf\")", fixed = TRUE)
+  # The price's lines need the user's choice and stay commented.
+  expect_match(s, "# price <- pex_price_curve(psa", fixed = TRUE)
+  expect_match(pex_to_r_script(m), "# dsa <- pex_run_dsa(model)", fixed = TRUE)
+  expect_error(pex_to_r_script(m, all = NA), "'all' must be TRUE or FALSE")
+  expect_match(pex_to_r_script(m), "pex_dcea(model, groups = pex_dcea_england(), patients = 1000)",
+               fixed = TRUE)
+})
+
+test_that("the new settings and sections go into model files", {
+  m <- pex_example("hiv")
+  m$settings$cycle_after <- c(5, 10)
+  m$settings$cycle_length_after <- c(1, 1)
+  m$analysis_settings$decimal_mark <- ","
+  back <- pex_from_json(pex_to_json(m))
+  expect_equal(back$settings$cycle_after, c(5, 10))
+  expect_equal(back$settings$cycle_length_after, c(1, 1))
+  expect_equal(back$analysis_settings$decimal_mark, ",")
+  expect_match(pex_to_r_script(m), "cycle_after = c(5, 10)", fixed = TRUE)
+})

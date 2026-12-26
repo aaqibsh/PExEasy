@@ -4,12 +4,16 @@
 \alias{pex_to_r_script}
 \title{Export a PExEasy model as an R script}
 \usage{
-pex_to_r_script(model, path = NULL)
+pex_to_r_script(model, path = NULL, all = FALSE)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
 
 \item{path}{Optional file path; if given, the script is also written there.}
+
+\item{all}{\code{TRUE} for a script that runs every analysis and writes the
+figures, report, methods and workbook (item 128); \code{FALSE} leaves the
+analyses commented.}
 }
 \value{
 The script as a single string (invisibly if \code{path} is given).
@@ -28,6 +32,15 @@ patients. The script also runs with WARDEN (Sanchez Alvarez), from which
 the simulation engine is adapted, when \code{library(WARDEN)} replaces its
 \code{library(PExEasy)}; WARDEN installed from CRAN draws other numbers, and its
 results differ from PExEasy's.
+
+With \code{all = TRUE} the script is one script that regenerates every result
+(item 128): it runs every analysis the model's settings name instead of
+leaving them commented, draws their figures into one PDF file and writes
+the report, the methods and the Excel workbook of inputs and results into
+the folder it names (\code{pexeasy-results}, made where the script runs). The
+analyses that need a choice of the user's, such as the parameter that is
+the price, stay commented. A model with expected results
+(\code{\link[=pex_check_expected]{pex_check_expected()}}) has them checked after its base case either way.
 
 Numbers are written in decimal notation, with up to 17 significant digits.
 On a Mac with an Apple processor, R can read a number of 16 or 17 digits one

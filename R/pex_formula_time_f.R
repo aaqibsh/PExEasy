@@ -62,7 +62,10 @@ pex_formula_over_time <- function(model, formula, cycles = NULL, psa = NULL, lev
     stop(where, " does not give one number per cycle.", call. = FALSE)
   }
   h <- model$settings$cycle_length
-  out <- data.frame(cycle = as.integer(cycles), time = (cycles - 1) * h,
+  ct <- .pex_varying_times(model$settings)
+  start <- (cycles - 1) * h
+  if (!is.null(ct)) start[cycles < length(ct)] <- ct[cycles[cycles < length(ct)]]
+  out <- data.frame(cycle = as.integer(cycles), time = start,
                     value = rep_len(as.numeric(v), length(cycles)))
   if (is.null(psa)) return(out)
   if (!inherits(psa, "pex_psa")) {
@@ -256,4 +259,75 @@ pex_plot_psa_curves <- function(curves, which = NULL) {
   .pex_legend(legend = strategies, col = .pex_series_col(seq_along(strategies)), lwd = 2,
               ncol = lg$ncol)
   invisible(curves)
+}
+
+# Each cycle's matrix of transitions (item 128) --------------------------------------
+
+#' Each cycle's matrix of transitions and calculations
+#'
+#' Shows the workings of a Markov model's base case cycle by cycle (item
+#' 128): each strategy's matrix of transitions in each cycle, as the model
+#' used it (with complements, rates turned into probabilities, the general
+#' population's risk of death as the lowest), its trace, and each calculation's
+#' value in each cycle. The trace at the end of a cycle is the trace at its
+#' start times the cycle's matrix; `check` is the largest difference, which
+#' only rounding makes. In a state with a limit on the time in it (a tunnel),
+#' a row is the share of the people in the state who go to each state, over
+#' their cycles in it.
+#'
+#' @param model A `pex_model` from [pex_model()], a Markov model.
+#'
+#' @return A list of class `pex_cycle_matrices`: `matrices`, per strategy an
+#'   array of states x states x cycles (from, to, cycle); `trace`, per
+#'   strategy the shares in each state at each cycle boundary (the start
+#'   first); `calculations`, a data frame of `cycle`, `time` and each
+#'   calculation's value (as for someone in a state from the start); and
+#'   `check`. Printing it shows each strategy's first matrix.
+#' @export
+#' @examples
+#' cm <- pex_cycle_matrices(pex_example("hiv"))
+#' cm
+#' cm$matrices$Combination[, , 2]
+pex_cycle_matrices <- function(model) {
+  model <- .pex_read_model(model, "pex_cycle_matrices")
+  if (model$type != "markov") {
+    stop("pex_cycle_matrices(): only a Markov model has matrices of transitions; a ",
+         "partitioned survival model takes its shares from its curves (see pex_run()'s ",
+         "trace).", call. = FALSE)
+  }
+  checks <- .pex_check_structure(model)
+  .pex_stop_on_errors(checks)
+  prep <- .pex_prepare(model)
+  out <- .pex_engine(prep, rbind(.pex_base_values(model)), run_labels = "base case",
+                     keep_cycles = TRUE, keep_matrices = TRUE)
+  n <- prep$N
+  check <- max(vapply(names(out$matrices), function(s) {
+    tr <- out$trace[[s]]
+    P <- out$matrices[[s]]
+    max(vapply(seq_len(n), \(t) max(abs(tr[t, ] %*% P[, , t] - tr[t + 1L, ])), 0))
+  }, 0))
+  env <- .pex_base_env(model, seq_len(n))
+  calcs <- model$calculations$name
+  calc_values <- lapply(calcs, function(nm) {
+    v <- if (exists(nm, envir = env, inherits = FALSE)) get(nm, envir = env) else NA_real_
+    if (!(is.numeric(v) || is.logical(v)) || !length(v) %in% c(1L, n)) v <- NA_real_
+    rep_len(as.numeric(v), n)
+  })
+  names(calc_values) <- calcs
+  calculations <- data.frame(cycle = seq_len(n), time = prep$times[seq_len(n)])
+  for (nm in calcs) calculations[[nm]] <- calc_values[[nm]]
+  structure(list(matrices = out$matrices, trace = out$trace, calculations = calculations,
+                 check = check), class = "pex_cycle_matrices")
+}
+
+#' @export
+print.pex_cycle_matrices <- function(x, ...) {
+  for (s in names(x$matrices)) {
+    cat("Transitions of ", s, " in cycle 1 (of ", dim(x$matrices[[s]])[3L], "):\n", sep = "")
+    print(round(x$matrices[[s]][, , 1L], 6))
+    cat("\n")
+  }
+  cat("Largest difference between the trace and the trace before times the matrix: ",
+      format(signif(x$check, 3)), "\n", sep = "")
+  invisible(x)
 }

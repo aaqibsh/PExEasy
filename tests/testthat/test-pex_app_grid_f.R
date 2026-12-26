@@ -1243,3 +1243,19 @@ test_that("grids without cost categories head their values by their own names", 
   expect_equal(names(.pex_formula_table(cohort, "start_values", "Old"))[2], "QALYs at the start")
   expect_equal(names(.pex_formula_table(cohort, "state_values", "Old"))[2], "Utility (per year)")
 })
+
+test_that("grids show and read numbers with a decimal comma", {
+  m <- pex_example("hiv")
+  g <- .pex_grid_get(m, "parameters")
+  payload <- .pex_grid_payload(g, ",")
+  k <- match("rr_comb", g$rows$name)
+  expect_equal(as.character(payload$rows$value[k]), "0,509")
+  rows <- g$rows
+  rows$value <- .pex_num_text(rows$value)
+  rows$value[k] <- "0,6"
+  out <- .pex_grid_set(m, "parameters", rows, decimal = ",")
+  expect_null(out$error)
+  expect_equal(out$model$parameters$value[k], 0.6)
+  rows$value[k] <- "1.000,5"
+  expect_false(is.null(.pex_grid_set(m, "parameters", rows, decimal = ",")$error))
+})

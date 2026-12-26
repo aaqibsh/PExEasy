@@ -3390,7 +3390,7 @@ pex_event_effects <- function(model) {
 
 # A WARDEN script with the base case of a simulation, which gives the same
 # results as pex_run().
-.pex_des_script <- function(model) {
+.pex_des_script <- function(model, all = FALSE) {
   .pex_stop_on_errors(.pex_check_structure(model))
   prep <- .pex_des_prepare(model)
   args <- .pex_des_args(prep, rbind(.pex_base_values(model)), ipd = 1L)
@@ -3480,8 +3480,9 @@ pex_event_effects <- function(model) {
     "# The same model in PExEasy, for its analyses, which run it as the app does",
     "# (uncomment them to run them; pex_run(model) gives the base case above).",
     .pex_model_call(model),
+    .pex_script_expected(model, "pex_run(model)"),
     "",
-    .pex_script_analyses(model, results = "pex_run(model)"),
+    .pex_script_all(model, .pex_script_analyses(model, results = "pex_run(model)"), all),
     ""
   )
 }

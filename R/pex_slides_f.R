@@ -66,7 +66,7 @@ pex_slides <- function(model, file, results = NULL, psa = NULL, dsa = NULL, scen
                "health effects at ", .pex_methods_rate(s$discount_effects), "."))
     } else if (model$type == "des") {
       paste0("A simulation of ", format(s$patients, big.mark = ","), " patients over ",
-             format(signif(s$n_cycles * s$cycle_length, 6)), " years.")
+             format(signif(.pex_horizon_years(s), 6)), " years.")
     } else {
       "A decision tree: no time horizon and no discounting."
     },

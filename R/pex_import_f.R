@@ -27,6 +27,9 @@
 #'
 #' @param file Path of an `.xlsx` workbook.
 #' @param files Paths of CSV files, or one folder whose `.csv` files are read.
+#' @param dec The files' decimal mark: `"."`, or `","` for files whose numbers
+#'   have decimal commas and whose fields are separated by semicolons, as
+#'   spreadsheets in many countries save them (item 135).
 #' @return A `pex_model`.
 #' @seealso [pex_read_heemod()] for heemod's tabular files,
 #'   [pex_read_json()] for PExEasy's model files.
@@ -44,14 +47,17 @@ pex_read_xlsx <- function(file) {
 
 #' @rdname pex_read_xlsx
 #' @export
-pex_read_csv <- function(files) {
+pex_read_csv <- function(files, dec = ".") {
   fn <- "pex_read_csv"
   .pex_check_paths(files, fn, "files")
+  if (!identical(dec, ".") && !identical(dec, ",")) {
+    stop(fn, "(): 'dec' must be \".\" or \",\".", call. = FALSE)
+  }
   if (length(files) == 1L && dir.exists(files)) {
     files <- list.files(files, pattern = "[.]csv$", full.names = TRUE, ignore.case = TRUE)
     if (length(files) == 0L) stop(fn, "(): the folder has no CSV files.", call. = FALSE)
   }
-  tables <- lapply(files, .pex_read_csv_file, fn = fn)
+  tables <- lapply(files, .pex_read_csv_file, fn = fn, dec = dec)
   names(tables) <- sub("[.][^.]*$", "", basename(files))
   .pex_model_from_tables(tables, fn)
 }
@@ -151,7 +157,7 @@ pex_read_csv <- function(files) {
 
 # A CSV file as a table of text. The apostrophe that PExEasy's CSV files put
 # before text that a spreadsheet would take for a formula is dropped.
-.pex_read_csv_file <- function(path, fn, label = basename(path)) {
+.pex_read_csv_file <- function(path, fn, label = basename(path), dec = ".") {
   lines <- tryCatch(suppressWarnings(readLines(path, warn = FALSE, encoding = "UTF-8")),
                     error = function(e) stop(fn, "(): '", label, "' cannot be read.",
                                              call. = FALSE))
@@ -159,9 +165,11 @@ pex_read_csv <- function(files) {
   lines[1L] <- .pex_drop_bom(lines[1L])
   lines <- .pex_utf8(lines, guess = FALSE)
   if (!any(nzchar(trimws(lines)))) return(data.frame())
+  # With decimal commas (item 135), fields are separated by semicolons, as
+  # spreadsheets save them, and every number's comma becomes a point.
   df <- tryCatch(utils::read.csv(text = lines, colClasses = "character", check.names = FALSE,
                                  na.strings = character(0), stringsAsFactors = FALSE,
-                                 encoding = "UTF-8"),
+                                 encoding = "UTF-8", sep = if (dec == ",") ";" else ","),
                  error = function(e) {
                    stop(fn, "(): '", label, "' could not be read as a CSV file: ",
                         conditionMessage(e), call. = FALSE)
@@ -169,6 +177,10 @@ pex_read_csv <- function(files) {
   df[] <- lapply(df, function(v) {
     hit <- grepl("^'[-=+@\t\r]", v)
     v[hit] <- substring(v[hit], 2L)
+    if (dec == ",") {
+      num <- grepl("^[ ]*[-+]?([0-9]+,?[0-9]*|,[0-9]+)([eE][-+]?[0-9]+)?[ ]*$", v)
+      v[num] <- sub(",", ".", v[num], fixed = TRUE)
+    }
     v
   })
   df

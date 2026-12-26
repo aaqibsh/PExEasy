@@ -1,7 +1,8 @@
 # PExEasy import, export and example models ---------------------------------------
 
 .pex_sections <- c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
-                   "correlations", "constraints", "samples", "dirichlet", "calculations",
+                   "correlations", "constraints", "expected", "samples", "dirichlet",
+                   "calculations",
                    "functions", "tables",
                    "transitions",
                    "curves", "initial_shares", "state_values", "entry_values", "start_values",
@@ -587,6 +588,15 @@ pex_from_link <- function(link) {
 #' `library(PExEasy)`; WARDEN installed from CRAN draws other numbers, and its
 #' results differ from PExEasy's.
 #'
+#' With `all = TRUE` the script is one script that regenerates every result
+#' (item 128): it runs every analysis the model's settings name instead of
+#' leaving them commented, draws their figures into one PDF file and writes
+#' the report, the methods and the Excel workbook of inputs and results into
+#' the folder it names (`pexeasy-results`, made where the script runs). The
+#' analyses that need a choice of the user's, such as the parameter that is
+#' the price, stay commented. A model with expected results
+#' ([pex_check_expected()]) has them checked after its base case either way.
+#'
 #' Numbers are written in decimal notation, with up to 17 significant digits.
 #' On a Mac with an Apple processor, R can read a number of 16 or 17 digits one
 #' unit off in its last place, so the model and the results of the script can
@@ -595,18 +605,24 @@ pex_from_link <- function(link) {
 #'
 #' @param model A `pex_model`.
 #' @param path Optional file path; if given, the script is also written there.
+#' @param all `TRUE` for a script that runs every analysis and writes the
+#'   figures, report, methods and workbook (item 128); `FALSE` leaves the
+#'   analyses commented.
 #'
 #' @return The script as a single string (invisibly if `path` is given).
 #' @export
 #'
 #' @examples
 #' cat(pex_to_r_script(pex_example("hiv")))
-pex_to_r_script <- function(model, path = NULL) {
+pex_to_r_script <- function(model, path = NULL, all = FALSE) {
   model <- .pex_read_model(model, "pex_to_r_script")
+  if (!isTRUE(all) && !isFALSE(all)) {
+    stop("pex_to_r_script(): 'all' must be TRUE or FALSE.", call. = FALSE)
+  }
   out <- if (model$type == "des") {
-    paste(.pex_des_script(model), collapse = "\n")
+    paste(.pex_des_script(model, all), collapse = "\n")
   } else {
-    .pex_model_script(model)
+    .pex_model_script(model, all)
   }
   if (!is.null(path)) {
     writeLines(out, path, useBytes = TRUE)
@@ -616,8 +632,9 @@ pex_to_r_script <- function(model, path = NULL) {
 }
 
 # The script of a cohort model: pex_model() with its sections, then its
-# checks, base case and analyses.
-.pex_model_script <- function(model) {
+# checks, base case and analyses; with `all`, the analyses run and their
+# outputs are written (item 128).
+.pex_model_script <- function(model, all = FALSE) {
   script <- c(
     paste0("# PExEasy model: ", gsub("[\r\n]+", " ", model$name)),
     paste0("# Exported from PExEasy ", .pex_version(), "."),
@@ -630,12 +647,52 @@ pex_to_r_script <- function(model, path = NULL) {
     "print(pex_validate(model))",
     "results <- pex_run(model)",
     "print(summary(results))",
+    .pex_script_expected(model, "results"),
     "",
-    "# Sensitivity analyses (uncomment to run)",
-    .pex_script_analyses(model),
+    if (all) "# Every analysis, with its figures, report, methods and workbook" else
+      "# Sensitivity analyses (uncomment to run)",
+    .pex_script_all(model, .pex_script_analyses(model), all),
     ""
   )
   paste(script, collapse = "\n")
+}
+
+# The check of a model's expected results after its base case (item 128).
+.pex_script_expected <- function(model, results) {
+  if (nrow(model$expected %||% data.frame()) == 0L) return(NULL)
+  c("", "# The results the model is expected to give",
+    paste0("print(pex_check_expected(model, ", results, "))"))
+}
+
+# The analyses of the script: commented, or with `all` run, their figures
+# drawn into one PDF file and the report, methods and workbook written into
+# a folder (item 128). Lines that need the user's choice (attribute
+# "manual") stay commented.
+.pex_script_all <- function(model, lines, all) {
+  if (!all) return(lines)
+  manual <- attr(lines, "manual") %||% integer(0)
+  run <- setdiff(seq_along(lines), manual)
+  lines[run] <- sub("^# ", "", lines[run])
+  made <- function(name) any(grepl(paste0("^", name, " <- "), lines[run]))
+  extra <- function(name, arg = name) if (made(name)) paste0(", ", arg, " = ", name)
+  outputs <- paste0(extra("dsa"), extra("psa"), extra("scenarios"),
+                    extra("threshold"), extra("twoway"), extra("oneway"),
+                    extra("subgroups"), extra("calibration"),
+                    extra("psa_all", "psa_scenarios"), extra("psa_sub", "psa_subgroups"),
+                    extra("dcea"))
+  xlsx <- paste0(extra("dsa"), extra("psa"), extra("scenarios"),
+                 extra("psa_all", "psa_scenarios"), extra("psa_sub", "psa_subgroups"),
+                 extra("dcea"))
+  c("out <- \"pexeasy-results\"",
+    "dir.create(out, showWarnings = FALSE)",
+    "grDevices::pdf(file.path(out, \"figures.pdf\"), width = 9, height = 6)",
+    lines,
+    "grDevices::dev.off()",
+    "",
+    "# The report, the methods and the workbook of inputs and results",
+    paste0("pex_report(model, file.path(out, \"report.html\")", outputs, ")"),
+    paste0("pex_methods(model, file.path(out, \"methods.md\")", outputs, ")"),
+    paste0("pex_write_xlsx(model, file.path(out, \"results.xlsx\")", xlsx, ")"))
 }
 
 # The lines of `model <- pex_model(...)` that build the model with its
@@ -651,6 +708,7 @@ pex_to_r_script <- function(model, path = NULL) {
   optional <- c("patients", "simulation_seed", "accumulate", "patient_rows",
                 "patient_weight", "constrained", "state_item", "arrival", "discount_steps",
                 "discount_after", "discount_costs_after", "discount_effects_after",
+                "cycle_after", "cycle_length_after",
                 "transitions", "mortality_table", "start_age", "utility_norms",
                 if (model$type == "decision_tree") {
                   c("cycle_length", "cycle_unit", "n_cycles", "discount_timing", "correction")
@@ -777,13 +835,18 @@ pex_to_r_script <- function(model, path = NULL) {
                "# print(psa_sub)")
   }
   if (length(others) > 0L) {
-    lines <- c(lines, "# dcea <- pex_dcea(model, groups = pex_dcea_england())",
+    # The patients treated: the population's, else the app's 1,000.
+    lines <- c(lines, paste0("# dcea <- pex_dcea(model, groups = pex_dcea_england()",
+                             if (!is.finite(a$population_people)) ", patients = 1000", ")"),
                "# print(dcea)")
   }
   # Prices (D264, D265) and the value of implementation (D266), with
   # everyone on the comparator now; the price's parameter is not saved with
-  # the model (D235).
+  # the model (D235), so these lines stay commented in a script that runs
+  # every analysis (item 128).
+  manual <- integer(0)
   if (length(others) > 0L && model$type != "des") {
+    manual <- length(lines) + 1:3
     lines <- c(lines, "# Prices: write the name of the parameter that is the price.",
                "# price <- pex_price_curve(psa, \"price parameter\")",
                "# print(pex_headroom(model, \"price parameter\"))",
@@ -809,7 +872,7 @@ pex_to_r_script <- function(model, path = NULL) {
                  paste0("# print(pex_budget_impact(scenarios", categories, "))")
                })
   }
-  lines
+  structure(lines, manual = manual)
 }
 
 # CSV -------------------------------------------------------------------------------

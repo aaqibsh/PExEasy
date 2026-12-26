@@ -17,6 +17,17 @@
   var NUMBER = /^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$/;
   var NUMBER_HELP = "Not a number. Use digits, a point for decimals and e for " +
     "powers of ten, for example 0.05, 1500 or 3e-05.";
+  var NUMBER_HELP_COMMA = "Not a number. Use digits, a comma for decimals and e for " +
+    "powers of ten, for example 0,05, 1500 or 3e-05.";
+  // The model's decimal mark (item 135), sent with every grid.
+  var DECIMAL = ".";
+  // Text with a decimal comma read with a point, as R reads it: a comma in
+  // text without a point; text with both is no number.
+  function asDot(t) {
+    if (DECIMAL !== ",") return t;
+    if (t.indexOf(",") >= 0 && t.indexOf(".") >= 0) return "x";
+    return t.replace(",", ".");
+  }
   var DELETE_WARNING = {
     states: "Its transitions, costs and utilities are removed from every strategy.",
     strategies: "Its transitions, costs and utilities (in a simulation, its own reactions) " +
@@ -308,11 +319,12 @@
   // digits) until the cell is edited; the exact text is kept and sent back.
   function shortNumber(t) {
     var s = trimR(t);
-    if (s.length <= 9 || !NUMBER.test(s)) return t;
-    var x = Number(s);
+    if (s.length <= 9 || !NUMBER.test(asDot(s))) return t;
+    var x = Number(asDot(s));
     if (!isFinite(x) || x === 0) return t;
     var digits = Math.floor(Math.log10(Math.abs(x))) + 1;
     var short = String(Number(x.toPrecision(Math.min(15, Math.max(7, digits)))));
+    if (DECIMAL === ",") short = short.replace(".", ",");
     return short.length < s.length ? short : t;
   }
 
@@ -320,11 +332,12 @@
   // number).
   function markNumber(node, raw) {
     var t = trimR(raw);
-    var bad = t !== "" && !(NUMBER.test(t) && isFinite(Number(t)));
+    var bad = t !== "" && !(NUMBER.test(asDot(t)) && isFinite(Number(asDot(t))));
     node.classList.toggle("pex-invalid", bad);
     // Screen readers say that the cell is invalid, and read its title.
     if (bad) node.setAttribute("aria-invalid", "true"); else node.removeAttribute("aria-invalid");
-    node.title = bad ? NUMBER_HELP : node.value !== raw ? "Exact value: " + raw : "";
+    node.title = bad ? (DECIMAL === "," ? NUMBER_HELP_COMMA : NUMBER_HELP) :
+      node.value !== raw ? "Exact value: " + raw : "";
   }
 
   function focusCell(el, i, j) {
@@ -656,6 +669,7 @@
         return;
       }
       el._pexVersion = data.version;
+      DECIMAL = data.options && data.options.decimal === "," ? "," : ".";
       var focus = focusedCell(el);
       var cols = data.rows || {};
       var hasIds = cols[".id"] !== undefined;

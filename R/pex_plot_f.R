@@ -542,7 +542,7 @@ pex_plot_trace <- function(results, strategy = NULL) {
   time <- if (des) {
     results$state_trace$time
   } else {
-    (seq_len(model$settings$n_cycles + 1L) - 1L) * model$settings$cycle_length
+    .pex_cycle_times(model$settings)
   }
   n <- length(strategies)
   nc <- if (n <= 3L) n else 2L

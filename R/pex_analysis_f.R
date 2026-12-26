@@ -235,7 +235,13 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
   optimal <- col(nmb) == .pex_nmb_best(nmb)
   # A simulation's results are by year (D168).
   step <- if (model$type == "des") 1 else model$settings$cycle_length
-  out <- data.frame(cycle = rep(seq_len(n), K), years = rep(seq_len(n) * step, K),
+  # Cycles that change length (item 137): the years at each cycle's end.
+  ends <- if (model$type != "des" && .pex_varying_cycles(model$settings)) {
+    .pex_cycle_times(model$settings)[seq_len(n) + 1L]
+  } else {
+    seq_len(n) * step
+  }
+  out <- data.frame(cycle = rep(seq_len(n), K), years = rep(ends, K),
                     strategy = rep(strategies, each = n),
                     cost = as.vector(cost), qaly = as.vector(qaly), ly = as.vector(ly),
                     nmb = as.vector(nmb), inc_cost = as.vector(inc_cost),
@@ -787,8 +793,21 @@ print.pex_budget_impact <- function(x, ...) {
 # The share of each cycle in each of the first `years` years after starting
 # (years x cycles): 0 or 1 when the cycles divide a year, whose number of
 # cycles is then made whole (D72). pex_budget_impact() and the engine (D94)
-# share it.
-.pex_year_shares <- function(n_cycles, cycle_length, years) {
+# share it. With cycles that change length (item 137), `times` are their
+# boundaries and a cycle's share of a year is the part of its time in it.
+.pex_year_shares <- function(n_cycles, cycle_length, years, times = NULL) {
+  if (!is.null(times)) {
+    snap <- round(times)
+    times[abs(times - snap) < 1e-9 * pmax(1, abs(times))] <- snap[abs(times - snap) <
+                                                                    1e-9 * pmax(1, abs(times))]
+    start <- times[seq_len(n_cycles)]
+    end <- times[seq_len(n_cycles) + 1L]
+    y <- seq_len(years)
+    share <- (outer(y, end, pmin) - outer(y - 1, start, pmax)) /
+      matrix(end - start, years, n_cycles, byrow = TRUE)
+    share[share < 0] <- 0
+    return(share)
+  }
   per_year <- 1 / cycle_length
   if (abs(per_year - round(per_year)) < 1e-9 * per_year) per_year <- round(per_year)
   y <- seq_len(years)
@@ -867,7 +886,8 @@ print.pex_budget_impact <- function(x, ...) {
     key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
     matrix(sv$amount[match(key, paste(sv$strategy, sv$value, sep = "\r"))], K, C)
   }
-  .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
+  .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y,
+                                          times = .pex_varying_times(model$settings)), per_cycle,
                          at_start)
 }
 
@@ -942,7 +962,8 @@ print.pex_budget_impact <- function(x, ...) {
                             paste(sv$strategy, sv$value, sep = "\r"))], 0)
     }
     po <- .pex_budget_per_person(
-      .pex_year_shares(model$settings$n_cycles, model$settings$cycle_length, Y), per_cycle,
+      .pex_year_shares(model$settings$n_cycles, model$settings$cycle_length, Y,
+                       times = .pex_varying_times(model$settings)), per_cycle,
       at_start)
   }
   po
@@ -956,7 +977,9 @@ print.pex_budget_impact <- function(x, ...) {
   model <- results$model
   strategies <- model$strategies$name
   states <- model$states$name
-  at <- seq_len(Y) / model$settings$cycle_length
+  times <- .pex_varying_times(model$settings)
+  at <- if (is.null(times)) seq_len(Y) / model$settings$cycle_length else
+    stats::approx(times, seq_along(times) - 1, seq_len(Y), rule = 2)$y
   whole <- abs(at - round(at)) < 1e-9 * at
   at[whole] <- round(at[whole])
   lo <- floor(at)
@@ -1154,7 +1177,8 @@ pex_set_budget <- function(model, eligible, current, new = NULL, scenario = NULL
     share <- if (model$type == "decision_tree") {
       matrix(c(1, numeric(Y - 1L)), Y, 1L)
     } else {
-      .pex_year_shares(n, model$settings$cycle_length, Y)
+      .pex_year_shares(n, model$settings$cycle_length, Y,
+                       times = .pex_varying_times(model$settings))
     }
     pp <- .pex_budget_per_person(share, per_cycle,
                                  if (!is.null(start)) start[strategies, categories, drop = FALSE])
@@ -1367,7 +1391,7 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
     sum_to <- matrix(1, J, 1L)
   }
   s <- model$settings
-  time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  time <- .pex_cycle_times(s)
   lapply(results$trace, function(tr) {
     out <- data.frame(time, tr[, alive, drop = FALSE] %*% sum_to)
     names(out) <- c("time", curve_names)
@@ -1466,7 +1490,12 @@ pex_survival_summary <- function(results) {
     if (length(exact) == length(median)) median <- ifelse(is.na(exact), median, exact)
     data.frame(q = seq_len(ncol(S)), curve = names(cv)[-1L], strategy = strategy,
                median = median,
-               mean = unname(colSums(occupancy)) * s$cycle_length,
+               # Each cycle's occupancy for its own length (item 137).
+               mean = if (.pex_varying_cycles(s)) {
+                 unname(colSums(occupancy * diff(.pex_cycle_times(s))))
+               } else {
+                 unname(colSums(occupancy)) * s$cycle_length
+               },
                at_end = unname(S[n + 1L, ]), stringsAsFactors = FALSE)
   }))
   # order() is stable, so the strategies keep their order within a curve.
@@ -1536,7 +1565,7 @@ pex_compare_observed <- function(results) {
   # A point at the end of the time horizon is compared even if the product
   # below rounds the horizon down by a bit. A simulation's curve ends when
   # its last simulation ends.
-  horizon <- s$n_cycles * s$cycle_length * (1 + 1e-12)
+  horizon <- (if (des) s$n_cycles * s$cycle_length else .pex_horizon_years(s)) * (1 + 1e-12)
   groups <- unique(ob[c("q", "strategy")])
   groups <- groups[order(groups$q, match(groups$strategy, model$strategies$name)), ,
                    drop = FALSE]

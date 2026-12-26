@@ -78,6 +78,8 @@ reference:
       - pex_formula_over_time
       - pex_psa_curves
       - pex_verify
+      - pex_check_expected
+      - pex_cycle_matrices
       - pex_event_effects
       - pex_set_covariance
       - pex_set_samples

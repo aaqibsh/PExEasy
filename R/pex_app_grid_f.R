@@ -193,6 +193,12 @@
   parameter_groups = list(.pex_col("group", "Group"),
                           .pex_col("parameter", "Parameter", "select",
                                    model$parameters$name)),
+  # Results the model is expected to give (item 128).
+  expected = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
+                  .pex_col("outcome", "Result", "select", .pex_expected_outcomes(model)),
+                  .pex_col("value", "Expected value", "number"),
+                  .pex_col("tolerance", "Largest difference (blank: 6 digits)", "number"),
+                  .pex_col("note", "Note")),
   # The last alive state of a partitioned survival model has the curve of
   # overall survival, so it is not offered twice.
   observed = {
@@ -446,8 +452,16 @@
          "example 0.5 0.8.")
 }
 
-.pex_grid_set <- function(model, section, rows, ids = NULL, context = NULL) {
+.pex_grid_set <- function(model, section, rows, ids = NULL, context = NULL, decimal = ".") {
   rows <- .pex_grid_rows(rows)
+  # Numbers typed with a decimal comma (item 135).
+  if (identical(decimal, ",")) {
+    for (col in .pex_grid_columns(section, model)) {
+      if (identical(col$type, "number") && !is.null(rows[[col$key]])) {
+        rows[[col$key]] <- .pex_decimal_text(.pex_text(rows[[col$key]]), ",")
+      }
+    }
+  }
   bad <- .pex_grid_bad_number(section, rows)
   if (is.null(bad) && section == "calibration_parameters" && !is.null(rows$start)) {
     bad <- .pex_grid_bad_starts(rows)
@@ -461,7 +475,7 @@
     } else if (section == "subgroups") {
       .pex_grid_set_subgroups(model, rows, ids)
     } else if (section %in% c("scenarios", "subgroup_values", "correlations", "constraints",
-                              "dirichlet",
+                              "expected", "dirichlet",
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
@@ -601,6 +615,7 @@
     x$budget_scenarios <- follow(x$budget_scenarios, "strategy")
     x$budget_prevalent <- follow(x$budget_prevalent, "strategy")
     x$calibration_targets <- follow(x$calibration_targets, "strategy")
+    if (!is.null(x$expected)) x$expected <- follow(x$expected, "strategy")
     # A simulation's reactions go with a deleted strategy, and its formulas
     # follow a renamed one where they compare `strategy` with its name.
     x$reactions <- follow(x$reactions, "strategy")

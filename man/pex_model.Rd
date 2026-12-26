@@ -47,7 +47,8 @@ pex_model(
   natural_outcomes = NULL,
   review_notes = NULL,
   functions = NULL,
-  constraints = NULL
+  constraints = NULL,
+  expected = NULL
 )
 }
 \arguments{
@@ -416,6 +417,16 @@ a worse state and of a better one, for \code{lower} at most \code{upper} (item
 parameters, so the samples come from the parameters' joint distribution
 restricted to the orders (\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}). The base case must
 keep them; parameters drawn from sets of samples cannot be in them.}
+
+\item{expected}{Data frame of results the model is expected to give, kept
+with it as checks to rerun after every change (item 128): \code{strategy},
+\code{outcome} (\code{"cost"}, \code{"qaly"}, \code{"ly"}, the same with \verb{_undisc} for the
+undiscounted values, a cost category's name for its discounted cost, or
+an outcome in its own units), \code{value}, \code{tolerance} (the largest
+difference allowed; blank for half a unit in the sixth significant digit)
+and \code{note}. \code{\link[=pex_check_expected]{pex_check_expected()}} compares them with the model's results;
+\code{\link[=pex_set_expected]{pex_set_expected()}} fills them in from the current results. They change
+no result.}
 }
 \value{
 An object of class \code{pex_model}.

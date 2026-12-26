@@ -24,3 +24,28 @@ test_that("a formula's PSA interval and the curves' come from the samples (item 
   expect_error(pex_psa_curves(list()), "pex_run_psa")
   expect_error(pex_plot_psa_curves(cv, "Nowhere"), "'which'")
 })
+
+test_that("pex_cycle_matrices() gives each cycle's matrix that moves the trace", {
+  cm <- pex_cycle_matrices(pex_example("hiv"))
+  expect_s3_class(cm, "pex_cycle_matrices")
+  P <- cm$matrices$Combination
+  expect_equal(dim(P), c(4L, 4L, 20L))
+  expect_equal(unname(rowSums(P[, , 3])), rep(1, 4))
+  expect_lt(cm$check, 1e-12)
+  tr <- cm$trace$Combination
+  expect_equal(drop(tr[5, ] %*% P[, , 5]), tr[6, ])
+  expect_true(all(c("rr", "c_lami_t") %in% names(cm$calculations)))
+  expect_equal(cm$calculations$rr[1:3], c(0.509, 0.509, 1))
+  expect_output(print(cm), "Transitions of Monotherapy in cycle 1")
+  expect_error(pex_cycle_matrices(pex_example("cancer_psm")), "only a Markov model")
+})
+
+test_that("pex_cycle_matrices() averages a tunnel's rows over its cycles in the state", {
+  x <- unclass(pex_example("sick_sicker"))
+  k <- which(x$transitions$from == "Sick" & x$transitions$to == "Sicker")
+  x$transitions$expression[k] <- paste0("(", x$transitions$expression[k],
+                                        ") * pmin(1, 0.5 + 0.1 * cycle_in_state)")
+  x$states$max_cycle_in_state[x$states$name == "Sick"] <- 6
+  cm <- pex_cycle_matrices(.pex_as_model(x))
+  expect_lt(cm$check, 1e-12)
+})

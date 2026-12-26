@@ -67,6 +67,9 @@
                       kind = "normal"),
   # Orders that every PSA sample keeps: `lower` at most `upper` (item 123).
   constraints = list(lower = "", upper = ""),
+  # Results the model is expected to give, checked after changes (item 128).
+  expected = list(strategy = "", outcome = "", value = NA_real_, tolerance = NA_real_,
+                  note = ""),
   samples = list(set = "", sample = NA_real_, parameter = "", value = NA_real_),
   dirichlet = list(group = "", parameter = "", count = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
@@ -173,6 +176,19 @@
 #' @param discount_costs_after,discount_effects_after The annual discount
 #'   rates after the changes of `discount_after`: one rate after every change,
 #'   or one rate for each change; `NA` keeps the rate of the period before.
+#' @param cycle_after,cycle_length_after `NA` (cycles of one length), or the
+#'   years at which the cycles change length and their lengths from then on
+#'   (item 137), as monthly cycles in the first year and yearly cycles after:
+#'   `cycle_length = 1/12, cycle_after = 1, cycle_length_after = 1`. Several
+#'   changes go in increasing order, with a length for each. Each change falls
+#'   on a cycle boundary: it is a whole number of cycles of the length before
+#'   it after the change before. `n_cycles` counts all the cycles, so 12
+#'   monthly and 20 yearly cycles are `n_cycles = 32` (21 years). Formulas
+#'   see each cycle's own `cycle_length`; a transition probability or a cost
+#'   per cycle that does not use it is the same in a cycle of any length, which
+#'   the checks point out. For Markov and partitioned survival models without
+#'   a limit on the time in a state (tunnels), with the trapezoid, start or end
+#'   correction.
 #' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
 #'   the average of the cohort at the start and end of each cycle), `"start"`
 #'   (cohort at the start of each cycle), `"end"` (cohort at the end) or
@@ -289,6 +305,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_steps = c("cycle", "year"),
                          discount_after = NA, discount_costs_after = NA,
                          discount_effects_after = NA,
+                         cycle_after = NA, cycle_length_after = NA,
                          correction = c("trapezoid", "start", "end", "simpson"),
                          transitions = c("probabilities", "rates"),
                          wtp = 20000, currency = "GBP", comparator = NA,
@@ -359,7 +376,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     trimws(start_age)
   }
   later <- list(discount_after = discount_after, discount_costs_after = discount_costs_after,
-                discount_effects_after = discount_effects_after)
+                discount_effects_after = discount_effects_after, cycle_after = cycle_after,
+                cycle_length_after = cycle_length_after)
   for (nm in names(later)) {
     v <- later[[nm]]
     if (length(v) == 0L || !(is.numeric(v) || (is.logical(v) && all(is.na(v))))) {
@@ -394,6 +412,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     discount_after = as.numeric(discount_after),
     discount_costs_after = as.numeric(discount_costs_after),
     discount_effects_after = as.numeric(discount_effects_after),
+    cycle_after = as.numeric(cycle_after),
+    cycle_length_after = as.numeric(cycle_length_after),
     correction = correction,
     transitions = transitions,
     wtp = as.numeric(wtp),
@@ -692,6 +712,9 @@ pex_apply_preset <- function(model, preset) {
 #'   mean incremental net monetary benefit: with a number, the app's PSA, and
 #'   the R script's, takes as many samples as it needs, starting from
 #'   `psa_samples` ([pex_run_psa()]'s `target_se`); `NA` runs `psa_samples`.
+#' @param decimal_mark The decimal mark of the app's tables, pasted numbers and
+#'   imports: `"."` (0.5) or `","` (0,5); numbers are stored the same either way
+#'   (item 135).
 #' @param general_qalys The expected QALYs of the general population of the
 #'   same age and sex over the rest of their lives, discounted as the model's,
 #'   for the severity of the condition ([pex_severity()]); `NA` gives no
@@ -719,7 +742,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
                                   budget_categories = NULL, replicate_runs = 20,
                                   replicate_patients = NULL, psa_scenario = NA,
                                   psa_sampling = "random", general_qalys = NA,
-                                  psa_target_se = NA) {
+                                  psa_target_se = NA, decimal_mark = ".") {
   number <- function(v, arg, count = FALSE) {
     if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
@@ -788,8 +811,25 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
            call. = FALSE)
     },
     general_qalys = number(general_qalys, "general_qalys"),
-    psa_target_se = number(psa_target_se, "psa_target_se")
+    psa_target_se = number(psa_target_se, "psa_target_se"),
+    # The decimal mark of the app's tables and pasted numbers (item 135).
+    decimal_mark = if (identical(decimal_mark, ".") || identical(decimal_mark, ",")) {
+      decimal_mark
+    } else {
+      stop("pex_analysis_settings(): 'decimal_mark' must be \".\" or \",\".", call. = FALSE)
+    }
   )
+}
+
+# Text with a decimal comma read as a number (item 135): with the mark ",", a
+# comma in text that has no point becomes a point, so "0,5" is 0.5 and "0.5"
+# stays 0.5; text with both marks, as "1.234,5", is no number.
+.pex_decimal_text <- function(x, mark = ".") {
+  if (!identical(mark, ",") || !is.character(x)) return(x)
+  both <- grepl(",", x, fixed = TRUE) & grepl(".", x, fixed = TRUE)
+  out <- sub(",", ".", x, fixed = TRUE)
+  out[both] <- "not a number"
+  out
 }
 
 # The cost categories of the budget impact, in the model's order: the saved
@@ -1167,6 +1207,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   parameters, so the samples come from the parameters' joint distribution
 #'   restricted to the orders ([pex_sample_parameters()]). The base case must
 #'   keep them; parameters drawn from sets of samples cannot be in them.
+#' @param expected Data frame of results the model is expected to give, kept
+#'   with it as checks to rerun after every change (item 128): `strategy`,
+#'   `outcome` (`"cost"`, `"qaly"`, `"ly"`, the same with `_undisc` for the
+#'   undiscounted values, a cost category's name for its discounted cost, or
+#'   an outcome in its own units), `value`, `tolerance` (the largest
+#'   difference allowed; blank for half a unit in the sixth significant digit)
+#'   and `note`. [pex_check_expected()] compares them with the model's results;
+#'   [pex_set_expected()] fills them in from the current results. They change
+#'   no result.
 #' @param parameter_groups Data frame of groups of parameters for the
 #'   expected value of partial perfect information, one row per parameter of
 #'   a group: `group` (its name) and `parameter`. [pex_evppi()] estimates the
@@ -1490,7 +1539,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
                       budget_prevalent = NULL, natural_outcomes = NULL,
-                      review_notes = NULL, functions = NULL, constraints = NULL) {
+                      review_notes = NULL, functions = NULL, constraints = NULL,
+                      expected = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1498,7 +1548,7 @@ pex_model <- function(name = "Untitled model", description = "",
     strategies = strategies, cost_categories = cost_categories,
     natural_outcomes = natural_outcomes,
     parameters = parameters, correlations = correlations, constraints = constraints,
-    samples = samples,
+    expected = expected, samples = samples,
     dirichlet = dirichlet, calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
@@ -2167,6 +2217,11 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_rows(out, nzchar(out$lower) | nzchar(out$upper))
 }
 
+.pex_norm_expected <- function(x) {
+  out <- .pex_df(x, "expected")
+  .pex_rows(out, nzchar(out$strategy) | nzchar(out$outcome) | !is.na(out$value))
+}
+
 .pex_norm_budget <- function(x) {
   out <- .pex_df(x, "budget")
   .pex_rows(out, !is.na(out$year) | nzchar(out$strategy) | !is.na(out$current) |
@@ -2460,6 +2515,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
     constraints = .pex_norm_constraints(x[["constraints"]]),
+    expected = .pex_norm_expected(x[["expected"]]),
     budget = .pex_norm_budget(x[["budget"]]),
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
     review_notes = .pex_norm_review_notes(x[["review_notes"]]),
@@ -2580,6 +2636,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
               " from the settings: the parameter ", .pex_q(k), " does not change it.")
     }
   }
+  .pex_check_cycle_changes(log, model)
   # Rates that change after some years (D249), in one or more steps (D261),
   # for cohort models.
   after <- s$discount_after %||% NA_real_
@@ -2593,7 +2650,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
               "rates that change after some years are for Markov and partitioned survival ",
               "models.")
     } else if (cohort && ok_num(s$n_cycles) && ok_num(s$cycle_length) &&
-               after[1L] >= s$n_cycles * s$cycle_length) {
+               after[1L] >= .pex_horizon_years(s)) {
       log$add("warning", "Settings", "discount_after", "The discount rates change after ",
               .pex_num_label(after[1L], 6), " years, at or after the time horizon, so the ",
               "later rates are not used.")
@@ -3298,6 +3355,34 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # Orders that every PSA sample keeps (item 123): two different parameters of
 # the model, neither drawn from a set of samples, whose base values keep the
 # order; a pair of fixed parameters changes nothing.
+# The expected results (item 128): a known strategy and outcome, a number and
+# a tolerance of at least 0, each pair once; warnings, as they change no
+# result.
+.pex_check_expected <- function(log, model) {
+  ex <- model$expected
+  if (is.null(ex) || nrow(ex) == 0L) return(invisible(NULL))
+  outcomes <- .pex_expected_outcomes(model)
+  repeated <- duplicated(paste(ex$strategy, ex$outcome, sep = "\r"))
+  for (k in seq_len(nrow(ex))) {
+    item <- paste(ex$strategy[k], ex$outcome[k], sep = ", ")
+    problem <- if (!ex$strategy[k] %in% model$strategies$name) {
+      "is not for a strategy of the model."
+    } else if (!ex$outcome[k] %in% outcomes) {
+      paste0("has an outcome that the model does not give; choose one of ",
+             paste(.pex_q(outcomes), collapse = ", "), ".")
+    } else if (!is.finite(ex$value[k])) {
+      "needs the expected value, a number."
+    } else if (!is.na(ex$tolerance[k]) && !(ex$tolerance[k] >= 0)) {
+      "has a tolerance below 0; leave it blank or give the largest difference allowed."
+    } else if (repeated[k]) {
+      "is given more than once."
+    }
+    if (!is.null(problem)) {
+      log$add("warning", "Expected results", item, "Expected results row ", k, " ", problem)
+    }
+  }
+}
+
 .pex_check_constraints <- function(log, model) {
   cs <- model$constraints
   if (is.null(cs) || nrow(cs) == 0L) return(invisible(NULL))
@@ -3542,6 +3627,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("error", "States", s, "State ", .pex_q(s), ": formulas use the time in the ",
             "state, which transitions given as yearly rates cannot follow, as a person may ",
             "move more than once in a cycle. Give the transitions as probabilities per cycle.")
+  }
+  # Cycles that change length (item 137) count the time in a state in cycles
+  # of one length.
+  for (s in if (.pex_varying_cycles(model$settings)) st$name[use$states]) {
+    log$add("error", "States", s, "State ", .pex_q(s), ": formulas use the time in the ",
+            "state, which cycles that change length cannot count: give the cycles one ",
+            "length, or use time, the years since the start.")
   }
   for (k in which(!is.na(st$max_cycle_in_state) & !use$states)) {
     log$add("warning", "States", st$name[k], "State ", .pex_q(st$name[k]), ": the ",
@@ -3887,6 +3979,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
   .pex_check_constraints(log, model)
+  .pex_check_expected(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)
@@ -3903,6 +3996,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   } else {
     .pex_check_state_time(log, model, comp)
   }
+  if (length(ord$cyclic) == 0L) .pex_check_cycle_values(log, model, comp)
   # A formula with an error would hide what it uses.
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
     .pex_check_unused(log, model, c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
@@ -4012,7 +4106,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
                  ifelse(sc$input %in% calc, "calculation",
                         ifelse(sc$input %in% settings, "setting", "")))
   number <- .pex_number(sc$value)
-  cycles <- number / cycle_length
+  # With cycles that change length (item 137), the cycles of the schedule
+  # that reach the years.
+  cycles <- if (.pex_varying_cycles(model$settings) && is.finite(cycle_length)) {
+    .pex_cycles_for_years(model$settings, number)
+  } else {
+    number / cycle_length
+  }
   n_cycles <- round(cycles)
   pair <- paste(sc$scenario, sc$input, sep = "\r")
   problem_of <- function(k) {
@@ -4207,7 +4307,11 @@ pex_set_samples <- function(model, samples, set = "Samples",
   number <- .pex_number(sv$value)
   cycle_length <- model$settings$cycle_length
   if (!(is.finite(cycle_length) && cycle_length > 0)) cycle_length <- NA_real_
-  cycles <- ifelse(kind == "setting", number / cycle_length, NA_real_)
+  cycles <- if (.pex_varying_cycles(model$settings) && is.finite(cycle_length)) {
+    ifelse(kind == "setting", .pex_cycles_for_years(model$settings, number), NA_real_)
+  } else {
+    ifelse(kind == "setting", number / cycle_length, NA_real_)
+  }
   dup_pair <- duplicated(paste(sv$subgroup, sv$input, sep = "\r"))
   value_problem <- function(k) {
     name <- sv$subgroup[k]
@@ -4543,7 +4647,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   year <- budget$year[is.finite(budget$year) & budget$year >= 1 &
                         budget$year == round(budget$year)]
   s <- model$settings
-  horizon <- s$n_cycles * s$cycle_length
+  horizon <- .pex_horizon_years(s)
   if (length(year) == 0L || !is.finite(horizon) || max(year) - horizon <= 1e-9) return(NULL)
   paste0("runs for ", max(year), " years, longer than the time horizon of ",
          .pex_num_label(horizon, 3), " years")
@@ -5056,7 +5160,7 @@ pex_checklist <- function(model, checks = NULL) {
 .pex_same_results <- function(a, b) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
-               "analysis_settings", "review_notes")
+               "analysis_settings", "review_notes", "expected")
   # A parameter's source changes no result (D234).
   strip <- function(m) {
     m <- m[!names(m) %in% neutral]
@@ -5129,7 +5233,7 @@ print.pex_model <- function(x, ...) {
   } else if (!tree) {
     cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
         if (identical(s$cycle_length, 1)) " year" else " years",
-        " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
+        " (horizon ", format(.pex_horizon_years(s), digits = 4), " years)\n",
         sep = "")
     cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
         100 * s$discount_effects, "% (", s$discount_timing,

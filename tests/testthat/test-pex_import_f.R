@@ -66,3 +66,16 @@ test_that(".pex_xml_decode decodes entities and Excel's escapes", {
   expect_identical(.pex_xml_decode("&lt;a&gt; &amp;amp; &#233;&#x41;_x000D_ _x005F_x000D_"),
                    "<a> &amp; \u00e9A\r _x000D_")
 })
+
+test_that("pex_read_csv() reads files with decimal commas", {
+  m <- pex_example("hiv")
+  csv <- tempfile(fileext = ".csv")
+  on.exit(unlink(csv))
+  p <- m$parameters[, c("name", "value")]
+  lines <- c("name;value", paste0(p$name, ";", sub(".", ",", format(p$value, digits = 15,
+                                                                     trim = TRUE), fixed = TRUE)))
+  writeLines(lines, csv)
+  expect_error(pex_read_csv(csv, dec = ";"), "'dec'")
+  tables <- .pex_read_csv_file(csv, "pex_read_csv", dec = ",")
+  expect_equal(as.numeric(tables$value), p$value)
+})

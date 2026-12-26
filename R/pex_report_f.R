@@ -809,7 +809,7 @@ img, svg { max-width: 100%; height: auto; }
                 "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
     Value = c(if (psm) "Partitioned survival" else "Markov",
               .pex_cycle_text(s),
-              paste0(s$n_cycles, " cycles (", format(signif(s$n_cycles * s$cycle_length, 6)),
+              paste0(s$n_cycles, " cycles (", format(signif(.pex_horizon_years(s), 6)),
                      " years)"),
               c(trapezoid = "Trapezoidal (half-cycle)", simpson = "Simpson's 1/3 rule",
                 start = "None: people are counted at the start of each cycle",
