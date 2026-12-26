@@ -9818,3 +9818,16 @@ Batch 16, the first of the survey's gaps the user chose on 26 December 2026 ("Bu
 (5) MCMC diagnostics (item 216): split R-hat (each chain halved) and the effective sample size by Geyer's initial positive sequence (BDA3, 11.4-11.5); `pex_mcmc_diagnostics()` reads a Bayesian curve, an MCMC calibration (`x$mcmc$chains`) or an array; calibration keeps its own Gelman-Rubin R-hat in its info.
 
 (6) Competing risks mixture (item 226): `pex_fit_competing()`: shares by multinomial logit (log odds against the first cause), each cause's distribution on flexsurv's scales, started from the shares of the events and each cause's distribution fitted to its own event times; censored rows add log sum of pi_k S_k. Parameters `<name>_<cause>_logodds` and `<name>_<cause>_<parameter>`; formulas per cause; shares' 95% intervals from 10,000 draws of the log odds. No groups or covariates (fit each group). Its class is its own; `pex_add_survival_fit()` takes it.
+
+### D365. Best policies of Markov models: Markov decision processes (item 146) — Adopted
+The user chose the plain Markov decision process on 26 December 2026 ("It looks very relevant ... this is an option, not forced, right? So why not build it?"); POMDPs and reinforcement learning were deferred (item 262).
+
+(1) Actions are the model's strategies: choosing a strategy in a state for a cycle brings that state's row of its transitions and its values for the cycle, applied to everyone who starts the cycle there, the values at the cycle's end (the within-cycle correction) included. So the policy needs no new model sections and every model with two or more strategies can be solved.
+
+(2) The rewards come from the engine itself: `.pex_engine(keep_rewards = TRUE)` (one run, Markov, no tunnels) keeps, per strategy and cycle, the matrix and the cycle's discounted cost and QALYs per person starting it in each state, computed by the engine's own occupancy, entry values, cost categories (with their weights), population utilities and discounting applied to one person in each state (a cycle's values are linear in its starting shares), and the values at the start per state. A policy that follows one strategy throughout reproduces the engine's results (`check`: 7e-12 on the HIV model, 6e-11 on Sick-Sicker).
+
+(3) Backward induction: Q[s, a] = net benefit of a's cycle in s + a's row times the next cycle's values (the start values of a added in cycle 1); the best in each decision state, ties (within 1e-9 relative) to `default`; states without a choice follow `default`. The margin to the next best is kept. The values are counted from the starting shares of `start`.
+
+(4) Tunnels (time in a state) are refused for now: the policy would need the expanded states. Partitioned survival models, trees and simulations are refused (no transitions to choose between).
+
+(5) The app's card is shown for Markov models only, like the optimizer it is not part of the report or the R script. Smoke checks: HIV at 20,000 per QALY, combination therapy in the first two cycles (after them the strategies are the same); Sick-Sicker at 100,000, both treatments while Sick, none once Sicker, treatment A in Healthy (for those who fall sick within the cycle), a gain of 119,478 per person over strategy B.

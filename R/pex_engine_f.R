@@ -476,7 +476,7 @@
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         keep_trace = FALSE, max_cells = .pex_max_cells,
-                        budget_years = 0L, keep_matrices = FALSE) {
+                        budget_years = 0L, keep_matrices = FALSE, keep_rewards = FALSE) {
   pm <- .pex_dirichlet_rescale(pm, prep$dirichlet, run_labels)
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
@@ -505,6 +505,9 @@
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   # Each cycle's matrix of transitions of the single run (item 128).
   keep_matrices <- keep_matrices && keep_cycles && prep$type == "markov"
+  # Each strategy's matrices and values per cycle and starting state, for an
+  # optimal policy (item 146): a single run of a Markov model without tunnels.
+  keep_rewards <- keep_rewards && prep$type == "markov" && R == 1L && all(L == 1L)
   # Rates cannot follow the time in a state (D186); the checks refuse it.
   rates <- isTRUE(prep$rates)
   if (rates && any(L > 1L)) {
@@ -751,6 +754,7 @@
     limited
   }
 
+  if (keep_rewards) out$rewards <- list()
   if (keep_cycles) {
     out$trace <- list()
     out$medians <- list()
@@ -1013,6 +1017,20 @@
     cat_d <- cat_u <- v0[, cat_cols, drop = FALSE]
     oc_d <- oc_u <- v0[, out_cols, drop = FALSE]
     qaly_d <- qaly_u <- v0[, 1L]
+    # An optimal policy's parts (item 146): each cycle's matrix, and the
+    # discounted cost and QALYs of the cycle per person starting it in each
+    # state, which add up to the run's (the values of a cycle are linear in
+    # its starting shares); the values at the start per state, undiscounted.
+    if (keep_rewards) {
+      rw <- list(P = array(0, c(S, S, N), dimnames = list(prep$states, prep$states, NULL)),
+                 cost = matrix(0, N, S, dimnames = list(NULL, prep$states)),
+                 qaly = matrix(0, N, S, dimnames = list(NULL, prep$states)),
+                 start = m_prev[1L, ], start_cost = numeric(S), start_qaly = numeric(S))
+      if (st$has_bv) {
+        rw$start_qaly <- V0[[1L]][1L, ]
+        for (c in seq_len(n_cat)) rw$start_cost <- rw$start_cost + V0[[c + 1L]][1L, ] * cat_w[c]
+      }
+    }
     ly_d <- ly_u <- numeric(R)
     if (budget_years > 0L) {
       cat_y <- array(0, c(R, budget_years, n_cat))
@@ -1274,6 +1292,27 @@
         for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]], t)
         dfc <- if (is.matrix(df_c)) df_c[, t] else df_c[t]
         dfe <- if (is.matrix(df_e)) df_e[, t] else df_e[t]
+        if (keep_rewards) {
+          # One person in each state at the cycle's start, a row each.
+          Pm <- do.call(rbind, lapply(Pt, \(p) p[1L, ]))
+          occ_b <- occupancy(diag(S), Pm, t)
+          per_state <- function(V) matrix(V[1L, ], S, S, byrow = TRUE)
+          q_b <- if (sv_used[1L]) rowSums(occ_b * per_state(Vs[[1L]])) * h_t else numeric(S)
+          if (normed) q_b <- q_b * u_fac[1L]
+          inflow_b <- Pm - diag(diag(Pm), S)
+          if (st$has_entry && ev_used[1L]) q_b <- q_b + rowSums(inflow_b * per_state(Ve[[1L]]))
+          c_b <- numeric(S)
+          for (c in seq_len(n_cat)) {
+            ct <- if (sv_used[c + 1L]) rowSums(occ_b * per_state(Vs[[c + 1L]])) * cat_ht[c] else 0
+            if (st$has_entry && ev_used[c + 1L]) {
+              ct <- ct + rowSums(inflow_b * per_state(Ve[[c + 1L]]))
+            }
+            c_b <- c_b + ct * cat_w[c]
+          }
+          rw$P[, , t] <- Pm
+          rw$cost[t, ] <- c_b * dfc[1L]
+          rw$qaly[t, ] <- q_b * dfe[1L]
+        }
 
         q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h_t else numeric(R)
         if (normed) q_t <- q_t * u_fac
@@ -1371,6 +1410,7 @@
     out$oc_undisc[, , s] <- oc_u
     if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
     if (keep_trace) out$traces[[s]] <- tr_s
+    if (keep_rewards) out$rewards[[st$name]] <- rw
     if (keep_cycles) {
       nm <- st$name
       # The values at the start count in the first cycle, undiscounted.

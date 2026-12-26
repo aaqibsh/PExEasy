@@ -28574,6 +28574,10 @@ Smoke checks (not the test suite): truncated Weibull shape 1.47 and scale 4.00 (
 
 Tests written, not run (D157): test-pex_fit_survival_f.R (truncation against flexsurv's rtrunc, poly-Weibull, own distributions, Bayesian fits), test-pex_expr_f.R (polyweibull functions), test-pex_competing_fit_f.R and test-pex_mcmc_f.R (new).
 
+## Item 146: best policies of Markov models (D365)
+
+Built pex_mdp() (R/pex_mdp_f.R), the engine's keep_rewards, print and plot methods and the app's card (Markov models only). Smoke checks as in D365. Tests written, not run (D157): tests/testthat/test-pex_mdp_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

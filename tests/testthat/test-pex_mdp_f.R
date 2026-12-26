@@ -1,0 +1,21 @@
+test_that("pex_mdp matches the engine for a strategy followed throughout (item 146)", {
+  z <- pex_mdp(pex_example("hiv"), wtp = 20000)
+  expect_lt(z$check, 1e-8)
+  expect_equal(z$values$nmb[1], max(z$values$nmb[-1]))
+  expect_equal(unname(z$map["AIDS", 1:2]), c("Combination", "Combination"))
+  expect_true(all(z$map["Death", ] == "Monotherapy"))
+  expect_named(z$policy, c("state", "cycle", "time", "strategy", "margin"))
+})
+
+test_that("pex_mdp mixes strategies where that gives more net benefit (item 146)", {
+  ss <- pex_mdp(pex_example("sick_sicker"))
+  expect_lt(ss$check, 1e-6)
+  expect_gt(ss$values$nmb[1], max(ss$values$nmb[-1]))
+  expect_equal(unname(ss$map["Sicker", 1]), "SoC")
+  only <- pex_mdp(pex_example("sick_sicker"), states = "Sick")
+  expect_true(all(only$map["Sicker", ] == "SoC"))
+  expect_silent(plot(ss))
+  expect_error(pex_mdp(pex_example("hiv"), strategies = "Combination"), "at least two")
+  expect_error(pex_mdp(pex_example("cancer_psm")), "Markov cohort model")
+  expect_error(pex_mdp(pex_example("hiv"), default = "Other"), "not one of")
+})

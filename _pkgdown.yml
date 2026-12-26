@@ -195,6 +195,7 @@ reference:
       - pex_tornado
       - pex_threshold
       - pex_optimize
+      - pex_mdp
       - pex_stress_test
       - pex_best_strategy
       - pex_oneway

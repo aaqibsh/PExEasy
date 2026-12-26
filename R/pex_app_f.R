@@ -3473,6 +3473,25 @@ pexeasy_app <- function(model = NULL) {
                    shiny::actionButton("st_run", "Run the stress test",
                                        class = "align-self-end")),
         shiny::verbatimTextOutput("st_text"))),
+      # The best strategy in each state and cycle (item 146).
+      shiny::conditionalPanel("input.set_type == 'markov'", bslib::card(
+        bslib::card_header("Best policy: a strategy for each state and cycle"),
+        shiny::p(class = "text-muted",
+                 "For each health state and cycle, the strategy whose next step gives the most",
+                 "net benefit from then on at the willingness-to-pay threshold: a Markov",
+                 "decision process solved by backward induction. A strategy chosen in a state",
+                 "applies for the cycle to everyone who starts it there. The comparison of",
+                 "strategies stays the main result; the policy shows what timing would be best."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectizeInput("mdp_strategies", "Strategies to choose from",
+                                         character(0), multiple = TRUE, width = "20rem"),
+                   shiny::selectInput("mdp_default", "In other states and on ties", character(0),
+                                      width = "14rem"),
+                   shiny::actionButton("mdp_run", "Find the best policy",
+                                       class = "align-self-end")),
+        shiny::verbatimTextOutput("mdp_text"),
+        .pex_plot_output("mdp_plot", 320, readout = TRUE),
+        shiny::downloadLink("dl_mdp", "Download the policy (CSV)"))),
       bslib::card(
         bslib::card_header("Threshold"),
         shiny::p(class = "text-muted",
@@ -10431,6 +10450,40 @@ pexeasy_app <- function(model = NULL) {
       r <- fresh(opt_res())
       shiny::validate(shiny::need(inherits(r, "pex_optimum"), ""))
       plot(r)
+    })
+    # The best policy of a Markov model (item 146), kept with the version it
+    # ran on.
+    mdp_res <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      s <- model()$strategies$name
+      kept <- intersect(shiny::isolate(input$mdp_strategies), s)
+      shiny::updateSelectizeInput(session, "mdp_strategies", choices = s,
+                                  selected = if (length(kept) > 0L) kept else s)
+      kd <- intersect(shiny::isolate(input$mdp_default), s)
+      shiny::updateSelectInput(session, "mdp_default", choices = s,
+                               selected = if (length(kd) > 0L) kd else s[1L])
+    })
+    shiny::observeEvent(input$mdp_run, {
+      out <- tryCatch(shiny::withProgress(pex_mdp(
+        model(), wtp = model()$settings$wtp, strategies = input$mdp_strategies,
+        default = input$mdp_default), message = "Finding the best policy"),
+        error = function(e) conditionMessage(e))
+      mdp_res(list(res = out, version = results_version()))
+    })
+    output$mdp_text <- shiny::renderPrint({
+      r <- fresh(mdp_res())
+      shiny::validate(shiny::need(!is.null(r), "Choose the strategies and find the best policy."))
+      if (is.character(r)) cat(sub("^pex_mdp\\(\\): ", "", r)) else print(r)
+    })
+    .pex_readout_plot(input, output, "mdp_plot", function() {
+      r <- fresh(mdp_res())
+      shiny::validate(shiny::need(inherits(r, "pex_mdp"), ""))
+      plot(r)
+    })
+    output$dl_mdp <- shiny::downloadHandler("best_policy.csv", function(file) {
+      r <- fresh(mdp_res())
+      shiny::req(inherits(r, "pex_mdp"))
+      utils::write.csv(r$policy, file, row.names = FALSE)
     })
     # The versions this browser kept in earlier visits (D344), once; a name
     # kept in this visit already stays as it is.
