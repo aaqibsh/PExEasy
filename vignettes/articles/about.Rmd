@@ -74,9 +74,10 @@ Each version's changes are listed in the [news](../news/index.html).
 The models, files and figures you open (model files, patient data, a figure
 of a Kaplan-Meier curve) are read in your browser and are not sent anywhere.
 The browser keeps a copy of the model you work on (without the patient
-data of page 6a) and offers it when the app opens again; on a shared
-computer, remove it with *Forget the copy in this browser* on the *Save the
-model* card, and save your model as a file to keep it. The browser also
+data of page 6a) and offers it when the app opens again, and the versions
+you keep on the *Changes* card; on a shared computer, remove them with
+*Forget what this browser keeps* on the *Save the model* card, and save
+your model as a file to keep it. The browser also
 keeps the website's own files, so that the app opens without a network
 after the first visit. The app keeps one cookie, `pexeasy_view`, for your
 choice of the guided or the expert view.

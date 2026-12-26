@@ -28478,6 +28478,10 @@ D342. R/pex_formula_time_f.R (`pex_formula_over_time()`, `pex_plot_formula()`), 
 
 D343. `.pex_des_histories()` (until, life years, outcomes), R/pex_patient_history_f.R (`pex_patient_history()`), the app's *Follow patient* table. New tests: test-pex_patient_history_f.R (6 expectations) and the app's test (1). Checked: `ssd_sim`'s patient 1 of int: 3 events, costs 81,777.60, QALYs 7.308, life years 12.220 so far at death, the patient's results.
 
+## 11.228 Kept versions stay in the browser (item 115)
+
+D344. pex-app.js (`pex-versions` handler, `stored_versions` on connecting, `versions_full`), R/pex_app_f.R (save, restore from the browser, *Forget it*, the Save card's button and texts), about.Rmd, pexeasy.Rmd and README texts. New test: in test-pex_app_f.R (3 expectations). Checked in Chromium on the desktop app: a version kept, the page reloaded, the version back and chosen; *Forget it* empties the store; the Save card's button removes it and later versions are not stored.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

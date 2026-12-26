@@ -105,7 +105,8 @@ limitations.
 In the web version, R and the app run inside the web page: the models,
 files and figures you open are not sent anywhere, and a link keeps its
 model after the `#` sign, which browsers do not send to the website. The
-browser keeps a copy of the model you work on until you forget it.
+browser keeps a copy of the model you work on, and the versions you keep,
+until you forget them.
 Cloudflare, which serves the website, sees the IP address of each visit
 and counts visits without keeping anything in your browser. In R,
 everything runs on your computer. [About

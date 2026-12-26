@@ -165,6 +165,57 @@
     }
   });
 
+  // Named versions (D307) are also kept in this browser (D344): R sends
+  // "pex-versions" with {op: "save", name, json}, {op: "forget", name} or
+  // {op: "forget_all"}, and the versions of earlier visits go to R once
+  // connected (input stored_versions: {items: [{name, json, time}]}, an
+  // object because Shiny flattens an array of objects). A store too full for
+  // a version keeps the others and tells R (input versions_full). As with
+  // the last model, the desktop app's new port at each start finds none.
+  var VERSIONS = "pexeasy_versions";
+  function readVersions() {
+    try {
+      var all = JSON.parse(window.localStorage.getItem(VERSIONS) || "{}");
+      return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  window.Shiny.addCustomMessageHandler("pex-versions", function (msg) {
+    if (msg.op === "forget_all") {
+      try {
+        window.localStorage.removeItem(VERSIONS);
+      } catch (e) {
+        // Storage is refused: nothing was kept.
+      }
+      return;
+    }
+    var all = readVersions();
+    if (msg.op === "save" && typeof msg.json === "string") {
+      all[msg.name] = { json: msg.json, time: new Date().toLocaleString() };
+    } else if (msg.op === "forget") {
+      delete all[msg.name];
+    }
+    try {
+      window.localStorage.setItem(VERSIONS, JSON.stringify(all));
+    } catch (e) {
+      window.Shiny.setInputValue("versions_full", Date.now(), { priority: "event" });
+    }
+  });
+
+  window.jQuery(document).one("shiny:connected", function () {
+    var all = readVersions();
+    var list = Object.keys(all).filter(function (name) {
+      return all[name] && typeof all[name].json === "string";
+    }).map(function (name) {
+      return { name: name, json: all[name].json, time: all[name].time || "" };
+    });
+    if (list.length > 0) {
+      window.Shiny.setInputValue("stored_versions", { items: list }, { priority: "event" });
+    }
+  });
+
   // R numbers each flush that puts values in inputs and sends the number
   // once the flush has gone (D118). Shiny handles the messages in order and
   // an input reports a value R put there while handling it, so the answer

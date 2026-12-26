@@ -2377,8 +2377,8 @@ changes that are not saved, the *Save* button at the top of the app is marked
 with a dot, opening another model asks first, and the browser asks before the
 page is closed or reloaded. The browser also keeps a copy of the model being
 worked on, without page 6a's data, and offers it on the *Start* page when the
-app opens again; on a shared computer, *Forget the copy in this browser*
-(*Save and export*) removes it.
+app opens again, and the versions kept on the *Changes* card; on a shared
+computer, *Forget what this browser keeps* (*Save and export*) removes them.
 
 ```{r}
 m3 <- m

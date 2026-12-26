@@ -1866,6 +1866,24 @@ test_that("a simulation's results follow one patient step by step", {
   })
 })
 
+test_that("named versions come back from the browser and can be forgotten (D344)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  thr <- pex_example("thr")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(stored_versions = list(items = list(
+      list(name = "Hip", json = pex_to_json(thr, FALSE), time = "earlier"),
+      list(name = "Broken", json = "{not json", time = ""))))
+    expect_identical(names(kept_versions()), "Hip")
+    session$setInputs(ver_pick = "Hip", ver_restore = 1)
+    expect_identical(model(), thr)
+    session$setInputs(ver_forget = 1)
+    expect_length(kept_versions(), 0L)
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

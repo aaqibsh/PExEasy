@@ -3778,9 +3778,10 @@ pexeasy_app <- function(model = NULL) {
                                              "and the R script"), FALSE),
                   shiny::p(class = "small text-muted mt-3",
                            "This browser also keeps a copy of the model you work on, without",
-                           "page 6a's data, and offers it when the app opens again. On a",
-                           "shared computer, forget it before you leave."),
-                  shiny::actionButton("keep_forget", "Forget the copy in this browser",
+                           "page 6a's data, and offers it when the app opens again, and the",
+                           "versions you keep on the Changes card. On a shared computer,",
+                           "forget them before you leave."),
+                  shiny::actionButton("keep_forget", "Forget what this browser keeps",
                                       class = "btn-sm btn-outline-secondary")),
       !!!share,
       .pex_expert(bslib::card(
@@ -3873,7 +3874,7 @@ pexeasy_app <- function(model = NULL) {
                                  accept = ".json"),
                 shiny::actionButton("chg_opened", "Compare with the model as opened",
                                     class = "mb-3 align-self-start"),
-                # Versions kept under names in this session (D307).
+                # Versions kept under names (D307), also in this browser (D344).
                 shiny::div(class = "pex-inline",
                            shiny::textInput("ver_name", "Keep this version as", "",
                                             width = "14rem", placeholder = "Version 1"),
@@ -3884,7 +3885,12 @@ pexeasy_app <- function(model = NULL) {
                            shiny::actionButton("ver_compare", "Compare with it",
                                                class = "pex-btn-inline"),
                            shiny::actionButton("ver_restore", "Go back to it",
-                                               class = "pex-btn-inline")),
+                                               class = "pex-btn-inline"),
+                           shiny::actionButton("ver_forget", "Forget it",
+                                               class = "pex-btn-inline btn-outline-secondary")),
+                shiny::p(class = "small text-muted",
+                         "Kept versions stay in this browser for your next visits to the",
+                         "website; save the model as a file to keep it elsewhere."),
                 .pex_table_div("ver_results"),
                 shiny::uiOutput("chg_note"),
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
@@ -4656,8 +4662,10 @@ pexeasy_app <- function(model = NULL) {
       keep_copy <<- FALSE
       kept(NULL)
       session$sendCustomMessage("pex-keep", "")
-      shiny::showNotification(paste("The copy in this browser is forgotten, and none is kept",
-                                    "for the rest of this visit."), duration = 8)
+      session$sendCustomMessage("pex-versions", list(op = "forget_all"))
+      shiny::showNotification(paste("This browser's copy of the model and kept versions are",
+                                    "forgotten, and nothing is kept in it for the rest of",
+                                    "this visit."), duration = 8)
     })
 
     # Grid edits
@@ -9141,7 +9149,46 @@ pexeasy_app <- function(model = NULL) {
       kept_versions(v)
       shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = name)
       shiny::updateTextInput(session, "ver_name", value = "")
+      # Also kept in this browser (D344), unless the user asked it to keep nothing.
+      if (keep_copy) {
+        session$sendCustomMessage("pex-versions", list(op = "save", name = name,
+                                                       json = pex_to_json(v[[name]], FALSE)))
+      }
       shiny::showNotification(paste0("Kept as '", name, "'."), type = "message")
+    })
+    # The versions this browser kept in earlier visits (D344), once; a name
+    # kept in this visit already stays as it is.
+    shiny::observeEvent(input$stored_versions, once = TRUE, {
+      x <- input$stored_versions
+      x <- if (is.list(x)) x$items
+      if (!is.list(x)) return()
+      v <- kept_versions()
+      for (item in x) {
+        if (!is.list(item) || !is.character(item$name) || length(item$name) != 1L ||
+            !is.character(item$json) || item$name %in% names(v)) next
+        m <- tryCatch(suppressWarnings(pex_from_json(item$json)), error = \(e) NULL)
+        if (!is.null(m)) v[[item$name]] <- m
+      }
+      kept_versions(v)
+      sel <- shiny::isolate(input$ver_pick)
+      if (!isTRUE(sel %in% names(v))) sel <- names(v)[1L]
+      shiny::updateSelectInput(session, "ver_pick", choices = names(v), selected = sel)
+    })
+    shiny::observeEvent(input$versions_full, {
+      shiny::showNotification(paste("This browser's storage is full: the version is kept for",
+                                    "this visit only. Save the model as a file to keep it."),
+                              type = "warning", duration = 10)
+    })
+    shiny::observeEvent(input$ver_forget, {
+      name <- input$ver_pick %||% ""
+      v <- kept_versions()
+      if (!name %in% names(v)) return(shiny::showNotification("Choose a version first.",
+                                                               type = "warning"))
+      v[[name]] <- NULL
+      kept_versions(v)
+      shiny::updateSelectInput(session, "ver_pick", choices = names(v) %||% character(0))
+      session$sendCustomMessage("pex-versions", list(op = "forget", name = name))
+      shiny::showNotification(paste0("'", name, "' is forgotten."), type = "message")
     })
     shiny::observeEvent(input$ver_compare, {
       v <- kept_versions()[[input$ver_pick %||% ""]]

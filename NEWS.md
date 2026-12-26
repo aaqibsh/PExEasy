@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* In the app, the versions kept on the *Changes* card stay in the browser for later visits to the website: *Forget it* removes one, and the *Save the model* card's button, now *Forget what this browser keeps*, removes them with the copy of the model and keeps nothing more for the visit (item 115).
 * Formulas can use `gamma()`, `lgamma()`, `digamma()`, `beta()`, `lbeta()`, `choose()`, `factorial()`, `lfactorial()` and the trigonometric and hyperbolic functions, as in R; their names stay free for parameters, so a model can still have a parameter called `beta` or `gamma` (item 116).
 * The website opens on a page that shows PExEasy as a tool: the app's results, how it works, the four kinds of model with links that open an example in the app, and what was checked. New pages list every feature (*Features*), show the 32 examples with a link that opens each in the app (*Examples*), and gather installation and use in R (*For R users*); a link to the app ending in `#example=` and an example's name opens that example (item 110).
 * A new article, *Run times*, gives how long every example's base case, one-way analysis and PSA take in R, from `tools/pex_timings.R` (item 103).
