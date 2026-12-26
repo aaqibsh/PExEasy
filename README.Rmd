@@ -124,6 +124,9 @@ there. For anything private, write to
 
 ## Documentation
 
+- [What PExEasy does](https://pexeasy.ipen.page/articles/features.html)
+- [Examples](https://pexeasy.ipen.page/articles/examples.html), each of
+  which opens in the app with one click
 - [Guide to PExEasy](https://pexeasy.ipen.page/articles/pexeasy.html)
 - [About PExEasy](https://pexeasy.ipen.page/articles/about.html): its
   status, data, license and credits, and running it on a server

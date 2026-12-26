@@ -9112,6 +9112,21 @@ pexeasy_app <- function(model = NULL) {
                       " characters). Some email and chat programs cut long links; if it ",
                       "does not open, share the model file instead."))
     })
+    # pex-web.js sends the name after "#example=" in the page's address once,
+    # when the app starts: a link from the website's examples.
+    shiny::observeEvent(input$example_link, once = TRUE, {
+      id <- input$example_link
+      known <- c(eval(formals(pex_example)$name), names(.pex_example_aliases))
+      if (!(is.character(id) && length(id) == 1L && id %in% known)) {
+        shiny::showNotification("The example in this link is not one of PExEasy's examples.",
+                                type = "error", duration = 10)
+        return()
+      }
+      m <- pex_example(id)
+      replace_model(m)
+      shiny::showNotification(paste0("Opened the example: ", m$name, "."), type = "message",
+                              duration = 8)
+    })
     # pex-web.js sends the part of the page's address after "#model=" once,
     # when the app starts.
     shiny::observeEvent(input$shared_model, once = TRUE, {

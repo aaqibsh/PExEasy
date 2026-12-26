@@ -111,6 +111,10 @@ function serve(root) {
 async function checkPages(base) {
   const wanted = [
     ["", "PExEasy"],
+    ["img/app-results.webp", null],
+    ["articles/features.html", null],
+    ["articles/examples.html", "app/index.html#example=hiv"],
+    ["articles/r-users.html", null],
     ["articles/about.html", null],
     ["articles/pexeasy.html", null],
     ["articles/pexeasy_validation.html", null],

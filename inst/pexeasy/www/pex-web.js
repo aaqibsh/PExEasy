@@ -89,6 +89,14 @@
     window.Shiny.notifications.show({ html: message, type: "message", duration: 4000 });
   }
 
+  // A link from the website's examples opens one: "#example=" and its name.
+  jQuery(document).on("shiny:connected", function () {
+    var page = hostLocation();
+    if (!page || page.hash.indexOf("#example=") !== 0) return;
+    window.Shiny.setInputValue("example_link", page.hash.slice(9));
+    window.parent.history.replaceState(null, "", page.pathname + page.search);
+  });
+
   // Send the model in the address to R, then take it out of the address, so
   // that the address never holds an older model than the one on the screen.
   jQuery(document).on("shiny:connected", function () {

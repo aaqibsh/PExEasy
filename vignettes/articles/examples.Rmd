@@ -1,0 +1,56 @@
+---
+title: "Examples"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{examples}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE, echo = FALSE)
+library(PExEasy)
+```
+
+PExEasy comes with `r length(eval(formals(pex_example)$name))` worked examples:
+published models, models from other R packages' tutorials, and templates to
+make your own. Each opens in the app with one click, ready to run and to
+change; in R, `pex_example()` gives the same model.
+
+```{r gallery, results = "asis"}
+escape <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  gsub(">", "&gt;", x, fixed = TRUE)
+}
+# A description's first sentences, up to about 240 characters. A sentence
+# ends at a full stop before a capital letter, but not after "et al." or
+# "e.g." (so decimals and references stay whole).
+summary_of <- function(text, limit = 240L) {
+  text <- trimws(gsub("\\s+", " ", text))
+  ends <- gregexpr("(?<!\\bal|\\be\\.g|\\bi\\.e|\\bvs)\\.(?=\\s+[A-Z(])", text, perl = TRUE)[[1L]]
+  ends <- c(if (ends[1L] > 0L) as.integer(ends), nchar(text))
+  within <- ends[ends <= limit]
+  substr(text, 1L, if (length(within)) max(within) else ends[1L])
+}
+ids <- eval(formals(pex_example)$name)
+models <- lapply(ids, pex_example)
+types <- vapply(models, `[[`, "", "type")
+groups <- c(markov = "Markov models", psm = "Partitioned survival models",
+            decision_tree = "Decision trees", des = "Patient-level simulations")
+for (type in names(groups)) {
+  cat("\n\n## ", groups[[type]], "\n\n<div class=\"pex-examples\">\n", sep = "")
+  for (k in which(types == type)) {
+    cat("<div class=\"pex-example\">",
+        "<h4>", escape(models[[k]]$name), "</h4>",
+        "<p>", escape(summary_of(models[[k]]$description)), "</p>",
+        "<code>pex_example(&quot;", ids[k], "&quot;)</code>",
+        "<a class=\"btn btn-sm btn-primary\" href=\"../app/index.html#example=", ids[k],
+        "\">Open in PExEasy</a></div>\n", sep = "")
+  }
+  cat("</div>\n")
+}
+```

@@ -1823,6 +1823,22 @@ test_that("the web version shares the model as a link and opens the model in a l
   })
 })
 
+test_that("a link from the website's examples opens the example it names", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(example_link = "diet_tree")
+    expect_identical(model(), pex_example("diet_tree"))
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(example_link = "not_an_example")
+    expect_identical(model(), pex_example("hiv"))
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

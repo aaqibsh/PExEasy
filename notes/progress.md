@@ -28454,6 +28454,10 @@ D337. The `functions` section (template, `pex_model(functions = )`, `.pex_norm_f
 
 `tools/pex_timings.R` times every example on one core with PExEasy installed (a fast analysis five times, the median kept; a simulation's PSA of 10 samples left out where its base case takes over 20 seconds; each row written as it is timed) into `vignettes/articles/pexeasy-timings.csv`, which the new article `pexeasy_run_times.Rmd` reads (navbar: Run times). Times of 26 December 2026: a cohort model's base case a median of 54 ms, its one-way analysis 96 ms, a PSA of 1,000 samples 222 ms; trees in milliseconds; simulations from under a second to 67 s for a base case. Item 107 (resource statistics) is left for later, with the reason in MASTER.md.
 
+## 11.222 The website's home page (item 110)
+
+D338. `pkgdown/index.md`, `pkgdown/extra.css`, `pkgdown/assets/img/*.webp` (from `tools/pex_site_shots.js`), articles `features.Rmd`, `examples.Rmd`, `r-users.Rmd`, `_pkgdown.yml` (home, menu), README links, `#example=` links (`pex-web.js`, `input$example_link` in `.pex_server()`, one test), live check pages. Checked: the home page, *Features*, *Examples* and *For R users* built locally and looked at in Chromium at 1360 and 390 pixels wide (no failed requests, nothing external); `check_pkgdown()`; the link test (2 expectations). Not checked: the web build's example link in a browser (the preview will show it). MASTER rows 110-117 added: 110 done; 111-117, proposed on 26 Dec, chosen as the doable items to build next.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

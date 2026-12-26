@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* The website opens on a page that shows PExEasy as a tool: the app's results, how it works, the four kinds of model with links that open an example in the app, and what was checked. New pages list every feature (*Features*), show the 32 examples with a link that opens each in the app (*Examples*), and gather installation and use in R (*For R users*); a link to the app ending in `#example=` and an example's name opens that example (item 110).
 * A new article, *Run times*, gives how long every example's base case, one-way analysis and PSA take in R, from `tools/pex_timings.R` (item 103).
 * Formulas take the density, distribution and quantile functions of the normal, lognormal, gamma, beta, Weibull, exponential, logistic, uniform, binomial and Poisson distributions, as in R (`dnorm()`, `pnorm()`, `qgamma()` and so on, with their parameters), and `lookup_linear(table, x)`, which reads a lookup table between its keys by straight lines (items 94 and 95).
 * On the website, a simulation's PSA runs in several browser workers at once, one fewer than the computer's cores and at most four, each with some of the samples, which keep their own random numbers, so the results are those of a run in one. A PSA that would take less than about 15 seconds, or a device with little memory, uses one, as does the rest of a visit after the workers fail (D331).

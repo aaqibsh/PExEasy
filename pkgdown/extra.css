@@ -1,0 +1,224 @@
+/* PExEasy's website: the home page as a product page, and a few touches on
+   every page. The colors follow the app's (its blue, its orange). */
+
+:root {
+  --pex-blue: #1f6fd1;
+  --pex-blue-dark: #174f96;
+  --pex-blue-soft: #eef4fc;
+  --pex-ink: #1d2733;
+  --pex-muted: #5b6876;
+  --pex-line: #e3e8ee;
+  --pex-radius: 14px;
+}
+
+/* The app's link in the menu reads as a button. */
+.navbar a.nav-link[href$="app/index.html"] {
+  background: var(--pex-blue);
+  color: #fff !important;
+  border-radius: 999px;
+  padding: 0.35rem 1rem !important;
+  margin: 0 0.5rem;
+}
+.navbar a.nav-link[href$="app/index.html"]:hover { background: var(--pex-blue-dark); }
+
+/* The home page spans the width of the page, without pkgdown's sidebar
+   (home: sidebar: FALSE leaves its column empty) or its page header. */
+.template-home .row > main { max-width: 100%; width: 100%; flex: 0 0 100%; hyphens: manual; }
+.pex-eyebrow, .pex-hero-title, .pex-hero-lead, .pex-section-title, .pex-cta h2 { text-wrap: balance; }
+.template-home .row > aside { display: none; }
+.template-home .page-header { border: none; min-height: 0; margin: 0; padding: 0; }
+
+.pex-hero {
+  background: linear-gradient(160deg, var(--pex-blue-soft) 0%, #ffffff 70%);
+  border: 1px solid var(--pex-line);
+  border-radius: calc(var(--pex-radius) * 1.5);
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3.5rem) 0;
+  margin: 1.5rem 0 2rem;
+  overflow: hidden;
+}
+.pex-hero-text { max-width: 48rem; margin: 0 auto 2.5rem; text-align: center; }
+.pex-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--pex-blue);
+  margin-bottom: 0.75rem;
+}
+.pex-hero-title {
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--pex-ink);
+  margin: 0 0 1rem;
+}
+.pex-hero-lead { font-size: 1.15rem; color: var(--pex-muted); margin-bottom: 1.5rem; }
+.pex-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.pex-hero-note { font-size: 0.9rem; color: var(--pex-muted); margin: 0; }
+.pex-hero-note i { color: var(--pex-blue); margin-right: 0.3rem; }
+
+.pex-shot {
+  width: 100%;
+  height: auto;
+  border-radius: var(--pex-radius);
+  border: 1px solid var(--pex-line);
+  box-shadow: 0 18px 40px rgba(29, 39, 51, 0.12), 0 2px 6px rgba(29, 39, 51, 0.06);
+  background: #fff;
+}
+/* The hero's screenshot rises from the bottom edge of the hero's panel. */
+.pex-shot-hero {
+  display: block;
+  max-width: 1100px;
+  margin: 0 auto;
+  border-bottom: none;
+  border-radius: var(--pex-radius) var(--pex-radius) 0 0;
+  box-shadow: 0 -8px 40px rgba(29, 39, 51, 0.10);
+}
+
+.pex-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin: 0 0 3rem;
+}
+.pex-stat {
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.1rem 1.25rem;
+  background: #fff;
+}
+.pex-stat-number { display: block; font-size: 2rem; font-weight: 700; color: var(--pex-blue); }
+.pex-stat-label { color: var(--pex-muted); font-size: 0.95rem; }
+
+.pex-section { margin: 0 0 3.5rem; }
+.pex-section-title {
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 2rem;
+  border: none;
+}
+.template-home h2, .template-home h3 { border: none; padding-top: 0; margin-top: 0; }
+
+.pex-step {
+  height: 100%;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem;
+  background: #fff;
+}
+.pex-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--pex-blue);
+  color: #fff;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.pex-step h3 { font-size: 1.25rem; font-weight: 700; }
+.pex-step p { color: var(--pex-muted); margin: 0; }
+
+.pex-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem;
+  background: #fff;
+  color: var(--pex-ink);
+  text-decoration: none;
+  transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+}
+.pex-card:hover, .pex-card:focus {
+  border-color: var(--pex-blue);
+  box-shadow: 0 12px 28px rgba(31, 111, 209, 0.14);
+  transform: translateY(-2px);
+  color: var(--pex-ink);
+}
+.pex-card-icon { font-size: 1.6rem; color: var(--pex-blue); margin-bottom: 0.75rem; }
+.pex-card h3 { font-size: 1.1rem; font-weight: 700; }
+.pex-card p { color: var(--pex-muted); }
+.pex-card h3 + p { flex-grow: 1; }
+.pex-card p:last-child { margin-bottom: 0; }
+.pex-card-link { color: var(--pex-blue); font-weight: 600; font-size: 0.95rem; }
+
+.pex-feature { margin: 0 0 3.5rem; }
+.pex-feature h2 { font-size: 1.6rem; font-weight: 700; }
+.pex-feature p { color: var(--pex-muted); font-size: 1.05rem; }
+@media (min-width: 992px) { .pex-feature-flip > div:first-child { order: 2; } }
+
+.pex-more { text-align: center; margin: 0; }
+.pex-checks { list-style: none; padding: 0; margin: 0; }
+.pex-checks li { position: relative; padding-left: 1.6rem; margin-bottom: 0.5rem; }
+.pex-checks li::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.45rem;
+  width: 0.7rem;
+  height: 0.4rem;
+  border-left: 2px solid var(--pex-blue);
+  border-bottom: 2px solid var(--pex-blue);
+  transform: rotate(-45deg);
+}
+
+.pex-panel {
+  background: var(--pex-blue-soft);
+  border-radius: calc(var(--pex-radius) * 1.5);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+.pex-panel h2 { font-size: 1.4rem; font-weight: 700; }
+.pex-panel h2 i { color: var(--pex-blue); margin-right: 0.4rem; }
+
+.pex-small-title { font-size: 1.05rem; font-weight: 700; }
+.pex-small-title i { color: var(--pex-blue); margin-right: 0.35rem; }
+
+.pex-cta {
+  text-align: center;
+  background: var(--pex-ink);
+  color: #fff;
+  border-radius: calc(var(--pex-radius) * 1.5);
+  padding: clamp(2rem, 5vw, 3.5rem) 1.5rem;
+  margin: 0 0 2rem;
+}
+.pex-cta h2 { color: #fff; font-weight: 700; }
+.pex-cta p { color: #c9d2dc; max-width: 40rem; margin: 0 auto 1.5rem; }
+
+.pex-fineprint { font-size: 0.85rem; color: var(--pex-muted); text-align: center; margin-bottom: 2rem; }
+
+/* The examples page: a grid of cards, each opening its model in the app. */
+.pex-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2.5rem;
+}
+.pex-example {
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.1rem 1.25rem;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+.pex-example h4 { font-size: 1rem; font-weight: 700; margin: 0 0 0.4rem; }
+.pex-example p { color: var(--pex-muted); font-size: 0.92rem; flex-grow: 1; }
+.pex-example code { font-size: 0.82rem; }
+.pex-example .btn { align-self: flex-start; margin-top: 0.5rem; }
+
+@media (max-width: 575px) {
+  .pex-eyebrow { font-size: 0.72rem; letter-spacing: 0.05em; }
+  .pex-stat { padding: 0.9rem 1rem; }
+  .pex-stat-number { font-size: 1.6rem; }
+}

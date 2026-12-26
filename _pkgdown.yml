@@ -1,8 +1,20 @@
 url: https://pexeasy.ipen.page/
 template:
   bootstrap: 5
+  bslib:
+    primary: "#1f6fd1"
 
 destination: docs
+
+# The home page is pkgdown/index.md, a product page without pkgdown's
+# sidebar; the README stays for GitHub.
+home:
+  title: "PExEasy: health economic models without code"
+  description: >
+    Build, check and analyze the decision models that health technology
+    assessment needs, in your browser, free, with every result reproducible
+    in R.
+  sidebar: FALSE
 
 # The footer's left part stays empty, without pkgdown's "Developed by" and
 # DESCRIPTION's authors (D152).
@@ -13,23 +25,30 @@ footer:
 navbar:
   title: "PExEasy"
   left:
-    - icon: fa-home
-      href: index.html
-      aria-label: View Index
-    - text: "Open PExEasy"
-      href: app/index.html
-      aria-label: Open the PExEasy app, which runs in your browser
+    - text: "Features"
+      href: articles/features.html
+    - text: "Examples"
+      href: articles/examples.html
     - text: "Guide"
       href: articles/pexeasy.html
     - text: "Validation"
       href: articles/pexeasy_validation.html
-    - text: "Run times"
-      href: articles/pexeasy_run_times.html
     - text: "About"
       href: articles/about.html
-    - text: "Reference"
-      href: reference/index.html
+    - text: "For R users"
+      menu:
+        - text: "Install and use PExEasy in R"
+          href: articles/r-users.html
+        - text: "Function reference"
+          href: reference/index.html
+        - text: "Run times"
+          href: articles/pexeasy_run_times.html
+        - text: "Changes in each version"
+          href: news/index.html
   right:
+    - text: "Open PExEasy"
+      href: app/index.html
+      aria-label: Open the PExEasy app, which runs in your browser
     - icon: fa-github
       href: https://github.com/aaqibsh/PExEasy
       aria-label: View on Github
