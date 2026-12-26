@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-172 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+177 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 409 | 21 | 45 | 1 |
+| With the updates | 413 | 18 | 44 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -527,4 +527,9 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | L26 Presentation mode for stakeholders | Partial | Yes | 2026-12-26 | fb1b48a |
 | M14 Breakpoints and step-by-step code debugging | No | Partial | 2026-12-26 | fb1b48a |
 | M25 Version history and change tracking | Partial | Yes | 2026-12-26 | fb1b48a |
+| C29 Priorities and pre-emption | Partial | Yes | 2026-12-26 | 8934a88 |
+| C42 Hybrid models combining several methods | Partial | Yes | 2026-12-26 | 8934a88 |
+| L13 Hierarchical submodels | No | Partial | 2026-12-26 | 8934a88 |
+| L17 Model structure generated from an event log | Partial | Yes | 2026-12-26 | 8934a88 |
+| M04 Units of measure with consistency checks | Partial | Yes | 2026-12-26 | 8934a88 |
 
