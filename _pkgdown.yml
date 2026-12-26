@@ -76,6 +76,7 @@ reference:
       - pex_checklist
       - pex_replace_in_formulas
       - pex_formula_over_time
+      - pex_psa_curves
       - pex_verify
       - pex_event_effects
       - pex_set_covariance
@@ -101,6 +102,8 @@ reference:
       - pex_survival
       - surv_blend
       - pex_fit_survival
+      - pex_fit_estimates
+      - pex_fit_residuals
       - pex_bootstrap_fit
       - pex_rpsftm
       - pex_two_stage
@@ -119,6 +122,7 @@ reference:
       - pex_add_survival_fit
       - pex_combine_relative
       - pex_reconstruct_ipd
+      - pex_ipd_accuracy
   - title: Run and compare
     contents:
       - pex_run

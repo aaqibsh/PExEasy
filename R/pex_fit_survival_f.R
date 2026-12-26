@@ -636,6 +636,11 @@
 #'   rather than the curve at average covariates; refused with `at`, and when
 #'   the people have too many different combinations to write as one
 #'   formula (round or group a continuous covariate).
+#' @param knots For spline curves, the times of their internal knots, in the
+#'   unit of the data, increasing and between the first and the last event
+#'   times (item 134); every spline curve asked for must have that many knots.
+#'   By default the knots are flexsurvspline's, at quantiles of the log event
+#'   times.
 #' @param at The covariates' values of the curves' formulas: a list or a data
 #'   frame of one row, named by the covariates (a number, or a value of a
 #'   column of values); by default the data's means, and for a column of values
@@ -650,7 +655,13 @@
 #'   intervals with equal numbers of events (an interval per 10 events, from 1
 #'   to 10 intervals); or `"cloglog"`, the Kaplan-Meier cumulative hazard of
 #'   each group against time, both on log scales, as survival's
-#'   `plot.survfit(fun = "cloglog")`. The shape of a curve's hazard carries on
+#'   `plot.survfit(fun = "cloglog")`; `"residuals"`, each curve's
+#'   Nelson-Aalen cumulative hazard of its Cox-Snell residuals against them,
+#'   which follows the line of equality when the curve suits the data
+#'   ([pex_fit_residuals()]); or `"hazard_ratio"`, for curves fitted to
+#'   groups, each group's hazard ratio against the first over time from each
+#'   curve, with the data's in three intervals with equal numbers of events
+#'   (item 119). The shape of a curve's hazard carries on
 #'   beyond the data and decides the extrapolation. On the log cumulative hazard
 #'   plot, parallel lines suggest that one curve with a group effect suits the
 #'   groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it
@@ -750,7 +761,8 @@
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
                              clock = "time", cure = "none", covariates = NULL, at = NULL,
-                             external = NULL, background = NULL, standardize = FALSE) {
+                             external = NULL, background = NULL, standardize = FALSE,
+                             knots = NULL) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -835,6 +847,28 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   splines <- intersect(.pex_spline_fits, distributions)
   if (cure != "none" && length(splines) > 0L) {
     refuse("spline curves have no cure model: fit them with cure = \"none\".")
+  }
+  if (!is.null(knots)) {
+    if (!is.numeric(knots) || length(knots) < 1L || length(knots) > 5L ||
+        any(!is.finite(knots)) || any(knots <= 0) || any(diff(knots) <= 0)) {
+      refuse("'knots' must be NULL or 1 to 5 increasing times above 0, in the unit of the ",
+             "data.")
+    }
+    if (length(splines) == 0L) {
+      refuse("'knots' places the internal knots of spline curves: ask for one in ",
+             "'distributions', such as \"spline_", length(knots), "\".")
+    }
+    n_knots <- as.integer(sub("^.*_", "", splines))
+    if (any(n_knots != length(knots))) {
+      wrong <- which(n_knots != length(knots))[1L]
+      refuse(.pex_q(splines[wrong]), " has ", n_knots[wrong], " internal knot",
+             if (n_knots[wrong] > 1L) "s", " but 'knots' gives ", length(knots), ".")
+    }
+    if (min(knots) <= min(t[d == 1]) || max(knots) >= max(t[d == 1])) {
+      refuse("'knots' must lie between the first and the last event times (",
+             format(signif(min(t[d == 1]), 4)), " and ", format(signif(max(t[d == 1]), 4)),
+             ").")
+    }
   }
 
   dat <- list(t = t, lt = log(t), ev = which(d == 1), ce = which(d == 0))
@@ -979,16 +1013,18 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   log_events <- dat$lt[dat$ev]
   for (i in seq_along(splines)) {
     k <- as.integer(sub("^.*_", "", splines[i]))
-    knots <- c(min(log_events),
-               stats::quantile(log_events, seq(0, 1, length.out = k + 2L)[-c(1L, k + 2L)],
-                               names = FALSE),
-               max(log_events))
+    inner <- if (is.null(knots)) {
+      stats::quantile(log_events, seq(0, 1, length.out = k + 2L)[-c(1L, k + 2L)], names = FALSE)
+    } else {
+      log(knots)
+    }
+    spline_knots <- c(min(log_events), inner, max(log_events))
     fit <- list(converged = FALSE,
                 note = paste0("cannot be fitted: two of its knots coincide, as the data have ",
                               "too few distinct event times for ", k, " internal knot",
                               if (k > 1L) "s"))
-    if (all(diff(knots) > 0)) {
-      basis <- .pex_spline_basis(dat$lt, knots)
+    if (all(diff(spline_knots) > 0)) {
+      basis <- .pex_spline_basis(dat$lt, spline_knots)
       lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat)
       start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k, n_cov)
       # BFGS works on each estimate times the spread of its basis column, as
@@ -997,7 +1033,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                   apply(zc, 2L, stats::sd))
       spread[!(spread > 0)] <- 1
       fit <- .pex_mle(lik$value, start, lik$gradient, lik$hessian, parscale = 1 / spread)
-      rise <- if (fit$converged) .pex_spline_rise(fit$theta[seq_len(k + 2L)], knots)
+      rise <- if (fit$converged) .pex_spline_rise(fit$theta[seq_len(k + 2L)], spline_knots)
       if (!is.null(rise)) {
         times <- vapply(exp(rise), \(v) format(signif(v, 3)), "")
         fit <- list(converged = FALSE,
@@ -1006,7 +1042,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                                   "knots may suit the data"))
       }
     }
-    fit$knots <- knots
+    fit$knots <- spline_knots
     fits[[splines[i]]] <- fit
   }
 
@@ -1394,8 +1430,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     refuse("'average' must be a curve from pex_average_curves().")
   }
   if (!is.character(type) || length(type) != 1L ||
-      !type %in% c("survival", "hazard", "cloglog")) {
-    refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
+      !type %in% c("survival", "hazard", "cloglog", "residuals", "hazard_ratio")) {
+    refuse("'type' must be \"survival\", \"hazard\", \"cloglog\", \"residuals\" or ",
+           "\"hazard_ratio\".")
   }
   if (!isTRUE(at_risk) && !isFALSE(at_risk)) refuse("'at_risk' must be TRUE or FALSE.")
   if (!isTRUE(smooth) && !isFALSE(smooth)) refuse("'smooth' must be TRUE or FALSE.")
@@ -1429,6 +1466,14 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   }
   op <- .pex_par()
   on.exit(graphics::par(op))
+  if (type == "residuals") {
+    .pex_plot_fit_residuals(x, distributions)
+    return(invisible(x))
+  }
+  if (type == "hazard_ratio") {
+    .pex_plot_fit_hazard_ratio(x, distributions, max_time)
+    return(invisible(x))
+  }
   cloglog <- type == "cloglog"
   if (cloglog && !(fitted && length(x) > 0L)) {
     .pex_plot_cloglog(dat)

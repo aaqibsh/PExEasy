@@ -1056,3 +1056,17 @@ test_that("pex_fit_survival standardizes curves over the people's covariates (L4
   expect_identical(x$curve$standardized, 400L)
   expect_error(fit(standardize = TRUE, at = list(sex = "F")), "leave out 'at'")
 })
+
+test_that("spline knots can be placed at chosen times (item 134)", {
+  skip_if_not_installed("flexsurv")
+  f <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                        distributions = "spline_2", knots = c(1.5, 4))
+  expect_equal(f$spline_2$curve$knots[2:3], log(c(1.5, 4)))
+  expect_error(pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                                distributions = "spline_1", knots = c(1.5, 4)),
+               "has 1 internal knot")
+  expect_error(pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                                distributions = "weibull", knots = 2), "spline curves")
+  expect_error(pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                                distributions = "spline_1", knots = 100), "between")
+})

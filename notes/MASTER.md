@@ -234,9 +234,9 @@ not run; the others are deferred below.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 118 | Survival curves with their PSA band | Fitted or modeled survival curves drawn with the band of their PSA samples; survey E36. | High | S | Chosen |
-| 119 | Fit diagnostics | A table of each fit's parameters with 95% intervals, residual plots and the hazard ratio over time from fitted models; survey E45, E34, E43. | High | M | Chosen |
-| 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitized one: a plot, the largest gap and other error measures; survey E51. | Med | S | Chosen |
+| 118 | Survival curves with their PSA band | Fitted or modeled survival curves drawn with the band of their PSA samples; survey E36. | High | S | Done |
+| 119 | Fit diagnostics | A table of each fit's parameters with 95% intervals, residual plots and the hazard ratio over time from fitted models; survey E45, E34, E43. | High | M | Done |
+| 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitized one: a plot, the largest gap and other error measures; survey E51. | Med | S | Done |
 | 121 | A distribution fitted to data for a parameter | Sample data (such as patients' costs) fitted by candidate distributions, compared, and the chosen fit put into a parameter; survey E74. | Med | M | Chosen |
 | 122 | Delayed entry and case weights in survival fits | Left-truncated data and weighted fits (such as after matching), with robust standard errors; survey E20, E23. | Med | M | Chosen |
 | 123 | Constraints between sampled parameters | PSA samples kept in order where they must be, such as a worse state's utility below a better one's; survey H14. | High | M | Chosen |
@@ -250,7 +250,7 @@ not run; the others are deferred below.
 | 131 | Independent probabilities combined | A formula function that combines independent probabilities, 1 - (1 - p1)(1 - p2); survey B10. | Low | S | Chosen |
 | 132 | Tree editing and risk profiles | A node inserted between a node and its branches, and each option's risk profile (the chance of each payoff); survey A09, A28. | Low | S | Chosen |
 | 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Med | S | Chosen |
-| 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Low | S | Chosen |
+| 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Low | S | Done |
 | 135 | Decimal commas | A setting that reads 0,5 as a half; survey D17. | Low | S | Chosen |
 | 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Chosen |
 | 137 | Cycle lengths that change within a model | Such as monthly cycles in the first year and yearly cycles after; survey B13. | Med | L | Chosen |

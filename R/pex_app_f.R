@@ -2729,7 +2729,9 @@ pexeasy_app <- function(model = NULL) {
                    shiny::textInput("ft_formula", "Formula", width = "24rem",
                                     placeholder = "rate_to_prob(r_death) * hr"),
                    shiny::selectInput("ft_calc", "or a calculation", character(0),
-                                      width = "16rem")),
+                                      width = "16rem"),
+                   shiny::checkboxInput("ft_band", "With the PSA's 95% interval (after a PSA)",
+                                        FALSE)),
         .pex_plot_output("ft_plot", 340, readout = TRUE))))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
@@ -3502,6 +3504,20 @@ pexeasy_app <- function(model = NULL) {
                              "Incremental outcomes are those of the strategy chosen on the",
                              "plane's card against the comparator."),
                     .pex_plot_output("psa_more", 400, readout = TRUE)),
+        # Curves with their PSA interval (item 118): the samples run again,
+        # keeping each cycle's shares.
+        cycles_only(bslib::card(
+          bslib::card_header("Curves with their interval"),
+          shiny::p(class = "text-muted",
+                   "Each strategy's share of the cohort alive, or in a state, over time at the",
+                   "base values, with the 95% interval of the PSA's samples, which run again",
+                   "keeping each cycle's shares. In a partitioned survival model the share",
+                   "alive is overall survival."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("psa_curve_which", "Curves", character(0),
+                                        multiple = TRUE, width = "20rem"),
+                     shiny::actionButton("psa_curves_run", "Draw the curves", class = "mt-4")),
+          .pex_plot_output("psa_curves", 400, readout = TRUE))),
         # Prices (D264): the samples run again at two prices of a parameter.
         bslib::card(bslib::card_header("Prices"),
                     shiny::p(class = "text-muted",
@@ -7694,7 +7710,11 @@ pexeasy_app <- function(model = NULL) {
     .pex_readout_plot(input, output, "ft_plot", function() {
       f <- input$ft_formula %||% ""
       shiny::validate(shiny::need(nzchar(trimws(f)), "Type a formula to plot."))
-      out <- tryCatch(pex_plot_formula(model(), f), error = function(e) conditionMessage(e))
+      psa <- if (isTRUE(input$ft_band)) fresh(psa_res())
+      shiny::validate(shiny::need(!isTRUE(input$ft_band) || !is.null(psa),
+                                  "Run the PSA to see the formula's interval."))
+      out <- tryCatch(pex_plot_formula(model(), f, psa = psa),
+                      error = function(e) conditionMessage(e))
       shiny::validate(shiny::need(!is.character(out),
                                   sub("^pex_formula_over_time\\(\\): ", "", out)))
     })
@@ -8603,6 +8623,34 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies && iv != comp,
                                   "Choose a strategy to compare with the comparator."))
       pex_plot_ce_plane(p, iv)
+    })
+    # Curves with their PSA interval (item 118), computed on request: the
+    # samples run again with each cycle's shares kept.
+    psa_curves <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      m <- model()
+      choices <- if (m$type %in% c("markov", "psm")) c(m$states$name, "Alive") else character(0)
+      keep <- intersect(shiny::isolate(input$psa_curve_which), choices)
+      if (length(keep) == 0L && length(choices) > 0L) keep <- unique(c(choices[1L], "Alive"))
+      shiny::updateSelectInput(session, "psa_curve_which", choices = choices, selected = keep)
+    })
+    shiny::observeEvent(input$psa_curves_run, {
+      psa <- fresh(psa_res())
+      if (is.null(psa)) {
+        shiny::showNotification("Run the PSA first.", type = "warning")
+        return()
+      }
+      out <- tryCatch(shiny::withProgress(message = "Running the samples again", value = 0.5,
+                                          pex_psa_curves(psa)),
+                      error = function(e) conditionMessage(e))
+      psa_curves(list(res = out, version = results_version()))
+    })
+    .pex_readout_plot(input, output, "psa_curves", function() {
+      cv <- fresh(psa_curves())
+      shiny::validate(shiny::need(!is.null(cv), "Run the PSA, then draw the curves."),
+                      shiny::need(!is.character(cv), if (is.character(cv)) cv))
+      which <- intersect(input$psa_curve_which, unique(cv$curve))
+      pex_plot_psa_curves(cv, if (length(which) > 0L) which)
     })
     .pex_readout_plot(input, output, "psa_ceac", function() {
       p <- psa()

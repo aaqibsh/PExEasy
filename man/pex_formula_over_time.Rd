@@ -5,9 +5,9 @@
 \alias{pex_plot_formula}
 \title{A formula's value over time}
 \usage{
-pex_formula_over_time(model, formula, cycles = NULL)
+pex_formula_over_time(model, formula, cycles = NULL, psa = NULL, level = 0.95)
 
-pex_plot_formula(model, formula, cycles = NULL)
+pex_plot_formula(model, formula, cycles = NULL, psa = NULL, level = 0.95)
 }
 \arguments{
 \item{model}{A \code{pex_model} from \code{\link[=pex_model]{pex_model()}}, a Markov or partitioned
@@ -18,10 +18,16 @@ of a calculation.}
 
 \item{cycles}{The cycles, counted from 1; by default every cycle of the
 time horizon.}
+
+\item{psa}{A PSA of the model from \code{\link[=pex_run_psa]{pex_run_psa()}}, for the formula's
+interval over its samples; \code{NULL} for the base values alone.}
+
+\item{level}{The level of the interval.}
 }
 \value{
 A data frame with \code{cycle}, \code{time} (years from the start to the
-start of the cycle) and \code{value}.
+start of the cycle) and \code{value}; with \code{psa}, also \code{mean}, \code{lower} and
+\code{upper} over the samples, and the attributes \code{level} and \code{n_sim}.
 }
 \description{
 Computes a formula of a Markov or partitioned survival model in each cycle,
@@ -29,7 +35,9 @@ with every parameter at its base value, to see how a transition
 probability, a cost, a utility, a calculation or any other formula changes
 with time. \code{cycle_in_state} and \code{time_in_state} are taken as \code{cycle} and
 \code{time}, as for someone in the state from the start. \code{pex_plot_formula()}
-draws it.
+draws it. With \code{psa}, the formula is also computed with each sample's
+values of the parameters the model shares with the PSA, and its mean and
+interval over the samples are added (item 118).
 }
 \examples{
 m <- pex_example("sick_sicker_time")

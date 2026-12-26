@@ -20,7 +20,8 @@ pex_fit_survival(
   at = NULL,
   external = NULL,
   background = NULL,
-  standardize = FALSE
+  standardize = FALSE,
+  knots = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -113,6 +114,12 @@ rather than the curve at average covariates; refused with \code{at}, and when
 the people have too many different combinations to write as one
 formula (round or group a continuous covariate).}
 
+\item{knots}{For spline curves, the times of their internal knots, in the
+unit of the data, increasing and between the first and the last event
+times (item 134); every spline curve asked for must have that many knots.
+By default the knots are flexsurvspline's, at quantiles of the log event
+times.}
+
 \item{...}{Not used.}
 
 \item{x, object}{Curves from \code{pex_fit_survival()}.}
@@ -126,7 +133,13 @@ times) over the data's hazard, the events divided by the time at risk in
 intervals with equal numbers of events (an interval per 10 events, from 1
 to 10 intervals); or \code{"cloglog"}, the Kaplan-Meier cumulative hazard of
 each group against time, both on log scales, as survival's
-\code{plot.survfit(fun = "cloglog")}. The shape of a curve's hazard carries on
+\code{plot.survfit(fun = "cloglog")}; \code{"residuals"}, each curve's
+Nelson-Aalen cumulative hazard of its Cox-Snell residuals against them,
+which follows the line of equality when the curve suits the data
+(\code{\link[=pex_fit_residuals]{pex_fit_residuals()}}); or \code{"hazard_ratio"}, for curves fitted to
+groups, each group's hazard ratio against the first over time from each
+curve, with the data's in three intervals with equal numbers of events
+(item 119). The shape of a curve's hazard carries on
 beyond the data and decides the extrapolation. On the log cumulative hazard
 plot, parallel lines suggest that one curve with a group effect suits the
 groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it

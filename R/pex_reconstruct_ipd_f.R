@@ -370,3 +370,118 @@ pex_reconstruct_ipd <- function(curve, at_risk, events = NULL) {
     if (count %in% tried || length(tried) >= max_passes) return(best)
   }
 }
+
+#' Accuracy of reconstructed patient data
+#'
+#' How closely patient data rebuilt by [pex_reconstruct_ipd()] reproduce the
+#' published curve and numbers at risk (item 120): the Kaplan-Meier estimate
+#' of the rebuilt data against each point read off the curve, the medians of
+#' both, and the rebuilt numbers at risk and events against the published
+#' ones. Small differences in survival and matching medians and numbers at
+#' risk are the usual checks of the method (Guyot et al. 2012).
+#'
+#' @param ipd Patient data from [pex_reconstruct_ipd()].
+#' @param events The published total number of events, if any, to compare
+#'   with the rebuilt events.
+#'
+#' @return An object of class `pex_ipd_accuracy`: `summary`, a data frame of
+#'   measures (`measure`, `value`): the largest, mean absolute and root mean
+#'   square difference in survival over the points, the medians read off the
+#'   curve and of the rebuilt data (the first time survival is at or below
+#'   0.5; `NA` if it never is), the largest difference in the numbers at
+#'   risk, and the events; `points`, each point's `time`, `survival` read off,
+#'   `rebuilt` survival and `difference`; and `at_risk`, as
+#'   [pex_reconstruct_ipd()] gives it. `print()` shows the summary and
+#'   `plot()` draws the rebuilt curve over the points read off.
+#' @seealso [pex_reconstruct_ipd()]
+#' @references
+#' Guyot P, Ades AE, Ouwens MJNM, Welton NJ. Enhanced secondary analysis of
+#' survival data: reconstructing the data from published Kaplan-Meier survival
+#' curves. *BMC Medical Research Methodology*. 2012;12:9.
+#' @export
+#'
+#' @examples
+#' curve <- data.frame(time = c(0, 1, 2, 3, 4, 5),
+#'                     survival = c(1, 0.85, 0.7, 0.58, 0.49, 0.41))
+#' at_risk <- data.frame(time = c(0, 2, 4), n = c(100, 66, 44))
+#' ipd <- pex_reconstruct_ipd(curve, at_risk)
+#' acc <- pex_ipd_accuracy(ipd)
+#' acc
+#' plot(acc)
+pex_ipd_accuracy <- function(ipd, events = NULL) {
+  pts <- attr(ipd, "points")
+  ar <- attr(ipd, "at_risk")
+  if (!is.data.frame(ipd) || !all(c("time", "event") %in% names(ipd)) || is.null(pts) ||
+      is.null(ar)) {
+    stop("pex_ipd_accuracy(): 'ipd' must be patient data from pex_reconstruct_ipd().",
+         call. = FALSE)
+  }
+  if (!is.null(events) && !(is.numeric(events) && length(events) == 1L &&
+                            is.finite(events) && events >= 0)) {
+    stop("pex_ipd_accuracy(): 'events' must be NULL or a number of at least 0.",
+         call. = FALSE)
+  }
+  difference <- pts$rebuilt - pts$survival
+  km <- .pex_kaplan_meier(ipd$time, ipd$event)
+  first_half <- function(time, survival) {
+    i <- which(survival <= 0.5)
+    if (length(i) == 0L) NA_real_ else time[i[1L]]
+  }
+  gap <- abs(ar$rebuilt - ar$published)
+  worst <- which.max(gap)
+  summary <- data.frame(
+    measure = c("Largest difference in survival", "Mean absolute difference in survival",
+                "Root mean square difference in survival", "Median read off the curve",
+                "Median of the rebuilt data", "Largest difference in the numbers at risk",
+                "Time of that difference", "Events, rebuilt",
+                if (!is.null(events)) "Events, published"),
+    value = c(max(abs(difference)), mean(abs(difference)), sqrt(mean(difference^2)),
+              first_half(pts$time, pts$survival), first_half(km$time, km$survival),
+              if (length(gap)) gap[worst] else NA_real_,
+              if (length(gap)) ar$time[worst] else NA_real_, sum(ipd$event == 1),
+              if (!is.null(events)) events),
+    stringsAsFactors = FALSE)
+  structure(list(summary = summary,
+                 points = data.frame(time = pts$time, survival = pts$survival,
+                                     rebuilt = pts$rebuilt, difference = difference),
+                 at_risk = ar, km = km),
+            class = "pex_ipd_accuracy")
+}
+
+#' @rdname pex_ipd_accuracy
+#' @param x A `pex_ipd_accuracy` object.
+#' @param ... Not used.
+#' @export
+print.pex_ipd_accuracy <- function(x, ...) {
+  cat("Accuracy of the reconstructed patient data\n")
+  s <- x$summary
+  shown <- vapply(seq_along(s$value), function(i) {
+    if (grepl("survival", s$measure[i])) return(formatC(s$value[i], format = "f", digits = 4))
+    format(signif(s$value[i], 4), big.mark = ",", trim = TRUE)
+  }, "")
+  shown[is.na(s$value)] <- "not reached"
+  print(data.frame(Measure = s$measure, Value = shown), row.names = FALSE, right = FALSE)
+  invisible(x)
+}
+
+#' @rdname pex_ipd_accuracy
+#' @export
+plot.pex_ipd_accuracy <- function(x, ...) {
+  op <- .pex_par(c(5.5, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  km <- x$km
+  last <- max(x$points$time, km$time)
+  .pex_frame(c(0, last), c(0, 1), "Rebuilt curve over the points read off", "Time",
+             "Survival", ypct = TRUE)
+  steps <- list(x = c(0, km$time, last), y = c(1, km$survival, km$survival[nrow(km)] %||% 1))
+  graphics::lines(steps$x, steps$y, type = "s", col = .pex_series_col(1L), lwd = 2)
+  graphics::points(x$points$time, x$points$survival, pch = 16, cex = 0.8,
+                   col = .pex_ink[["primary"]])
+  .pex_readout_panel(list(list(name = "Rebuilt", x = steps$x, y = steps$y, step = TRUE),
+                          list(name = "Read off", x = x$points$time, y = x$points$survival)),
+                     \(t) paste("At", format(signif(t, 3))), "percent")
+  .pex_legend(legend = c("Rebuilt data (Kaplan-Meier)", "Points read off the curve"),
+              col = c(.pex_series_col(1L), .pex_ink[["primary"]]), lty = c(1, NA),
+              pch = c(NA, 16), lwd = c(2, NA), ncol = 2L)
+  invisible(x)
+}

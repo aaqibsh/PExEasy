@@ -674,16 +674,23 @@
                                              inline = TRUE),
                    shiny::checkboxGroupInput("fit_spline_knots", "Internal knots",
                                              as.character(1:5), selected = c("1", "2"),
-                                             inline = TRUE))),
+                                             inline = TRUE),
+                   shiny::textInput("fit_knot_times", "Knots at times (optional)", "",
+                                    placeholder = "1.5, 4", width = "12rem"))),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fit_run", "Fit the curves", class = "btn-primary")),
       shiny::uiOutput("fit_note"),
       .pex_table_div("fit_table"),
+      shiny::tags$details(class = "mb-2",
+                          shiny::tags$summary("Parameter estimates with 95% intervals"),
+                          .pex_table_div("fit_estimates")),
       shiny::selectInput("fit_plot_type", "Plot",
                          c("Survival" = "survival", "Hazard" = "hazard",
                            "Hazard, data smoothed" = "hazard_smooth",
                            "Log cumulative hazard" = "cloglog",
-                           "Log cumulative hazard, with the curves" = "cloglog_fit"),
+                           "Log cumulative hazard, with the curves" = "cloglog_fit",
+                           "Residuals (Cox-Snell)" = "residuals",
+                           "Hazard ratio between groups" = "hazard_ratio"),
                          width = "18rem"),
       shiny::conditionalPanel(
         "input.fit_plot_type != 'cloglog'",
@@ -1160,9 +1167,21 @@
       paste(ar$rebuilt[differ], "instead of", ar$published[differ], "at time",
             format(ar$time[differ]), collapse = "; ")
     }, "")
+    acc <- lapply(curves, pex_ipd_accuracy)
+    value_of <- function(a, m) a$summary$value[a$summary$measure == m]
+    medians <- vapply(acc, function(a) {
+      read <- value_of(a, "Median read off the curve")
+      rebuilt <- value_of(a, "Median of the rebuilt data")
+      if (is.na(read) && is.na(rebuilt)) return("not reached")
+      paste(ifelse(is.na(read), "not reached", format(signif(read, 3))), "and",
+            ifelse(is.na(rebuilt), "not reached", format(signif(rebuilt, 3))))
+    }, "")
     data.frame(Curve = names(curves), People = vapply(curves, nrow, 1L),
                Events = vapply(curves, \(x) sum(x$event), 1), "Numbers at risk" = at_risk,
-               check.names = FALSE)
+               "Largest gap in survival" = vapply(acc, function(a) {
+                 format(round(value_of(a, "Largest difference in survival"), 4), nsmall = 4)
+               }, ""),
+               "Medians (read off, rebuilt)" = medians, check.names = FALSE)
   }, digits = 0)
 
   # The fit of the choices `value(id)` gives: the inputs' values, or a saved
@@ -1240,6 +1259,14 @@
     }
     distributions <- c(value("fit_dists"), splines)
     if (length(distributions) == 0L) return(fail("Choose at least one distribution."))
+    knot_text <- trimws(value("fit_knot_times") %||% "")
+    knot_times <- NULL
+    if (length(splines) > 0L && nzchar(knot_text)) {
+      knot_times <- suppressWarnings(as.numeric(strsplit(knot_text, "[,;[:space:]]+")[[1L]]))
+      if (anyNA(knot_times)) {
+        return(fail("Write the knots' times as numbers, such as 1.5, 4."))
+      }
+    }
     clock <- value("fit_clock")
     if (model()$type == "psm" || !chosen(clock)) clock <- "time"
     args <- list(data = d, time = time, event = event, name = name, group = group,
@@ -1249,7 +1276,8 @@
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         args$external <- .pex_parse_external(input$fit_external)
-        do.call(pex_fit_survival, c(args, list(distributions = distributions)))
+        do.call(pex_fit_survival, c(args, list(distributions = distributions,
+                                               knots = knot_times)))
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -1294,6 +1322,19 @@
     if (any(nzchar(tab$note))) out$Note <- tab$note
     out
   }, digits = 2, na = "")
+  output$fit_estimates <- shiny::renderTable({
+    f <- fits()
+    shiny::req(length(f) > 0L)
+    shown <- intersect(input$fit_show, names(f))
+    if (length(shown) == 0L) shown <- names(f)
+    est <- pex_fit_estimates(structure(f[shown], class = "pex_survival_fits"))
+    num <- \(v) ifelse(is.na(v), "", format(signif(v, 4), trim = TRUE))
+    data.frame(Curve = ifelse(duplicated(est$distribution), "", est$distribution),
+               Parameter = est$parameter, Estimate = num(est$estimate),
+               "95% interval" = ifelse(is.na(est$lower), "",
+                                       paste0(num(est$lower), " to ", num(est$upper))),
+               Scale = est$scale, check.names = FALSE)
+  })
   .pex_readout_plot(input, output, "fit_plot", function() {
     f <- fits()
     shiny::req(length(f) > 0L)
@@ -1302,6 +1343,14 @@
     s <- model()$settings
     horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
+    dat <- attr(f, "data")
+    shiny::validate(
+      shiny::need(type != "hazard_ratio" || length(dat$levels) >= 2L,
+                  "The hazard ratio needs curves fitted to two groups or more."),
+      shiny::need(type != "residuals" || (length(dat$covariates) == 0L &&
+                                           is.null(dat$background)),
+                  paste("Residuals are drawn for curves fitted to the data alone or by group,",
+                        "without covariates or background mortality.")))
     smooth <- type == "hazard_smooth"
     fitted <- type == "cloglog_fit"
     # The average of the curves when it is the curve to add (D253).
@@ -1891,6 +1940,7 @@
   fit_external = "textarea", fit_name = "text",
   fit_cure = "select",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
-  fit_spline_knots = "group", fit_plot_type = "select", fit_use = "select", fit_show = "group",
+  fit_spline_knots = "group", fit_knot_times = "text", fit_plot_type = "select",
+  fit_use = "select", fit_show = "group",
   rb_name = "text", rb_points = "textarea", rb_at_risk = "textarea", rb_percent = "checkbox",
   rb_events = "numeric")

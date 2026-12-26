@@ -7,11 +7,12 @@
 pex_survival_predict(
   fit,
   times,
-  type = c("survival", "hazard", "cumhaz"),
+  type = c("survival", "hazard", "cumhaz", "hazard_ratio"),
   level = 0.95,
   n_sim = 1000L,
   seed = 12345L,
-  distribution = NULL
+  distribution = NULL,
+  reference = 1L
 )
 }
 \arguments{
@@ -23,8 +24,9 @@ unless \code{distribution} names another.}
 formulas: years since the start, or since entering the state for a curve
 with the clock \code{"state"}.}
 
-\item{type}{\code{"survival"}, \code{"hazard"} (per year) or \code{"cumhaz"} (the
-cumulative hazard).}
+\item{type}{\code{"survival"}, \code{"hazard"} (per year), \code{"cumhaz"} (the
+cumulative hazard) or \code{"hazard_ratio"} (against \code{reference}; times above
+0).}
 
 \item{level}{Level of the intervals.}
 
@@ -35,6 +37,10 @@ cumulative hazard).}
 
 \item{distribution}{For the result of \code{\link[=pex_fit_survival]{pex_fit_survival()}}, the name of
 the curve, such as \code{"weibull"}.}
+
+\item{reference}{For \code{type = "hazard_ratio"}, the profile to compare with:
+its row among the curve's formulas (by default the first, such as the
+first group) or its group.}
 }
 \value{
 A data frame of class \code{pex_survival_predict}, with the columns of
@@ -56,7 +62,11 @@ estimate evaluates the curve's formula at the fitted parameters; the
 interval gives the quantiles of the formula over \code{n_sim} draws of the
 parameters, drawn as the PSA draws them (with the distributions and
 correlations of the fit). The cumulative hazard is -log S(t), and the
-hazard its slope by central differences (forward at time 0).
+hazard its slope by central differences (forward at time 0). The hazard
+ratio of each profile against the \code{reference} profile divides their
+hazards draw by draw, so its interval keeps the correlation of the two
+(item 119); with a group effect on a proportional-hazards curve it is
+constant, and with an accelerated failure time curve it changes over time.
 }
 \examples{
 set.seed(1)

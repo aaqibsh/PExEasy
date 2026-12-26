@@ -240,3 +240,16 @@ test_that("data rebuilt from bc's Kaplan-Meier curves give back its curves and f
     expect_lt(max(abs(w1$parameters$value / w0$parameters$value - 1)), 0.02, label = g)
   }
 })
+
+test_that("pex_ipd_accuracy compares the rebuilt curve with the points read off (item 120)", {
+  curve <- data.frame(time = c(0, 1, 2, 3, 4, 5), survival = c(1, 0.85, 0.7, 0.58, 0.49, 0.41))
+  ipd <- pex_reconstruct_ipd(curve, data.frame(time = c(0, 2, 4), n = c(100, 66, 44)))
+  acc <- pex_ipd_accuracy(ipd, events = 50)
+  pts <- attr(ipd, "points")
+  v <- stats::setNames(acc$summary$value, acc$summary$measure)
+  expect_equal(v[["Largest difference in survival"]], max(abs(pts$rebuilt - pts$survival)))
+  expect_equal(v[["Median read off the curve"]], 4)
+  expect_equal(v[["Events, published"]], 50)
+  expect_output(print(acc), "Largest difference in survival")
+  expect_error(pex_ipd_accuracy(data.frame(time = 1, event = 1)), "pex_reconstruct_ipd")
+})

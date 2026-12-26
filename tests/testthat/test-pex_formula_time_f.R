@@ -11,3 +11,16 @@ test_that("a formula's value over time follows the time variables and calculatio
   expect_error(pex_formula_over_time(hiv, "p_AB +"), "the formula")
   expect_error(pex_formula_over_time(hiv, "nothing_here"), "unknown name")
 })
+
+test_that("a formula's PSA interval and the curves' come from the samples (item 118)", {
+  m <- pex_example("cancer_psm")
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  f <- pex_formula_over_time(m, "surv_weibull(time, os_shape, os_scale)", psa = psa)
+  expect_true(all(f$lower <= f$upper))
+  cv <- pex_psa_curves(psa)
+  alive <- cv[cv$strategy == "Standard care" & cv$curve == "Alive", ]
+  expect_equal(alive$base[-1L][seq_len(nrow(f))], f$value, tolerance = 1e-10)
+  expect_equal(alive$lower[1L], 1)
+  expect_error(pex_psa_curves(list()), "pex_run_psa")
+  expect_error(pex_plot_psa_curves(cv, "Nowhere"), "'which'")
+})
