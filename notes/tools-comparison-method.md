@@ -1,5 +1,12 @@
 # The tools comparison: method, limits and fair use
 
+> **Superseded (26 December 2026).** A second, bottom-up survey reads each
+> tool's own documentation first and builds the feature list from the tools,
+> then rates PExEasy against it, which removes this comparison's main bias
+> (limitation 1 below). Its protocol, data and report are in
+> `notes/tools-survey-2/`; use it in place of this one. This note is kept as
+> the record of the first survey.
+
 A guide for anyone who uses the feature comparison of 25 December 2026 later,
 for example on the website, in a paper, in a talk or when talking to an HTA
 body. The comparison itself is in `notes/tools-comparison.md` (per-tool
