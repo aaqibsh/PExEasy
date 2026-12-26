@@ -752,6 +752,17 @@
       shiny::conditionalPanel(
         "input.fit_plot_type != 'cloglog'",
         shiny::checkboxGroupInput("fit_show", "Curves in the plot", character(0), inline = TRUE)),
+      # The general population's survival beside the curves (item 160).
+      shiny::conditionalPanel(
+        "input.fit_plot_type == 'survival' || input.fit_plot_type == 'hazard'",
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("fit_general", "General population of",
+                                      c("None" = "", .pex_life_table_choices()[-1L]),
+                                      width = "14rem"),
+                   shiny::numericInput("fit_general_age", "Age at time 0", 60, 0, 100, 1,
+                                       width = "8rem"),
+                   shiny::numericInput("fit_general_male", "Share of men", 0.5, 0, 1, 0.05,
+                                       width = "8rem"))),
       .pex_plot_output("fit_plot", 420, readout = TRUE),
       shiny::p(class = "text-muted",
                "The curves run to the end of the model's time horizon. The hazard is the risk",
@@ -1502,9 +1513,17 @@
     average <- if (isTRUE(input$fit_use %in% c("average_aic", "average_bic", "average_best"))) {
       fitted_curve()$curve
     }
+    general <- NULL
+    age <- suppressWarnings(as.numeric(input$fit_general_age))
+    male <- suppressWarnings(as.numeric(input$fit_general_male))
+    if (chosen(input$fit_general) && type %in% c("survival", "hazard", "hazard_smooth") &&
+        isTRUE(age >= 0 && age <= 100) && isTRUE(male >= 0 && male <= 1)) {
+      general <- tryCatch(pex_general_survival(input$fit_general, round(age), 0, male),
+                          error = function(e) NULL)
+    }
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time),
          type = if (smooth) "hazard" else if (fitted) "cloglog" else type, smooth = smooth,
-         fitted = fitted, average = average)
+         fitted = fitted, average = average, general = general)
   }, res = 72)
 
   # A curve from its parameters (D121): the boxes are read in the order the
@@ -2094,6 +2113,7 @@
   fit_group_shape = "checkbox",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
   fit_spline_knots = "group", fit_knot_times = "text", fit_plot_type = "select",
+  fit_general = "select", fit_general_age = "numeric", fit_general_male = "numeric",
   fit_use = "select", fit_show = "group",
   rb_name = "text", rb_points = "textarea", rb_at_risk = "textarea", rb_percent = "checkbox",
   rb_events = "numeric")

@@ -14,6 +14,7 @@
 \alias{apply_hr}
 \alias{apply_rr}
 \alias{apply_or}
+\alias{apply_or_surv}
 \alias{competing_prob}
 \alias{combine_prob}
 \alias{rescale_competing}
@@ -42,6 +43,8 @@ apply_hr(prob, hr)
 apply_rr(prob, rr)
 
 apply_or(prob, or)
+
+apply_or_surv(surv, or)
 
 competing_prob(prob, ...)
 
@@ -74,6 +77,9 @@ per the same unit).}
 
 \item{or}{Non-negative odds ratio.}
 
+\item{surv}{The survival of a reference curve at a time, such as
+\code{surv_weibull(time, shape, scale)}.}
+
 \item{...}{For \code{competing_prob()}, the probabilities of the other ways
 out alone; for \code{rescale_competing()}, their shares over the period
 \code{from}. In any order.}
@@ -102,6 +108,10 @@ hazards within the period, \eqn{1 - (1 - p)^{HR}}.
 \item \code{apply_rr()}: multiplies a probability by a relative risk. The result
 can exceed 1; PExEasy stops if it is used as a transition probability.
 \item \code{apply_or()}: applies an odds ratio, \code{odds_to_prob(prob_to_odds(p) * or)}.
+\item \code{apply_or_surv()}: applies an odds ratio to the odds of the event by a time
+on a reference curve, \code{S / (S + or * (1 - S))}, the proportional odds
+curve of survival \code{S} (item 165); the probability of the event in a cycle
+is then \code{1 - apply_or_surv(S(time + cycle_length), or) / apply_or_surv(S(time), or)}, written with the reference curve.
 \item \code{competing_prob()}: for a state with two or more ways out, the
 probability of leaving by the first way in a cycle, from each way's
 probability alone, the probability of leaving by it in the cycle if it

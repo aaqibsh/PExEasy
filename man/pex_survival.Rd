@@ -25,6 +25,8 @@
 \alias{surv_genf}
 \alias{tp_pwexp}
 \alias{surv_pwexp}
+\alias{tp_fp}
+\alias{surv_fp}
 \alias{surv_spline}
 \alias{surv_spline_odds}
 \alias{surv_spline_normal}
@@ -76,6 +78,10 @@ tp_pwexp(time, cycle_length, cuts, rates)
 
 surv_pwexp(time, cuts, rates)
 
+tp_fp(time, cycle_length, b0, b1, b2 = 0, p1, p2 = p1, step = 1)
+
+surv_fp(time, b0, b1, b2 = 0, p1, p2 = p1, step = 1)
+
 surv_spline(time, gamma, knots)
 
 surv_spline_odds(time, gamma, knots)
@@ -110,6 +116,15 @@ coefficients: a vector, or a matrix with one row per value of \code{time}.}
 \item{cuts, rates}{For a piecewise exponential curve (D269): the times at
 which each constant hazard starts, the first 0, and the hazards, both as
 \code{c()} of the same number of values.}
+
+\item{b0, b1, b2}{Coefficients of a fractional polynomial curve's log hazard
+(any numbers; \code{b2 = 0} for a first-order curve).}
+
+\item{p1, p2}{Its powers, numbers such as -2, -1, -0.5, 0 (the logarithm),
+0.5, 1, 2 or 3; \code{p2} equal to \code{p1} is a repeated power.}
+
+\item{step}{Longest step of the sum of a fractional polynomial curve's
+hazard, in the curve's unit of time.}
 }
 \value{
 A numeric vector of probabilities: of the event in the cycle for
@@ -214,6 +229,20 @@ distributions with the fit's covariance matrix \code{vcov(fit)}, which
 spline with sampled coefficients can decrease somewhere, so that the
 survival would go up; the model then stops and names the run.
 
+A fractional polynomial curve (\code{tp_fp()}, \code{surv_fp()}; item 159) is one
+whose log hazard is \eqn{b_0 + b_1 f(t, p_1) + b_2 g(t)}{b0 + b1 f(t, p1)
++ b2 g(t)}, with \eqn{f(t, p) = t^p}{f(t, p) = t^p}, or \eqn{\log t}{log(t)}
+for p = 0, and \eqn{g(t) = f(t, p_2)}{g(t) = f(t, p2)}, or
+\eqn{f(t, p_1) \log t}{f(t, p1) log(t)} when \eqn{p_2 = p_1}{p2 = p1}: the
+curves of fractional polynomial network meta-analyses (Jansen 2011), whose
+coefficients are the reference's plus a treatment's differences; a
+first-order curve has b2 = 0. The cumulative hazard sums the hazard at the
+middles of equal steps of at most \code{step} (one unit of the curve's time by
+default), as those analyses derive survival, so the hazard is never taken
+at time 0; \code{tp_fp()} sums over the cycle and \code{surv_fp()} from time 0. In a
+partitioned survival model, \code{surv_from_tp(tp_fp(...))} builds the curve
+cycle by cycle, faster than \code{surv_fp()} at every cycle.
+
 A mixture cure curve, in which a share \code{cure} of the cohort never has the
 event, is \code{cure + (1 - cure) * surv_weibull(time, shape, scale)}, or the
 same with any other curve for those not cured; the probability of the event
@@ -266,6 +295,9 @@ Evaluation}. Oxford University Press; 2006.
 
 Jackson C. flexsurv: a platform for parametric survival modeling in R.
 \emph{Journal of Statistical Software}. 2016;70(8):1-33.
+
+Jansen JP. Network meta-analysis of survival data with fractional
+polynomials. \emph{BMC Medical Research Methodology}. 2011;11:61.
 
 Latimer N. \emph{NICE DSU Technical Support Document 14: survival analysis for
 economic evaluations alongside clinical trials - extrapolation with

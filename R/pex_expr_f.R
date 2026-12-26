@@ -37,11 +37,11 @@
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
                         "tp_gamma", "tp_gengamma", "tp_genf", "tp_spline", "tp_spline_odds",
-                        "tp_spline_normal", "tp_pwexp")
+                        "tp_spline_normal", "tp_pwexp", "tp_fp")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
                      "surv_gamma", "surv_gengamma", "surv_genf", "surv_spline",
-                     "surv_spline_odds", "surv_spline_normal", "surv_pwexp")
+                     "surv_spline_odds", "surv_spline_normal", "surv_pwexp", "surv_fp")
 # Spline curves take their coefficients and knots as c(...), and piecewise
 # exponential curves their times and rates (D269), the only places where
 # formulas allow c() (see .pex_check_ast()).
@@ -61,7 +61,8 @@
        tp_lognormal = "meanlog", surv_lognormal = "meanlog",
        tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"),
        tp_genf = c("mu", "Q"), surv_genf = c("mu", "Q"),
-       waning_hr = c("time_on_tx", "start")),
+       waning_hr = c("time_on_tx", "start"),
+       tp_fp = c("b0", "b1", "b2", "p1", "p2"), surv_fp = c("b0", "b1", "b2", "p1", "p2")),
   # The value of a density or a distribution function, and the location of
   # the normal, lognormal, logistic and uniform distributions.
   stats::setNames(lapply(.pex_stats_funs, function(f) {
@@ -142,7 +143,7 @@
 # curves can use it (D129).
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
-                  "apply_or", "competing_prob", "combine_prob", "rescale_competing",
+                  "apply_or", "apply_or_surv", "competing_prob", "combine_prob", "rescale_competing",
                   "waning_hr", "lookup",
                   "lookup_linear", "test_positive", "ppv", "npv",
                   "surv_blend", "blend_weight",
@@ -254,6 +255,11 @@
 #' * `apply_rr()`: multiplies a probability by a relative risk. The result
 #'   can exceed 1; PExEasy stops if it is used as a transition probability.
 #' * `apply_or()`: applies an odds ratio, `odds_to_prob(prob_to_odds(p) * or)`.
+#' * `apply_or_surv()`: applies an odds ratio to the odds of the event by a time
+#'   on a reference curve, `S / (S + or * (1 - S))`, the proportional odds
+#'   curve of survival `S` (item 165); the probability of the event in a cycle
+#'   is then `1 - apply_or_surv(S(time + cycle_length), or) /
+#'   apply_or_surv(S(time), or)`, written with the reference curve.
 #' * `competing_prob()`: for a state with two or more ways out, the
 #'   probability of leaving by the first way in a cycle, from each way's
 #'   probability alone, the probability of leaving by it in the cycle if it
@@ -457,6 +463,18 @@ apply_or <- function(prob, or) {
   odds <- prob / (1 - prob)
   out <- odds * or / (1 + odds * or)
   out[prob == 1] <- 1
+  out
+}
+
+#' @rdname pex_conversions
+#' @param surv The survival of a reference curve at a time, such as
+#'   `surv_weibull(time, shape, scale)`.
+#' @export
+apply_or_surv <- function(surv, or) {
+  surv <- .pex_check_num(surv, "surv", "apply_or_surv", lower = 0, upper = 1)
+  or <- .pex_check_num(or, "or", "apply_or_surv", lower = 0)
+  out <- surv / (surv + or * (1 - surv))
+  out[surv == 1] <- 1
   out
 }
 
@@ -749,6 +767,20 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' spline with sampled coefficients can decrease somewhere, so that the
 #' survival would go up; the model then stops and names the run.
 #'
+#' A fractional polynomial curve (`tp_fp()`, `surv_fp()`; item 159) is one
+#' whose log hazard is \eqn{b_0 + b_1 f(t, p_1) + b_2 g(t)}{b0 + b1 f(t, p1)
+#' + b2 g(t)}, with \eqn{f(t, p) = t^p}{f(t, p) = t^p}, or \eqn{\log t}{log(t)}
+#' for p = 0, and \eqn{g(t) = f(t, p_2)}{g(t) = f(t, p2)}, or
+#' \eqn{f(t, p_1) \log t}{f(t, p1) log(t)} when \eqn{p_2 = p_1}{p2 = p1}: the
+#' curves of fractional polynomial network meta-analyses (Jansen 2011), whose
+#' coefficients are the reference's plus a treatment's differences; a
+#' first-order curve has b2 = 0. The cumulative hazard sums the hazard at the
+#' middles of equal steps of at most `step` (one unit of the curve's time by
+#' default), as those analyses derive survival, so the hazard is never taken
+#' at time 0; `tp_fp()` sums over the cycle and `surv_fp()` from time 0. In a
+#' partitioned survival model, `surv_from_tp(tp_fp(...))` builds the curve
+#' cycle by cycle, faster than `surv_fp()` at every cycle.
+#'
 #' A mixture cure curve, in which a share `cure` of the cohort never has the
 #' event, is `cure + (1 - cure) * surv_weibull(time, shape, scale)`, or the
 #' same with any other curve for those not cured; the probability of the event
@@ -795,6 +827,9 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #'
 #' Jackson C. flexsurv: a platform for parametric survival modeling in R.
 #' *Journal of Statistical Software*. 2016;70(8):1-33.
+#'
+#' Jansen JP. Network meta-analysis of survival data with fractional
+#' polynomials. *BMC Medical Research Methodology*. 2011;11:61.
 #'
 #' Latimer N. *NICE DSU Technical Support Document 14: survival analysis for
 #' economic evaluations alongside clinical trials - extrapolation with
@@ -1254,6 +1289,63 @@ surv_pwexp <- function(time, cuts, rates) {
   exp(-.pex_pwexp_cumhaz(time, cuts, rates, "surv_pwexp"))
 }
 
+# The cumulative hazard of a fractional polynomial curve (item 159) from
+# `from` to `to`: log h(u) = b0 + b1 f(u, p1) + b2 g(u), with f(u, p) = u^p,
+# or log(u) for p = 0, and g(u) = f(u, p2), or f(u, p1) log(u) for a repeated
+# power. The hazard is summed at the middles of equal steps of at most `step`,
+# as fractional polynomial network meta-analyses derive survival (Jansen
+# 2011). The coefficients are recycled with the times; the powers are numbers.
+.pex_fp_cumhaz <- function(from, to, b0, b1, b2, p1, p2, step, fn) {
+  .pex_check_finite(b0, "b0", fn)
+  .pex_check_finite(b1, "b1", fn)
+  .pex_check_finite(b2, "b2", fn)
+  for (p in list(p1 = p1, p2 = p2, step = step)) {
+    if (!is.numeric(p) || length(p) != 1L || !is.finite(p)) {
+      stop(fn, "(): the powers and 'step' must be single numbers.", call. = FALSE)
+    }
+  }
+  if (step <= 0) stop(fn, "(): 'step' must be above 0.", call. = FALSE)
+  lens <- c(length(from), length(to), length(b0), length(b1), length(b2))
+  if (any(lens == 0L)) return(numeric(0))
+  n <- max(lens)
+  from <- rep_len(from, n)
+  width <- rep_len(to, n) - from
+  b0 <- rep_len(b0, n)
+  b1 <- rep_len(b1, n)
+  b2 <- rep_len(b2, n)
+  basis <- function(u, p) if (p == 0) log(u) else u^p
+  steps <- pmax(1, ceiling(width / step - 1e-9))
+  out <- numeric(n)
+  for (k in unique(steps[width > 0])) {
+    i <- which(steps == k & width > 0)
+    dt <- width[i] / k
+    u <- from[i] + outer(dt, seq_len(k) - 0.5)
+    second <- if (p2 == p1) basis(u, p1) * log(u) else basis(u, p2)
+    out[i] <- rowSums(exp(b0[i] + b1[i] * basis(u, p1) + b2[i] * second)) * dt
+  }
+  out
+}
+
+#' @rdname pex_survival
+#' @param b0,b1,b2 Coefficients of a fractional polynomial curve's log hazard
+#'   (any numbers; `b2 = 0` for a first-order curve).
+#' @param p1,p2 Its powers, numbers such as -2, -1, -0.5, 0 (the logarithm),
+#'   0.5, 1, 2 or 3; `p2` equal to `p1` is a repeated power.
+#' @param step Longest step of the sum of a fractional polynomial curve's
+#'   hazard, in the curve's unit of time.
+#' @export
+tp_fp <- function(time, cycle_length, b0, b1, b2 = 0, p1, p2 = p1, step = 1) {
+  time <- .pex_check_tp(time, cycle_length, "tp_fp")
+  -expm1(-.pex_fp_cumhaz(time, time + cycle_length, b0, b1, b2, p1, p2, step, "tp_fp"))
+}
+
+#' @rdname pex_survival
+#' @export
+surv_fp <- function(time, b0, b1, b2 = 0, p1, p2 = p1, step = 1) {
+  time <- .pex_check_time(time, "surv_fp")
+  exp(-.pex_fp_cumhaz(0, time, b0, b1, b2, p1, p2, step, "surv_fp"))
+}
+
 #' @rdname pex_survival
 #' @export
 surv_spline <- function(time, gamma, knots) {
@@ -1380,6 +1472,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_hr <- apply_hr
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
+  env$apply_or_surv <- apply_or_surv
   env$competing_prob <- competing_prob
   env$combine_prob <- combine_prob
   env$rescale_competing <- rescale_competing
@@ -1414,6 +1507,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$surv_spline_normal <- surv_spline_normal
   env$tp_pwexp <- tp_pwexp
   env$surv_pwexp <- surv_pwexp
+  env$tp_fp <- tp_fp
+  env$surv_fp <- surv_fp
   env$c <- .pex_formula_c
   env$lookup <- .pex_lookup
   env$lookup_linear <- .pex_lookup_linear

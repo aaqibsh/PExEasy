@@ -28546,6 +28546,10 @@ Built: `R/pex_optimize_f.R` (`pex_optimize()`, print and plot methods); app card
 
 Built: `pex_fit_survival(link, cure_covariates, on_shape, time_upper, fixed, start)` with helpers `.pex_mle_shape`, `.pex_shape_start_factor`, `.pex_cure_logit()`, `.pex_interval_loglik()`, `.pex_fit_values()`; `.pex_covariate_design()` returns each column's source; page 6a inputs `fit_link`, `fit_cure_covariates`, `fit_group_shape`, `fit_upper`. Tests written, not run: test-pex_fit_survival_f.R (four blocks), test-pex_app_fit_f.R (one).
 
+## Batch 11 of the survey's other gaps (items 159-170; D359)
+
+Built: `tp_fp()`, `surv_fp()`, `.pex_fp_cumhaz()`, `apply_or_surv()` (formulas, sandbox); new `R/pex_survival_tools_f.R` (`pex_general_survival()`, `.pex_general_values()`, `pex_hazard_table()`, `pex_simulate_survival()`, `.pex_one_curve()`, `pex_multistate_data()`, `pex_pfs_os_data()`, `pex_export_curves()`, `.pex_survival_draws()`); `plot.pex_survival_fits(general)`; `pex_survival_predict()` types; `pex_add_curve_scenarios(...)`; `pex_fit_distribution(data.frame)`, `print.pex_distribution_fit_set()`, `pex_set_rank_correlations()`; `pex_aalen_johansen()`, `.pex_aj()`, `pex_check_multistate()`, `plot.pex_multistate_check()`, `pex_cumulative_incidence()`; page 6a's general population inputs. Tests written, not run: test-pex_expr_f.R, test-pex_survival_tools_f.R (new), test-pex_survival_predict_f.R, test-pex_distribution_f.R, test-pex_multistate_f.R, test-pex_fit_survival_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

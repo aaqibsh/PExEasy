@@ -65,3 +65,21 @@ test_that("distributions are fitted to data by maximum likelihood (item 121)", {
   expect_equal(c(d$value, d$se), c(mean(costs), sd(costs) / sqrt(200)))
   expect_error(pex_distribution("gamma", data = costs, value = 1), "without")
 })
+
+test_that("several series are fitted and their rank correlations kept (item 168)", {
+  set.seed(2)
+  d <- data.frame(cost = rgamma(200, 2, 0.001))
+  d$util <- stats::plogis(stats::qlogis(0.7) - 0.0003 * (d$cost - 2000) + rnorm(200, 0, 0.3))
+  fs <- pex_fit_distribution(d)
+  expect_s3_class(fs, "pex_distribution_fit_set")
+  expect_equal(fs$table$best, c("gamma", "beta"))
+  expect_equal(fs$correlation[1, 2], stats::cor(d$cost, d$util, method = "spearman"))
+  m <- pex_example("sick_sicker")
+  dd <- data.frame(c_S1 = rgamma(50, 4, 0.001))
+  dd$c_S2 <- dd$c_S1 * 2 + rgamma(50, 4, 0.002)
+  m2 <- pex_set_rank_correlations(m, dd)
+  row <- m2$correlations[m2$correlations$parameter_1 == "c_S1", ]
+  expect_equal(row$kind, "rank")
+  expect_equal(row$correlation, stats::cor(dd$c_S1, dd$c_S2, method = "spearman"))
+  expect_error(pex_set_rank_correlations(m, dd["c_S1"]), "two or more")
+})

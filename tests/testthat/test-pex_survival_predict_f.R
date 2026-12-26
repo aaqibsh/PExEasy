@@ -44,3 +44,26 @@ test_that("the hazard ratio divides two profiles' hazards draw by draw (item 119
   expect_error(pex_survival_predict(fits, 1, type = "hazard_ratio", reference = "Neither"),
                "'reference'")
 })
+
+test_that("predictions give contrasts, restricted means and quantiles (items 163, 170)", {
+  curve <- pex_survival_curve("os", "weibull", shape = 1, scale = 2)
+  rmst <- pex_survival_predict(curve, c(1, 4), type = "rmst", n_sim = 0)
+  expect_equal(rmst$estimate, 2 * (1 - exp(-c(1, 4) / 2)), tolerance = 1e-6)
+  q <- pex_survival_predict(curve, type = "quantile", probs = 0.5, n_sim = 0)
+  expect_equal(q$estimate, 2 * log(2), tolerance = 1e-4)
+  expect_true("probability" %in% names(q))
+  cured <- pex_survival_curve("os", "weibull", shape = 1, scale = 2, cure = "mixture",
+                              theta = 0.4)
+  expect_true(is.na(pex_survival_predict(cured, type = "quantile", probs = 0.7,
+                                         n_sim = 0)$estimate))
+  set.seed(1)
+  d <- data.frame(years = rexp(200, rep(c(0.3, 0.2), each = 100)), died = 1,
+                  arm = rep(c("A", "B"), each = 100))
+  fits <- pex_fit_survival(d, "years", "died", "os", group = "arm", distributions = "weibull")
+  s <- pex_survival_predict(fits, c(1, 3), n_sim = 0)
+  diff <- pex_survival_predict(fits, c(1, 3), type = "difference", n_sim = 50)
+  expect_equal(diff$estimate, s$estimate[s$arm == "B"] - s$estimate[s$arm == "A"])
+  expect_equal(attr(diff, "reference"), "A")
+  expect_error(pex_survival_predict(curve, 1, type = "ratio"), "two profiles")
+  expect_error(pex_plot_survival_predict(q), "not drawn over time")
+})

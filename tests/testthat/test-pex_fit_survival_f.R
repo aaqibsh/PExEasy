@@ -1231,3 +1231,20 @@ test_that("interval-censored events give flexsurv's likelihood (E21)", {
   expect_error(pex_fit_survival(ic, "lo", "censrec", "rfs", distributions = "spline_1",
                                 time_upper = "hi"), "interval-censored")
 })
+
+test_that("pex_add_curve_scenarios adds every combination of several averages (item 167)", {
+  skip_if_not_installed("flexsurv")
+  f1 <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "pfs",
+                         distributions = c("weibull", "lognormal"))
+  f2 <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "os",
+                         distributions = c("weibull", "lognormal", "gompertz"))
+  b1 <- pex_average_curves(f1, weights = "best")
+  b2 <- pex_average_curves(f2, weights = "best")
+  m <- pex_add_survival_fit(pex_add_survival_fit(pex_example("cancer_psm"), b1), b2)
+  m <- pex_add_curve_scenarios(m, b1, b2)
+  added <- setdiff(unique(m$scenarios$scenario), pex_example("cancer_psm")$scenarios$scenario)
+  expect_length(added, 5)
+  expect_true("pfs: Weibull; os: Gompertz" %in% added)
+  one <- m$scenarios[m$scenarios$scenario == "pfs: Weibull; os: Gompertz", ]
+  expect_equal(sum(as.numeric(one$value)), 2)
+})

@@ -10,7 +10,8 @@ pex_fit_distribution(
 )
 }
 \arguments{
-\item{x}{The sample data, numbers.}
+\item{x}{The sample data, numbers, or a data frame of series, a numeric
+column each.}
 
 \item{distributions}{The families to fit: any of \code{"normal"},
 \code{"lognormal"}, \code{"gamma"} and \code{"beta"}.}
@@ -22,7 +23,11 @@ them, such as \code{"shape = 2.1, rate = 0.0014"}), \code{log_likelihood}, \code
 \code{bic}, \code{ks} (the largest distance between the data's and the fit's
 distribution functions), \code{mean}, \code{sd}, \code{formula} (one draw, for a
 simulation's formulas) and \code{note}; \code{best}, the family of lowest AIC.
-\code{plot()} draws the data's histogram with the fitted densities.
+\code{plot()} draws the data's histogram with the fitted densities. For a
+data frame, a list of class \code{pex_distribution_fit_set}: \code{fits}, the fits
+of each column; \code{table}, each column's family of lowest AIC with its
+parameters, mean and standard deviation; and \code{correlation}, the rank
+correlations of the columns.
 }
 \description{
 Fits the normal, lognormal, gamma and beta distributions to sample data,
@@ -38,6 +43,12 @@ model's parameter holds their mean, whose uncertainty
 chosen here, and \code{\link[=pex_set_distribution]{pex_set_distribution()}} gives a parameter. A
 simulation's patients can draw their own values with the formula in the
 table, such as \code{rgamma(1, 2.1, 0.0014)}.
+
+With a data frame of several series, such as each patient's costs and
+utility, it fits every numeric column and gives the rank (Spearman)
+correlations between them (item 168); \code{\link[=pex_set_rank_correlations]{pex_set_rank_correlations()}} puts
+those correlations in a model, so that the PSA keeps the data's
+dependence through its Gaussian copula.
 }
 \examples{
 set.seed(1)
@@ -49,5 +60,6 @@ plot(fits)
 pex_distribution(fits$best, data = costs)
 }
 \seealso{
-\code{\link[=pex_distribution]{pex_distribution()}}, \code{\link[=pex_set_distribution]{pex_set_distribution()}}
+\code{\link[=pex_distribution]{pex_distribution()}}, \code{\link[=pex_set_distribution]{pex_set_distribution()}},
+\code{\link[=pex_set_rank_correlations]{pex_set_rank_correlations()}}
 }

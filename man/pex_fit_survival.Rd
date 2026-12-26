@@ -45,6 +45,7 @@ pex_fit_survival(
   bandwidth = NULL,
   fitted = FALSE,
   average = NULL,
+  general = NULL,
   ...
 )
 }
@@ -233,6 +234,12 @@ cumulative hazard.}
 
 \item{average}{A curve from \code{\link[=pex_average_curves]{pex_average_curves()}} to draw too, dashed, as
 survival, hazard (from its survival) or cumulative hazard.}
+
+\item{general}{The general population's survival from
+\code{\link[=pex_general_survival]{pex_general_survival()}}, drawn dotted on the survival and hazard plots
+from the data's time 0 (item 160): a fitted curve should not stay above
+it, nor its hazard below it, unless the patients can live longer than
+the population.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of

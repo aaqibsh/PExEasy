@@ -6,13 +6,16 @@
 \usage{
 pex_survival_predict(
   fit,
-  times,
-  type = c("survival", "hazard", "cumhaz", "hazard_ratio"),
+  times = NULL,
+  type = c("survival", "hazard", "cumhaz", "hazard_ratio", "difference", "ratio", "rmst",
+    "rmst_difference", "quantile"),
   level = 0.95,
   n_sim = 1000L,
   seed = 12345L,
   distribution = NULL,
-  reference = 1L
+  reference = 1L,
+  probs = 0.5,
+  max_time = 100
 )
 }
 \arguments{
@@ -25,8 +28,11 @@ formulas: years since the start, or since entering the state for a curve
 with the clock \code{"state"}.}
 
 \item{type}{\code{"survival"}, \code{"hazard"} (per year), \code{"cumhaz"} (the
-cumulative hazard) or \code{"hazard_ratio"} (against \code{reference}; times above
-0).}
+cumulative hazard), \code{"hazard_ratio"} (against \code{reference}; times above
+0), \code{"difference"} or \code{"ratio"} of survival against \code{reference},
+\code{"rmst"} (the restricted mean survival in years to each time),
+\code{"rmst_difference"} against \code{reference}, or \code{"quantile"} (the time in
+years by which a share \code{probs} have had the event; \code{times} not used).}
 
 \item{level}{Level of the intervals.}
 
@@ -38,14 +44,21 @@ cumulative hazard) or \code{"hazard_ratio"} (against \code{reference}; times abo
 \item{distribution}{For the result of \code{\link[=pex_fit_survival]{pex_fit_survival()}}, the name of
 the curve, such as \code{"weibull"}.}
 
-\item{reference}{For \code{type = "hazard_ratio"}, the profile to compare with:
-its row among the curve's formulas (by default the first, such as the
-first group) or its group.}
+\item{reference}{For the hazard ratio and the contrasts, the profile to
+compare with: its row among the curve's formulas (by default the first,
+such as the first group) or its group.}
+
+\item{probs}{For \code{type = "quantile"}, the shares of people who have had the
+event by the quantile, between 0 and 1.}
+
+\item{max_time}{For \code{type = "quantile"}, the longest time searched, in
+years.}
 }
 \value{
 A data frame of class \code{pex_survival_predict}, with the columns of
 the profile (such as the group), \code{time}, \code{estimate}, \code{lower} and \code{upper}
-(\code{NA} without draws), and attributes \code{type}, \code{level}, \code{n_sim} and
+(\code{NA} without draws; \code{probability} in place of \code{time} for quantiles),
+and attributes \code{type}, \code{level}, \code{n_sim} and
 \code{curve} (the curve's name and distribution). \code{\link[=pex_plot_survival_predict]{pex_plot_survival_predict()}}
 draws it.
 }
@@ -67,6 +80,16 @@ ratio of each profile against the \code{reference} profile divides their
 hazards draw by draw, so its interval keeps the correlation of the two
 (item 119); with a group effect on a proportional-hazards curve it is
 constant, and with an accelerated failure time curve it changes over time.
+The contrasts \code{"difference"} and \code{"ratio"} compare each profile's survival
+with the reference's draw by draw in the same way, as do
+\code{"rmst_difference"} with the restricted means; for a standardized curve
+they are the contrasts of marginal survival (item 170). \code{"rmst"} is the
+restricted mean survival up to each time, the area under the curve, and
+\code{"quantile"} the time by which a share \code{probs} of the people have had the
+event, such as the median for 0.5, searched up to \code{max_time} and missing
+when the curve does not fall that far (as with a cure curve whose cure
+fraction is above 1 - p); both suit a curve from parameters alone, such as
+a cure curve of \code{\link[=pex_survival_curve]{pex_survival_curve()}} with \code{n_sim = 0} (item 163).
 }
 \examples{
 set.seed(1)

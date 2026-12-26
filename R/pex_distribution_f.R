@@ -707,7 +707,14 @@ plot.pex_elicitation <- function(x, ...) {
 #' simulation's patients can draw their own values with the formula in the
 #' table, such as `rgamma(1, 2.1, 0.0014)`.
 #'
-#' @param x The sample data, numbers.
+#' With a data frame of several series, such as each patient's costs and
+#' utility, it fits every numeric column and gives the rank (Spearman)
+#' correlations between them (item 168); [pex_set_rank_correlations()] puts
+#' those correlations in a model, so that the PSA keeps the data's
+#' dependence through its Gaussian copula.
+#'
+#' @param x The sample data, numbers, or a data frame of series, a numeric
+#'   column each.
 #' @param distributions The families to fit: any of `"normal"`,
 #'   `"lognormal"`, `"gamma"` and `"beta"`.
 #'
@@ -717,8 +724,13 @@ plot.pex_elicitation <- function(x, ...) {
 #'   `bic`, `ks` (the largest distance between the data's and the fit's
 #'   distribution functions), `mean`, `sd`, `formula` (one draw, for a
 #'   simulation's formulas) and `note`; `best`, the family of lowest AIC.
-#'   `plot()` draws the data's histogram with the fitted densities.
-#' @seealso [pex_distribution()], [pex_set_distribution()]
+#'   `plot()` draws the data's histogram with the fitted densities. For a
+#'   data frame, a list of class `pex_distribution_fit_set`: `fits`, the fits
+#'   of each column; `table`, each column's family of lowest AIC with its
+#'   parameters, mean and standard deviation; and `correlation`, the rank
+#'   correlations of the columns.
+#' @seealso [pex_distribution()], [pex_set_distribution()],
+#'   [pex_set_rank_correlations()]
 #' @export
 #'
 #' @examples
@@ -731,6 +743,32 @@ plot.pex_elicitation <- function(x, ...) {
 #' pex_distribution(fits$best, data = costs)
 pex_fit_distribution <- function(x, distributions = c("normal", "lognormal", "gamma", "beta")) {
   refuse <- function(...) stop("pex_fit_distribution(): ", ..., call. = FALSE)
+  # Several series (item 168): each numeric column, and their rank
+  # correlations.
+  if (is.data.frame(x)) {
+    numeric_cols <- names(x)[vapply(x, is.numeric, logical(1))]
+    if (length(numeric_cols) == 0L) refuse("'x' has no numeric column.")
+    complete <- stats::complete.cases(x[numeric_cols])
+    if (sum(complete) < 3L) refuse("'x' needs three or more complete rows.")
+    fits <- lapply(numeric_cols, function(nm) {
+      tryCatch(pex_fit_distribution(x[[nm]][complete], distributions), error = function(e) {
+        refuse("column ", .pex_q(nm), ": ", sub("^pex_fit_distribution\\(\\): ", "",
+                                               conditionMessage(e)))
+      })
+    })
+    names(fits) <- numeric_cols
+    table <- do.call(rbind, lapply(numeric_cols, function(nm) {
+      t <- fits[[nm]]$table
+      b <- t[t$distribution == fits[[nm]]$best, ]
+      data.frame(column = nm, best = b$distribution, parameters = b$parameters, mean = b$mean,
+                 sd = b$sd, aic = b$aic)
+    }))
+    correlation <- if (length(numeric_cols) > 1L) {
+      stats::cor(x[complete, numeric_cols, drop = FALSE], method = "spearman")
+    }
+    return(structure(list(fits = fits, table = table, correlation = correlation,
+                          n = sum(complete)), class = "pex_distribution_fit_set"))
+  }
   if (!is.numeric(x) || length(x) < 3L || any(!is.finite(x))) {
     refuse("'x' must be three or more numbers.")
   }
@@ -827,6 +865,69 @@ pex_fit_distribution <- function(x, distributions = c("normal", "lognormal", "ga
   best <- table$distribution[ok][which.min(table$aic[ok])]
   structure(list(data = x, table = table, best = best,
                  args = lapply(fits, `[[`, "args")), class = "pex_distribution_fits")
+}
+
+#' @export
+print.pex_distribution_fit_set <- function(x, ...) {
+  cat("Distributions fitted to", nrow(x$table), "series of", x$n, "rows; each one's lowest AIC:\n")
+  shown <- data.frame(Series = x$table$column, Distribution = .pex_dist_labels[x$table$best],
+                      Parameters = x$table$parameters, Mean = signif(x$table$mean, 4),
+                      SD = signif(x$table$sd, 4), check.names = FALSE)
+  print(shown, row.names = FALSE, right = FALSE)
+  if (!is.null(x$correlation)) {
+    cat("\nRank (Spearman) correlations:\n")
+    print(round(x$correlation, 3))
+  }
+  invisible(x)
+}
+
+#' Rank correlations from data in a model
+#'
+#' Puts the rank (Spearman) correlations between columns of data, such as the
+#' costs and utilities of the same patients or the samples of another
+#' analysis, in a model's correlations between the parameters of the same
+#' names (item 168), as rank correlations (`kind = "rank"`), so that the PSA
+#' draws the parameters with the data's dependence through its Gaussian
+#' copula. Pairs among those parameters already in the model are replaced.
+#'
+#' @param model A `pex_model`.
+#' @param data A data frame with a numeric column per parameter.
+#' @param parameters The columns to use, each the name of a parameter of the
+#'   model with a PSA distribution; all of `data`'s by default.
+#'
+#' @return The model with the correlations.
+#' @seealso [pex_fit_distribution()], [pex_set_covariance()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("sick_sicker")
+#' set.seed(1)
+#' d <- data.frame(c_S1 = rgamma(50, 4, 0.001))
+#' d$c_S2 <- d$c_S1 * 2 + rgamma(50, 4, 0.002)
+#' m <- pex_set_rank_correlations(m, d)
+#' m$correlations
+pex_set_rank_correlations <- function(model, data, parameters = names(data)) {
+  fn <- "pex_set_rank_correlations"
+  model <- .pex_read_model(model, fn)
+  if (!is.data.frame(data)) stop(fn, "(): 'data' must be a data frame.", call. = FALSE)
+  if (!is.character(parameters) || length(parameters) < 2L || !all(parameters %in% names(data))) {
+    stop(fn, "(): 'parameters' must name two or more columns of 'data'.", call. = FALSE)
+  }
+  if (!all(vapply(data[parameters], is.numeric, logical(1)))) {
+    stop(fn, "(): the columns must hold numbers.", call. = FALSE)
+  }
+  complete <- stats::complete.cases(data[parameters])
+  if (sum(complete) < 3L) stop(fn, "(): 'data' needs three or more complete rows.", call. = FALSE)
+  r <- stats::cor(data[complete, parameters, drop = FALSE], method = "spearman")
+  if (anyNA(r)) {
+    stop(fn, "(): a column has the same value in every row, so it has no correlation.",
+         call. = FALSE)
+  }
+  out <- pex_set_covariance(model, r, parameters, type = "correlation")
+  x <- unclass(out)
+  among <- x$correlations$parameter_1 %in% parameters & x$correlations$parameter_2 %in% parameters
+  x$correlations$kind[among] <- "rank"
+  .pex_as_model(x)
 }
 
 #' @export

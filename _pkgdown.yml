@@ -82,6 +82,7 @@ reference:
       - pex_cycle_matrices
       - pex_event_effects
       - pex_set_covariance
+      - pex_set_rank_correlations
       - pex_set_samples
       - pex_set_subgroups
       - pex_cohort_mix
@@ -109,6 +110,8 @@ reference:
       - pex_fit_residuals
       - pex_fit_multistate
       - pex_multistate_model
+      - pex_multistate_data
+      - pex_aalen_johansen
       - pex_bootstrap_fit
       - pex_rpsftm
       - pex_two_stage
@@ -116,6 +119,10 @@ reference:
       - pex_ph_test
       - pex_survival_report
       - pex_survival_predict
+      - pex_export_curves
+      - pex_simulate_survival
+      - pex_general_survival
+      - pex_hazard_table
       - pex_plot_survival_predict
       - pex_psm_to_stm
       - pex_compare_psm

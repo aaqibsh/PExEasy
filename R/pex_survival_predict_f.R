@@ -18,6 +18,16 @@
 #' hazards draw by draw, so its interval keeps the correlation of the two
 #' (item 119); with a group effect on a proportional-hazards curve it is
 #' constant, and with an accelerated failure time curve it changes over time.
+#' The contrasts `"difference"` and `"ratio"` compare each profile's survival
+#' with the reference's draw by draw in the same way, as do
+#' `"rmst_difference"` with the restricted means; for a standardized curve
+#' they are the contrasts of marginal survival (item 170). `"rmst"` is the
+#' restricted mean survival up to each time, the area under the curve, and
+#' `"quantile"` the time by which a share `probs` of the people have had the
+#' event, such as the median for 0.5, searched up to `max_time` and missing
+#' when the curve does not fall that far (as with a cure curve whose cure
+#' fraction is above 1 - p); both suit a curve from parameters alone, such as
+#' a cure curve of [pex_survival_curve()] with `n_sim = 0` (item 163).
 #'
 #' @param fit A `pex_survival_fit` from [pex_survival_fit()], or the result
 #'   of [pex_fit_survival()], of which the curve with the lowest AIC is used
@@ -26,21 +36,29 @@
 #'   formulas: years since the start, or since entering the state for a curve
 #'   with the clock `"state"`.
 #' @param type `"survival"`, `"hazard"` (per year), `"cumhaz"` (the
-#'   cumulative hazard) or `"hazard_ratio"` (against `reference`; times above
-#'   0).
+#'   cumulative hazard), `"hazard_ratio"` (against `reference`; times above
+#'   0), `"difference"` or `"ratio"` of survival against `reference`,
+#'   `"rmst"` (the restricted mean survival in years to each time),
+#'   `"rmst_difference"` against `reference`, or `"quantile"` (the time in
+#'   years by which a share `probs` have had the event; `times` not used).
 #' @param level Level of the intervals.
 #' @param n_sim Number of draws of the parameters for the intervals, up to
 #'   100,000; 0 gives the estimates alone.
 #' @param seed Random seed of the draws.
 #' @param distribution For the result of [pex_fit_survival()], the name of
 #'   the curve, such as `"weibull"`.
-#' @param reference For `type = "hazard_ratio"`, the profile to compare with:
-#'   its row among the curve's formulas (by default the first, such as the
-#'   first group) or its group.
+#' @param reference For the hazard ratio and the contrasts, the profile to
+#'   compare with: its row among the curve's formulas (by default the first,
+#'   such as the first group) or its group.
+#' @param probs For `type = "quantile"`, the shares of people who have had the
+#'   event by the quantile, between 0 and 1.
+#' @param max_time For `type = "quantile"`, the longest time searched, in
+#'   years.
 #'
 #' @return A data frame of class `pex_survival_predict`, with the columns of
 #'   the profile (such as the group), `time`, `estimate`, `lower` and `upper`
-#'   (`NA` without draws), and attributes `type`, `level`, `n_sim` and
+#'   (`NA` without draws; `probability` in place of `time` for quantiles),
+#'   and attributes `type`, `level`, `n_sim` and
 #'   `curve` (the curve's name and distribution). [pex_plot_survival_predict()]
 #'   draws it.
 #' @seealso [pex_fit_survival()], [pex_survival_fit()]
@@ -57,10 +75,13 @@
 #' p
 #' pex_plot_survival_predict(pex_survival_predict(fits, seq(0, 10, 0.25),
 #'                                                n_sim = 500))
-pex_survival_predict <- function(fit, times,
-                                 type = c("survival", "hazard", "cumhaz", "hazard_ratio"),
+pex_survival_predict <- function(fit, times = NULL,
+                                 type = c("survival", "hazard", "cumhaz", "hazard_ratio",
+                                          "difference", "ratio", "rmst", "rmst_difference",
+                                          "quantile"),
                                  level = 0.95, n_sim = 1000L, seed = 12345L,
-                                 distribution = NULL, reference = 1L) {
+                                 distribution = NULL, reference = 1L, probs = 0.5,
+                                 max_time = 100) {
   fail <- function(...) stop("pex_survival_predict(): ", ..., call. = FALSE)
   if (inherits(fit, "pex_survival_fits")) {
     curves <- Filter(\(f) inherits(f, "pex_survival_fit"), fit)
@@ -80,9 +101,21 @@ pex_survival_predict <- function(fit, times,
     fail("'fit' must be a fit from pex_survival_fit() or pex_fit_survival().")
   }
   type <- match.arg(type)
-  if (!is.numeric(times) || length(times) == 0L || !all(is.finite(times)) || any(times < 0)) {
+  if (type == "quantile") {
+    if (!is.numeric(probs) || length(probs) == 0L || any(!is.finite(probs)) ||
+        any(probs <= 0 | probs >= 1)) {
+      fail("'probs' must be shares between 0 and 1, such as 0.5 for the median.")
+    }
+    if (!is.numeric(max_time) || length(max_time) != 1L || !is.finite(max_time) ||
+        max_time <= 0) {
+      fail("'max_time' must be a number of years above 0.")
+    }
+    times <- probs
+  } else if (!is.numeric(times) || length(times) == 0L || !all(is.finite(times)) ||
+             any(times < 0)) {
     fail("'times' must be numbers of at least 0.")
   }
+  contrast <- type %in% c("hazard_ratio", "difference", "ratio", "rmst_difference")
   if (!is.numeric(level) || length(level) != 1L || !is.finite(level) || level <= 0 ||
       level >= 1) {
     fail("'level' must be a number between 0 and 1.")
@@ -100,12 +133,14 @@ pex_survival_predict <- function(fit, times,
   }
   R <- nrow(values)
   forms <- fit$formulas
-  profile_cols <- setdiff(names(forms), c("survival", "probability"))
+  profile_cols <- setdiff(names(forms), c("survival", "probability", "cure_fraction"))
   label_of <- function(k) paste(unlist(forms[k, profile_cols]), collapse = ", ")
   ref <- NA_integer_
-  if (type == "hazard_ratio") {
-    if (nrow(forms) < 2L) fail("the hazard ratio needs a curve with two profiles or more.")
-    if (any(times <= 0)) fail("'times' must be above 0 for the hazard ratio.")
+  if (contrast) {
+    if (nrow(forms) < 2L) fail("a comparison needs a curve with two profiles or more.")
+    if (type == "hazard_ratio" && any(times <= 0)) {
+      fail("'times' must be above 0 for the hazard ratio.")
+    }
     ref <- if (is.character(reference) && length(reference) == 1L) {
       match(reference, vapply(seq_len(nrow(forms)), label_of, ""))
     } else if (is.numeric(reference) && length(reference) == 1L && reference == round(reference)) {
@@ -122,7 +157,7 @@ pex_survival_predict <- function(fit, times,
   probs <- c((1 - level) / 2, (1 + level) / 2)
   # The draws' values of profile k at `times`: a row per draw (the estimate
   # first), a column per time.
-  value_matrix <- function(k, what) {
+  value_matrix <- function(k, what, at = times) {
     where <- paste0("pex_survival_predict(): the survival formula",
                     if (length(profile_cols) > 0L) paste0(" of ", label_of(k)))
     expr <- .pex_parse(forms$survival[k], where)
@@ -132,7 +167,34 @@ pex_survival_predict <- function(fit, times,
       assign("time", t, envir = env)
       -log(pmax(.pex_eval(expr, env, R, where), .Machine$double.xmin))
     }
-    est <- vapply(times, function(t) {
+    # The restricted mean to each time (item 170): the trapezoid rule over a
+    # grid of 2,000 steps to the last time, with the times on it.
+    if (what == "rmst") {
+      grid <- sort(unique(c(seq(0, max(at), length.out = 2001L), at)))
+      s <- value_matrix(k, "survival", grid)
+      cum <- matrix(0, R, length(grid))
+      for (j in seq_along(grid)[-1L]) {
+        cum[, j] <- cum[, j - 1L] + (s[, j] + s[, j - 1L]) / 2 * (grid[j] - grid[j - 1L])
+      }
+      return(cum[, match(at, grid), drop = FALSE])
+    }
+    # The time by which a share p has had the event (item 163): where the
+    # survival first falls to 1 - p on a grid to max_time, interpolated.
+    if (what == "quantile") {
+      grid <- c(0, exp(seq(log(max_time * 1e-6), log(max_time), length.out = 4000L)))
+      s <- value_matrix(k, "survival", grid)
+      first_below <- function(v, p) {
+        j <- which(v <= 1 - p)[1L]
+        if (is.na(j)) return(NA_real_)
+        if (j == 1L) return(0)
+        grid[j - 1L] + (v[j - 1L] - (1 - p)) / (v[j - 1L] - v[j]) * (grid[j] - grid[j - 1L])
+      }
+      q <- vapply(at, function(p) {
+        vapply(seq_len(R), \(r) first_below(s[r, ], p), numeric(1))
+      }, numeric(R))
+      return(matrix(q, R, length(at)))
+    }
+    est <- vapply(at, function(t) {
       if (what == "hazard") {
         h <- 1e-4 * max(1, t)
         if (t < h) (cumhaz(t + h) - cumhaz(t)) / h else (cumhaz(t + h) - cumhaz(t - h)) / (2 * h)
@@ -141,7 +203,7 @@ pex_survival_predict <- function(fit, times,
         if (what == "survival") exp(-H) else H
       }
     }, numeric(R))
-    matrix(est, R, length(times))
+    matrix(est, R, length(at))
   }
   frame <- function(k, est) {
     est[!is.finite(est)] <- NA
@@ -151,14 +213,18 @@ pex_survival_predict <- function(fit, times,
     } else {
       matrix(NA_real_, 2L, length(times))
     }
-    data.frame(forms[rep(k, length(times)), profile_cols, drop = FALSE], time = times,
-               estimate = est[1L, ], lower = interval[1L, ], upper = interval[2L, ],
-               row.names = NULL, check.names = FALSE)
+    d <- data.frame(forms[rep(k, length(times)), profile_cols, drop = FALSE], time = times,
+                    estimate = est[1L, ], lower = interval[1L, ], upper = interval[2L, ],
+                    row.names = NULL, check.names = FALSE)
+    if (type == "quantile") names(d)[names(d) == "time"] <- "probability"
+    d
   }
-  out <- if (type == "hazard_ratio") {
-    ref_hazard <- value_matrix(ref, "hazard")
+  out <- if (contrast) {
+    base <- switch(type, hazard_ratio = "hazard", rmst_difference = "rmst", "survival")
+    ref_values <- value_matrix(ref, base)
     lapply(setdiff(seq_len(nrow(forms)), ref), function(k) {
-      frame(k, value_matrix(k, "hazard") / ref_hazard)
+      v <- value_matrix(k, base)
+      frame(k, if (type %in% c("hazard_ratio", "ratio")) v / ref_values else v - ref_values)
     })
   } else {
     lapply(seq_len(nrow(forms)), function(k) frame(k, value_matrix(k, type)))
@@ -166,14 +232,21 @@ pex_survival_predict <- function(fit, times,
   structure(do.call(rbind, out), class = c("pex_survival_predict", "data.frame"),
             type = type, level = level, n_sim = as.integer(n_sim),
             curve = fit$curve[c("name", "label")], profiles = profile_cols,
-            reference = if (type == "hazard_ratio") label_of(ref))
+            reference = if (contrast) label_of(ref))
 }
+
+# The labels of the predictions' types, for print() and the plot.
+.pex_predict_labels <- c(survival = "Survival", hazard = "Hazard per year",
+                         cumhaz = "Cumulative hazard", hazard_ratio = "Hazard ratio",
+                         difference = "Difference in survival", ratio = "Ratio of survival",
+                         rmst = "Restricted mean survival (years)",
+                         rmst_difference = "Difference in restricted mean survival (years)",
+                         quantile = "Time by which a share had the event (years)")
 
 #' @export
 print.pex_survival_predict <- function(x, ...) {
-  what <- c(survival = "Survival", hazard = "Hazard per year", cumhaz = "Cumulative hazard",
-            hazard_ratio = "Hazard ratio")[[attr(x, "type")]]
-  if (attr(x, "type") == "hazard_ratio") {
+  what <- .pex_predict_labels[[attr(x, "type")]]
+  if (!is.null(attr(x, "reference"))) {
     what <- paste0(what, " against ", .pex_q(attr(x, "reference")))
   }
   curve <- attr(x, "curve")
@@ -223,13 +296,19 @@ pex_plot_survival_predict <- function(predict) {
   }
   keys <- unique(key)
   type <- attr(p, "type")
+  if (type == "quantile") {
+    stop("quantiles are not drawn over time: print them instead.", call. = FALSE)
+  }
   banded <- attr(p, "n_sim") > 0L
-  ratio <- type == "hazard_ratio"
-  ylab <- c(survival = "Survival", hazard = "Hazard per year", cumhaz = "Cumulative hazard",
-            hazard_ratio = "Hazard ratio (log scale)")[[type]]
-  if (ratio) ylab <- paste0("Hazard ratio against ", attr(p, "reference"), " (log scale)")
+  ratio <- type %in% c("hazard_ratio", "ratio")
+  ylab <- .pex_predict_labels[[type]]
+  if (!is.null(attr(p, "reference"))) {
+    ylab <- paste0(ylab, " against ", attr(p, "reference"), if (ratio) " (log scale)")
+  }
   ytop <- max(if (banded) p$upper else p$estimate, na.rm = TRUE)
-  ylim <- if (type == "survival") c(0, 1) else c(0, if (ytop > 0) ytop * 1.05 else 1)
+  ybottom <- min(if (banded) p$lower else p$estimate, na.rm = TRUE)
+  ylim <- if (type == "survival") c(0, 1) else c(min(0, ybottom * 1.05),
+                                                  if (ytop > 0) ytop * 1.05 else 1)
   if (ratio) {
     shown <- c(p$estimate, if (banded) c(p$lower, p$upper), 1)
     shown <- shown[is.finite(shown) & shown > 0]

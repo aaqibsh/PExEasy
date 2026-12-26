@@ -292,18 +292,18 @@ buildable ones of most use, in batches 10 to 15, tests written but not run. Item
 | 156 | Cure fraction links and covariates | Probit and log-log links, and covariates on the cure fraction (survey E16). | Low | S | Done |
 | 157 | Values held fixed and starting values in fits | A shape or a known effect held at a value; starting values for hard fits (survey E24). | Low | S | Done |
 | 158 | Interval-censored events | Events seen only between two visits fitted as such (survey E21). | Med | S | Done |
-| 159 | Fractional polynomial survival curves | Curves from the coefficients of a fractional polynomial network meta-analysis, in formulas (survey E57). | Med | M | Chosen |
-| 160 | The general population's expected survival | A matched general population's survival drawn over fitted curves (survey E26). | Med | S | Chosen |
-| 161 | Extrapolations and their draws exported | A fitted curve's survival and its draws written to a file for another model (survey E47). | Low | S | Chosen |
-| 162 | Survival and multi-state data reshaped | Progression and death times as one row per possible move, and back (survey E52). | Low | S | Chosen |
-| 163 | A cure curve's hazard, quantiles and mean | From given parameters (survey E55). | Low | S | Chosen |
-| 164 | Hazards from survival tables | A Kaplan-Meier table turned into a hazard table (survey E62). | Low | S | Chosen |
-| 165 | An odds ratio applied to a curve | A curve from a reference curve and an odds ratio (survey E68). | Low | S | Chosen |
-| 166 | Censored data simulated from a curve | Synthetic trial data from a fitted or given curve (survey E78). | Low | S | Chosen |
-| 167 | Partitioned survival over all curve combinations | Every pair of progression-free and overall survival curves run at once (survey E73). | Med | S | Chosen |
-| 168 | Distributions and dependence fitted to several data series | Each column's distribution and their rank correlations, ready for the PSA (survey E75, E76). | Low | S | Chosen |
-| 169 | Multi-state fits checked against the data | Aalen-Johansen state occupancy against the fitted model's, and each way out's cumulative incidence (survey E35, E44). | Low | M | Chosen |
-| 170 | Contrasts of standardized curves | Differences and ratios of standardized curves, with intervals (survey E38). | Low | S | Chosen |
+| 159 | Fractional polynomial survival curves | Curves from the coefficients of a fractional polynomial network meta-analysis, in formulas (survey E57). | Med | M | Done |
+| 160 | The general population's expected survival | A matched general population's survival drawn over fitted curves (survey E26). | Med | S | Done |
+| 161 | Extrapolations and their draws exported | A fitted curve's survival and its draws written to a file for another model (survey E47). | Low | S | Done |
+| 162 | Survival and multi-state data reshaped | Progression and death times as one row per possible move, and back (survey E52). | Low | S | Done |
+| 163 | A cure curve's hazard, quantiles and mean | From given parameters (survey E55). | Low | S | Done |
+| 164 | Hazards from survival tables | A Kaplan-Meier table turned into a hazard table (survey E62). | Low | S | Done |
+| 165 | An odds ratio applied to a curve | A curve from a reference curve and an odds ratio (survey E68). | Low | S | Done |
+| 166 | Censored data simulated from a curve | Synthetic trial data from a fitted or given curve (survey E78). | Low | S | Done |
+| 167 | Partitioned survival over all curve combinations | Every pair of progression-free and overall survival curves run at once (survey E73). | Med | S | Done |
+| 168 | Distributions and dependence fitted to several data series | Each column's distribution and their rank correlations, ready for the PSA (survey E75, E76). | Low | S | Done |
+| 169 | Multi-state fits checked against the data | Aalen-Johansen state occupancy against the fitted model's, and each way out's cumulative incidence (survey E35, E44). | Low | M | Done |
+| 170 | Contrasts of standardized curves | Differences and ratios of standardized curves, with intervals (survey E38). | Low | S | Done |
 | 171 | More EVPPI methods | A linear metamodel by choice and single-parameter binning (survey I08, I09). | Low | S | Chosen |
 | 172 | Value of information for estimation | The expected fall in an output's variance from learning inputs (survey I29). | Low | S | Chosen |
 | 173 | Calculations as inputs of sensitivity analyses | A calculation's EVPPI and its place among the PSA's drivers (survey H51). | Med | S | Chosen |

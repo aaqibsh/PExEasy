@@ -48,3 +48,32 @@ test_that("a semi-Markov model tracks the time in each state (item 138)", {
   r <- pex_run(m)
   expect_equal(rowSums(r$trace$All), rep(1, 61), tolerance = 1e-12)
 })
+
+test_that("Aalen-Johansen estimates check a multi-state model (item 169)", {
+  set.seed(1)
+  n <- 2000
+  ill <- rexp(n, 0.3)
+  die <- rexp(n, 0.1)
+  cens <- runif(n, 2, 8)
+  first <- pmin(ill, die, cens)
+  after <- first + rexp(n, 0.4)
+  ms <- rbind(
+    data.frame(from = "Well", to = "Ill", start = 0, stop = first,
+               status = as.numeric(first == ill)),
+    data.frame(from = "Well", to = "Dead", start = 0, stop = first,
+               status = as.numeric(first == die)),
+    data.frame(from = "Ill", to = "Dead", start = first, stop = pmin(after, cens),
+               status = as.numeric(after <= cens))[first == ill, ])
+  aj <- pex_aalen_johansen(ms, "from", "to", "start", "stop", "status")
+  near3 <- which.min(abs(aj$time - 3))
+  expect_equal(aj$Well[near3], exp(-0.4 * aj$time[near3]), tolerance = 0.05)
+  expect_equal(rowSums(aj[c("Well", "Ill", "Dead")]), rep(1, nrow(aj)))
+  fits <- pex_fit_multistate(ms, "from", "to", "start", "stop", "status",
+                             distributions = "exponential", clock = "forward")
+  check <- pex_check_multistate(pex_multistate_model(fits), aj)
+  expect_lt(max(abs(check$difference)), 0.05)
+  ci <- pex_cumulative_incidence(fits, "Well", times = 5)
+  expect_equal(sum(ci$probability), 1, tolerance = 1e-3)
+  expect_equal(ci$probability[ci$to == "Ill"], 0.75 * (1 - exp(-2)), tolerance = 0.05)
+  expect_error(pex_cumulative_incidence(fits, "Dead", 1), "no fitted move")
+})

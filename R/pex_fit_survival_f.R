@@ -1008,6 +1008,11 @@
 #'   (8 / E)^(1/5) for its E events. A wider kernel gives a smoother hazard.
 #' @param average A curve from [pex_average_curves()] to draw too, dashed, as
 #'   survival, hazard (from its survival) or cumulative hazard.
+#' @param general The general population's survival from
+#'   [pex_general_survival()], drawn dotted on the survival and hazard plots
+#'   from the data's time 0 (item 160): a fitted curve should not stay above
+#'   it, nor its hazard below it, unless the patients can live longer than
+#'   the population.
 #' @param fitted For `type = "cloglog"`, `TRUE` draws a panel per group with
 #'   the cumulative hazard of each curve in `distributions`, -log S(t), over
 #'   the Kaplan-Meier curve's, to `max_time`, both axes on log scales: a
@@ -2081,8 +2086,16 @@ print.pex_survival_fits <- function(x, ...) {
 #' @export
 plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
                                    type = "survival", at_risk = TRUE, smooth = FALSE,
-                                   bandwidth = NULL, fitted = FALSE, average = NULL, ...) {
+                                   bandwidth = NULL, fitted = FALSE, average = NULL,
+                                   general = NULL, ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
+  # The general population's survival (item 160), from pex_general_survival().
+  if (!is.null(general) && is.null(attr(general, "country"))) {
+    refuse("'general' must be the result of pex_general_survival().")
+  }
+  if (!is.null(general) && !type %in% c("survival", "hazard")) {
+    refuse("'general' is drawn on the survival and hazard plots.")
+  }
   if (!is.null(average) && !(inherits(average, "pex_survival_fit") &&
                              !is.null(average$weights))) {
     refuse("'average' must be a curve from pex_average_curves().")
@@ -2160,7 +2173,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   labels <- c(if (type != "hazard") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
                 "Data (events / time at risk)",
               vapply(x[distributions], \(cv) cv$curve$label, ""),
-              if (!is.null(average)) "Average of the curves")
+              if (!is.null(average)) "Average of the curves",
+              if (!is.null(general)) "General population")
   # The average (D253): its hazard from its survival, -d log S / dt, by a
   # small step, as it is no single distribution's.
   average_values <- function(g) {
@@ -2232,6 +2246,15 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       graphics::lines(times, curves[[length(curves)]], col = .pex_ink[["primary"]], lty = 2,
                       lwd = 2.5)
     }
+    general_values <- NULL
+    if (!is.null(general)) {
+      lt <- .pex_life_tables()
+      gv <- .pex_general_values(lt, .pex_life_table_column(lt, attr(general, "country"), "plot"),
+                                attr(general, "age"), attr(general, "male_share"), years)
+      general_values <- if (type == "survival") gv$survival else
+        gv$hazard / .pex_unit_per_year[[dat$unit]]
+      graphics::lines(times, general_values, col = .pex_ink[["secondary"]], lty = 3, lwd = 2)
+    }
     # The data on top, to the group's last time.
     if (type == "survival") {
       km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows], dat$weights[rows],
@@ -2264,17 +2287,22 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     .pex_readout_panel(c(list(list(name = labels[[1L]], x = data$x, y = data$y, step = !smooth)),
                          lapply(seq_along(curves), function(i) {
                            list(name = labels[[i + 1L]], x = times, y = curves[[i]])
-                         })),
+                         }),
+                         if (!is.null(general_values)) {
+                           list(list(name = "General population", x = times, y = general_values))
+                         }),
                        \(x) paste("At", .pex_readout_n(x, sub("s$", "", dat$unit), dat$unit)),
                        if (type == "survival") "percent" else "number", name = main)
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
   avg <- !is.null(average)
+  gen <- !is.null(general)
   .pex_legend(legend = labels, col = c(.pex_ink[["primary"]], .pex_series_col(k),
-                                       if (avg) .pex_ink[["primary"]]),
-              lty = c(1, .pex_series_lty(k), if (avg) 2),
-              lwd = c(1.5, rep(2, length(k)), if (avg) 2.5), ncol = lg$ncol)
+                                       if (avg) .pex_ink[["primary"]],
+                                       if (gen) .pex_ink[["secondary"]]),
+              lty = c(1, .pex_series_lty(k), if (avg) 2, if (gen) 3),
+              lwd = c(1.5, rep(2, length(k)), if (avg) 2.5, if (gen) 2), ncol = lg$ncol)
   invisible(x)
 }
 
@@ -2561,14 +2589,21 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
 #' (D254): the scenario gives that curve all the weight and the others none,
 #' so that the model uses it alone, as the scenario analyses of the
 #' extrapolation that HTA bodies ask for. A curve that the base case already
-#' uses alone has none. A scenario of the same name is replaced.
+#' uses alone has none. A scenario of the same name is replaced. With
+#' several averages, such as of progression-free and overall survival, it
+#' adds a scenario for every combination of their curves (item 167), so that
+#' a partitioned survival model runs with each pair; [pex_run_scenarios()]
+#' then gives the results of all of them.
 #'
 #' @param model A `pex_model` to which the curve was added with
 #'   [pex_add_survival_fit()].
 #' @param curve A curve from [pex_average_curves()].
+#' @param ... More curves from [pex_average_curves()], added to the model, for
+#'   the scenarios of every combination.
 #'
 #' @return The model with the scenarios, named after the curve and the
-#'   distribution, such as "rfs: Weibull".
+#'   distribution, such as "rfs: Weibull", or after each curve's for a
+#'   combination, such as "pfs: Weibull; os: Lognormal".
 #' @seealso [pex_average_curves()], [pex_apply_scenario()]
 #' @export
 #'
@@ -2580,30 +2615,51 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
 #' m <- pex_add_survival_fit(pex_example("cancer_psm"), best)
 #' m <- pex_add_curve_scenarios(m, best)
 #' m$scenarios
-pex_add_curve_scenarios <- function(model, curve) {
-  model <- .pex_read_model(model, "pex_add_curve_scenarios")
-  if (!inherits(curve, "pex_survival_fit") || is.null(curve$weights)) {
-    stop("pex_add_curve_scenarios(): 'curve' must be a curve from pex_average_curves().",
-         call. = FALSE)
+pex_add_curve_scenarios <- function(model, curve, ...) {
+  fn <- "pex_add_curve_scenarios"
+  model <- .pex_read_model(model, fn)
+  curves <- c(list(curve), list(...))
+  weights <- lapply(curves, function(cv) {
+    if (!inherits(cv, "pex_survival_fit") || is.null(cv$weights)) {
+      stop(fn, "(): each curve must be a curve from pex_average_curves().", call. = FALSE)
+    }
+    wt <- cv$weights
+    wt$parameter <- paste0(cv$curve$name, "_w_", wt$distribution)
+    missing <- setdiff(wt$parameter, model$parameters$name)
+    if (length(missing) > 0L) {
+      stop(fn, "(): the model has no parameter ", .pex_q(missing[1L]),
+           ": add the curve with pex_add_survival_fit() first.", call. = FALSE)
+    }
+    wt$name <- cv$curve$name
+    wt
+  })
+  names_all <- vapply(weights, \(w) w$name[1L], "")
+  if (anyDuplicated(names_all)) {
+    stop(fn, "(): two curves have the name ", .pex_q(names_all[duplicated(names_all)][1L]),
+         ".", call. = FALSE)
   }
-  name <- curve$curve$name
-  wt <- curve$weights
-  weight_names <- paste0(name, "_w_", wt$distribution)
-  missing <- setdiff(weight_names, model$parameters$name)
-  if (length(missing) > 0L) {
-    stop("pex_add_curve_scenarios(): the model has no parameter ", .pex_q(missing[1L]),
-         ": add the curve with pex_add_survival_fit() first.", call. = FALSE)
-  }
-  alone <- which(!(wt$weight == 1))
-  if (length(alone) == 0L) return(model)
-  scenario <- paste0(name, ": ", wt$label[alone])
+  # Every combination of one curve of each average, but the base case's.
+  combos <- as.matrix(expand.grid(lapply(weights, \(w) seq_len(nrow(w)))))
+  base <- apply(combos, 1L, function(r) all(vapply(seq_along(r), function(j) {
+    weights[[j]]$weight[r[j]] == 1
+  }, logical(1))))
+  combos <- combos[!base, , drop = FALSE]
+  if (nrow(combos) == 0L) return(model)
+  inputs <- unlist(lapply(weights, `[[`, "parameter"))
+  scenario <- apply(combos, 1L, function(r) {
+    paste(vapply(seq_along(r), function(j) {
+      paste0(weights[[j]]$name[1L], ": ", weights[[j]]$label[r[j]])
+    }, ""), collapse = "; ")
+  })
+  values <- apply(combos, 1L, function(r) {
+    unlist(lapply(seq_along(r), \(j) as.integer(seq_len(nrow(weights[[j]])) == r[j])))
+  })
   x <- unclass(model)
   x$scenarios <- rbind(
     x$scenarios[!x$scenarios$scenario %in% scenario, , drop = FALSE],
-    data.frame(scenario = rep(scenario, each = length(weight_names)),
-               input = rep(weight_names, length(alone)),
-               value = as.character(as.integer(as.vector(outer(seq_along(weight_names), alone,
-                                                               `==`))))))
+    data.frame(scenario = rep(scenario, each = length(inputs)),
+               input = rep(inputs, length(scenario)),
+               value = as.character(as.vector(values))))
   .pex_as_model(x)
 }
 

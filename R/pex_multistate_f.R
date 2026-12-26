@@ -368,3 +368,238 @@ pex_multistate_model <- function(fits, distributions = NULL, initial = NULL, dea
   for (cv in curves) m <- pex_add_survival_fit(m, cv)
   structure(m, fits = curves)
 }
+
+#' The data's state occupancy, and checks of a multi-state model against it
+#'
+#' `pex_aalen_johansen()` gives the Aalen-Johansen estimate of the share of
+#' people in each state over time from multi-state data in the long form
+#' (item 169), the nonparametric curve that a fitted multi-state model's
+#' occupancy should follow, one per group with `group`.
+#' `pex_check_multistate()` sets the occupancy of a model from
+#' [pex_multistate_model()] beside it, state by state, and `plot()` draws
+#' both. `pex_cumulative_incidence()` gives, from the fitted moves out of a
+#' state, the chance of having left it by each way by each time since
+#' entering it (the cumulative incidence of competing risks), with the chance
+#' of still being in it.
+#'
+#' The Aalen-Johansen estimate starts from the shares of people entering each
+#' state at time 0; at each time u at which moves happen, each move's share
+#' is the number of people making it at u over the number in its state just
+#' before u (entered before u and not left before), and the shares in the
+#' states are multiplied by the identity plus the matrix of those shares. The
+#' times are those of the data, since the start: it suits clock-forward fits,
+#' and checks clock-reset ones roughly. Each person in a state is counted
+#' once, from the rows of one of the moves out of it.
+#'
+#' The cumulative incidence of a way out k is the integral of S(u) dH_k(u),
+#' with S the chance of having left by no way (the product of the fitted
+#' survival of every way out, cause-specific hazards) and H_k = -log S_k the
+#' way's cumulative hazard, on a grid of 2,000 steps (the midpoint rule).
+#'
+#' @param data,from,to,start,stop,status Multi-state data in the long form,
+#'   as in [pex_fit_multistate()].
+#' @param group Optional name of a column of groups.
+#' @param model A model from [pex_multistate_model()] of the same states.
+#' @param aj The result of `pex_aalen_johansen()`.
+#' @param unit The unit of the data's times, as in [pex_fit_multistate()].
+#' @param fits Fits from [pex_fit_multistate()].
+#' @param state The state left, one of the fits' states.
+#' @param times Times since entering the state, in the unit of the data.
+#' @param row The row of each curve's formulas to use, such as the group.
+#' @param x A result of `pex_check_multistate()`.
+#' @param ... Not used.
+#'
+#' @return `pex_aalen_johansen()`: a data frame of class
+#'   `pex_aalen_johansen` with the group (if any), `time` and a column per
+#'   state. `pex_check_multistate()`: a data frame of class
+#'   `pex_multistate_check` with `group`, `state`, `time` (years), `observed`,
+#'   `model` and `difference`. `pex_cumulative_incidence()`: a data frame with
+#'   `time`, `to` (each way out, and the state itself for staying) and
+#'   `probability`.
+#' @seealso [pex_fit_multistate()], [pex_multistate_model()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' n <- 300
+#' ill <- rexp(n, 0.3)
+#' die <- rexp(n, 0.1)
+#' cens <- runif(n, 2, 8)
+#' first <- pmin(ill, die, cens)
+#' after <- first + rexp(n, 0.4)
+#' ms <- rbind(
+#'   data.frame(from = "Well", to = "Ill", start = 0, stop = first,
+#'              status = as.numeric(first == ill)),
+#'   data.frame(from = "Well", to = "Dead", start = 0, stop = first,
+#'              status = as.numeric(first == die)),
+#'   data.frame(from = "Ill", to = "Dead", start = first,
+#'              stop = pmin(after, cens), status = as.numeric(after <= cens))[
+#'                first == ill, ])
+#' aj <- pex_aalen_johansen(ms, "from", "to", "start", "stop", "status")
+#' tail(aj, 3)
+#' fits <- pex_fit_multistate(ms, "from", "to", "start", "stop", "status",
+#'                            distributions = "exponential", clock = "forward")
+#' check <- pex_check_multistate(pex_multistate_model(fits), aj)
+#' plot(check)
+#' pex_cumulative_incidence(fits, "Well", times = c(1, 5))
+pex_aalen_johansen <- function(data, from, to, start, stop, status, group = NULL) {
+  fn <- "pex_aalen_johansen"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.data.frame(data)) refuse("'data' must be a data frame.")
+  for (nm in c(from, to, start, stop, status, group)) {
+    if (!is.character(nm) || length(nm) != 1L || !nm %in% names(data)) {
+      refuse("'data' has no column ", .pex_q(as.character(nm)[1L]), ".")
+    }
+  }
+  fr <- as.character(data[[from]])
+  tt <- as.character(data[[to]])
+  t0 <- data[[start]]
+  t1 <- data[[stop]]
+  st <- as.numeric(data[[status]])
+  if (anyNA(fr) || anyNA(tt) || !is.numeric(t0) || !is.numeric(t1) || anyNA(t0) || anyNA(t1) ||
+      any(t1 < t0) || anyNA(st) || any(!st %in% 0:1)) {
+    refuse("the data need states, times (leaving after entering) and statuses of 1 or 0 in ",
+           "every row.")
+  }
+  states <- unique(c(fr, tt))
+  groups <- if (is.null(group)) rep("", nrow(data)) else as.character(data[[group]])
+  out <- lapply(unique(groups), function(g) {
+    rows <- groups == g
+    est <- .pex_aj(fr[rows], tt[rows], t0[rows], t1[rows], st[rows], states, fn)
+    if (!is.null(group)) est <- cbind(stats::setNames(data.frame(g), group), est)
+    est
+  })
+  structure(do.call(rbind, out), class = c("pex_aalen_johansen", "data.frame"),
+            states = states, group = group)
+}
+
+# The Aalen-Johansen estimate of the shares in `states` at time 0 and at each
+# time a move happens.
+.pex_aj <- function(fr, tt, t0, t1, st, states, fn) {
+  K <- length(states)
+  fi <- match(fr, states)
+  ti <- match(tt, states)
+  # A person in a state once: the rows of the first move out of it.
+  first_to <- tapply(tt, fr, function(x) sort(unique(x))[1L])
+  one <- tt == first_to[fr]
+  init <- tabulate(fi[one & t0 == 0], K)
+  if (sum(init) == 0) stop(fn, "(): no one enters a state at time 0.", call. = FALSE)
+  p <- init / sum(init)
+  ev <- which(st == 1)
+  times <- sort(unique(t1[ev]))
+  res <- matrix(NA_real_, length(times) + 1L, K)
+  res[1L, ] <- p
+  for (k in seq_along(times)) {
+    u <- times[k]
+    at_risk <- tabulate(fi[one & t0 < u & t1 >= u], K)
+    moves <- ev[t1[ev] == u]
+    dA <- matrix(0, K, K)
+    for (m in moves) dA[fi[m], ti[m]] <- dA[fi[m], ti[m]] + 1
+    dA <- dA / pmax(at_risk, 1)
+    diag(dA) <- -rowSums(dA)
+    p <- p + drop(p %*% dA)
+    res[k + 1L, ] <- p
+  }
+  colnames(res) <- states
+  data.frame(time = c(0, times), res, check.names = FALSE)
+}
+
+#' @rdname pex_aalen_johansen
+#' @export
+pex_check_multistate <- function(model, aj, unit = "years") {
+  fn <- "pex_check_multistate"
+  model <- .pex_read_model(model, fn)
+  if (!inherits(aj, "pex_aalen_johansen")) {
+    stop(fn, "(): 'aj' must be the result of pex_aalen_johansen().", call. = FALSE)
+  }
+  if (!unit %in% names(.pex_unit_per_year)) {
+    stop(fn, "(): 'unit' must be \"years\", \"months\", \"weeks\" or \"days\".", call. = FALSE)
+  }
+  states <- attr(aj, "states")
+  missing <- setdiff(states, model$states$name)
+  if (length(missing) > 0L) {
+    stop(fn, "(): the model has no state ", .pex_q(missing[1L]), ".", call. = FALSE)
+  }
+  res <- pex_run(model)
+  times <- .pex_cycle_times(model$settings)
+  group <- attr(aj, "group")
+  groups <- if (is.null(group)) "" else unique(as.character(aj[[group]]))
+  out <- lapply(groups, function(g) {
+    a <- if (is.null(group)) aj else aj[aj[[group]] == g, , drop = FALSE]
+    strategy <- if (g %in% names(res$trace)) g else names(res$trace)[1L]
+    tr <- res$trace[[strategy]]
+    years <- a$time / .pex_unit_per_year[[unit]]
+    keep <- years <= max(times)
+    do.call(rbind, lapply(states, function(s) {
+      fitted <- stats::approx(times, tr[, s], years[keep], rule = 2)$y
+      data.frame(group = if (nzchar(g)) g else strategy, state = s, time = years[keep],
+                 observed = a[[s]][keep], model = fitted,
+                 difference = fitted - a[[s]][keep])
+    }))
+  })
+  structure(do.call(rbind, out), class = c("pex_multistate_check", "data.frame"))
+}
+
+#' @rdname pex_aalen_johansen
+#' @export
+plot.pex_multistate_check <- function(x, ...) {
+  states <- unique(x$state)
+  groups <- unique(x$group)
+  nc <- min(length(states), 3L)
+  op <- graphics::par(mfrow = c(ceiling(length(states) / nc), nc), mar = c(4.2, 4.2, 2.5, 1),
+                      oma = c(2.2, 0, 0, 0))
+  on.exit(graphics::par(op))
+  for (s in states) {
+    .pex_frame(range(c(0, x$time)), c(0, 1), s, "Years", "Share in the state", ypct = TRUE)
+    for (j in seq_along(groups)) {
+      d <- x[x$state == s & x$group == groups[j], , drop = FALSE]
+      graphics::lines(d$time, d$observed, type = "s", col = .pex_series_col(j), lwd = 1.5)
+      graphics::lines(d$time, d$model, col = .pex_series_col(j), lty = 2, lwd = 2)
+    }
+  }
+  graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+  graphics::plot.new()
+  labels <- c(paste(groups, "(data)"), paste(groups, "(model)"))
+  .pex_legend(legend = labels, col = rep(.pex_series_col(seq_along(groups)), 2L),
+              lty = rep(c(1, 2), each = length(groups)), lwd = 2,
+              ncol = min(length(labels), 4L))
+  invisible(x)
+}
+
+#' @rdname pex_aalen_johansen
+#' @export
+pex_cumulative_incidence <- function(fits, state, times, row = 1L) {
+  fn <- "pex_cumulative_incidence"
+  if (!inherits(fits, "pex_multistate_fits")) {
+    stop(fn, "(): 'fits' must come from pex_fit_multistate().", call. = FALSE)
+  }
+  tr <- fits$transitions[fits$transitions$from == state & fits$transitions$events > 0, ,
+                         drop = FALSE]
+  if (nrow(tr) == 0L) {
+    stop(fn, "(): no fitted move leaves ", .pex_q(as.character(state)[1L]), ".", call. = FALSE)
+  }
+  if (!is.numeric(times) || length(times) == 0L || any(!is.finite(times) | times < 0)) {
+    stop(fn, "(): 'times' must be times of at least 0.", call. = FALSE)
+  }
+  best <- .pex_ms_best(fits)
+  per_year <- .pex_unit_per_year[[attr(fits, "unit")]]
+  grid <- seq(0, max(times), length.out = 2001L)
+  years <- grid / per_year
+  # Each way's cumulative hazard on the grid, from its curve of lowest AIC.
+  H <- vapply(seq_len(nrow(tr)), function(k) {
+    curve <- fits$fits[[tr$name[k]]][[best[[tr$name[k]]]]]
+    s <- .pex_fit_survival_values(curve, min(row, nrow(curve$formulas)), years)
+    -log(pmax(s, .Machine$double.xmin))
+  }, numeric(length(grid)))
+  H <- matrix(H, length(grid))
+  stay <- exp(-rowSums(H))
+  mid <- (stay[-1L] + stay[-length(stay)]) / 2
+  inc <- apply(H, 2L, function(h) c(0, cumsum(mid * diff(h))))
+  inc <- matrix(inc, length(grid))
+  at <- vapply(times, \(t) which.min(abs(grid - t)), 1L)
+  out <- do.call(rbind, c(lapply(seq_len(nrow(tr)), function(k) {
+    data.frame(time = times, to = tr$to[k], probability = inc[at, k])
+  }), list(data.frame(time = times, to = state, probability = stay[at]))))
+  row.names(out) <- NULL
+  out
+}

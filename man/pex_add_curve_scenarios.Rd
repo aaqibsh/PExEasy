@@ -4,24 +4,32 @@
 \alias{pex_add_curve_scenarios}
 \title{Scenarios of each curve of an average}
 \usage{
-pex_add_curve_scenarios(model, curve)
+pex_add_curve_scenarios(model, curve, ...)
 }
 \arguments{
 \item{model}{A \code{pex_model} to which the curve was added with
 \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}}.}
 
 \item{curve}{A curve from \code{\link[=pex_average_curves]{pex_average_curves()}}.}
+
+\item{...}{More curves from \code{\link[=pex_average_curves]{pex_average_curves()}}, added to the model, for
+the scenarios of every combination.}
 }
 \value{
 The model with the scenarios, named after the curve and the
-distribution, such as "rfs: Weibull".
+distribution, such as "rfs: Weibull", or after each curve's for a
+combination, such as "pfs: Weibull; os: Lognormal".
 }
 \description{
 Adds to a model a scenario for each curve of an average of fitted curves
 (D254): the scenario gives that curve all the weight and the others none,
 so that the model uses it alone, as the scenario analyses of the
 extrapolation that HTA bodies ask for. A curve that the base case already
-uses alone has none. A scenario of the same name is replaced.
+uses alone has none. A scenario of the same name is replaced. With
+several averages, such as of progression-free and overall survival, it
+adds a scenario for every combination of their curves (item 167), so that
+a partitioned survival model runs with each pair; \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}
+then gives the results of all of them.
 }
 \examples{
 \dontshow{if (requireNamespace("flexsurv", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

@@ -839,3 +839,23 @@ test_that("combine_prob() combines independent probabilities of one event", {
   expect_equal(pex_formula_over_time(m, "combine_prob(p_AB, p_AC)", cycles = 1)$value,
                combine_prob(.pex_base_env(m)$p_AB, .pex_base_env(m)$p_AC))
 })
+
+test_that("fractional polynomial curves sum their hazard by steps (item 159)", {
+  # p1 = 0 and b2 = 0 is a Weibull-type hazard exp(b0) t^b1, H = exp(b0) t^(b1 + 1) / (b1 + 1).
+  expect_equal(surv_fp(10, -3, 0.5, 0, 0, step = 0.001), exp(-exp(-3) * 10^1.5 / 1.5),
+               tolerance = 1e-6)
+  s <- surv_fp(0:5, -2, -0.3, 0.1, 1, 1)
+  tp <- tp_fp(0:4, 1, -2, -0.3, 0.1, 1, 1)
+  expect_equal(tp, 1 - s[-1] / s[-6], tolerance = 1e-12)
+  expect_equal(tp_fp(2, 1, c(-2, -1), 0.5, 0, 0), c(tp_fp(2, 1, -2, 0.5, 0, 0),
+                                                    tp_fp(2, 1, -1, 0.5, 0, 0)))
+  expect_error(tp_fp(1, 1, -2, 0.5, 0, c(0, 1)), "single numbers")
+  m <- pex_test_two_state("tp_fp(time, cycle_length, -2, -0.5, 0, 0)", n_cycles = 5)
+  expect_s3_class(pex_run(m), "pex_results")
+})
+
+test_that("apply_or_surv applies an odds ratio to the odds of the event (item 165)", {
+  s <- c(1, 0.8, 0.4, 0)
+  expect_equal(apply_or_surv(s, 2), 1 - apply_or(1 - s, 2))
+  expect_equal(apply_or_surv(0.6, 1), 0.6)
+})
