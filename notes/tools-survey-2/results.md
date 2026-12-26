@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-66 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+128 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 318 | 70 | 87 | 1 |
+| With the updates | 372 | 40 | 63 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -421,4 +421,66 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | I18 EVSI by importance sampling | No | Yes | 2026-12-26 | ecd8792 |
 | I19 EVSI by moment matching | No | Yes | 2026-12-26 | ecd8792 |
 | I20 EVSI by Gaussian approximation | No | Yes | 2026-12-26 | ecd8792 |
+| E19 Non-proportional covariate effects on shape parameters | Partial | Yes | 2026-12-26 | 3393b3e |
+| E16 Mixture cure model fit | Partial | Yes | 2026-12-26 | 3393b3e |
+| E24 Fit control: fixed parameters and initial values | No | Yes | 2026-12-26 | 3393b3e |
+| E21 Interval-censored survival data | No | Yes | 2026-12-26 | 3393b3e |
+| E57 Fractional polynomial survival curves | No | Yes | 2026-12-26 | 9494894 |
+| E26 Expected general-population survival from rate tables | Partial | Yes | 2026-12-26 | 9494894 |
+| E47 Export of survival extrapolations to other models | Partial | Yes | 2026-12-26 | 9494894 |
+| E52 Reshape data between survival and multi-state formats | No | Yes | 2026-12-26 | 9494894 |
+| E55 Cure model curves from given parameters | Partial | Yes | 2026-12-26 | 9494894 |
+| E62 Hazards estimated from survival tables | Partial | Yes | 2026-12-26 | 9494894 |
+| E68 Odds ratio applied to a survival curve | Partial | Yes | 2026-12-26 | 9494894 |
+| E78 Simulate synthetic data from a model | Partial | Yes | 2026-12-26 | 9494894 |
+| E73 Partitioned survival over all curve combinations | Partial | Yes | 2026-12-26 | 9494894 |
+| E75 Batch fitting of many data series | No | Yes | 2026-12-26 | 9494894 |
+| E76 Fit a copula to multivariate data | No | Partial | 2026-12-26 | 9494894 |
+| E35 Multi-state fit check against Aalen-Johansen estimates | No | Yes | 2026-12-26 | 9494894 |
+| E44 Competing-risk and absorbing-state probabilities | Partial | Yes | 2026-12-26 | 9494894 |
+| E38 Standardized (marginal) survival over covariates | Partial | Yes | 2026-12-26 | 9494894 |
+| I08 EVPPI by linear regression metamodel | Partial | Yes | 2026-12-26 | 895b77c |
+| I09 Single-parameter EVPPI by Strong-Oakley or Sadatsafavi methods | No | Yes | 2026-12-26 | 895b77c |
+| I29 Value of information for estimation problems | No | Yes | 2026-12-26 | 895b77c |
+| H51 Combined inputs as one in sensitivity analysis | Partial | Yes | 2026-12-26 | 895b77c |
+| G18 One- and two-way analysis from PSA metamodel | Partial | Yes | 2026-12-26 | 895b77c |
+| G11 Stress test at extreme input percentiles | Partial | Yes | 2026-12-26 | 895b77c |
+| H16 Correlation matrix consistency check | Partial | Yes | 2026-12-26 | 895b77c |
+| H30 Antithetic random numbers | No | Yes | 2026-12-26 | 895b77c |
+| K10 Filtering of simulation iterations | Partial | Yes | 2026-12-26 | 895b77c |
+| K11 Distribution fitted to a simulated output | Partial | Yes | 2026-12-26 | 895b77c |
+| L49 Analysis on a subset of samples | Partial | Yes | 2026-12-26 | 895b77c |
+| H19 Bootstrap refitting of models for PSA | Partial | Yes | 2026-12-26 | 895b77c |
+| H21 MCMC convergence diagnostics | Partial | Partial | 2026-12-26 | 895b77c |
+| F06 Optimization of uncertain simulation outputs | No | Yes | 2026-12-26 | 895b77c |
+| F07 Multi-objective optimization (Pareto trade-offs) | No | Yes | 2026-12-26 | 895b77c |
+| J18 Cost or effect constraints on strategy choice | Partial | Yes | 2026-12-26 | 895b77c |
+| A24 Optimal policy as reduced tree or table | Partial | Yes | 2026-12-26 | 0335ac2 |
+| A26 Decision rules such as maximin and maximax | No | Yes | 2026-12-26 | 0335ac2 |
+| A27 Risk attitude through utility functions | No | Yes | 2026-12-26 | 0335ac2 |
+| A06 Summation nodes | No | Yes | 2026-12-26 | 0335ac2 |
+| A11 Branch probabilities not summing to one | No | Yes | 2026-12-26 | 0335ac2 |
+| A05 Label nodes for annotation | Partial | Yes | 2026-12-26 | 0335ac2 |
+| L20 Diagram layout, collapsing and display settings | Partial | Yes | 2026-12-26 | 0335ac2 |
+| L21 Model values shown in diagram labels | Partial | Yes | 2026-12-26 | 0335ac2 |
+| B14 Termination condition and maximum cycles | No | Partial | 2026-12-26 | 2e6df77 |
+| C34 Hospital resource use forecasting | Partial | Yes | 2026-12-26 | 2e6df77 |
+| C30 Reneging from queues | Partial | Yes | 2026-12-26 | 2e6df77 |
+| K08 User-defined outputs and statistics | Partial | Yes | 2026-12-26 | 2e6df77 |
+| J26 Carbon emissions and energy use tracking | Partial | Yes | 2026-12-26 | 2e6df77 |
+| L17 Model structure generated from an event log | No | Partial | 2026-12-26 | 2e6df77 |
+| F11 Time-series forecasting from historical data | No | Partial | 2026-12-26 | 2e6df77 |
+| E29 Transition probabilities from multinomial logistic regression | Partial | Yes | 2026-12-26 | 2e6df77 |
+| D14 Built-in data tables for inputs | Partial | Partial | 2026-12-26 | 2e6df77 |
+| L27 Animation of simulation runs | No | Partial | 2026-12-26 | 7d358d0 |
+| L47 Recalculation and display settings for speed | Partial | Yes | 2026-12-26 | 7d358d0 |
+| M08 Watch window for chosen values | No | Yes | 2026-12-26 | 7d358d0 |
+| M11 Color-coded input and output cells | No | Yes | 2026-12-26 | 7d358d0 |
+| M15 Step through a run and inspect it | No | Partial | 2026-12-26 | 7d358d0 |
+| K16 Built-in charts of model variables and results | Partial | Yes | 2026-12-26 | 7d358d0 |
+| K23 Custom report templates | No | Yes | 2026-12-26 | 7d358d0 |
+| K32 Pre-computed results for combinations of inputs | Partial | Yes | 2026-12-26 | 7d358d0 |
+| K18 Interactive plots | Partial | Yes | 2026-12-26 | 7d358d0 |
+| N27 Healthcare operations case studies | Partial | Yes | 2026-12-26 | 7d358d0 |
+| N17 Developer documentation | Partial | Yes | 2026-12-26 | 7d358d0 |
 
