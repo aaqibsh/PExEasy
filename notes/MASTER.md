@@ -301,7 +301,7 @@ Engine (WARDEN's code), Data, Code health.
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
 | L24 | `draw_tte()`'s `beta_tx` follows WARDEN's directions | | Engine | Keep (D170) |
-| L25 | WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)` | The list of what each event changes may fail for such models. | Engine | Fix, or report (T22) |
+| L25 | WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)` | Corrected in PExEasy's copy: a function definition is kept as it is and not read inside (11.209). | Done | Done |
 | L26 | WARDEN's own Markov article counts the starting cohort twice | PExEasy's copy is corrected; WARDEN's site still shows the original. | Engine | Report (T22) |
 | L27 | The engine's parallel runs need `library(PExEasy)` | | Engine | Keep, or item 89 |
 

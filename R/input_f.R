@@ -1,3 +1,7 @@
+# Changed for PExEasy (December 2026; see inst/COPYRIGHTS): ast_as_list() and
+# extract_elements_from_list() keep a function definition as it is and do not
+# read inside it.
+
 
 # Global variables for CRAN check -----------------------------------------
 
@@ -2504,6 +2508,11 @@ extract_from_reactions <- function(reactions){
 ast_as_list <- function(ee) {
   # Keep atoms/symbols as-is
   if (is.null(ee) || is.atomic(ee) || is.symbol(ee) || is.name(ee)) return(ee)
+
+  # PExEasy (L25): a function definition, such as qtimecov()'s
+  # function(.time), stays a call. Its formals hold arguments without
+  # defaults, R's empty symbol, which the list form could not rebuild.
+  if (is.call(ee) && identical(ee[[1L]], as.name("function"))) return(ee)
   
   # Recurse into expressions and pairlists
   if (is.expression(ee) || is.pairlist(ee)) {
@@ -2651,6 +2660,10 @@ extract_elements_from_list <- function(node, conditional_flag = FALSE) {
     stringsAsFactors = FALSE
   )
   
+  # PExEasy (L25): nothing a function definition's body assigns is an item
+  # or event of the model, and its formals cannot be walked.
+  if (is.call(node) && identical(node[[1L]], as.name("function"))) return(results)
+
   # Only list-like nodes have interesting structure here
   if (is.list(node) || is.call(node)) {
     # If we got an actual call, convert to list-form so downstream is uniform

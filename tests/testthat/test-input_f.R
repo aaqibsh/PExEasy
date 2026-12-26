@@ -499,6 +499,13 @@ test_that("Model Reactions Interactivity summary can be created",{
   
   
   expect_equal(nrow(extract_from_reactions(a)),2) #2 items/events changed, including assignments
+
+  # PExEasy (L25): a reaction that defines a function, as qtimecov() takes one.
+  b <- add_reactevt(name_evt = "start", input = {
+    t_death <- qtimecov(luck = 0.5, a_fun = function(.time) 0.1 + .time, dist = "exp")
+    new_event(list(death = t_death))
+  })
+  expect_identical(extract_from_reactions(b)$name, c("t_death", "death"))
   
   expect_equal(extract_from_reactions(a),
                data.table(event = c("example","example"),

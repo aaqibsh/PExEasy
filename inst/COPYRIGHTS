@@ -123,6 +123,12 @@ Changes made to these files for PExEasy (December 2026):
   threshold, simulation and arm; they build their tables without tidyr,
   which moved from Imports to Suggests (DESCRIPTION). The help of these
   functions says what changed.
+- ast_as_list() and extract_elements_from_list() (input_f.R, with a notice
+  at its top) keep a function definition, such as qtimecov()'s
+  function(.time), as it is and do not read inside it, so that
+  extract_from_reactions() reads reactions that define a function, where
+  WARDEN stopped with an error (its formals hold arguments without
+  defaults, which the list form could not rebuild).
 - The tests load PExEasy instead of WARDEN.
 - Files were renamed or moved as listed above.
 

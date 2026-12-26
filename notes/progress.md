@@ -28406,6 +28406,10 @@ R/pex_survival_fit_f.R (`pex_combine_relative()`), _pkgdown.yml. A partitioned s
 
 R/pex_fit_survival_f.R (`standardize`: the design gets a row per group and different combination of covariates, then `.pex_standard_curve()` (D219) averages them by their numbers of people; refused with `at`, without covariates, or past `.pex_max_standard_patterns` combinations). Each standardized curve equals the mix of the curves at each covariate value weighted by the people's shares, to rounding. Test added in test-pex_fit_survival_f.R (passes when run alone). The simulation builder's use of each patient's covariates waits with L47.
 
+## 11.209 The engine's extract_from_reactions() reads function definitions (L25)
+
+R/input_f.R (`ast_as_list()` keeps a call to `function` as it is; `extract_elements_from_list()` does not read inside one; notice at the top), inst/COPYRIGHTS. Test added in test-input_f.R; the file and the test of `pex_event_effects()` against `extract_from_reactions()` in test-pex_des_f.R pass when run alone (the latter now reads every statement of each start).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
