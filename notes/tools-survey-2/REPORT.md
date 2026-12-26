@@ -150,6 +150,79 @@ files.
 
 ## 3. Results
 
+### 3.1 Tools and inventories
+
+Twenty-nine tools were assessed: the 25 pre-specified and four found by the
+search for tools the first survey missed. DICE simulation was included;
+Python, MATLAB and Shiny were excluded as general-purpose software without
+dedicated health economic modelling features (`tool-selection.md`; their
+inventories are kept in `inventories/excluded/`). The 26 included tools gave
+1,924 features, of which 1,816 were documented,
+47 partial and 61 claimed only on marketing
+pages; their documentation stated 252 limits, and the agents listed
+126 claims they could not confirm.
+
+| Tool | Kind | Features | Documented | Partial | Marketing only | Limits stated | To test |
+|---|---|---:|---:|---:|---:|---:|---:|
+| TreeAge Pro Healthcare | Commercial desktop | 204 | 198 | 3 | 3 | 19 | 9 |
+| Microsoft Excel (with VBA) | Commercial desktop | 118 | 118 | 0 | 0 | 17 | 7 |
+| @RISK and DecisionTools Suite | Excel add-in | 116 | 115 | 1 | 0 | 14 | 6 |
+| Oracle Crystal Ball | Excel add-in | 75 | 74 | 1 | 0 | 10 | 5 |
+| DICE simulation (in Excel) | Excel-based framework | 46 | 41 | 1 | 4 | 5 | 5 |
+| Simul8 | General-purpose simulation | 145 | 135 | 2 | 8 | 11 | 7 |
+| AnyLogic | General-purpose simulation | 118 | 114 | 0 | 4 | 13 | 5 |
+| Arena | General-purpose simulation | 58 | 52 | 6 | 0 | 3 | 7 |
+| Amua | Free desktop GUI | 104 | 103 | 1 | 0 | 13 | 7 |
+| OpenMarkov | Free desktop GUI | 65 | 63 | 1 | 1 | 10 | 9 |
+| SilverDecisions | Free web GUI | 54 | 50 | 4 | 0 | 9 | 4 |
+| hēRo3 (with hēRomod) | Commercial web platform | 53 | 35 | 1 | 17 | 5 | 7 |
+| BaseCase | Commercial web platform | 45 | 22 | 0 | 23 | 6 | 9 |
+| heemod | R package | 94 | 90 | 4 | 0 | 12 | 4 |
+| hesim | R package | 88 | 84 | 4 | 0 | 10 | 3 |
+| dampack | R package | 49 | 48 | 1 | 0 | 8 | 2 |
+| rdecision | R package | 46 | 43 | 3 | 0 | 6 | 2 |
+| WARDEN | R package | 64 | 62 | 1 | 1 | 9 | 2 |
+| simmer | R package | 41 | 36 | 5 | 0 | 6 | 2 |
+| voi | R package | 39 | 38 | 1 | 0 | 10 | 3 |
+| survHE | R package | 46 | 46 | 0 | 0 | 9 | 3 |
+| flexsurv with flexsurvcure | R package | 72 | 72 | 0 | 0 | 13 | 2 |
+| BCEA and BCEAweb | R package and web app | 58 | 57 | 1 | 0 | 11 | 5 |
+| IPDfromKM | R package and web app | 29 | 29 | 0 | 0 | 6 | 4 |
+| SAVI | Free web app | 32 | 31 | 1 | 0 | 9 | 4 |
+| DARTH tools | R packages and tutorials | 65 | 60 | 5 | 0 | 8 | 3 |
+| **All 26 tools** | | **1924** | **1816** | **47** | **61** | **252** | **126** |
+
+The number of features a tool gave reflects the size and detail of its
+documentation as much as its capabilities: TreeAge's large help system and
+Simul8's and AnyLogic's manuals gave the most; a focused R package such as
+IPDfromKM or SAVI documents few features because it does few things. The
+counts are not a ranking.
+
+### 3.2 Consolidation
+
+To be added.
+
+### 3.3 The re-check of a random sample
+
+Of the 52 sampled features (two per tool), 40 were confirmed by their source
+pages, 7 were confirmed in part (the page supported the core of the feature
+but not every detail of its description, such as a list of editions or a
+named function) and none was unsupported; for 5 the page could not be
+opened by the re-checking agent (AnyLogic's help, 2; a publisher's page for
+DICE, 1; IPDfromKM's journal article, 2), and these were not worked around.
+Among the 47 that could be checked, the share not supported was 0 (95%
+exact interval 0% to 7.5%), and the share supported only in part 14.9% (6.2%
+to 28.3%). The re-checking agent counted small omissions (an example given
+as "such as" or a syntax detail) as confirmed, with the gap in its note
+(`work/verification.csv`); a stricter reading would move four more features
+to "in part". The features not confirmed in full are listed in `to-test.md`.
+
+### 3.4 Coverage of the master list
+
+To be added.
+
+### 3.5 PExEasy against the master list
+
 To be added.
 
 ## 4. Limitations
