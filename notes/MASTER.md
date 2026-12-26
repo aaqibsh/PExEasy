@@ -235,7 +235,7 @@ or both. Status: To do, Waiting on you, Optional, Not the goal.
 | T19 | One browser check, then the merge into main after your go | The public site still shows 23 December's version. | Both | At release | To do |
 | T20 | Release v1.0.0 on GitHub with a DOI from Zenodo | Through your account. | Both | At release | To do |
 | T21 | R-universe | You create its small registry repository; Claude gives the steps (D153). | Both | At release | To do |
-| T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3). Not drafted yet. | Both | At release | To do |
+| T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3; and hesim's partitioned survival vignette, whose medical costs take the states in alphabetical order, D333). Not drafted yet. | Both | At release | To do |
 | T23 | The check of the live site | `check_pexeasy_live.js docs` at each publication; every check by hand at a release (D157). | Claude | Each publication | To do |
 | T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |

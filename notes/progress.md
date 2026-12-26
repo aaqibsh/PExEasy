@@ -28378,6 +28378,10 @@ At the user's request (25 December 2026) the app is in English only: removed R/p
 
 No code change. MASTER item 89 Not planned; CLAUDE.md's to-do updated.
 
+## 11.202 hesim's partitioned survival vignette as an example (D333)
+
+R/pex_io_f.R (`.pex_example_lines_psm()`, name, source, docs), R/pex_app_f.R (list), tests/testthat/test-pex_io_f.R (hesim's undiscounted QALYs and life years; passes when run alone), tools/pex_crossvalidate.R (block `hesim_lines_psm`, 27 rows, all agree when run alone). The user asked for the examples proposed on 25 December; this one covers the second gap (subgroups) too.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -1663,7 +1663,9 @@ pexeasy_app <- function(model = NULL) {
       "Sick-Sicker: four strategies (Alarid-Escudero et al. 2023)" = "sick_sicker",
       "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
       "Vaccination: protection that wanes (illustrative)" = "vaccination"),
-    "Partitioned survival" = c("Advanced cancer (illustrative)" = "cancer_psm"),
+    "Partitioned survival" = c(
+      "Advanced cancer (illustrative)" = "cancer_psm",
+      "Two lines of cancer treatment, three patients (hesim)" = "lines_psm"),
     "Decision trees" = c(
       "Diet or exercise: a first decision tree" = "diet_tree",
       "Migraine: sumatriptan or caffeine/ergotamine (Evans et al. 1997)" = "migraine_tree",

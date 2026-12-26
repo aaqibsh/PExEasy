@@ -887,6 +887,21 @@ test_that("the knee replacement example gives the costs and QALYs of rdecision's
   expect_equal(s$qaly * 1.035^(1 / 24), c(5.30898293579666, 5.32329162123058))
 })
 
+test_that("the two lines example gives hesim's QALYs and life years for its patients (D333)", {
+  m <- pex_example("lines_psm")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_identical(m$subgroups$name, paste("Patient", 1:3))
+  m$settings$discount_costs <- m$settings$discount_effects <- 0
+  r <- pex_run_subgroups(m)$runs
+  r <- r[startsWith(r$subgroup, "Patient"), ]
+  r <- r[order(r$strategy, r$subgroup), ]
+  # hesim's vignette, without uncertainty and undiscounted: strategies 1 to 3, patients 1 to 3.
+  expect_equal(r$qaly, c(2.056502, 1.944686, 1.986113, 2.454005, 2.321409, 2.370669,
+                         2.672180, 2.528765, 2.582092), tolerance = 1e-6)
+  expect_equal(r$ly, c(2.702665, 2.553718, 2.604575, 3.218534, 3.042393, 3.102599,
+                       3.501751, 3.311567, 3.376636), tolerance = 1e-6)
+})
+
 test_that("the knee replacement example draws each row of its moves from a Dirichlet group", {
   m <- pex_example("tkr")
   expect_identical(length(unique(m$dirichlet$group)), 8L)

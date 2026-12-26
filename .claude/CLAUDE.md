@@ -106,7 +106,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, Excel workbook (`pex_write_xlsx()`, base R, D227), HTML report (no scripts, CSP; D48), methods (D84; CHEERS 2022 checklist, D189), both also as Word documents (`R/pex_docx_f.R`, base R zip, D212), changes (D80); UTF-8 in any locale (D135)
 - Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (7,354 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
 
-The simulation engine (WARDEN's code, included and adapted): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`. Examples: 30 (`pex_example()`; templates by decision problem in *Start a new model*, `.pex_templates`, D210), new in D174 `heart_valve`, `tkr`, `diet_tree`, `tegaderm_tree`, `thr_sim`, `sick_sicker_microsim`; in D175 `cancer_sim` (hesim paper's oncology example).
+The simulation engine (WARDEN's code, included and adapted): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`. Examples: 31 (`pex_example()`; templates by decision problem in *Start a new model*, `.pex_templates`, D210), new in D174 `heart_valve`, `tkr`, `diet_tree`, `tegaderm_tree`, `thr_sim`, `sick_sicker_microsim`; in D175 `cancer_sim` (hesim paper's oncology example); in D333 `lines_psm` (hesim's partitioned survival vignette, its three patients as subgroups).
 
 ### Tech stack
 

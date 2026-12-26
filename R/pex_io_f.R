@@ -901,6 +901,21 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   hazards by hazard ratios, and it is given until progression. Monthly
 #'   cycles over 20 years. The tests compare it with a direct computation from
 #'   its curves.
+#' * `"lines_psm"`: the partitioned survival model of hesim's vignette
+#'   "Partitioned survival models" (Incerti and Jansen): three strategies for
+#'   a cancer treated in two lines, with four states from three Weibull
+#'   curves (progression on the first line, progression on the second line,
+#'   death) fitted by `flexsurv::flexsurvreg()` to hesim's `psm4_exdata`, with
+#'   age, sex and strategy as covariates, and annual drug and medical costs.
+#'   The subgroups are the vignette's three patients; with equal weights their
+#'   population is hesim's mean. Undiscounted, it gives hesim's QALYs, life
+#'   years and drug costs. hesim's medical costs differ: its cost regression
+#'   names the states state1 to state3, which hesim matches to its own state
+#'   names in alphabetical order, so that its first state takes the cost of
+#'   the second; this example gives each state its own cost. hesim discounts
+#'   continuously; this example discounts 3% a year at the middle of each
+#'   cycle. The coefficients' standard errors and their larger correlations
+#'   (0.1 or more) give the probabilistic analysis.
 #'
 #' Decision trees:
 #'
@@ -1184,7 +1199,7 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker",
-                                 "sick_sicker_time", "vaccination", "cancer_psm",
+                                 "sick_sicker_time", "vaccination", "cancer_psm", "lines_psm",
                                  "diet_tree", "migraine_tree", "tegaderm_tree",
                                  "screening_tree", "ssd_sim",
                                  "sick_sicker_microsim", "markov_sim", "thr_sim",
@@ -1205,6 +1220,7 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   sick_sicker_time = .pex_example_sick_sicker_time(),
                   vaccination = .pex_example_vaccination(),
                   cancer_psm = .pex_example_cancer_psm(),
+                  lines_psm = .pex_example_lines_psm(),
                   diet_tree = .pex_example_diet_tree(),
                   migraine_tree = .pex_example_migraine_tree(),
                   tegaderm_tree = .pex_example_tegaderm_tree(),
@@ -1294,6 +1310,8 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
   thr_sim = paste("Briggs, Claxton and Sculpher (2006), as in hesim's vignette \"Time",
                   "inhomogeneous Markov individual-level models\""),
   cancer_sim = "Incerti and Jansen (2021), the oncology example of the hesim paper",
+  lines_psm = paste("hesim's vignette \"Partitioned survival models\" (Incerti and Jansen),",
+                    "Weibull fits to its example data psm4_exdata"),
   exacerbations = "Made up for this illustration",
   ebc_sim = "WARDEN's article \"Example in Early Breast Cancer\"",
   ipd_sim = "WARDEN's article \"Example with IPD trial data\"",
@@ -1896,6 +1914,110 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
       input = c("hr_os", "discount_costs", "discount_effects", "time_horizon"),
       value = c("1", "0.015", "0.015", "10"))
   )
+}
+
+# hesim's partitioned survival model of two lines of treatment (vignette
+# "Partitioned survival models"): Weibull curves of three endpoints fitted by
+# flexsurvreg() to hesim's psm4_exdata with age, sex and strategy as
+# covariates, and the vignette's three patients as subgroups (D333).
+.pex_example_lines_psm <- function() {
+  s <- paste("Strategy", 1:3)
+  alive <- c("Progression-free, first line", "Progression-free, second line", "Progressed")
+  terms <- c("log_shape", "cons", "age", "female", "s2", "s3")
+  what <- c("Log of the Weibull shape", "Intercept of the log scale",
+            "Effect of each year of age on the log scale", "Effect of being female on the log scale",
+            "Effect of strategy 2 on the log scale", "Effect of strategy 3 on the log scale")
+  endpoint <- c("progression on the first line", "progression on the second line", "death")
+  coef <- c(0.0117088732, 0.5403774796, -0.01011043476, 0.1375469495, 0.2033425125,
+            0.2694026846, 0.331414595, 1.207150958, -0.01036642779, 0.1284012425,
+            0.1802494497, 0.2840905866, 0.368907583, 1.603164848, -0.01135913839,
+            0.1333408822, 0.1757364532, 0.2613855398)
+  coef_se <- c(0.0211041, 0.11758, 0.0018574, 0.053777, 0.0657367, 0.0655836, 0.0216558,
+               0.0897858, 0.00141088, 0.0408417, 0.0498547, 0.0496667, 0.0229447, 0.08818,
+               0.00136707, 0.0408994, 0.0498448, 0.0495856)
+  fit <- "hesim's psm4_exdata, Weibull fit by flexsurv::flexsurvreg() (hesim vignette)"
+  # The correlations of each fit's coefficients of 0.1 or more in absolute value.
+  pairs <- rbind(c("cons", "age"), c("cons", "female"), c("cons", "s2"), c("cons", "s3"),
+                 c("s2", "s3"))
+  m <- pex_model(
+    name = "Two lines of cancer treatment: partitioned survival (hesim)",
+    description = paste(
+      "The partitioned survival model of hesim's vignette: three strategies for a",
+      "cancer treated in two lines. Three Weibull curves (progression on the first",
+      "line, progression on the second line, death) depend on age, sex and strategy,",
+      "with annual drug and medical costs and utilities by state. The subgroups are",
+      "the vignette's three patients; the base case is the second, a man aged 50.",
+      "Cycles of 0.1 year over 12 years."),
+    type = "psm",
+    settings = pex_settings(cycle_length = 0.1, n_cycles = 120, discount_costs = 0.03,
+                            discount_effects = 0.03, discount_timing = "middle",
+                            correction = "trapezoid", wtp = 100000, currency = "USD",
+                            comparator = s[1]),
+    states = data.frame(
+      name = c(alive, "Death"),
+      description = c("Alive on the first line without progression",
+                      "Alive on the second line without progression",
+                      "Alive after progression on the second line", "Dead"),
+      dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = data.frame(name = s, description = paste("hesim's strategy", 1:3)),
+    cost_categories = data.frame(name = c("drug", "medical"), unit = "year",
+                                 description = c("Drug acquisition, a year",
+                                                 "Medical care, a year")),
+    parameters = data.frame(
+      name = c(paste0("e", rep(1:3, each = 6), "_", terms), "age", "female", "u_pf1",
+               "u_pf2", "u_pd", "c_drug_1", "c_drug_2", "c_drug_3", "mc_cons", "mc_female",
+               "mc_pf2", "mc_pd"),
+      description = c(
+        paste0(rep(what, 3), ", time to ", rep(endpoint, each = 6)),
+        "Age at the start (years)", "Female (1) or male (0)",
+        "Utility when progression-free on the first line",
+        "Utility when progression-free on the second line", "Utility after progression",
+        paste("Yearly drug cost of strategy", 1:3),
+        "Yearly medical cost on the first line, men",
+        "Additional yearly medical cost of women",
+        "Difference in yearly medical cost on the second line",
+        "Difference in yearly medical cost after progression"),
+      value = c(coef, 50, 0, 0.85, 0.75, 0.65, 120000, 130000, 200000, 32563.32224,
+                2147.034657, -5630.30749, 1756.559573),
+      dist = c(rep("normal", 18), "fixed", "fixed", rep("uniform", 3), rep("fixed", 3),
+               rep("normal", 4)),
+      se = c(coef_se, rep(NA, 8), 2170.26, 2110.15, 2561.32, 2561.32),
+      min = c(rep(NA, 20), 0.8, 0.7, 0.6, rep(NA, 7)),
+      max = c(rep(NA, 20), 0.9, 0.8, 0.7, rep(NA, 7)),
+      source = c(rep(fit, 18), rep("hesim vignette's patients", 2),
+                 rep("hesim's psm4_exdata$utility", 3), rep("hesim's psm4_exdata$costs$drugs", 3),
+                 rep("hesim's psm4_exdata$costs$medical, linear regression", 4))),
+    correlations = data.frame(
+      parameter_1 = c(paste0("e", rep(1:3, each = 5), "_", pairs[, 1]), "mc_cons", "mc_cons",
+                      "mc_cons", "mc_pf2"),
+      parameter_2 = c(paste0("e", rep(1:3, each = 5), "_", pairs[, 2]), "mc_female",
+                      "mc_pf2", "mc_pd", "mc_pd"),
+      correlation = c(-0.8928, -0.2102, -0.2732, -0.2430, 0.4895,
+                      -0.8989, -0.2049, -0.2815, -0.2391, 0.4861,
+                      -0.8965, -0.2390, -0.2864, -0.2342, 0.4793,
+                      -0.5510, -0.5901, -0.5901, 0.5)),
+    calculations = data.frame(
+      name = c(paste0("shape", 1:3), paste0("lp", 1:3)),
+      expression = c(paste0("exp(e", 1:3, "_log_shape)"),
+                     paste0("e", 1:3, "_cons + e", 1:3, "_age * age + e", 1:3,
+                            "_female * female"))),
+    curves = data.frame(
+      strategy = rep(s, times = 3),
+      state = rep(alive, each = 3),
+      expression = c(vapply(1:3, function(k) c(
+        sprintf("surv_weibull(time, shape%d, exp(lp%d))", k, k),
+        sprintf("surv_weibull(time, shape%d, exp(lp%d + e%d_s2))", k, k, k),
+        sprintf("surv_weibull(time, shape%d, exp(lp%d + e%d_s3))", k, k, k)), character(3)))),
+    state_values = data.frame(
+      strategy = c(NA, NA, NA, rep(s, each = 3), NA, NA, NA),
+      state = c(alive, rep(alive, 3), alive),
+      value = c(rep("utility", 3), rep("drug", 9), rep("medical", 3)),
+      expression = c("u_pf1", "u_pf2", "u_pd", rep(paste0("c_drug_", 1:3), each = 3),
+                     "mc_cons + mc_female * female", "mc_cons + mc_female * female + mc_pf2",
+                     "mc_cons + mc_female * female + mc_pd")))
+  pex_set_subgroups(m, data.frame(age = c(45, 50, 60), female = c(0, 0, 1)),
+                    names = paste("Patient", 1:3),
+                    descriptions = c("A man aged 45", "A man aged 50", "A woman aged 60"))
 }
 
 # A template of a vaccine whose protection wanes (D210), with made-up values.

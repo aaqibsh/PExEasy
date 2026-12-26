@@ -4433,6 +4433,79 @@ if (has("hesim", "data.table")) {
   )
 }
 
+if (has("hesim", "data.table", "flexsurv", "survival")) {
+  suppressMessages(library(hesim))
+  # hesim's vignette "Partitioned survival models", PExEasy's example
+  # lines_psm (D333): the vignette's Weibull fits and costs without
+  # uncertainty, run by hesim for its three patients. hesim discounts each
+  # point in time continuously and integrates by the trapezoid rule: the mean
+  # of PExEasy's runs that count each cycle at its start and at its end, at
+  # the yearly rate exp(0.03) - 1. hesim matches its cost regression's states
+  # (state1 to state3) to its own state names in alphabetical order, so that
+  # its first state takes the cost of the second: here PExEasy is given that
+  # order too, and the example its intended order. The example's
+  # coefficients have 10 significant digits.
+  lp_label <- "Two lines of treatment, hesim's partitioned survival vignette"
+  lp_data <- hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:3,
+                                        strategy_name = paste("Strategy", 1:3)),
+    patients = data.table::data.table(patient_id = 1:3, age = c(45, 50, 60),
+                                      female = c(0, 0, 1)),
+    states = data.table::data.table(state_id = 1:3, state_name = c(
+      "Progression free (1st line)", "Progression free (2nd line)", "Progressed (2nd line)")))
+  lp_fits <- lapply(1:3, function(k) {
+    flexsurv::flexsurvreg(stats::as.formula(sprintf(paste(
+      "survival::Surv(endpoint%d_time, endpoint%d_status) ~ age + female +",
+      "factor(strategy_id)"), k, k)), data = psm4_exdata$survival, dist = "weibull")
+  })
+  lp_fixed <- function(tbl) {
+    create_StateVals(stateval_tbl(tbl, dist = "fixed"), n = 1, hesim_data = lp_data)
+  }
+  lp_hesim <- Psm$new(
+    survival_models = create_PsmCurves(
+      do.call(flexsurvreg_list, lp_fits),
+      input_data = expand(lp_data, by = c("strategies", "patients")), uncertainty = "none"),
+    utility_model = lp_fixed(data.frame(state_id = 1:3, est = c(0.85, 0.75, 0.65))),
+    cost_models = list(
+      drug = lp_fixed(data.frame(strategy_id = 1:3, est = psm4_exdata$costs$drugs$costs)),
+      medical = create_StateVals(
+        stats::lm(costs ~ female + state_name, data = psm4_exdata$costs$medical),
+        input_data = expand(lp_data, by = c("strategies", "patients", "states")),
+        uncertainty = "none")))
+  suppressWarnings(lp_hesim$sim_survival(t = seq(0, 12, by = 0.1)))
+  lp_hesim$sim_stateprobs()
+  lp_hesim$sim_costs(dr = 0.03)
+  lp_hesim$sim_qalys(dr = 0.03, lys = TRUE)
+  lp_theirs <- merge(
+    lp_hesim$qalys_[, list(qaly = sum(qalys), ly = sum(lys)), by = c("strategy_id", "patient_id")],
+    lp_hesim$costs_[, list(cost = sum(costs)), by = c("strategy_id", "patient_id")])
+  lp_theirs <- lp_theirs[order(lp_theirs$strategy_id, lp_theirs$patient_id), ]
+  lp_runs <- lapply(c("start", "end"), function(x) {
+    m <- pex_example("lines_psm")
+    m$settings$discount_costs <- m$settings$discount_effects <- exp(0.03) - 1
+    m$settings$correction <- x
+    m$settings$discount_timing <- x
+    i <- m$state_values$value == "medical"
+    m$state_values$expression[i] <- c("mc_cons + mc_female * female + mc_pf2",
+                                      "mc_cons + mc_female * female + mc_pd",
+                                      "mc_cons + mc_female * female")
+    r <- pex_run_subgroups(m)$runs
+    r <- r[startsWith(r$subgroup, "Patient"), ]
+    r[order(r$strategy, r$subgroup), ]
+  })
+  lp_ours <- lp_runs[[1L]]
+  for (f in c("cost", "qaly", "ly")) lp_ours[[f]] <- (lp_runs[[1L]][[f]] + lp_runs[[2L]][[f]]) / 2
+  lp_close <- function(x) 1e-6 * pmax(1, abs(x))
+  lp_what <- paste0(", ", lp_ours$subgroup)
+  checks$hesim_lines_psm <- rbind(
+    compare("hesim", version_of("hesim"), lp_label, paste0("cost", lp_what), lp_ours$strategy,
+            lp_ours$cost, lp_theirs$cost, lp_close(lp_ours$cost)),
+    compare("hesim", version_of("hesim"), lp_label, paste0("QALYs", lp_what), lp_ours$strategy,
+            lp_ours$qaly, lp_theirs$qaly, lp_close(lp_ours$qaly)),
+    compare("hesim", version_of("hesim"), lp_label, paste0("life years", lp_what),
+            lp_ours$strategy, lp_ours$ly, lp_theirs$ly, lp_close(lp_ours$ly)))
+}
+
 # Spline curves in a partitioned survival model -------------------------------------
 
 if (has("heemod", "hesim", "data.table")) {

@@ -6,11 +6,11 @@
 \usage{
 pex_example(
   name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker", "sick_sicker_time",
-    "vaccination", "cancer_psm", "diet_tree", "migraine_tree", "tegaderm_tree",
-    "screening_tree", "ssd_sim", "sick_sicker_microsim", "markov_sim", "thr_sim",
-    "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim",
-    "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
-    "ebc_psa_sim", "beds_sim", "chronic_sim")
+    "vaccination", "cancer_psm", "lines_psm", "diet_tree", "migraine_tree",
+    "tegaderm_tree", "screening_tree", "ssd_sim", "sick_sicker_microsim", "markov_sim",
+    "thr_sim", "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
+    "colon_cycles_sim", "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim",
+    "ssd_streams_sim", "ebc_psa_sim", "beds_sim", "chronic_sim")
 )
 }
 \arguments{
@@ -86,6 +86,21 @@ standard care follow Weibull curves, the new drug multiplies their
 hazards by hazard ratios, and it is given until progression. Monthly
 cycles over 20 years. The tests compare it with a direct computation from
 its curves.
+\item \code{"lines_psm"}: the partitioned survival model of hesim's vignette
+"Partitioned survival models" (Incerti and Jansen): three strategies for
+a cancer treated in two lines, with four states from three Weibull
+curves (progression on the first line, progression on the second line,
+death) fitted by \code{flexsurv::flexsurvreg()} to hesim's \code{psm4_exdata}, with
+age, sex and strategy as covariates, and annual drug and medical costs.
+The subgroups are the vignette's three patients; with equal weights their
+population is hesim's mean. Undiscounted, it gives hesim's QALYs, life
+years and drug costs. hesim's medical costs differ: its cost regression
+names the states state1 to state3, which hesim matches to its own state
+names in alphabetical order, so that its first state takes the cost of
+the second; this example gives each state its own cost. hesim discounts
+continuously; this example discounts 3\% a year at the middle of each
+cycle. The coefficients' standard errors and their larger correlations
+(0.1 or more) give the probabilistic analysis.
 }
 
 Decision trees:
