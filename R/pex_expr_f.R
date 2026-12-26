@@ -133,7 +133,7 @@
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
-                  "lookup_linear",
+                  "lookup_linear", "test_positive", "ppv", "npv",
                   "surv_blend", "blend_weight",
                   .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
 
@@ -267,6 +267,14 @@
 #'   `from` and `to` must be named. Shares that add up to more than 1 are
 #'   refused: in a PSA, draw the share that left and each way's part of it
 #'   rather than each share on its own.
+#' * `test_positive()`, `ppv()` and `npv()`: Bayes' revision of a probability
+#'   by a test, from the prevalence \eqn{p}, the sensitivity \eqn{se} and the
+#'   specificity \eqn{sp}: the probability of a positive result,
+#'   \eqn{se\,p + (1 - sp)(1 - p)}; of the condition after a positive result,
+#'   \eqn{se\,p / (se\,p + (1 - sp)(1 - p))}; and of no condition after a
+#'   negative result, \eqn{sp(1 - p) / (sp(1 - p) + (1 - se)p)}. They give
+#'   the branches of a test in a decision tree; where no one has a result,
+#'   the probability after it is 0.
 #'
 #' A value within 1e-9 of a limit it may take counts as that limit, as a
 #' transition probability does: `1 - 0.32 - 0.68`, which a computer works
@@ -288,6 +296,8 @@
 #' @param or Non-negative odds ratio.
 #' @param alone `TRUE` for the first way's probability alone in a period
 #'   `to`, rather than with the other ways competing.
+#' @param prevalence,sensitivity,specificity The probability of the condition
+#'   before the test, and the test's sensitivity and specificity.
 #'
 #' @return A numeric vector.
 #'
@@ -316,9 +326,46 @@
 #' # years (Gidwani and Russell 2020): the probabilities in a year
 #' rescale_competing(92 / 124, 23 / 124, from = 3, to = 1)
 #' rescale_competing(23 / 124, 92 / 124, from = 3, to = 1)
+#' # A test of sensitivity 0.9 and specificity 0.8 at a prevalence of 0.1
+#' test_positive(0.1, 0.9, 0.8)
+#' ppv(0.1, 0.9, 0.8)
+#' npv(0.1, 0.9, 0.8)
 #'
 #' @name pex_conversions
 NULL
+
+#' @rdname pex_conversions
+#' @export
+test_positive <- function(prevalence, sensitivity, specificity) {
+  b <- .pex_bayes_args(prevalence, sensitivity, specificity, "test_positive")
+  b$se * b$p + (1 - b$sp) * (1 - b$p)
+}
+
+#' @rdname pex_conversions
+#' @export
+ppv <- function(prevalence, sensitivity, specificity) {
+  b <- .pex_bayes_args(prevalence, sensitivity, specificity, "ppv")
+  true <- b$se * b$p
+  all <- true + (1 - b$sp) * (1 - b$p)
+  ifelse(all > 0, true / pmax(all, .Machine$double.xmin), 0)
+}
+
+#' @rdname pex_conversions
+#' @export
+npv <- function(prevalence, sensitivity, specificity) {
+  b <- .pex_bayes_args(prevalence, sensitivity, specificity, "npv")
+  true <- b$sp * (1 - b$p)
+  all <- true + (1 - b$se) * b$p
+  ifelse(all > 0, true / pmax(all, .Machine$double.xmin), 0)
+}
+
+# The prevalence, sensitivity and specificity of test_positive(), ppv() and
+# npv(), each checked to be a probability.
+.pex_bayes_args <- function(prevalence, sensitivity, specificity, fn) {
+  list(p = .pex_check_num(prevalence, "prevalence", fn, lower = 0, upper = 1),
+       se = .pex_check_num(sensitivity, "sensitivity", fn, lower = 0, upper = 1),
+       sp = .pex_check_num(specificity, "specificity", fn, lower = 0, upper = 1))
+}
 
 #' @rdname pex_conversions
 #' @export
@@ -1217,6 +1264,9 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$ifelse <- .pex_ifelse
   env$rate_to_prob <- rate_to_prob
   env$prob_to_rate <- prob_to_rate
+  env$test_positive <- test_positive
+  env$ppv <- ppv
+  env$npv <- npv
   env$rescale_prob <- rescale_prob
   env$median_to_rate <- median_to_rate
   env$prob_to_odds <- prob_to_odds

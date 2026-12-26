@@ -28438,6 +28438,10 @@ Item 100: `pex_run_psa(target_se, max_sim)` runs `n_sim` samples, then as many a
 
 New R/pex_multiway_f.R (`pex_multiway()`, print, `pex_plot_multiway()`: the combinations of the parameters' values run as one batch through `.pex_engine()` in chunks of 5,000, as the two-way analysis; small multiples of the first two parameters, a panel per value of the others, at most 36) and the app's card Sensitivity > Multi-way (two to four parameters over their DSA ranges, 3, 5 or 7 values). New R/pex_survival_predict_f.R (`pex_survival_predict()`, print, `pex_plot_survival_predict()`): each profile's survival formula evaluated at the estimates and at draws of the parameters made by `pex_sample_parameters()` on a bare model of the fit's parameters and correlations, so the intervals are the PSA's; the hazard by central differences of -log S. Tests: test-pex_multiway_f.R and test-pex_survival_predict_f.R (run once, both pass). The survey's `pexeasy-updates.csv` gains G03 and E37.
 
+## 11.218 Bayes' revision of probabilities in formulas (item 106, in part)
+
+`test_positive()`, `ppv()` and `npv()` (R/pex_expr_f.R, topic `pex_conversions`, exported) in `.pex_he_funs` and the sandbox; 0 where no one has the result, so a branch of probability 0 stays finite; the app's formula reference row. No example used the names. Test block in test-pex_expr_f.R (run once, passes). Item 106 is Partial: logic nodes, linked subtrees and several decisions in one tree remain.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

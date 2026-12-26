@@ -2,6 +2,9 @@
 % Please edit documentation in R/pex_expr_f.R
 \name{pex_conversions}
 \alias{pex_conversions}
+\alias{test_positive}
+\alias{ppv}
+\alias{npv}
 \alias{rate_to_prob}
 \alias{prob_to_rate}
 \alias{rescale_prob}
@@ -15,6 +18,12 @@
 \alias{rescale_competing}
 \title{Convert between rates, probabilities and odds}
 \usage{
+test_positive(prevalence, sensitivity, specificity)
+
+ppv(prevalence, sensitivity, specificity)
+
+npv(prevalence, sensitivity, specificity)
+
 rate_to_prob(rate, time = 1)
 
 prob_to_rate(prob, time = 1)
@@ -38,6 +47,9 @@ competing_prob(prob, ...)
 rescale_competing(prob, ..., from, to, alone = FALSE)
 }
 \arguments{
+\item{prevalence, sensitivity, specificity}{The probability of the condition
+before the test, and the test's sensitivity and specificity.}
+
 \item{rate}{Non-negative rate per unit of time.}
 
 \item{time}{Length of the period the probability or rate refers to.}
@@ -112,6 +124,14 @@ in a period \code{to}, \eqn{1 - (1 - Q)^{(q_1 / Q)(to / from)}}, which
 \code{from} and \code{to} must be named. Shares that add up to more than 1 are
 refused: in a PSA, draw the share that left and each way's part of it
 rather than each share on its own.
+\item \code{test_positive()}, \code{ppv()} and \code{npv()}: Bayes' revision of a probability
+by a test, from the prevalence \eqn{p}, the sensitivity \eqn{se} and the
+specificity \eqn{sp}: the probability of a positive result,
+\eqn{se\,p + (1 - sp)(1 - p)}; of the condition after a positive result,
+\eqn{se\,p / (se\,p + (1 - sp)(1 - p))}; and of no condition after a
+negative result, \eqn{sp(1 - p) / (sp(1 - p) + (1 - se)p)}. They give
+the branches of a test in a decision tree; where no one has a result,
+the probability after it is 0.
 }
 
 A value within 1e-9 of a limit it may take counts as that limit, as a
@@ -135,6 +155,10 @@ competing_prob(0.1, 0.2) # to death
 # years (Gidwani and Russell 2020): the probabilities in a year
 rescale_competing(92 / 124, 23 / 124, from = 3, to = 1)
 rescale_competing(23 / 124, 92 / 124, from = 3, to = 1)
+# A test of sensitivity 0.9 and specificity 0.8 at a prevalence of 0.1
+test_positive(0.1, 0.9, 0.8)
+ppv(0.1, 0.9, 0.8)
+npv(0.1, 0.9, 0.8)
 
 }
 \references{

@@ -784,3 +784,14 @@ test_that(".pex_formula_probe checks a formula and shows its value (D308)", {
   expect_false(.pex_formula_probe(m, "1 +")$ok)
   expect_identical(.pex_formula_probe(m, "C")$value, "")
 })
+
+test_that("test_positive(), ppv() and npv() revise a probability by a test (item 106)", {
+  expect_equal(test_positive(0.1, 0.9, 0.8), 0.09 + 0.18)
+  expect_equal(ppv(0.1, 0.9, 0.8), 0.09 / 0.27)
+  expect_equal(npv(0.1, 0.9, 0.8), 0.72 / 0.73)
+  expect_equal(ppv(0, 0.9, 1), 0)
+  expect_equal(.pex_eval(.pex_parse("ppv(p, 0.9, 0.8)", "f"), list2env(list(p = c(0.1, 0.2)),
+                                                                       parent = .pex_sandbox()),
+                         2L, "f"), c(0.09 / 0.27, 0.18 / 0.34))
+  expect_error(ppv(1.2, 0.9, 0.8), "prevalence")
+})
