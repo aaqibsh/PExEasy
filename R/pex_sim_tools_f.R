@@ -90,8 +90,9 @@ pex_resource_use <- function(results, period = 1) {
 #' @param above,below Values: the share of patients whose outcome is above
 #'   (or below) each.
 #'
-#' @return A data frame with a row per strategy and a column per statistic;
-#'   shares are named `above_<value>` and `below_<value>`.
+#' @return A data frame with a row per strategy, `n` (the patients with a
+#'   value: missing values are left out) and a column per statistic; shares
+#'   are named `above_<value>` and `below_<value>`.
 #' @seealso [pex_run()]
 #' @export
 #'
@@ -130,12 +131,19 @@ pex_patient_statistics <- function(results, outcome = "qaly",
   strategies <- unique(pts$strategy)
   rows <- lapply(strategies, function(s) {
     x <- pts[[outcome]][pts$strategy == s]
+    # Missing values, such as a time that did not happen, are left out.
+    x <- x[!is.na(x)]
+    if (length(x) == 0L) {
+      stop(fn, "(): ", .pex_q(outcome), " has no values in strategy ", .pex_q(s), ".",
+           call. = FALSE)
+    }
     vals <- vapply(statistics, function(st) {
       switch(st, mean = mean(x), sd = stats::sd(x), se = stats::sd(x) / sqrt(length(x)),
              median = stats::median(x), min = min(x), max = max(x),
              unname(stats::quantile(x, as.numeric(sub("^p", "", st)) / 100, type = 7)))
     }, numeric(1))
-    row <- data.frame(strategy = s, t(vals), check.names = FALSE, stringsAsFactors = FALSE)
+    row <- data.frame(strategy = s, n = length(x), t(vals), check.names = FALSE,
+                      stringsAsFactors = FALSE)
     for (a in above) row[[paste0("above_", a)]] <- mean(x > a)
     for (b in below) row[[paste0("below_", b)]] <- mean(x < b)
     row

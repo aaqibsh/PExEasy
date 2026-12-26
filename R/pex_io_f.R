@@ -1184,6 +1184,11 @@ pex_to_r_script <- function(model, path = NULL, all = FALSE) {
 #'   `had_to_queue` is named `queued`. The tests reproduce the article's
 #'   results constrained and not, its one-way analysis and its repeated runs
 #'   exactly with its own code.
+#' * `"clinic_sim"`: an operations example (item 205): 1,400 patients
+#'   arrive at a clinic over a week and wait for one of three doctors; a
+#'   patient who has waited an hour leaves unseen (`leave_queue()`), and with
+#'   nurse triage a nurse resolves some patients first. The scenario has four
+#'   doctors; [pex_resource_use()] gives the doctors' use day by day.
 #' * `"chronic_sim"`: a template of a patient-level simulation with
 #'   illustrative numbers (D243), built as *Build a model step by step* builds
 #'   one: people aged 60 on average, one in five smokers, who may fall sick,
@@ -1290,7 +1295,7 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                                  "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
                                  "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
                                  "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
-                                 "ebc_psa_sim", "beds_sim", "chronic_sim")) {
+                                 "ebc_psa_sim", "beds_sim", "chronic_sim", "clinic_sim")) {
   if (length(name) == 1L && name %in% names(.pex_example_aliases)) {
     name <- .pex_example_aliases[[name]]
   }
@@ -1327,7 +1332,8 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   ssd_streams_sim = .pex_example_ssd_streams_sim(),
                   ebc_psa_sim = .pex_example_ebc_sim(uncertainty = TRUE),
                   beds_sim = .pex_example_beds_sim(),
-                  chronic_sim = .pex_example_chronic_sim())
+                  chronic_sim = .pex_example_chronic_sim(),
+                  clinic_sim = .pex_example_clinic_sim())
   pex_dsa_fill_ranges(.pex_example_with_sources(model, name))
 }
 

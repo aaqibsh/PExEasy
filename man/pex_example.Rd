@@ -11,7 +11,7 @@ pex_example(
     "sick_sicker_microsim", "markov_sim", "thr_sim", "cancer_sim", "exacerbations",
     "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
     "no_cycles_sim", "ranges_sim", "ssd_streams_sim", "ebc_psa_sim", "beds_sim",
-    "chronic_sim")
+    "chronic_sim", "clinic_sim")
 )
 }
 \arguments{
@@ -295,6 +295,11 @@ bed, when one is freed. We took it from the WARDEN package's article
 \code{had_to_queue} is named \code{queued}. The tests reproduce the article's
 results constrained and not, its one-way analysis and its repeated runs
 exactly with its own code.
+\item \code{"clinic_sim"}: an operations example (item 205): 1,400 patients
+arrive at a clinic over a week and wait for one of three doctors; a
+patient who has waited an hour leaves unseen (\code{leave_queue()}), and with
+nurse triage a nurse resolves some patients first. The scenario has four
+doctors; \code{\link[=pex_resource_use]{pex_resource_use()}} gives the doctors' use day by day.
 \item \code{"chronic_sim"}: a template of a patient-level simulation with
 illustrative numbers (D243), built as \emph{Build a model step by step} builds
 one: people aged 60 on average, one in five smokers, who may fall sick,

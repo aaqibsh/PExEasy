@@ -727,6 +727,9 @@ pexeasy_app <- function(model = NULL) {
   rx_strategy = "select", np_strategy = "select", nv_strategy = "select",
   tree_strategy = "select", tree_collapse = "multi", tree_labels = "select",
   tree_reduce = "checkbox", dr_outcome = "select", dr_tolerance = "numeric",
+  run_on_demand = "checkbox", watch_items = "multi", anim_strategy = "select",
+  cb_source = "select", cb_x = "select", cb_y = "select", cb_group = "select",
+  cb_type = "select", tpl_text = "text", pc_params = "multi", pc_values = "text",
   res_trace_strategy = "select", res_cycles_strategy = "select",
   res_years_strategy = "select", res_paths_strategy = "select",
   res_horizon_outcome = "select", res_state_outcome = "select",
@@ -1433,8 +1436,12 @@ pexeasy_app <- function(model = NULL) {
 # at (`<id>_readout`, filled by .pex_readout_plot()).
 .pex_plot_output <- function(id, height, readout = FALSE) {
   hover <- if (readout) shiny::hoverOpts(paste0(id, "_hover"), delay = 100, delayType = "throttle")
+  # Drag over a plot to zoom into the box, double-click to see all of it
+  # again (item 204).
+  brush <- if (readout) shiny::brushOpts(paste0(id, "_brush"), resetOnNew = TRUE, delay = 400)
   plot <- shiny::plotOutput(id, height = if (is.numeric(height)) paste0(height, "px") else height,
-                            fill = FALSE, hover = hover)
+                            fill = FALSE, hover = hover, brush = brush,
+                            dblclick = if (readout) paste0(id, "_dblclick"))
   if (!readout) return(plot)
   shiny::tagList(plot, shiny::textOutput(paste0(id, "_readout"), container = function(...) {
     shiny::div(class = "pex-readout", ...)
@@ -1487,6 +1494,16 @@ pexeasy_app <- function(model = NULL) {
 # height) go to renderPlot().
 .pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
   panels <- shiny::reactiveVal(NULL)
+  # The box dragged over the plot (item 204): its axis ranges, NULL for all.
+  zoom <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input[[paste0(id, "_brush")]], {
+    b <- input[[paste0(id, "_brush")]]
+    if (!is.null(b) && all(is.finite(c(b$xmin, b$xmax, b$ymin, b$ymax))) &&
+        b$xmax > b$xmin && b$ymax > b$ymin) {
+      zoom(list(xlim = c(b$xmin, b$xmax), ylim = c(b$ymin, b$ymax)))
+    }
+  })
+  shiny::observeEvent(input[[paste0(id, "_dblclick")]], zoom(NULL))
   # The plot in the colors of the setting Plot colors (D306), set for its
   # drawing only, as R's options are shared by every session of the process.
   plain <- draw
@@ -1494,6 +1511,11 @@ pexeasy_app <- function(model = NULL) {
     old <- options(pexeasy.palette = .pex_palettes[[input$plot_palette %||% "default"]] %||%
                      .pex_pal)
     on.exit(options(old), add = TRUE)
+    z <- zoom()
+    if (!is.null(z)) {
+      frame <- do.call(pex_plot_frame, z)
+      on.exit(do.call(pex_plot_frame, frame), add = TRUE)
+    }
     plain()
   }
   alt <- .pex_plot_alt[[id]]
@@ -1537,6 +1559,14 @@ pexeasy_app <- function(model = NULL) {
 }
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
+
+# What the tints of the tables mean (item 199).
+.pex_color_key <- function() {
+  shiny::p(class = "pex-color-key small text-muted", "Tints:",
+           shiny::span(class = "pex-key-formula", "formulas"),
+           shiny::span(class = "pex-key-uncertain", "uncertain inputs (with a distribution)"),
+           shiny::span(class = "pex-key-result", "results"))
+}
 
 # What each of the app's plots shows, for screen readers (D240).
 .pex_plot_alt <- list(
@@ -1737,7 +1767,8 @@ pexeasy_app <- function(model = NULL) {
       "One-way ranges and scenarios in a simulation" = "ranges_sim",
       "Sick-Sicker-Dead with random number streams" = "ssd_streams_sim",
       "Early breast cancer: repeated runs and PSA" = "ebc_psa_sim",
-      "Shared beds: patients wait for a resource" = "beds_sim"))
+      "Shared beds: patients wait for a resource" = "beds_sim",
+      "Clinic patient flow: doctors, waits and nurse triage" = "clinic_sim"))
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
                     "Decision tree (chance events and their paths)" = "decision_tree",
@@ -2182,6 +2213,7 @@ pexeasy_app <- function(model = NULL) {
         "spreadsheet. Renaming a parameter, calculation or table updates every formula",
         "that uses it, and Undo (top right) takes back any change.")),
       .pex_guided("parameters"),
+      .pex_color_key(),
       .pex_grid_div("grid_parameters"),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions"),
@@ -3076,6 +3108,11 @@ pexeasy_app <- function(model = NULL) {
       # One patient of that strategy, step by step (D343).
       shiny::numericInput("res_follow_patient", "Follow patient", 1, min = 1, max = 50,
                           step = 1, width = "10rem"),
+      # Through the patient's events one at a time (item 200).
+      shiny::div(class = "pex-inline",
+                 shiny::actionButton("res_follow_prev", "Previous event", class = "pex-btn-inline"),
+                 shiny::actionButton("res_follow_next", "Next event", class = "pex-btn-inline"),
+                 shiny::actionButton("res_follow_all", "All events", class = "pex-btn-inline")),
       .pex_table_div("res_follow"),
       shiny::downloadButton("dl_patients", "Download patient data (.csv)",
                             class = "align-self-start"))),
@@ -3114,6 +3151,39 @@ pexeasy_app <- function(model = NULL) {
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380, readout = TRUE))),
+    # The cohort moving between the states, cycle by cycle (items 196, 200).
+    cycles_only(bslib::card(
+      bslib::card_header("The cohort over the cycles"),
+      shiny::p(class = "text-muted",
+               "Each state's share of the cohort at the end of a cycle, on the state diagram.",
+               "Press play under the slider, or step with Previous and Next."),
+      bslib::layout_column_wrap(
+        width = "14rem", fill = FALSE,
+        shiny::selectInput("anim_strategy", "Strategy", character(0)),
+        shiny::sliderInput("anim_cycle", "Cycle", min = 0, max = 1, value = 0, step = 1,
+                           animate = shiny::animationOptions(interval = 800))),
+      shiny::div(class = "pex-inline",
+                 shiny::actionButton("anim_prev", "Previous", class = "pex-btn-inline"),
+                 shiny::actionButton("anim_next", "Next", class = "pex-btn-inline")),
+      shiny::uiOutput("anim_diagram", class = "pex-diagram"))),
+    # Any variable against another (item 201).
+    bslib::card(
+      bslib::card_header("A chart of your choice"),
+      shiny::p(class = "text-muted",
+               "Draw any variable of a table of results against another, one series per",
+               "strategy or per the column you choose. Drag over any plot to zoom in;",
+               "double-click to see all of it."),
+      bslib::layout_column_wrap(
+        width = "11rem", fill = FALSE,
+        shiny::selectInput("cb_source", "Table",
+                           c("Each cycle" = "cycles", "Cohort trace" = "trace",
+                             "Totals" = "summary", "PSA samples" = "psa")),
+        shiny::selectInput("cb_x", "Across", character(0)),
+        shiny::selectInput("cb_y", "Up", character(0)),
+        shiny::selectInput("cb_group", "Series", character(0)),
+        shiny::selectInput("cb_type", "Kind",
+                           c("Lines" = "line", "Points" = "points", "Bars" = "bars"))),
+      .pex_plot_output("cb_plot", 380, readout = TRUE)),
     des_only(bslib::card(
       bslib::card_header("Patients in each health state"),
       shiny::p(class = "text-muted",
@@ -4072,6 +4142,31 @@ pexeasy_app <- function(model = NULL) {
                              shiny::downloadButton("dl_methods_docx", "Download methods (.docx)"),
                              shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
                              shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
+    # Text of your own with the results (item 202).
+    bslib::card(bslib::card_header("Text with the results"),
+                shiny::p(class = "text-muted",
+                         "Write text with placeholders in braces, and the app fills them",
+                         "with the results: {cost:Strategy}, {qaly:Strategy},",
+                         "{ly:Strategy}, {icer:Strategy}, {inmb:Strategy}, {param:name},",
+                         "{model}, {wtp}, {currency} and {horizon}."),
+                shiny::textAreaInput("tpl_text", NULL, width = "100%", rows = 5,
+                                     placeholder = paste(
+                                       "Compared with the comparator, {icer:Strategy} per",
+                                       "QALY gained at a threshold of {wtp}.")),
+                shiny::uiOutput("tpl_out"),
+                shiny::downloadButton("dl_tpl", "Download the text (.md)",
+                                      class = "align-self-start")),
+    # Results for combinations of inputs, for others (item 203).
+    bslib::card(bslib::card_header("Results for combinations of inputs"),
+                shiny::p(class = "text-muted",
+                         "Results at every combination of values of up to three",
+                         "parameters, in a web page anyone can open, with no program."),
+                shiny::selectizeInput("pc_params", "Parameters", character(0),
+                                      multiple = TRUE, options = list(maxItems = 3)),
+                shiny::textInput("pc_values", "Values of each, separated by ';'",
+                                 placeholder = "2000, 2300, 2600; 0.4, 0.5, 0.6"),
+                shiny::downloadButton("dl_precomputed", "Make the page (.html)",
+                                      class = "align-self-start")),
     # Slides of the key results (D323).
     bslib::card(bslib::card_header("Slides of the key results"),
                 shiny::p("A PowerPoint file: the model in brief, the base-case table, what it",
@@ -4199,7 +4294,19 @@ pexeasy_app <- function(model = NULL) {
       title = "Status", width = 300, open = "desktop",
       des_only(shiny::actionButton("run_sim", "Run simulation",
                                    class = "btn-primary w-100 mb-3")),
-      shiny::uiOutput("status")),
+      # The base case run by a button, for large models (item 197).
+      shiny::conditionalPanel(
+        "input.set_type != 'des'",
+        shiny::checkboxInput("run_on_demand", "Run the model only when I press Run", FALSE),
+        shiny::conditionalPanel("input.run_on_demand",
+                                shiny::actionButton("run_cohort", "Run",
+                                                    class = "btn-primary w-100 mb-3"))),
+      shiny::uiOutput("status"),
+      # Values kept in view while editing (item 198).
+      shiny::div(class = "pex-watch",
+                 shiny::selectizeInput("watch_items", "Watch", character(0), multiple = TRUE,
+                                       options = list(placeholder = "Parameters to keep in view")),
+                 shiny::tableOutput("watch_table"))),
     footer = .pex_welcome(),
     bslib::nav_panel("Build", build),
     bslib::nav_panel("Results", results),
@@ -4428,6 +4535,8 @@ pexeasy_app <- function(model = NULL) {
     # The last run of a simulation (see base_run()), and an analysis of a
     # simulation that waits for the user's go-ahead.
     sim_res <- shiny::reactiveVal(NULL)
+    # A cohort model's run made by the button Run (item 197), with its model.
+    cohort_res <- shiny::reactiveVal(NULL)
     rep_res <- shiny::reactiveVal(NULL)
     pending_analysis <- shiny::reactiveVal(NULL)
     # The last calibration, with the model's targets and parameters to
@@ -4593,7 +4702,7 @@ pexeasy_app <- function(model = NULL) {
       for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
                    "np_strategy", "nv_strategy", "tree_strategy", "rx_strategy",
                    "res_trace_strategy", "res_state_trace_strategy", "res_cycles_strategy",
-                   "res_years_strategy", "res_paths_strategy",
+                   "res_years_strategy", "res_paths_strategy", "anim_strategy",
                    "copy_from")) {
         choose(id, s, s[1L], opening)
       }
@@ -6346,7 +6455,17 @@ pexeasy_app <- function(model = NULL) {
         return(list(checks = .pex_log_df(log), results = NULL))
       }
       if (m$type != "des") {
-        chk <- .pex_check_and_run(m)
+        # Run only by the button Run, for large models (item 197).
+        if (isTRUE(input$run_on_demand)) {
+          r <- cohort_res()
+          if (is.null(r) || !identical(r$model, m)) {
+            return(list(checks = .pex_check_structure(m), results = NULL, on_demand = TRUE,
+                        stale = !is.null(r)))
+          }
+          chk <- r$chk
+        } else {
+          chk <- .pex_check_and_run(m)
+        }
         ok <- !any(chk$checks$severity == "error")
         return(list(checks = chk$checks,
                     results = if (ok) .pex_make_results(m, chk$out, chk$checks)))
@@ -6358,6 +6477,12 @@ pexeasy_app <- function(model = NULL) {
       ok <- ran && !is.null(r$out) && !any(checks$severity == "error")
       list(checks = checks, results = if (ok) .pex_make_results(m, r$out, checks),
            ran = ran, stale = !is.null(r) && !ran)
+    })
+    shiny::observeEvent(input$run_cohort, {
+      m <- tryCatch(.pex_without_excluded(model(), "Strategies"), error = function(e) NULL)
+      if (is.null(m) || identical(m$type, "des")) return()
+      chk <- shiny::withProgress(.pex_check_and_run(m), message = "Running the model")
+      cohort_res(list(model = m, chk = chk))
     })
     # Runs the simulation of the current model unless it has run. TRUE when
     # the base case has results.
@@ -6492,6 +6617,9 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(b$results)) {
         shiny::validate(if (any(b$checks$severity == "error")) {
           "The model has errors. Open Build > 8. Check to fix them."
+        } else if (isTRUE(b$on_demand)) {
+          paste0(if (isTRUE(b$stale)) "The model has changed since it ran. ",
+                 "Press Run (in the Status panel) to see the results.")
         } else if (!engine_loaded()) {
           .pex_web_sim_note(engine_info())
         } else if (isTRUE(b$stale)) {
@@ -6518,7 +6646,10 @@ pexeasy_app <- function(model = NULL) {
         # A simulation that has not run since the model changed, or one in
         # the web version before its engine is installed (D181).
         shiny::div(class = "alert alert-info py-2",
-                   if (!engine_loaded()) {
+                   if (isTRUE(b$on_demand)) {
+                     paste0(if (isTRUE(b$stale)) "The model has changed since it ran: ",
+                            "press Run to see the results.")
+                   } else if (!engine_loaded()) {
                      info <- engine_info()
                      if (is.null(info)) {
                        paste("In the web version, simulations run in R on your computer:",
@@ -6841,6 +6972,160 @@ pexeasy_app <- function(model = NULL) {
                                         reduce = isTRUE(input$tree_reduce),
                                         labels = input$tree_labels %||% "name"))
     })
+    # The watch window (item 198): the chosen parameters' and calculations'
+    # base values, and each strategy's cost and QALYs.
+    shiny::observe({
+      m <- model()
+      ids <- c(m$parameters$name, m$calculations$name)
+      shiny::updateSelectizeInput(session, "watch_items", choices = ids,
+                                  selected = intersect(shiny::isolate(input$watch_items), ids))
+    })
+    output$watch_table <- shiny::renderTable({
+      m <- model()
+      items <- input$watch_items
+      env <- if (length(items)) tryCatch(.pex_base_env(m), error = function(e) NULL)
+      rows <- lapply(items, function(nm) {
+        v <- if (is.null(env)) NULL else get0(nm, envir = env, inherits = FALSE)
+        data.frame(Watch = nm, Value = if (is.numeric(v) && length(v)) {
+          format(signif(v[1L], 5), big.mark = ",")
+        } else "-")
+      })
+      res <- base_run()$results
+      if (!is.null(res)) {
+        sm <- res$summary
+        rows <- c(rows, list(data.frame(
+          Watch = c(paste("Cost,", sm$strategy), paste("QALYs,", sm$strategy)),
+          Value = c(.pex_fmt_cost(sm$cost), .pex_fmt(sm$qaly, 3)))))
+      }
+      if (length(rows) == 0L) return(NULL)
+      do.call(rbind, rows)
+    }, spacing = "xs", width = "100%")
+    # The cohort over the cycles (items 196, 200).
+    shiny::observe({
+      res <- base_run()$results
+      if (is.null(res) || is.null(res$trace)) return()
+      n <- nrow(res$trace[[1L]]) - 1L
+      shiny::updateSliderInput(session, "anim_cycle", max = max(1L, n),
+                               value = min(shiny::isolate(input$anim_cycle) %||% 0, n))
+    })
+    step_anim <- function(by) {
+      res <- shiny::isolate(base_run()$results)
+      if (is.null(res) || is.null(res$trace)) return()
+      n <- nrow(res$trace[[1L]]) - 1L
+      v <- (shiny::isolate(input$anim_cycle) %||% 0) + by
+      shiny::updateSliderInput(session, "anim_cycle", value = max(0, min(n, v)))
+    }
+    shiny::observeEvent(input$anim_prev, step_anim(-1))
+    shiny::observeEvent(input$anim_next, step_anim(1))
+    output$anim_diagram <- shiny::renderUI({
+      res <- need_results()
+      st <- input$anim_strategy
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
+      tr <- res$trace[[st]]
+      k <- min(nrow(tr), max(1L, round(input$anim_cycle %||% 0) + 1L))
+      .pex_diagram_html(pex_diagram_svg(res$model, st, shares = tr[k, ] / sum(tr[k, ])))
+    })
+    # The chart builder (item 201): the table chosen, its columns offered.
+    cb_data <- shiny::reactive({
+      src <- input$cb_source %||% "cycles"
+      if (identical(src, "psa")) {
+        p <- psa_res()
+        shiny::validate(shiny::need(!is.null(p), "Run the PSA first (Sensitivity > PSA)."))
+        return(pex_chart_data(p$res, "psa"))
+      }
+      tryCatch(pex_chart_data(need_results(), src), error = function(e) {
+        shiny::validate(sub("^pex_chart_data\\(\\): ", "", conditionMessage(e)))
+      })
+    })
+    shiny::observe({
+      d <- cb_data()
+      num <- names(d)[vapply(d, is.numeric, TRUE)]
+      all <- names(d)
+      keep <- function(id, choices, default) {
+        cur <- shiny::isolate(input[[id]])
+        shiny::updateSelectInput(session, id, choices = choices,
+                                 selected = if (isTRUE(cur %in% choices)) cur else default)
+      }
+      keep("cb_x", all, intersect(c("time", "cycle", "strategy", all[1L]), all)[1L])
+      keep("cb_y", num, setdiff(num, c("time", "cycle", "sample"))[1L] %||% num[1L])
+      keep("cb_group", c("(none)" = "", setdiff(all, num)),
+           if ("strategy" %in% all) "strategy" else "")
+    })
+    .pex_readout_plot(input, output, "cb_plot", function() {
+      d <- cb_data()
+      shiny::validate(shiny::need(isTRUE(input$cb_x %in% names(d)) &&
+                                    isTRUE(input$cb_y %in% names(d)), "Choose the columns."))
+      g <- input$cb_group
+      tryCatch(pex_chart(d, input$cb_x, input$cb_y,
+                         group = if (isTRUE(nzchar(g)) && g %in% names(d)) g,
+                         type = input$cb_type %||% "line"),
+               error = function(e) shiny::validate(sub("^pex_chart\\(\\): ", "",
+                                                       conditionMessage(e))))
+    })
+    # Text with the results (item 202).
+    tpl_filled <- shiny::reactive({
+      txt <- input$tpl_text %||% ""
+      if (!nzchar(trimws(txt))) return(NULL)
+      res <- base_run()$results
+      if (is.null(res)) return(NULL)
+      pex_fill_template(txt, res)
+    })
+    output$tpl_out <- shiny::renderUI({
+      out <- tpl_filled()
+      if (is.null(out)) return(NULL)
+      unknown <- attr(out, "unknown")
+      shiny::tagList(shiny::pre(class = "pex-template-out", as.character(out)),
+                     if (length(unknown)) {
+                       shiny::p(class = "text-warning small",
+                                paste("Not filled:", paste(unknown, collapse = ", ")))
+                     })
+    })
+    output$dl_tpl <- shiny::downloadHandler(
+      filename = function() "pexeasy-text.md",
+      content = function(file) {
+        out <- tpl_filled()
+        writeLines(enc2utf8(if (is.null(out)) "" else as.character(out)), file, useBytes = TRUE)
+      })
+    # Results for combinations of inputs (item 203).
+    shiny::observe({
+      ids <- model()$parameters$name
+      shiny::updateSelectizeInput(session, "pc_params", choices = ids,
+                                  selected = intersect(shiny::isolate(input$pc_params), ids))
+    })
+    output$dl_precomputed <- shiny::downloadHandler(
+      filename = function() "pexeasy-precomputed.html",
+      content = function(file) {
+        params <- input$pc_params
+        parts <- trimws(strsplit(input$pc_values %||% "", ";", fixed = TRUE)[[1L]])
+        vals <- lapply(parts, function(x) .pex_as_number(trimws(strsplit(x, ",")[[1L]])))
+        ok <- length(params) > 0L && length(vals) == length(params) &&
+          all(vapply(vals, \(v) length(v) > 0L && all(is.finite(v)), TRUE))
+        if (!ok) {
+          writeLines(paste("Choose the parameters and give numbers for each, separated by",
+                           "commas, and the parameters' values separated by ';'."), file)
+          return()
+        }
+        names(vals) <- params
+        msg <- tryCatch({
+          pex_precompute(model(), vals, file = file)
+          NULL
+        }, error = function(e) conditionMessage(e))
+        if (!is.null(msg)) writeLines(msg, file)
+      })
+    # A patient's events one at a time (item 200): Inf shows them all.
+    follow_step <- shiny::reactiveVal(Inf)
+    follow_n <- shiny::reactiveVal(0L)
+    shiny::observeEvent(list(input$res_follow_patient, input$res_hist_strategy), {
+      follow_step(Inf)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$res_follow_prev, {
+      follow_step(max(1L, min(follow_step(), follow_n()) - 1L))
+    })
+    shiny::observeEvent(input$res_follow_next, {
+      s <- follow_step()
+      follow_step(if (is.infinite(s)) 1L else min(follow_n(), s + 1L))
+    })
+    shiny::observeEvent(input$res_follow_all, follow_step(Inf))
     # The nodes with branches can be collapsed (item 186).
     shiny::observe({
       m <- model()
@@ -7666,6 +7951,9 @@ pexeasy_app <- function(model = NULL) {
       out$`Cost so far` <- .pex_fmt_cost(d$cost_so_far)
       out$`QALYs so far` <- .pex_fmt(d$qaly_so_far, 3)
       out$`Life years so far` <- .pex_fmt(d$ly_so_far, 3)
+      follow_n(nrow(out))
+      step <- follow_step()
+      if (is.finite(step)) out <- out[seq_len(min(step, nrow(out))), , drop = FALSE]
       out
     }, caption = paste("One patient, step by step: discounted values over each row's time,",
                        "to the next event or, when outcomes accumulate backward, from the",

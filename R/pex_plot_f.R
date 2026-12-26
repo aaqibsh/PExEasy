@@ -2195,6 +2195,10 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' @param labels For a decision tree, `"name"` (the default) writes each
 #'   node's name on its branch, `"description"` its description, in which
 #'   `{name}` shows the base value of a parameter or a calculation (item 186).
+#' @param shares For a Markov or partitioned survival model, each state's
+#'   share of the cohort, named by state, such as a row of the trace of
+#'   [pex_run()]: written under the state's name and filling its box from the
+#'   bottom (item 196).
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
 #'   with each arrow rather than as markers, so the image defines no ids and
@@ -2210,7 +2214,8 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' tree <- pex_diagram_svg(pex_example("migraine_tree"),
 #'                         strategy = "Sumatriptan")
 pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE,
-                            collapse = NULL, reduce = FALSE, labels = c("name", "description")) {
+                            collapse = NULL, reduce = FALSE, labels = c("name", "description"),
+                            shares = NULL) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   labels <- match.arg(labels)
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
@@ -2255,6 +2260,16 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
                                           " cycles)."), "")),
     class = ifelse(st$dead, "sd", "sa"), second = ifelse(tracked, "time in state", ""),
     rx = 8, id = st$name)
+  # Each state's share of the cohort (item 196), written and shown as a fill.
+  if (!is.null(shares)) {
+    if (!is.numeric(shares) || is.null(names(shares))) {
+      stop("pex_diagram_svg(): 'shares' must be numbers named by state.", call. = FALSE)
+    }
+    v <- unname(shares[st$name])
+    boxes$fill <- ifelse(is.finite(v), pmax(0, v), NA_real_)
+    boxes$second <- ifelse(is.finite(v), paste0(format(round(100 * v, 1), nsmall = 1), "%"),
+                           boxes$second)
+  }
   arrows <- data.frame(from = match(tr$from, st$name), to = match(tr$to, st$name),
                        label = tr$expression, class = rep("e", nrow(tr)),
                        hover = rep("", nrow(tr)))
@@ -2415,7 +2430,13 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
              "<g>"
            }, "<title>", .pex_xml(boxes$title[i]),
            "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
-           bh, "\" rx=\"", boxes$rx[i], "\" class=\"", boxes$class[i], "\"/><text x=\"",
+           bh, "\" rx=\"", boxes$rx[i], "\" class=\"", boxes$class[i], "\"/>",
+           if (!is.null(boxes$fill) && isTRUE(boxes$fill[i] > 0)) {
+             f <- min(1, boxes$fill[i])
+             sprintf("<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" class=\"sf\"/>",
+                     x + 2, y + 2 + (bh - 4) * (1 - f), bw - 4, (bh - 4) * f)
+           },
+           "<text x=\"",
            pos[i, 1L], "\" y=\"", pos[i, 2L] + if (two) -3 else 5, "\" class=\"sl\">",
            .pex_svg_text(boxes$text[i], 17L), "</text>",
            if (two) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 15,
@@ -2441,6 +2462,8 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
     ".el{font:13px system-ui,sans-serif;fill:", ink[["primary"]],
     ";text-anchor:middle;paint-order:stroke;stroke:#ffffff;stroke-width:4px}",
     ".sa{fill:#eaf2fc;stroke:", .pex_palette()[1L], ";stroke-width:2}",
+    # A state's share of the cohort, filling its box from the bottom (item 196).
+    ".sf{fill:", .pex_palette()[1L], ";fill-opacity:0.28;stroke:none}",
     ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".sl{font:15px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".st{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",

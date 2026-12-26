@@ -532,6 +532,10 @@
     node.addEventListener("change", function () {
       if (el._pexDraw !== drawn) return;
       el._pex.rows[i][col.key] = col.type === "check" ? node.checked : node.value;
+      if (col.key === "dist") {
+        var tr = node.closest("tr");
+        if (tr) tr.dataset.dist = node.value;
+      }
       commit(el);
     });
     node.addEventListener("keydown", function (ev) { onKey(el, ev, i, j, col); });
@@ -600,6 +604,8 @@
     var body = table.createTBody();
     g.rows.forEach(function (row, i) {
       var tr = body.insertRow();
+      // A parameter's distribution marks its row as uncertain (item 199).
+      if (row.dist !== undefined && row.dist !== null) tr.dataset.dist = String(row.dist);
       g.columns.forEach(function (c, j) {
         var td = tr.insertCell();
         td.className = "pex-col-" + c.type + " pex-key-" + c.key;

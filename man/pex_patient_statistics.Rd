@@ -27,8 +27,9 @@ percent, such as \code{"p2.5"} or \code{"p90"}.}
 (or below) each.}
 }
 \value{
-A data frame with a row per strategy and a column per statistic;
-shares are named \verb{above_<value>} and \verb{below_<value>}.
+A data frame with a row per strategy, \code{n} (the patients with a
+value: missing values are left out) and a column per statistic; shares
+are named \verb{above_<value>} and \verb{below_<value>}.
 }
 \description{
 Summarises each patient's outcome in a simulation's base case by the

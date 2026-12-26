@@ -28562,6 +28562,10 @@ Done: summation and label nodes (model column, checks, engine, diagram, grid), `
 
 Done: lifetime horizon, carbon footprint (new R/pex_cohort_tools_f.R); resource use per period and patient statistics (new R/pex_sim_tools_f.R); leave_queue() and the resource log (R/pex_des_f.R, R/pex_des_resources_f.R); transition counts with Dirichlet, multinomial logit transitions and forecasts (new R/pex_data_tools_f.R); tables with a second key (R/pex_expr_f.R, R/pex_model_f.R and the places that build tables, the grid). Tests written in test-pex_cohort_tools_f.R, test-pex_sim_tools_f.R, test-pex_data_tools_f.R and test-pex_expr_f.R, not run (D157). Smoke checks: HIV horizon 26 years; HIV emissions 16,393 and 18,099 kg (difference 1,706); beds example with 200 beds: use rises to 100% by year 3, and with patients leaving the queue at death, 404 and 450 left; logit equal to nnet; forecasts linear 1,567 to 1,812 for 2025-2029; lookup(lt, 60, 1) = 0.03.
 
+## Batch 15 of the survey's other gaps (items 196-206; D363)
+
+Done: diagram shares and the cohort animation card with stepping; run on demand and the watch window in the Status panel; tints in the grids; patient event stepping; chart builder (`pex_chart_data()`, `pex_chart()`), templates (`pex_fill_template()`), precomputed results (`pex_precompute()`) in new R/pex_custom_f.R and app cards; drag-to-zoom on every app plot; example clinic_sim; article developers.Rmd. Tests written in test-pex_custom_f.R, test-pex_plot_f.R, test-pex_des_f.R and test-pex_app_f.R, not run (D157). Smoke checks: charts drawn; template gives the ICER 6,276; nine precomputed combinations, Combination optimal in all; clinic utilization 88% and 60%.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

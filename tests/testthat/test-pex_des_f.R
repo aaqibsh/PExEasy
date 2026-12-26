@@ -3266,3 +3266,16 @@ test_that("a warm-up and costs of the resources", {
   x$resources$cost_per_use[b] <- -5
   expect_true(any(grepl("cost per use must be", pex_validate(.pex_as_model(x))$message)))
 })
+
+test_that("the clinic example's patients wait for doctors and some leave (item 205)", {
+  skip_on_cran()
+  m <- pex_example("clinic_sim")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  x <- unclass(m)
+  x$settings$patients <- 400L
+  r <- pex_run(.pex_as_model(x))
+  expect_true(all(r$resources$utilization > 0 & r$resources$utilization <= 1))
+  expect_true(all(r$patients$waited >= 0))
+  left <- tapply(r$patients$left, r$patients$strategy, sum)
+  expect_true(left[["Usual care"]] >= left[["Nurse triage"]])
+})

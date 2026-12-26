@@ -5555,3 +5555,80 @@ pex_event_effects <- function(model) {
     outcomes = data.frame(variable = c("cost", "qaly"), kind = c("cost", "qaly"),
                           accrual = "instant"))
 }
+
+# A clinic's patient flow (item 205), an operations example of the constrained
+# engine: patients arrive over a week and wait for one of the doctors, whose
+# number is a parameter (a scenario has four); a patient who waits longer than
+# their patience leaves unseen (leave_queue(), item 189) and costs a later
+# visit. With nurse triage, a nurse sees each patient first and resolves some
+# without a doctor. Times are in years, the parameters in minutes.
+.pex_example_clinic_sim <- function() {
+  per_year <- "525960"
+  pv <- c(n_doctors = 3, consult_min = 20, triage_consult_min = 18, patience_min = 60,
+          p_resolved = 0.3, c_doctor = 40, c_nurse = 12, c_unseen = 60, q_unseen = 0.002)
+  triage <- "strategy == \"Nurse triage\""
+  pex_model(
+    type = "des",
+    name = "Clinic patient flow: doctors, waits and nurse triage",
+    description = paste(
+      "An operations example: 1,400 patients arrive at a clinic over a week and wait for",
+      "one of its doctors, each consultation lasting 20 minutes on average. A patient who",
+      "has waited an hour leaves unseen and costs a later visit. With nurse triage, a",
+      "nurse sees each patient first and resolves 30% of them, and the others see a",
+      "doctor for 18 minutes. The results show the waits, the doctors' use and the",
+      "patients who left; the scenario has four doctors."),
+    settings = pex_settings(discount_costs = 0, discount_effects = 0, comparator = "Usual care",
+                            patients = 1400L, constrained = TRUE,
+                            arrival = "runif(1, 0, 7 / 365.25)", wtp = 20000),
+    strategies = data.frame(name = c("Usual care", "Nurse triage"),
+                            description = c("Every patient waits for a doctor",
+                                            "A nurse sees each patient first")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Doctors on duty", "Mean consultation (minutes)",
+                      "Mean consultation after triage (minutes)",
+                      "Longest wait before leaving (minutes)",
+                      "Share resolved by the nurse", "Cost of a consultation",
+                      "Cost of a nurse's triage", "Cost of a patient leaving unseen",
+                      "QALYs lost by a patient leaving unseen"),
+      value = unname(pv),
+      dist = c("fixed", "gamma", "gamma", "gamma", "beta", "gamma", "gamma", "gamma", "gamma"),
+      se = c(NA, 3, 3, 15, 0.05, 8, 3, 15, 0.0005)),
+    resources = data.frame(name = "doctors", description = "Doctors on duty", kind = "units",
+                           expression = "n_doctors", cost_per_use = NA_real_),
+    items = data.frame(
+      name = c("u_triage", "resolved", "consult", "got", "waited", "left", "c_visit",
+               "q_visit"),
+      description = c("A random number for triage", "Resolved by the nurse",
+                      "Consultation length (years)", "Has a doctor",
+                      "Wait for a doctor (minutes)", "Left unseen (1) or not (0)",
+                      "Cost at the event", "QALYs at the event"),
+      level = c("patient", rep("patient_strategy", 7L)),
+      expression = c("runif(1)", paste(triage, "&& u_triage < p_resolved"),
+                     paste0("rexp(1, ", per_year, " / ifelse(", triage,
+                            ", triage_consult_min, consult_min))"),
+                     "FALSE", "0", "0", "0", "0"),
+      output = c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, FALSE, FALSE)),
+    events = data.frame(name = c("start", "done", "give_up"),
+                        description = c("Asks for a doctor", "Consultation ends",
+                                        "Stops waiting")),
+    reactions = data.frame(
+      event = c("", "start", "start", "start", "start", "start", "start", "start",
+                "done", "done", "done", "give_up", "give_up", "give_up", "give_up"),
+      action = c("schedule", "set", "end", "set", "set", "schedule", "schedule", "remove",
+                 "set", "release", "end", "set", "set", "set", "end"),
+      target = c("start", "c_visit", "", "got", "waited", "done", "give_up", "give_up",
+                 "c_visit", "doctors", "", "left", "c_visit", "q_visit", ""),
+      expression = c("0", "c_nurse", "", "seize(doctors)",
+                     paste0("ifelse(had_to_queue(doctors) == 1, queue_time(doctors), 0) * ",
+                            per_year), "time + consult",
+                     paste0("time + patience_min / ", per_year), "", "c_doctor", "start", "",
+                     "ifelse(leave_queue(doctors), 1, 0)", "ifelse(left == 1, c_unseen, 0)",
+                     "ifelse(left == 1, -q_unseen, 0)", ""),
+      condition = c("", triage, "resolved", "!resolved", "got", "got", "!got && !resolved",
+                    "got", "", "", "", "", "", "", "left == 1")),
+    outcomes = data.frame(variable = c("c_visit", "q_visit"), kind = c("cost", "qaly"),
+                          accrual = "instant", description = c("Costs", "QALYs")),
+    scenarios = data.frame(scenario = "Four doctors", input = "n_doctors", value = 4)
+  )
+}

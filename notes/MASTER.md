@@ -329,17 +329,17 @@ buildable ones of most use, in batches 10 to 15, tests written but not run. Item
 | 193 | Forecasts for the budget impact | Population or uptake projected from past years (survey F11). | Low | S | Done |
 | 194 | Transitions from a multinomial logistic regression | Fitted to patient records, as hesim's (survey E29). | Low | M | Done |
 | 195 | Tables with several columns | Lookup tables by two values, such as age and sex (survey D14). | Low | M | Done |
-| 196 | The cohort's movement animated | Each state's share over the cycles on the diagram, with play (survey L27). | Low | S | Chosen |
-| 197 | Run on demand | The base case run by a button for large models (survey L47). | Low | S | Chosen |
-| 198 | A watch window | Chosen values and results kept in view while editing (survey M08). | Low | S | Chosen |
-| 199 | Colors for inputs and outputs in the tables | Uncertain inputs, formulas and results told apart (survey M11). | Low | S | Chosen |
-| 200 | Stepping through a run | Previous and next through a cohort's cycles and a patient's events (survey M15). | Low | S | Chosen |
-| 201 | A chart builder | Any variable in a chart of one's choice (survey K16). | Med | M | Chosen |
-| 202 | Report templates | Text of one's own with placeholders filled with the results (survey K23). | Med | M | Chosen |
-| 203 | Results precomputed for others | Results for combinations of inputs in a file others can browse (survey K32). | Low | M | Chosen |
-| 204 | Zoom by dragging on plots | Without a charting library (survey K18, item 149). | Low | S | Chosen |
-| 205 | An operations example | A clinic's patient flow (survey N27). | Low | S | Chosen |
-| 206 | A developer guide | How the code is laid out, built, tested and extended (survey N17). | Low | S | Chosen |
+| 196 | The cohort's movement animated | Each state's share over the cycles on the diagram, with play (survey L27). | Low | S | Done |
+| 197 | Run on demand | The base case run by a button for large models (survey L47). | Low | S | Done |
+| 198 | A watch window | Chosen values and results kept in view while editing (survey M08). | Low | S | Done |
+| 199 | Colors for inputs and outputs in the tables | Uncertain inputs, formulas and results told apart (survey M11). | Low | S | Done |
+| 200 | Stepping through a run | Previous and next through a cohort's cycles and a patient's events (survey M15). | Low | S | Done |
+| 201 | A chart builder | Any variable in a chart of one's choice (survey K16). | Med | M | Done |
+| 202 | Report templates | Text of one's own with placeholders filled with the results (survey K23). | Med | M | Done |
+| 203 | Results precomputed for others | Results for combinations of inputs in a file others can browse (survey K32). | Low | M | Done |
+| 204 | Zoom by dragging on plots | Without a charting library (survey K18, item 149). | Low | S | Done |
+| 205 | An operations example | A clinic's patient flow (survey N27). | Low | S | Done |
+| 206 | A developer guide | How the code is laid out, built, tested and extended (survey N17). | Low | S | Done |
 
 ### Not recommended
 

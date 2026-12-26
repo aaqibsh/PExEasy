@@ -43,6 +43,8 @@ navbar:
           href: reference/index.html
         - text: "Run times"
           href: articles/pexeasy_run_times.html
+        - text: "A guide for developers"
+          href: articles/developers.html
         - text: "Changes in each version"
           href: news/index.html
   right:
@@ -156,6 +158,8 @@ reference:
       - pex_patient_history
       - pex_plot_style
       - pex_plot_frame
+      - pex_chart
+      - pex_chart_data
       - pex_patient_spread
       - pex_resource_use
       - pex_patient_statistics
@@ -268,6 +272,8 @@ reference:
       - pex_report
       - pex_methods
       - pex_lay_summary
+      - pex_fill_template
+      - pex_precompute
       - pex_submission_tables
       - pex_slides
       - pex_cheers

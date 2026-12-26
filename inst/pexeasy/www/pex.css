@@ -808,3 +808,29 @@ html:not(.pex-view-guided) .pex-guided {
     padding: 0.75rem;
   }
 }
+
+/* Inputs and outputs told apart (item 199): formulas, uncertain parameters
+   (a distribution other than fixed) and results tables. The tints are
+   transparent, so they read in light and dark mode alike. */
+.pex-grid-table input.pex-formula {
+  background-color: rgba(234, 179, 8, 0.12);
+}
+.pex-grid-table tr[data-dist]:not([data-dist="fixed"]):not([data-dist=""]) td.pex-key-value input {
+  background-color: rgba(46, 160, 67, 0.13);
+}
+.pex-table table {
+  background-color: rgba(59, 130, 246, 0.05);
+}
+.pex-color-key span {
+  display: inline-block;
+  padding: 0 0.4rem;
+  margin-right: 0.5rem;
+  border-radius: 3px;
+}
+.pex-color-key .pex-key-formula { background-color: rgba(234, 179, 8, 0.12); }
+.pex-color-key .pex-key-uncertain { background-color: rgba(46, 160, 67, 0.13); }
+.pex-color-key .pex-key-result { background-color: rgba(59, 130, 246, 0.08); }
+/* The watch window in the Status panel (item 198). */
+.pex-watch table {
+  font-size: 0.85rem;
+}

@@ -1033,3 +1033,12 @@ test_that("pex_plot_summary() draws the four panels (item 133)", {
   grDevices::dev.off()
   expect_true(file.exists(f))
 })
+
+test_that("the state diagram shows each state's share of the cohort (item 196)", {
+  m <- pex_example("hiv")
+  tr <- pex_run(m)$trace$Monotherapy
+  svg <- pex_diagram_svg(m, "Monotherapy", shares = tr[3L, ])
+  expect_match(svg, "class=\"sf\"", fixed = TRUE)
+  expect_match(svg, paste0(format(round(100 * tr[3L, 1L], 1), nsmall = 1), "%"), fixed = TRUE)
+  expect_error(pex_diagram_svg(m, shares = 1), "named by state")
+})

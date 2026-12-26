@@ -11,7 +11,8 @@ pex_diagram_svg(
   interactive = FALSE,
   collapse = NULL,
   reduce = FALSE,
-  labels = c("name", "description")
+  labels = c("name", "description"),
+  shares = NULL
 )
 }
 \arguments{
@@ -40,6 +41,11 @@ only (item 183).}
 \item{labels}{For a decision tree, \code{"name"} (the default) writes each
 node's name on its branch, \code{"description"} its description, in which
 \code{{name}} shows the base value of a parameter or a calculation (item 186).}
+
+\item{shares}{For a Markov or partitioned survival model, each state's
+share of the cohort, named by state, such as a row of the trace of
+\code{\link[=pex_run]{pex_run()}}: written under the state's name and filling its box from the
+bottom (item 196).}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

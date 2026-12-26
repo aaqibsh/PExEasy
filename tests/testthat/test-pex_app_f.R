@@ -3388,3 +3388,15 @@ test_that("glossary terms have sources and \"i\" buttons show them (D309)", {
   expect_match(html, "https://doi.org/10.1016/j.jval.2012.06.014", fixed = TRUE)
   expect_null(.pex_term_source("Complement (C)"))
 })
+
+test_that("the model runs only when asked, and the watch window shows values (items 197, 198)", {
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(run_on_demand = TRUE)
+    expect_null(base_run()$results)
+    expect_true(isTRUE(base_run()$on_demand))
+    session$setInputs(run_cohort = 1)
+    expect_false(is.null(base_run()$results))
+    session$setInputs(watch_items = "c_zido")
+    expect_match(paste(output$watch_table), "2,278", fixed = TRUE)
+  })
+})
