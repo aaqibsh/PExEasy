@@ -269,7 +269,9 @@ print.pex_cheers <- function(x, ...) {
     if (nrow(sc) > 0L) paste0("scenarios: ", .pex_and(unique(sc$scenario))))
   inputs <- unique(sc$input)
   wanted <- c("discount rates", if (!des) "time horizon")
-  varied <- c(if (any(c("discount_costs", "discount_effects") %in% inputs)) "discount rates",
+  varied <- c(if (any(.pex_discount_names %in% c(inputs, if (!des && !tree) p$name))) {
+                "discount rates"
+              },
               if (!des && "time_horizon" %in% inputs) "time horizon")
   ran <- c(dsa = "one-way", threshold = "threshold", oneway = "optimal-strategy",
            twoway = "two-way", scenarios = "scenario", psa = "probabilistic")
@@ -696,6 +698,11 @@ li { margin: 0.2em 0; }"
       } else {
         paste0("Costs were discounted at ", rate(rc), " per year and QALYs and life years at ",
                rate(re), " per year", .pex_after_text(s), ", ", timing, ".")
+      },
+      if (!tree && length(dp <- intersect(.pex_discount_names, model$parameters$name)) > 0L) {
+        paste0("The sensitivity analyses varied the discount rate",
+               if (length(dp) > 1L) "s", " as the parameter", if (length(dp) > 1L) "s", " ",
+               .pex_and(.pex_q(dp)), ".")
       },
       paste0("Outcomes: ",
              if (length(cats) == 0L) {

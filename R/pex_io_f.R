@@ -728,6 +728,9 @@ pex_to_r_script <- function(model, path = NULL) {
            if (isTRUE(a$psa_sampling %in% c("latin", "sobol"))) {
              paste0('sampling = "', a$psa_sampling, '"')
            },
+           if (isTRUE(is.finite(a$psa_target_se) && a$psa_target_se > 0)) {
+             paste0("target_se = ", num(a$psa_target_se))
+           },
            if (isTRUE(a$psa_scenario %in% .pex_psa_scenario_choices(model))) {
              paste0("scenario = ", .pex_r_str(a$psa_scenario))
            })

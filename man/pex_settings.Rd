@@ -41,7 +41,11 @@ pex_settings(
 years).}
 
 \item{discount_costs, discount_effects}{Annual discount rates for costs and
-for effects (QALYs and life years), e.g. \code{0.035} for 3.5\%.}
+for effects (QALYs and life years), e.g. \code{0.035} for 3.5\%. In a Markov
+or partitioned survival model, a parameter of the same name holds the
+rate (item 109): its value is this rate, and its DSA range and
+distribution vary the rate in the one-way analyses and the PSA; a
+scenario that changes the parameter changes the rate.}
 
 \item{discount_timing}{When each cycle is discounted: \code{"start"} uses
 \eqn{(1 + r)^{-(t - 1) h}} (the first cycle is undiscounted), \code{"end"}

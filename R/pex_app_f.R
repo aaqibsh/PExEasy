@@ -878,7 +878,9 @@ pexeasy_app <- function(model = NULL) {
     "with utility 0.5 count as half a QALY each."),
   "Discounting" = paste(
     "Future costs and effects are valued less than present ones. A 3.5%",
-    "annual rate means a cost next year counts as 1/1.035 of today's."),
+    "annual rate means a cost next year counts as 1/1.035 of today's. To vary",
+    "a rate in the one-way analyses or the PSA, add a parameter called",
+    "discount_costs or discount_effects: its value is the rate here."),
   "Within-cycle correction" = paste(
     "Transitions happen at any time within a cycle, not all at its start or",
     "end. The trapezoidal (half-cycle) correction counts the average of the",
@@ -3364,6 +3366,10 @@ pexeasy_app <- function(model = NULL) {
                                      updateOn = "blur"),
                  shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
                                      width = "10rem", updateOn = "blur"),
+                 # Optional (item 100): more samples until the INMB's standard
+                 # error is at most this.
+                 shiny::numericInput("psa_target_se", "Target SE of the INMB (optional)", NA,
+                                     min = 0, width = "13rem", updateOn = "blur"),
                  shiny::selectInput("psa_sampling", "Sampling",
                                     c("Random (Monte Carlo)" = "random",
                                       "Latin hypercube" = "latin",
@@ -4027,6 +4033,7 @@ pexeasy_app <- function(model = NULL) {
   # The inputs of the analysis settings (D83). The discount rate of the
   # population is shown in percent.
   analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
+                        psa_target_se = "psa_target_se",
                         psa_wtp_max = "wtp_max", th_low = "threshold_low",
                         th_high = "threshold_high", tw_x_low = "twoway_x_low",
                         tw_x_high = "twoway_x_high", tw_y_low = "twoway_y_low",
@@ -7788,7 +7795,10 @@ pexeasy_app <- function(model = NULL) {
       } else {
         "random"
       }
-      list(n = round(n), cores = cores, seed = seed, sampling = sampling)
+      target <- input$psa_target_se
+      target <- if (is.numeric(target) && length(target) == 1L && is.finite(target) &&
+                    target > 0) target
+      list(n = round(n), cores = cores, seed = seed, sampling = sampling, target = target)
     }
     run_psa_here <- function(m, s, scenario) {
       out <- tryCatch(
@@ -7796,7 +7806,8 @@ pexeasy_app <- function(model = NULL) {
           pex_run_psa(m, n_sim = s$n, seed = s$seed,
                       chunk_size = max(100L, ceiling(s$n / 20)),
                       progress = function(done, total) shiny::setProgress(done / total),
-                      cores = s$cores, scenario = scenario, sampling = s$sampling)
+                      cores = s$cores, scenario = scenario, sampling = s$sampling,
+                      target_se = s$target, max_sim = max(s$n, 20000L))
         }),
         error = analysis_error)
       if (!is.null(out)) psa_res(list(res = out, version = results_version()))
@@ -7883,7 +7894,12 @@ pexeasy_app <- function(model = NULL) {
       # The workers are counted once the base case has run, whose speed says
       # whether they are worth starting.
       start_analysis(s$n, function() {
-        workers <- if (des) pool_workers(s$n, shiny::isolate(sim_res())$seconds) else 1L
+        # A target standard error runs again with more samples, here only.
+        workers <- if (des && is.null(s$target)) {
+          pool_workers(s$n, shiny::isolate(sim_res())$seconds)
+        } else {
+          1L
+        }
         if (workers > 1L) run_psa_pool(m, s, scenario, workers) else run_psa_here(m, s, scenario)
       }, cores = if (des && web) pool_workers(s$n) else s$cores)
     })
@@ -8124,6 +8140,17 @@ pexeasy_app <- function(model = NULL) {
         if (any(sets)) {
           shiny::div(class = "alert alert-light py-2", "Samples for the PSA:",
                      shiny::tags$ul(lapply(chk$message[sets], shiny::tags$li)))
+        },
+        if (!is.null(pc <- attr(p, "precision"))) {
+          cur <- p$model$settings$currency
+          shiny::div(class = "alert alert-light py-2", paste0(
+            "The PSA took ", pc$n_sim, " samples for a standard error of the mean INMB of ",
+            .pex_money(pc$se, cur, 2), if (pc$reached) {
+              paste0(" (target ", .pex_money(pc$target_se, cur, 2), ").")
+            } else {
+              paste0(", above the target of ", .pex_money(pc$target_se, cur, 2),
+                     " at the most samples allowed.")
+            }))
         })
     })
     output$psa_drivers <- shiny::renderUI({

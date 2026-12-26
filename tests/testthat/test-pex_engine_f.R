@@ -1355,6 +1355,36 @@ test_that("discount rates can change in several steps (D261)", {
   expect_true(all(is.na(flat$settings$discount_costs_after)))
 })
 
+test_that("a parameter called discount_costs holds the rate in the DSA and PSA (item 109)", {
+  m <- pex_example("hiv")
+  extra <- m$parameters[1, ]
+  extra[c("name", "description", "dist", "source", "unit")] <- c("discount_costs", "", "uniform",
+                                                                 "", "")
+  extra[c("value", "se", "min", "max", "dsa_low", "dsa_high")] <- c(0.5, NA, 0, 0.06, 0, 0.06)
+  d <- m
+  d$parameters <- rbind(m$parameters, extra)
+  d <- .pex_as_model(unclass(d))
+  expect_equal(d$parameters$value[d$parameters$name == "discount_costs"], 0.06)
+  expect_equal(pex_run(d)$summary, pex_run(m)$summary)
+  expect_false(any(grepl("discount_costs", pex_validate(d)$item)))
+  none <- m
+  none$settings$discount_costs <- 0
+  runs <- pex_run_dsa(d)$runs
+  low <- runs[runs$parameter == "discount_costs" & runs$bound == "low", ]
+  expect_equal(low$cost, pex_run(none)$summary$cost)
+  psa <- pex_run_psa(d, n_sim = 3, seed = 2)
+  one <- d
+  one$settings$discount_costs <- psa$params[2, "discount_costs"]
+  one$parameters$value <- psa$params[2, one$parameters$name]
+  expect_equal(unname(psa$cost[2, ]), pex_run(one)$summary$cost)
+  d$scenarios <- data.frame(scenario = "None", input = "discount_costs", value = "0")
+  expect_equal(pex_apply_scenario(d, "None")$settings$discount_costs, 0)
+  bad <- d
+  bad$parameters$dist[bad$parameters$name == "discount_costs"] <- "normal"
+  bad$parameters$se[bad$parameters$name == "discount_costs"] <- 0.1
+  expect_error(pex_run_psa(bad, n_sim = 20, seed = 1), "less than 1 per year")
+})
+
 test_that("parameters typed in months or per week are made years (D262)", {
   m <- pex_example("hiv")
   base <- pex_run(m)$summary

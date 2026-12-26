@@ -263,6 +263,8 @@
     # Categories counted in the costs of the perspective chosen (D278).
     cat_w = .pex_cat_weights(model),
     r_e = s$discount_effects, disc_times = .pex_discount_times(s),
+    # Parameters that hold the discount rates (item 109).
+    disc_pars = intersect(.pex_discount_names, model$parameters$name),
     # Rates that change after some years (D249).
     disc_after = s$discount_after %||% NA_real_,
     r_c_after = s$discount_costs_after %||% NA_real_,
@@ -297,8 +299,15 @@
 # rates `r_after` (one for every change, or one each; a missing one keeps the
 # rate before): each rate holds for its period's years, so a factor is the
 # product over the periods of (1 + rate)^-(the years of the period before t),
-# with one change (1 + r)^-min(t, a) (1 + r')^-max(t - a, 0).
+# with one change (1 + r)^-min(t, a) (1 + r')^-max(t - a, 0). Several rates
+# `r`, one per run (item 109), give a runs x times matrix.
 .pex_discount_factors <- function(r, times, after = NA_real_, r_after = NA_real_) {
+  if (length(r) > 1L) {
+    u <- unique(r)
+    f <- matrix(vapply(u, .pex_discount_factors, numeric(length(times)), times = times,
+                       after = after, r_after = r_after), nrow = length(times))
+    return(t(f)[match(r, u), , drop = FALSE])
+  }
   if (all(is.na(after))) return((1 + r)^(-times))
   rates <- c(r, rep_len(r_after, length(after)))
   for (k in seq_along(rates)[-1L]) if (is.na(rates[k])) rates[k] <- rates[k - 1L]
@@ -524,8 +533,23 @@
     years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
   }
 
-  df_c <- .pex_discount_factors(prep$r_c, prep$disc_times, prep$disc_after, prep$r_c_after)
-  df_e <- .pex_discount_factors(prep$r_e, prep$disc_times, prep$disc_after, prep$r_e_after)
+  # Each run's rate from a parameter that holds it (item 109), one number when
+  # all runs have the same; the factors are then runs x cycles.
+  run_rate <- function(k, rate) {
+    if (!(k %in% prep$disc_pars)) return(rate)
+    r <- unname(pm[, k])
+    bad <- which(!is.finite(r) | r < 0 | r >= 1)
+    if (length(bad) > 0L) {
+      stop("The discount rate of the parameter ", .pex_q(k), " is ", format(r[bad[1L]]),
+           " in ", label(bad[1L]), "; it must be at least 0 and less than 1 per year.",
+           call. = FALSE)
+    }
+    if (all(r == r[1L])) r[1L] else r
+  }
+  df_c <- .pex_discount_factors(run_rate("discount_costs", prep$r_c), prep$disc_times,
+                                prep$disc_after, prep$r_c_after)
+  df_e <- .pex_discount_factors(run_rate("discount_effects", prep$r_e), prep$disc_times,
+                                prep$disc_after, prep$r_e_after)
   tunnels <- which(L > 1L)
   plain <- which(L == 1L)
   alive <- which(!prep$dead)
@@ -1176,8 +1200,8 @@
         occ <- occupancy(m_prev, m_new, t)
         occ_t <- list()
         for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]], t)
-        dfc <- df_c[t]
-        dfe <- df_e[t]
+        dfc <- if (is.matrix(df_c)) df_c[, t] else df_c[t]
+        dfe <- if (is.matrix(df_e)) df_e[, t] else df_e[t]
 
         q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
         if (normed) q_t <- q_t * u_fac
@@ -1204,7 +1228,7 @@
           c_tot <- c_tot + c_t * cat_w[c]
           if (keep_cycles) {
             cyc_cat[t, c] <- c_t[1L]
-            cyc_cat_d[t, c] <- c_t[1L] * dfc
+            cyc_cat_d[t, c] <- c_t[1L] * dfc[1L]
           }
           if (budget_years > 0L) {
             for (y in years_of[[t]]) cat_y[, y, c] <- cat_y[, y, c] + year_share[y, t] * c_t
@@ -1288,7 +1312,8 @@
       out$by_state[[nm]] <- by_state
       out$cycles[[nm]] <- data.frame(
         cycle = seq_len(N), time = (seq_len(N) - 1) * h,
-        df_cost = df_c, df_effect = df_e,
+        df_cost = if (is.matrix(df_c)) df_c[1L, ] else df_c,
+        df_effect = if (is.matrix(df_e)) df_e[1L, ] else df_e,
         cost = cyc[, 1L], qaly = cyc[, 2L], ly = cyc[, 3L],
         cost_disc = cyc[, 4L], qaly_disc = cyc[, 5L], ly_disc = cyc[, 6L]
       )

@@ -14,7 +14,9 @@ pex_run_psa(
   progress = NULL,
   cores = 1L,
   scenario = NULL,
-  sampling = c("random", "latin", "sobol")
+  sampling = c("random", "latin", "sobol"),
+  target_se = NULL,
+  max_sim = 100000L
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -59,6 +61,19 @@ PSA, so the two analyses differ by the scenario, not by the samples.}
 hypercube, which covers each distribution evenly) or \code{"sobol"} (randomly
 shifted Sobol points, even in every pair of parameters too); see
 \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}.}
+
+\item{target_se}{With a number, the PSA takes as many samples as needed
+for the Monte Carlo standard error of the mean incremental net monetary
+benefit of each strategy against the comparator, at the model's
+threshold, to be at most this amount (item 100): it runs \code{n_sim}
+samples, estimates from their spread how many it needs and runs again
+with that many, at most five times and at most \code{max_sim} samples. The
+result is exactly the PSA of its final number of samples with \code{seed},
+and its attribute \code{"precision"} gives the target, the standard error
+reached, the number of samples and whether the target was met. \code{NULL}
+(the default) runs \code{n_sim} samples.}
+
+\item{max_sim}{The most samples \code{target_se} may take.}
 
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 

@@ -113,6 +113,9 @@
                             "correction", "discount_timing", "discount_steps")
 # The settings among them whose values are words.
 .pex_scenario_words <- c("correction", "discount_timing", "discount_steps")
+# The parameters that hold a cohort model's discount rates (item 109): their
+# value is the setting's, and their DSA range and distribution vary the rate.
+.pex_discount_names <- c("discount_costs", "discount_effects")
 .pex_base_label <- "Base case"
 # The name of the subgroups' results together (D87).
 .pex_population_label <- "Population"
@@ -132,7 +135,11 @@
 #' @param n_cycles Number of cycles (time horizon = `n_cycles * cycle_length`
 #'   years).
 #' @param discount_costs,discount_effects Annual discount rates for costs and
-#'   for effects (QALYs and life years), e.g. `0.035` for 3.5%.
+#'   for effects (QALYs and life years), e.g. `0.035` for 3.5%. In a Markov
+#'   or partitioned survival model, a parameter of the same name holds the
+#'   rate (item 109): its value is this rate, and its DSA range and
+#'   distribution vary the rate in the one-way analyses and the PSA; a
+#'   scenario that changes the parameter changes the rate.
 #' @param discount_timing When each cycle is discounted: `"start"` uses
 #'   \eqn{(1 + r)^{-(t - 1) h}} (the first cycle is undiscounted), `"end"`
 #'   uses \eqn{(1 + r)^{-t h}} and `"middle"` uses
@@ -673,6 +680,10 @@ pex_apply_preset <- function(model, preset) {
 #' @param psa_sampling How the probabilistic analysis draws its samples:
 #'   `"random"` (simple Monte Carlo), `"latin"` (a Latin hypercube) or
 #'   `"sobol"` (randomly shifted Sobol points); see [pex_sample_parameters()].
+#' @param psa_target_se A target for the Monte Carlo standard error of the
+#'   mean incremental net monetary benefit: with a number, the app's PSA, and
+#'   the R script's, takes as many samples as it needs, starting from
+#'   `psa_samples` ([pex_run_psa()]'s `target_se`); `NA` runs `psa_samples`.
 #' @param general_qalys The expected QALYs of the general population of the
 #'   same age and sex over the rest of their lives, discounted as the model's,
 #'   for the severity of the condition ([pex_severity()]); `NA` gives no
@@ -699,7 +710,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
                                   population_years = 10, population_discount = NA,
                                   budget_categories = NULL, replicate_runs = 20,
                                   replicate_patients = NULL, psa_scenario = NA,
-                                  psa_sampling = "random", general_qalys = NA) {
+                                  psa_sampling = "random", general_qalys = NA,
+                                  psa_target_se = NA) {
   number <- function(v, arg, count = FALSE) {
     if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
@@ -767,7 +779,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
       stop("pex_analysis_settings(): 'psa_sampling' must be \"random\" or \"latin\".",
            call. = FALSE)
     },
-    general_qalys = number(general_qalys, "general_qalys")
+    general_qalys = number(general_qalys, "general_qalys"),
+    psa_target_se = number(psa_target_se, "psa_target_se")
   )
 }
 
@@ -2253,6 +2266,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
   natural_outcomes <- .pex_norm_natural_outcomes(x[["natural_outcomes"]])
   value_order <- c("utility", "qaly", cost_categories$name, natural_outcomes$name)
   nodes <- .pex_norm_nodes(x[["nodes"]])
+  parameters <- .pex_norm_parameters(x[["parameters"]])
+  if (type %in% c("markov", "psm")) {
+    for (k in intersect(.pex_discount_names, parameters$name)) {
+      parameters$value[parameters$name == k] <- settings[[k]]
+    }
+  }
 
   model <- list(
     spec_version = .pex_spec_version,
@@ -2265,7 +2284,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     strategies = strategies,
     cost_categories = cost_categories,
     natural_outcomes = natural_outcomes,
-    parameters = .pex_norm_parameters(x[["parameters"]]),
+    parameters = parameters,
     correlations = .pex_norm_correlations(x[["correlations"]]),
     samples = .pex_norm_samples(x[["samples"]]),
     dirichlet = .pex_norm_dirichlet(x[["dirichlet"]]),
@@ -2399,6 +2418,17 @@ pex_set_samples <- function(model, samples, set = "Samples",
       log$add("warning", "Settings", k, "The discount rate for ", lab, " is ",
               signif(100 * v, 4), "% per year, which is unusually high (guidelines ",
               "use about 1.5% to 5%).")
+    }
+    # A parameter of the setting's name holds the rate (item 109), per year.
+    row <- match(k, model$parameters$name)
+    if (is.na(row)) next
+    unit <- model$parameters$unit[row] %||% ""
+    if (model$type %in% c("markov", "psm") && !(unit %in% c("", "years", "per year"))) {
+      log$add("error", "Parameters", k, "The parameter ", .pex_q(k), " holds the discount ",
+              "rate for ", lab, " per year: leave its unit blank.")
+    } else if (model$type == "des") {
+      log$add("warning", "Parameters", k, "A simulation takes its discount rate for ", lab,
+              " from the settings: the parameter ", .pex_q(k), " does not change it.")
     }
   }
   # Rates that change after some years (D249), in one or more steps (D261),
@@ -3723,6 +3753,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   if (!is.null(dg) && nrow(dg) > 0L) {
     used <- union(used, dg$parameter[dg$group %in% dg$group[dg$parameter %in% used]])
   }
+  # The parameters that hold the discount rates are used by the engine (item 109).
+  if (model$type %in% c("markov", "psm")) used <- union(used, .pex_discount_names)
   report <- function(section, label, names) {
     names <- setdiff(names, used)
     if (length(names) == 0L) return(invisible())
@@ -3783,7 +3815,10 @@ pex_set_samples <- function(model, samples, set = "Samples",
       return(paste0(lab, "the name is longer than ", .pex_max_name_chars, " characters."))
     }
     if (!nzchar(input)) return(paste0(lab, "choose what the scenario changes."))
-    if (input %in% settings && input %in% c(par, calc)) {
+    # A parameter that holds a discount rate is that setting (item 109).
+    same <- input %in% .pex_discount_names && input %in% par && !tree &&
+      model$type != "des"
+    if (input %in% settings && input %in% c(par, calc) && !same) {
       return(paste0(lab, .pex_q(input), " is both a setting and a parameter or ",
                     "calculation; rename the parameter or calculation."))
     }

@@ -206,7 +206,7 @@ submodels of general simulation platforms.
 | 97 | A spider diagram | The outcome as each parameter moves from its low to its high value, one line per parameter; 4 tools (G05). | Med | S | Done |
 | 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Proposed |
 | 99 | User-defined functions in formulas | A function written once in the model and used in many formulas, inside the formula sandbox; 4 tools (D06). | Med | M | Proposed |
-| 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Proposed |
+| 100 | The number of PSA samples set by a target precision | Sampling stops when the net benefit's standard error, or the CEAC, is within a chosen tolerance; 4 tools (H34). | Med | S | Done |
 | 101 | Net benefit plotted across willingness to pay | Each strategy's expected net benefit against the threshold; 2 tools (H42). | Low | S | Done |
 | 102 | Scatter plots of sampled inputs against outputs | Which inputs drive the PSA's results, seen sample by sample; 3 tools (H45). | Low | S | Done |
 | 103 | Documented run times | An article with timings of the examples in R and on the website; 10 tools document theirs (L53). | Med | S | Proposed |
@@ -214,7 +214,7 @@ submodels of general simulation platforms.
 | 106 | More decision-tree analysis | Bayes' revision, logic nodes, linked subtrees and several decisions in one tree; 2 or 3 tools each (A04, A07, A10, A12). | Low | L | Proposed |
 | 107 | Resource and queue statistics | Use, waiting times and queue lengths of shared resources in simulations; 5 tools (K12). | Low | M | Proposed |
 | 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). Done as T27, just before the release. | Med | M | In T27 |
-| 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Proposed |
+| 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Done |
 
 ### Not recommended
 

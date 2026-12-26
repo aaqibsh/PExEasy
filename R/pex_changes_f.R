@@ -97,7 +97,8 @@
   replicate_runs = "Repeated runs: number of runs",
   replicate_patients = "Repeated runs: numbers of patients", psa_scenario = "PSA: scenario",
   psa_sampling = "PSA: sampling",
-  general_qalys = "Severity: expected QALYs of the general population")
+  general_qalys = "Severity: expected QALYs of the general population",
+  psa_target_se = "PSA: target standard error of the INMB")
 
 # Values as text: numbers with `digits` significant digits and never in
 # scientific notation, TRUE and FALSE as "yes" and "no", missing values blank.

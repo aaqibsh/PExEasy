@@ -28430,6 +28430,10 @@ R/pex_expr_f.R (`.pex_stats_funs`, `.pex_stats_flags`, the check of their calls,
 
 New R/pex_plot_psa_f.R (four exported plots, topic `pex_psa_plots`, _pkgdown.yml) and test-pex_plot_psa_f.R (run once: 11 passed). App: the card *More plots of the samples* on the probabilistic page (its kind and input saved with the session), and *Spider diagram* in the one-way card's Show. The spider's axis is the change from the base case value as a share of it, or the position in the range when a base value is 0; the histogram counts samples, its density scaled to the counts.
 
+## 11.215 PSA samples by a target precision and discount rates as parameters (items 100, 109)
+
+Item 100: `pex_run_psa(target_se, max_sim)` runs `n_sim` samples, then as many as the spread of the INMB asks for (a tenth more, at least twice as many), at most five rounds and `max_sim`; each round is the PSA of its number of samples with the seed, so the result is exactly that PSA (attribute `precision`, shown by `summary()` and under the app's PSA). `pex_analysis_settings(psa_target_se)`, the R script, the changes list and the app's box (a simulation with a target runs in one worker on the website). Item 109 (D336): `.pex_discount_names`; the sync in `.pex_as_model()`; per-run rates in `.pex_engine()` and `.pex_discount_factors()`; `.pex_apply_changes()` routes the parameter to the setting; the checks exempt it from unused parameters and from the scenario name clash, refuse a time unit and warn in a simulation; methods and CHEERS name it; the glossary's Discounting says how. Tests: one block each in test-pex_engine_f.R and test-pex_analysis_f.R (run once, both pass); no test changed. Checked by hand on the HIV example: the DSA's 0% run equals the model with costs undiscounted, the PSA's rates stay in the uniform range and a 0% scenario changes the rate.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

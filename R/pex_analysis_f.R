@@ -2446,6 +2446,17 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #'   hypercube, which covers each distribution evenly) or `"sobol"` (randomly
 #'   shifted Sobol points, even in every pair of parameters too); see
 #'   [pex_sample_parameters()].
+#' @param target_se With a number, the PSA takes as many samples as needed
+#'   for the Monte Carlo standard error of the mean incremental net monetary
+#'   benefit of each strategy against the comparator, at the model's
+#'   threshold, to be at most this amount (item 100): it runs `n_sim`
+#'   samples, estimates from their spread how many it needs and runs again
+#'   with that many, at most five times and at most `max_sim` samples. The
+#'   result is exactly the PSA of its final number of samples with `seed`,
+#'   and its attribute `"precision"` gives the target, the standard error
+#'   reached, the number of samples and whether the target was met. `NULL`
+#'   (the default) runs `n_sim` samples.
+#' @param max_sim The most samples `target_se` may take.
 #'
 #' @param x A `pex_psa` object from `pex_run_psa()` or [pex_psa()].
 #' @param row.names,optional Not used; for compatibility with the generic.
@@ -2493,14 +2504,49 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #' summary(short)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL, cores = 1L, scenario = NULL,
-                        sampling = c("random", "latin", "sobol")) {
+                        sampling = c("random", "latin", "sobol"), target_se = NULL,
+                        max_sim = 100000L) {
   model <- .pex_read_model(model, "pex_run_psa")
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   sampling <- .pex_match_arg(sampling, "sampling", "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
-  .pex_psa_samples(model, .pex_psa_begin(model, scenario), n_sim, seed, chunk_size, progress,
-                   cores, sampling)
+  begin <- .pex_psa_begin(model, scenario)
+  if (is.null(target_se)) {
+    return(.pex_psa_samples(model, begin, n_sim, seed, chunk_size, progress, cores, sampling))
+  }
+  if (!is.numeric(target_se) || length(target_se) != 1L || !is.finite(target_se) ||
+      target_se <= 0) {
+    stop("pex_run_psa(): 'target_se' must be a number above 0, or NULL.", call. = FALSE)
+  }
+  max_sim <- .pex_check_n(max_sim, "max_sim", max = 1e6)
+  if (max_sim < n_sim) {
+    stop("pex_run_psa(): 'max_sim' must be at least 'n_sim'.", call. = FALSE)
+  }
+  # Each round runs the PSA of n samples from the start, so the result is
+  # that of its final n with this seed; the spread of a round's net
+  # benefits gives the n of the next, with a tenth more for its own error.
+  n <- n_sim
+  for (round in 1:5) {
+    psa <- .pex_psa_samples(model, begin, n, seed, chunk_size, progress, cores, sampling)
+    se <- .pex_psa_inmb_se(psa)
+    if (se <= target_se || n >= max_sim || round == 5L) break
+    n <- min(max_sim, max(2L * n, ceiling(1.1 * n * (se / target_se)^2)))
+  }
+  attr(psa, "precision") <- list(target_se = target_se, se = se, n_sim = n,
+                                 reached = se <= target_se, rounds = round)
+  psa
+}
+
+# The largest Monte Carlo standard error of a PSA's mean incremental net
+# monetary benefit, of each strategy against the comparator at the model's
+# threshold (of the net benefit, for a model of one strategy).
+.pex_psa_inmb_se <- function(psa) {
+  wtp <- psa$model$settings$wtp
+  nmb <- wtp * psa$qaly - psa$cost
+  comp <- match(.pex_comparator(psa$model), psa$strategies)
+  inc <- if (ncol(nmb) > 1L) nmb[, -comp, drop = FALSE] - nmb[, comp] else nmb
+  max(apply(inc, 2L, stats::sd)) / sqrt(nrow(nmb))
 }
 
 # The model a PSA runs (.pex_psa_model()) after the checks and the base case's
@@ -2741,7 +2787,7 @@ summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
   structure(list(results = results, pairwise = pairwise, prob_cost_effective = prob,
                  comparator = comparator, wtp = wtp, n_sim = object$n_sim,
                  currency = model$settings$currency, scenario = object$scenario,
-                 checks = object$checks),
+                 checks = object$checks, precision = attr(object, "precision")),
             class = "pex_psa_summary")
 }
 
@@ -2777,6 +2823,14 @@ print.pex_psa_summary <- function(x, ...) {
       " per QALY:\n", sep = "")
   pr <- x$prob_cost_effective
   cat(paste0("  ", pr$strategy, ": ", .pex_fmt(pr$prob, 3), collapse = "\n"), "\n")
+  pc <- x$precision
+  if (!is.null(pc)) {
+    cat("\nSamples chosen for a standard error of the mean INMB of at most ",
+        .pex_money(pc$target_se, x$currency, 2), ": ", pc$n_sim, " samples give ",
+        .pex_money(pc$se, x$currency, 2),
+        if (!pc$reached) " (the target was not reached within the most samples allowed)",
+        ".\n", sep = "")
+  }
   chk <- x$checks
   sets <- chk$section == "Samples"
   if (any(!sets)) {
@@ -5946,9 +6000,16 @@ print.pex_oneway <- function(x, ...) {
   x <- unclass(model)
   for (k in seq_len(nrow(ch))) {
     input <- ch$input[k]
-    if (ch$kind[k] == "parameter") {
+    kind <- ch$kind[k]
+    # A parameter that holds a cohort model's discount rate changes the
+    # setting, whose value it takes (item 109).
+    if (kind == "parameter" && input %in% .pex_discount_names &&
+        x$type %in% c("markov", "psm")) {
+      kind <- "setting"
+    }
+    if (kind == "parameter") {
       x$parameters$value[x$parameters$name == input] <- ch$number[k]
-    } else if (ch$kind[k] == "calculation") {
+    } else if (kind == "calculation") {
       row <- x$calculations$name == input
       base <- paste0("(\n", x$calculations$expression[row][1L], "\n)")
       x$calculations$expression[row] <-

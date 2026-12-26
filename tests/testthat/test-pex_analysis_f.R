@@ -1214,6 +1214,20 @@ test_that("PSA in chunks gives the same answer as one batch", {
   expect_error(pex_run_psa(m, n_sim = 5, chunk_size = 2.5), "of at least 1")
 })
 
+test_that("a target standard error sets the number of PSA samples (item 100)", {
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 20, seed = 3, target_se = 300)
+  pc <- attr(psa, "precision")
+  expect_true(pc$reached && pc$se <= 300 && pc$n_sim == psa$n_sim && pc$n_sim > 20)
+  expect_equal(psa$cost, pex_run_psa(m, n_sim = pc$n_sim, seed = 3)$cost)
+  capped <- attr(pex_run_psa(m, n_sim = 20, seed = 3, target_se = 1e-6, max_sim = 40),
+                 "precision")
+  expect_false(capped$reached)
+  expect_equal(capped$n_sim, 40)
+  expect_error(pex_run_psa(m, n_sim = 20, target_se = 0), "a number above 0")
+  expect_error(pex_run_psa(m, n_sim = 20, target_se = 1, max_sim = 10), "at least 'n_sim'")
+})
+
 test_that("PSA summary reports means and intervals", {
   psa <- pex_run_psa(pex_test_three_state(), n_sim = 50, seed = 1)
   sm <- summary(psa, wtp = 20000)

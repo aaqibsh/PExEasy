@@ -27,7 +27,8 @@ pex_analysis_settings(
   replicate_patients = NULL,
   psa_scenario = NA,
   psa_sampling = "random",
-  general_qalys = NA
+  general_qalys = NA,
+  psa_target_se = NA
 )
 }
 \arguments{
@@ -87,6 +88,11 @@ app runs (\code{\link[=pex_run_psa]{pex_run_psa()}}); \code{NA} runs that of the
 same age and sex over the rest of their lives, discounted as the model's,
 for the severity of the condition (\code{\link[=pex_severity]{pex_severity()}}); \code{NA} gives no
 severity weight.}
+
+\item{psa_target_se}{A target for the Monte Carlo standard error of the
+mean incremental net monetary benefit: with a number, the app's PSA, and
+the R script's, takes as many samples as it needs, starting from
+\code{psa_samples} (\code{\link[=pex_run_psa]{pex_run_psa()}}'s \code{target_se}); \code{NA} runs \code{psa_samples}.}
 }
 \value{
 A list of analysis settings, for the \code{analysis_settings} argument
