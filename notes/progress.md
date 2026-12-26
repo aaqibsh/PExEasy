@@ -28534,6 +28534,10 @@ Built: `.pex_tree_expand()` (linked subtrees) with the nodes column `link`, `pex
 
 Built: `seize(r, priority)` (checks, translation, .pex_res_seize()), `warmup` setting with checks and app input, resource cost columns, .pex_res_summary(warmup, costs) and the table's cost columns. Tests written, not run: test-pex_des_f.R.
 
+## Batch 8 of the survey's gaps (items 129, 130; D356)
+
+Built: `R/pex_present_f.R` (`pex_import_inputs()`, the presenter view's UI and server, slider ranges); app: Present page, import dialog, own templates (JS store pexeasy_templates). Tests written, not run: test-pex_present_f.R (new).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

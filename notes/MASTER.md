@@ -245,8 +245,8 @@ not run; the others are deferred below.
 | 126 | A strategy left out of the analyses | A strategy kept in the model but left out of every analysis; survey J17. | Med | S | Done |
 | 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualized care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Med | M | Done |
 | 128 | Transparency of a model's workings | Each cycle's transition matrix and calculations on screen, expected-value checks saved with the model, and one R script that reruns every analysis and the report; survey M09, M19, M20. | High | M | Done |
-| 129 | A presenter view | Chosen inputs as sliders with the results updating live, for meetings with stakeholders; survey L23, L25, L26. | High | M | Chosen |
-| 130 | Own pieces and templates; inputs from another model | Pieces and templates of one's own kept in the browser, and chosen inputs imported from another model file; survey L14, D15. | Med | S | Chosen |
+| 129 | A presenter view | Chosen inputs as sliders with the results updating live, for meetings with stakeholders; survey L23, L25, L26. | High | M | Done |
+| 130 | Own pieces and templates; inputs from another model | Pieces and templates of one's own kept in the browser, and chosen inputs imported from another model file; survey L14, D15. | Med | S | Done |
 | 131 | Independent probabilities combined | A formula function that combines independent probabilities, 1 - (1 - p1)(1 - p2); survey B10. | Low | S | Done |
 | 132 | Tree editing and risk profiles | A node inserted between a node and its branches, and each option's risk profile (the chance of each payoff); survey A09, A28. | Low | S | Done |
 | 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Med | S | Done |

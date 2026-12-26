@@ -204,6 +204,48 @@
     }
   });
 
+  // Templates of the user's own (item 130), kept as the versions are:
+  // "pex-templates" with {op: "save", name, json}, {op: "forget", name} or
+  // {op: "forget_all"}; those of earlier visits go to R once connected
+  // (input stored_templates).
+  var TEMPLATES = "pexeasy_templates";
+  function readStore(key) {
+    try {
+      var all = JSON.parse(window.localStorage.getItem(key) || "{}");
+      return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  window.Shiny.addCustomMessageHandler("pex-templates", function (msg) {
+    if (msg.op === "forget_all") {
+      try { window.localStorage.removeItem(TEMPLATES); } catch (e) { /* none kept */ }
+      return;
+    }
+    var all = readStore(TEMPLATES);
+    if (msg.op === "save" && typeof msg.json === "string") {
+      all[msg.name] = { json: msg.json, time: new Date().toLocaleString() };
+    } else if (msg.op === "forget") {
+      delete all[msg.name];
+    }
+    try {
+      window.localStorage.setItem(TEMPLATES, JSON.stringify(all));
+    } catch (e) {
+      window.Shiny.setInputValue("versions_full", Date.now(), { priority: "event" });
+    }
+  });
+  window.jQuery(document).one("shiny:connected", function () {
+    var all = readStore(TEMPLATES);
+    var list = Object.keys(all).filter(function (name) {
+      return all[name] && typeof all[name].json === "string";
+    }).map(function (name) {
+      return { name: name, json: all[name].json, time: all[name].time || "" };
+    });
+    if (list.length > 0) {
+      window.Shiny.setInputValue("stored_templates", { items: list }, { priority: "event" });
+    }
+  });
+
   window.jQuery(document).one("shiny:connected", function () {
     var all = readVersions();
     var list = Object.keys(all).filter(function (name) {

@@ -237,6 +237,7 @@ reference:
       - pex_read_heemod
       - pex_changes
       - pex_compare_versions
+      - pex_import_inputs
       - pex_add_note
       - pex_exercises
       - pex_report

@@ -2154,7 +2154,10 @@ pexeasy_app <- function(model = NULL) {
       .pex_guided("parameters"),
       .pex_grid_div("grid_parameters"),
       shiny::div(class = "pex-actions",
-                 shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
+                 shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions"),
+                 # Inputs from another model (item 130).
+                 shiny::actionButton("imp_open", "Import inputs from another model",
+                                     class = "btn-outline-secondary")),
       bslib::accordion(
         open = FALSE,
         # A parameter's distribution from what its source reports, drawn as
@@ -4040,6 +4043,14 @@ pexeasy_app <- function(model = NULL) {
                                  accept = ".json"),
                 shiny::actionButton("chg_opened", "Compare with the model as opened",
                                     class = "mb-3 align-self-start"),
+                # Templates of one's own, kept in this browser (item 130).
+                shiny::div(class = "pex-inline",
+                           shiny::textInput("tpl_name", "Keep this model as a template named",
+                                            "", width = "16rem"),
+                           shiny::actionButton("tpl_save", "Keep as a template",
+                                               class = "pex-btn-inline"),
+                           shiny::actionButton("tpl_forget", "Forget the template",
+                                               class = "pex-btn-inline btn-outline-secondary")),
                 # Versions kept under names (D307), also in this browser (D344).
                 shiny::div(class = "pex-inline",
                            shiny::textInput("ver_name", "Keep this version as", "",
@@ -4114,6 +4125,8 @@ pexeasy_app <- function(model = NULL) {
     footer = .pex_welcome(),
     bslib::nav_panel("Build", build),
     bslib::nav_panel("Results", results),
+    # A presenter view for meetings (item 129).
+    bslib::nav_panel("Present", .pex_present_ui()),
     bslib::nav_panel("Sensitivity", sensitivity),
     bslib::nav_panel("Save and export", export),
     bslib::nav_panel("Help", help),
@@ -4867,6 +4880,7 @@ pexeasy_app <- function(model = NULL) {
       kept(NULL)
       session$sendCustomMessage("pex-keep", "")
       session$sendCustomMessage("pex-versions", list(op = "forget_all"))
+      session$sendCustomMessage("pex-templates", list(op = "forget_all"))
       shiny::showNotification(paste("This browser's copy of the model and kept versions are",
                                     "forgotten, and nothing is kept in it for the rest of",
                                     "this visit."), duration = 8)
@@ -5420,7 +5434,12 @@ pexeasy_app <- function(model = NULL) {
         shiny::selectInput(
           "nm_template_kind",
           "Or open a template of a common decision problem, with illustrative values to replace",
-          .pex_templates, width = "100%"),
+          c(.pex_templates,
+            # Templates of the user's own, kept in this browser (item 130).
+            if (length(kept_templates()) > 0L) {
+              list(`Your templates` = stats::setNames(paste0("own:", names(kept_templates())),
+                                                      names(kept_templates())))
+            }), width = "100%"),
         footer = shiny::tagList(
           shiny::actionButton("nm_template", "Open the template"),
           shiny::modalButton("Cancel"),
@@ -5457,6 +5476,11 @@ pexeasy_app <- function(model = NULL) {
     })
     shiny::observeEvent(input$nm_template, {
       kind <- input$nm_template_kind
+      if (isTRUE(startsWith(kind, "own:"))) {
+        own <- kept_templates()[[substring(kind, 5L)]]
+        if (!is.null(own)) replace_model(own)
+        return()
+      }
       replace_model(if (is.null(kind) || kind == "chronic") {
         .pex_new_model()
       } else if (kind == "sequences") {
@@ -9825,6 +9849,116 @@ pexeasy_app <- function(model = NULL) {
       }
       shiny::showNotification(paste0("Kept as '", name, "'."), type = "message")
     })
+    # Templates of the user's own (item 130): kept in this browser, offered
+    # when a new model is started.
+    kept_templates <- shiny::reactiveVal(list())
+    shiny::observeEvent(input$tpl_save, {
+      name <- trimws(input$tpl_name %||% "")
+      if (!nzchar(name)) name <- model()$name
+      t <- kept_templates()
+      t[[name]] <- full_model()
+      kept_templates(t)
+      shiny::updateTextInput(session, "tpl_name", value = "")
+      if (keep_copy) {
+        session$sendCustomMessage("pex-templates", list(op = "save", name = name,
+                                                        json = pex_to_json(t[[name]], FALSE)))
+      }
+      shiny::showNotification(paste0("Kept as the template '", name, "': Start a new model ",
+                                     "offers it."), type = "message")
+    })
+    shiny::observeEvent(input$stored_templates, once = TRUE, {
+      x <- input$stored_templates
+      x <- if (is.list(x)) x$items
+      if (!is.list(x)) return()
+      t <- kept_templates()
+      for (item in x) {
+        if (!is.list(item) || !is.character(item$name) || length(item$name) != 1L ||
+            !is.character(item$json) || item$name %in% names(t)) next
+        m <- tryCatch(suppressWarnings(pex_from_json(item$json)), error = \(e) NULL)
+        if (!is.null(m)) t[[item$name]] <- m
+      }
+      kept_templates(t)
+    })
+    shiny::observeEvent(input$tpl_forget, {
+      name <- trimws(input$tpl_name %||% "")
+      t <- kept_templates()
+      if (!name %in% names(t)) {
+        return(shiny::showNotification("Write the name of a template you kept.",
+                                       type = "warning"))
+      }
+      t[[name]] <- NULL
+      kept_templates(t)
+      session$sendCustomMessage("pex-templates", list(op = "forget", name = name))
+      shiny::showNotification(paste0("The template '", name, "' is forgotten."),
+                              type = "message")
+    })
+    # Inputs imported from another model (item 130): a file, or a template or
+    # version kept in this browser.
+    imp_source <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$imp_open, {
+      own <- c(names(kept_templates()), names(kept_versions()))
+      shiny::showModal(shiny::modalDialog(
+        title = "Import inputs from another model",
+        shiny::p(class = "text-muted",
+                 "Parameters, calculations and tables of another model replace those of",
+                 "the same names here, and the others are added. Undo takes the import back."),
+        shiny::fileInput("imp_file", "A model file (.json)", accept = ".json"),
+        if (length(own) > 0L) {
+          shiny::selectInput("imp_kept", "Or a template or version kept in this browser",
+                             c("Choose one" = "", own))
+        },
+        shiny::uiOutput("imp_choices"),
+        footer = shiny::tagList(shiny::modalButton("Cancel"),
+                                shiny::actionButton("imp_apply", "Import",
+                                                    class = "btn-primary")),
+        size = "l", easyClose = TRUE))
+    })
+    shiny::observeEvent(input$imp_file, {
+      imp_source(read_model_file(input$imp_file$datapath))
+    })
+    shiny::observeEvent(input$imp_kept, {
+      nm <- input$imp_kept %||% ""
+      if (!nzchar(nm)) return()
+      imp_source(kept_templates()[[nm]] %||% kept_versions()[[nm]])
+    })
+    output$imp_choices <- shiny::renderUI({
+      src <- imp_source()
+      if (is.null(src)) return(shiny::p(class = "text-muted", "Choose the model first."))
+      shiny::tagList(
+        shiny::checkboxGroupInput("imp_parameters", "Parameters", src$parameters$name,
+                                  selected = src$parameters$name, inline = TRUE),
+        if (nrow(src$calculations) > 0L) {
+          shiny::checkboxGroupInput("imp_calculations", "Calculations", src$calculations$name,
+                                    inline = TRUE)
+        },
+        if (nrow(src$tables) > 0L) {
+          shiny::checkboxGroupInput("imp_tables", "Tables", unique(src$tables$name),
+                                    inline = TRUE)
+        })
+    })
+    shiny::observeEvent(input$imp_apply, {
+      src <- imp_source()
+      if (is.null(src)) return(shiny::showNotification("Choose the model first.",
+                                                       type = "warning"))
+      out <- tryCatch(pex_import_inputs(model(), src,
+                                        parameters = input$imp_parameters %||% character(0),
+                                        calculations = input$imp_calculations %||% character(0),
+                                        tables = input$imp_tables %||% character(0)),
+                      error = function(e) conditionMessage(e))
+      if (is.character(out)) {
+        return(shiny::showNotification(sub("^pex_import_inputs\\(\\): ", "", out),
+                                       type = "error", duration = 10))
+      }
+      n <- lengths(attr(out, "imported"))
+      attr(out, "imported") <- NULL
+      shiny::removeModal()
+      set_model(out)
+      for (sec in c("parameters", "calculations", "tables")) push_grid(sec)
+      shiny::showNotification(paste0("Imported ", n[["parameters"]], " parameters, ",
+                                     n[["calculations"]], " calculations and ", n[["tables"]],
+                                     " tables."), type = "message")
+    })
+    .pex_present_server(input, output, session, model, set_model, push_grid)
     # The versions this browser kept in earlier visits (D344), once; a name
     # kept in this visit already stays as it is.
     shiny::observeEvent(input$stored_versions, once = TRUE, {
