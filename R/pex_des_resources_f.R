@@ -280,4 +280,5 @@
 .pex_res_note <- paste(
   "Each strategy's patients share their own units. Use and queues are averaged over time,",
   "from the start to the resource's last change; the waits are those of the patients who",
-  "got a unit after queuing, not of those still waiting at the end.")
+  "got a unit after queuing, not of those still waiting at the end. Units are those at the",
+  "start; with units over time, the share in use is of the units the resource had.")
