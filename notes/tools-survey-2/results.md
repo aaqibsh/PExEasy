@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-128 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+130 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 372 | 40 | 63 | 1 |
+| With the updates | 373 | 41 | 61 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -483,4 +483,6 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | K18 Interactive plots | Partial | Yes | 2026-12-26 | 7d358d0 |
 | N27 Healthcare operations case studies | Partial | Yes | 2026-12-26 | 7d358d0 |
 | N17 Developer documentation | Partial | Yes | 2026-12-26 | 7d358d0 |
+| E58 Weibull parameterized for network meta-analysis | No | Yes | 2026-12-26 | 9494894 |
+| A17 Canonical probability models (noisy OR, MAX) | No | Partial | 2026-12-26 | b5b9ed6 |
 

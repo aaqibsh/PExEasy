@@ -127,3 +127,5 @@
 "K18","Interactive plots","Partial","Yes","2026-12-26","7d358d0","Pointer readouts (D123) and drag to zoom on every app plot (R/pex_app_f.R)","App. No panning or series toggles."
 "N27","Healthcare operations case studies","Partial","Yes","2026-12-26","7d358d0","pex_example(""clinic_sim""): a clinic's patient flow (R/pex_des_f.R)","App and R; with beds_sim."
 "N17","Developer documentation","Partial","Yes","2026-12-26","7d358d0","Article ""A guide for developers"" (vignettes/articles/developers.Rmd)","Site."
+"E58","Weibull parameterized for network meta-analysis","No","Yes","2026-12-26","9494894","surv_fp(time, b0, b1, p1 = 0) and tp_fp(): log h(t) = b0 + b1 log t, the Weibull of network meta-analyses (R/pex_expr_f.R)","App and R. Fitting is pex_fit_survival()'s Weibull, with shape b1 + 1."
+"A17","Canonical probability models (noisy OR, MAX)","No","Partial","2026-12-26","b5b9ed6","combine_prob() is the noisy-OR of independent causes, 1 - (1 - p1)(1 - p2) (R/pex_expr_f.R)","App and R. No noisy MAX, and no probabilistic networks (master item 144)."
