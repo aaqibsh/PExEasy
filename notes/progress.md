@@ -28590,6 +28590,12 @@ Built as in D367. New file: R/pex_tree_voi_f.R. Smoke checks: exact correction Q
 
 Tests written, not run (D157): test-pex_engine_f.R, test-pex_cohort_tools_f.R, test-pex_optimize_f.R, test-pex_analysis_f.R, test-pex_tree_voi_f.R (new).
 
+## Batch 19: data and statistics (items 214, 228, 229, 233, 234, 235; D368)
+
+Built as in D368. New files: R/pex_regression_f.R, R/pex_app_data_f.R. Smoke checks: logistic and Poisson (with exposure) coefficients equal glm's exactly; a risk equation added to the HIV model runs, its covariances as correlations; a formula profile (40 + time) enters the linear predictor; a call to system() in a formula is refused; tests match t.test() and cor(); smoothing and ARIMA forecasts rise with intervals; an EVSI design of one's own gives 2.05, 4.35 and 5.14 per person at 10, 100 and 1,000 people (the built-in normal design 1.11, 3.88, 4.96 with other random numbers), refusals of wrong shapes and constant summaries, the report and ENBS accept it; SMAA acceptabilities add up to 1 by rank and option, ordered weights' central weights follow the order, exact weights with uncertain performance put Y first as the MCDA does (55%); the JSON holds 19 tables of the HIV model with a DSA; testServer: the data panel tests a column, fits a linear regression and adds it; the SMAA panel ranks with ordered weights.
+
+Tests written, not run (D157): test-pex_regression_f.R (new), test-pex_app_data_f.R (new), test-pex_data_tools_f.R, test-pex_analysis_f.R, test-pex_priority_f.R, test-pex_xlsx_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

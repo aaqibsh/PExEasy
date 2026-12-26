@@ -1036,6 +1036,17 @@ test_that("Archimedean and t copulas, shifted distributions, the generator (item
   expect_error(pex_sample_parameters(s, 10, seed = 2), "needs min")
 })
 
+test_that("pex_evsi takes a study design of one's own (item 233)", {
+  psa <- pex_run_psa(pex_example("thr"), n_sim = 1000, seed = 1)
+  own <- function(inputs, n) stats::rnorm(nrow(inputs), inputs$u_successP, 0.2 / sqrt(n))
+  ev <- pex_evsi(psa, "u_successP", own, wtp = 2200, n = c(10, 1000))
+  expect_equal(attr(ev, "design"), "own")
+  expect_true(all(ev$evsi >= 0 & ev$evsi <= attr(ev, "evpi") + 1e-8))
+  expect_equal(ev, pex_evsi(psa, "u_successP", own, wtp = 2200, n = c(10, 1000)))
+  expect_error(pex_evsi(psa, "u_successP", function(inputs, n) 1, wtp = 2200), "a number per")
+  expect_error(pex_evsi(psa, "u_successP", own, wtp = 2200, method = "gaussian"), "regression")
+})
+
 test_that("pex_run_dsa varies tables in their low and high versions (item 215)", {
   m <- pex_example("hiv")
   m$tables <- rbind(m$tables, PExEasy:::.pex_df(list(name = "cost_scale", x = c(0, 100),

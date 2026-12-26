@@ -362,7 +362,7 @@ recommended; each waits on your choice.
 | 211 | Right-truncated survival data | Survey E22. Fits to data seen only when the event happened before a date, beside the delayed entry already there. | Low | S | Done |
 | 212 | A fixed probability turned into a Weibull form | Survey F03. A formula function giving each cycle's Weibull probability that matches a fixed probability over a period, for a chosen shape, such as before calibrating the shape. | Low | S | Done |
 | 213 | Limits on outputs in the optimizer | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Low | S | Done |
-| 214 | Regression models fitted to data | Survey F10. Linear, logistic and Poisson regressions (base R's glm()) of patient data, their coefficients and covariance put into the model as parameters, such as risk equations. | Med | M | Recommended |
+| 214 | Regression models fitted to data | Survey F10. Linear, logistic and Poisson regressions (base R's glm()) of patient data, their coefficients and covariance put into the model as parameters, such as risk equations. | Med | M | Done |
 | 215 | Low and high versions of tables in the one-way analysis | Survey G15. A table's low and high versions, such as a life table 20% lower and higher, as inputs of the one-way analysis and its tornado. | Med | M | Done |
 | 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Low | S | Done |
 | 217 | Value of information by restructuring a tree | Survey I02. The value of knowing a chance node's outcome before choosing, found by moving the node before the decision, as decision-analysis software does. | Med | M | Done |
@@ -376,14 +376,14 @@ recommended; each waits on your choice.
 | 225 | Tables with several value columns | Survey D14. A table read by column name, such as costs by age for several resources. | Low | S | Done |
 | 226 | Competing risks as a mixture model | Survey E27. The probability of each cause and the time to it given that cause, fitted together. | Low | M | Done |
 | 227 | Copulas other than the Gaussian | Survey E76, H17. Clayton, Gumbel, Frank and t copulas for the PSA's dependence, fitted to data by Kendall's tau. | Low | M | Done |
-| 228 | Statistics and tests of data in the app | Survey F09. Summaries, correlations and standard tests of an uploaded table. | Low | M | Optional |
-| 229 | Smoothing and ARIMA forecasts | Survey F11. Exponential smoothing and autoregressive models (base R) beside pex_forecast()'s trends. | Low | S | Optional |
+| 228 | Statistics and tests of data in the app | Survey F09. Summaries, correlations and standard tests of an uploaded table. | Low | M | Done |
+| 229 | Smoothing and ARIMA forecasts | Survey F11. Exponential smoothing and autoregressive models (base R) beside pex_forecast()'s trends. | Low | S | Done |
 | 230 | Shifted distributions | Survey H08. A shift setting for a parameter's distribution; a calculation already gives the shifted values. | Low | S | Done |
 | 231 | Distributions made of others | Survey H09. Sums, compounds and splices of distributions as a parameter's distribution; calculations already give sums. | Low | M | Done |
 | 232 | A choice of random number generator | Survey H27. The generator of the cohort PSA chosen among R's; simulations keep theirs, which their streams need. | Low | S | Done |
-| 233 | Study designs of your own for the EVSI | Survey I22. In R, a design given as a function that simulates the study's data, its EVSI by regression on a summary of the data. | Low | M | Optional |
-| 234 | Benefit-risk with uncertain weights | Survey J25. Stochastic multicriteria acceptability analysis (SMAA) beside the MCDA. | Low | M | Optional |
-| 235 | Results as JSON for other software | Survey K28. Every table of results in one JSON file for dashboards and scripts. | Low | S | Optional |
+| 233 | Study designs of your own for the EVSI | Survey I22. In R, a design given as a function that simulates the study's data, its EVSI by regression on a summary of the data. | Low | M | Done |
+| 234 | Benefit-risk with uncertain weights | Survey J25. Stochastic multicriteria acceptability analysis (SMAA) beside the MCDA. | Low | M | Done |
+| 235 | Results as JSON for other software | Survey K28. Every table of results in one JSON file for dashboards and scripts. | Low | S | Done |
 | 236 | Pieces that cannot be changed | Survey L14. Sealed pieces and templates that others reuse as they are. | Low | S | Optional |
 | 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialog. | Med | M | Optional |
 | 238 | Buttons on the Present page | Survey L23. Buttons that run the PSA or switch scenarios in a meeting. | Low | S | Optional |

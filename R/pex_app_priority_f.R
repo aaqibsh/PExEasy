@@ -66,7 +66,27 @@
       shiny::actionButton("mc_run", "Score the options", class = "mb-2 align-self-start"),
       shiny::uiOutput("mc_note"),
       .pex_table_div("mc_table"),
-      .pex_table_div("mc_ranges")))
+      .pex_table_div("mc_ranges"),
+      # Uncertain weights (item 234): stochastic multicriteria acceptability.
+      shiny::h6(class = "mt-3", "With uncertain weights (SMAA)"),
+      shiny::p(class = "text-muted",
+               "When the weights are not known, or known only in part, many sets of weights",
+               "drawn among those allowed show each option's chance of each rank."),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("sm_weights", "Weights",
+                                    c("Any weights" = "any",
+                                      "In the order of the weights above" = "order",
+                                      "Within a range of the weights above" = "range"),
+                                    width = "18rem"),
+                 shiny::conditionalPanel(
+                   "input.sm_weights == 'range'",
+                   shiny::numericInput("sm_spread", "Each weight within (%)", 50, min = 1,
+                                       max = 100, width = "11rem")),
+                 shiny::actionButton("sm_run", "Rank with uncertain weights",
+                                     class = "pex-btn-inline")),
+      shiny::uiOutput("sm_note"),
+      .pex_table_div("sm_table"),
+      .pex_plot_output("sm_plot", 260, readout = TRUE)))
 }
 
 .pex_priority_server <- function(input, output, session) {
@@ -122,6 +142,50 @@
     names(x)[names(x) == "rank"] <- "Rank"
     x[order(x$Rank), , drop = FALSE]
   }, digits = 1)
+  smaa <- shiny::eventReactive(input$sm_run, {
+    tryCatch({
+      d <- .pex_read_table_text(input$mc_text)
+      crit <- names(d)[-1L]
+      w <- .pex_as_number(trimws(strsplit(input$mc_weights %||% "", ",")[[1L]]))
+      dir <- tolower(trimws(strsplit(input$mc_direction %||% "", ",")[[1L]]))
+      dir <- if (length(dir) && any(nzchar(dir))) dir
+      kind <- input$sm_weights %||% "any"
+      if (kind != "any" && (length(w) != length(crit) || anyNA(w) || sum(w) <= 0)) {
+        stop("Give a weight for each criterion above.", call. = FALSE)
+      }
+      w <- w / sum(w)
+      order <- if (kind == "order") crit[order(-w)]
+      limits <- if (kind == "range") {
+        spread <- (input$sm_spread %||% 50) / 100
+        stats::setNames(lapply(w, \(v) c(max(0, v * (1 - spread)), min(1, v * (1 + spread)))),
+                        crit)
+      }
+      pex_smaa(d, weights = limits, direction = dir, weight_order = order)
+    }, error = function(e) simpleError(sub("^pex_smaa\\(\\): ", "", conditionMessage(e))))
+  })
+  output$sm_note <- shiny::renderUI({
+    x <- smaa()
+    if (inherits(x, "error")) return(failed(x))
+    a <- x$acceptability
+    shiny::p(paste0("First most often: ", rownames(a)[which.max(a[, 1L])], ", in ",
+                    round(100 * max(a[, 1L]), 1), "% of ", format(x$n, big.mark = ","),
+                    " sets of weights."))
+  })
+  output$sm_table <- shiny::renderTable({
+    x <- smaa()
+    if (inherits(x, "error")) return(NULL)
+    a <- round(100 * x$acceptability, 1)
+    colnames(a) <- paste0("Rank ", colnames(a), " (%)")
+    cw <- round(x$central_weights, 3)
+    colnames(cw) <- paste("Central weight:", colnames(cw))
+    data.frame(Option = rownames(a), a, cw,
+               `Confidence (%)` = round(100 * x$confidence, 1), check.names = FALSE)
+  }, na = "")
+  .pex_readout_plot(input, output, "sm_plot", function() {
+    x <- smaa()
+    shiny::validate(shiny::need(inherits(x, "pex_smaa"), "Press Rank with uncertain weights."))
+    plot(x)
+  })
   output$mc_ranges <- shiny::renderTable({
     x <- mcda()
     if (inherits(x, "error")) return(NULL)

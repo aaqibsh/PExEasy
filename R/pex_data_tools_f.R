@@ -493,11 +493,25 @@ pex_add_mlogit <- function(model, fit, profile = NULL, strategies = NULL) {
 #' curve (a straight line in the log odds), each fitted by least squares,
 #' with a prediction interval.
 #'
+#' Two methods of time series follow the recent years more than the early
+#' ones (item 229), for years equally spaced and forecasts on the same
+#' spacing: `"smoothing"`, Holt's exponential smoothing of a level and a
+#' trend ([stats::HoltWinters()] without seasons), and `"arima"`, a linear
+#' trend with autoregressive moving-average errors ([stats::arima()] with the
+#' years as a regressor; with differencing, the trend is a drift). Both need
+#' a series long enough to estimate them, about six years or more, and work
+#' on the scale `scale`.
+#'
 #' @param years,values The past years and their values.
 #' @param future The years to forecast.
-#' @param method `"linear"`, `"growth"` (values above 0) or `"logistic"`
-#'   (shares strictly between 0 and 1).
+#' @param method `"linear"`, `"growth"` (values above 0), `"logistic"`
+#'   (shares strictly between 0 and 1), `"smoothing"` or `"arima"`.
 #' @param level The level of the prediction interval.
+#' @param scale For `"smoothing"` and `"arima"`: `"natural"`, `"log"`
+#'   (values above 0) or `"logit"` (shares strictly between 0 and 1); the
+#'   forecasts and their intervals are brought back from it.
+#' @param order For `"arima"`: the orders of the autoregression, the
+#'   differencing and the moving average, three whole numbers.
 #'
 #' @return A data frame with `year`, `forecast`, `lower` and `upper`.
 #' @seealso [pex_budget_impact()]
@@ -506,8 +520,12 @@ pex_add_mlogit <- function(model, fit, profile = NULL, strategies = NULL) {
 #' @examples
 #' pex_forecast(2019:2024, c(1200, 1260, 1310, 1390, 1450, 1500), 2025:2029)
 #' pex_forecast(2020:2024, c(0.05, 0.09, 0.16, 0.24, 0.33), 2025:2027, "logistic")
-pex_forecast <- function(years, values, future, method = c("linear", "growth", "logistic"),
-                         level = 0.95) {
+#' y <- c(980, 1010, 1070, 1100, 1180, 1210, 1290, 1330, 1390, 1450)
+#' pex_forecast(2015:2024, y, 2025:2027, "smoothing")
+pex_forecast <- function(years, values, future,
+                         method = c("linear", "growth", "logistic", "smoothing", "arima"),
+                         level = 0.95, scale = c("natural", "log", "logit"),
+                         order = c(1, 0, 0)) {
   fn <- "pex_forecast"
   method <- match.arg(method)
   ok <- function(v) is.numeric(v) && length(v) > 0L && all(is.finite(v))
@@ -518,6 +536,10 @@ pex_forecast <- function(years, values, future, method = c("linear", "growth", "
   if (!ok(future)) stop(fn, "(): 'future' must be numbers.", call. = FALSE)
   if (!(is.numeric(level) && length(level) == 1L && level > 0 && level < 1)) {
     stop(fn, "(): 'level' must be between 0 and 1.", call. = FALSE)
+  }
+  if (method %in% c("smoothing", "arima")) {
+    return(.pex_forecast_series(years, values, future, method, level, match.arg(scale),
+                                order, fn))
   }
   link <- switch(method, linear = identity, growth = log, logistic = stats::qlogis)
   inverse <- switch(method, linear = identity, growth = exp, logistic = stats::plogis)
@@ -533,4 +555,57 @@ pex_forecast <- function(years, values, future, method = c("linear", "growth", "
                          level = level)
   data.frame(year = future, forecast = inverse(pred[, "fit"]), lower = inverse(pred[, "lwr"]),
              upper = inverse(pred[, "upr"]))
+}
+
+# Forecasts by exponential smoothing or ARIMA (item 229): equally spaced years,
+# forecasts on the same spacing, on the natural, log or logit scale.
+.pex_forecast_series <- function(years, values, future, method, level, scale, order, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  step <- diff(years)
+  if (any(step <= 0) || any(abs(step - step[1L]) > 1e-8 * max(1, abs(step[1L])))) {
+    refuse("the methods of time series need years equally spaced and in order.")
+  }
+  ahead <- (future - years[length(years)]) / step[1L]
+  if (any(ahead < 1 - 1e-8) || any(abs(ahead - round(ahead)) > 1e-8)) {
+    refuse("'future' must be later years on the spacing of 'years'.")
+  }
+  ahead <- as.integer(round(ahead))
+  link <- switch(scale, natural = identity, log = log, logit = stats::qlogis)
+  inverse <- switch(scale, natural = identity, log = exp, logit = stats::plogis)
+  if (scale == "log" && any(values <= 0)) refuse("the log scale needs values above 0.")
+  if (scale == "logit" && any(values <= 0 | values >= 1)) {
+    refuse("the logit scale needs shares strictly between 0 and 1.")
+  }
+  y <- link(values)
+  h <- max(ahead)
+  z <- stats::qnorm(1 - (1 - level) / 2)
+  if (method == "smoothing") {
+    p <- tryCatch({
+      fit <- stats::HoltWinters(stats::ts(y), gamma = FALSE)
+      stats::predict(fit, n.ahead = h, prediction.interval = TRUE, level = level)
+    }, error = function(e) {
+      refuse("exponential smoothing cannot be fitted to these years (", conditionMessage(e),
+             "); use more years or a straight line.")
+    })
+    mid <- as.numeric(p[, "fit"])
+    lo <- as.numeric(p[, "lwr"])
+    hi <- as.numeric(p[, "upr"])
+  } else {
+    if (!is.numeric(order) || length(order) != 3L || any(!is.finite(order)) ||
+        any(order < 0) || any(order != round(order))) {
+      refuse("'order' must be three whole numbers of 0 or more.")
+    }
+    p <- tryCatch({
+      fit <- stats::arima(y, order = order, xreg = years)
+      stats::predict(fit, n.ahead = h, newxreg = years[length(years)] + step[1L] * seq_len(h))
+    }, error = function(e) {
+      refuse("the ARIMA model cannot be fitted to these years (", conditionMessage(e),
+             "); use more years, a smaller order or a straight line.")
+    })
+    mid <- as.numeric(p$pred)
+    lo <- mid - z * as.numeric(p$se)
+    hi <- mid + z * as.numeric(p$se)
+  }
+  data.frame(year = future, forecast = inverse(mid[ahead]), lower = inverse(lo[ahead]),
+             upper = inverse(hi[ahead]))
 }

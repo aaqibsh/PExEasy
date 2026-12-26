@@ -27,11 +27,13 @@ pex_evsi(
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{parameters}{Names of the parameters the study informs: two for
-\code{"trial_binary"} and \code{"trial_normal"}, else one.}
+\code{"trial_binary"} and \code{"trial_normal"}, one for the other designs given
+by name, and one or more for a design of one's own.}
 
 \item{design}{The study: \code{"binary"}, \code{"trial_binary"}, \code{"normal_known"},
 \code{"trial_normal"}, \code{"poisson"}, \code{"gamma_known"}, \code{"survival"} or
-\code{"trial_survival"}.}
+\code{"trial_survival"}, or a function of \code{inputs} and \code{n} for a study of
+one's own design (see Details).}
 
 \item{n}{Numbers of people in the study (in each group for the two
 trials), whole numbers of at least 1.}
@@ -164,6 +166,16 @@ determine the regression, not the estimates' bias: in the example above, the
 study of 25 people gives 1.12 with a standard error of 0.46. The draws of
 each size start again from the same point of the seeded random numbers, past
 the study's uniforms.
+
+A study of one's own design (item 233) is a function of \code{inputs}, a data
+frame of the PSA's samples of every parameter (a row per sample), and \code{n},
+the people in the study, that simulates the study's data for each sample
+and returns their summary: a number per sample, or a matrix of two
+columns, such as the events in each group of a trial. Its EVSI is then
+estimated by the regression of the net benefits on that summary, as for
+the designs above. The function draws its own random numbers, which start
+at the same point for every size with a \code{seed}, so that the EVSI changes
+smoothly with the size; only the regression method takes it.
 }
 \examples{
 psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)

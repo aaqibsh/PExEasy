@@ -8,8 +8,10 @@ pex_forecast(
   years,
   values,
   future,
-  method = c("linear", "growth", "logistic"),
-  level = 0.95
+  method = c("linear", "growth", "logistic", "smoothing", "arima"),
+  level = 0.95,
+  scale = c("natural", "log", "logit"),
+  order = c(1, 0, 0)
 )
 }
 \arguments{
@@ -17,10 +19,17 @@ pex_forecast(
 
 \item{future}{The years to forecast.}
 
-\item{method}{\code{"linear"}, \code{"growth"} (values above 0) or \code{"logistic"}
-(shares strictly between 0 and 1).}
+\item{method}{\code{"linear"}, \code{"growth"} (values above 0), \code{"logistic"}
+(shares strictly between 0 and 1), \code{"smoothing"} or \code{"arima"}.}
 
 \item{level}{The level of the prediction interval.}
+
+\item{scale}{For \code{"smoothing"} and \code{"arima"}: \code{"natural"}, \code{"log"}
+(values above 0) or \code{"logit"} (shares strictly between 0 and 1); the
+forecasts and their intervals are brought back from it.}
+
+\item{order}{For \code{"arima"}: the orders of the autoregression, the
+differencing and the moving average, three whole numbers.}
 }
 \value{
 A data frame with \code{year}, \code{forecast}, \code{lower} and \code{upper}.
@@ -33,9 +42,21 @@ line in the logarithm) or, for shares between 0 and 1, by a logistic
 curve (a straight line in the log odds), each fitted by least squares,
 with a prediction interval.
 }
+\details{
+Two methods of time series follow the recent years more than the early
+ones (item 229), for years equally spaced and forecasts on the same
+spacing: \code{"smoothing"}, Holt's exponential smoothing of a level and a
+trend (\code{\link[stats:HoltWinters]{stats::HoltWinters()}} without seasons), and \code{"arima"}, a linear
+trend with autoregressive moving-average errors (\code{\link[stats:arima]{stats::arima()}} with the
+years as a regressor; with differencing, the trend is a drift). Both need
+a series long enough to estimate them, about six years or more, and work
+on the scale \code{scale}.
+}
 \examples{
 pex_forecast(2019:2024, c(1200, 1260, 1310, 1390, 1450, 1500), 2025:2029)
 pex_forecast(2020:2024, c(0.05, 0.09, 0.16, 0.24, 0.33), 2025:2027, "logistic")
+y <- c(980, 1010, 1070, 1100, 1180, 1210, 1290, 1330, 1390, 1450)
+pex_forecast(2015:2024, y, 2025:2027, "smoothing")
 }
 \seealso{
 \code{\link[=pex_budget_impact]{pex_budget_impact()}}

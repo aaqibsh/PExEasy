@@ -95,3 +95,14 @@ test_that("the workbook adds the PSA of every scenario and the distributional an
   expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), dcea = list()),
                "'dcea' must be the result of pex_dcea()", fixed = TRUE)
 })
+
+test_that("pex_write_results_json writes every table of results (item 235)", {
+  skip_if_not_installed("jsonlite")
+  f <- tempfile(fileext = ".json")
+  m <- pex_example("hiv")
+  pex_write_results_json(m, f)
+  x <- jsonlite::fromJSON(f)
+  expect_equal(x$format, "PExEasy results")
+  expect_true(all(c("Results", "Incremental", "Trace") %in% names(x$tables)))
+  expect_equal(x$tables$Results$cost, pex_run(m)$summary$cost)
+})

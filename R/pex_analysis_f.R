@@ -4147,12 +4147,24 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
 #' each size start again from the same point of the seeded random numbers, past
 #' the study's uniforms.
 #'
+#' A study of one's own design (item 233) is a function of `inputs`, a data
+#' frame of the PSA's samples of every parameter (a row per sample), and `n`,
+#' the people in the study, that simulates the study's data for each sample
+#' and returns their summary: a number per sample, or a matrix of two
+#' columns, such as the events in each group of a trial. Its EVSI is then
+#' estimated by the regression of the net benefits on that summary, as for
+#' the designs above. The function draws its own random numbers, which start
+#' at the same point for every size with a `seed`, so that the EVSI changes
+#' smoothly with the size; only the regression method takes it.
+#'
 #' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param parameters Names of the parameters the study informs: two for
-#'   `"trial_binary"` and `"trial_normal"`, else one.
+#'   `"trial_binary"` and `"trial_normal"`, one for the other designs given
+#'   by name, and one or more for a design of one's own.
 #' @param design The study: `"binary"`, `"trial_binary"`, `"normal_known"`,
 #'   `"trial_normal"`, `"poisson"`, `"gamma_known"`, `"survival"` or
-#'   `"trial_survival"`.
+#'   `"trial_survival"`, or a function of `inputs` and `n` for a study of
+#'   one's own design (see Details).
 #' @param n Numbers of people in the study (in each group for the two
 #'   trials), whole numbers of at least 1.
 #' @param sd For `"normal_known"`, `"trial_normal"` and `"gamma_known"`
@@ -4202,8 +4214,15 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
                      method = c("regression", "importance", "gaussian", "moment_matching"),
                      n_datasets = 1000L, q = 30L, n_inner = 1000L) {
   .pex_assert_psa(psa)
-  design <- .pex_match_arg(design, "design", "pex_evsi")
+  # A study of one's own design (item 233): a function that simulates its
+  # data's summary for each sample.
+  own_design <- if (is.function(design)) design
+  design <- if (is.null(own_design)) .pex_match_arg(design, "design", "pex_evsi") else "own"
   method <- .pex_match_arg(method, "evsi_method", "pex_evsi")
+  if (!is.null(own_design) && method != "regression") {
+    stop("pex_evsi(): a study of one's own design takes the regression method only.",
+         call. = FALSE)
+  }
   if (method != "regression" && se) {
     stop("pex_evsi(): standard errors are for the regression method only.", call. = FALSE)
   }
@@ -4265,7 +4284,7 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   if (!is.character(parameters)) {
     stop("pex_evsi(): 'parameters' must be parameter names.", call. = FALSE)
   }
-  m <- .pex_evsi_groups[[design]]
+  m <- if (design == "own") max(1L, length(parameters)) else .pex_evsi_groups[[design]]
   if (length(parameters) != m) {
     stop("pex_evsi(): the design ", .pex_q(design), " informs ",
          if (m == 1L) "one parameter" else "two parameters", "; 'parameters' has ",
@@ -4283,7 +4302,7 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
          call. = FALSE)
   }
   n_sim <- nrow(psa$params)
-  if (m == 2L && n_sim < .pex_group_samples(2L)) {
+  if (m == 2L && design != "own" && n_sim < .pex_group_samples(2L)) {
     stop("pex_evsi(): the design ", .pex_q(design), " needs a PSA of at least ",
          .pex_group_samples(2L), " samples; this one has ", n_sim, ".", call. = FALSE)
   }
@@ -4328,8 +4347,11 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   }
   u <- matrix(stats::runif(n_sim * m), n_sim, m)
   # The draws of the standard errors start here again for each size, past the
-  # study's uniforms.
-  start <- if (se && !is.null(seed)) get(".Random.seed", envir = globalenv())
+  # study's uniforms, as do the draws of a study of one's own design.
+  start <- if ((se || design == "own") && !is.null(seed)) {
+    get(".Random.seed", envir = globalenv())
+  }
+  inputs <- if (design == "own") as.data.frame(psa$params)
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
@@ -4340,9 +4362,15 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
     .pex_evsi_mm_setup(psa, x, inb, n_sim, q, n_inner, wtp, ic)
   }
   values <- vapply(n, function(size) {
-    stat <- .pex_evsi_statistic(design, size, x, u, sd, followup, rate)
+    if (design == "own") {
+      if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
+      stat <- .pex_evsi_own_statistic(own_design, inputs, size, n_sim)
+    } else {
+      stat <- .pex_evsi_statistic(design, size, x, u, sd, followup, rate)
+    }
     fit <- switch(method,
-      regression = .pex_evsi_fit(design, stat, inb, se, size, n_sim),
+      regression = if (design == "own") .pex_evsi_own_fit(stat, inb, se, size, n_sim) else
+        .pex_evsi_fit(design, stat, inb, se, size, n_sim),
       importance = .pex_evsi_importance(design, size, x, u, inb, sd, followup, rate,
                                         n_datasets),
       gaussian = .pex_evsi_gaussian(design, size, x, inb, sd, followup, rate),
@@ -4379,7 +4407,51 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 .pex_evsi_groups <- c(binary = 1L, trial_binary = 2L, normal_known = 1L, trial_normal = 2L,
                       poisson = 1L, gamma_known = 1L, survival = 1L, trial_survival = 1L)
 .pex_evsi_arms <- c(.pex_evsi_groups[setdiff(names(.pex_evsi_groups), "trial_survival")],
-                    trial_survival = 2L)
+                    trial_survival = 2L, own = 1L)
+
+# The summary of a study of one's own design (item 233) for `size` people: a
+# number per sample, or two columns, checked.
+.pex_evsi_own_statistic <- function(fun, inputs, size, n_sim) {
+  refuse <- function(...) stop("pex_evsi(): ", ..., call. = FALSE)
+  stat <- tryCatch(fun(inputs, size), error = function(e) {
+    refuse("the study's function fails for ", size, " people: ", conditionMessage(e))
+  })
+  if (is.data.frame(stat)) stat <- as.matrix(stat)
+  if (is.logical(stat)) stat <- stat + 0
+  ok <- is.numeric(stat) && if (is.matrix(stat)) {
+    nrow(stat) == n_sim && ncol(stat) %in% 1:2
+  } else length(stat) == n_sim
+  if (!ok) {
+    refuse("the study's function must return a number per sample of the PSA (", n_sim,
+           "), or a matrix of two columns with a row per sample.")
+  }
+  if (any(!is.finite(stat))) {
+    refuse("the study's function returns values that are not finite numbers for ", size,
+           " people.")
+  }
+  if (is.matrix(stat) && ncol(stat) == 1L) stat <- stat[, 1L]
+  stat
+}
+
+# The regression of the net benefits on the summary of a study of one's own
+# design: a smooth of one statistic, a tensor product of two.
+.pex_evsi_own_fit <- function(stat, inb, se, size, n_sim) {
+  constant <- if (is.matrix(stat)) any(apply(stat, 2L, \(v) all(v == v[1L]))) else
+    all(stat == stat[1L])
+  if (constant) {
+    stop("pex_evsi(): the summary of the study of ", size, " people is the same in every ",
+         "sample, so it can change no decision.", call. = FALSE)
+  }
+  if (!is.matrix(stat)) return(.pex_smooth_fit(stat, inb, posterior = se))
+  if (n_sim < .pex_group_samples(2L)) {
+    stop("pex_evsi(): a summary of two numbers needs a PSA of at least ",
+         .pex_group_samples(2L), " samples; this one has ", n_sim, ".", call. = FALSE)
+  }
+  tryCatch(.pex_tensor_fit(stat, inb, posterior = se), error = function(e) {
+    stop("pex_evsi(): the regression on the two numbers of the study of ", size, " people ",
+         "cannot be fitted: ", conditionMessage(e), call. = FALSE)
+  })
+}
 .pex_evsi_sd_designs <- c("normal_known", "trial_normal", "gamma_known")
 .pex_evsi_followup_designs <- c("poisson", "survival", "trial_survival")
 
@@ -4610,7 +4682,8 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
                       poisson = "Events over people's follow-up",
                       gamma_known = "Mean of a cost or other positive measurement",
                       survival = "Time to an event (its rate)",
-                      trial_survival = "Time to an event in two groups (hazard ratio)")
+                      trial_survival = "Time to an event in two groups (hazard ratio)",
+                      own = "A study of one's own design")
 
 # Whether a result of pex_evsi() or pex_enbs() (attribute `design`) has the
 # standard deviation and the follow-up its design needs.
@@ -4998,11 +5071,12 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
       !all(columns %in% names(x)) ||
       !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
       !all(x$n >= 1) ||
-      !isTRUE(design %in% c(names(.pex_evsi_groups), "given")) ||
+      !isTRUE(design %in% c(names(.pex_evsi_groups), "given", "own")) ||
       !.pex_se_ok(x[["se"]])) {
     return(FALSE)
   }
-  k <- if (design == "given") 1L else .pex_evsi_groups[[design]]
+  k <- if (design == "given") 1L else if (design == "own") max(1L, length(parameters)) else
+    .pex_evsi_groups[[design]]
   groups <- attr(x, "groups")
   # An EVSI estimated elsewhere (D221) names no parameters but its groups.
   study_ok <- if (design == "given") {

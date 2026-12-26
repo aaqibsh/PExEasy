@@ -84,13 +84,15 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
 }
 
 # The sheets of the workbook, a named list of data frames: About first, which
-# says what each other sheet holds and which were left out for their size.
-.pex_xlsx_sheets <- function(model, res, dsa, scenarios, psa, note, extra = list()) {
+# says what each other sheet holds and which were left out for their size
+# (with `limit`; the JSON of the results has no limit, item 235).
+.pex_xlsx_sheets <- function(model, res, dsa, scenarios, psa, note, extra = list(),
+                             limit = TRUE) {
   sheets <- list()
   about <- character()
   add <- function(name, df, what) {
     if (is.null(df) || nrow(df) == 0L) return()
-    if (!.pex_xlsx_fits(df)) {
+    if (limit && !.pex_xlsx_fits(df)) {
       left <- paste0("Left out: its ", nrow(df), " rows and ", length(df), " columns are ",
                      "more than a sheet holds (1,048,575 rows below the header, 16,384 ",
                      "columns). The app's CSV downloads and R hold it.")
@@ -226,6 +228,80 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
               if (is.null(res)) note else "The base case, with the analyses below.",
               unname(about)))
   c(list(About = items), sheets)
+}
+
+#' Write every table of results to a JSON file
+#'
+#' Writes the model's results to one JSON file for dashboards and scripts in
+#' other software (item 235): the tables of [pex_write_xlsx()]'s workbook (the
+#' settings, the inputs, each strategy's results, the comparisons, the full
+#' incremental analysis, the costs by category, the results by state, the
+#' trace and each cycle, a tree's paths or a simulation's patients, the
+#' checks, and the analyses given), each an array of rows named by its
+#' columns, with a description of each table. Values that JSON has no number
+#' for (missing, `Inf`) are `null`; confidential values are left out, as in the
+#' workbook. It needs the jsonlite package.
+#'
+#' @inheritParams pex_write_xlsx
+#' @param file Path of the file to write, usually ending in `.json`.
+#' @return `file`, invisibly.
+#' @seealso [pex_write_xlsx()], [pex_write_json()] for the model file that
+#'   PExEasy opens again.
+#' @examples
+#' if (requireNamespace("jsonlite", quietly = TRUE)) {
+#'   file <- tempfile(fileext = ".json")
+#'   pex_write_results_json(pex_example("hiv"), file)
+#'   names(jsonlite::fromJSON(file)$tables)
+#' }
+#' @export
+pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
+                                   psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
+                                   price_curve = NULL, headroom = NULL, implementation = NULL) {
+  fn <- "pex_write_results_json"
+  model <- .pex_read_model(model, fn)
+  if (!requireNamespace("jsonlite", quietly = TRUE)) {
+    stop(fn, "(): the jsonlite package is needed: install.packages(\"jsonlite\").",
+         call. = FALSE)
+  }
+  if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
+    stop(fn, "(): 'file' must be the path of a file, as one piece of text.", call. = FALSE)
+  }
+  .pex_check_analyses(model, fn, dsa, scenarios, psa, NULL, NULL)
+  .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, fn)
+  .pex_check_dcea_result(dcea, model, fn)
+  .pex_check_price_results(price_curve, headroom, implementation, model, fn)
+  res <- pex_run(model)
+  text <- .pex_results_json(model, res, dsa, scenarios, psa, NULL,
+                            list(psa_scenarios = psa_scenarios, psa_subgroups = psa_subgroups,
+                                 dcea = dcea, price_curve = price_curve, headroom = headroom,
+                                 implementation = implementation))
+  writeLines(text, file, useBytes = TRUE)
+  invisible(file)
+}
+
+# The text of the JSON of the results (item 235): the workbook's tables without
+# its size limit, the About sheet's rows as the tables' descriptions.
+.pex_results_json <- function(model, res, dsa, scenarios, psa, note, extra) {
+  sheets <- .pex_xlsx_sheets(model, res, dsa, scenarios, psa, note, extra, limit = FALSE)
+  about <- sheets$About
+  tables <- sheets[names(sheets) != "About"]
+  # Tables as plain data frames of atomic columns, rows named by nothing.
+  tables <- lapply(tables, function(df) {
+    df <- as.data.frame(df, stringsAsFactors = FALSE)
+    df[] <- lapply(df, \(v) if (is.factor(v)) as.character(v) else as.vector(v))
+    row.names(df) <- NULL
+    df
+  })
+  head <- c("Model", "Description", "Type", "Written", "Results")
+  info <- stats::setNames(as.list(about$Value[match(head, about$Item)]),
+                          c("model", "description", "type", "written", "results"))
+  described <- about[!about$Item %in% head, , drop = FALSE]
+  out <- c(list(format = "PExEasy results", pexeasy = .pex_version()), info,
+           list(descriptions = stats::setNames(as.list(described$Value), described$Item),
+                tables = tables))
+  enc2utf8(as.character(jsonlite::toJSON(out, dataframe = "rows", auto_unbox = TRUE,
+                                         digits = NA, na = "null", null = "null",
+                                         pretty = TRUE)))
 }
 
 # The types of model as the About sheet names them, which pex_read_xlsx()

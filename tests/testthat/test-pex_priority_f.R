@@ -23,3 +23,20 @@ test_that("pex_mcda weighs the criteria's values and finds the weights' ranges (
   t <- .pex_read_table_text("option, a\nX, 1\nY, 2.5")
   expect_identical(t$a, c(1, 2.5))
 })
+
+test_that("pex_smaa gives rank acceptabilities with uncertain weights (item 234)", {
+  p <- data.frame(option = c("X", "Y", "Z"), efficacy = c(0.8, 0.9, 0.7),
+                  cost = c(10, 20, 8), safety = c(3, 4, 5))
+  s <- pex_smaa(p, direction = c("higher", "lower", "higher"), n = 2000)
+  expect_equal(unname(rowSums(s$acceptability)), rep(1, 3))
+  expect_equal(unname(colSums(s$acceptability)), rep(1, 3))
+  o <- pex_smaa(p, direction = c("higher", "lower", "higher"), weight_order = "efficacy", n = 2000)
+  first <- !is.na(o$central_weights[, 1L])
+  expect_true(all(o$central_weights[first, "efficacy"] >=
+                    apply(o$central_weights[first, -1L, drop = FALSE], 1L, max)))
+  sd <- data.frame(efficacy = rep(0.05, 3), cost = c(1, 2, 1), safety = rep(0.5, 3))
+  e <- pex_smaa(p, weights = c(0.5, 0.3, 0.2), direction = c("higher", "lower", "higher"),
+                performance_sd = sd, n = 2000)
+  expect_equal(rownames(e$acceptability)[which.max(e$acceptability[, 1L])], "Y")
+  expect_error(pex_smaa(p, weights = c(0.5, 0.3, 0.2)), "performance_sd")
+})

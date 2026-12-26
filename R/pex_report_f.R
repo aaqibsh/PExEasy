@@ -401,10 +401,11 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) || nrow(x) == 0L ||
       !is.numeric(x$n) || !is.numeric(x$evsi) || !all(is.finite(x$n) & x$n >= 1) ||
       !all(is.finite(x$evsi)) || !.pex_se_ok(x[["se"]]) ||
-      !isTRUE(design %in% names(.pex_evsi_groups))) {
+      !isTRUE(design %in% c(names(.pex_evsi_groups), "own"))) {
     return(FALSE)
   }
-  k <- .pex_evsi_groups[[design]]
+  k <- if (design == "own") max(1L, length(attr(x, "parameters"))) else
+    .pex_evsi_groups[[design]]
   is.character(attr(x, "parameters")) && length(attr(x, "parameters")) == k &&
     .pex_evsi_design_ok(x) &&
     one(attr(x, "wtp")) && one(attr(x, "evpi")) && one(attr(x, "evppi")) &&
@@ -2424,6 +2425,9 @@ img, svg { max-width: 100%; height: auto; }
                                  if (attr(evsi, "followup") == 1) " year" else " years",
                                  ", the comparator's group with an event rate of ",
                                  .pex_num_label(attr(evsi, "rate"), 6), " per year"),
+         own = paste0("a study of the analyst's own design that informs ", .pex_and(p),
+                      ", its data summarized by a regression on what the study's function ",
+                      "returns"),
          given = "one whose EVSI was estimated outside PExEasy")
 }
 

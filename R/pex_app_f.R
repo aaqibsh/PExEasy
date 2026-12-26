@@ -2376,6 +2376,8 @@ pexeasy_app <- function(model = NULL) {
           shiny::div(class = "pex-inline",
                      shiny::textInput("dg_name", "Parameter", "c_drug", width = "10rem"),
                      shiny::actionButton("dg_add", "Add the cost per cycle", class = "mt-4"))),
+        # A table of data: statistics, tests and regressions (items 214, 228).
+        .pex_data_panel(),
         # Where each input is used (D271).
         bslib::accordion_panel(
           "Where each input is used",
@@ -4162,7 +4164,12 @@ pexeasy_app <- function(model = NULL) {
                            "costs by category, results by state, the cohort trace and each",
                            "cycle) and the DSA, scenarios and PSA samples while they are up",
                            "to date."),
-                  shiny::downloadButton("dl_xlsx", "Download workbook (.xlsx)")),
+                  shiny::downloadButton("dl_xlsx", "Download workbook (.xlsx)"),
+                  # Every table of results for other software (item 235).
+                  shiny::p(class = "small text-muted mt-2 mb-1",
+                           "Or the same tables in one JSON file, for dashboards and scripts:"),
+                  shiny::downloadButton("dl_results_json", "Download results (.json)",
+                                        class = "btn-sm")),
       bslib::card(bslib::card_header("Report"),
                   shiny::p("A web page that describes the model, its inputs, checks and results,",
                            "with the sensitivity analyses that are up to date. Open it in a",
@@ -9344,6 +9351,7 @@ pexeasy_app <- function(model = NULL) {
     })
     .pex_external_server(input, output, session, psa_res)
     .pex_priority_server(input, output, session)
+    .pex_data_server(input, output, session, model, set_model, push_grid)
 
     # Repeated runs of a simulation (Results > Repeated runs)
     shiny::observeEvent(input$run_rep, {
@@ -10208,6 +10216,33 @@ pexeasy_app <- function(model = NULL) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
           writeBin(.pex_xlsx(list(About = data.frame(
             Item = "Not written", Value = conditionMessage(e)))), file)
+        })
+      })
+    # The workbook's tables as JSON (item 235).
+    output$dl_results_json <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "-results.json"),
+      content = function(file) {
+        tryCatch({
+          note <- web_note()
+          res <- NULL
+          if (is.null(note)) {
+            if (is_des()) simulate()
+            res <- base_run()$results
+            if (is.null(res)) note <- "The model has errors; fix them to export results."
+          }
+          writeLines(.pex_results_json(full_model(), res, fresh(dsa_res()), fresh(scen_res()),
+                                       fresh(psa_res()), note,
+                                       list(psa_scenarios = fresh(psa_all_res()),
+                                            psa_subgroups = fresh(psa_sub_res()),
+                                            dcea = fresh(dcea_res()),
+                                            price_curve = current_price(),
+                                            headroom = current_headroom(),
+                                            implementation = current_implementation())),
+                     file, useBytes = TRUE)
+        }, error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          writeLines(paste0("{\"error\": ", jsonlite::toJSON(conditionMessage(e),
+                                                              auto_unbox = TRUE), "}"), file)
         })
       })
     # When a report or the methods cannot be written, the file says why, as

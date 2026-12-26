@@ -99,6 +99,10 @@ reference:
       - pex_transition_counts
       - pex_add_transition_counts
       - pex_fit_mlogit
+      - pex_fit_regression
+      - pex_add_regression
+      - pex_describe_data
+      - pex_test_data
       - pex_add_mlogit
       - pex_set_distribution
       - pex_elicit
@@ -222,6 +226,7 @@ reference:
       - pex_trial_cea
       - pex_league_table
       - pex_mcda
+      - pex_smaa
       - pex_sample_parameters
       - pex_ceac
       - pex_expected_loss
@@ -270,6 +275,7 @@ reference:
       - pex_to_r_script
       - pex_redact
       - pex_write_xlsx
+      - pex_write_results_json
       - pex_read_xlsx
       - pex_read_heemod
       - pex_changes
