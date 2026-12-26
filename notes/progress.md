@@ -28390,6 +28390,10 @@ R/pex_io_f.R (`.pex_example_cancer_severity()`, name, docs), R/pex_app_f.R (list
 
 R/pex_price_f.R (`.pex_check_price_results()`, `.pex_report_prices()`, `.pex_methods_prices()` and small text helpers; `pex_headroom()` returns its parameter, strategy, best values, base price and currency as attributes; the price curve its samples), R/pex_outcomes_f.R (`pex_implementation()`: shares, population, samples, currency as attributes), R/pex_report_f.R, R/pex_methods_f.R (references Cosh 2007, Fenwick 2008), R/pex_xlsx_f.R (sheets Prices, Value-based prices, Headroom, Implementation), R/pex_io_f.R (script template), R/pex_app_f.R (the headroom kept with the results version, the value of implementation a reactive, both and the current price curve passed to the downloads; the value of implementation now uses the PSA only while it is current). Test added in test-pex_price_f.R (the file passes when run alone).
 
+## 11.205 Payer and societal perspectives in simulations (L38, D278)
+
+R/pex_model_f.R (`.pex_cols$outcomes$perspective`, `.pex_cat_weights()` for simulations, docs), R/pex_des_f.R (normalization, checks, `cost_weights` in the prepared model, totals of each run, patients' costs, yearly totals), R/pex_cost_f.R (`.pex_societal_costs()`, `pex_perspectives()` for simulations), R/pex_report_f.R (the table in a simulation's results), R/pex_app_f.R (results card), R/pex_app_grid_f.R (the outcomes grid's Perspective column). Test added in test-pex_des_f.R (its checks pass when run alone). Changed tests: test-pex_des_f.R, "a simulation model has its sections and settings": the outcomes' names now end with "perspective" (a new column, D278 changed).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

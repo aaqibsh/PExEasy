@@ -1193,6 +1193,7 @@ img, svg { max-width: 100%; height: auto; }
                                `Value without discounting` = fmt(oc$value_undisc),
                                check.names = FALSE),
                     "lllrr", caption = "Outcomes", code = 2L),
+    .pex_report_perspectives(res),
     .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
                     "llr", caption = "Events per patient", code = 2L),

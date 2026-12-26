@@ -287,7 +287,10 @@
                   .pex_col("accrual", "Counted", "select", .pex_des_accruals,
                            labels = c("Over time (per year)", "At events (one-off)",
                                       "Per cycle")),
-                  .pex_col("description", "Description")),
+                  .pex_col("description", "Description"),
+                  # A cost of society's only leaves the payer's totals (L38).
+                  .pex_col("perspective", "Perspective", "select", c("payer", "societal"),
+                           labels = c("Payer", "Society only"), initial = "payer")),
   patient_data = list(.pex_col("patient", "Patient", "number"),
                       .pex_col("variable", "Variable"),
                       .pex_col("value", "Value", "number"))

@@ -9391,6 +9391,14 @@ later), **Open** (needs your input before going further).
 ### D278. Payer and societal perspectives — Adopted
 - **What:** `cost_categories$perspective` (`payer`, default; `societal`) and `settings$perspective` (`payer`, default; `societal`). `.pex_cat_weights()` gives each category's weight (0 for a societal category under the payer's perspective) and the cohort engine and the tree engine weight the totals with it: the total cost, each cycle's cost, the values at the start, the costs by state, and a tree's path and node costs; the costs by category keep every category. `pex_perspectives(results)` sums both totals from the costs by category with each ICER; `.pex_report_perspectives()` in the report after the outcomes; the results page's card. `pex_budget_impact()` counts the payer's categories unless named. `pex_productivity_cost()`: human capital or friction (min(days, friction period) x elasticity x cost per day), with no country's values built in. Simulations count every category (gap L38).
 - **Why:** the Netherlands and others ask for the societal perspective beside the payer's; weighting the totals keeps both from one run and every analysis follows the chosen one, with existing models unchanged (all categories default to the payer's).
+- **Changed (11.205, L38):** a simulation's cost outcomes have a
+  `perspective` too (`outcomes$perspective`, payer by default): under the
+  payer's perspective the total costs of every run (base case, PSA, DSA,
+  scenarios), each patient's costs and each year's costs leave out
+  society's outcomes, while the costs by outcome keep them all; the engine's
+  own totals are kept whenever every outcome counts, so existing models give
+  the same numbers. `pex_perspectives()`, the report's table and the
+  results card cover simulations.
 
 ### D279. DALYs, without the GBD disability weights — Adopted
 - **What:** `pex_add_dalys(model, weights, name, discount)` adds a natural outcome (unit per year, discounted at the effects' rate unless `discount = FALSE`, better "fewer") with state values: each living state's weight (0 when not named) and 1 for dead states, so years of life lost are the years dead up to the end of the horizon (the time-dead approach; the help asks for a horizon at the reference life expectancy). `pex_outcomes()` already gives the cost of each one avoided. Item 66: the GBD disability weights are not bundled: IHME's Free-of-Charge Non-Commercial User Agreement bars making them available to commercial users, and PExEasy's users include companies; the help and the app point to the GHDx and take the weights typed in.

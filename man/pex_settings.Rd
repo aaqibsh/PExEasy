@@ -188,11 +188,10 @@ values hold from their ages to the next. Values counted on entering a
 state or at the start are not changed.}
 
 \item{perspective}{\code{"payer"} (the default) or \code{"societal"} (D278): the
-costs counted in the results and analyses of a cohort model or a tree.
-The payer's perspective leaves out the cost categories whose
+costs counted in the results and analyses. The payer's perspective
+leaves out the cost categories, or a simulation's cost outcomes, whose
 \code{perspective} is \code{"societal"}, such as lost productivity and informal
-care; \code{\link[=pex_perspectives]{pex_perspectives()}} shows both. A simulation counts every
-category.}
+care; \code{\link[=pex_perspectives]{pex_perspectives()}} shows both.}
 }
 \value{
 A list of settings.

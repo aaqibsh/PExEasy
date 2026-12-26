@@ -339,9 +339,10 @@ pex_set_price_terms <- function(model, parameter, discount = 0, free_first = 0, 
 #' informal care and travel) and from society's (all categories), with the
 #' QALYs and each perspective's ICER against the comparator (D278), from one
 #' base-case run. The model's setting `perspective` chooses which of the two
-#' the other results and analyses count.
+#' the other results and analyses count. In a patient-level simulation, the
+#' cost outcomes (`outcomes` of kind `"cost"`) have the `perspective`.
 #'
-#' @param results The results of [pex_run()] for a cohort model or a tree.
+#' @param results The results of [pex_run()].
 #' @param comparator The strategy compared with; by default the model's
 #'   comparator, else the first strategy.
 #'
@@ -366,15 +367,11 @@ pex_perspectives <- function(results, comparator = NULL) {
     stop(fn, "(): 'results' must be the results of pex_run().", call. = FALSE)
   }
   model <- results$model
-  if (model$type == "des") {
-    stop(fn, "(): a simulation counts every cost category; the perspectives are for cohort ",
-         "models and trees.", call. = FALSE)
-  }
   strategies <- results$summary$strategy
   k <- match(comparator %||% .pex_comparator(model), strategies)
   if (is.na(k)) stop(fn, "(): 'comparator' must be a strategy of the model.", call. = FALSE)
   cc <- results$costs_by_category
-  soc <- model$cost_categories$name[model$cost_categories$perspective %in% "societal"]
+  soc <- .pex_societal_costs(model)
   total <- \(keep) vapply(strategies, \(s) sum(cc$cost[cc$strategy == s & keep]), 0)
   payer <- total(!cc$category %in% soc)
   society <- total(rep(TRUE, nrow(cc)))
@@ -389,16 +386,27 @@ pex_perspectives <- function(results, comparator = NULL) {
              stringsAsFactors = FALSE)
 }
 
+# The cost categories, or a simulation's cost outcomes (L38), of society's
+# perspective only.
+.pex_societal_costs <- function(model) {
+  if (model$type == "des") {
+    oc <- model$outcomes
+    oc$variable[oc$kind %in% "cost" & oc$perspective %in% "societal"]
+  } else {
+    model$cost_categories$name[model$cost_categories$perspective %in% "societal"]
+  }
+}
+
 # The report's table of both perspectives, when a category is society's.
 .pex_report_perspectives <- function(res) {
   m <- res$model
-  if (m$type == "des" || !any(m$cost_categories$perspective %in% "societal")) return(NULL)
+  soc <- .pex_societal_costs(m)
+  if (length(soc) == 0L) return(NULL)
   tab <- pex_perspectives(res)
   cur <- m$settings$currency
   c("<h3>Costs from the payer's and society's perspectives</h3>",
     paste0("<p>The payer's costs leave out the categories of society's perspective (",
-           paste(.pex_q(m$cost_categories$name[m$cost_categories$perspective %in% "societal"]),
-                 collapse = ", "), "). The results above count the ",
+           paste(.pex_q(soc), collapse = ", "), "). The results above count the ",
            if (identical(m$settings$perspective, "societal")) "societal" else "payer's",
            " perspective.</p>"),
     .pex_html_table(data.frame(

@@ -7,7 +7,7 @@
 pex_perspectives(results, comparator = NULL)
 }
 \arguments{
-\item{results}{The results of \code{\link[=pex_run]{pex_run()}} for a cohort model or a tree.}
+\item{results}{The results of \code{\link[=pex_run]{pex_run()}}.}
 
 \item{comparator}{The strategy compared with; by default the model's
 comparator, else the first strategy.}
@@ -22,7 +22,8 @@ categories whose \code{perspective} is \code{"societal"}, such as lost productiv
 informal care and travel) and from society's (all categories), with the
 QALYs and each perspective's ICER against the comparator (D278), from one
 base-case run. The model's setting \code{perspective} chooses which of the two
-the other results and analyses count.
+the other results and analyses count. In a patient-level simulation, the
+cost outcomes (\code{outcomes} of kind \code{"cost"}) have the \code{perspective}.
 }
 \examples{
 m <- pex_example("hiv")

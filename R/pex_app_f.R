@@ -6448,10 +6448,7 @@ pexeasy_app <- function(model = NULL) {
     })
     output$res_perspectives <- shiny::renderUI({
       r <- base_run()$results
-      if (is.null(r) || r$model$type == "des" ||
-          !any(r$model$cost_categories$perspective %in% "societal")) {
-        return(NULL)
-      }
+      if (is.null(r) || length(.pex_societal_costs(r$model)) == 0L) return(NULL)
       tab <- pex_perspectives(r)
       cur <- r$model$settings$currency
       bslib::card(bslib::card_header("Costs from the payer's and society's perspectives"),

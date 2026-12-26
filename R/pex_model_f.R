@@ -82,7 +82,8 @@
   resources = list(name = "", description = "", kind = "units", expression = ""),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
-  outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = ""),
+  outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
+                  perspective = "payer"),
   patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
   nodes = list(name = "", description = "", parent = ""),
   node_values = list(strategy = "", node = "", value = "", expression = "")
@@ -256,11 +257,10 @@
 #'   values hold from their ages to the next. Values counted on entering a
 #'   state or at the start are not changed.
 #' @param perspective `"payer"` (the default) or `"societal"` (D278): the
-#'   costs counted in the results and analyses of a cohort model or a tree.
-#'   The payer's perspective leaves out the cost categories whose
+#'   costs counted in the results and analyses. The payer's perspective
+#'   leaves out the cost categories, or a simulation's cost outcomes, whose
 #'   `perspective` is `"societal"`, such as lost productivity and informal
-#'   care; [pex_perspectives()] shows both. A simulation counts every
-#'   category.
+#'   care; [pex_perspectives()] shows both.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -786,7 +786,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 # The weight of each cost category in the costs counted (D278): 1, or 0 for
 # a category of society's perspective when the model takes the payer's.
 .pex_cat_weights <- function(model) {
-  persp <- model$cost_categories$perspective %||% rep("payer", nrow(model$cost_categories))
+  persp <- if (model$type == "des") {
+    # A simulation's cost outcomes (L38), in the order of .pex_cost_names().
+    oc <- model$outcomes
+    is_cost <- oc$kind %in% "cost"
+    if (is.null(oc$perspective)) rep("payer", sum(is_cost)) else oc$perspective[is_cost]
+  } else {
+    model$cost_categories$perspective %||% rep("payer", nrow(model$cost_categories))
+  }
   if (identical(model$settings$perspective, "societal")) return(rep(1, length(persp)))
   as.numeric(!persp %in% "societal")
 }
@@ -1230,7 +1237,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
 #'   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
 #'   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
-#'   effects, `"other"` outcomes too.
+#'   effects, `"other"` outcomes too. A cost outcome may have a
+#'   `perspective`: `"payer"` (the default) or `"societal"`, left out of the
+#'   total costs under the payer's perspective (see [pex_settings()]).
 #' @param patient_data For a simulation, a data frame of values for each
 #'   simulated patient, such as the baseline characteristics of a trial's
 #'   patients: `patient` (1, 2, ...), `variable` (a name) and `value` (a

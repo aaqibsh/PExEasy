@@ -312,6 +312,9 @@
   out$kind[!nzchar(out$kind)] <- "cost"
   out$accrual <- tolower(out$accrual)
   out$accrual[!nzchar(out$accrual)] <- "ongoing"
+  # A blank perspective is the payer's, as in files written before (L38).
+  out$perspective <- tolower(out$perspective)
+  out$perspective[!nzchar(out$perspective)] <- "payer"
   out
 }
 
@@ -577,6 +580,14 @@
     if (!oc$kind[k] %in% .pex_des_kinds) {
       add("Outcome ", .pex_q(v), ": the kind must be ",
           paste(.pex_q(.pex_des_kinds), collapse = ", "), " (not ", .pex_q(oc$kind[k]), ").")
+    }
+    if (!oc$perspective[k] %in% .pex_choices$perspective) {
+      add("Outcome ", .pex_q(v), ": the perspective must be \"payer\" or \"societal\" (not ",
+          .pex_q(oc$perspective[k]), ").")
+    } else if (oc$perspective[k] == "societal" && oc$kind[k] != "cost") {
+      log$add("warning", "Outcomes", v, "Outcome ", .pex_q(v), ": only a cost has a ",
+              "perspective, so 'societal' changes nothing for an outcome of kind ",
+              .pex_q(oc$kind[k]), ".")
     }
     if (!oc$accrual[k] %in% .pex_des_accruals) {
       add("Outcome ", .pex_q(v), ": the accrual must be ",
@@ -2071,6 +2082,9 @@
     unique_pt = item_block("patient_strategy"), arrival = arrives,
     init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
     cost_outcomes = oc$variable[oc$kind == "cost"],
+    # Each cost outcome's weight in the total cost: 0 for society's outcomes
+    # under the payer's perspective (L38, D278).
+    cost_weights = .pex_cat_weights(model),
     output_items = c(it$name[it$output], if (arrives) "arrival"),
     patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
@@ -2442,6 +2456,13 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
       out$cat_disc[r, j, ] <- unname(sim[[prep$cost_outcomes[j]]][strategies])
       out$cat_undisc[r, j, ] <- unname(sim[[paste0(prep$cost_outcomes[j], "_undisc")]][strategies])
     }
+    # The payer's perspective leaves out society's cost outcomes (L38); the
+    # engine's totals are kept whenever every outcome counts.
+    w <- prep$cost_weights
+    if (any(w == 0)) {
+      out$cost[r, ] <- colSums(w * matrix(out$cat_disc[r, , ], n_cat, K))
+      out$cost_undisc[r, ] <- colSums(w * matrix(out$cat_undisc[r, , ], n_cat, K))
+    }
   }
   if (keep_patients) out <- c(out, .pex_des_patients(prep, sims[[1L]]))
   out
@@ -2508,6 +2529,16 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                          qaly_undisc = md[["total_qalys_undisc"]][first],
                          ly_undisc = md[["total_lys_undisc"]][first],
                          stringsAsFactors = FALSE)
+  # Under the payer's perspective, each patient's costs leave out society's
+  # cost outcomes, the sums of their amounts at the patient's events (L38).
+  w <- prep$cost_weights
+  for (v in prep$cost_outcomes[w == 0]) {
+    for (col in c("cost", "cost_undisc")) {
+      amount <- md[[if (col == "cost") v else paste0(v, "_undisc")]]
+      sums <- rowsum(amount, key, reorder = FALSE)
+      patients[[col]] <- patients[[col]] - sums[match(key[first], rownames(sums)), 1L]
+    }
+  }
   for (nm in prep$output_items) {
     v <- md[[nm]]
     if (!is.numeric(v)) {
@@ -2653,6 +2684,10 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     out / prep$patients
   }
   oc <- prep$outcomes
+  # Society's cost outcomes stay out of the totals under the payer's
+  # perspective (L38), not out of the costs by outcome.
+  counted <- prep$cost_outcomes
+  if (!is.null(prep$cost_weights)) counted <- counted[prep$cost_weights > 0]
   totals <- list(cost = numeric(N), qaly = numeric(N), cost_disc = numeric(N),
                  qaly_disc = numeric(N))
   by_outcome <- list()
@@ -2674,8 +2709,10 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
       u <- per_patient(undisc[rows] * share$undisc, piece_cell)
     }
     if (cost) {
-      totals$cost <- totals$cost + u
-      totals$cost_disc <- totals$cost_disc + d
+      if (v %in% counted) {
+        totals$cost <- totals$cost + u
+        totals$cost_disc <- totals$cost_disc + d
+      }
       by_outcome[[v]] <- list(cost = u, cost_disc = d)
     } else {
       totals$qaly <- totals$qaly + u

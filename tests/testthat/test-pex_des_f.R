@@ -24,7 +24,7 @@ test_that("a simulation model has its sections and settings", {
   expect_named(m$events, c("name", "description"))
   expect_named(m$reactions, c("event", "strategy", "action", "target", "expression",
                               "condition"))
-  expect_named(m$outcomes, c("variable", "kind", "accrual", "description"))
+  expect_named(m$outcomes, c("variable", "kind", "accrual", "description", "perspective"))
   expect_identical(m$settings$patients, 1L)
   s <- pex_settings()
   expect_identical(s$patients, 1000L)
@@ -3206,4 +3206,23 @@ test_that("patients who arrive over time move a simulation's clock, not its form
   bad$settings$arrival <- "-1"
   expect_error(pex_run(bad), "arrival time of a patient")
   expect_error(pex_settings(arrival = 2), "'arrival'")
+})
+
+test_that("a simulation's payer perspective leaves out society's cost outcomes (L38)", {
+  m <- pex_example("chronic_sim")
+  m$settings$patients <- 30L
+  all_costs <- pex_run(m)
+  m$outcomes$perspective[m$outcomes$variable == "care"] <- "societal"
+  r <- pex_run(m)
+  cc <- r$costs_by_category
+  keep <- cc$category != "care"
+  payer <- as.vector(tapply(cc$cost[keep], cc$strategy[keep], sum)[r$summary$strategy])
+  expect_equal(r$summary$cost, payer)
+  expect_equal(r$costs_by_category, all_costs$costs_by_category)
+  expect_equal(as.vector(tapply(r$patients$cost, r$patients$strategy, mean)[r$summary$strategy]),
+               payer)
+  expect_equal(sum(r$cycles[[1L]]$cost_disc), r$summary$cost[1L])
+  expect_equal(pex_perspectives(r)$cost_societal, all_costs$summary$cost)
+  m$settings$perspective <- "societal"
+  expect_equal(pex_run(m)$summary$cost, all_costs$summary$cost)
 })
