@@ -19,7 +19,8 @@ pex_fit_survival(
   covariates = NULL,
   at = NULL,
   external = NULL,
-  background = NULL
+  background = NULL,
+  standardize = FALSE
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -103,6 +104,14 @@ hazard on top of it, with or without cure, as flexsurv's \code{bhazard} does
 (Lambert et al., 2007), and each curve is a relative survival curve, to
 be combined with the population's survival in the model (its print says
 so). Spline curves take no background hazards.}
+
+\item{standardize}{\code{TRUE} for standardized (marginal) curves (L42): each
+group's curve is the mean of the curves of every person's covariates in
+\code{data}, as \code{\link[=pex_survival_fit]{pex_survival_fit()}}'s \code{standardize} gives them (one curve per
+different combination of covariates, weighted by its number of people),
+rather than the curve at average covariates; refused with \code{at}, and when
+the people have too many different combinations to write as one
+formula (round or group a continuous covariate).}
 
 \item{...}{Not used.}
 

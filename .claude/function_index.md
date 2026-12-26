@@ -338,32 +338,32 @@
 - `.pex_data_hazard()` [L451–461]: The data's hazard, events over time at risk in intervals with equal numbers of events (floor(E / 10) intervals, from 1 to 10; D78)
 - `.pex_smooth_hazard()` [L469–485]: The data's hazard smoothed with the Epanechnikov kernel (Ramlau-Hansen) at given times, boundary kernels near 0 and the last time, default bandwidth 0.25 × last time × (8 / E)^(1/5) (D216)
 - `.pex_boundary_kernel()` [L491–497]: Mueller and Wang's boundary kernel of the Epanechnikov kernel for points q bandwidths from a boundary (D216)
-- `pex_fit_survival()` [L743–1067] *(exported)*: Checks the data, fits each distribution (group on the location parameter; its labels made UTF-8 by `.pex_utf8()`, D135) and returns the converged curves as `pex_survival_fit` objects (class `pex_survival_fits`, with the table of fits and the data); `cure`: mixture or non-mixture cure models, logistic link, group also on the cure fraction, flexsurvcure's order of parameters; a fit whose best values have a cure fraction below 1e-4 is not converged (decided at the end; a `pex_cure_floor` condition stops it early below 1e-8); group columns named as formulas, or in a cure model `estimate`/`lower`/`upper`, refused; splines (`.pex_spline_fits`): flexsurvspline's knots, group on gamma0, the exact likelihood, a rising curve or coinciding knots listed as not converged; no cure model with splines
-- `.pex_covariate_design()` [L1116–1175]: Design of a fit's covariates: columns, means for centring and the formulas' values (D300)
-- `.pex_external_survival()` [L1072–1110]: Checks a fit's external survival and gives each row's group and time (D301)
+- `pex_fit_survival()` [L750–1118] *(exported)*: Checks the data, fits each distribution (group on the location parameter; its labels made UTF-8 by `.pex_utf8()`, D135) and returns the converged curves as `pex_survival_fit` objects (class `pex_survival_fits`, with the table of fits and the data); `cure`: mixture or non-mixture cure models, logistic link, group also on the cure fraction, flexsurvcure's order of parameters; a fit whose best values have a cure fraction below 1e-4 is not converged (decided at the end; a `pex_cure_floor` condition stops it early below 1e-8); group columns named as formulas, or in a cure model `estimate`/`lower`/`upper`, refused; splines (`.pex_spline_fits`): flexsurvspline's knots, group on gamma0, the exact likelihood, a rising curve or coinciding knots listed as not converged; no cure model with splines (`standardize = TRUE`: each group's curve the mean over the data's covariate combinations, `.pex_standard_curve()`, L42)
+- `.pex_covariate_design()` [L1167–1226]: Design of a fit's covariates: columns, means for centring and the formulas' values (D300)
+- `.pex_external_survival()` [L1123–1161]: Checks a fit's external survival and gives each row's group and time (D301)
 - `.pex_relative_loglik()` [L186–204]: Log-likelihood of a relative survival fit, standard or cure, with each event's background hazard (D302)
-- `pex_bootstrap_fit()` [L2371–2427] / `print.pex_bootstrap()` [L2430–2436] *(exported)*: A curve refitted to resamples of the patients within groups; samples for the PSA and SEs beside the normal approximation (D303)
-- `pex_rpsftm()` [L2481–2562] / `print.pex_rpsftm()` [L2565–2571] *(exported)*: RPSFTM adjustment for treatment switching: psi by log-rank g-estimation, interval, recensoring, adjusted times (D304)
-- `.pex_logrank_z()` [L2576–2587]: Base-R log-rank statistic of a group (D304)
-- `pex_average_curves()` [L1700–1792] *(exported)*: one curve whose survival is the weighted mean of fitted curves, AIC or BIC weights (D253)
-- `pex_add_curve_scenarios()` [L1819–1844] *(exported)*: a scenario for each curve of an average, that curve alone (D254)
-- `.pex_pw_split()` [L1851–1856]: Each interval's events and time at risk
-- `.pex_pw_data()` [L1859–1877]: The time, event and group columns, checked
-- `.pex_pw_cuts()` [L1880–1885]: 0 and the cut times within the data
-- `pex_fit_piecewise()` [L1915–1966] *(exported)*: Piecewise exponential curve fitted, as a pex_survival_fit (D269)
-- `pex_ph_test()` [L1998–2046] *(exported)*: Likelihood ratio test of proportional hazards over intervals (D269)
-- `print.pex_ph_test()` [L2052–2065] *(exported)*: The test, the one hazard ratio and each interval's
-- `pex_survival_report()` [L2104–2197] *(exported)*: Fit statistics, plots, survival at years and mean survival, HTML or Word (D272)
-- `pex_psm_to_stm()` [L2230–2292] *(exported)*: The TSD 19 state-transition model fitted to a PSM's patient data (D293)
-- `pex_compare_psm()` [L2308–2332] *(exported)*: Life years by state of a PSM and its state-transition check (D293)
-- `.pex_cure_floor_note()` [L1179–1186]: The note of a cure fit whose best values have cure fractions below 1e-4, with the groups
-- `.pex_mle_start()` [L1195–1257]: Starting values from the nested fits (closed-form exponential, Weibull to lognormal, lognormal to log-logistic, the best of Weibull, lognormal and gamma for the generalized gamma), with moment fallbacks; for cure fits, the source's cure part, or each group's Kaplan-Meier tail (logits, clamped to 0.05 to 0.95)
-- `.pex_spline_start()` [L1271–1292]: A spline's start from its scale's fit with no knot (Weibull, log-logistic, lognormal), the other coefficients 0; fallbacks from the exponential's closed form or the log times' mean and standard deviation
-- `summary.pex_survival_fits()` [L1296–1301] / `print.pex_survival_fits()` [L1304–1333]: Table of fits by AIC (non-converged last, with the reason) and its print with the kind of curves, what a group changes, the data and the best fits
-- `plot.pex_survival_fits()` [L1337–1518]: `type = "survival"`: fitted curves over the Kaplan-Meier curve, one panel per group, numbers at risk under it (`at_risk`, D211); `"hazard"`: their hazards over the data's, in steps or smoothed (`smooth`, `bandwidth`, D216; axis to twice the data's largest hazard); `"cloglog"`: `.pex_plot_cloglog()` (D78), the only type drawn when no curve converged, or with `fitted = TRUE` a panel per group with the curves' -log S on log axes (D218); each curve's color and line type by its place among the 22 names (`.pex_series_col()`, `.pex_series_lty()`)
-- `.pex_plot_cloglog()` [L1524–1565]: One panel of each group's Kaplan-Meier cumulative hazard against time, both axes on log scales; both record their panels for the app's line under the plot (`.pex_readout_panel()`, the data as steps, D123)
-- `.pex_fit_survival_values()` [L1570–1580]: A curve's survival formula evaluated in the sandbox at model times
-- `.pex_fit_hazard_values()` [L1592–1647]: A curve's hazard per unit of the data's times, from the evaluated arguments of its survival formula (closed forms, or exp(log f - log S)); a spline's s'(x) / t times e^s, plogis(s) or phi(s) / Phi(-s), its `c()` elements evaluated one by one; for a cure curve, the mixture or non-mixture hazard from that of those not cured and the cure fraction
+- `pex_bootstrap_fit()` [L2422–2478] / `print.pex_bootstrap()` [L2481–2487] *(exported)*: A curve refitted to resamples of the patients within groups; samples for the PSA and SEs beside the normal approximation (D303)
+- `pex_rpsftm()` [L2532–2613] / `print.pex_rpsftm()` [L2616–2622] *(exported)*: RPSFTM adjustment for treatment switching: psi by log-rank g-estimation, interval, recensoring, adjusted times (D304)
+- `.pex_logrank_z()` [L2627–2638]: Base-R log-rank statistic of a group (D304)
+- `pex_average_curves()` [L1751–1843] *(exported)*: one curve whose survival is the weighted mean of fitted curves, AIC or BIC weights (D253)
+- `pex_add_curve_scenarios()` [L1870–1895] *(exported)*: a scenario for each curve of an average, that curve alone (D254)
+- `.pex_pw_split()` [L1902–1907]: Each interval's events and time at risk
+- `.pex_pw_data()` [L1910–1928]: The time, event and group columns, checked
+- `.pex_pw_cuts()` [L1931–1936]: 0 and the cut times within the data
+- `pex_fit_piecewise()` [L1966–2017] *(exported)*: Piecewise exponential curve fitted, as a pex_survival_fit (D269)
+- `pex_ph_test()` [L2049–2097] *(exported)*: Likelihood ratio test of proportional hazards over intervals (D269)
+- `print.pex_ph_test()` [L2103–2116] *(exported)*: The test, the one hazard ratio and each interval's
+- `pex_survival_report()` [L2155–2248] *(exported)*: Fit statistics, plots, survival at years and mean survival, HTML or Word (D272)
+- `pex_psm_to_stm()` [L2281–2343] *(exported)*: The TSD 19 state-transition model fitted to a PSM's patient data (D293)
+- `pex_compare_psm()` [L2359–2383] *(exported)*: Life years by state of a PSM and its state-transition check (D293)
+- `.pex_cure_floor_note()` [L1230–1237]: The note of a cure fit whose best values have cure fractions below 1e-4, with the groups
+- `.pex_mle_start()` [L1246–1308]: Starting values from the nested fits (closed-form exponential, Weibull to lognormal, lognormal to log-logistic, the best of Weibull, lognormal and gamma for the generalized gamma), with moment fallbacks; for cure fits, the source's cure part, or each group's Kaplan-Meier tail (logits, clamped to 0.05 to 0.95)
+- `.pex_spline_start()` [L1322–1343]: A spline's start from its scale's fit with no knot (Weibull, log-logistic, lognormal), the other coefficients 0; fallbacks from the exponential's closed form or the log times' mean and standard deviation
+- `summary.pex_survival_fits()` [L1347–1352] / `print.pex_survival_fits()` [L1355–1384]: Table of fits by AIC (non-converged last, with the reason) and its print with the kind of curves, what a group changes, the data and the best fits
+- `plot.pex_survival_fits()` [L1388–1569]: `type = "survival"`: fitted curves over the Kaplan-Meier curve, one panel per group, numbers at risk under it (`at_risk`, D211); `"hazard"`: their hazards over the data's, in steps or smoothed (`smooth`, `bandwidth`, D216; axis to twice the data's largest hazard); `"cloglog"`: `.pex_plot_cloglog()` (D78), the only type drawn when no curve converged, or with `fitted = TRUE` a panel per group with the curves' -log S on log axes (D218); each curve's color and line type by its place among the 22 names (`.pex_series_col()`, `.pex_series_lty()`)
+- `.pex_plot_cloglog()` [L1575–1616]: One panel of each group's Kaplan-Meier cumulative hazard against time, both axes on log scales; both record their panels for the app's line under the plot (`.pex_readout_panel()`, the data as steps, D123)
+- `.pex_fit_survival_values()` [L1621–1631]: A curve's survival formula evaluated in the sandbox at model times
+- `.pex_fit_hazard_values()` [L1643–1698]: A curve's hazard per unit of the data's times, from the evaluated arguments of its survival formula (closed forms, or exp(log f - log S)); a spline's s'(x) / t times e^s, plogis(s) or phi(s) / Phi(-s), its `c()` elements evaluated one by one; for a cure curve, the mixture or non-mixture hazard from that of those not cured and the cure fraction
 
 **`R/pex_reconstruct_ipd_f.R`** — Patient data from published Kaplan-Meier curves (D76)
 - `pex_reconstruct_ipd()` [L97–238] *(exported)*: Checks the points, numbers at risk and total; cleans the points (order, rises lowered, (0, 1), at-risk times inserted); rebuilds the patient data with `.pex_guyot()`; attributes `points` and `at_risk`; warnings for rebuilt numbers at risk or totals that differ

@@ -28402,6 +28402,10 @@ R/pex_plot_f.R (`pex_plot_frame()`; `.pex_frame()` reads the option `pexeasy.plo
 
 R/pex_survival_fit_f.R (`pex_combine_relative()`), _pkgdown.yml. A partitioned survival model's overall survival with the combined curve equals the relative curve times the life table's survival to rounding (2e-16). Test added in test-pex_survival_fit_f.R (passes when run alone).
 
+## 11.208 Standardized curves from covariate fits in base R (L42)
+
+R/pex_fit_survival_f.R (`standardize`: the design gets a row per group and different combination of covariates, then `.pex_standard_curve()` (D219) averages them by their numbers of people; refused with `at`, without covariates, or past `.pex_max_standard_patterns` combinations). Each standardized curve equals the mix of the curves at each covariate value weighted by the people's shares, to rounding. Test added in test-pex_fit_survival_f.R (passes when run alone). The simulation builder's use of each patient's covariates waits with L47.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

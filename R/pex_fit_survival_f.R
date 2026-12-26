@@ -629,6 +629,13 @@
 #'   (Lambert et al., 2007), and each curve is a relative survival curve, to
 #'   be combined with the population's survival in the model (its print says
 #'   so). Spline curves take no background hazards.
+#' @param standardize `TRUE` for standardized (marginal) curves (L42): each
+#'   group's curve is the mean of the curves of every person's covariates in
+#'   `data`, as [pex_survival_fit()]'s `standardize` gives them (one curve per
+#'   different combination of covariates, weighted by its number of people),
+#'   rather than the curve at average covariates; refused with `at`, and when
+#'   the people have too many different combinations to write as one
+#'   formula (round or group a continuous covariate).
 #' @param at The covariates' values of the curves' formulas: a list or a data
 #'   frame of one row, named by the covariates (a number, or a value of a
 #'   column of values); by default the data's means, and for a column of values
@@ -743,7 +750,7 @@
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
                              clock = "time", cure = "none", covariates = NULL, at = NULL,
-                             external = NULL, background = NULL) {
+                             external = NULL, background = NULL, standardize = FALSE) {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
@@ -838,6 +845,30 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   # back to the raw columns below.
   z <- .pex_covariate_design(data, covariates, group, at, fn)
   n_cov <- ncol(z$x)
+  # Standardized curves (L42, as D219): each group's curve is the mean of
+  # the curves of every person's covariates.
+  if (!isTRUE(standardize) && !isFALSE(standardize)) {
+    refuse("'standardize' must be TRUE or FALSE.")
+  }
+  if (standardize && n_cov == 0L) {
+    refuse("'standardize' needs 'covariates': without them each curve is the same for ",
+           "everyone.")
+  }
+  if (standardize && !is.null(at)) {
+    refuse("a standardized curve takes every person's covariates: leave out 'at'.")
+  }
+  combos <- NULL
+  if (standardize) {
+    key <- do.call(paste, c(lapply(seq_len(n_cov), \(j) format(z$x[, j], digits = 15)),
+                            sep = "\r"))
+    first <- !duplicated(key)
+    combos <- list(x = z$x[first, , drop = FALSE],
+                   count = tabulate(match(key, key[first]), sum(first)))
+    n_groups <- if (is.null(levels)) 1L else length(levels)
+    if (sum(first) > .pex_max_standard_patterns) {
+      .pex_standard_refuse(fn, sum(first), 1L, 1L)
+    }
+  }
   zc <- sweep(z$x, 2L, z$means)
   ext <- .pex_external_survival(external, levels, fn)
   # Relative survival (D302): each person's background hazard at their time.
@@ -1021,8 +1052,19 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       a[match(spec$location, spec$pars), n_par + n_coef + seq_len(n_cov)] <- -z$means
       theta <- drop(a %*% theta)
       v <- a %*% v %*% t(a)
-      patterns$design <- cbind(patterns$design,
-                               matrix(z$at, nrow(patterns$design), n_cov, byrow = TRUE))
+      if (is.null(combos)) {
+        patterns$design <- cbind(patterns$design,
+                                 matrix(z$at, nrow(patterns$design), n_cov, byrow = TRUE))
+      } else {
+        # A row for each group and each different combination of covariates.
+        m <- nrow(combos$x)
+        rows <- rep(seq_len(nrow(patterns$design)), each = m)
+        patterns$design <- cbind(patterns$design[rows, , drop = FALSE],
+                                 combos$x[rep(seq_len(m), n_groups), , drop = FALSE])
+        patterns$labels <- patterns$labels[rep(seq_len(nrow(patterns$labels)), each = m), ,
+                                           drop = FALSE]
+        row.names(patterns$labels) <- NULL
+      }
       patterns$owner <- c(patterns$owner, rep(spec$location, n_cov))
       patterns$column <- c(patterns$column, colnames(z$x))
     }
@@ -1052,6 +1094,14 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
     }
     curve <- .pex_fit_curve(est, name, unit, clock, fn)
+    if (!is.null(combos)) {
+      m <- nrow(combos$x)
+      labels <- if (is.null(levels)) data.frame(row.names = 1L) else
+        stats::setNames(data.frame(levels), group)
+      curve <- .pex_standard_curve(curve, list(group = rep(seq_len(n_groups), each = m),
+                                               count = rep(combos$count, n_groups),
+                                               labels = labels, n = nrow(z$x)), clock, fn)
+    }
     if (!is.null(background)) curve$curve$relative <- TRUE
     list(row = row, curve = curve)
   })
@@ -1061,9 +1111,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
             table = table,
             data = list(time = t, event = d, group = if (is.null(levels)) NULL else gi,
                         group_name = group, levels = levels, unit = unit, cure = cure,
-                        covariates = covariates, at = if (n_cov > 0L) {
+                        covariates = covariates, at = if (n_cov > 0L && !standardize) {
                           stats::setNames(z$at, colnames(z$x))
-                        }, external = external, background = background))
+                        }, external = external, background = background,
+                        standardized = if (standardize) nrow(z$x)))
 }
 
 # The external survival of a fit (D301), checked: times, survivals, standard

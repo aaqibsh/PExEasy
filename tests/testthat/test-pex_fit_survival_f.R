@@ -1027,3 +1027,32 @@ test_that("pex_rpsftm recovers the effect of a treatment the control arm switche
   expect_equal(.pex_logrank_z(df$time, df$event, df$arm == "new")^2, unname(lr$chisq),
                tolerance = 1e-8)
 })
+
+test_that("pex_fit_survival standardizes curves over the people's covariates (L42)", {
+  set.seed(2)
+  n <- 400
+  d <- data.frame(arm = rep(c("A", "B"), each = n / 2),
+                  sex = sample(c("F", "M"), n, TRUE, c(0.3, 0.7)))
+  t <- rweibull(n, 1.2, exp(log(5) + 0.4 * (d$arm == "B") - 0.5 * (d$sex == "M")))
+  d$event <- t < 6
+  d$years <- pmin(t, 6)
+  fit <- function(...) {
+    pex_fit_survival(d, "years", "event", group = "arm", distributions = "weibull",
+                     covariates = "sex", name = "os", ...)[["weibull"]]
+  }
+  x <- fit(standardize = TRUE)
+  ev <- function(x, f, t) {
+    p <- stats::setNames(x$parameters$value, x$parameters$name)
+    eval(str2lang(f), list2env(c(as.list(p), list(time = t)), parent = asNamespace("PExEasy")))
+  }
+  f_w <- fit(at = list(sex = "F"))
+  m_w <- fit(at = list(sex = "M"))
+  w <- mean(d$sex == "M")
+  for (g in 1:2) {
+    expect_equal(ev(x, x$formulas$survival[g], c(0.5, 3, 8)),
+                 (1 - w) * ev(f_w, f_w$formulas$survival[g], c(0.5, 3, 8)) +
+                   w * ev(m_w, m_w$formulas$survival[g], c(0.5, 3, 8)))
+  }
+  expect_identical(x$curve$standardized, 400L)
+  expect_error(fit(standardize = TRUE, at = list(sex = "F")), "leave out 'at'")
+})
