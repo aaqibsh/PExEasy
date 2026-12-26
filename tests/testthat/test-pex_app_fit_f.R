@@ -1036,3 +1036,8 @@ test_that("the fit page reads its plots at the pointer", {
                               .pex_readout_value(survival, "percent")))
   })
 })
+
+test_that("the fit page keeps its link, cure covariates, shape and upper time inputs (E16-E21)", {
+  expect_true(all(c("fit_upper", "fit_link", "fit_cure_covariates", "fit_group_shape") %in%
+                    names(.pex_fit_session_inputs)))
+})

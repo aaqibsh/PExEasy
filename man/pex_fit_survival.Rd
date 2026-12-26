@@ -24,7 +24,13 @@ pex_fit_survival(
   knots = NULL,
   weights = NULL,
   entry = NULL,
-  robust = NULL
+  robust = NULL,
+  link = "logistic",
+  cure_covariates = NULL,
+  on_shape = NULL,
+  time_upper = NULL,
+  fixed = NULL,
+  start = NULL
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -73,8 +79,7 @@ or \code{"days"}. The formulas convert the model's years to it.}
 \item{clock}{The curves' clock, as in \code{\link[=pex_survival_fit]{pex_survival_fit()}}.}
 
 \item{cure}{\code{"none"} (the default) for the standard curves, or \code{"mixture"}
-or \code{"non_mixture"} for a cure model of each distribution, with the
-logistic link.}
+or \code{"non_mixture"} for a cure model of each distribution.}
 
 \item{covariates}{Names of columns of patient characteristics, such as age
 or sex, adjusted for as covariates on the location parameter, as
@@ -85,7 +90,8 @@ cure model), which a simulation's formulas can use with each patient's
 values.}
 
 \item{at}{The covariates' values of the curves' formulas: a list or a data
-frame of one row, named by the covariates (a number, or a value of a
+frame of one row, named by the covariates (also those in
+\code{cure_covariates} and \code{on_shape}; a number, or a value of a
 column of values); by default the data's means, and for a column of values
 the share of each value, so that each group's curve is that of its
 average covariates.}
@@ -142,6 +148,36 @@ data's hazard count them from it too.}
 correlations of the parameters, from each person's score; by default
 \code{TRUE} with \code{weights}, as the weights are not counts of people, and
 \code{FALSE} otherwise.}
+
+\item{link}{The link of a cure model's cure fraction: \code{"logistic"} (the
+default), \code{"probit"} or \code{"loglog"} (log(-log)), as flexsurvcure's.}
+
+\item{cure_covariates}{Names of columns acting on a cure model's cure
+fraction, on the scale of its link, as the covariates of flexsurvcure's
+formula; numbers and other columns as for \code{covariates}.}
+
+\item{on_shape}{Names of columns acting on each curve's shape as well:
+the group column, for a group effect that changes over time, or
+covariates. Not with spline curves.}
+
+\item{time_upper}{The name of a column of the first time each event was
+seen, for events known only to have happened between two times
+(interval-censored), such as progression found at a visit: such a row has
+the event, its last time without it in \code{time} (0 or later) and a later
+time in \code{time_upper}. A missing upper time, or one equal to the time, is
+an exact time; censored rows ignore it. Not with spline curves or
+\code{background}.}
+
+\item{fixed}{Values at which to hold estimates instead of fitting them,
+such as \code{list(shape = 1)}: a parameter (on its own scale), the cure
+fraction \code{theta} (between 0 and 1) or a coefficient as the curve's
+parameter names end, such as \code{groupB} (on the scale it acts on, such as a
+log scale). They apply to each curve asked for, so each must have them;
+a parameter that covariates act on cannot be held. A held estimate has
+no standard error and is not counted in the AIC. Not with spline curves.}
+
+\item{start}{Starting values of estimates, as \code{fixed} names them, for a
+fit that does not converge from its own.}
 
 \item{...}{Not used.}
 
@@ -238,15 +274,17 @@ generalized gamma, and both for the exponential and Weibull. For separate
 curves per group, fit each group's rows on their own.
 
 With \code{cure = "mixture"} or \code{cure = "non_mixture"}, each curve is a cure
-model as flexsurvcure's \code{flexsurvcure()} fits it with the logistic link
-(Amdahl 2025): a cure fraction theta, the share of people who never have
-the event, and the distribution's curve S(t) for the others. The survival
-of a mixture model is theta + (1 - theta) S(t), and that of a non-mixture
-model theta^(1 - S(t)) (Lambert et al. 2007). The cure fraction is
-estimated as its logit, the parameter \verb{<name>_logit_theta}. With \code{group},
-each group other than the first has a coefficient on the logit of the cure
-fraction as well as one on the location parameter, as flexsurvcure's
-\code{~ group} with \code{anc} giving \code{~ group} to the location parameter. Each
+model as flexsurvcure's \code{flexsurvcure()} fits it (Amdahl 2025): a cure
+fraction theta, the share of people who never have the event, and the
+distribution's curve S(t) for the others. The survival of a mixture model
+is theta + (1 - theta) S(t), and that of a non-mixture model
+theta^(1 - S(t)) (Lambert et al. 2007). The cure fraction is estimated on
+the scale of its \code{link}: its logit (the parameter \verb{<name>_logit_theta}) by
+default, or its probit or log(-log) (E16). With \code{group}, each group other
+than the first has a coefficient on the cure fraction's scale as well as
+one on the location parameter, as flexsurvcure's \code{~ group} with \code{anc}
+giving \code{~ group} to the location parameter; \code{cure_covariates} adds
+patient characteristics that act on the cure fraction. Each
 curve's \code{cure_fraction} gives the cure fraction of each group with its 95\%
 interval. A cure fraction is an extrapolation, which the data within the
 follow-up seldom tell apart from a hazard that keeps falling: check that it
@@ -276,6 +314,20 @@ event, but it can rise between events; one that rises at its best values,
 so is not a survival curve, is listed as not converged, as is one whose
 knots coincide, which happens with few distinct event times. Spline curves
 have no cure model.
+
+With \code{on_shape}, the group or covariates also act on each curve's shape
+(E19), as flexsurv's \code{anc}: the shape of the Weibull, Gompertz,
+log-logistic and gamma, the lognormal's \code{sdlog} and the \code{sigma} of the
+generalized gamma and F; the exponential has no shape. The group on the
+shape lets the hazard ratio or time ratio change over time (a dependent
+model without proportional hazards, NICE DSU TSD 14), with coefficients
+named \verb{<name>_<shape>_<group><value>}. \code{fixed} holds estimates at given
+values, such as a Weibull shape of 1 or a coefficient known from elsewhere,
+and \code{start} gives starting values (E24). With \code{time_upper}, events seen
+only between two visits are interval-censored (E21): each counts the
+chance that the event happened between the last time without it and the
+first time with it, S(time) - S(time_upper); the plots and residuals take
+each interval's middle.
 
 Where the likelihood keeps rising as a cure fraction falls towards 0, its
 maximum is at the edge of the model, where the estimate and its standard

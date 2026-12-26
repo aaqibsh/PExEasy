@@ -28542,6 +28542,10 @@ Built: `R/pex_present_f.R` (`pex_import_inputs()`, the presenter view's UI and s
 
 Built: `R/pex_optimize_f.R` (`pex_optimize()`, print and plot methods); app card on the Sensitivity page. Tests written, not run: test-pex_optimize_f.R (new).
 
+## Batch 10 of the survey's other gaps (items 155-158; D358)
+
+Built: `pex_fit_survival(link, cure_covariates, on_shape, time_upper, fixed, start)` with helpers `.pex_mle_shape`, `.pex_shape_start_factor`, `.pex_cure_logit()`, `.pex_interval_loglik()`, `.pex_fit_values()`; `.pex_covariate_design()` returns each column's source; page 6a inputs `fit_link`, `fit_cure_covariates`, `fit_group_shape`, `fit_upper`. Tests written, not run: test-pex_fit_survival_f.R (four blocks), test-pex_app_fit_f.R (one).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

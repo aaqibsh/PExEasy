@@ -592,6 +592,10 @@
                    shiny::selectInput("fit_entry",
                                       "Entry time column (optional, delayed entry)",
                                       character(0), width = "16rem"),
+                   # Events seen only between two times (E21).
+                   shiny::selectInput("fit_upper",
+                                      "Upper time column (optional, interval-censored events)",
+                                      character(0), width = "18rem"),
                    # Survival known from outside the trial (D301).
                    shiny::textAreaInput("fit_external",
                                         "Survival known from outside the trial (optional)",
@@ -686,6 +690,17 @@
                                     c("None" = "none", "Mixture cure model" = "mixture",
                                       "Non-mixture cure model" = "non_mixture"),
                                     width = "14rem"),
+                 # The cure fraction's link and covariates (E16).
+                 shiny::conditionalPanel(
+                   "input.fit_cure != 'none'",
+                   shiny::div(class = "pex-inline",
+                              shiny::selectInput("fit_link", "Link of the cure fraction",
+                                                 c("Logistic" = "logistic", "Probit" = "probit",
+                                                   "Log-log" = "loglog"), width = "12rem"),
+                              shiny::selectInput("fit_cure_covariates",
+                                                 "Covariates on the cure fraction (optional)",
+                                                 character(0), multiple = TRUE,
+                                                 width = "16rem"))),
                  shiny::conditionalPanel(
                    "input.set_type == 'markov'",
                    shiny::selectInput("fit_clock", "Time in the formulas",
@@ -695,10 +710,14 @@
       shiny::conditionalPanel(
         "input.fit_source == 'published' || !!input.fit_group",
         shiny::checkboxGroupInput("fit_groups", "Groups to fit", character(0), inline = TRUE),
+        # The group on the shape too (E19).
+        shiny::checkboxInput("fit_group_shape",
+                             "The groups' effect also changes the shape (no proportional hazards)"),
         shiny::p(class = "text-muted",
                  "Several groups get one curve with a group effect on its location parameter",
-                 "(and, in a cure model, on its cure fraction), so they share its shape; for",
-                 "separate curves, fit one group at a time under different names.")),
+                 "(and, in a cure model, on its cure fraction), so they share its shape unless",
+                 "the box above is ticked; for separate curves, fit one group at a time under",
+                 "different names.")),
       shiny::checkboxGroupInput("fit_dists", "Distributions", dist_choices, selected = dists,
                                 inline = TRUE),
       # Spline curves have no cure model (D112).
@@ -1056,9 +1075,11 @@
     shiny::updateSelectInput(session, "fit_covariates", choices = names(x), selected = character(0))
     shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(x)),
                              selected = "")
-    for (id in c("fit_weights", "fit_entry")) {
+    for (id in c("fit_weights", "fit_entry", "fit_upper")) {
       shiny::updateSelectInput(session, id, choices = c("None" = "", names(x)), selected = "")
     }
+    shiny::updateSelectInput(session, "fit_cure_covariates", choices = names(x),
+                             selected = character(0))
     for (id in c("sw_arm", "sw_treated")) {
       shiny::updateSelectInput(session, id, choices = c("Choose a column" = "", names(x)),
                                selected = "")
@@ -1386,7 +1407,17 @@
                  covariates = if (length(input$fit_covariates) > 0L) input$fit_covariates,
                  background = if (chosen(value("fit_background"))) value("fit_background"),
                  weights = if (chosen(value("fit_weights"))) value("fit_weights"),
-                 entry = if (chosen(value("fit_entry"))) value("fit_entry"))
+                 entry = if (chosen(value("fit_entry"))) value("fit_entry"),
+                 time_upper = if (chosen(value("fit_upper"))) value("fit_upper"))
+    # The cure fraction's link and covariates (E16), and the group on the
+    # shape (E19).
+    if (cure != "none") {
+      args$link <- if (chosen(value("fit_link"))) value("fit_link") else "logistic"
+      if (length(input$fit_cure_covariates) > 0L) {
+        args$cure_covariates <- input$fit_cure_covariates
+      }
+    }
+    if (!is.null(group) && isTRUE(input$fit_group_shape)) args$on_shape <- group
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         args$external <- .pex_parse_external(input$fit_external)
@@ -2015,10 +2046,13 @@
                                                   names(d)))
     shiny::updateSelectInput(session, "fit_background", choices = c("None" = "", names(d)),
                              selected = column("fit_background"))
-    for (id in c("fit_weights", "fit_entry")) {
+    for (id in c("fit_weights", "fit_entry", "fit_upper")) {
       shiny::updateSelectInput(session, id, choices = c("None" = "", names(d)),
                                selected = column(id))
     }
+    shiny::updateSelectInput(session, "fit_cure_covariates", choices = names(d),
+                             selected = intersect(as.character(unlist(values$fit_cure_covariates)),
+                                                  names(d)))
     # Saved ticks wait for their groups; none saved leaves the page's rule (new
     # groups are ticked).
     ticks <- as.character(unlist(values$fit_groups))
@@ -2055,8 +2089,9 @@
   fit_source = "radio", fit_unit = "select", fit_time = "select", fit_event = "select",
   fit_group = "select", fit_groups = "group", fit_covariates = "multi",
   fit_background = "select", fit_weights = "select", fit_entry = "select",
-  fit_external = "textarea", fit_name = "text",
-  fit_cure = "select",
+  fit_upper = "select", fit_external = "textarea", fit_name = "text",
+  fit_cure = "select", fit_link = "select", fit_cure_covariates = "multi",
+  fit_group_shape = "checkbox",
   fit_clock = "select", fit_dists = "group", fit_spline_scales = "group",
   fit_spline_knots = "group", fit_knot_times = "text", fit_plot_type = "select",
   fit_use = "select", fit_show = "group",

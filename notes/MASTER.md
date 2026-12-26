@@ -279,7 +279,67 @@ or not planned elsewhere in this list: other languages (L04, item 74), network m
 | 151 | Several people editing one model, access control, approvals, hosted security | Survey M29 to M31, M33. Need accounts and a server (see Not recommended). | Deferred |
 | 152 | Services of a commercial product | Survey N02 to N08, N10: licenses, plans, trials, support contracts and consulting do not apply to a free tool. | Deferred |
 | 153 | A user community, courses and a book | Survey N11, N20, N21. Yours to start after the release; the videos are T27 (108) and the paper 104. | Deferred |
-| 154 | The survey's other gaps, of less value for HTA | 102 features, kept here by their codes so none is lost: A04, A05, A06, A11, A24, A26, A27, B04, B14, C06, C23, C26, C30, C31, C33, C34, C36, C42, D03, D04, D11, D14, E14, E15, E16, E19, E21, E22, E24, E26, E27, E29, E35, E38, E44, E47, E52, E55, E57, E62, E68, E73, E75, E76, E78, F03, F06, F07, F09, F10, F11, F12, G11, G15, G18, H08, H09, H16, H17, H19, H21, H27, H30, H51, I02, I08, I09, I22, I29, J18, J25, J26, K08, K10, K11, K16, K23, K28, K32, K33, L05, L13, L15, L17, L20, L21, L24, L27, L47, L49, L51, L52, M04, M08, M10, M11, M14, M15, M27, M32, N17, N27 (names in `notes/tools-survey-2/master-features.csv`). | Deferred |
+| 154 | The survey's other gaps, of less value for HTA | 41 features, kept here by their codes so none is lost (61 others became items 155 to 206): A04, B04, C06, C23, C26, C31, C33, C36, C42, D03, D04, D11, E14, E15, E22, E27, F03, F09, F10, F12, G15, H08, H09, H17, H27, I02, I22, J25, K28, K33, L05, L13, L15, L24, L51, L52, M04, M10, M14, M27, M32 (names in `notes/tools-survey-2/master-features.csv`). | Deferred |
+
+### From the survey's other gaps (26 December 2026)
+
+Picked from item 154 after the user's "Please work on more features, not testing": the
+buildable ones of most use, in batches 10 to 15, tests written but not run. Item 154 keeps the rest.
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 155 | Effects on a fitted curve's shape | The group or covariates also change a fitted curve's shape: dependent models without proportional hazards (survey E19). | Med | M | Done |
+| 156 | Cure fraction links and covariates | Probit and log-log links, and covariates on the cure fraction (survey E16). | Low | S | Done |
+| 157 | Values held fixed and starting values in fits | A shape or a known effect held at a value; starting values for hard fits (survey E24). | Low | S | Done |
+| 158 | Interval-censored events | Events seen only between two visits fitted as such (survey E21). | Med | S | Done |
+| 159 | Fractional polynomial survival curves | Curves from the coefficients of a fractional polynomial network meta-analysis, in formulas (survey E57). | Med | M | Chosen |
+| 160 | The general population's expected survival | A matched general population's survival drawn over fitted curves (survey E26). | Med | S | Chosen |
+| 161 | Extrapolations and their draws exported | A fitted curve's survival and its draws written to a file for another model (survey E47). | Low | S | Chosen |
+| 162 | Survival and multi-state data reshaped | Progression and death times as one row per possible move, and back (survey E52). | Low | S | Chosen |
+| 163 | A cure curve's hazard, quantiles and mean | From given parameters (survey E55). | Low | S | Chosen |
+| 164 | Hazards from survival tables | A Kaplan-Meier table turned into a hazard table (survey E62). | Low | S | Chosen |
+| 165 | An odds ratio applied to a curve | A curve from a reference curve and an odds ratio (survey E68). | Low | S | Chosen |
+| 166 | Censored data simulated from a curve | Synthetic trial data from a fitted or given curve (survey E78). | Low | S | Chosen |
+| 167 | Partitioned survival over all curve combinations | Every pair of progression-free and overall survival curves run at once (survey E73). | Med | S | Chosen |
+| 168 | Distributions and dependence fitted to several data series | Each column's distribution and their rank correlations, ready for the PSA (survey E75, E76). | Low | S | Chosen |
+| 169 | Multi-state fits checked against the data | Aalen-Johansen state occupancy against the fitted model's, and each way out's cumulative incidence (survey E35, E44). | Low | M | Chosen |
+| 170 | Contrasts of standardized curves | Differences and ratios of standardized curves, with intervals (survey E38). | Low | S | Chosen |
+| 171 | More EVPPI methods | A linear metamodel by choice and single-parameter binning (survey I08, I09). | Low | S | Chosen |
+| 172 | Value of information for estimation | The expected fall in an output's variance from learning inputs (survey I29). | Low | S | Chosen |
+| 173 | Calculations as inputs of sensitivity analyses | A calculation's EVPPI and its place among the PSA's drivers (survey H51). | Med | S | Chosen |
+| 174 | One- and two-way curves from the PSA | The expected net benefit as a function of one or two inputs, from the PSA's metamodel (survey G18). | Med | S | Chosen |
+| 175 | A stress test at extreme percentiles | Several inputs at their unfavorable percentiles at once (survey G11). | Med | S | Chosen |
+| 176 | The nearest valid correlation matrix | An inconsistent correlation matrix replaced by the nearest valid one (survey H16). | Low | S | Chosen |
+| 177 | Antithetic sampling | Mirrored PSA samples for smaller Monte Carlo error (survey H30). | Low | S | Chosen |
+| 178 | PSA samples filtered and outputs fitted | Results of a subset of samples, distributions fitted to an output's samples, chosen numbers of samples for slow analyses (survey K10, K11, L49). | Low | S | Chosen |
+| 179 | Endpoints resampled together | A bootstrap that refits several endpoints on the same resampled patients, keeping their correlation (survey H19). | Med | M | Chosen |
+| 180 | Convergence plots of a Bayesian calibration | Trace and autocorrelation plots (survey H21). | Low | S | Chosen |
+| 181 | Optimization over the PSA and trade-offs | A decision variable optimized for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Med | M | Chosen |
+| 182 | A minimum effect and a maximum cost in the choice of strategy | Constraints beside the threshold (survey J18). | Low | S | Chosen |
+| 183 | The best choices as a table and a reduced tree | The best option at each decision node (survey A24). | Low | S | Chosen |
+| 184 | Decision rules and risk attitudes | Maximin, maximax and minimax regret, and certainty equivalents from a risk tolerance (survey A26, A27). | Low | S | Chosen |
+| 185 | Summation nodes and probabilities that need not add up to 1 | Nodes whose branches all happen (survey A06, A11). | Low | S | Chosen |
+| 186 | Label nodes, collapsed subtrees and zoom in tree diagrams | With values in the labels (survey A05, L20, L21). | Low | M | Chosen |
+| 187 | A lifetime horizon from the cohort | The horizon at which nearly everyone has died, and a stopping rule (survey B14). | Med | S | Chosen |
+| 188 | Resource use over time | Units in use and queues each period of a simulation, for capacity planning (survey C34). | Med | S | Chosen |
+| 189 | Leaving a queue after a wait | Patients who stop waiting for a resource (survey C30). | Low | M | Chosen |
+| 190 | Statistics of one's choice | Medians, shares above a value and other statistics of simulation outputs (survey K08). | Med | S | Chosen |
+| 191 | A carbon footprint | Emissions from the costs or resources, as an outcome (survey J26). | Low | S | Chosen |
+| 192 | Transition probabilities from patient records | Counts of moves between states at visits made into probabilities with Dirichlet uncertainty (survey L17). | Med | M | Chosen |
+| 193 | Forecasts for the budget impact | Population or uptake projected from past years (survey F11). | Low | S | Chosen |
+| 194 | Transitions from a multinomial logistic regression | Fitted to patient records, as hesim's (survey E29). | Low | M | Chosen |
+| 195 | Tables with several columns | Lookup tables by two values, such as age and sex (survey D14). | Low | M | Chosen |
+| 196 | The cohort's movement animated | Each state's share over the cycles on the diagram, with play (survey L27). | Low | S | Chosen |
+| 197 | Run on demand | The base case run by a button for large models (survey L47). | Low | S | Chosen |
+| 198 | A watch window | Chosen values and results kept in view while editing (survey M08). | Low | S | Chosen |
+| 199 | Colors for inputs and outputs in the tables | Uncertain inputs, formulas and results told apart (survey M11). | Low | S | Chosen |
+| 200 | Stepping through a run | Previous and next through a cohort's cycles and a patient's events (survey M15). | Low | S | Chosen |
+| 201 | A chart builder | Any variable in a chart of one's choice (survey K16). | Med | M | Chosen |
+| 202 | Report templates | Text of one's own with placeholders filled with the results (survey K23). | Med | M | Chosen |
+| 203 | Results precomputed for others | Results for combinations of inputs in a file others can browse (survey K32). | Low | M | Chosen |
+| 204 | Zoom by dragging on plots | Without a charting library (survey K18, item 149). | Low | S | Chosen |
+| 205 | An operations example | A clinic's patient flow (survey N27). | Low | S | Chosen |
+| 206 | A developer guide | How the code is laid out, built, tested and extended (survey N17). | Low | S | Chosen |
 
 ### Not recommended
 

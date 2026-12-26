@@ -1122,3 +1122,112 @@ test_that("the generalized F is fitted as flexsurv fits it (item 141)", {
                          distributions = "genf")
   expect_match(attr(bc, "table")$note, "generalized gamma")
 })
+
+test_that("on_shape puts the group or covariates on the shape as flexsurv's anc (E19)", {
+  skip_if_not_installed("flexsurv")
+  bc <- flexsurv::bc
+  px <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                         distributions = c("weibull", "lognormal", "gengamma"), on_shape = "group")
+  anc <- list(weibull = list(shape = ~group), lnorm = list(sdlog = ~group),
+              gengamma = list(sigma = ~group))
+  for (i in seq_along(anc)) {
+    fs <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group, anc = anc[[i]],
+                                data = bc, dist = names(anc)[i])
+    expect_equal(px[[c("weibull", "lognormal", "gengamma")[i]]]$statistics$log_likelihood,
+                 fs$loglik, tolerance = 1e-6)
+  }
+  expect_true("rfs_shape_groupPoor" %in% px$weibull$parameters$name)
+  set.seed(1)
+  bc$age <- round(rnorm(nrow(bc), 60, 8))
+  px <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                         covariates = "group", on_shape = "age")$weibull
+  fs <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group, anc = list(shape = ~age),
+                              data = bc, dist = "weibull")
+  expect_equal(px$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  expect_equal(log(px$parameters$value[1L]), unname(fs$res.t["shape", "est"]), tolerance = 1e-4)
+  expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                                distributions = "spline_1", on_shape = "group"), "gamma0 only")
+})
+
+test_that("cure fractions take other links and covariates as flexsurvcure's (E16)", {
+  skip_if_not_installed("flexsurvcure")
+  set.seed(3)
+  n <- 800
+  x <- rnorm(n)
+  arm <- rep(c("A", "B"), each = n / 2)
+  cured <- runif(n) < stats::plogis(-0.5 + 0.8 * x + 0.5 * (arm == "B"))
+  tt <- ifelse(cured, Inf, rweibull(n, 1.3, 2 * ifelse(arm == "B", 1.4, 1)))
+  cens <- runif(n, 3, 10)
+  d <- data.frame(time = pmin(tt, cens), event = as.integer(tt <= cens), x = x, arm = arm)
+  for (link in c("logistic", "probit")) {
+    px <- pex_fit_survival(d, "time", "event", "os", group = "arm", distributions = "weibull",
+                           cure = "mixture", cure_covariates = "x", link = link)$weibull
+    fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d,
+                                     dist = "weibull", link = link, anc = list(scale = ~arm),
+                                     mixture = TRUE)
+    expect_equal(px$statistics$log_likelihood, fc$loglik, tolerance = 1e-6)
+  }
+  expect_equal(px$parameters$name[1L], "os_probit_theta")
+  expect_equal(px$parameters$value[1L], unname(fc$res.t["theta", "est"]), tolerance = 1e-4)
+  px <- pex_fit_survival(d, "time", "event", "os", group = "arm", distributions = "weibull",
+                         cure = "non_mixture", cure_covariates = "x")$weibull
+  fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d,
+                                   dist = "weibull", anc = list(scale = ~arm), mixture = FALSE)
+  expect_equal(px$statistics$log_likelihood, fc$loglik, tolerance = 1e-6)
+  expect_error(pex_fit_survival(d, "time", "event", "os", link = "probit"), "choose a cure model")
+  expect_error(pex_fit_survival(d, "time", "event", "os", cure_covariates = "x"),
+               "choose a cure model")
+  expect_error(pex_fit_survival(d, "time", "event", "os", cure = "mixture", link = "logit"),
+               "'link' must be")
+})
+
+test_that("fixed holds estimates and start gives starting values (E24)", {
+  skip_if_not_installed("flexsurv")
+  bc <- flexsurv::bc
+  px <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                         distributions = "weibull", fixed = list(shape = 1.2))
+  fs <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group, data = bc,
+                              dist = "weibull", inits = c(1.2, 5, 0, 0), fixedpars = 1)
+  expect_equal(px$weibull$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  expect_equal(summary(px)$parameters, 3)
+  expect_equal(px$weibull$parameters$dist[1L], "fixed")
+  expect_equal(px$weibull$parameters$value[1L], 1.2)
+  started <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                              distributions = "weibull", start = list(shape = 2, scale = 3))
+  plain <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                            distributions = "weibull")
+  expect_equal(started$weibull$parameters$value, plain$weibull$parameters$value, tolerance = 1e-5)
+  expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                                fixed = list(sdlog = 1)), "not an estimate of the weibull")
+  expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                                fixed = list(shape = -1)), "above 0")
+  expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                                covariates = "group", fixed = list(scale = 5)),
+               "while covariates act on it")
+  expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                                fixed = list(1)), "named list")
+})
+
+test_that("interval-censored events give flexsurv's likelihood (E21)", {
+  skip_if_not_installed("flexsurv")
+  ic <- flexsurv::bc
+  ev <- which(ic$censrec == 1)
+  ic$lo <- ic$recyrs
+  ic$hi <- NA
+  ic$lo[ev] <- floor(ic$recyrs[ev])
+  ic$hi[ev] <- ic$lo[ev] + 1
+  px <- pex_fit_survival(ic, "lo", "censrec", "rfs", group = "group",
+                         distributions = c("weibull", "lognormal"), time_upper = "hi")
+  ic$R <- ifelse(ic$censrec == 1, ic$hi, Inf)
+  for (dist in c("weibull", "lognormal")) {
+    fs <- flexsurv::flexsurvreg(survival::Surv(lo, R, type = "interval2") ~ group, data = ic,
+                                dist = c(weibull = "weibull", lognormal = "lnorm")[[dist]])
+    expect_equal(px[[dist]]$statistics$log_likelihood, fs$loglik, tolerance = 1e-6)
+  }
+  expect_error(pex_fit_survival(transform(ic, hi = lo - 0.5), "lo", "censrec", "rfs",
+                                time_upper = "hi"), "is not after")
+  expect_error(pex_fit_survival(transform(ic, recyrs = 0), "recyrs", "censrec", "rfs"),
+               "above 0")
+  expect_error(pex_fit_survival(ic, "lo", "censrec", "rfs", distributions = "spline_1",
+                                time_upper = "hi"), "interval-censored")
+})
