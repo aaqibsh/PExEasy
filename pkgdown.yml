@@ -1,0 +1,15 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  articles/about: about.html
+  articles/examples: examples.html
+  articles/features: features.html
+  articles/pexeasy_run_times: pexeasy_run_times.html
+  articles/pexeasy_validation: pexeasy_validation.html
+  articles/pexeasy: pexeasy.html
+  articles/r-users: r-users.html
+last_built: 2026-12-26T13:02Z
+urls:
+  reference: https://pexeasy.ipen.page/reference
+  article: https://pexeasy.ipen.page/articles
