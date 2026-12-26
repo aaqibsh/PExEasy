@@ -1000,3 +1000,28 @@ test_that("a curve from its parameters runs in a partitioned survival model and 
   expect_equal(unname(pex_run(markov)$trace$Base[, "Alive"]), 1 / (1 + ((0:40) / 4)^1.5),
                tolerance = 1e-12)
 })
+
+test_that("pex_combine_relative gives a relative curve the population's deaths (L43)", {
+  set.seed(1)
+  d <- data.frame(years = rweibull(300, 1.3, 6), age = rnorm(300, 60, 5))
+  d$event <- d$years < 5
+  d$years <- pmin(d$years, 5)
+  d$hazard <- 0.01 * exp(0.08 * (d$age + d$years - 60))
+  fits <- pex_fit_survival(d, "years", "event", distributions = "weibull",
+                           background = "hazard", name = "os")
+  x <- pex_combine_relative(fits[["weibull"]], "life_table", 60)
+  expect_null(x$curve$relative)
+  expect_error(pex_combine_relative(x, "life_table", 60), "not a relative survival curve")
+  m <- pex_add_life_table(pex_example("cancer_psm"), "United Kingdom", name = "life_table")
+  m <- pex_add_survival_fit(m, x)
+  k <- m$curves$state == "Progressed" & m$curves$strategy == "Standard care"
+  m$curves$expression[k] <- x$formulas$survival
+  r <- pex_run(m)
+  p <- stats::setNames(m$parameters$value, m$parameters$name)
+  t <- (0:m$settings$n_cycles) * m$settings$cycle_length
+  lt <- m$tables[m$tables$name == "life_table", ]
+  q <- vapply(60 + t[-length(t)], \(a) lt$y[max(which(lt$x <= a))], numeric(1))
+  os <- exp(-(t / p[["os_scale"]])^p[["os_shape"]]) * c(1, cumprod((1 - q)^m$settings$cycle_length))
+  alive <- rowSums(r$trace[["Standard care"]][, c("Progression-free", "Progressed")])
+  expect_equal(unname(alive), os)
+})

@@ -1664,6 +1664,74 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all") {
   x
 }
 
+#' Combine a relative survival curve with the population's survival
+#'
+#' Turns a relative survival curve, which models the excess hazard of death
+#' on top of the general population's (from [pex_fit_survival()] with
+#' `background`, or a flexsurv fit with `bhazard` read by
+#' [pex_survival_fit()]), into a curve of all deaths (L43): its survival
+#' formulas are multiplied by the population's survival from the model's
+#' start, and its probabilities are combined with the population's
+#' probability of death in each cycle, \eqn{1 - (1 - p)(1 - g)}. The
+#' population's yearly probability of death at each age comes from a lookup
+#' table of the model, such as [pex_add_life_table()]'s, at the age at the
+#' start plus the time since the start, and is made a cycle's with
+#' [rescale_prob()]. Use it for curves of death from any cause (overall
+#' survival).
+#'
+#' @param x A relative survival curve from [pex_fit_survival()] (one of its
+#'   curves) or [pex_survival_fit()].
+#' @param table The name of the model's lookup table of yearly probabilities
+#'   of death by age.
+#' @param age The age at the start: a number, or the name of a parameter or
+#'   calculation of the model.
+#'
+#' @return `x` with formulas of all deaths, no longer marked as relative.
+#' @seealso [pex_add_life_table()], [pex_add_survival_fit()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' d <- data.frame(years = rweibull(300, 1.3, 6), age = rnorm(300, 60, 5))
+#' d$event <- d$years < 5
+#' d$years <- pmin(d$years, 5)
+#' # Each person's background hazard of death at the end of follow-up
+#' d$hazard <- 0.01 * exp(0.08 * (d$age + d$years - 60))
+#' fits <- pex_fit_survival(d, "years", "event", distributions = "weibull",
+#'                          background = "hazard", name = "os")
+#' x <- pex_combine_relative(fits[["weibull"]], "life_table", 60)
+#' x$formulas$survival
+pex_combine_relative <- function(x, table = "life_table", age) {
+  fn <- "pex_combine_relative"
+  if (!inherits(x, "pex_survival_fit")) {
+    stop(fn, "(): 'x' must be a curve from pex_fit_survival() or pex_survival_fit().",
+         call. = FALSE)
+  }
+  if (!isTRUE(x$curve$relative)) {
+    stop(fn, "(): 'x' is not a relative survival curve: it already gives all deaths.",
+         call. = FALSE)
+  }
+  is_name <- \(v) is.character(v) && length(v) == 1L && grepl("^[A-Za-z][A-Za-z0-9_.]*$", v)
+  if (!is_name(table)) {
+    stop(fn, "(): 'table' must be the name of a lookup table of the model.", call. = FALSE)
+  }
+  if (missing(age) || !(is_name(age) || (is.numeric(age) && length(age) == 1L &&
+                                         is.finite(age) && age >= 0))) {
+    stop(fn, "(): 'age' must be the age at the start: a number, or the name of a ",
+         "parameter or calculation.", call. = FALSE)
+  }
+  age_text <- if (is.numeric(age)) format(age, digits = 15) else age
+  g <- paste0("rescale_prob(lookup(", table, ", ", age_text, " + time), 1, cycle_length)")
+  fm <- x$formulas
+  fm$survival <- paste0("(", fm$survival, ") * surv_from_tp(", g, ")")
+  fm$probability <- paste0("1 - (1 - (", fm$probability, ")) * (1 - ", g, ")")
+  x$formulas <- fm
+  x$curve$relative <- NULL
+  x$curve$label <- paste0(x$curve$label, ", combined with the population's survival (",
+                          table, " from age ", age_text, ")")
+  x
+}
+
 #' Add a fitted survival curve to a model
 #'
 #' Adds the parameters and correlations of a curve from [pex_survival_fit()],

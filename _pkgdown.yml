@@ -90,6 +90,7 @@ reference:
       - pex_survival_curve
       - pex_km_tail
       - pex_add_survival_fit
+      - pex_combine_relative
       - pex_reconstruct_ipd
   - title: Run and compare
     contents:

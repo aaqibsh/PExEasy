@@ -28398,6 +28398,10 @@ R/pex_model_f.R (`.pex_cols$outcomes$perspective`, `.pex_cat_weights()` for simu
 
 R/pex_plot_f.R (`pex_plot_frame()`; `.pex_frame()` reads the option `pexeasy.plot_frame`: ranges in every panel, the title in the page's first panel), R/pex_app_f.R (Settings: *Downloaded plots*, title and both ends of each axis, kept in session files; the download handlers set them around `.pex_plot_file()`), _pkgdown.yml. L41 recorded as by design (D292). Test added in test-pex_plot_f.R (passes when run alone).
 
+## 11.207 Relative survival combined with the model's life table (L43)
+
+R/pex_survival_fit_f.R (`pex_combine_relative()`), _pkgdown.yml. A partitioned survival model's overall survival with the combined curve equals the relative curve times the life table's survival to rounding (2e-16). Test added in test-pex_survival_fit_f.R (passes when run alone).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
