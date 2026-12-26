@@ -255,7 +255,7 @@ not run; the others are deferred below.
 | 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Done |
 | 137 | Cycle lengths that change within a model | Such as monthly cycles in the first year and yearly cycles after; survey B13. | Med | L | Done |
 | 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Med | L | Done |
-| 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Chosen |
+| 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Done |
 | 140 | Results kept with the model | Results saved in the model file and shown again when it is opened, without rerunning; survey K15. | Med | M | Done |
 | 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Low | M | Done |
 | 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Low | L | Done |

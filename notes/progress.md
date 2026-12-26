@@ -28538,6 +28538,10 @@ Built: `seize(r, priority)` (checks, translation, .pex_res_seize()), `warmup` se
 
 Built: `R/pex_present_f.R` (`pex_import_inputs()`, the presenter view's UI and server, slider ranges); app: Present page, import dialog, own templates (JS store pexeasy_templates). Tests written, not run: test-pex_present_f.R (new).
 
+## Batch 9 of the survey's gaps (item 139; D357)
+
+Built: `R/pex_optimize_f.R` (`pex_optimize()`, print and plot methods); app card on the Sensitivity page. Tests written, not run: test-pex_optimize_f.R (new).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -171,6 +171,7 @@ reference:
       - pex_dsa_fill_ranges
       - pex_tornado
       - pex_threshold
+      - pex_optimize
       - pex_oneway
       - pex_twoway
       - pex_multiway

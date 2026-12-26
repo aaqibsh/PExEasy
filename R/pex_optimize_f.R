@@ -1,0 +1,201 @@
+# A decision variable optimized (item 139) ------------------------------------------
+
+#' The best value of a decision variable
+#'
+#' Finds the values of one to three parameters that are choices, such as a
+#' screening interval, a dose or a price, that maximize a strategy's net
+#' monetary benefit or QALYs, or minimize its cost, within bounds and,
+#' optionally, a budget (item 139). The model runs on a grid of the values
+#' in one pass of the engine, and the best point of the grid is then refined
+#' (Brent's method for one variable, L-BFGS-B for more), so a best value
+#' between the grid's points is found; a best value on a bound is kept there.
+#' The other parameters stay at their base values.
+#'
+#' @param model A `pex_model`: a Markov or partitioned survival model or a
+#'   decision tree.
+#' @param parameters The names of one to three parameters to choose.
+#' @param lower,upper Their bounds, one number per parameter.
+#' @param strategy The strategy whose results are the objective; by default
+#'   the first strategy that is not the comparator.
+#' @param objective `"nmb"` (the net monetary benefit at `wtp`, the default),
+#'   `"qaly"` (most QALYs) or `"cost"` (least cost).
+#' @param wtp The willingness to pay per QALY; by default the model's.
+#' @param max_cost The most the strategy may cost (discounted); values that
+#'   cost more are not chosen.
+#' @param n_grid Points of the grid per parameter; by default 41, 15 or 7
+#'   for one, two or three parameters.
+#'
+#' @return An object of class `pex_optimum`: `best` (the values), `value` (the
+#'   objective there), `cost` and `qaly` there, `grid` (a data frame of the
+#'   grid's values, cost, QALYs, objective and `feasible`), and the settings.
+#'   `plot()` draws the objective over one parameter, or a map over two.
+#' @export
+#' @examples
+#' m <- pex_example("hiv")
+#' opt <- pex_optimize(m, "c_lami", lower = 0, upper = 5000, objective = "qaly",
+#'                     max_cost = 52000)
+#' opt
+pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
+                         objective = c("nmb", "qaly", "cost"), wtp = NULL, max_cost = Inf,
+                         n_grid = NULL) {
+  fn <- "pex_optimize(): "
+  model <- .pex_read_model(model, "pex_optimize", analysis = TRUE)
+  objective <- match.arg(objective)
+  fail <- function(...) stop(fn, ..., call. = FALSE)
+  if (model$type == "des") {
+    fail("a simulation's results vary with its random draws; optimize a cohort model or a tree.")
+  }
+  p <- model$parameters
+  if (!is.character(parameters) || length(parameters) < 1L || length(parameters) > 3L ||
+      anyDuplicated(parameters) || !all(parameters %in% p$name)) {
+    fail("'parameters' must name one to three different parameters of the model.")
+  }
+  d <- length(parameters)
+  num <- function(x) is.numeric(x) && length(x) == d && all(is.finite(x))
+  if (!num(lower) || !num(upper) || any(lower >= upper)) {
+    fail("'lower' and 'upper' must be one finite number per parameter, each lower below upper.")
+  }
+  strategies <- model$strategies$name
+  comp <- .pex_comparator(model)
+  strategy <- strategy %||% c(setdiff(strategies, comp), comp)[1L]
+  if (!(is.character(strategy) && length(strategy) == 1L && strategy %in% strategies)) {
+    fail("'strategy' must name a strategy of the model.")
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!(is.numeric(wtp) && length(wtp) == 1L && is.finite(wtp) && wtp >= 0)) {
+    fail("'wtp' must be a number, 0 or more.")
+  }
+  if (!(is.numeric(max_cost) && length(max_cost) == 1L && !is.na(max_cost))) {
+    fail("'max_cost' must be a number, or Inf for no budget.")
+  }
+  n_grid <- n_grid %||% c(41L, 15L, 7L)[d]
+  if (!(is.numeric(n_grid) && length(n_grid) == 1L && n_grid >= 3 && n_grid <= 201)) {
+    fail("'n_grid' must be a number of points from 3 to 201.")
+  }
+  .pex_stop_on_errors(.pex_check_structure(model))
+  prep <- .pex_prepare(model)
+  base <- .pex_base_values(model)
+  k <- match(strategy, strategies)
+  # The objective of runs (rows of values of the parameters), with the cost
+  # and QALYs: values that cost more than max_cost get -Inf.
+  evaluate <- function(vals) {
+    vals <- matrix(vals, ncol = d)
+    pm <- matrix(base, nrow(vals), length(base), byrow = TRUE,
+                 dimnames = list(NULL, names(base)))
+    pm[, parameters] <- vals
+    out <- .pex_engine(prep, pm, run_labels = "a value of the decision variable")
+    cost <- unname(out$cost[, k])
+    qaly <- unname(out$qaly[, k])
+    obj <- switch(objective, nmb = wtp * qaly - cost, qaly = qaly, cost = -cost)
+    feasible <- cost <= max_cost * (1 + 1e-12)
+    obj[!feasible] <- -Inf
+    list(obj = obj, cost = cost, qaly = qaly, feasible = feasible)
+  }
+  axes <- lapply(seq_len(d), \(j) seq(lower[j], upper[j], length.out = n_grid))
+  grid <- as.matrix(expand.grid(axes, KEEP.OUT.ATTRS = FALSE))
+  colnames(grid) <- parameters
+  g <- evaluate(grid)
+  if (!any(g$feasible)) {
+    fail("no value within the bounds keeps the cost of ", .pex_q(strategy), " at most ",
+         format(max_cost, big.mark = ","), ".")
+  }
+  best_i <- which.max(g$obj)
+  start <- grid[best_i, ]
+  one <- function(v) evaluate(rbind(v))$obj
+  if (d == 1L) {
+    step <- (upper - lower) / (n_grid - 1)
+    lo <- max(lower, start - step)
+    hi <- min(upper, start + step)
+    ref <- stats::optimize(\(v) -one(v), c(lo, hi), tol = 1e-8 * max(1, abs(hi - lo)))
+    cand <- ref$minimum
+  } else {
+    ref <- tryCatch(stats::optim(start, \(v) {
+      o <- one(v)
+      if (is.finite(o)) -o else 1e300
+    }, method = "L-BFGS-B", lower = lower, upper = upper,
+    control = list(parscale = upper - lower)), error = \(e) NULL)
+    cand <- if (is.null(ref)) start else ref$par
+  }
+  # The refined value is kept only if it is no worse than the grid's best.
+  e_cand <- evaluate(rbind(cand))
+  if (!(is.finite(e_cand$obj) && e_cand$obj >= g$obj[best_i])) {
+    cand <- start
+    e_cand <- evaluate(rbind(cand))
+  }
+  names(cand) <- parameters
+  grid_df <- data.frame(grid, cost = g$cost, qaly = g$qaly,
+                        objective = ifelse(g$feasible, g$obj, NA_real_),
+                        feasible = g$feasible, check.names = FALSE)
+  if (objective == "cost") grid_df$objective <- -grid_df$objective
+  value <- if (objective == "cost") -e_cand$obj else e_cand$obj
+  structure(list(best = cand, value = value, cost = e_cand$cost, qaly = e_cand$qaly,
+                 grid = grid_df, parameters = parameters, lower = lower, upper = upper,
+                 strategy = strategy, objective = objective, wtp = wtp, max_cost = max_cost,
+                 currency = model$settings$currency),
+            class = "pex_optimum")
+}
+
+# The objective's name, for printing and plots.
+.pex_optimum_label <- function(x) {
+  switch(x$objective, nmb = paste0("Net monetary benefit at ", format(x$wtp, big.mark = ","),
+                                   " per QALY"),
+         qaly = "QALYs", cost = "Cost")
+}
+
+#' @export
+print.pex_optimum <- function(x, ...) {
+  goal <- switch(x$objective, nmb = "most net monetary benefit", qaly = "most QALYs",
+                 cost = "least cost")
+  cat("The best values for the ", goal, " of ", x$strategy,
+      if (is.finite(x$max_cost)) paste0(", costing at most ", format(x$max_cost,
+                                                                     big.mark = ",")),
+      ":\n", sep = "")
+  for (j in seq_along(x$best)) {
+    at_bound <- isTRUE(all.equal(x$best[[j]], x$lower[j])) ||
+      isTRUE(all.equal(x$best[[j]], x$upper[j]))
+    cat("  ", names(x$best)[j], " = ", format(signif(x$best[[j]], 6)),
+        if (at_bound) " (on a bound: the best may lie beyond it)", "\n", sep = "")
+  }
+  cat(.pex_optimum_label(x), ": ", format(signif(x$value, 6)), "; cost ",
+      format(signif(x$cost, 6), big.mark = ","), ", QALYs ", format(signif(x$qaly, 6)), "\n",
+      sep = "")
+  invisible(x)
+}
+
+#' @export
+plot.pex_optimum <- function(x, ...) {
+  op <- .pex_par(c(4.3, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  g <- x$grid
+  if (length(x$parameters) == 1L) {
+    v <- g[[x$parameters]]
+    ok <- is.finite(g$objective)
+    y <- range(c(g$objective[ok], x$value))
+    if (diff(y) == 0) y <- y + c(-1, 1) * max(abs(y[1L]) * 0.1, 0.1)
+    .pex_frame(range(v), y, paste0("Best ", x$parameters, " for ", x$strategy),
+               x$parameters, .pex_optimum_label(x))
+    graphics::lines(v[ok], g$objective[ok], col = .pex_series_col(1L), lwd = 2)
+    if (any(!g$feasible)) {
+      graphics::rug(v[!g$feasible], col = .pex_series_col(2L))
+    }
+    graphics::points(x$best, x$value, pch = 19, col = .pex_series_col(2L), cex = 1.3)
+  } else {
+    a <- x$parameters[1L]
+    b <- x$parameters[2L]
+    va <- sort(unique(g[[a]]))
+    vb <- sort(unique(g[[b]]))
+    keep <- if (length(x$parameters) > 2L) {
+      third <- x$parameters[3L]
+      g[[third]] == g[[third]][which.min(abs(g[[third]] - x$best[[third]]))]
+    } else {
+      rep(TRUE, nrow(g))
+    }
+    z <- matrix(NA_real_, length(va), length(vb))
+    gi <- g[keep, , drop = FALSE]
+    z[cbind(match(gi[[a]], va), match(gi[[b]], vb))] <- gi$objective
+    graphics::image(va, vb, z, col = grDevices::hcl.colors(30, "Blues", rev = TRUE),
+                    xlab = a, ylab = b, main = paste0(.pex_optimum_label(x), ", ", x$strategy))
+    graphics::points(x$best[[a]], x$best[[b]], pch = 19, col = .pex_series_col(2L), cex = 1.3)
+  }
+  invisible(x)
+}

@@ -1752,6 +1752,8 @@ pexeasy_app <- function(model = NULL) {
   tree_only <- function(...) shiny::conditionalPanel(tree, ...)
   not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
   des_only <- function(...) shiny::conditionalPanel(des, ...)
+  # Cohort models and trees: not simulations (item 139's optimizer).
+  cycles_or_tree <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
   type_text <- \(cond, text) shiny::span(`data-display-if` = cond, `data-ns-prefix` = "", text)
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
@@ -3327,6 +3329,32 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480, readout = TRUE),
       .pex_table_div("dsa_table"),
+      # The best value of a decision variable (item 139).
+      cycles_or_tree(bslib::card(
+        bslib::card_header("Best value of a decision variable"),
+        shiny::p(class = "text-muted",
+                 "The value of one or two parameters that are choices, such as a screening",
+                 "interval or a dose, that gives a strategy the most net benefit or QALYs, or the",
+                 "least cost, within limits and, if given, a budget."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectizeInput("opt_params", "Parameters to choose", character(0),
+                                         multiple = TRUE, options = list(maxItems = 2),
+                                         width = "18rem"),
+                   shiny::textInput("opt_lower", "From (one per parameter)", "",
+                                    width = "12rem", placeholder = "0, 1"),
+                   shiny::textInput("opt_upper", "To", "", width = "12rem",
+                                    placeholder = "10, 5")),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("opt_strategy", "Strategy", character(0), width = "14rem"),
+                   shiny::selectInput("opt_objective", "Best for",
+                                      c("Most net monetary benefit" = "nmb",
+                                        "Most QALYs" = "qaly", "Least cost" = "cost"),
+                                      width = "14rem"),
+                   shiny::numericInput("opt_budget", "Costing at most (blank: no limit)", NA,
+                                       width = "14rem")),
+        shiny::actionButton("opt_run", "Find the best value", class = "align-self-start"),
+        shiny::verbatimTextOutput("opt_text"),
+        .pex_plot_output("opt_plot", 360, readout = TRUE))),
       bslib::card(
         bslib::card_header("Threshold"),
         shiny::p(class = "text-muted",
@@ -9959,6 +9987,39 @@ pexeasy_app <- function(model = NULL) {
                                      " tables."), type = "message")
     })
     .pex_present_server(input, output, session, model, set_model, push_grid)
+    # The best value of a decision variable (item 139).
+    opt_res <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      m <- model()
+      shiny::updateSelectizeInput(session, "opt_params", choices = m$parameters$name,
+                                  selected = intersect(shiny::isolate(input$opt_params),
+                                                       m$parameters$name))
+      s <- m$strategies$name
+      shiny::updateSelectInput(session, "opt_strategy", choices = s,
+                               selected = intersect(shiny::isolate(input$opt_strategy), s)[1L])
+    })
+    shiny::observeEvent(input$opt_run, {
+      nums <- function(text) .pex_as_number(trimws(strsplit(text %||% "", ",")[[1L]]))
+      budget <- input$opt_budget
+      out <- tryCatch(shiny::withProgress(pex_optimize(
+        model(), input$opt_params %||% character(0), nums(input$opt_lower),
+        nums(input$opt_upper), strategy = input$opt_strategy, objective = input$opt_objective,
+        wtp = model()$settings$wtp,
+        max_cost = if (is.numeric(budget) && length(budget) == 1L && is.finite(budget)) budget
+                   else Inf), message = "Searching"),
+        error = function(e) conditionMessage(e))
+      opt_res(list(res = out, version = results_version()))
+    })
+    output$opt_text <- shiny::renderPrint({
+      r <- fresh(opt_res())
+      shiny::validate(shiny::need(!is.null(r), "Choose the parameters and their limits."))
+      if (is.character(r)) cat(sub("^pex_optimize\\(\\): ", "", r)) else print(r)
+    })
+    .pex_readout_plot(input, output, "opt_plot", function() {
+      r <- fresh(opt_res())
+      shiny::validate(shiny::need(inherits(r, "pex_optimum"), ""))
+      plot(r)
+    })
     # The versions this browser kept in earlier visits (D344), once; a name
     # kept in this visit already stays as it is.
     shiny::observeEvent(input$stored_versions, once = TRUE, {
