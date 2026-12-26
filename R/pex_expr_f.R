@@ -13,11 +13,16 @@
                     "abs", "floor", "ceiling", "round", "trunc", "sign",
                     "pmin", "pmax", "min", "max", "ifelse")
 
-# The probability from a logit or a probit, as of a logistic or probit
-# regression or a cure fraction (D110). Each takes one value, so that it stays
-# elementwise over runs: their tail and log arguments would take only the
-# first run's value (see .pex_check_ast()).
-.pex_stats_funs <- c("plogis", "pnorm")
+# The density, distribution and quantile functions of common distributions
+# (item 95), such as plogis() for the probability from a logit, as of a
+# logistic regression or a cure fraction (D110). Their numbers are
+# elementwise over runs; their lower.tail, log and log.p arguments take only
+# TRUE or FALSE as written, which is the same in every run (see
+# .pex_check_ast()).
+.pex_dist_names <- c("norm", "lnorm", "gamma", "beta", "weibull", "exp", "logis", "unif",
+                     "binom", "pois")
+.pex_stats_funs <- as.vector(outer(c("d", "p", "q"), .pex_dist_names, paste0))
+.pex_stats_flags <- c("lower.tail", "log", "log.p")
 
 # Transition probabilities from survival curves, and the curves themselves
 # (for partitioned survival models).
@@ -47,8 +52,14 @@
   list(tp_gompertz = "shape", surv_gompertz = "shape",
        tp_lognormal = "meanlog", surv_lognormal = "meanlog",
        tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"),
-       waning_hr = c("time_on_tx", "start"),
-       pnorm = c("q", "mean"), plogis = c("q", "location"))
+       waning_hr = c("time_on_tx", "start")),
+  # The value of a density or a distribution function, and the location of
+  # the normal, lognormal, logistic and uniform distributions.
+  stats::setNames(lapply(.pex_stats_funs, function(f) {
+    c(switch(substr(f, 1L, 1L), d = "x", p = "q", q = character()),
+      switch(substring(f, 2L), norm = "mean", lnorm = "meanlog", logis = "location",
+             unif = c("min", "max"), character()))
+  }), .pex_stats_funs)
 )
 # The same for the functions that only simulation formulas have: the means
 # and locations of the normal, lognormal and logistic distributions, a
@@ -122,6 +133,7 @@
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob", "median_to_rate",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
+                  "lookup_linear",
                   "surv_blend", "blend_weight",
                   .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
 
@@ -137,7 +149,7 @@
 # translation calls them as stats::f, so that no object of the R session can
 # take their place.
 .pex_des_stats_funs <- as.vector(outer(
-  c("r", "q", "p"),
+  c("r", "q", "p", "d"),
   c("exp", "weibull", "gamma", "lnorm", "norm", "unif", "beta", "binom", "pois", "logis",
     "nbinom"),
   paste0))
@@ -1177,6 +1189,24 @@ surv_spline_normal <- function(time, gamma, knots) {
   table$y[idx]
 }
 
+# A table read between its keys by straight lines (item 94): below the first
+# key is refused, as lookup() refuses it; beyond the last key, the last value.
+.pex_lookup_linear <- function(table, x) {
+  if (!inherits(table, "pex_table")) {
+    stop("lookup_linear(): the first argument must be a table name.", call. = FALSE)
+  }
+  if (!is.numeric(x) || anyNA(x)) {
+    stop("lookup_linear(", table$name, "): the value to look up must be a number.",
+         call. = FALSE)
+  }
+  if (any(x < table$x[1L])) {
+    stop("lookup_linear(", table$name, "): value ", format(x[which(x < table$x[1L])[1L]]),
+         " is below the first key (", format(table$x[1L]), ").", call. = FALSE)
+  }
+  if (length(table$x) == 1L) return(rep(table$y, length(x)))
+  stats::approx(table$x, table$y, xout = x, rule = 2L, ties = "ordered")$y
+}
+
 .pex_sandbox <- function() {
   env <- new.env(parent = emptyenv())
   base_funs <- c(.pex_operators,
@@ -1200,8 +1230,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$blend_weight <- blend_weight
   env$waning_hr <- .pex_waning_hr
   env$surv_from_tp <- .pex_surv_from_tp
-  env$plogis <- stats::plogis
-  env$pnorm <- stats::pnorm
+  for (f in .pex_stats_funs) assign(f, getExportedValue("stats", f), envir = env)
   env$tp_exponential <- tp_exponential
   env$tp_weibull <- tp_weibull
   env$tp_weibull_ph <- tp_weibull_ph
@@ -1228,6 +1257,7 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$surv_pwexp <- surv_pwexp
   env$c <- .pex_formula_c
   env$lookup <- .pex_lookup
+  env$lookup_linear <- .pex_lookup_linear
   lockEnvironment(env, bindings = TRUE)
   env
 }
@@ -1406,8 +1436,8 @@ surv_spline_normal <- function(time, gamma, knots) {
     } else if (is.symbol(e)) {
       nm <- as.character(e)
       if (nm %in% tables) {
-        fail("table '", nm, "' can only be used inside lookup(), e.g. lookup(",
-             nm, ", age).")
+        fail("table '", nm, "' can only be used inside lookup() or lookup_linear(), ",
+             "e.g. lookup(", nm, ", age).")
       }
       if (!nm %in% symbols) fail("unknown name '", nm, "'.")
     } else if (is.call(e)) {
@@ -1420,12 +1450,12 @@ surv_spline_normal <- function(time, gamma, knots) {
       }
       if (any(as.character(e)[-1L] == "")) fail("a function argument is missing.")
       args <- as.list(e)[-1L]
-      if (fname == "lookup") {
+      if (fname %in% c("lookup", "lookup_linear")) {
         if (length(args) != 2L || !is.symbol(args[[1L]])) {
-          fail("lookup() needs a table name and a value, e.g. lookup(my_table, age).")
+          fail(fname, "() needs a table name and a value, e.g. ", fname, "(my_table, age).")
         }
         if (!as.character(args[[1L]]) %in% tables) {
-          fail("unknown table '", as.character(args[[1L]]), "' in lookup().")
+          fail("unknown table '", as.character(args[[1L]]), "' in ", fname, "().")
         }
         walk(args[[2L]])
       } else if (fname %in% names(.pex_vector_args)) {
@@ -1455,11 +1485,22 @@ surv_spline_normal <- function(time, gamma, knots) {
           for (a in values) walk(a)
         }
       } else if (fname %in% .pex_stats_funs) {
-        if (length(args) != 1L || !is.null(names(args))) {
-          fail(fname, "() takes one value, such as ",
-               if (fname == "plogis") "plogis(b0 + b1 * age)" else "pnorm(z)", ".")
+        f <- getExportedValue("stats", fname)
+        m <- tryCatch(as.list(match.call(f, e))[-1L], error = function(err) NULL)
+        if (is.null(m)) fail(fname, "(): an argument is unknown, extra or given twice.")
+        needed <- names(Filter(\(v) identical(v, quote(expr = )), formals(f)))
+        if (any(!needed %in% names(m))) {
+          fail(fname, "() needs its argument '", setdiff(needed, names(m))[1L], "'.")
         }
-        walk(args[[1L]])
+        for (nm in names(m)) {
+          if (nm %in% .pex_stats_flags) {
+            if (!(is.logical(m[[nm]]) && length(m[[nm]]) == 1L && !is.na(m[[nm]]))) {
+              fail(fname, "(): ", nm, " must be TRUE or FALSE, as written.")
+            }
+          } else {
+            walk(m[[nm]])
+          }
+        }
       } else if (fname == "waning_hr") {
         # Four values, and a type in quotes, the only text formulas take.
         m <- tryCatch(as.list(match.call(.pex_waning_hr, e))[-1L], error = \(err) NULL)

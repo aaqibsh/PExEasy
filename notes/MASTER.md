@@ -200,8 +200,8 @@ submodels of general simulation platforms.
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 93 | Plots of the distribution of simulated outcomes | Histograms or densities of the PSA's costs, QALYs and net benefit per strategy; 9 of the 26 surveyed tools document them (H43). | High | S | Proposed |
-| 94 | Lookup tables with interpolation | `lookup()` reads between rows by straight lines, not only steps; 7 tools (D12). | Med | S | Proposed |
-| 95 | Density, cumulative and quantile functions in every formula | `dnorm()`, `qgamma()` and the like in cohort formulas too, not only in simulations; 7 tools (H04). | Med | S | Proposed |
+| 94 | Lookup tables with interpolation | `lookup()` reads between rows by straight lines, not only steps; 7 tools (D12). | Med | S | Done |
+| 95 | Density, cumulative and quantile functions in every formula | `dnorm()`, `qgamma()` and the like in cohort formulas too, not only in simulations; 7 tools (H04). | Med | S | Done |
 | 96 | Multi-way sensitivity analysis over a grid | Three or more parameters varied together over a grid of values; 5 tools (G03). | Med | M | Proposed |
 | 97 | A spider diagram | The outcome as each parameter moves from its low to its high value, one line per parameter; 4 tools (G05). | Med | S | Proposed |
 | 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Med | S | Proposed |

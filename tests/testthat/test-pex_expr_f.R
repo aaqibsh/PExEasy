@@ -520,7 +520,7 @@ test_that("sandbox ifelse and min/max are vectorized over runs", {
   expect_equal(ev("cycle <= 2"), c(1, 1, 1))
 })
 
-test_that("plogis() and pnorm() give probabilities from logits and probits, of one value", {
+test_that("plogis() and pnorm() give probabilities from logits and probits", {
   env <- new.env(parent = .pex_sandbox())
   env$b <- c(-1.5, 0, 2.25)
   ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, 3L, "t")
@@ -530,14 +530,13 @@ test_that("plogis() and pnorm() give probabilities from logits and probits, of o
   syms <- c("b0", "b1")
   expect_silent(.pex_check_ast(.pex_parse("plogis(b0 + b1 * 2) * pnorm(-b1)", "t"), syms,
                                character(), "t"))
-  refused <- c("plogis(b0, 2)" = "plogis\\(\\) takes one value",
-               "plogis(q = b0)" = "plogis\\(\\) takes one value",
-               "plogis()" = "plogis\\(\\) takes one value",
-               "pnorm(b0, lower.tail = FALSE)" = "pnorm\\(\\) takes one value",
-               "pnorm(b0, 0, 2)" = "pnorm\\(\\) takes one value",
+  for (f in c("plogis(b0, 2)", "plogis(q = b0)", "pnorm(b0, lower.tail = FALSE)",
+              "pnorm(b0, 0, 2)", "qlogis(b0)", "dnorm(b0)")) {
+    expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  }
+  refused <- c("plogis()" = "plogis\\(\\) needs its argument 'q'",
                "pnorm(x)" = "unknown name 'x'",
-               "qlogis(b0)" = "'qlogis' is not allowed",
-               "dnorm(b0)" = "'dnorm' is not allowed")
+               "rnorm(b0)" = "'rnorm' is not allowed")
   for (f in names(refused)) {
     expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), refused[[f]],
                  info = f)
@@ -688,6 +687,25 @@ test_that(".pex_eval rejects non-finite and wrongly sized results", {
                "Cell Y.*PSA sample 3")
   env$q <- c(1, 2)
   expect_error(.pex_eval(.pex_parse("q", "t"), env, 3L, "Cell Z"), "length")
+})
+
+test_that("formulas take the d, p and q functions of distributions and read tables linearly", {
+  syms <- c("p", "a", "b")
+  for (f in c("qgamma(0.975, shape = a, rate = b)", "dnorm(p, mean = a)",
+              "pbeta(p, a, b, lower.tail = FALSE)", "qlnorm(p, log.p = FALSE)", "dpois(2, a)")) {
+    expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  }
+  expect_error(.pex_check_ast(.pex_parse("pnorm(p, lower.tail = a > 1)", "t"), syms,
+                              character(), "t"), "TRUE or FALSE")
+  expect_error(.pex_check_ast(.pex_parse("qgamma(p, sheep = 2)", "t"), syms, character(), "t"),
+               "unknown")
+  expect_error(.pex_check_ast(.pex_parse("rgamma(1, 2)", "t"), syms, character(), "t"),
+               "not allowed")
+  expect_identical(.pex_sandbox()$qgamma, stats::qgamma)
+  tbl <- .pex_table(x = c(40, 50, 60), y = c(0.9, 0.8, 0.6))
+  expect_equal(.pex_lookup_linear(tbl, c(40, 45, 55, 70)), c(0.9, 0.85, 0.7, 0.6))
+  expect_error(.pex_lookup_linear(tbl, 30), "below")
+  expect_silent(.pex_check_ast(.pex_parse("lookup_linear(lt, 45 + p)", "t"), "p", "lt", "t"))
 })
 
 test_that("lookup uses the largest key at or below the value", {

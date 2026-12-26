@@ -440,11 +440,13 @@ A few conventions to keep in mind:
   are per cycle, or per year in a cost category whose `unit` is `"year"`,
   and then multiplied by the cycle length too.
 - Formulas can use parameters, calculations, `cycle` (1, 2, ...), `time`
-  (years at the start of the cycle), `cycle_length`, `lookup(table, x)`,
-  helpers such as `rate_to_prob()` and `apply_hr()` (see
-  `?pex_conversions`), and `plogis()` and `pnorm()`, which turn a logit or a
-  probit into a probability, such as `plogis(b0 + b_age * age)` from a
-  logistic regression.
+  (years at the start of the cycle), `cycle_length`, `lookup(table, x)` and
+  `lookup_linear(table, x)` (which reads between a table's keys), helpers
+  such as `rate_to_prob()` and `apply_hr()` (see `?pex_conversions`), and
+  the density, distribution and quantile functions of common distributions,
+  as in R: `plogis()` and `pnorm()` turn a logit or a probit into a
+  probability, such as `plogis(b0 + b_age * age)` from a logistic
+  regression, and `qgamma()` or `qnorm()` give a quantile.
 - Transitions and the values of a state can also depend on how long people
   have been in their current state: `cycle_in_state` is 1 in the first cycle
   in the state, and `time_in_state` is the time spent there before the cycle

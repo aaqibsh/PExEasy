@@ -29,8 +29,9 @@ a utility of 0, a state no one is ever in, strategies that give the same
 costs, QALYs and life years, and a parameter above 0 whose normal
 distribution gives values below 0 in more than 0.1\% of PSA samples (except
 parameters used where a negative value is valid, directly or through
-calculations: inside \code{exp()}, as the value or the mean or location of
-\code{pnorm()} or \code{plogis()}, in the coefficients of a spline curve, as a
+calculations: inside \code{exp()}, as the value of a density or distribution
+function or the mean or location of a normal, lognormal, logistic or
+uniform distribution, in the coefficients of a spline curve, as a
 Gompertz shape, a lognormal's \code{meanlog}, a generalized gamma's \code{mu} or \code{Q},
 or \code{waning_hr()}'s \code{start} or \code{time_on_tx}; in simulations, also through
 items and the reactions that set them, as the mean or location of a

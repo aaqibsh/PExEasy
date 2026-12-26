@@ -404,12 +404,17 @@ Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{initi
 \code{state_values}, \code{entry_values} and \code{start_values}) use R syntax restricted
 to arithmetic,
 comparisons, \code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()},
-\code{round()}, \code{ifelse()}, \code{plogis()} and \code{pnorm()} of one value (the
-probability from a logit or a probit, such as \code{plogis(b0 + b_age * age)}),
-the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
-\code{lookup(table, x)}. They can refer to parameters, calculations and the
-time variables \code{cycle} (1, 2, ...), \code{time} (years at the start of the
-cycle) and \code{cycle_length} (years).
+\code{round()}, \code{ifelse()}, the density, distribution and quantile functions of
+the normal, lognormal, gamma, beta, Weibull, exponential, logistic,
+uniform, binomial and Poisson distributions as in R (\code{dnorm()}, \code{pnorm()},
+\code{qnorm()}, \code{qgamma()} and so on; their \code{lower.tail}, \code{log} and \code{log.p}
+only as \code{TRUE} or \code{FALSE}), such as \code{plogis(b0 + b_age * age)} for the
+probability from a logit, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}},
+\code{lookup(table, x)} (the value of the largest key at or below \code{x}) and
+\code{lookup_linear(table, x)} (read between the keys by straight lines, the
+last value beyond the last key). They can refer to parameters,
+calculations and the time variables \code{cycle} (1, 2, ...), \code{time} (years at
+the start of the cycle) and \code{cycle_length} (years).
 
 \code{waning_hr(base_hr, time_on_tx, start, duration, type = "linear")} is a
 hazard ratio that wanes, as \code{\link[=waning_hr]{waning_hr()}}: \code{base_hr} until

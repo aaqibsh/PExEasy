@@ -830,12 +830,17 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `state_values`, `entry_values` and `start_values`) use R syntax restricted
 #' to arithmetic,
 #' comparisons, `exp()`, `log()`, `sqrt()`, `abs()`, `min()`, `max()`,
-#' `round()`, `ifelse()`, `plogis()` and `pnorm()` of one value (the
-#' probability from a logit or a probit, such as `plogis(b0 + b_age * age)`),
-#' the helpers in [rate_to_prob()] and
-#' `lookup(table, x)`. They can refer to parameters, calculations and the
-#' time variables `cycle` (1, 2, ...), `time` (years at the start of the
-#' cycle) and `cycle_length` (years).
+#' `round()`, `ifelse()`, the density, distribution and quantile functions of
+#' the normal, lognormal, gamma, beta, Weibull, exponential, logistic,
+#' uniform, binomial and Poisson distributions as in R (`dnorm()`, `pnorm()`,
+#' `qnorm()`, `qgamma()` and so on; their `lower.tail`, `log` and `log.p`
+#' only as `TRUE` or `FALSE`), such as `plogis(b0 + b_age * age)` for the
+#' probability from a logit, the helpers in [rate_to_prob()],
+#' `lookup(table, x)` (the value of the largest key at or below `x`) and
+#' `lookup_linear(table, x)` (read between the keys by straight lines, the
+#' last value beyond the last key). They can refer to parameters,
+#' calculations and the time variables `cycle` (1, 2, ...), `time` (years at
+#' the start of the cycle) and `cycle_length` (years).
 #'
 #' `waning_hr(base_hr, time_on_tx, start, duration, type = "linear")` is a
 #' hazard ratio that wanes, as [waning_hr()]: `base_hr` until
@@ -4475,8 +4480,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
 #' costs, QALYs and life years, and a parameter above 0 whose normal
 #' distribution gives values below 0 in more than 0.1% of PSA samples (except
 #' parameters used where a negative value is valid, directly or through
-#' calculations: inside `exp()`, as the value or the mean or location of
-#' `pnorm()` or `plogis()`, in the coefficients of a spline curve, as a
+#' calculations: inside `exp()`, as the value of a density or distribution
+#' function or the mean or location of a normal, lognormal, logistic or
+#' uniform distribution, in the coefficients of a spline curve, as a
 #' Gompertz shape, a lognormal's `meanlog`, a generalized gamma's `mu` or `Q`,
 #' or `waning_hr()`'s `start` or `time_on_tx`; in simulations, also through
 #' items and the reactions that set them, as the mean or location of a
