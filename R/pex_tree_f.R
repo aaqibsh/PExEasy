@@ -23,9 +23,11 @@
 # probabilities add up to 1; a summation node ("sum"), all of whose branches
 # happen, each probability a multiplier of the share that reaches it (1 when
 # blank), adding up to anything, such as a node counting events of a dynamic
-# cohort; and a label node ("label"), with one branch that everyone takes, to
-# annotate a path.
-.pex_node_kinds <- c("", "sum", "label")
+# cohort; a label node ("label"), with one branch that everyone takes, to
+# annotate a path; and a logic node ("logic", item 219), whose branches carry
+# conditions in place of probabilities, the first that holds taken, "C" for
+# otherwise.
+.pex_node_kinds <- c("", "sum", "label", "logic")
 
 # Linked subtrees (item 106): a node with a `link` takes the branches of the
 # node it names (its template), which are not written again: before the
@@ -254,7 +256,8 @@
   for (k in which(!kind %in% .pex_node_kinds)) {
     log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), ": its kind ",
             .pex_q(kind[k]), " is not one of blank (a chance node), \"sum\" (all its branches ",
-            "happen) or \"label\" (one branch).")
+            "happen), \"label\" (one branch) or \"logic\" (the first branch whose condition ",
+            "holds).")
   }
   n_children <- tabulate(match(nodes$parent, nodes$name), nrow(nodes))
   for (k in which(kind == "label" & n_children != 1L)) {
@@ -264,6 +267,10 @@
   for (k in which(kind == "sum" & n_children == 0L)) {
     log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), " is a summation ",
             "node, so it needs branches.")
+  }
+  for (k in which(kind == "logic" & n_children < 2L)) {
+    log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), " is a logic node, ",
+            "so it needs two or more branches, each with a condition.")
   }
 }
 
@@ -566,6 +573,25 @@
         reach[, ch] <- reach[, i]
         next
       }
+      # A logic node (item 219): the first branch whose condition holds (a
+      # value other than 0) is taken, "C" otherwise.
+      if (identical(kind, "logic")) {
+        left <- rep(1, R)
+        for (q in seq_along(ch)) {
+          cl <- st$prob[[ch[q]]]
+          holds <- if (is.null(cl)) rep(0, R) else if (cl$comp) rep(1, R) else
+            as.numeric(.pex_eval(cl$expr, env, R, cl$where, label) != 0)
+          reach[, ch[q]] <- reach[, i] * left * holds
+          left <- left * (1 - holds)
+        }
+        none <- which(left > 0 & reach[, i] > 0)
+        if (length(none) > 0L) {
+          stop("Strategy ", .pex_q(st$name), ", logic node ", .pex_q(prep$nodes[i]), ": no ",
+               "branch's condition holds (", label(none[1L]), "); give the last branch 'C' ",
+               "for otherwise.", call. = FALSE)
+        }
+        next
+      }
       P <- matrix(if (identical(kind, "sum")) 1 else 0, R, length(ch))
       comp_j <- NA_integer_
       for (q in seq_along(ch)) {
@@ -783,7 +809,13 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     nm <- nodes$name[i]
     p <- if (i == root) NA_character_ else find(nm, "probability")
     lines <- c(paste0(nm, if (nzchar(nodes$description[i])) paste0(": ", nodes$description[i])),
-               if (i != root) paste0("Probability: ", if (is.na(p)) "none, so 0" else p),
+               if (i != root) {
+                 under_logic <- identical((nodes$kind %||% rep("", nrow(nodes)))[tr$parent[i]],
+                                          "logic")
+                 paste0(if (under_logic) "Condition: " else "Probability: ",
+                        if (is.na(p)) "none, so 0" else if (under_logic && p %in% c("C", "#"))
+                          "otherwise" else p)
+               },
                if (folded[i]) "Its branches are collapsed.")
     shown <- if (identical(labels, "description") && nzchar(nodes$description[i])) {
       nodes$description[i]
@@ -826,9 +858,9 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     } else if (length(tr$children[[i]]) > 0L) {
       paste0(sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r),
              # A summation node and a label node are marked (item 185).
-             if (kind %in% c("sum", "label")) {
+             if (kind %in% c("sum", "label", "logic")) {
                sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"tk\">%s</text>", x[i], y[i] + 4,
-                       if (kind == "sum") "&#931;" else "L")
+                       c(sum = "&#931;", label = "L", logic = "?")[[kind]])
              })
     } else {
       sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f Z\" class=\"en\"/>", x[i] - r,

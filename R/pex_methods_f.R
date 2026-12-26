@@ -247,7 +247,8 @@ print.pex_cheers <- function(x, ...) {
       c(trapezoid = "half-cycle correction by the trapezoidal rule",
         simpson = "within-cycle correction by Simpson's 1/3 rule",
         start = "people counted at the start of each cycle",
-        end = "people counted at the end of each cycle")[[s$correction]]
+        end = "people counted at the end of each cycle",
+        exact = "the exact time in each state, integrated from the rates")[[s$correction]]
     },
     if (.pex_rates_model(model)) "transitions as yearly rates (the matrix exponential)",
     if (!is.null(.pex_floor_text(model))) "risk of death at least the general population's",
@@ -687,7 +688,10 @@ li { margin: 0.2em 0; }"
         start = paste("No within-cycle correction was applied: people were counted in the",
                       "state they were in at the start of each cycle."),
         end = paste("No within-cycle correction was applied: people were counted in the",
-                    "state they were in at the end of each cycle."))[[s$correction]],
+                    "state they were in at the end of each cycle."),
+        exact = paste("Each person's time in each state during a cycle was integrated exactly",
+                      "from the yearly rates (the integral of the matrix exponential), so the",
+                      "results are those of continuous time."))[[s$correction]],
       if (tree) {
         NULL
       } else if (rc == 0 && re == 0 && !nzchar(.pex_after_text(s))) {
@@ -934,6 +938,15 @@ li { margin: 0.2em 0; }"
   counted <- c(
     list(.pex_doc_h(3, "People counted in a cycle")),
     switch(s$correction,
+           exact = list(
+             .pex_doc_p("The people counted in each cycle were the cohort's exact time in ",
+                        "each state during it, from the yearly rates Q (item 207): with ",
+                        "h the cycle length, the people at its start times the integral of ",
+                        "the matrix exponential over the cycle, divided by h:"),
+             eq("\\bar m_t = m_{t-1}\\, \\tfrac{1}{h}\\int_0^h e^{Q s}\\, ds",
+                paste0("<i>m&#772;</i><sub><i>t</i></sub> = <i>m</i><sub><i>t</i>&minus;1",
+                       "</sub> (1/<i>h</i>) &int;<sub>0</sub><sup><i>h</i></sup> ",
+                       "e<sup><i>Qs</i></sup> d<i>s</i>"))),
            trapezoid = list(
              .pex_doc_p("The people counted in each cycle were the average of the cohort at ",
                         "its start and at its end: the trapezoidal rule, a half-cycle ",

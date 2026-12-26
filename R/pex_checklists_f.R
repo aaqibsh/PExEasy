@@ -142,7 +142,8 @@ print.pex_quality_checklist <- function(x, ...) {
         c(trapezoid = "people counted mid-cycle (trapezoidal rule)",
           simpson = "people counted by Simpson's 1/3 rule",
           start = "people counted at the start of each cycle",
-          end = "people counted at the end of each cycle")[[s$correction]]
+          end = "people counted at the end of each cycle",
+          exact = "the exact time in each state from the rates")[[s$correction]]
       },
       if (type == "markov" && .pex_rates_model(model)) "transitions as yearly rates",
       if (!is.null(.pex_floor_text(model))) "risk of death at least the general population's",

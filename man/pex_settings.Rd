@@ -16,7 +16,7 @@ pex_settings(
   discount_effects_after = NA,
   cycle_after = NA,
   cycle_length_after = NA,
-  correction = c("trapezoid", "start", "end", "simpson"),
+  correction = c("trapezoid", "start", "end", "simpson", "exact"),
   transitions = c("probabilities", "rates"),
   wtp = 20000,
   currency = "GBP",
@@ -103,7 +103,11 @@ the average of the cohort at the start and end of each cycle), \code{"start"}
 weighted 1/3 and 2/3 in odd cycles and 2/3 and 1/3 in even ones, so that
 two cycles weight their three boundaries 1, 4 and 1 times 1/3; with an odd
 number of cycles, the last three follow Simpson's 3/8 rule, and a single
-cycle the trapezoid).}
+cycle the trapezoid), or \code{"exact"} for a Markov model whose transitions
+are yearly rates (item 207): each person's time in each state during the
+cycle integrated exactly from the rates, the integral of the matrix
+exponential, so that the results are those of continuous time at any
+cycle length.}
 
 \item{transitions}{What the transition formulas of a Markov model give:
 \code{"probabilities"} (the default), the probabilities of moving in a cycle;

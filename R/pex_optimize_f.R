@@ -20,6 +20,11 @@
 #' @param objective `"nmb"` (the net monetary benefit at `wtp`, the default),
 #'   `"qaly"` (most QALYs) or `"cost"` (least cost).
 #' @param wtp The willingness to pay per QALY; by default the model's.
+#' @param limits Limits on the strategy's outputs beside the budget (item 213):
+#'   a named list of `c(lowest, highest)` for `cost`, `qaly` or `ly`, or the
+#'   increments against the comparator, `inc_cost`, `inc_qaly` and `inc_nmb`
+#'   (at `wtp`), such as `list(qaly = c(8, Inf), inc_cost = c(-Inf, 10000))`;
+#'   values that break one are not chosen.
 #' @param max_cost The most the strategy may cost (discounted); values that
 #'   cost more are not chosen.
 #' @param psa For the expected objective over the uncertainty (item 181): a
@@ -49,7 +54,7 @@
 #' opt
 pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
                          objective = c("nmb", "qaly", "cost"), wtp = NULL, max_cost = Inf,
-                         n_grid = NULL, psa = NULL, seed = 1L) {
+                         n_grid = NULL, psa = NULL, seed = 1L, limits = NULL) {
   fn <- "pex_optimize(): "
   model <- .pex_read_model(model, "pex_optimize", analysis = TRUE)
   objective <- match.arg(objective)
@@ -79,6 +84,20 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
   }
   if (!(is.numeric(max_cost) && length(max_cost) == 1L && !is.na(max_cost))) {
     fail("'max_cost' must be a number, or Inf for no budget.")
+  }
+  # Limits on the outputs (item 213): a named list of c(lowest, highest) for
+  # the strategy's cost, qaly or ly, or its incremental cost, QALYs or net
+  # benefit against the comparator (inc_cost, inc_qaly, inc_nmb).
+  limit_names <- c("cost", "qaly", "ly", "inc_cost", "inc_qaly", "inc_nmb")
+  if (!is.null(limits)) {
+    ok <- is.list(limits) && length(limits) > 0L && !is.null(names(limits)) &&
+      all(names(limits) %in% limit_names) && !anyDuplicated(names(limits)) &&
+      all(vapply(limits, \(l) is.numeric(l) && length(l) == 2L && !anyNA(l) && l[1L] <= l[2L],
+                 logical(1)))
+    if (!ok) {
+      fail("'limits' must be a named list of c(lowest, highest), the names among ",
+           .pex_and(.pex_q(limit_names)), ", such as list(qaly = c(5, Inf)).")
+    }
   }
   n_grid <- n_grid %||% c(41L, 15L, 7L)[d]
   if (!(is.numeric(n_grid) && length(n_grid) == 1L && n_grid >= 3 && n_grid <= 201)) {
@@ -115,15 +134,25 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
       pm[, parameters] <- vals[rep(seq_len(nrow(vals)), each = S), , drop = FALSE]
     }
     out <- .pex_engine(prep, pm, run_labels = "a value of the decision variable")
-    cost <- unname(out$cost[, k])
-    qaly <- unname(out$qaly[, k])
+    cj <- match(comp, strategies)
+    outputs <- list(cost = out$cost[, k], qaly = out$qaly[, k], ly = out$ly[, k],
+                    inc_cost = out$cost[, k] - out$cost[, cj],
+                    inc_qaly = out$qaly[, k] - out$qaly[, cj])
+    outputs$inc_nmb <- wtp * outputs$inc_qaly - outputs$inc_cost
+    outputs <- lapply(outputs, unname)
     if (!is.null(samples)) {
       run <- rep(seq_len(nrow(vals)), each = nrow(samples))
-      cost <- as.vector(tapply(cost, run, mean))
-      qaly <- as.vector(tapply(qaly, run, mean))
+      outputs <- lapply(outputs, \(v) as.vector(tapply(v, run, mean)))
     }
+    cost <- outputs$cost
+    qaly <- outputs$qaly
     obj <- switch(objective, nmb = wtp * qaly - cost, qaly = qaly, cost = -cost)
     feasible <- cost <= max_cost * (1 + 1e-12)
+    for (nm in names(limits)) {
+      v <- outputs[[nm]]
+      tol <- 1e-12 * max(1, abs(limits[[nm]][is.finite(limits[[nm]])]))
+      feasible <- feasible & v >= limits[[nm]][1L] - tol & v <= limits[[nm]][2L] + tol
+    }
     obj[!feasible] <- -Inf
     list(obj = obj, cost = cost, qaly = qaly, feasible = feasible)
   }
@@ -133,7 +162,8 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
   g <- evaluate(grid)
   if (!any(g$feasible)) {
     fail("no value within the bounds keeps the cost of ", .pex_q(strategy), " at most ",
-         format(max_cost, big.mark = ","), ".")
+         format(max_cost, big.mark = ","),
+         if (!is.null(limits)) " and its outputs within the limits", ".")
   }
   best_i <- which.max(g$obj)
   start <- grid[best_i, ]
@@ -172,6 +202,7 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
                  grid = grid_df, frontier = grid_df[front, , drop = FALSE],
                  parameters = parameters, lower = lower, upper = upper,
                  strategy = strategy, objective = objective, wtp = wtp, max_cost = max_cost,
+                 limits = limits,
                  currency = model$settings$currency, n_samples = nrow(samples) %||% 0L),
             class = "pex_optimum")
 }

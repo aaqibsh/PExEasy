@@ -474,6 +474,47 @@
   lapply(P, \(p) pmin(pmax(p, 0), 1))
 }
 
+# The matrix exponential P = exp(Q h) of .pex_rates_expm() together with
+# J = phi1(Q h) = (1 / h) times the integral of exp(Q s) for s from 0 to h,
+# each person's share of the cycle in each state, for the exact time in each
+# state (item 207): the Taylor series of both with scaling and squaring,
+# phi1(2A) = phi1(A) (exp(A) + I) / 2. Rows by state, as Q's.
+.pex_rates_expm_phi <- function(Q, h) {
+  S <- length(Q)
+  A <- lapply(seq_len(S), function(i) {
+    a <- Q[[i]] * h
+    a[, i] <- 0
+    a[, i] <- -rowSums(a)
+    a
+  })
+  norm <- max(vapply(A, \(a) max(rowSums(abs(a))), numeric(1)))
+  squarings <- if (norm > 0.5) ceiling(log2(norm / 0.5)) else 0
+  if (squarings > 0) A <- lapply(A, \(a) a / 2^squarings)
+  every <- rep(list(seq_len(S)), S)
+  times <- function(X, Y) {
+    lapply(seq_len(S), function(i) {
+      out <- 0 * Y[[1L]]
+      for (k in seq_len(S)) out <- out + X[[i]][, k] * Y[[k]]
+      out
+    })
+  }
+  R <- nrow(A[[1L]])
+  eye <- lapply(seq_len(S), function(i) {
+    e <- matrix(0, R, S)
+    e[, i] <- 1
+    e
+  })
+  P <- eye
+  for (k in 14:1) P <- Map(\(e, ap) e + ap / k, eye, times(A, P))
+  J <- eye
+  for (k in 15:2) J <- Map(\(e, aj) e + aj / k, eye, times(A, J))
+  for (q in seq_len(squarings)) {
+    J <- lapply(times(J, Map(`+`, P, eye)), \(j) j / 2)
+    P <- times(P, P)
+  }
+  list(P = lapply(P, \(p) pmin(pmax(p, 0), 1)), J = lapply(J, \(j) pmax(j, 0)))
+}
+
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         keep_trace = FALSE, max_cells = .pex_max_cells,
                         budget_years = 0L, keep_matrices = FALSE, keep_rewards = FALSE) {
@@ -660,8 +701,24 @@
   sd_static <- calc_static[prep$calc_sd[calc_static]]
   sd_all <- prep$calc_order[prep$calc_sd[prep$calc_order]]
   w_cycle <- .pex_cycle_weights(prep$correction, N)
+  # The exact time in each state of a model of rates (item 207): the people
+  # of each state at the start of the cycle times J, their shares of the
+  # cycle in each state (.pex_rates_expm_phi()), kept in Jt for the cycle.
+  exact <- identical(prep$correction, "exact")
+  Jrow <- Jt <- NULL
+  rates_expm <- function(Q, hh) {
+    if (!exact) return(.pex_rates_expm(Q, hh))
+    x <- .pex_rates_expm_phi(Q, hh)
+    Jrow <<- x$J
+    x$P
+  }
   occupancy <- function(before, after, t) {
     switch(prep$correction, start = before, end = after, trapezoid = (before + after) * 0.5,
+           exact = {
+             out <- before[, 1L] * Jt[[1L]]
+             if (S > 1L) for (i in 2:S) out <- out + before[, i] * Jt[[i]]
+             out
+           },
            before * w_cycle[t, 1L] + after * w_cycle[t, 2L])
   }
 
@@ -833,7 +890,7 @@
     # them update, and Prow the probabilities, from all the rows at once.
     if (rates) {
       Qrow <- Prow
-      if (!any(st$row_td) && !varying) Prow <- .pex_rates_expm(Qrow, h)
+      if (!any(st$row_td) && !varying) Prow <- rates_expm(Qrow, h)
       last_h <- NA_real_
     }
 
@@ -1153,7 +1210,7 @@
               .pex_row_rates(Qrow[[i]], row_ctx(i, paste("at cycle", t)))
               if (min(Qrow[[i]]) < 0) Qrow[[i]][Qrow[[i]] < 0] <- 0
             }
-            if (any(st$row_td) && !floored) Prow <- .pex_rates_expm(Qrow, h_t)
+            if (any(st$row_td) && !floored) Prow <- rates_expm(Qrow, h_t)
           } else {
             for (q in seq_along(td_cells)) {
               cl <- td_cells[[q]]
@@ -1189,7 +1246,7 @@
         # Rates over a cycle whose length changes (item 137): the
         # probabilities again when the length differs from the last cycle's.
         if (rates && varying && !floored && !any(st$row_td) && !identical(h_t, last_h)) {
-          Prow <- .pex_rates_expm(Qrow, h_t)
+          Prow <- rates_expm(Qrow, h_t)
           last_h <- h_t
         }
         # The cycle's transitions (Pt, and Tt of the tunnels), with the
@@ -1197,11 +1254,13 @@
         if (!psm) {
           Pt <- Prow
           Tt <- t_row
+          if (exact) Jt <- Jrow
           if (floored && rates) {
             Qt <- Qrow
             mu <- -log1p(-pmin(g, 1 - 1e-12)) / h_t
             for (i in alive) Qt[[i]] <- raise_death(Qrow[[i]], mu, rates = TRUE)
-            Pt <- .pex_rates_expm(Qt, h_t)
+            Pt <- rates_expm(Qt, h_t)
+            if (exact) Jt <- Jrow
           } else if (floored) {
             for (i in alive) {
               Pt[[i]] <- raise_death(Prow[[i]], rep(g, L[i]))
@@ -1295,7 +1354,8 @@
         if (keep_rewards) {
           # One person in each state at the cycle's start, a row each.
           Pm <- do.call(rbind, lapply(Pt, \(p) p[1L, ]))
-          occ_b <- occupancy(diag(S), Pm, t)
+          occ_b <- if (exact) do.call(rbind, lapply(Jt, \(j) j[1L, ])) else
+            occupancy(diag(S), Pm, t)
           per_state <- function(V) matrix(V[1L, ], S, S, byrow = TRUE)
           q_b <- if (sv_used[1L]) rowSums(occ_b * per_state(Vs[[1L]])) * h_t else numeric(S)
           if (normed) q_b <- q_b * u_fac[1L]

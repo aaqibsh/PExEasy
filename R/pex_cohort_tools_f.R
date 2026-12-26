@@ -14,6 +14,12 @@
 #' @param max_years The longest horizon tried, in years.
 #' @param set `TRUE` returns the model with the horizon in its settings
 #'   (`n_cycles`).
+#' @param condition A stopping rule of your own (item 220), in place of the
+#'   share alive: a formula of the shares in the states (by their names, as
+#'   valid names such as `Sick` or `` `Post MI` `` written plainly), `alive`
+#'   (the share alive), `time` and `cycle`, such as `"Dead > 0.99"` or
+#'   `"Sick + Sicker < 0.001"`; the horizon ends at the first cycle where it
+#'   holds in every strategy.
 #'
 #' @return With `set = FALSE`, a list with `years` and `cycles` (both `NA`
 #'   when the share alive is still above `threshold` at `max_years`),
@@ -26,7 +32,8 @@
 #' @examples
 #' h <- pex_lifetime_horizon(pex_example("hiv"))
 #' h$years
-pex_lifetime_horizon <- function(model, threshold = 0.01, max_years = 100, set = FALSE) {
+pex_lifetime_horizon <- function(model, threshold = 0.01, max_years = 100, set = FALSE,
+                                 condition = NULL) {
   fn <- "pex_lifetime_horizon"
   model <- .pex_read_model(model, fn)
   .pex_assert_cohort(model, fn, "it reads the share of a cohort alive at each cycle")
@@ -39,7 +46,16 @@ pex_lifetime_horizon <- function(model, threshold = 0.01, max_years = 100, set =
     stop(fn, "(): 'max_years' must be a number of years above 0.", call. = FALSE)
   }
   dead <- model$states$dead
-  if (!any(dead)) stop(fn, "(): the model has no state of death.", call. = FALSE)
+  if (!any(dead) && is.null(condition)) {
+    stop(fn, "(): the model has no state of death.", call. = FALSE)
+  }
+  rule <- NULL
+  if (!is.null(condition)) {
+    where <- paste0(fn, "(), 'condition'")
+    rule <- .pex_parse(condition, where)
+    state_names <- make.names(model$states$name)
+    .pex_check_ast(rule, c(state_names, "alive", "time", "cycle"), character(0), where)
+  }
   # Enough cycles to reach max_years, whatever the cycles' lengths.
   long <- model
   n <- max(1L, model$settings$n_cycles)
@@ -56,12 +72,31 @@ pex_lifetime_horizon <- function(model, threshold = 0.01, max_years = 100, set =
   alive <- vapply(run$trace, \(tr) rowSums(tr[, !dead, drop = FALSE]) / rowSums(tr),
                   numeric(n + 1L))
   alive <- matrix(alive, n + 1L, length(run$trace), dimnames = list(NULL, names(run$trace)))
-  below <- which(apply(alive, 1L, max) < threshold)
+  below <- if (is.null(rule)) {
+    which(apply(alive, 1L, max) < threshold)
+  } else {
+    # The rule in each strategy at each cycle boundary: the shares by state.
+    holds <- vapply(names(run$trace), function(st) {
+      tr <- run$trace[[st]]
+      env <- new.env(parent = .pex_sandbox())
+      shares <- tr / rowSums(tr)
+      for (j in seq_len(ncol(tr))) assign(make.names(colnames(tr)[j]), shares[, j], envir = env)
+      env$alive <- alive[, st]
+      env$time <- times
+      env$cycle <- seq_len(n + 1L) - 1L
+      v <- .pex_eval(rule, env, n + 1L, paste0(fn, "(), 'condition'"))
+      v != 0
+    }, logical(n + 1L))
+    which(apply(matrix(holds, n + 1L), 1L, all))
+  }
   k <- if (length(below) > 0L) below[1L] else NA_integer_
   if (isTRUE(set)) {
     if (is.na(k)) {
-      warning(fn, "(): more than ", format(threshold * 100), "% are still alive after ",
-              format(max_years), " years; the horizon is unchanged.", call. = FALSE)
+      warning(fn, "(): ", if (is.null(rule)) {
+        paste0("more than ", format(threshold * 100), "% are still alive")
+      } else {
+        "the condition does not hold in every strategy"
+      }, " after ", format(max_years), " years; the horizon is unchanged.", call. = FALSE)
       return(model)
     }
     model$settings$n_cycles <- as.integer(k - 1L)

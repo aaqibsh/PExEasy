@@ -16,7 +16,8 @@ pex_optimize(
   max_cost = Inf,
   n_grid = NULL,
   psa = NULL,
-  seed = 1L
+  seed = 1L,
+  limits = NULL
 )
 
 \method{plot}{pex_optimum}(x, type = c("objective", "tradeoff"), ...)
@@ -52,6 +53,12 @@ when the model is not linear in the uncertain parameters. Each value takes
 as many runs as samples.}
 
 \item{seed}{The seed of the PSA samples drawn with a number in \code{psa}.}
+
+\item{limits}{Limits on the strategy's outputs beside the budget (item 213):
+a named list of \code{c(lowest, highest)} for \code{cost}, \code{qaly} or \code{ly}, or the
+increments against the comparator, \code{inc_cost}, \code{inc_qaly} and \code{inc_nmb}
+(at \code{wtp}), such as \code{list(qaly = c(8, Inf), inc_cost = c(-Inf, 10000))};
+values that break one are not chosen.}
 
 \item{x}{A result of \code{pex_optimize()}.}
 

@@ -252,6 +252,25 @@ pex_illness_death <- function(a, b, c, h) {
            0, 0, 1), 3, byrow = TRUE)
 }
 
+test_that("the exact time in each state gives continuous time at any cycle length (item 207)", {
+  a <- 0.3
+  b <- 0.1
+  c <- 0.5
+  t_h <- (1 - exp(-(a + b) * 3)) / (a + b)
+  t_s <- a / (a + b - c) * ((1 - exp(-c * 3)) / c - (1 - exp(-(a + b) * 3)) / (a + b))
+  for (h in c(0.5, 1, 3)) {
+    m <- pex_test_rates()
+    m$settings$cycle_length <- h
+    m$settings$n_cycles <- 3 / h
+    m$settings$correction <- "exact"
+    r <- pex_run(m)
+    expect_equal(r$summary$qaly[1], t_h + 0.5 * t_s, tolerance = 1e-9)
+    expect_equal(r$summary$ly[1], t_h + t_s, tolerance = 1e-9)
+  }
+  m$settings$transitions <- "probabilities"
+  expect_error(pex_run(m), "integrates the yearly rates")
+})
+
 test_that("yearly rates give each cycle's probabilities by the matrix exponential", {
   rates <- rbind(c(0.3, 0.1, 0.5), c(3, 1, 0.2))
   for (h in c(0.5, 5)) {

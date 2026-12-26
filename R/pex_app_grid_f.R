@@ -117,7 +117,8 @@
                   labels = c("(its own)", nodes), names_of = "name"),
          # Summation and label nodes (item 185).
          .pex_col("kind", "Kind", "select", .pex_node_kinds,
-                  labels = c("Chance", "Summation (all branches)", "Label (one branch)")),
+                  labels = c("Chance", "Summation (all branches)", "Label (one branch)",
+                             "Logic (first condition that holds)")),
          .pex_col("description", "Description"))
   },
   parameters = list(.pex_col("name", "Name"),

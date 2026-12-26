@@ -258,6 +258,7 @@ reference:
       - pex_insert_node
       - pex_risk_profile
       - pex_tree_policies
+      - pex_tree_node_voi
       - pex_best_policy
       - pex_decision_rules
       - pex_join_tree

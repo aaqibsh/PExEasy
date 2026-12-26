@@ -4,7 +4,13 @@
 \alias{pex_lifetime_horizon}
 \title{A lifetime horizon from the cohort}
 \usage{
-pex_lifetime_horizon(model, threshold = 0.01, max_years = 100, set = FALSE)
+pex_lifetime_horizon(
+  model,
+  threshold = 0.01,
+  max_years = 100,
+  set = FALSE,
+  condition = NULL
+)
 }
 \arguments{
 \item{model}{A Markov or partitioned survival model.}
@@ -16,6 +22,13 @@ pex_lifetime_horizon(model, threshold = 0.01, max_years = 100, set = FALSE)
 
 \item{set}{\code{TRUE} returns the model with the horizon in its settings
 (\code{n_cycles}).}
+
+\item{condition}{A stopping rule of your own (item 220), in place of the
+share alive: a formula of the shares in the states (by their names, as
+valid names such as \code{Sick} or \code{`Post MI`} written plainly), \code{alive}
+(the share alive), \code{time} and \code{cycle}, such as \code{"Dead > 0.99"} or
+\code{"Sick + Sicker < 0.001"}; the horizon ends at the first cycle where it
+holds in every strategy.}
 }
 \value{
 With \code{set = FALSE}, a list with \code{years} and \code{cycles} (both \code{NA}

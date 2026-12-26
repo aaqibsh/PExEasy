@@ -355,20 +355,20 @@ recommended; each waits on your choice.
 
 | # | Feature | What it would give | Value | Size | Status |
 |---|---|---|---|---|---|
-| 207 | Exact time in each state for models of rates | Survey B04. With yearly rates, each cycle's time in each state integrated exactly (the exponential of an augmented matrix) instead of a half-cycle correction: continuous-time results on the cycles. | Med | S | Recommended |
+| 207 | Exact time in each state for models of rates | Survey B04. With yearly rates, each cycle's time in each state integrated exactly (the exponential of an augmented matrix) instead of a half-cycle correction: continuous-time results on the cycles. | Med | S | Done |
 | 208 | Matrix functions in simulation formulas | Survey D04. solve(), det(), chol(), crossprod() and a matrix power beside %*%, t() and diag(). | Low | S | Done |
 | 209 | Poly-Weibull survival fits | Survey E14. A sum of two or more Weibull hazards, such as one per cause, fitted and used as a curve in formulas. | Med | M | Done |
 | 210 | Survival distributions of your own | Survey E15. A hazard written as a formula with its parameters, fitted to data by maximum likelihood and used as a curve. | Med | M | Done |
 | 211 | Right-truncated survival data | Survey E22. Fits to data seen only when the event happened before a date, beside the delayed entry already there. | Low | S | Done |
 | 212 | A fixed probability turned into a Weibull form | Survey F03. A formula function giving each cycle's Weibull probability that matches a fixed probability over a period, for a chosen shape, such as before calibrating the shape. | Low | S | Done |
-| 213 | Limits on outputs in the optimizer | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Low | S | Recommended |
+| 213 | Limits on outputs in the optimizer | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Low | S | Done |
 | 214 | Regression models fitted to data | Survey F10. Linear, logistic and Poisson regressions (base R's glm()) of patient data, their coefficients and covariance put into the model as parameters, such as risk equations. | Med | M | Recommended |
-| 215 | Low and high versions of tables in the one-way analysis | Survey G15. A table's low and high versions, such as a life table 20% lower and higher, as inputs of the one-way analysis and its tornado. | Med | M | Recommended |
+| 215 | Low and high versions of tables in the one-way analysis | Survey G15. A table's low and high versions, such as a life table 20% lower and higher, as inputs of the one-way analysis and its tornado. | Med | M | Done |
 | 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Low | S | Done |
-| 217 | Value of information by restructuring a tree | Survey I02. The value of knowing a chance node's outcome before choosing, found by moving the node before the decision, as decision-analysis software does. | Med | M | Recommended |
+| 217 | Value of information by restructuring a tree | Survey I02. The value of knowing a chance node's outcome before choosing, found by moving the node before the decision, as decision-analysis software does. | Med | M | Done |
 | 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | High | M | Recommended |
-| 219 | Logic nodes in trees | Survey A04. A node kind whose branches carry conditions, the first true one taken, instead of probabilities of 1 and C. | Low | S | Optional |
-| 220 | A stopping rule written as a formula | Survey B14. The horizon ends at the first cycle where a condition of your own on the trace holds, beside the share alive. | Low | S | Optional |
+| 219 | Logic nodes in trees | Survey A04. A node kind whose branches carry conditions, the first true one taken, instead of probabilities of 1 and C. | Low | S | Done |
+| 220 | A stopping rule written as a formula | Survey B14. The horizon ends at the first cycle where a condition of your own on the trace holds, beside the share alive. | Low | S | Done |
 | 221 | Time units and a start date for simulations | Survey C06. Simulation times in days, weeks or months, and results by calendar date. | Low | M | Optional |
 | 222 | Batches of patients | Survey C31. Patients seized and released as a group, such as a group session, through the engine's batch functions. | Low | M | Optional |
 | 223 | Two simulations joined into one | Survey C36. The events and items of two simulations combined with prefixes, for several diseases at once. | Low | M | Optional |

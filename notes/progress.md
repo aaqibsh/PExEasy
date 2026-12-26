@@ -28584,6 +28584,12 @@ Built as in D366. New files: R/pex_copula_f.R, R/pex_inputs_tools_f.R. Smoke che
 
 Tests written, not run (D157): test-pex_analysis_f.R, test-pex_expr_f.R, test-pex_des_f.R, test-pex_copula_f.R and test-pex_inputs_tools_f.R (new).
 
+## Batch 18: engine and analyses (items 207, 213, 215, 217, 219, 220; D367)
+
+Built as in D367. New file: R/pex_tree_voi_f.R. Smoke checks: exact correction QALYs 2.8323739970 at cycle lengths 1, 0.5 and 3 years against the analytic 2.832374 (trapezoid 2.849, 2.836, 2.983); a model of probabilities with "exact" is refused; HIV horizons 26 years by share alive, 20 years with Death > 0.95, 25 with the CD4 states below 0.1%; optimizer limit on the incremental cost; a table times 0.8 and 1.2 moves the INMB from 11,811 to 14,160 in the tornado; node value 90 on the treat-or-wait example (hand-checked), 0 for the migraine tree's No relief node, refusals for nodes whose chances differ by strategy; a logic node routes age 70 to the event branch (cost 200) and age 40 to the other (cost 50).
+
+Tests written, not run (D157): test-pex_engine_f.R, test-pex_cohort_tools_f.R, test-pex_optimize_f.R, test-pex_analysis_f.R, test-pex_tree_voi_f.R (new).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

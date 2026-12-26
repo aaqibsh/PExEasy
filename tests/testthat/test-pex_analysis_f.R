@@ -1036,6 +1036,22 @@ test_that("Archimedean and t copulas, shifted distributions, the generator (item
   expect_error(pex_sample_parameters(s, 10, seed = 2), "needs min")
 })
 
+test_that("pex_run_dsa varies tables in their low and high versions (item 215)", {
+  m <- pex_example("hiv")
+  m$tables <- rbind(m$tables, PExEasy:::.pex_df(list(name = "cost_scale", x = c(0, 100),
+                                                         y = c(1, 1)), "tables"))
+  k <- which(m$state_values$value != "utility")[1]
+  m$state_values$expression[k] <- paste0("(", m$state_values$expression[k],
+                                         ") * lookup(cost_scale, time)")
+  d <- pex_run_dsa(m, tables = list(cost_scale = c(0.8, 1.2)))
+  rows <- d$runs[d$runs$parameter == "table cost_scale", ]
+  expect_equal(nrow(rows), 4L)
+  expect_lt(rows$cost[rows$bound == "low" & rows$strategy == "Monotherapy"],
+            rows$cost[rows$bound == "high" & rows$strategy == "Monotherapy"])
+  expect_true("table cost_scale" %in% pex_tornado(d, "Combination")$parameter)
+  expect_error(pex_run_dsa(m, tables = list(nothing = c(0.8, 1.2))), "not a table")
+})
+
 test_that("a Latin hypercube puts one sample in each equal part of every distribution", {
   u <- .pex_psa_uniforms(40, 3, "latin")
   for (j in 1:3) expect_identical(sort(ceiling(40 * u[, j])), as.numeric(1:40))

@@ -6,7 +6,7 @@
   type = c("markov", "psm", "des", "decision_tree"),
   side = c("upper", "lower"),
   evsi_method = c("regression", "importance", "gaussian", "moment_matching"),
-  correction = c("trapezoid", "start", "end", "simpson"),
+  correction = c("trapezoid", "start", "end", "simpson", "exact"),
   transitions = c("probabilities", "rates"),
   perspective = c("payer", "societal"),
   discount_timing = c("start", "end", "middle"),
@@ -203,7 +203,11 @@
 #'   weighted 1/3 and 2/3 in odd cycles and 2/3 and 1/3 in even ones, so that
 #'   two cycles weight their three boundaries 1, 4 and 1 times 1/3; with an odd
 #'   number of cycles, the last three follow Simpson's 3/8 rule, and a single
-#'   cycle the trapezoid).
+#'   cycle the trapezoid), or `"exact"` for a Markov model whose transitions
+#'   are yearly rates (item 207): each person's time in each state during the
+#'   cycle integrated exactly from the rates, the integral of the matrix
+#'   exponential, so that the results are those of continuous time at any
+#'   cycle length.
 #' @param transitions What the transition formulas of a Markov model give:
 #'   `"probabilities"` (the default), the probabilities of moving in a cycle;
 #'   or `"rates"`, the yearly rates of moving to each other state, from which
@@ -331,7 +335,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_after = NA, discount_costs_after = NA,
                          discount_effects_after = NA,
                          cycle_after = NA, cycle_length_after = NA,
-                         correction = c("trapezoid", "start", "end", "simpson"),
+                         correction = c("trapezoid", "start", "end", "simpson", "exact"),
                          transitions = c("probabilities", "rates"),
                          wtp = 20000, currency = "GBP", comparator = NA,
                          cycle_unit = c("years", "months", "weeks", "days"),
@@ -2686,6 +2690,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
   }
   .pex_check_cycle_changes(log, model)
+  # The exact time in each state needs rates (item 207).
+  if (identical(s$correction, "exact") &&
+      !(model$type == "markov" && identical(s$transitions, "rates"))) {
+    log$add("error", "Settings", "correction", "The exact time in each state integrates the ",
+            "yearly rates of a Markov model: choose transitions = \"rates\", or another ",
+            "within-cycle correction.")
+  }
   # The PSA's copula and random number generator (items 227, 232); files
   # written before have neither.
   if (!is.null(s$psa_copula) && !isTRUE(s$psa_copula %in% .pex_choices$psa_copula)) {

@@ -5575,6 +5575,11 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 #'   named by its members joined by `" & "`. A parameter is in one group at
 #'   most and needs both DSA values.
 #' @param used_only Whether to leave out the parameters no formula uses.
+#' @param tables Lookup tables to vary in their low and high versions (item
+#'   215): a named list of two factors each that multiply every value of the
+#'   table, such as `list(life_table = c(0.8, 1.2))` for a life table 20%
+#'   lower and higher. Each becomes a row of the tornado, named `table` and
+#'   the table's name.
 #'
 #' @return An object of class `pex_dsa`: a list with the `model`, the `base`
 #'   results (`strategy`, `cost`, `qaly`, `ly`), `runs`, a data frame with
@@ -5588,7 +5593,8 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 #' @examples
 #' dsa <- pex_run_dsa(pex_example("sick_sicker"))
 #' head(pex_tornado(dsa, intervention = "B"))
-pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRUE) {
+pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRUE,
+                        tables = NULL) {
   fn <- "pex_run_dsa"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   model <- .pex_read_model(model, fn, analysis = TRUE)
@@ -5632,7 +5638,21 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
     keep <- keep & p$name %in% used
   }
   var <- which(keep)
-  if (length(var) == 0L && length(groups) == 0L) {
+  # Tables in their low and high versions (item 215): each table's values
+  # times a low and a high factor.
+  if (!is.null(tables)) {
+    ok <- is.list(tables) && length(tables) > 0L && !is.null(names(tables)) &&
+      !anyDuplicated(names(tables)) &&
+      all(vapply(tables, \(f) is.numeric(f) && length(f) == 2L && all(is.finite(f)),
+                 logical(1)))
+    if (!ok) {
+      refuse("'tables' must be a named list of two factors each, the low and high versions ",
+             "of each table, such as list(life_table = c(0.8, 1.2)).")
+    }
+    missing_t <- setdiff(names(tables), model$tables$name)
+    if (length(missing_t) > 0L) refuse(.pex_q(missing_t[1L]), " is not a table of the model.")
+  }
+  if (length(var) == 0L && length(groups) == 0L && is.null(tables)) {
     stop("No parameter has both a DSA low and high value. Add them to the ",
          "parameters table or use pex_dsa_fill_ranges().", call. = FALSE)
   }
@@ -5663,14 +5683,41 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
   labels <- paste0("DSA run with ", rep(item_name, each = 2L),
                    ifelse(is.na(value), "", paste0(" = ", format(value, digits = 6))),
                    " (", bound, ")")
-  out <- .pex_engine(.pex_prepare(model), pm, run_labels = labels)
   K <- length(model$strategies$name)
-  runs <- data.frame(parameter = rep(rep(item_name, each = 2L), each = K),
-                     description = rep(rep(item_desc, each = 2L), each = K),
-                     bound = rep(bound, each = K), value = rep(value, each = K),
-                     strategy = rep(model$strategies$name, nr),
-                     cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
-                     ly = as.vector(t(out$ly)), stringsAsFactors = FALSE)
+  runs <- data.frame(parameter = character(0), description = character(0),
+                     bound = character(0), value = numeric(0), strategy = character(0),
+                     cost = numeric(0), qaly = numeric(0), ly = numeric(0))
+  if (nr > 0L) {
+    out <- .pex_engine(.pex_prepare(model), pm, run_labels = labels)
+    runs <- data.frame(parameter = rep(rep(item_name, each = 2L), each = K),
+                       description = rep(rep(item_desc, each = 2L), each = K),
+                       bound = rep(bound, each = K), value = rep(value, each = K),
+                       strategy = rep(model$strategies$name, nr),
+                       cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
+                       ly = as.vector(t(out$ly)), stringsAsFactors = FALSE)
+  }
+  for (tn in names(tables)) {
+    for (b in 1:2) {
+      f <- tables[[tn]][b]
+      mt <- model
+      sel <- mt$tables$name == tn
+      mt$tables$y[sel] <- mt$tables$y[sel] * f
+      res <- tryCatch(
+        .pex_engine(.pex_prepare(mt), rbind(.pex_base_values(mt)),
+                    run_labels = paste0("DSA run with table ", tn, " times ", f)),
+        error = function(e) {
+          refuse("the ", c("low", "high")[b], " version of the table ", .pex_q(tn), " (times ",
+                 format(f), ") cannot be run: ", conditionMessage(e))
+        })
+      runs <- rbind(runs, data.frame(
+        parameter = paste0("table ", tn),
+        description = paste0("The table ", tn, " times ", format(tables[[tn]][1L]),
+                             " (low) and ", format(tables[[tn]][2L]), " (high)"),
+        bound = c("low", "high")[b], value = f, strategy = model$strategies$name,
+        cost = unname(res$cost[1L, ]), qaly = unname(res$qaly[1L, ]),
+        ly = unname(res$ly[1L, ]), stringsAsFactors = FALSE))
+    }
+  }
   b <- chk$out
   base_df <- data.frame(strategy = model$strategies$name, cost = unname(b$cost[1L, ]),
                         qaly = unname(b$qaly[1L, ]), ly = unname(b$ly[1L, ]),

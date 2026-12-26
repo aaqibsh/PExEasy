@@ -23,3 +23,11 @@ test_that("pex_carbon_footprint() turns costs into emissions (item 191)", {
   expect_equal(pex_carbon_footprint(m, 0.1)$co2e, 0.1 * r$summary$cost_undisc)
   expect_error(pex_carbon_footprint(m, c(fuel = 1)), "no cost category")
 })
+
+test_that("pex_lifetime_horizon takes a stopping rule of one's own (item 220)", {
+  m <- pex_example("hiv")
+  expect_equal(pex_lifetime_horizon(m, condition = "Death > 0.95")$years, 20)
+  expect_lt(pex_lifetime_horizon(m, condition = "alive < 0.5")$years,
+            pex_lifetime_horizon(m)$years)
+  expect_error(pex_lifetime_horizon(m, condition = "nothing > 1"), "unknown name")
+})

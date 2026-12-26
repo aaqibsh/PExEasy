@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-136 features rated again after they were built (to 2026-12-26); not counted in the tables above.
+146 features rated again after they were built (to 2026-12-26); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 379 | 40 | 56 | 1 |
+| With the updates | 388 | 34 | 53 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -491,4 +491,14 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | E22 Right-truncated survival data | No | Yes | 2026-12-26 | da64311 |
 | E27 Competing risks by mixture models | No | Yes | 2026-12-26 | da64311 |
 | H21 MCMC convergence diagnostics | Partial | Yes | 2026-12-26 | da64311 |
+| A16 Markov decision processes and POMDPs | No | Partial | 2026-12-26 | 76713c8 |
+| D04 Matrix algebra functions in formulas | Partial | Yes | 2026-12-26 | f226730 |
+| F03 Fixed probability converted to Weibull form | No | Yes | 2026-12-26 | f226730 |
+| D03 Array and matrix parameters | Partial | Yes | 2026-12-26 | f226730 |
+| D14 Built-in data tables for inputs | Partial | Yes | 2026-12-26 | f226730 |
+| E76 Fit a copula to multivariate data | Partial | Yes | 2026-12-26 | f226730 |
+| H17 Copulas for dependence between inputs | Partial | Yes | 2026-12-26 | f226730 |
+| H08 Shifted distributions | Partial | Yes | 2026-12-26 | f226730 |
+| H09 Distributions combined from other distributions | Partial | Yes | 2026-12-26 | f226730 |
+| H27 Choice of random number generator | No | Yes | 2026-12-26 | f226730 |
 

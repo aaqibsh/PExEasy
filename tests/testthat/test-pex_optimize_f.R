@@ -57,3 +57,14 @@ test_that("pex_optimize takes the mean over PSA samples and keeps the trade-off 
   on.exit(grDevices::dev.off())
   expect_silent(plot(o, type = "tradeoff"))
 })
+
+test_that("pex_optimize keeps only values whose outputs meet the limits (item 213)", {
+  m <- pex_example("hiv")
+  free <- pex_optimize(m, "c_lami", lower = 0, upper = 5000, objective = "nmb")
+  lim <- pex_optimize(m, "c_lami", lower = 0, upper = 5000, objective = "nmb",
+                      limits = list(inc_cost = c(-Inf, 5000)))
+  expect_true(all(lim$grid$feasible <= free$grid$feasible))
+  expect_error(pex_optimize(m, "c_lami", 0, 5000, limits = list(qaly = c(100, Inf))),
+               "within the limits")
+  expect_error(pex_optimize(m, "c_lami", 0, 5000, limits = list(speed = c(0, 1))), "names")
+})

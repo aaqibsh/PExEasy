@@ -744,6 +744,7 @@ pexeasy_app <- function(model = NULL) {
   res_state_trace_strategy = "select", res_state_discounted = "checkbox",
   res_state_shares = "checkbox",
   dsa_intervention = "select", dsa_outcome = "select", dsa_linked = "text",
+  dsa_tables = "text",
   psa_intervention = "select", psa_more_kind = "select", psa_more_param = "select",
   psa_extreme_share = "numeric", psa_only = "multi",
   scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
@@ -1938,7 +1939,8 @@ pexeasy_app <- function(model = NULL) {
                                c("Trapezoidal (half-cycle)" = "trapezoid",
                                  "Simpson's 1/3 rule" = "simpson",
                                  "None: count people at the start of each cycle" = "start",
-                                 "None: count people at the end of each cycle" = "end")),
+                                 "None: count people at the end of each cycle" = "end",
+                                 "Exact time in each state (yearly rates)" = "exact")),
             shiny::conditionalPanel(
               "input.set_type == 'markov'",
               .pex_expert(shiny::selectInput(
@@ -3445,6 +3447,8 @@ pexeasy_app <- function(model = NULL) {
                  shiny::selectInput("dsa_outcome", "Outcome", outcomes, width = "20rem"),
                  shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
       # Item 125: groups of parameters set to their bounds together.
+      shiny::textInput("dsa_tables", "Tables in a low and a high version (optional)", "",
+                       width = "30rem", placeholder = "life_table 0.8 1.2; costs 0.9 1.1"),
       shiny::textInput("dsa_linked", "Inputs that move together (optional)", "",
                        width = "30rem",
                        placeholder = "c_drug_a, c_drug_b; u_ill, -u_well (minus: the other way)"),
@@ -8161,8 +8165,23 @@ pexeasy_app <- function(model = NULL) {
         lapply(groups, \(g) trimws(g[nzchar(trimws(g))]))
       }
       linked <- Filter(\(g) length(g) > 0L, linked %||% list())
+      # Tables in a low and a high version (item 215): "name low high; ...".
+      tab_text <- trimws(strsplit(trimws(input$dsa_tables %||% ""), ";", fixed = TRUE)[[1L]])
+      tabs <- list()
+      for (piece in tab_text[nzchar(tab_text)]) {
+        w <- strsplit(piece, "[[:space:],]+")[[1L]]
+        f <- suppressWarnings(as.numeric(w[-1L]))
+        if (length(w) == 3L && all(is.finite(f))) {
+          tabs[[w[1L]]] <- f
+        } else {
+          shiny::showNotification(paste0("Write each table as its name and two factors, such ",
+                                         "as life_table 0.8 1.2: ", piece), type = "error")
+          return(NULL)
+        }
+      }
       start_analysis(2L * sum(is.finite(p$dsa_low) & is.finite(p$dsa_high)), function() {
-        out <- tryCatch(shiny::withProgress(pex_run_dsa(m, linked = if (length(linked)) linked),
+        out <- tryCatch(shiny::withProgress(pex_run_dsa(m, linked = if (length(linked)) linked,
+                                                        tables = if (length(tabs)) tabs),
                                             message = "Running the DSA"),
                         error = analysis_error)
         if (!is.null(out)) dsa_res(list(res = out, version = results_version()))

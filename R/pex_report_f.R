@@ -819,7 +819,8 @@ img, svg { max-width: 100%; height: auto; }
                      " years)"),
               c(trapezoid = "Trapezoidal (half-cycle)", simpson = "Simpson's 1/3 rule",
                 start = "None: people are counted at the start of each cycle",
-                end = "None: people are counted at the end of each cycle")[[s$correction]],
+                end = "None: people are counted at the end of each cycle",
+                exact = "Exact time in each state, from the rates")[[s$correction]],
               if (.pex_rates_model(model)) {
                 "Yearly rates, made each cycle's probabilities by the matrix exponential"
               },

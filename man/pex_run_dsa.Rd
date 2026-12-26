@@ -4,7 +4,13 @@
 \alias{pex_run_dsa}
 \title{Run a deterministic (one-way) sensitivity analysis}
 \usage{
-pex_run_dsa(model, parameters = NULL, linked = NULL, used_only = TRUE)
+pex_run_dsa(
+  model,
+  parameters = NULL,
+  linked = NULL,
+  used_only = TRUE,
+  tables = NULL
+)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -19,6 +25,12 @@ named by its members joined by \code{" & "}. A parameter is in one group at
 most and needs both DSA values.}
 
 \item{used_only}{Whether to leave out the parameters no formula uses.}
+
+\item{tables}{Lookup tables to vary in their low and high versions (item
+215): a named list of two factors each that multiply every value of the
+table, such as \code{list(life_table = c(0.8, 1.2))} for a life table 20\%
+lower and higher. Each becomes a row of the tornado, named \code{table} and
+the table's name.}
 }
 \value{
 An object of class \code{pex_dsa}: a list with the \code{model}, the \code{base}
