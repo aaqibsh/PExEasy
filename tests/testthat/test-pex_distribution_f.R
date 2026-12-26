@@ -52,3 +52,16 @@ test_that("pex_elicit fits each expert and pools them (D260)", {
   expect_equal(pex_elicit(chips, "beta")$judgments$probability, c(0.2, 0.7, 0.9))
   expect_error(pex_elicit(j[1, ], "beta"), "two or more")
 })
+
+test_that("distributions are fitted to data by maximum likelihood (item 121)", {
+  set.seed(1)
+  costs <- rgamma(200, 2, 0.001)
+  f <- pex_fit_distribution(costs)
+  a <- f$args$gamma[[1L]]
+  expect_equal(log(a) - digamma(a), log(mean(costs)) - mean(log(costs)), tolerance = 1e-8)
+  expect_identical(f$best, "gamma")
+  expect_match(f$table$note[f$table$distribution == "beta"], "between 0 and 1")
+  d <- pex_distribution("gamma", data = costs)
+  expect_equal(c(d$value, d$se), c(mean(costs), sd(costs) / sqrt(200)))
+  expect_error(pex_distribution("gamma", data = costs, value = 1), "without")
+})

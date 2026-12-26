@@ -363,3 +363,107 @@ pex_plot_spider <- function(oneway, intervention = NULL, comparator = NULL) {
                        inmb = unlist(lapply(lines_of, `[[`, "inmb")),
                        stringsAsFactors = FALSE))
 }
+
+#' Inputs behind the most extreme PSA results
+#'
+#' Which inputs drive the PSA's most extreme results (item 124): the samples
+#' with the highest (or lowest) incremental net monetary benefit, cost or
+#' QALYs of a strategy against the comparator, a share of them such as the
+#' top 10%, are compared with all the samples, input by input. An input whose
+#' values in those samples sit far from its values in all of them is one the
+#' extreme results depend on.
+#'
+#' @param psa The result of [pex_run_psa()].
+#' @param outcome `"inmb"` (incremental net monetary benefit at `wtp`),
+#'   `"inc_cost"` or `"inc_qaly"`.
+#' @param intervention,comparator The strategies compared: the model's
+#'   comparator and the first other strategy by default.
+#' @param wtp The threshold of the net benefit, the model's by default.
+#' @param share The share of the samples that are extreme, between 0 and 0.5.
+#' @param side `"upper"` for the highest results, `"lower"` for the lowest.
+#'
+#' @return A data frame with a row per input that varies in the PSA, the most
+#'   different first: `parameter`, `mean_all` and `mean_extreme` (its mean
+#'   over all the samples and over the extreme ones), `difference` (their
+#'   difference in standard deviations of all the samples) and
+#'   `share_above_median` (the share of the extreme samples where it is above
+#'   its median over all of them, 0.5 when it does not matter), with the
+#'   attributes `n_extreme` and `cutoff` (the outcome's value that bounds the
+#'   extreme samples). `plot()` draws the differences.
+#' @seealso [pex_plot_psa_scatter()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
+#' ex <- pex_psa_extremes(psa, share = 0.1)
+#' head(ex)
+#' plot(ex)
+pex_psa_extremes <- function(psa, outcome = c("inmb", "inc_cost", "inc_qaly"),
+                             intervention = NULL, comparator = NULL, wtp = NULL, share = 0.1,
+                             side = c("upper", "lower")) {
+  fn <- "pex_psa_extremes"
+  .pex_assert_psa(psa)
+  outcome <- .pex_plot_outcome(outcome, c("inmb", "inc_cost", "inc_qaly"), fn)
+  side <- .pex_match_arg(side, "side", fn)
+  if (!is.numeric(share) || length(share) != 1L || !is.finite(share) || share <= 0 ||
+      share > 0.5) {
+    stop(fn, "(): 'share' must be a number above 0 and at most 0.5.", call. = FALSE)
+  }
+  params <- psa$params
+  if (is.null(params) || NCOL(params) == 0L) {
+    stop(fn, "(): this PSA has no sampled inputs.", call. = FALSE)
+  }
+  model <- psa$model
+  wtp <- .pex_check_wtp_arg(wtp %||% model$settings$wtp, fn)
+  pair <- .pex_plot_pair(model, intervention, comparator, fn)
+  y <- .pex_psa_incremental(psa, outcome, pair, wtp)
+  n <- length(y)
+  k <- max(1L, round(share * n))
+  ord <- order(y, decreasing = side == "upper")
+  pick <- ord[seq_len(k)]
+  varies <- apply(params, 2L, \(v) length(unique(v)) > 1L)
+  if (!any(varies)) stop(fn, "(): no input varies in this PSA.", call. = FALSE)
+  x <- params[, varies, drop = FALSE]
+  mean_all <- colMeans(x)
+  sd_all <- apply(x, 2L, stats::sd)
+  mean_extreme <- colMeans(x[pick, , drop = FALSE])
+  median_all <- apply(x, 2L, stats::median)
+  above <- colMeans(sweep(x[pick, , drop = FALSE], 2L, median_all, ">"))
+  out <- data.frame(parameter = colnames(x), mean_all = unname(mean_all),
+                    mean_extreme = unname(mean_extreme),
+                    difference = unname((mean_extreme - mean_all) / sd_all),
+                    share_above_median = unname(above), stringsAsFactors = FALSE)
+  out <- out[order(-abs(out$difference)), , drop = FALSE]
+  rownames(out) <- NULL
+  structure(out, class = c("pex_psa_extremes", "data.frame"), n_extreme = k,
+            cutoff = y[pick[k]], outcome = outcome, side = side, share = share,
+            pair = pair)
+}
+
+#' @export
+plot.pex_psa_extremes <- function(x, n = 15L, ...) {
+  d <- as.data.frame(x)[seq_len(min(n, nrow(x))), , drop = FALSE]
+  d <- d[rev(seq_len(nrow(d))), , drop = FALSE]
+  pair <- attr(x, "pair")
+  side <- if (attr(x, "side") == "upper") "highest" else "lowest"
+  op <- .pex_par(c(4.5, max(6, 0.55 * max(nchar(d$parameter))), 3, 1))
+  on.exit(graphics::par(op))
+  lim <- max(abs(d$difference), 0.1) * 1.1
+  .pex_frame(c(-lim, lim), c(0.5, nrow(d) + 0.5),
+             paste0("Inputs of the ", side, " ", round(100 * attr(x, "share")), "% of ",
+                    tolower(.pex_outcome_labels[[attr(x, "outcome")]]), ", ",
+                    pair[["intervention"]], " versus ", pair[["comparator"]]),
+             "Difference from all samples (standard deviations)", "")
+  graphics::abline(v = 0, col = .pex_ink[["axis"]])
+  cols <- ifelse(d$difference >= 0, .pex_palette()[1L], .pex_palette()[2L])
+  graphics::rect(pmin(0, d$difference), seq_len(nrow(d)) - 0.35, pmax(0, d$difference),
+                 seq_len(nrow(d)) + 0.35, col = cols, border = NA)
+  graphics::axis(2, at = seq_len(nrow(d)), labels = d$parameter, las = 1, tick = FALSE,
+                 cex.axis = 0.85)
+  .pex_readout_items(function(i) {
+    paste0(d$parameter[i], ": mean ", .pex_num_label(d$mean_extreme[i], 4), " in those samples, ",
+           .pex_num_label(d$mean_all[i], 4), " in all (", .pex_num_label(d$difference[i], 2),
+           " SD)")
+  }, y = seq_len(nrow(d)), idle = "Point at a bar to read it.")
+  invisible(x)
+}

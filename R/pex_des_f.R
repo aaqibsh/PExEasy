@@ -1453,6 +1453,7 @@
   .pex_check_identifiers(log, "Tables", "Table", tbl, reserved, .pex_warden_suffixes)
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
+  .pex_check_constraints(log, model)
   .pex_check_tables(log, model)
   .pex_check_des_names(log, model, reserved)
   .pex_check_des_items(log, model)

@@ -4,6 +4,7 @@
 
 .pex_choices <- list(
   type = c("markov", "psm", "des", "decision_tree"),
+  side = c("upper", "lower"),
   correction = c("trapezoid", "start", "end", "simpson"),
   transitions = c("probabilities", "rates"),
   perspective = c("payer", "societal"),
@@ -39,7 +40,8 @@
 .pex_cols <- list(
   states = list(name = "", description = "", initial = NA_real_, dead = FALSE,
                 max_cycle_in_state = NA_real_),
-  strategies = list(name = "", description = ""),
+  # A strategy kept in the model and left out of every analysis (item 126).
+  strategies = list(name = "", description = "", excluded = FALSE),
   cost_categories = list(name = "", description = "", unit = "cycle", perspective = "payer"),
   natural_outcomes = list(name = "", description = "", unit = "cycle", discount = TRUE,
                           better = "fewer"),
@@ -62,6 +64,8 @@
   subgroup_values = list(subgroup = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_,
                       kind = "normal"),
+  # Orders that every PSA sample keeps: `lower` at most `upper` (item 123).
+  constraints = list(lower = "", upper = ""),
   samples = list(set = "", sample = NA_real_, parameter = "", value = NA_real_),
   dirichlet = list(group = "", parameter = "", count = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
@@ -1031,7 +1035,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   stays at that number; `NA`, the default, tracks the whole time
 #'   horizon).
 #' @param strategies Character vector of strategy names, or a data frame with
-#'   `name` and `description`.
+#'   `name`, `description` and `excluded` (`TRUE` for a strategy kept in the
+#'   model but left out of every analysis: the runs, DSA, PSA, scenarios,
+#'   one-, two- and multi-way analyses and subgroups drop it and its rows;
+#'   item 126).
 #' @param cost_categories Character vector or data frame (`name`,
 #'   `description`, `unit`) of cost categories. Defaults to a single category
 #'   `"cost"`. `unit` says whether the category's costs in `state_values` are
@@ -1152,6 +1159,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   share between 0 and 1). The data change no result: [pex_plot_survival()]
 #'   draws them and [pex_compare_observed()] compares the model with them.
 #'   [pex_validate()] reports rows that cannot be used, which are left out.
+#' @param constraints Data frame of orders that every PSA sample keeps, one
+#'   row per pair of parameters: `lower` and `upper`, such as the utility of
+#'   a worse state and of a better one, for `lower` at most `upper` (item
+#'   123). A sample that breaks one is drawn again with all its drawn
+#'   parameters, so the samples come from the parameters' joint distribution
+#'   restricted to the orders ([pex_sample_parameters()]). The base case must
+#'   keep them; parameters drawn from sets of samples cannot be in them.
 #' @param parameter_groups Data frame of groups of parameters for the
 #'   expected value of partial perfect information, one row per parameter of
 #'   a group: `group` (its name) and `parameter`. [pex_evppi()] estimates the
@@ -1475,14 +1489,15 @@ pex_model <- function(name = "Untitled model", description = "",
                       nodes = NULL, node_values = NULL, samples = NULL,
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
                       budget_prevalent = NULL, natural_outcomes = NULL,
-                      review_notes = NULL, functions = NULL) {
+                      review_notes = NULL, functions = NULL, constraints = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
     analysis_settings = analysis_settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
     natural_outcomes = natural_outcomes,
-    parameters = parameters, correlations = correlations, samples = samples,
+    parameters = parameters, correlations = correlations, constraints = constraints,
+    samples = samples,
     dirichlet = dirichlet, calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
@@ -2146,6 +2161,11 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_rows(out, nzchar(out$group) | nzchar(out$parameter))
 }
 
+.pex_norm_constraints <- function(x) {
+  out <- .pex_df(x, "constraints")
+  .pex_rows(out, nzchar(out$lower) | nzchar(out$upper))
+}
+
 .pex_norm_budget <- function(x) {
   out <- .pex_df(x, "budget")
   .pex_rows(out, !is.na(out$year) | nzchar(out$strategy) | !is.na(out$current) |
@@ -2438,6 +2458,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     subgroup_values = .pex_norm_subgroup_values(x[["subgroup_values"]]),
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
+    constraints = .pex_norm_constraints(x[["constraints"]]),
     budget = .pex_norm_budget(x[["budget"]]),
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
     review_notes = .pex_norm_review_notes(x[["review_notes"]]),
@@ -3273,6 +3294,44 @@ pex_set_samples <- function(model, samples, set = "Samples",
   invisible(NULL)
 }
 
+# Orders that every PSA sample keeps (item 123): two different parameters of
+# the model, neither drawn from a set of samples, whose base values keep the
+# order; a pair of fixed parameters changes nothing.
+.pex_check_constraints <- function(log, model) {
+  cs <- model$constraints
+  if (is.null(cs) || nrow(cs) == 0L) return(invisible(NULL))
+  par <- model$parameters
+  value <- stats::setNames(par$value, par$name)
+  repeated <- duplicated(paste(cs$lower, cs$upper, sep = "\r"))
+  for (k in seq_len(nrow(cs))) {
+    a <- cs$lower[k]
+    b <- cs$upper[k]
+    lab <- paste0("Constraint ", .pex_q(a), " at most ", .pex_q(b), ": ")
+    problem <- if (!nzchar(a) || !nzchar(b)) {
+      paste0("Constraints row ", k, ": choose two parameters.")
+    } else if (!all(c(a, b) %in% par$name)) {
+      paste0(lab, .pex_q(setdiff(c(a, b), par$name)[1L]), " is not a parameter of the model.")
+    } else if (a == b) {
+      paste0(lab, "choose two different parameters.")
+    } else if (any(par$dist[match(c(a, b), par$name)] == "samples")) {
+      paste0(lab, .pex_q(intersect(c(a, b), par$name[par$dist == "samples"])[1L]),
+             " is drawn from its set of samples, which keeps its own values.")
+    } else if (is.finite(value[[a]]) && is.finite(value[[b]]) && value[[a]] > value[[b]]) {
+      paste0(lab, "the base case breaks it (", format(value[[a]]), " is above ",
+             format(value[[b]]), ").")
+    } else if (repeated[k]) {
+      paste0(lab, "this pair is given more than once.")
+    }
+    if (!is.null(problem)) {
+      log$add("error", "Parameters", paste(a, b, sep = ", "), problem)
+    } else if (all(par$dist[match(c(a, b), par$name)] == "fixed")) {
+      log$add("warning", "Parameters", paste(a, b, sep = ", "),
+              lab, "both parameters are fixed, so it changes nothing.")
+    }
+  }
+  invisible(NULL)
+}
+
 # The correlation matrix of the parameters in `correlations`, in the order of
 # the parameters table, or NULL without correlations. Only for correlations
 # that pass the row checks of .pex_check_correlations().
@@ -3826,6 +3885,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_identifiers(log, "Tables", "Table", unique(model$tables$name))
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
+  .pex_check_constraints(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)
@@ -3863,6 +3923,28 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # calculation.
 .pex_check_unused <- function(log, model, formulas, deps) {
   calc <- model$calculations$name
+  used <- .pex_used_names(model, formulas, deps)
+  report <- function(section, label, names) {
+    names <- setdiff(names, used)
+    if (length(names) == 0L) return(invisible())
+    one <- length(names) == 1L
+    log$add("warning", section, paste(names, collapse = ", "),
+            label, if (!one) "s", " ", paste(.pex_q(names), collapse = ", "),
+            if (one) " does" else " do", " not change the results: no formula that the ",
+            "model uses refers to ", if (one) "it" else "them", ", directly or through ",
+            "calculations.")
+  }
+  report("Parameters", "Parameter", model$parameters$name)
+  report("Calculations", "Calculation", calc)
+  report("Tables", "Table", unique(model$tables$name))
+}
+
+# The names that the model's `formulas` use, directly or through
+# calculations (`deps`, what each uses), with a scenario's or subgroup's
+# formula for a calculation as part of it, the members of a Dirichlet group
+# one of whose members is used, and the discount rates' parameters.
+.pex_used_names <- function(model, formulas, deps) {
+  calc <- model$calculations$name
   changes <- rbind(model$scenarios[c("input", "value")],
                    model$subgroup_values[c("input", "value")])
   for (k in which(changes$input %in% calc)) {
@@ -3885,19 +3967,20 @@ pex_set_samples <- function(model, samples, set = "Samples",
   }
   # The parameters that hold the discount rates are used by the engine (item 109).
   if (model$type %in% c("markov", "psm")) used <- union(used, .pex_discount_names)
-  report <- function(section, label, names) {
-    names <- setdiff(names, used)
-    if (length(names) == 0L) return(invisible())
-    one <- length(names) == 1L
-    log$add("warning", section, paste(names, collapse = ", "),
-            label, if (!one) "s", " ", paste(.pex_q(names), collapse = ", "),
-            if (one) " does" else " do", " not change the results: no formula that the ",
-            "model uses refers to ", if (one) "it" else "them", ", directly or through ",
-            "calculations.")
-  }
-  report("Parameters", "Parameter", model$parameters$name)
-  report("Calculations", "Calculation", calc)
-  report("Tables", "Table", unique(model$tables$name))
+  used
+}
+
+# The parameters that can change a cohort model's results (item 125): those
+# its formulas use, traced as pex_validate() traces them, every parameter for
+# other models. Formulas that fail to compile count as using nothing.
+.pex_used_parameters <- function(model) {
+  if (!model$type %in% c("markov", "psm")) return(model$parameters$name)
+  log <- .pex_new_log()
+  comp <- .pex_compile(model, log)
+  deps <- lapply(comp$calc_expr, function(e) if (is.null(e)) character() else all.vars(e))
+  formulas <- c(if (model$type == "psm") comp$cv_expr else comp$tr_expr, comp$is_expr,
+                comp$sv_expr, comp$ev_expr, comp$start_expr)
+  intersect(model$parameters$name, .pex_used_names(model, formulas, deps))
 }
 
 # Reads every scenario row once: what it changes (`kind`: "parameter",
@@ -4869,10 +4952,39 @@ pex_checklist <- function(model, checks = NULL) {
 # A model given to an exported function, read as pex_model() reads its
 # inputs, so that a model edited in R works like one built with pex_model()
 # (D71). A model that is already normalized comes back identical.
-.pex_read_model <- function(model, fn) {
+.pex_read_model <- function(model, fn, analysis = FALSE) {
   .pex_assert_model(model)
   .pex_warn_unknown(model, fn)
-  .pex_as_model(model)
+  model <- .pex_as_model(model)
+  if (analysis) model <- .pex_without_excluded(model, fn)
+  model
+}
+
+# The model an analysis runs (item 126): without the strategies left out of
+# the analyses, and their rows in every table with a strategy column. The
+# comparator cannot be left out, nor every strategy.
+.pex_without_excluded <- function(model, fn) {
+  st <- model$strategies
+  out <- st$name[st$excluded %in% TRUE]
+  if (length(out) == 0L) return(model)
+  if (length(out) == nrow(st)) {
+    stop(fn, "(): every strategy is left out of the analyses: keep at least one.",
+         call. = FALSE)
+  }
+  comp <- model$settings$comparator
+  if (!is.null(comp) && !is.na(comp) && comp %in% out) {
+    stop(fn, "(): the comparator ", .pex_q(comp), " is left out of the analyses: choose ",
+         "another comparator in the settings, or keep it.", call. = FALSE)
+  }
+  x <- unclass(model)
+  x$strategies <- st[!st$name %in% out, , drop = FALSE]
+  for (sec in .pex_sections) {
+    df <- x[[sec]]
+    if (is.data.frame(df) && "strategy" %in% names(df)) {
+      x[[sec]] <- df[!df$strategy %in% out, , drop = FALSE]
+    }
+  }
+  .pex_as_model(x)
 }
 
 # Warns about the elements, settings and columns of a model (or of a model

@@ -2373,6 +2373,15 @@ li { margin: 0.2em 0; }"
                     })
            })))
     })
+  cs <- psa$model$constraints
+  if (!is.null(cs) && nrow(cs) > 0L) {
+    out <- c(out, list(.pex_doc_p(
+      "Every sample kept ", if (nrow(cs) == 1L) "the order " else "the orders ",
+      paste(paste(cs$lower, "\u2264", cs$upper), collapse = ", "),
+      ": a sample that broke one was drawn again, all its drawn parameters with new ",
+      "independent uniform numbers, until it kept them, so that the samples came from the ",
+      "parameters' joint distribution restricted to the orders (rejection sampling).")))
+  }
   cr <- psa$model$correlations
   if (nrow(cr) > 0L) {
     out <- c(out,

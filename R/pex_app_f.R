@@ -730,8 +730,9 @@ pexeasy_app <- function(model = NULL) {
   res_horizon_outcome = "select", res_state_outcome = "select",
   res_state_trace_strategy = "select", res_state_discounted = "checkbox",
   res_state_shares = "checkbox",
-  dsa_intervention = "select", dsa_outcome = "select", psa_intervention = "select",
-  psa_more_kind = "select", psa_more_param = "select",
+  dsa_intervention = "select", dsa_outcome = "select", dsa_linked = "text",
+  psa_intervention = "select", psa_more_kind = "select", psa_more_param = "select",
+  psa_extreme_share = "numeric", psa_only = "multi",
   scen_intervention = "select", scen_outcome = "select", sg_intervention = "select",
   sg_outcome = "select", cv_strategy = "select", rep_strategy = "select",
   rep_outcome = "select", ev_strategy = "select", cal_method = "select", cal_n_sim = "numeric",
@@ -2150,7 +2151,8 @@ pexeasy_app <- function(model = NULL) {
                        "Events in a time at risk (gamma)" = "events_time",
                        "A minimum, most likely value and maximum" = "range",
                        "The parameter's distribution updated with new data" = "update",
-                       "Experts' judgments, pooled" = "elicit"),
+                       "Experts' judgments, pooled" = "elicit",
+                       "Sample data, such as patients' costs" = "data"),
                        width = "20rem")),
           shiny::div(class = "pex-inline",
                      shiny::conditionalPanel(
@@ -2194,6 +2196,12 @@ pexeasy_app <- function(model = NULL) {
                                             "One line per expert: a name, then the values",
                                             "", width = "28rem", rows = 4,
                                             placeholder = "A: 0.10, 0.20, 0.35")),
+                     # Item 121: the values themselves; the mean's uncertainty.
+                     shiny::conditionalPanel(
+                       "input.dc_from == 'data'",
+                       shiny::textAreaInput("dc_data", "The values (pasted from a column)", "",
+                                            width = "28rem", rows = 4,
+                                            placeholder = "1200, 950, 3100, ...")),
                      shiny::conditionalPanel(
                        "input.dc_from == 'update'", class = "pex-inline",
                        shiny::numericInput("dc_uevents", "New events", NA, width = "8rem"),
@@ -2412,6 +2420,14 @@ pexeasy_app <- function(model = NULL) {
                    "fills them in."),
           .pex_grid_div("grid_correlations"),
           shiny::actionButton("mx_open", "Paste a matrix")), "correlations"),
+        bslib::accordion_panel(
+          "Orders every sample keeps (probabilistic analysis)",
+          shiny::p(class = "text-muted",
+                   "Pairs of parameters whose order must hold in every PSA sample, such as",
+                   "the utility of a worse state and that of a better one. A sample that",
+                   "breaks one is drawn again, so the samples come from the distributions",
+                   "restricted to the orders; the base case must keep them."),
+          .pex_grid_div("grid_constraints")),
         bslib::accordion_panel(
           "Probabilities drawn together (Dirichlet, probabilistic analysis)",
           shiny::p(class = "text-muted",
@@ -3237,6 +3253,10 @@ pexeasy_app <- function(model = NULL) {
                                     width = "16rem"),
                  shiny::selectInput("dsa_outcome", "Outcome", outcomes, width = "20rem"),
                  shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
+      # Item 125: groups of parameters set to their bounds together.
+      shiny::textInput("dsa_linked", "Inputs that move together (optional)", "",
+                       width = "30rem",
+                       placeholder = "c_drug_a, c_drug_b; u_ill, -u_well (minus: the other way)"),
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480, readout = TRUE),
       .pex_table_div("dsa_table"),
@@ -3462,6 +3482,9 @@ pexeasy_app <- function(model = NULL) {
                                     c("Random (Monte Carlo)" = "random",
                                       "Latin hypercube" = "latin",
                                       "Sobol points" = "sobol"), width = "13rem"),
+                 # Item 124: the others stay at their values.
+                 shiny::selectizeInput("psa_only", "Sample only these inputs (all by default)",
+                                       character(0), multiple = TRUE, width = "18rem"),
                  if (!web) des_only(.pex_cores_input("psa_cores")),
                  shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
                                      min = 0, step = 10000, width = "16rem",
@@ -3499,15 +3522,31 @@ pexeasy_app <- function(model = NULL) {
                                  "Cost of each strategy" = "cost",
                                  "QALYs of each strategy" = "qaly",
                                  "Net benefit across thresholds" = "nb",
-                                 "An input against the INMB" = "scatter"), width = "18rem"),
+                                 "An input against the INMB" = "scatter",
+                                 "Inputs behind the highest INMBs" = "extreme_upper",
+                                 "Inputs behind the lowest INMBs" = "extreme_lower"),
+                                 width = "18rem"),
                                shiny::conditionalPanel(
                                  "input.psa_more_kind == 'scatter'",
                                  shiny::selectInput("psa_more_param", "Input", character(0),
-                                                    width = "14rem"))),
+                                                    width = "14rem")),
+                               # Item 124: the share of the samples that are extreme.
+                               shiny::conditionalPanel(
+                                 "input.psa_more_kind.indexOf('extreme') === 0",
+                                 shiny::numericInput("psa_extreme_share", "Share of samples",
+                                                     0.1, min = 0.01, max = 0.5, step = 0.05,
+                                                     width = "9rem"))),
                     shiny::p(class = "small text-muted",
                              "Incremental outcomes are those of the strategy chosen on the",
                              "plane's card against the comparator."),
                     .pex_plot_output("psa_more", 400, readout = TRUE)),
+        # Item 133: the plane, curves, tornado (when the DSA has run) and EVPI.
+        bslib::card(bslib::card_header("One-page summary"),
+                    shiny::p(class = "small text-muted",
+                             "The plane and tornado are those of the strategy chosen on the",
+                             "plane's card; the tornado appears once the DSA has run, the",
+                             "distribution of the INMB until then."),
+                    .pex_plot_output("psa_summary", 860, readout = TRUE)),
         # Curves with their PSA interval (item 118): the samples run again,
         # keeping each cycle's shares.
         cycles_only(bslib::card(
@@ -4097,7 +4136,8 @@ pexeasy_app <- function(model = NULL) {
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "natural_outcomes",
                      "parameters",
-                     "correlations", "dirichlet", "calculations", "functions", "tables",
+                     "correlations", "constraints", "dirichlet", "calculations", "functions",
+                     "tables",
                      "transitions",
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
@@ -4131,7 +4171,7 @@ pexeasy_app <- function(model = NULL) {
                      outcomes = "price_changes",
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
-                                    "dirichlet", "parameter_groups",
+                                    "constraints", "dirichlet", "parameter_groups",
                                     "calibration_parameters"),
                      calculations = c("scenarios", "subgroup_values"),
                      subgroups = "subgroup_values", events = "reactions",
@@ -5839,6 +5879,22 @@ pexeasy_app <- function(model = NULL) {
         attr(d, "elicitation") <- e
         return(d)
       }
+      # Sample data (item 121): the uncertainty of their mean, with the
+      # families' fits to the values kept for the text.
+      if (from == "data") {
+        x <- .pex_as_number(strsplit(trimws(input$dc_data %||% ""), "[,;[:space:]]+")[[1L]])
+        x <- x[!is.na(x)]
+        if (length(x) < 3L) return("Paste three or more values.")
+        if (!dist %in% c("normal", "lognormal", "beta", "gamma")) {
+          return("Sample data give a normal, lognormal, beta or gamma distribution.")
+        }
+        d <- tryCatch(pex_distribution(dist, data = x),
+                      error = function(e) sub("^pex_distribution\\(\\): ", "",
+                                              conditionMessage(e)))
+        if (is.character(d)) return(d)
+        attr(d, "fits") <- tryCatch(pex_fit_distribution(x), error = function(e) NULL)
+        return(d)
+      }
       args <- switch(from,
         se = list(value = num("dc_value"), se = num("dc_se")),
         mean_sd = list(mean = num("dc_mean"), sd = num("dc_sd")),
@@ -5859,8 +5915,23 @@ pexeasy_app <- function(model = NULL) {
     output$dc_text <- shiny::renderUI({
       d <- dc()
       if (is.character(d)) return(shiny::p(class = "text-muted", d))
+      fits <- attr(d, "fits")
       shiny::tagList(shiny::p(.pex_dist_sentence(d)),
-                     if (nzchar(d$note)) shiny::p(class = "text-muted", d$note))
+                     if (nzchar(d$note)) shiny::p(class = "text-muted", d$note),
+                     if (!is.null(fits)) {
+                       t <- fits$table
+                       shiny::tagList(
+                         shiny::p(class = "text-muted",
+                                  "The families fitted to the values themselves (lowest AIC:",
+                                  paste0(.pex_dist_labels[[fits$best]], ");"), "a simulation's",
+                                  "patients can draw their own values with the formula:"),
+                         shiny::renderTable(data.frame(
+                           Distribution = .pex_dist_labels[t$distribution],
+                           AIC = ifelse(is.finite(t$aic), format(round(t$aic, 1), nsmall = 1),
+                                        t$note),
+                           `KS distance` = ifelse(is.finite(t$ks), format(round(t$ks, 3)), ""),
+                           Formula = t$formula, check.names = FALSE), align = "lrrl"))
+                     })
     })
     .pex_readout_plot(input, output, "dc_plot", function() {
       d <- dc()
@@ -6000,7 +6071,14 @@ pexeasy_app <- function(model = NULL) {
     # them brings them back. `ran` says whether the run is of the current
     # model, `stale` whether there is only an older one.
     base_run <- shiny::reactive({
-      m <- model()
+      # Strategies left out of the analyses are left out here too (item 126).
+      m <- tryCatch(.pex_without_excluded(model(), "Strategies"), error = identity)
+      if (inherits(m, "error")) {
+        log <- .pex_new_log()
+        log$add("error", "Strategies", "Left out of the analyses",
+                sub("^Strategies\\(\\): ", "", conditionMessage(m)))
+        return(list(checks = .pex_log_df(log), results = NULL))
+      }
       if (m$type != "des") {
         chk <- .pex_check_and_run(m)
         ok <- !any(chk$checks$severity == "error")
@@ -6020,7 +6098,7 @@ pexeasy_app <- function(model = NULL) {
     simulate <- function() {
       b <- shiny::isolate(base_run())
       if (!isTRUE(b$ran) && !any(b$checks$severity == "error")) {
-        m <- shiny::isolate(model())
+        m <- .pex_without_excluded(shiny::isolate(model()), "Strategies")
         start <- proc.time()[["elapsed"]]
         chk <- shiny::withProgress(.pex_check_and_run(m), message = "Running the simulation")
         sim_res(list(inputs = .pex_des_run_inputs(m), out = chk$out,
@@ -7428,8 +7506,15 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$run_dsa, {
       m <- model()
       p <- m$parameters
+      text <- trimws(input$dsa_linked %||% "")
+      linked <- if (nzchar(text)) {
+        groups <- strsplit(strsplit(text, ";", fixed = TRUE)[[1L]], ",")
+        lapply(groups, \(g) trimws(g[nzchar(trimws(g))]))
+      }
+      linked <- Filter(\(g) length(g) > 0L, linked %||% list())
       start_analysis(2L * sum(is.finite(p$dsa_low) & is.finite(p$dsa_high)), function() {
-        out <- tryCatch(shiny::withProgress(pex_run_dsa(m), message = "Running the DSA"),
+        out <- tryCatch(shiny::withProgress(pex_run_dsa(m, linked = if (length(linked)) linked),
+                                            message = "Running the DSA"),
                         error = analysis_error)
         if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
       })
@@ -8319,8 +8404,24 @@ pexeasy_app <- function(model = NULL) {
                                      "), so it runs in one."), type = "warning", duration = 10)
       run_psa_here(job$m, job$s, job$scenario)
     })
+    # The inputs the PSA can sample alone (item 124), offered as the model's
+    # parameters with a distribution change; those chosen are kept.
+    shiny::observe({
+      p <- model()$parameters
+      pars <- p$name[p$dist != "fixed"]
+      kept <- intersect(shiny::isolate(input$psa_only) %||% character(0), pars)
+      shiny::updateSelectizeInput(session, "psa_only", choices = pars, selected = kept)
+    })
     shiny::observeEvent(input$run_psa, {
       m <- model()
+      only <- input$psa_only %||% character(0)
+      if (length(only) > 0L) {
+        m <- tryCatch(.pex_psa_only(m, only, "PSA"), error = function(e) {
+          shiny::showNotification(sub("^PSA\\(\\): ", "", conditionMessage(e)), type = "error")
+          NULL
+        })
+        if (is.null(m)) return()
+      }
       s <- psa_settings(m)
       if (is.null(s)) return()
       # The base case is the empty choice (D92).
@@ -8683,8 +8784,28 @@ pexeasy_app <- function(model = NULL) {
                                     "This PSA has no sampled input to show."))
         return(pex_plot_psa_scatter(p, par, "inmb", iv))
       }
+      if (startsWith(kind, "extreme")) {
+        share <- input$psa_extreme_share
+        shiny::validate(shiny::need(is.numeric(share) && isTRUE(share > 0 && share <= 0.5),
+                                    "Choose a share of the samples above 0 and at most 0.5."))
+        ex <- tryCatch(pex_psa_extremes(p, "inmb", iv, share = share,
+                                        side = sub("^extreme_", "", kind)),
+                       error = function(e) conditionMessage(e))
+        shiny::validate(shiny::need(!is.character(ex), sub("^pex_[a-z_]+\\(\\): ", "", ex)))
+        return(graphics::plot(ex))
+      }
       pex_plot_psa_distribution(p, kind, iv)
     })
+    .pex_readout_plot(input, output, "psa_summary", function() {
+      p <- psa()
+      iv <- input$psa_intervention
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies &&
+                                    iv != .pex_comparator(p$model),
+                                  "Choose a strategy on the plane's card."))
+      d <- dsa_res()
+      dsa <- if (!is.null(d) && identical(d$version, results_version())) d$res
+      pex_plot_summary(p, dsa, intervention = iv)
+    }, height = 860)
     # Prices (D264), for the PSA as it ran: computed on the button, cleared
     # by a new PSA.
     price_res <- shiny::reactiveVal(NULL)

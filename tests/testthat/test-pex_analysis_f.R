@@ -3158,3 +3158,35 @@ test_that("sampling = 'sobol' gives randomly shifted Sobol points for the PSA (D
   expect_identical(psa$sampling, "sobol")
   expect_equal(psa$params, a)
 })
+
+test_that("PSA samples keep the model's constraints (item 123)", {
+  m <- pex_model(name = "t", parameters = data.frame(name = c("a", "b"), value = c(0.5, 0.6),
+                                                       dist = "beta", se = 0.15),
+                 constraints = data.frame(lower = "a", upper = "b"))
+  x <- pex_sample_parameters(m, 2000, seed = 1)
+  expect_true(all(x[, "a"] <= x[, "b"]))
+  expect_gt(attr(x, "redrawn"), 0)
+  bad <- m
+  bad$parameters$value <- c(0.7, 0.6)
+  expect_match(paste(pex_validate(bad)$message, collapse = " "), "base case breaks it")
+})
+
+test_that("a PSA samples only the chosen inputs (item 124)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 50, seed = 1, parameters = "rr_comb")
+  varies <- apply(psa$params, 2L, \(v) length(unique(v)) > 1L)
+  expect_identical(names(which(varies)), "rr_comb")
+  expect_error(pex_run_psa(m, n_sim = 50, parameters = "c_zido"), "no distribution")
+})
+
+test_that("the DSA leaves out unused parameters and moves linked ones together (item 125)", {
+  m <- pex_example("sick_sicker")
+  d <- pex_run_dsa(m, linked = list(c("c_H", "c_S1")))
+  expect_true("c_H & c_S1" %in% d$runs$parameter)
+  expect_false(any(c("c_H", "c_S1") %in% d$runs$parameter))
+  x <- unclass(m)
+  x$parameters <- rbind(x$parameters, transform(x$parameters[1L, ], name = "unused_p"))
+  d2 <- pex_run_dsa(.pex_as_model(x))
+  expect_identical(d2$unused, "unused_p")
+  expect_error(pex_run_dsa(m, linked = list(c("c_H", "nope"))), "not a parameter")
+})

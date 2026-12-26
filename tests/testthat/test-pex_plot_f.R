@@ -1024,3 +1024,12 @@ test_that("pex_plot_frame gives the plots a title and axis ranges of one's own (
   do.call(pex_plot_frame, old)
   expect_null(getOption("pexeasy.plot_frame"))
 })
+
+test_that("pex_plot_summary() draws the four panels (item 133)", {
+  m <- pex_example("hiv")
+  f <- tempfile(fileext = ".png")
+  grDevices::png(f, 1400, 1000)
+  expect_null(pex_plot_summary(pex_run_psa(m, n_sim = 100, seed = 1), pex_run_dsa(m)))
+  grDevices::dev.off()
+  expect_true(file.exists(f))
+})

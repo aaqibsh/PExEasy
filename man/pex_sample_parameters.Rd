@@ -74,6 +74,14 @@ by the sum of its group's draws. Their means are then their values, each
 has a beta distribution with parameters \eqn{\alpha_i} and
 \eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
 
+The model's \code{constraints} (item 123) are kept in every sample: a sample
+in which a \code{lower} parameter is above its \code{upper} one is drawn again,
+with all its drawn parameters (independent uniform numbers whatever the
+sampling; the parameters of sets of samples keep their values), until it
+keeps them all, so that the samples come from the parameters' joint
+distribution restricted to the orders. The attribute \code{redrawn} of the
+result counts the draws made again.
+
 With \code{sampling = "latin"}, the uniform numbers form a Latin hypercube
 (McKay, Beckman and Conover, 1979): for each uncertain parameter, the
 interval from 0 to 1 is split into \code{n_sim} equal parts, and each sample

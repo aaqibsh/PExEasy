@@ -24,3 +24,12 @@ test_that("the PSA, net benefit and spider plots draw and return their data", {
   expect_error(pex_plot_psa_scatter(psa, "nope"), "sampled inputs")
   expect_error(pex_plot_psa_distribution(psa, intervention = "Monotherapy"), "differ")
 })
+
+test_that("pex_psa_extremes() compares the extreme samples' inputs (item 124)", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+  ex <- pex_psa_extremes(psa, share = 0.1)
+  expect_s3_class(ex, "pex_psa_extremes")
+  expect_identical(attr(ex, "n_extreme"), 20)
+  expect_true(all(diff(abs(ex$difference)) <= 0))
+  expect_error(pex_psa_extremes(psa, share = 0.9), "at most 0.5")
+})

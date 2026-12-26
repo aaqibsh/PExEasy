@@ -6,7 +6,8 @@
 .pex_change_keys <- list(
   states = "name", strategies = "name", cost_categories = "name", natural_outcomes = "name",
   parameters = "name",
-  correlations = c("parameter_1", "parameter_2"), samples = c("set", "sample", "parameter"),
+  correlations = c("parameter_1", "parameter_2"), constraints = c("lower", "upper"),
+  samples = c("set", "sample", "parameter"),
   dirichlet = "parameter", calculations = "name",
   tables = c("name", "x"), transitions = c("strategy", "from", "to"),
   curves = c("strategy", "state"), initial_shares = c("strategy", "state"),
@@ -28,7 +29,8 @@
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
   natural_outcomes = "Outcomes in their own units",
-  parameters = "Parameters", correlations = "Correlations", samples = "Samples",
+  parameters = "Parameters", correlations = "Correlations", constraints = "Constraints",
+  samples = "Samples",
   dirichlet = "Dirichlet groups", calculations = "Calculations", functions = "Functions",
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",
   initial_shares = "Starting shares", state_values = "Values in each state",
@@ -277,6 +279,7 @@ pex_changes <- function(old, new) {
              scenarios = paste0(df$scenario, ": ", df$input),
              subgroup_values = paste0(df$subgroup, ": ", df$input),
              correlations = paste(df$parameter_1, "and", df$parameter_2),
+             constraints = paste(df$lower, "at most", df$upper),
              samples = paste0("Set ", df$set, ", sample ", num(df$sample), ", ", df$parameter),
              dirichlet = paste0(df$group, ": ", df$parameter),
              observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),

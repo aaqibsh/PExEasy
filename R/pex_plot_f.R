@@ -101,11 +101,12 @@
 }
 
 # Columns and rows of a legend with these labels that fits the width of the
-# device. Plots reserve 1.2 lines of bottom margin per legend row.
+# figure, the device's for a plot alone, a panel's in a page of several (item
+# 133). Plots reserve 1.2 lines of bottom margin per legend row.
 .pex_legend_grid <- function(labels) {
   char <- graphics::strwidth("M", units = "inches", cex = 0.85)
   item <- max(graphics::strwidth(labels, units = "inches", cex = 0.85)) + 5 * char
-  ncol <- max(1L, min(length(labels), floor(0.95 * graphics::par("din")[1L] / item)))
+  ncol <- max(1L, min(length(labels), floor(0.95 * graphics::par("fin")[1L] / item)))
   list(ncol = ncol, nrow = ceiling(length(labels) / ncol))
 }
 
@@ -664,8 +665,10 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
                  inc_qaly = "Incremental QALYs")
   main <- paste0(attr(tornado, "intervention"), " versus ",
                  attr(tornado, "comparator"))
-  labels <- paste0(d$parameter, " (", .pex_num_label(d$low_value), " to ",
-                   .pex_num_label(d$high_value), ")")
+  # Parameters moved together have no single value (item 125).
+  labels <- ifelse(is.na(d$low_value), paste0(d$parameter, " (together)"),
+                   paste0(d$parameter, " (", .pex_num_label(d$low_value), " to ",
+                          .pex_num_label(d$high_value), ")"))
   base <- if (nrow(tornado) > 0L) tornado$base_result[1L] else 0
   keys <- c("Parameter at its low value", "Parameter at its high value")
   lab_w <- if (k > 0L) max(graphics::strwidth(labels, units = "inches", cex = 0.85)) else 0
@@ -695,9 +698,13 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
                   at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
   kind <- if (outcome == "inc_qaly") "qaly" else "money"
   .pex_readout_items(function(i) {
-    at <- \(result, value) paste(.pex_readout_value(result, kind), "at", .pex_num_label(value, 6))
+    at <- function(result, value, bound) {
+      where <- if (is.na(value)) paste("the", bound, "values") else .pex_num_label(value, 6)
+      paste(.pex_readout_value(result, kind), "at", where)
+    }
     paste0(d$parameter[i], ": ", .pex_readout_outcomes[[outcome]], " ",
-           at(d$low_result[i], d$low_value[i]), " and ", at(d$high_result[i], d$high_value[i]),
+           at(d$low_result[i], d$low_value[i], "low"), " and ",
+           at(d$high_result[i], d$high_value[i], "high"),
            " (base case ", .pex_readout_value(base, kind), ")")
   }, y = y)
   .pex_legend(legend = keys, fill = .pex_palette()[1:2], border = NA, ncol = lg$ncol)
@@ -2627,4 +2634,59 @@ pex_plot_style <- function(palette = "default") {
   old <- .pex_palette()
   options(pexeasy.palette = cols)
   invisible(old)
+}
+
+#' One-page summary of the cost-effectiveness results
+#'
+#' The main results on one page (item 133): the cost-effectiveness plane of a
+#' strategy against the comparator, the acceptability curves, the tornado of
+#' a one-way analysis (the distribution of the incremental net monetary
+#' benefit without one) and the expected value of perfect information, for a
+#' slide or a report.
+#'
+#' @param psa The result of [pex_run_psa()].
+#' @param dsa Optional result of [pex_run_dsa()] for the tornado.
+#' @param intervention,comparator The strategies compared on the plane and in
+#'   the tornado: the model's comparator and the first other strategy by
+#'   default.
+#' @param wtp_max The highest threshold of the curves; twice the model's
+#'   threshold by default.
+#'
+#' @return `NULL`, invisibly; called to draw.
+#' @seealso [pex_plot_ce_plane()], [pex_plot_ceac()], [pex_plot_tornado()],
+#'   [pex_plot_evpi()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' pex_plot_summary(pex_run_psa(m, n_sim = 200, seed = 1), pex_run_dsa(m))
+pex_plot_summary <- function(psa, dsa = NULL, intervention = NULL, comparator = NULL,
+                             wtp_max = NULL) {
+  fn <- "pex_plot_summary"
+  .pex_assert_psa(psa)
+  if (!is.null(dsa) && !inherits(dsa, "pex_dsa")) {
+    stop(fn, "(): 'dsa' must come from pex_run_dsa().", call. = FALSE)
+  }
+  model <- psa$model
+  cur <- model$settings$currency
+  pair <- .pex_plot_pair(model, intervention, comparator, fn)
+  wtp_max <- wtp_max %||% (2 * model$settings$wtp)
+  if (!is.numeric(wtp_max) || length(wtp_max) != 1L || !is.finite(wtp_max) || wtp_max <= 0) {
+    stop(fn, "(): 'wtp_max' must be a number above 0.", call. = FALSE)
+  }
+  grid <- seq(0, wtp_max, length.out = 41L)
+  op <- graphics::par(mfrow = c(2L, 2L))
+  on.exit(graphics::par(op))
+  # mfrow shrinks text; the panels keep the size of a plot alone.
+  graphics::par(cex = 1)
+  pex_plot_ce_plane(psa, pair[["intervention"]], pair[["comparator"]])
+  pex_plot_ceac(pex_ceac(psa, grid), currency = cur)
+  if (is.null(dsa)) {
+    pex_plot_psa_distribution(psa, "inmb", pair[["intervention"]], pair[["comparator"]])
+  } else {
+    pex_plot_tornado(pex_tornado(dsa, pair[["intervention"]], pair[["comparator"]]), n = 8L,
+                     currency = cur)
+  }
+  pex_plot_evpi(pex_evpi(psa, grid), currency = cur)
+  invisible(NULL)
 }

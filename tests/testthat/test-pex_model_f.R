@@ -2092,3 +2092,14 @@ test_that("functions written once expand in formulas, checked as written out (it
   clash$functions$name[2] <- "rr_comb"
   expect_match(paste(pex_validate(clash)$message, collapse = " "), "is taken by")
 })
+
+test_that("a strategy left out of the analyses is dropped from them (item 126)", {
+  m <- pex_example("sick_sicker")
+  x <- unclass(m)
+  x$strategies$excluded[x$strategies$name == "AB"] <- TRUE
+  m2 <- .pex_as_model(x)
+  expect_identical(pex_run(m2)$summary$strategy, c("SoC", "A", "B"))
+  expect_identical(nrow(m2$strategies), 4L)
+  x$strategies$excluded <- x$strategies$name == "SoC"
+  expect_error(pex_run(.pex_as_model(x)), "comparator")
+})

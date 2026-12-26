@@ -92,6 +92,7 @@
   .pex_check_identifiers(log, "Tables", "Table", tbl)
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
+  .pex_check_constraints(log, model)
   .pex_check_tables(log, model)
   .pex_check_tree_nodes(log, model)
   .pex_check_tree_values(log, model)

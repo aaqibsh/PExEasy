@@ -74,7 +74,8 @@
     if (identical(model$type, "psm")) cols[c(1L, 2L, 4L)] else cols
   },
   strategies = list(.pex_col("name", "Strategy"),
-                    .pex_col("description", "Description")),
+                    .pex_col("description", "Description"),
+                    .pex_col("excluded", "Left out of the analyses", "check")),
   cost_categories = {
     cols <- list(.pex_col("name", "Cost category"),
                  .pex_col("description", "Description"),
@@ -182,6 +183,13 @@
                    .pex_col("parameter", "Parameter", "select",
                             model$parameters$name[model$parameters$dist == "dirichlet"]),
                    .pex_col("count", "Count", "number")),
+  # Orders every PSA sample keeps (item 123).
+  constraints = {
+    p <- model$parameters
+    drawn <- p$name[p$dist != "samples"]
+    list(.pex_col("lower", "This parameter", "select", drawn),
+         .pex_col("upper", "is at most", "select", drawn))
+  },
   parameter_groups = list(.pex_col("group", "Group"),
                           .pex_col("parameter", "Parameter", "select",
                                    model$parameters$name)),
@@ -452,7 +460,8 @@
       .pex_grid_set_named(model, section, rows, ids)
     } else if (section == "subgroups") {
       .pex_grid_set_subgroups(model, rows, ids)
-    } else if (section %in% c("scenarios", "subgroup_values", "correlations", "dirichlet",
+    } else if (section %in% c("scenarios", "subgroup_values", "correlations", "constraints",
+                              "dirichlet",
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
@@ -733,6 +742,15 @@
       hit <- dg$parameter %in% names(map)
       x$dirichlet$parameter[hit] <- unname(map[dg$parameter[hit]])
       changed <- c(changed, "dirichlet")
+    }
+    cs <- x$constraints
+    if (section == "parameters" && !is.null(cs) &&
+        any(c(cs$lower, cs$upper) %in% names(map))) {
+      for (col in c("lower", "upper")) {
+        hit <- cs[[col]] %in% names(map)
+        x$constraints[[col]][hit] <- unname(map[cs[[col]][hit]])
+      }
+      changed <- c(changed, "constraints")
     }
     pg <- x$parameter_groups
     if (section == "parameters" && any(pg$parameter %in% names(map))) {

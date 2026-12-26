@@ -4,21 +4,42 @@
 \alias{pex_run_dsa}
 \title{Run a deterministic (one-way) sensitivity analysis}
 \usage{
-pex_run_dsa(model)
+pex_run_dsa(model, parameters = NULL, linked = NULL, used_only = TRUE)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
+
+\item{parameters}{Optional names of the parameters to vary; by default
+every parameter with both DSA values.}
+
+\item{linked}{Optional groups of parameters that move together: a list of
+character vectors of two or more names each, such as
+\code{list(c("c_drug_a", "c_drug_b"))}; each group is one row of the tornado,
+named by its members joined by \code{" & "}. A parameter is in one group at
+most and needs both DSA values.}
+
+\item{used_only}{Whether to leave out the parameters no formula uses.}
 }
 \value{
 An object of class \code{pex_dsa}: a list with the \code{model}, the \code{base}
-results (\code{strategy}, \code{cost}, \code{qaly}, \code{ly}) and \code{runs}, a data frame with
-\code{parameter}, \code{description}, \code{bound} (\code{"low"} or \code{"high"}), \code{value},
-\code{strategy}, \code{cost}, \code{qaly} and \code{ly}. Use \code{\link[=pex_tornado]{pex_tornado()}}.
+results (\code{strategy}, \code{cost}, \code{qaly}, \code{ly}), \code{runs}, a data frame with
+\code{parameter} (a group's members joined by \code{" & "}), \code{description}, \code{bound}
+(\code{"low"} or \code{"high"}), \code{value} (\code{NA} for a group), \code{strategy}, \code{cost},
+\code{qaly} and \code{ly}, and \code{unused}, the parameters with DSA values left out
+because no formula uses them. Use \code{\link[=pex_tornado]{pex_tornado()}}.
 }
 \description{
 Sets each parameter that has both \code{dsa_low} and \code{dsa_high} to each bound in
 turn, keeping the others at their base value, and runs the model. All runs
 are evaluated together.
+}
+\details{
+A cohort model's parameters that no formula uses, directly or through
+calculations, cannot change its results, so they are left out (item 125),
+as \code{\link[=pex_validate]{pex_validate()}} reports them. Parameters that move together (\code{linked})
+are set to their bounds together, as if perfectly correlated: a name
+written with a minus sign, such as \code{"-u_well"}, takes its high value when
+the others take their low ones (a perfect negative correlation).
 }
 \examples{
 dsa <- pex_run_dsa(pex_example("sick_sicker"))

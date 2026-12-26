@@ -236,18 +236,18 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
 # The parts of the inputs that a template of each type of model has (D322).
 .pex_template_sections <- list(
   markov = c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
-             "correlations", "dirichlet", "calculations", "tables", "transitions",
+             "correlations", "constraints", "dirichlet", "calculations", "tables", "transitions",
              "initial_shares", "state_values", "entry_values", "start_values", "scenarios",
              "subgroups", "subgroup_values"),
   psm = c("states", "strategies", "cost_categories", "natural_outcomes", "parameters",
-          "correlations", "calculations", "tables", "curves", "state_values", "entry_values",
-          "start_values", "scenarios", "subgroups", "subgroup_values"),
+          "correlations", "constraints", "calculations", "tables", "curves", "state_values",
+          "entry_values", "start_values", "scenarios", "subgroups", "subgroup_values"),
   decision_tree = c("strategies", "cost_categories", "natural_outcomes", "parameters",
-                    "correlations", "calculations", "tables", "nodes", "node_values",
+                    "correlations", "constraints", "calculations", "tables", "nodes", "node_values",
                     "scenarios", "subgroups", "subgroup_values"),
-  des = c("strategies", "cost_categories", "parameters", "correlations", "calculations",
-          "tables", "items", "events", "reactions", "outcomes", "resources", "patient_data",
-          "scenarios"))
+  des = c("strategies", "cost_categories", "parameters", "correlations", "constraints",
+          "calculations", "tables", "items", "events", "reactions", "outcomes", "resources",
+          "patient_data", "scenarios"))
 
 # The sheets of a template (D322): About, which says how to fill it in,
 # Settings, and every part of the inputs of the model's type, the empty ones

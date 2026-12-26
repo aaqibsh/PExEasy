@@ -46,7 +46,8 @@ pex_model(
   budget_prevalent = NULL,
   natural_outcomes = NULL,
   review_notes = NULL,
-  functions = NULL
+  functions = NULL,
+  constraints = NULL
 )
 }
 \arguments{
@@ -64,7 +65,10 @@ stays at that number; \code{NA}, the default, tracks the whole time
 horizon).}
 
 \item{strategies}{Character vector of strategy names, or a data frame with
-\code{name} and \code{description}.}
+\code{name}, \code{description} and \code{excluded} (\code{TRUE} for a strategy kept in the
+model but left out of every analysis: the runs, DSA, PSA, scenarios,
+one-, two- and multi-way analyses and subgroups drop it and its rows;
+item 126).}
 
 \item{cost_categories}{Character vector or data frame (\code{name},
 \code{description}, \code{unit}) of cost categories. Defaults to a single category
@@ -404,6 +408,14 @@ the parameters, calculations and other functions) and \code{description}. A
 call such as \code{f(a, b)} in a formula of a Markov, partitioned survival or
 decision tree model stands for the function's formula with \code{a} and \code{b}
 in place of its arguments, and is checked as that formula is.}
+
+\item{constraints}{Data frame of orders that every PSA sample keeps, one
+row per pair of parameters: \code{lower} and \code{upper}, such as the utility of
+a worse state and of a better one, for \code{lower} at most \code{upper} (item
+123). A sample that breaks one is drawn again with all its drawn
+parameters, so the samples come from the parameters' joint distribution
+restricted to the orders (\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}). The base case must
+keep them; parameters drawn from sets of samples cannot be in them.}
 }
 \value{
 An object of class \code{pex_model}.

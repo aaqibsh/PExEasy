@@ -132,7 +132,7 @@ pex_set_subgroups <- function(model, data, names = NULL, weights = NULL,
 #' sg
 #' pex_compare_subgroups(sg)
 pex_run_subgroups <- function(model) {
-  model <- .pex_read_model(model, "pex_run_subgroups")
+  model <- .pex_read_model(model, "pex_run_subgroups", analysis = TRUE)
   if (nrow(model$subgroups) == 0L) {
     stop("The model has no subgroups. Add them to its subgroups table, or with ",
          "pex_set_subgroups().", call. = FALSE)

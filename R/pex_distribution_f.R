@@ -49,6 +49,11 @@
 #'   at risk.
 #' @param prior A beta or gamma `pex_distribution` that the events update.
 #' @param min,max The smallest and largest values.
+#' @param data Sample data, such as patients' costs (item 121): the
+#'   distribution of their mean, with the standard error
+#'   \eqn{sd / \sqrt{n}}{sd / sqrt(n)}, as a model's parameter's
+#'   uncertainty; [pex_fit_distribution()] compares the families' fits to the
+#'   values themselves.
 #'
 #' @return An object of class `pex_distribution`: a list with `dist`,
 #'   `value`, `se`, `min` and `max` (as a model's parameters take them, `NA`
@@ -67,10 +72,28 @@
 pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NULL,
                              lower = NULL, upper = NULL, level = 0.95, median = NULL,
                              q1 = NULL, q3 = NULL, events = NULL, n = NULL, time = NULL,
-                             min = NULL, max = NULL, prior = NULL) {
+                             min = NULL, max = NULL, prior = NULL, data = NULL) {
   refuse <- function(...) stop("pex_distribution(): ", ..., call. = FALSE)
   if (!is.character(dist) || length(dist) != 1L || !dist %in% .pex_calc_dists) {
     refuse("'dist' must be one of ", paste(.pex_q(.pex_calc_dists), collapse = ", "), ".")
+  }
+  # Sample data (item 121): the uncertainty of their mean, the mean with the
+  # standard error sd / sqrt(n), as a mean and a standard deviation are taken.
+  n_data <- NULL
+  if (!is.null(data)) {
+    if (!is.numeric(data) || length(data) < 2L || any(!is.finite(data))) {
+      refuse("'data' must be two or more numbers.")
+    }
+    if (!is.null(value) || !is.null(se) || !is.null(mean) || !is.null(sd)) {
+      refuse("give 'data' without 'value', 'se', 'mean' or 'sd'.")
+    }
+    if (dist %in% c("uniform", "triangular", "pert")) {
+      refuse("data give a normal, lognormal, beta or gamma distribution of their mean.")
+    }
+    n_data <- length(data)
+    mean <- base::mean(data)
+    sd <- stats::sd(data) / sqrt(n_data)
+    if (!(sd > 0)) refuse("the data are all the same, so their mean has no uncertainty.")
   }
   one <- function(x, what) {
     if (is.null(x)) return(NULL)
@@ -187,7 +210,8 @@ pex_distribution <- function(dist, value = NULL, se = NULL, mean = NULL, sd = NU
         value <- mean
         se <- sd
       }
-      from <- "a mean and a standard deviation"
+      from <- if (is.null(n_data)) "a mean and a standard deviation" else
+        paste0("the mean of ", n_data, " values")
     } else if (given(value, se)) {
       from <- "its value and standard error"
     } else {
@@ -665,5 +689,188 @@ plot.pex_elicitation <- function(x, ...) {
                           list(name = "Distribution for the PSA", x = xs[ok],
                                y = fitted[ok] / top)),
                      \(v) paste("At", format(signif(v, 4), big.mark = ",")), "number")
+  invisible(x)
+}
+
+#' Fit distributions to sample data
+#'
+#' Fits the normal, lognormal, gamma and beta distributions to sample data,
+#' such as patients' costs or utilities, by maximum likelihood, and compares
+#' them (item 121): their log-likelihood, AIC, BIC and Kolmogorov-Smirnov
+#' distance. A family that cannot take the data (a lognormal or gamma with
+#' values of 0 or below, a beta outside 0 to 1) is left out with a note.
+#'
+#' The fits describe the values themselves, one patient's cost; a cohort
+#' model's parameter holds their mean, whose uncertainty
+#' [pex_distribution()] gives from the same data (`data`), in the family
+#' chosen here, and [pex_set_distribution()] gives a parameter. A
+#' simulation's patients can draw their own values with the formula in the
+#' table, such as `rgamma(1, 2.1, 0.0014)`.
+#'
+#' @param x The sample data, numbers.
+#' @param distributions The families to fit: any of `"normal"`,
+#'   `"lognormal"`, `"gamma"` and `"beta"`.
+#'
+#' @return A list of class `pex_distribution_fits`: `data` and `table`, with
+#'   a row per family: `distribution`, `parameters` (as R's functions take
+#'   them, such as `"shape = 2.1, rate = 0.0014"`), `log_likelihood`, `aic`,
+#'   `bic`, `ks` (the largest distance between the data's and the fit's
+#'   distribution functions), `mean`, `sd`, `formula` (one draw, for a
+#'   simulation's formulas) and `note`; `best`, the family of lowest AIC.
+#'   `plot()` draws the data's histogram with the fitted densities.
+#' @seealso [pex_distribution()], [pex_set_distribution()]
+#' @export
+#'
+#' @examples
+#' set.seed(1)
+#' costs <- rgamma(200, shape = 2, rate = 0.001)
+#' fits <- pex_fit_distribution(costs)
+#' fits
+#' plot(fits)
+#' # The uncertainty of the mean cost, for a parameter
+#' pex_distribution(fits$best, data = costs)
+pex_fit_distribution <- function(x, distributions = c("normal", "lognormal", "gamma", "beta")) {
+  refuse <- function(...) stop("pex_fit_distribution(): ", ..., call. = FALSE)
+  if (!is.numeric(x) || length(x) < 3L || any(!is.finite(x))) {
+    refuse("'x' must be three or more numbers.")
+  }
+  known <- c("normal", "lognormal", "gamma", "beta")
+  if (!is.character(distributions) || length(distributions) == 0L ||
+      !all(distributions %in% known)) {
+    refuse("'distributions' must be any of ", paste(.pex_q(known), collapse = ", "), ".")
+  }
+  if (stats::sd(x) == 0) refuse("the data are all the same, so no distribution can be fitted.")
+  n <- length(x)
+  fmt <- function(v) format(signif(v, 5), scientific = FALSE, trim = TRUE)
+  ks <- function(cdf) {
+    s <- sort(x)
+    f <- cdf(s)
+    max(abs(f - seq_len(n) / n), abs(f - (seq_len(n) - 1) / n))
+  }
+  fit_one <- function(d) {
+    none <- function(note) list(distribution = d, parameters = "", log_likelihood = NA_real_,
+                                k = NA_real_, ks = NA_real_, mean = NA_real_, sd = NA_real_,
+                                formula = "", note = note, args = NULL)
+    switch(d,
+      normal = {
+        mu <- base::mean(x)
+        sigma <- sqrt(base::mean((x - mu)^2))
+        list(distribution = d, parameters = paste0("mean = ", fmt(mu), ", sd = ", fmt(sigma)),
+             log_likelihood = sum(stats::dnorm(x, mu, sigma, log = TRUE)), k = 2,
+             ks = ks(\(q) stats::pnorm(q, mu, sigma)), mean = mu, sd = sigma,
+             formula = paste0("rnorm(1, ", fmt(mu), ", ", fmt(sigma), ")"), note = "",
+             args = list(mu, sigma))
+      },
+      lognormal = {
+        if (any(x <= 0)) return(none("needs values above 0"))
+        ml <- base::mean(log(x))
+        sl <- sqrt(base::mean((log(x) - ml)^2))
+        list(distribution = d,
+             parameters = paste0("meanlog = ", fmt(ml), ", sdlog = ", fmt(sl)),
+             log_likelihood = sum(stats::dlnorm(x, ml, sl, log = TRUE)), k = 2,
+             ks = ks(\(q) stats::plnorm(q, ml, sl)), mean = exp(ml + sl^2 / 2),
+             sd = sqrt(expm1(sl^2)) * exp(ml + sl^2 / 2),
+             formula = paste0("rlnorm(1, ", fmt(ml), ", ", fmt(sl), ")"), note = "",
+             args = list(ml, sl))
+      },
+      gamma = {
+        if (any(x <= 0)) return(none("needs values above 0"))
+        # The shape's profile likelihood, the rate shape / mean at each shape.
+        m <- base::mean(x)
+        slx <- sum(log(x))
+        prof <- function(ls) {
+          a <- exp(ls)
+          r <- a / m
+          n * (a * log(r) - lgamma(a)) + (a - 1) * slx - r * n * m
+        }
+        start <- log(m^2 / stats::var(x))
+        opt <- stats::optimize(prof, c(start - 8, start + 8), maximum = TRUE, tol = 1e-10)
+        a <- exp(opt$maximum)
+        r <- a / m
+        list(distribution = d, parameters = paste0("shape = ", fmt(a), ", rate = ", fmt(r)),
+             log_likelihood = opt$objective, k = 2, ks = ks(\(q) stats::pgamma(q, a, r)),
+             mean = a / r, sd = sqrt(a) / r,
+             formula = paste0("rgamma(1, ", fmt(a), ", ", fmt(r), ")"), note = "",
+             args = list(a, r))
+      },
+      beta = {
+        if (any(x <= 0 | x >= 1)) return(none("needs values between 0 and 1"))
+        m <- base::mean(x)
+        v <- stats::var(x)
+        common <- max(m * (1 - m) / v - 1, 0.01)
+        nll <- function(th) -sum(stats::dbeta(x, exp(th[1L]), exp(th[2L]), log = TRUE))
+        opt <- stats::optim(log(c(m, 1 - m) * common), nll, method = "BFGS",
+                            control = list(reltol = 1e-12, maxit = 500L))
+        a <- exp(opt$par[1L])
+        b <- exp(opt$par[2L])
+        list(distribution = d, parameters = paste0("shape1 = ", fmt(a), ", shape2 = ", fmt(b)),
+             log_likelihood = -opt$value, k = 2, ks = ks(\(q) stats::pbeta(q, a, b)),
+             mean = a / (a + b), sd = sqrt(a * b / ((a + b)^2 * (a + b + 1))),
+             formula = paste0("rbeta(1, ", fmt(a), ", ", fmt(b), ")"), note = "",
+             args = list(a, b))
+      })
+  }
+  fits <- lapply(distributions, fit_one)
+  names(fits) <- distributions
+  table <- data.frame(
+    distribution = distributions,
+    parameters = vapply(fits, `[[`, "", "parameters"),
+    log_likelihood = vapply(fits, `[[`, 1, "log_likelihood"),
+    aic = vapply(fits, \(f) -2 * f$log_likelihood + 2 * f$k, 1),
+    bic = vapply(fits, \(f) -2 * f$log_likelihood + log(n) * f$k, 1),
+    ks = vapply(fits, `[[`, 1, "ks"), mean = vapply(fits, `[[`, 1, "mean"),
+    sd = vapply(fits, `[[`, 1, "sd"), formula = vapply(fits, `[[`, "", "formula"),
+    note = vapply(fits, `[[`, "", "note"), stringsAsFactors = FALSE)
+  rownames(table) <- NULL
+  ok <- is.finite(table$aic)
+  if (!any(ok)) refuse("no family can take these data.")
+  best <- table$distribution[ok][which.min(table$aic[ok])]
+  structure(list(data = x, table = table, best = best,
+                 args = lapply(fits, `[[`, "args")), class = "pex_distribution_fits")
+}
+
+#' @export
+print.pex_distribution_fits <- function(x, ...) {
+  t <- x$table
+  shown <- data.frame(Distribution = .pex_dist_labels[t$distribution],
+                      Parameters = t$parameters,
+                      AIC = ifelse(is.finite(t$aic), format(round(t$aic, 1), nsmall = 1),
+                                   t$note),
+                      KS = ifelse(is.finite(t$ks), format(round(t$ks, 3), nsmall = 3), ""),
+                      Mean = ifelse(is.finite(t$mean), format(signif(t$mean, 4)), ""),
+                      SD = ifelse(is.finite(t$sd), format(signif(t$sd, 4)), ""),
+                      check.names = FALSE)
+  cat("Distributions fitted to", length(x$data), "values; lowest AIC:",
+      .pex_dist_labels[[x$best]], "\n")
+  print(shown, row.names = FALSE, right = FALSE)
+  invisible(x)
+}
+
+#' @export
+plot.pex_distribution_fits <- function(x, ...) {
+  t <- x$table
+  ok <- which(is.finite(t$aic))
+  op <- .pex_par(c(4.3 + 1.2, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  h <- graphics::hist(x$data, breaks = "FD", plot = FALSE)
+  grid <- seq(min(x$data), max(x$data), length.out = 300L)
+  dens <- lapply(ok, function(i) {
+    a <- x$args[[t$distribution[i]]]
+    switch(t$distribution[i], normal = stats::dnorm(grid, a[[1L]], a[[2L]]),
+           lognormal = stats::dlnorm(grid, a[[1L]], a[[2L]]),
+           gamma = stats::dgamma(grid, a[[1L]], a[[2L]]),
+           beta = stats::dbeta(grid, a[[1L]], a[[2L]]))
+  })
+  ymax <- max(c(h$density, unlist(dens)[is.finite(unlist(dens))]))
+  .pex_frame(range(h$breaks), c(0, ymax), paste("Fits to", length(x$data), "values"),
+             "Value", "Density")
+  graphics::rect(h$breaks[-length(h$breaks)], 0, h$breaks[-1L], h$density,
+                 col = grDevices::adjustcolor(.pex_ink[["axis"]], alpha.f = 0.35), border = NA)
+  cols <- .pex_palette()[seq_along(ok)]
+  for (j in seq_along(ok)) graphics::lines(grid, dens[[j]], col = cols[j], lwd = 2)
+  keys <- paste0(.pex_dist_labels[t$distribution[ok]], " (AIC ",
+                 format(round(t$aic[ok], 1), nsmall = 1), ")")
+  lg <- .pex_legend_grid(keys)
+  .pex_legend(legend = keys, col = cols, lwd = 2, ncol = lg$ncol)
   invisible(x)
 }

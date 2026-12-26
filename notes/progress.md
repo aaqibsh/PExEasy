@@ -28514,6 +28514,10 @@ Built, tests written and not run (D157); one smoke run: estimates, residuals and
 
 Built: `weights`, `entry` and `robust` in `pex_fit_survival()` (all distributions, cure and relative survival fits, splines with exact gradients), the weighted and truncated Kaplan-Meier, numbers at risk and data hazards in the plots and residuals; the generalized F in fits, formulas (`surv_genf()`, `tp_genf()`), simulation formulas (`pgenf()`, `qgenf()`, `rgenf()`), the app's lists and help; `R/pex_multistate_f.R` (`pex_fit_multistate()`, `pex_multistate_model()`, print and plot methods) and page 6a's multi-state panel; page 6a's weights and entry columns. Smoke checks against flexsurv (see D350). Tests written, not run: test-pex_fit_survival_f.R (weights and entry, generalized F), test-pex_expr_f.R (surv_genf), test-pex_multistate_f.R.
 
+## Batch 3 of the survey's gaps (items 123-126, 133, 121; D351)
+
+Built: the constraints section and rejection sampling; `pex_run_psa(parameters =)` and `.pex_psa_only()`; `pex_psa_extremes()` with plot; `pex_run_dsa(parameters, linked, used_only)` with `.pex_used_names()`/`.pex_used_parameters()`; strategies' `excluded` with `.pex_without_excluded()` at analysis entry points and the app's base case; `pex_plot_summary()`; `pex_fit_distribution()` and `pex_distribution(data =)`. App: constraints grid, PSA's chosen inputs, extremes plots, DSA links box, one-page summary card, calculator's sample data. Smoke checks: no constraint broken in 2,000 samples, the tornado's linked row, the summary page, the gamma and beta MLEs. Tests written, not run: test-pex_analysis_f.R (constraints, chosen inputs, DSA), test-pex_model_f.R (left out), test-pex_plot_psa_f.R (extremes), test-pex_plot_f.R (summary), test-pex_distribution_f.R (fits).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

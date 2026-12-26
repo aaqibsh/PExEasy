@@ -45,7 +45,7 @@
 #' pex_plot_multiway(mw)
 pex_multiway <- function(model, parameters, ranges = NULL, n = 5L, wtp = NULL,
                          progress = NULL) {
-  model <- .pex_read_model(model, "pex_multiway")
+  model <- .pex_read_model(model, "pex_multiway", analysis = TRUE)
   fail <- function(...) stop("pex_multiway(): ", ..., call. = FALSE)
   if (nrow(model$strategies) < 2L) fail("the model needs at least two strategies to compare.")
   p <- model$parameters

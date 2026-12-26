@@ -1923,6 +1923,14 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 #' has a beta distribution with parameters \eqn{\alpha_i} and
 #' \eqn{n - \alpha_i}, and each sample of the group adds up to exactly 1.
 #'
+#' The model's `constraints` (item 123) are kept in every sample: a sample
+#' in which a `lower` parameter is above its `upper` one is drawn again,
+#' with all its drawn parameters (independent uniform numbers whatever the
+#' sampling; the parameters of sets of samples keep their values), until it
+#' keeps them all, so that the samples come from the parameters' joint
+#' distribution restricted to the orders. The attribute `redrawn` of the
+#' result counts the draws made again.
+#'
 #' With `sampling = "latin"`, the uniform numbers form a Latin hypercube
 #' (McKay, Beckman and Conover, 1979): for each uncertain parameter, the
 #' interval from 0 to 1 is split into `n_sim` equal parts, and each sample
@@ -1971,6 +1979,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
   log <- .pex_new_log()
   .pex_check_parameters(log, model)
   .pex_check_correlations(log, model)
+  .pex_check_constraints(log, model)
   .pex_stop_on_errors(.pex_log_df(log))
   p <- model$parameters
   out <- matrix(rep(p$value, each = n_sim), n_sim, nrow(p),
@@ -2010,6 +2019,38 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
   for (set in .pex_samples_sets(model)) {
     out[, colnames(set$values)] <- set$values[.pex_samples_rows(set$n, n_sim), , drop = FALSE]
   }
+  if (nrow(model$constraints %||% data.frame()) > 0L) out <- .pex_apply_constraints(model, out)
+  out
+}
+
+# Orders that every sample keeps (item 123): the samples that break one are
+# drawn again, all their drawn parameters (those of sets of samples stay),
+# with independent uniform numbers whatever the sampling, until none breaks
+# one; the samples thus come from the parameters' joint distribution
+# restricted to the orders. The attribute `redrawn` counts the draws made
+# again. Draws that keep the orders less than once in 1,000 stop it.
+.pex_apply_constraints <- function(model, out) {
+  cs <- model$constraints
+  free <- model
+  free$constraints <- cs[0L, , drop = FALSE]
+  drawn <- which(model$parameters$dist != "samples")
+  broken <- function(x) {
+    which(rowSums(x[, cs$lower, drop = FALSE] > x[, cs$upper, drop = FALSE]) > 0L)
+  }
+  bad <- broken(out)
+  redrawn <- 0L
+  while (length(bad) > 0L) {
+    redrawn <- redrawn + length(bad)
+    if (redrawn > 1000 * nrow(out)) {
+      stop("The PSA's constraints hold in fewer than 1 draw in 1,000 (",
+           paste(paste(cs$lower, "at most", cs$upper), collapse = "; "), "): check that the ",
+           "parameters' distributions can keep them.", call. = FALSE)
+    }
+    new <- pex_sample_parameters(free, length(bad), seed = NULL, sampling = "random")
+    out[bad, drawn] <- new[, drawn]
+    bad <- bad[broken(out[bad, , drop = FALSE])]
+  }
+  attr(out, "redrawn") <- redrawn
   out
 }
 
@@ -2457,6 +2498,11 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #'   reached, the number of samples and whether the target was met. `NULL`
 #'   (the default) runs `n_sim` samples.
 #' @param max_sim The most samples `target_se` may take.
+#' @param parameters Optional names of the parameters to sample (item 124):
+#'   every other parameter with a distribution stays at its value, as if it
+#'   were fixed, and its correlations are left out. A Dirichlet group or a set
+#'   of samples is sampled whole or not at all. `NULL` (the default) samples
+#'   every parameter with a distribution.
 #'
 #' @param x A `pex_psa` object from `pex_run_psa()` or [pex_psa()].
 #' @param row.names,optional Not used; for compatibility with the generic.
@@ -2497,6 +2543,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' summary(psa)
+#' # Only the treatment effect drawn, the others at their values (item 124)
+#' rr_only <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
+#'                        parameters = "rr_comb")
 #' head(as.data.frame(psa))
 #' # The PSA of a scenario
 #' short <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
@@ -2505,8 +2554,9 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL, cores = 1L, scenario = NULL,
                         sampling = c("random", "latin", "sobol"), target_se = NULL,
-                        max_sim = 100000L) {
-  model <- .pex_read_model(model, "pex_run_psa")
+                        max_sim = 100000L, parameters = NULL) {
+  model <- .pex_read_model(model, "pex_run_psa", analysis = TRUE)
+  if (!is.null(parameters)) model <- .pex_psa_only(model, parameters, "pex_run_psa")
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   sampling <- .pex_match_arg(sampling, "sampling", "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
@@ -2536,6 +2586,49 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   attr(psa, "precision") <- list(target_se = target_se, se = se, n_sim = n,
                                  reached = se <= target_se, rounds = round)
   psa
+}
+
+# The model whose PSA samples only `parameters` (item 124): every other
+# parameter with a distribution is fixed at its value, with its correlations,
+# Dirichlet rows and samples left out. A Dirichlet group or a set of samples
+# is chosen whole or not at all.
+.pex_psa_only <- function(model, parameters, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  p <- model$parameters
+  if (!is.character(parameters) || length(parameters) == 0L || anyNA(parameters)) {
+    refuse("'parameters' must name the parameters to sample.")
+  }
+  unknown <- setdiff(parameters, p$name)
+  if (length(unknown) > 0L) refuse(.pex_q(unknown[1L]), " is not a parameter of the model.")
+  uncertain <- p$name[p$dist != "fixed"]
+  fixed <- setdiff(parameters, uncertain)
+  if (length(fixed) > 0L) {
+    refuse(.pex_q(fixed[1L]), " has no distribution, so the PSA cannot sample it.")
+  }
+  whole <- function(members, what) {
+    for (g in names(members)) {
+      chosen <- members[[g]] %in% parameters
+      if (any(chosen) && !all(chosen)) {
+        refuse("sample all the parameters of ", what, " ", .pex_q(g), " or none: ",
+               paste(.pex_q(members[[g]][!chosen]), collapse = ", "), " ",
+               if (sum(!chosen) == 1L) "is" else "are", " not chosen.")
+      }
+    }
+  }
+  dg <- model$dirichlet
+  whole(split(dg$parameter, dg$group), "the Dirichlet group")
+  sm <- model$samples
+  whole(lapply(split(sm$parameter, sm$set), unique), "the set of samples")
+  off <- setdiff(uncertain, parameters)
+  x <- unclass(model)
+  x$parameters$dist[x$parameters$name %in% off] <- "fixed"
+  cr <- x$correlations
+  x$correlations <- cr[!(cr$parameter_1 %in% off | cr$parameter_2 %in% off), , drop = FALSE]
+  x$dirichlet <- dg[!dg$parameter %in% off, , drop = FALSE]
+  x$samples <- sm[!sm$parameter %in% off, , drop = FALSE]
+  out <- .pex_as_model(x)
+  attr(out, "psa_only") <- parameters
+  out
 }
 
 # The largest Monte Carlo standard error of a PSA's mean incremental net
@@ -2659,6 +2752,14 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   checks <- run$checks
   pm <- pex_sample_parameters(run_model, n_sim, seed, sampling)
   n_sim <- nrow(pm)
+  redrawn <- attr(pm, "redrawn") %||% 0L
+  if (redrawn > 0L) {
+    checks <- rbind(checks, data.frame(
+      section = "Parameters", item = "Constraints",
+      message = paste0(formatC(redrawn, format = "d", big.mark = ","), " draws broke a ",
+                       "constraint and were drawn again, so that every sample keeps them."),
+      stringsAsFactors = FALSE))
+  }
   sizes <- .pex_samples_sizes(run_model)
   few <- sizes[sizes < n_sim]
   if (length(few) > 0L) {
@@ -5105,41 +5206,114 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 #' turn, keeping the others at their base value, and runs the model. All runs
 #' are evaluated together.
 #'
+#' A cohort model's parameters that no formula uses, directly or through
+#' calculations, cannot change its results, so they are left out (item 125),
+#' as [pex_validate()] reports them. Parameters that move together (`linked`)
+#' are set to their bounds together, as if perfectly correlated: a name
+#' written with a minus sign, such as `"-u_well"`, takes its high value when
+#' the others take their low ones (a perfect negative correlation).
+#'
 #' @param model A `pex_model`.
+#' @param parameters Optional names of the parameters to vary; by default
+#'   every parameter with both DSA values.
+#' @param linked Optional groups of parameters that move together: a list of
+#'   character vectors of two or more names each, such as
+#'   `list(c("c_drug_a", "c_drug_b"))`; each group is one row of the tornado,
+#'   named by its members joined by `" & "`. A parameter is in one group at
+#'   most and needs both DSA values.
+#' @param used_only Whether to leave out the parameters no formula uses.
 #'
 #' @return An object of class `pex_dsa`: a list with the `model`, the `base`
-#'   results (`strategy`, `cost`, `qaly`, `ly`) and `runs`, a data frame with
-#'   `parameter`, `description`, `bound` (`"low"` or `"high"`), `value`,
-#'   `strategy`, `cost`, `qaly` and `ly`. Use [pex_tornado()].
+#'   results (`strategy`, `cost`, `qaly`, `ly`), `runs`, a data frame with
+#'   `parameter` (a group's members joined by `" & "`), `description`, `bound`
+#'   (`"low"` or `"high"`), `value` (`NA` for a group), `strategy`, `cost`,
+#'   `qaly` and `ly`, and `unused`, the parameters with DSA values left out
+#'   because no formula uses them. Use [pex_tornado()].
 #' @seealso [pex_dsa_fill_ranges()]
 #' @export
 #'
 #' @examples
 #' dsa <- pex_run_dsa(pex_example("sick_sicker"))
 #' head(pex_tornado(dsa, intervention = "B"))
-pex_run_dsa <- function(model) {
-  model <- .pex_read_model(model, "pex_run_dsa")
+pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRUE) {
+  fn <- "pex_run_dsa"
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  model <- .pex_read_model(model, fn, analysis = TRUE)
   chk <- .pex_check_and_run(model)
   .pex_stop_on_errors(chk$checks)
   p <- model$parameters
-  var <- which(is.finite(p$dsa_low) & is.finite(p$dsa_high))
-  if (length(var) == 0L) {
+  ranged <- is.finite(p$dsa_low) & is.finite(p$dsa_high)
+  if (!is.null(parameters)) {
+    if (!is.character(parameters) || anyNA(parameters)) refuse("'parameters' must be names.")
+    unknown <- setdiff(parameters, p$name)
+    if (length(unknown) > 0L) refuse(.pex_q(unknown[1L]), " is not a parameter of the model.")
+  }
+  # Groups that move together: each name, a minus sign for the other way.
+  groups <- list()
+  if (!is.null(linked)) {
+    if (!is.list(linked)) linked <- list(linked)
+    for (g in linked) {
+      if (!is.character(g) || length(g) < 2L || anyNA(g)) {
+        refuse("each group of 'linked' must name two or more parameters.")
+      }
+      nm <- sub("^-", "", trimws(g))
+      bad <- nm[!nm %in% p$name[ranged]]
+      if (length(bad) > 0L) {
+        refuse(.pex_q(bad[1L]), " in 'linked' is not a parameter with both DSA values.")
+      }
+      groups[[length(groups) + 1L]] <- list(name = nm, sign = ifelse(startsWith(trimws(g), "-"),
+                                                                     -1, 1))
+    }
+    all_linked <- unlist(lapply(groups, `[[`, "name"))
+    if (anyDuplicated(all_linked)) {
+      refuse(.pex_q(all_linked[duplicated(all_linked)][1L]), " is in more than one group of ",
+             "'linked'.")
+    }
+  }
+  in_group <- p$name %in% unlist(lapply(groups, `[[`, "name"))
+  keep <- ranged & !in_group & (is.null(parameters) | p$name %in% parameters)
+  unused <- character(0)
+  if (used_only) {
+    used <- .pex_used_parameters(model)
+    unused <- p$name[keep & !p$name %in% used]
+    keep <- keep & p$name %in% used
+  }
+  var <- which(keep)
+  if (length(var) == 0L && length(groups) == 0L) {
     stop("No parameter has both a DSA low and high value. Add them to the ",
          "parameters table or use pex_dsa_fill_ranges().", call. = FALSE)
   }
   base <- .pex_base_values(model)
-  nr <- 2L * length(var)
+  n_items <- length(var) + length(groups)
+  nr <- 2L * n_items
   pm <- matrix(base, nr, length(base), byrow = TRUE, dimnames = list(NULL, names(base)))
-  bound <- rep(c("low", "high"), length(var))
-  par_idx <- rep(var, each = 2L)
-  value <- ifelse(bound == "low", p$dsa_low[par_idx], p$dsa_high[par_idx])
-  pm[cbind(seq_len(nr), par_idx)] <- value
-  labels <- paste0("DSA run with ", p$name[par_idx], " = ", format(value, digits = 6),
+  bound <- rep(c("low", "high"), n_items)
+  item_name <- c(p$name[var], vapply(groups, function(g) {
+    paste(ifelse(g$sign < 0, paste0("-", g$name), g$name), collapse = " & ")
+  }, ""))
+  item_desc <- c(p$description[var], rep("Moved together", length(groups)))
+  value <- rep(NA_real_, nr)
+  for (i in seq_along(var)) {
+    rows <- 2L * i - 1:0
+    value[rows] <- c(p$dsa_low[var[i]], p$dsa_high[var[i]])
+    pm[rows, var[i]] <- value[rows]
+  }
+  for (j in seq_along(groups)) {
+    rows <- 2L * (length(var) + j) - 1:0
+    g <- groups[[j]]
+    k <- match(g$name, p$name)
+    lo <- ifelse(g$sign > 0, p$dsa_low[k], p$dsa_high[k])
+    hi <- ifelse(g$sign > 0, p$dsa_high[k], p$dsa_low[k])
+    pm[rows[1L], k] <- lo
+    pm[rows[2L], k] <- hi
+  }
+  labels <- paste0("DSA run with ", rep(item_name, each = 2L),
+                   ifelse(is.na(value), "", paste0(" = ", format(value, digits = 6))),
                    " (", bound, ")")
   out <- .pex_engine(.pex_prepare(model), pm, run_labels = labels)
   K <- length(model$strategies$name)
-  runs <- data.frame(parameter = rep(p$name[par_idx], each = K),
-                     description = rep(p$description[par_idx], each = K),
+  runs <- data.frame(parameter = rep(rep(item_name, each = 2L), each = K),
+                     description = rep(rep(item_desc, each = 2L), each = K),
                      bound = rep(bound, each = K), value = rep(value, each = K),
                      strategy = rep(model$strategies$name, nr),
                      cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
@@ -5148,7 +5322,7 @@ pex_run_dsa <- function(model) {
   base_df <- data.frame(strategy = model$strategies$name, cost = unname(b$cost[1L, ]),
                         qaly = unname(b$qaly[1L, ]), ly = unname(b$ly[1L, ]),
                         stringsAsFactors = FALSE)
-  structure(list(model = model, base = base_df, runs = runs), class = "pex_dsa")
+  structure(list(model = model, base = base_df, runs = runs, unused = unused), class = "pex_dsa")
 }
 
 #' Tornado diagram data from a DSA
@@ -5326,7 +5500,7 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
 #' th
 pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
                           range = NULL, n = 50L) {
-  model <- .pex_read_model(model, "pex_threshold")
+  model <- .pex_read_model(model, "pex_threshold", analysis = TRUE)
   p <- model$parameters
   if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
     stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
@@ -5530,7 +5704,7 @@ print.pex_threshold <- function(x, ...) {
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                        n = 31L, n_sim = 0L, seed = 12345L,
                        sampling = c("random", "latin", "sobol"), progress = NULL) {
-  model <- .pex_read_model(model, "pex_twoway")
+  model <- .pex_read_model(model, "pex_twoway", analysis = TRUE)
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
   }
@@ -5798,7 +5972,7 @@ print.pex_twoway <- function(x, ...) {
 #' pex_plot_oneway(ow)
 #' pex_plot_oneway(ow, "u_trtA")
 pex_oneway <- function(model, parameters = NULL, wtp = NULL, ranges = NULL, n = 50L) {
-  model <- .pex_read_model(model, "pex_oneway")
+  model <- .pex_read_model(model, "pex_oneway", analysis = TRUE)
   strategies <- model$strategies$name
   K <- length(strategies)
   if (K < 2L) {
@@ -6229,7 +6403,7 @@ pex_add_discount_scenarios <- function(model, rates = c(0.015, 0)) {
 #' sc
 #' pex_compare_scenarios(sc)
 pex_run_scenarios <- function(model, scenarios = NULL) {
-  model <- .pex_read_model(model, "pex_run_scenarios")
+  model <- .pex_read_model(model, "pex_run_scenarios", analysis = TRUE)
   ch <- .pex_scenario_changes(model)
   if (nrow(ch) == 0L) {
     stop("The model has no scenarios. Add them to its scenarios table.", call. = FALSE)

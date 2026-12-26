@@ -16,7 +16,8 @@ pex_run_psa(
   scenario = NULL,
   sampling = c("random", "latin", "sobol"),
   target_se = NULL,
-  max_sim = 100000L
+  max_sim = 100000L,
+  parameters = NULL
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -75,6 +76,12 @@ reached, the number of samples and whether the target was met. \code{NULL}
 
 \item{max_sim}{The most samples \code{target_se} may take.}
 
+\item{parameters}{Optional names of the parameters to sample (item 124):
+every other parameter with a distribution stays at its value, as if it
+were fixed, and its correlations are left out. A Dirichlet group or a set
+of samples is sampled whole or not at all. \code{NULL} (the default) samples
+every parameter with a distribution.}
+
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{row.names, optional}{Not used; for compatibility with the generic.}
@@ -128,6 +135,9 @@ in chunks of \code{chunk_size} samples to bound memory.
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 summary(psa)
+# Only the treatment effect drawn, the others at their values (item 124)
+rr_only <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
+                       parameters = "rr_comb")
 head(as.data.frame(psa))
 # The PSA of a scenario
 short <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,

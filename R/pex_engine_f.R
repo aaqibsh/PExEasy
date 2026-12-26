@@ -1478,7 +1478,7 @@
 #' res$summary
 #' summary(res)
 pex_run <- function(model) {
-  model <- .pex_read_model(model, "pex_run")
+  model <- .pex_read_model(model, "pex_run", analysis = TRUE)
   chk <- .pex_check_and_run(model)
   .pex_stop_on_errors(chk$checks)
   .pex_make_results(model, chk$out, chk$checks)

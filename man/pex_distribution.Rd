@@ -23,7 +23,8 @@ pex_distribution(
   time = NULL,
   min = NULL,
   max = NULL,
-  prior = NULL
+  prior = NULL,
+  data = NULL
 )
 
 \method{print}{pex_distribution}(x, ...)
@@ -50,6 +51,12 @@ at risk.}
 \item{min, max}{The smallest and largest values.}
 
 \item{prior}{A beta or gamma \code{pex_distribution} that the events update.}
+
+\item{data}{Sample data, such as patients' costs (item 121): the
+distribution of their mean, with the standard error
+\eqn{sd / \sqrt{n}}{sd / sqrt(n)}, as a model's parameter's
+uncertainty; \code{\link[=pex_fit_distribution]{pex_fit_distribution()}} compares the families' fits to the
+values themselves.}
 
 \item{x}{A \code{pex_distribution} object.}
 

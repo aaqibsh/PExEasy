@@ -88,6 +88,7 @@ reference:
       - pex_conversions
       - pex_se_from_ci
       - pex_distribution
+      - pex_fit_distribution
       - pex_set_distribution
       - pex_elicit
       - pex_inflate
@@ -209,6 +210,8 @@ reference:
     contents:
       - pex_plots
       - pex_psa_plots
+      - pex_psa_extremes
+      - pex_plot_summary
       - pex_plot_calibration
       - pex_diagram_svg
       - pex_tree_rollback
