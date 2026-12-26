@@ -28470,6 +28470,10 @@ D340. R/pex_expr_f.R (`.pex_special_funs`, the checker, `.pex_des_funs`, the san
 
 D341. R/pex_replace_f.R (`.pex_formula_replacements()`, `.pex_single_name()`, `.pex_readable()`, `.pex_row_labels()`, `pex_replace_in_formulas()`), the app's button, dialog and handlers, `_pkgdown.yml`. New tests: test-pex_replace_f.R (8 expectations) and the app's find-and-replace test (3). Checked: the HIV example's `tot_A` to `(tot_A)` changes three calculations and gives the same results; Undo restores the model.
 
+## 11.226 A formula's value over time (item 112)
+
+D342. R/pex_formula_time_f.R (`pex_formula_over_time()`, `pex_plot_formula()`), `.pex_base_env()` in R/pex_expr_f.R (the probe uses it), the app's card in *8. Check* with its plot's alt text. New tests: test-pex_formula_time_f.R (7 expectations). Checked: Sick-Sicker's `r_S1S2_cycle` rises over the 75 cycles (0.0621 to 0.1052); the HIV example's `p_AB * 2 + time` over 3 cycles; the app draws the plot; the probe's test (7 expectations) passes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -1561,7 +1561,8 @@ pexeasy_app <- function(model = NULL) {
   sg_plot = "The results of each subgroup",
   th_plot = "The threshold analysis: the net benefit over a parameter's range",
   tw_plot = "The two-way sensitivity analysis",
-  mw_plot = "The multi-way sensitivity analysis"
+  mw_plot = "The multi-way sensitivity analysis",
+  ft_plot = "A formula's value in each cycle of the model"
 )
 
 # A diagram between 80% and 125% of its natural size, the `width` of its SVG
@@ -2702,7 +2703,20 @@ pexeasy_app <- function(model = NULL) {
           shiny::textInput("vf_effects", "Treatment effects at their null values",
                            placeholder = "hr = 1, rr = 1", width = "20rem"))),
       shiny::actionButton("vf_run", "Run the checks", class = "mt-2"),
-      shiny::uiOutput("verify")))
+      shiny::uiOutput("verify"),
+      # A formula's value in each cycle (D342).
+      cycles_only(
+        shiny::h5(class = "mt-4", "A formula over time"),
+        shiny::p(class = "text-muted",
+                 "A formula's value in each cycle, with every parameter at its base value:",
+                 "type a transition, a cost, a utility or the name of a calculation. Time in a",
+                 "state counts from the start."),
+        shiny::div(class = "pex-inline",
+                   shiny::textInput("ft_formula", "Formula", width = "24rem",
+                                    placeholder = "rate_to_prob(r_death) * hr"),
+                   shiny::selectInput("ft_calc", "or a calculation", character(0),
+                                      width = "16rem")),
+        .pex_plot_output("ft_plot", 340, readout = TRUE))))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
@@ -7607,6 +7621,23 @@ pexeasy_app <- function(model = NULL) {
         shiny::updateSelectInput(session, id, choices = nodes,
                                  selected = if (isTRUE(keep %in% nodes)) keep)
       }
+    })
+    # A formula over time (D342): a calculation picked fills the formula.
+    shiny::observe({
+      calcs <- model()$calculations$name
+      shiny::updateSelectInput(session, "ft_calc", choices = c("Choose one" = "", calcs),
+                               selected = intersect(shiny::isolate(input$ft_calc), calcs))
+    })
+    shiny::observeEvent(input$ft_calc, {
+      if (nzchar(input$ft_calc)) shiny::updateTextInput(session, "ft_formula",
+                                                        value = input$ft_calc)
+    }, ignoreInit = TRUE)
+    .pex_readout_plot(input, output, "ft_plot", function() {
+      f <- input$ft_formula %||% ""
+      shiny::validate(shiny::need(nzchar(trimws(f)), "Type a formula to plot."))
+      out <- tryCatch(pex_plot_formula(model(), f), error = function(e) conditionMessage(e))
+      shiny::validate(shiny::need(!is.character(out),
+                                  sub("^pex_formula_over_time\\(\\): ", "", out)))
     })
     # Find and replace in every formula (D341): the dialog lists what would
     # change as the text is typed; Replace changes it in one step that Undo

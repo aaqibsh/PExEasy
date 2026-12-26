@@ -1663,6 +1663,51 @@ surv_spline_normal <- function(time, gamma, knots) {
   as.double(val)
 }
 
+# The values that a base case's formulas see in the cycles `cycles`: every
+# parameter at its base value, the tables, the time (one value per cycle;
+# cycle_in_state and time_in_state as cycle and time, as for someone in the
+# state from the start; none in a tree) and the calculations, in their order.
+# A calculation that cannot be computed is left out.
+.pex_base_env <- function(model, cycles = 1L) {
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  env <- new.env(parent = .pex_sandbox())
+  scale <- .pex_par_scale(model)
+  for (k in seq_along(par)) {
+    v <- suppressWarnings(as.numeric(model$parameters$value[k]))
+    if (par[k] %in% names(scale)) v <- v * scale[[par[k]]]
+    assign(par[k], v, envir = env)
+  }
+  if (!identical(model$type, "decision_tree")) {
+    h <- model$settings$cycle_length %||% 1
+    time <- (cycles - 1) * h
+    assign("cycle", cycles, envir = env)
+    assign("time", time, envir = env)
+    assign("cycle_length", h, envir = env)
+    assign("cycle_in_state", cycles, envir = env)
+    assign("time_in_state", time, envir = env)
+  }
+  for (nm in unique(model$tables$name)) {
+    rows <- model$tables$name == nm
+    tb <- tryCatch(.pex_table(model$tables$x[rows], model$tables$y[rows], nm),
+                   error = function(err) NULL)
+    if (!is.null(tb)) assign(nm, tb, envir = env)
+  }
+  defs <- .pex_function_defs(model)
+  calc_expr <- lapply(model$calculations$expression, function(x) {
+    tryCatch(.pex_expand_functions(.pex_parse(x, "A calculation"), defs, "A calculation"),
+             error = function(err) NULL)
+  })
+  for (k in .pex_calc_order(calc, lapply(calc_expr, all.vars))$order) {
+    if (is.null(calc_expr[[k]])) next
+    v <- tryCatch(withCallingHandlers(eval(calc_expr[[k]], env),
+                                      warning = function(w) invokeRestart("muffleWarning")),
+                  error = function(err) NULL)
+    if (!is.null(v)) assign(calc[k], v, envir = env)
+  }
+  env
+}
+
 # What the app shows under a formula cell as it is typed (D308): whether the
 # formula can be read and names only what the model has, and its value in the
 # first cycle with every parameter at its base value, or why it has none. A
@@ -1686,37 +1731,9 @@ surv_spline_normal <- function(time, gamma, knots) {
   }, error = function(err) err)
   if (inherits(checked, "error")) return(fail(checked))
   # The first cycle's environment, as the engine builds it for a base case.
-  env <- new.env(parent = .pex_sandbox())
-  scale <- .pex_par_scale(model)
-  for (k in seq_along(par)) {
-    v <- suppressWarnings(as.numeric(model$parameters$value[k]))
-    if (par[k] %in% names(scale)) v <- v * scale[[par[k]]]
-    assign(par[k], v, envir = env)
-  }
-  if (!tree) {
-    h <- model$settings$cycle_length %||% 1
-    for (nm in .pex_time_vars) {
-      assign(nm, switch(nm, cycle = 1, time = 0, cycle_length = h, cycle_in_state = 1,
-                        time_in_state = 0), envir = env)
-    }
-  }
-  for (nm in tbl) {
-    rows <- model$tables$name == nm
-    tb <- tryCatch(.pex_table(model$tables$x[rows], model$tables$y[rows], nm),
-                   error = function(err) NULL)
-    if (!is.null(tb)) assign(nm, tb, envir = env)
-  }
+  env <- .pex_base_env(model, 1L)
   quiet <- function(x) {
     withCallingHandlers(eval(x, env), warning = function(w) invokeRestart("muffleWarning"))
-  }
-  calc_expr <- lapply(model$calculations$expression, function(x) {
-    tryCatch(.pex_parse(x, where), error = function(err) NULL)
-  })
-  order <- .pex_calc_order(calc, lapply(calc_expr, all.vars))$order
-  for (k in order) {
-    if (is.null(calc_expr[[k]])) next
-    v <- tryCatch(quiet(calc_expr[[k]]), error = function(err) NULL)
-    if (!is.null(v)) assign(calc[k], v, envir = env)
   }
   missing <- setdiff(intersect(all.vars(e), c(par, calc)), ls(env))
   if (length(missing) > 0L) {
