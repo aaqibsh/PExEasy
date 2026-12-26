@@ -216,6 +216,67 @@ def build():
                                                for m in MARKS + ["Out of scope"]))
 
 
+# Display names and groups of the tools, for the comparison page.
+TOOLS = {
+    "pexeasy": ("PExEasy", "PExEasy"),
+    "treeage": ("TreeAge Pro Healthcare", "Commercial desktop"),
+    "excel": ("Microsoft Excel (with VBA)", "Commercial desktop"),
+    "risk_decisiontools": ("@RISK and DecisionTools Suite", "Excel add-in"),
+    "crystal_ball": ("Oracle Crystal Ball", "Excel add-in"),
+    "dice": ("DICE simulation (in Excel)", "Excel-based framework"),
+    "simul8": ("Simul8", "General-purpose simulation"),
+    "anylogic": ("AnyLogic", "General-purpose simulation"),
+    "arena": ("Arena", "General-purpose simulation"),
+    "amua": ("Amua", "Free desktop GUI"),
+    "openmarkov": ("OpenMarkov", "Free desktop GUI"),
+    "silverdecisions": ("SilverDecisions", "Free web GUI"),
+    "hero3": ("hēRo3 (with hēRomod)", "Commercial web platform"),
+    "basecase": ("BaseCase", "Commercial web platform"),
+    "heemod": ("heemod", "R package"),
+    "hesim": ("hesim", "R package"),
+    "dampack": ("dampack", "R package"),
+    "rdecision": ("rdecision", "R package"),
+    "warden": ("WARDEN", "R package"),
+    "simmer": ("simmer", "R package"),
+    "voi": ("voi", "R package"),
+    "survhe": ("survHE", "R package"),
+    "flexsurv": ("flexsurv with flexsurvcure", "R package"),
+    "bcea": ("BCEA and BCEAweb", "R package and web app"),
+    "ipdfromkm": ("IPDfromKM", "R package and web app"),
+    "savi": ("SAVI", "Free web app"),
+    "darth": ("DARTH tools", "R packages and tutorials"),
+}
+
+
+def page_data():
+    """The comparison page's datasets (notes/tools-survey-2/page/): features,
+    tools, every tool's marks (survey) and PExEasy's."""
+    master = read_csv(os.path.join(HERE, "master-features.csv"))
+    areas = {a["letter"]: a["area"] for a in read_csv(os.path.join(HERE, "areas.csv"))}
+    matrix = read_csv(os.path.join(HERE, "matrix.csv"))
+    out = os.path.join(HERE, "page")
+    os.makedirs(out, exist_ok=True)
+    area_of = {m["id"]: f"{m['id'][0]}. {areas.get(m['id'][0], m['area'])}" for m in master}
+    name_of = {m["id"]: m["feature"] for m in master}
+    write_csv(os.path.join(out, "features.csv"),
+              [{"id": m["id"], "code": m["id"], "area": area_of[m["id"]],
+                "feature": m["feature"]} for m in master], ["id", "code", "area", "feature"])
+    slugs = ["pexeasy"] + sorted({r["tool"] for r in matrix} - {"pexeasy"},
+                                 key=lambda s: list(TOOLS).index(s) if s in TOOLS else 999)
+    write_csv(os.path.join(out, "tools.csv"),
+              [{"tool": TOOLS.get(s, (s, ""))[0], "group": TOOLS.get(s, (s, "Other"))[1]}
+               for s in slugs], ["tool", "group"])
+    rows = [{"tool": TOOLS.get(r["tool"], (r["tool"],))[0], "area": area_of[r["master_id"]],
+             "feature": name_of[r["master_id"]], "status": r["mark"],
+             "source": r["source_url"], "note": (r["evidence"] + (" (" + r["note"] + ")"
+                                                                   if r["note"] else "")).strip()}
+            for r in matrix]
+    fields = ["tool", "area", "feature", "status", "source", "note"]
+    write_csv(os.path.join(out, "survey.csv"), [r for r in rows if r["tool"] != "PExEasy"], fields)
+    write_csv(os.path.join(out, "pexeasy.csv"), [r for r in rows if r["tool"] == "PExEasy"], fields)
+    print(f"page data: {len(master)} features, {len(slugs)} tools, {len(rows)} marks")
+
+
 # Documentation the agents could not read, from their reports (26 December
 # 2026); the inventories' to_test items say what to check instead.
 ACCESS = [
@@ -276,5 +337,7 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] == "report":
         with open(os.path.join(HERE, "to-test.md"), "w", encoding="utf-8") as h:
             h.write("\n".join(to_test()) + "\n")
+        if os.path.exists(os.path.join(HERE, "matrix.csv")):
+            page_data()
     else:
         print(__doc__ or "usage: build.py pool [dir] | build")
