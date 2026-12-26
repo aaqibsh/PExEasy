@@ -5481,14 +5481,16 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$eqg_fill, {
       lines <- trimws(strsplit(input$eqg_rows %||% "", "\n")[[1L]])
       parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
-      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
-      if (length(parts) < 2L || any(lengths(parts) != 4L) || anyNA(c(num(2), num(3), num(4)))) {
+      col_num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (length(parts) < 2L || any(lengths(parts) != 4L) ||
+          anyNA(c(col_num(2), col_num(3), col_num(4)))) {
         eqg_note("Write two or more lines as name; mortality ratio; utility ratio; people.")
         return()
       }
       norms <- input$eqg_norms %||% ""
-      g <- tryCatch(pex_dcea_groups(input$eqg_country, vapply(parts, `[`, "", 1L), num(2),
-                                    num(3), num(4), utility = if (nzchar(norms)) norms else 1),
+      g <- tryCatch(pex_dcea_groups(input$eqg_country, vapply(parts, `[`, "", 1L), col_num(2),
+                                    col_num(3), col_num(4),
+                                    utility = if (nzchar(norms)) norms else 1),
                     error = function(e) sub("^pex_dcea_groups\\(\\): ", "",
                                             conditionMessage(e)))
       if (is.character(g)) {
@@ -5514,8 +5516,8 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$mix_apply, {
       lines <- trimws(strsplit(input$mix_ages %||% "", "\n")[[1L]])
       parts <- lapply(strsplit(lines[nzchar(lines)], ";", fixed = TRUE), trimws)
-      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
-      if (length(parts) == 0L || any(lengths(parts) != 2L) || anyNA(c(num(1), num(2)))) {
+      col_num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (length(parts) == 0L || any(lengths(parts) != 2L) || anyNA(c(col_num(1), col_num(2)))) {
         mix_note("Write each line as age; share.")
         return()
       }
@@ -5523,7 +5525,7 @@ pexeasy_app <- function(model = NULL) {
       male <- input$mix_male
       to <- input$mix_to
       m <- tryCatch(
-        pex_cohort_mix(model(), num(1), num(2), age = input$mix_age %||% "",
+        pex_cohort_mix(model(), col_num(1), col_num(2), age = input$mix_age %||% "",
                        male_share = if (nzchar(sex) && isTRUE(is.finite(male))) male,
                        sex = if (nzchar(sex)) sex else "male",
                        horizon_to = if (isTRUE(is.finite(to))) to else NA),
@@ -5746,10 +5748,10 @@ pexeasy_app <- function(model = NULL) {
     })
     output$cv_result <- shiny::renderUI({
       kind <- input$cv_kind %||% "rate_to_prob"
-      num <- \(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
-      a <- num(input$cv_a)
-      b <- num(input$cv_b)
-      c3 <- num(input$cv_c)
+      one_num <- \(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
+      a <- one_num(input$cv_a)
+      b <- one_num(input$cv_b)
+      c3 <- one_num(input$cv_c)
       two <- kind %in% c("rate_to_prob", "prob_to_rate", "rescale_prob", "apply_hr", "apply_rr",
                          "apply_or")
       args <- c(a, if (two) b, if (kind == "rescale_prob") c3)
@@ -6564,13 +6566,13 @@ pexeasy_app <- function(model = NULL) {
       if (length(parts) == 0L || length(res$model$strategies$name) < 2L) {
         return(shiny::p(class = "text-muted", "Give the income groups (two or more strategies)."))
       }
-      num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
-      if (any(lengths(parts) != 5L) || anyNA(c(num(2), num(3), num(4), num(5)))) {
+      col_num <- \(i) suppressWarnings(as.numeric(vapply(parts, \(p) p[i] %||% "", "")))
+      if (any(lengths(parts) != 5L) || anyNA(c(col_num(2), col_num(3), col_num(4), col_num(5)))) {
         return(shiny::p(class = "text-danger",
                         "Write each line as name; patients; income; share now; share after."))
       }
-      g <- data.frame(group = vapply(parts, `[`, "", 1L), patients = num(2), income = num(3),
-                      oop_comparator = num(4), oop_strategy = num(5))
+      g <- data.frame(group = vapply(parts, `[`, "", 1L), patients = col_num(2), income = col_num(3),
+                      oop_comparator = col_num(4), oop_strategy = col_num(5))
       sd <- input$ec_sd
       th <- input$ec_threshold
       tab <- tryCatch(pex_ecea(res, g, threshold = if (is.numeric(th) && is.finite(th)) th else 0.1,
@@ -6670,12 +6672,12 @@ pexeasy_app <- function(model = NULL) {
         return(shiny::p(class = "text-muted", "Enter the shares of the strategies in use now."))
       }
       if (is.character(v)) return(shiny::p(class = "text-danger", v))
-      f <- \(z) ifelse(is.na(z), "", format(round(z), big.mark = ",", trim = TRUE))
+      whole <- \(z) ifelse(is.na(z), "", format(round(z), big.mark = ",", trim = TRUE))
       shiny::HTML(.pex_html_table(
-        data.frame(`Per QALY` = f(v$wtp), `Best on average` = v$optimal,
+        data.frame(`Per QALY` = whole(v$wtp), `Best on average` = v$optimal,
                    `Its share now` = paste0(round(100 * v$share_optimal, 1), "%"),
-                   `Value of perfect implementation` = f(v$implementation),
-                   `Value of perfect information` = f(v$evpi), check.names = FALSE),
+                   `Value of perfect implementation` = whole(v$implementation),
+                   `Value of perfect information` = whole(v$evpi), check.names = FALSE),
         "rlrrr"))
     })
     # Headroom (D265): best values written as "name = value" pairs; the result
@@ -6708,12 +6710,12 @@ pexeasy_app <- function(model = NULL) {
       h <- hr_res()$res
       if (is.null(h)) return(NULL)
       if (is.character(h)) return(shiny::p(class = "text-danger", h))
-      f <- \(v) ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE,
+      sig6 <- \(v) ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE,
                                            trim = TRUE))
       shiny::HTML(.pex_html_table(
-        data.frame(`Per QALY` = f(h$wtp), `Value-based price` = f(h$value_based_price),
-                   Headroom = f(h$headroom), `QALYs gained` = f(h$qaly_gain),
-                   `QALYs gained at best` = f(h$qaly_gain_best), check.names = FALSE),
+        data.frame(`Per QALY` = sig6(h$wtp), `Value-based price` = sig6(h$value_based_price),
+                   Headroom = sig6(h$headroom), `QALYs gained` = sig6(h$qaly_gain),
+                   `QALYs gained at best` = sig6(h$qaly_gain_best), check.names = FALSE),
         "rrrrr"))
     })
     output$res_paths <- shiny::renderTable({
@@ -7265,12 +7267,12 @@ pexeasy_app <- function(model = NULL) {
       oc <- need_results()$outcomes
       digits <- ifelse(oc$kind == "cost", 0, 3)
       set <- ifelse(oc$kind == "cost", NA, oc$variable)
-      fmt <- \(x) .pex_fmt_rows(x, digits, set)
+      fmt_rows <- \(x) .pex_fmt_rows(x, digits, set)
       data.frame(Strategy = oc$strategy, Item = oc$variable,
                  Kind = unname(c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind]),
                  Counted = unname(c(ongoing = "Over time", instant = "At events",
                                     cycle = "Per cycle")[oc$accrual]),
-                 Discounted = fmt(oc$value), Undiscounted = fmt(oc$value_undisc),
+                 Discounted = fmt_rows(oc$value), Undiscounted = fmt_rows(oc$value_undisc),
                  check.names = FALSE)
     }, align = "llllrr", caption = "Outcomes per patient", caption.placement = "top")
     output$res_bycat <- shiny::renderTable({

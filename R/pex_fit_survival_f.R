@@ -2065,8 +2065,8 @@ pex_ph_test <- function(data, time, event, group, cuts = NULL) {
   cells$group <- factor(cells$group, levels = groups)
   cells$interval <- factor(cells$interval)
   pois <- stats::poisson()
-  ph <- stats::glm(d ~ interval + group, family = pois, data = cells, offset = log(E))
-  nph <- stats::glm(d ~ interval * group, family = pois, data = cells, offset = log(E))
+  ph <- stats::glm(d ~ interval + group, family = pois, data = cells, offset = log(cells$E))
+  nph <- stats::glm(d ~ interval * group, family = pois, data = cells, offset = log(cells$E))
   statistic <- max(ph$deviance - nph$deviance, 0)
   df <- ph$df.residual - nph$df.residual
   others <- groups[-1L]

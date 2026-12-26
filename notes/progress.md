@@ -28533,6 +28533,10 @@ T1, T6 (testing pass, 26 December 2026). Tests written without being run
   time"): the hand-built log has a fifth column (0, a patient's change), as
   the log now marks the scheduled changes (D347, T6); the expected numbers
   are unchanged.
+- test-pex_app_grid_f.R: the grids gained columns and choices under later
+  decisions: cost categories' *perspective* (D278), the scenarios' input
+  `discount_steps` (D09, 11.45), the subgroups' `time_horizon` (D220), the
+  calibration targets' `n` (D250) and the resources' `schedule` (D347).
 
 11.223 (D339; test-pex_des_f.R, "resource functions, release and
 next_event_time() are written for WARDEN's constrained engine"): the

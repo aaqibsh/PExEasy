@@ -194,7 +194,8 @@ test_that("cost category renames propagate to values", {
 test_that("cost categories say whether their costs in the states are per cycle or per year", {
   m <- pex_test_budget()
   g <- .pex_grid_get(m, "cost_categories")
-  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "description", "unit"))
+  expect_equal(vapply(g$columns, `[[`, "", "key"),
+               c("name", "description", "unit", "perspective"))
   rows <- g$rows
   rows$unit <- c("year", "cycle")
   m2 <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))$model
@@ -202,7 +203,7 @@ test_that("cost categories say whether their costs in the states are per cycle o
   labels <- vapply(.pex_grid_get(m2, "state_values")$columns, `[[`, "", "label")
   expect_true(all(c("Cost: drug (per year)", "Cost: care (per cycle)") %in% labels))
   tree <- .pex_grid_get(pex_example("diet_tree"), "cost_categories")
-  expect_equal(vapply(tree$columns, `[[`, "", "key"), c("name", "description"))
+  expect_equal(vapply(tree$columns, `[[`, "", "key"), c("name", "description", "perspective"))
 })
 
 test_that("renaming a parameter, calculation or table rewrites the formulas", {
@@ -265,7 +266,7 @@ test_that("scenarios grid offers the inputs and follows renames", {
   input <- Filter(\(col) col$key == "input", g$columns)[[1]]
   expect_equal(input$options, c(m$parameters$name, m$calculations$name, "discount_costs",
                                 "discount_effects", "time_horizon", "correction",
-                                "discount_timing"))
+                                "discount_timing", "discount_steps"))
   rows <- g$rows
   rows$value[1] <- "0.4"
   expect_equal(.pex_grid_set(m, "scenarios", rows)$model$scenarios$value[1], "0.4")
@@ -295,7 +296,7 @@ test_that("subgroups grids offer the subgroups and inputs, and follow renames an
   gv <- .pex_grid_get(m, "subgroup_values")
   expect_equal(vapply(gv$columns, `[[`, "", "key"), c("subgroup", "input", "value"))
   expect_equal(gv$columns[[1]]$options, c("Frail", "Fit"))
-  expect_equal(gv$columns[[2]]$options, c(m$parameters$name, m$calculations$name))
+  expect_equal(gv$columns[[2]]$options, c(m$parameters$name, m$calculations$name, "time_horizon"))
   rows <- gv$rows
   rows$value[1] <- "0.4"
   expect_equal(.pex_grid_set(m, "subgroup_values", rows)$model$subgroup_values$value[1], "0.4")
@@ -679,7 +680,7 @@ test_that("calibration grids offer the model's names, check numbers and follow r
                             upper = c(1, NA), start = c("0.5 0.8", "")))
   g <- .pex_grid_get(m, "calibration_targets")
   expect_equal(vapply(g$columns, `[[`, "", "key"),
-               c("strategy", "state", "time", "share", "weight"))
+               c("strategy", "state", "time", "share", "weight", "n"))
   expect_equal(g$columns[[1]]$options, m$strategies$name)
   expect_equal(g$columns[[2]]$options, m$states$name)
   rows <- g$rows
@@ -948,7 +949,8 @@ grid_beds <- function() {
 test_that("the resources grid has its columns, and the reactions grid offers the resources of units", {
   m <- grid_beds()
   g <- .pex_grid_get(m, "resources")
-  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "description", "kind", "expression"))
+  expect_equal(vapply(g$columns, `[[`, "", "key"),
+               c("name", "description", "kind", "expression", "schedule"))
   expect_equal(grid_col(g, "kind")$options, .pex_des_resource_kinds)
   expect_length(grid_col(g, "kind")$labels, 2L)
   expect_equal(grid_col(g, "expression")$type, "formula")

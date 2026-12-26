@@ -350,8 +350,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
       if (is.null(st)) stop("the simulation gives no health states", call. = FALSE)
       st
     }
-    target_shares <- function(st) .pex_des_target_shares(st, tg)
-    trace_matrices <- function(st) structure(st$shares, time = st$time)
+    target_shares <- function(traces) .pex_des_target_shares(traces, tg)
+    trace_matrices <- function(traces) structure(traces$shares, time = traces$time)
   } else {
     .pex_stop_on_errors(.pex_check_and_run(model)$checks)
     # Only the strategies with targets are run; each strategy's trace is
