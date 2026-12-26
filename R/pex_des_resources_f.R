@@ -16,6 +16,7 @@
 .pex_res_inputs <- function(log = NULL) {
   list(call("<-", as.name(".pex_res_seize"), .pex_res_seize),
        call("<-", as.name(".pex_res_release"), .pex_res_release),
+       call("<-", as.name(".pex_res_leave"), .pex_res_leave),
        call("<-", as.name(".pex_res_log"), log))
 }
 
@@ -40,6 +41,8 @@
     entry$wait_at <- numeric(0)
     entry$queue_at <- numeric(0)
     entry$use_at <- numeric(0)
+    # When patients stopped waiting (item 189).
+    entry$left_at <- numeric(0)
     assign(key, entry, envir = log)
   }
   entry
@@ -129,6 +132,28 @@
                     get("curtime", envir = env, inherits = TRUE))
   }
   invisible(out)
+}
+
+# leave_queue(): the patient whose reaction calls it stops waiting for the
+# resource (item 189), as a patient who reneges, and TRUE is returned; FALSE
+# when the patient is not in its queue, or already has a unit. A reaction to
+# an event of the patient's own, set when the patient joins the queue at the
+# time its patience runs out, calls it; a base case counts those who left.
+.pex_res_leave <- function(resource, name) {
+  env <- parent.frame()
+  i <- get("i", envir = env, inherits = TRUE)
+  if (!isTRUE(resource$is_patient_in_queue(i)) || isTRUE(resource$is_patient_using(i))) {
+    return(FALSE)
+  }
+  resource$attempt_free(patient_id = i, remove_all = TRUE)
+  log <- get0(".pex_res_log", envir = env, inherits = TRUE)
+  if (is.environment(log)) {
+    entry <- .pex_res_entry(log, resource, name, env)
+    now <- get("curtime", envir = env, inherits = TRUE)
+    entry$left_at <- c(entry$left_at, now)
+    .pex_res_record(entry, resource, now)
+  }
+  TRUE
 }
 
 # Units over time (item 117, D347) ----------------------------------------------------
@@ -300,6 +325,7 @@
                         e$queued,
                       mean_wait = if (length(waits)) mean(waits) else NA_real_,
                       max_wait = if (length(waits)) max(waits) else NA_real_,
+                      left_queue = sum((e$left_at %||% numeric(0)) >= from),
                       end = end, warmup = from, stringsAsFactors = FALSE)
     # Costs of the resource (item 136), over the time after the warm-up.
     k <- if (is.data.frame(costs)) match(e$name, costs$name) else NA_integer_
@@ -322,6 +348,24 @@
     r[cols]
   })
   out <- do.call(rbind, rows)
+  out <- out[order(match(out$strategy, strategies), out$resource), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# The logs as one data frame (item 188): each change of each strategy's
+# resource, with the time, the units in use, the queue and the units after it,
+# from the start (a first row at time 0).
+.pex_res_changes <- function(log, strategies) {
+  keys <- ls(log, all.names = TRUE)
+  if (length(keys) == 0L) return(NULL)
+  out <- do.call(rbind, lapply(keys, function(key) {
+    e <- log[[key]]
+    m <- e$changes[seq_len(e$n), , drop = FALSE]
+    data.frame(strategy = e$strategy, resource = e$name, time = c(0, m[, 1L]),
+               in_use = c(0, m[, 2L]), queue = c(0, m[, 3L]), units = c(e$units, m[, 4L]),
+               stringsAsFactors = FALSE)
+  }))
   out <- out[order(match(out$strategy, strategies), out$resource), , drop = FALSE]
   rownames(out) <- NULL
   out

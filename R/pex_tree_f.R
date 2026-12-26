@@ -499,7 +499,8 @@
   tables <- list()
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm
-    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
+    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm,
+                               by = model$tables$by[rows])
   }
   list(type = model$type, strategies = strategies, K = length(strategies), cats = cats,
        cat_w = .pex_cat_weights(model), outs = outs, out_disc = rep(FALSE, length(outs)),

@@ -1401,7 +1401,18 @@ surv_spline_normal <- function(time, gamma, knots) {
   matrix(unlist(lapply(x, rep_len, length.out = n), use.names = FALSE), nrow = n)
 }
 
-.pex_table <- function(x, y, name = "table") {
+.pex_table <- function(x, y, name = "table", by = NULL) {
+  # A second key (item 195): each of its values has a table of its own.
+  by <- suppressWarnings(as.numeric(by))
+  if (length(by) > 0L && !all(is.na(by))) {
+    if (length(by) != length(x) || !all(is.finite(by))) {
+      stop("Table '", name, "': give the second key (by) in every row, or in none.",
+           call. = FALSE)
+    }
+    groups <- sort(unique(by))
+    parts <- lapply(groups, \(g) .pex_table(x[by == g], y[by == g], paste0(name, " (by ", g, ")")))
+    return(structure(list(name = name, by = groups, parts = parts), class = "pex_table"))
+  }
   x <- suppressWarnings(as.numeric(x))
   y <- suppressWarnings(as.numeric(y))
   if (length(x) == 0L || length(x) != length(y)) {
@@ -1418,9 +1429,12 @@ surv_spline_normal <- function(time, gamma, knots) {
   structure(list(name = name, x = x, y = y), class = "pex_table")
 }
 
-.pex_lookup <- function(table, x) {
+.pex_lookup <- function(table, x, by = NULL) {
   if (!inherits(table, "pex_table")) {
     stop("lookup(): the first argument must be a table name.", call. = FALSE)
+  }
+  if (!is.null(table$parts) || !is.null(by)) {
+    return(.pex_lookup_by(table, x, by, .pex_lookup, "lookup"))
   }
   if (!is.numeric(x) || anyNA(x)) {
     stop("lookup(", table$name, "): the value to look up must be a number.",
@@ -1436,9 +1450,12 @@ surv_spline_normal <- function(time, gamma, knots) {
 
 # A table read between its keys by straight lines (item 94): below the first
 # key is refused, as lookup() refuses it; beyond the last key, the last value.
-.pex_lookup_linear <- function(table, x) {
+.pex_lookup_linear <- function(table, x, by = NULL) {
   if (!inherits(table, "pex_table")) {
     stop("lookup_linear(): the first argument must be a table name.", call. = FALSE)
+  }
+  if (!is.null(table$parts) || !is.null(by)) {
+    return(.pex_lookup_by(table, x, by, .pex_lookup_linear, "lookup_linear"))
   }
   if (!is.numeric(x) || anyNA(x)) {
     stop("lookup_linear(", table$name, "): the value to look up must be a number.",
@@ -1450,6 +1467,36 @@ surv_spline_normal <- function(time, gamma, knots) {
   }
   if (length(table$x) == 1L) return(rep(table$y, length(x)))
   stats::approx(table$x, table$y, xout = x, rule = 2L, ties = "ordered")$y
+}
+
+# A table with a second key read at each value of `by` (item 195), by the
+# lookup `fun` of the table of that value; `by` matches a key exactly.
+.pex_lookup_by <- function(table, x, by, fun, fname) {
+  if (is.null(table$parts)) {
+    stop(fname, "(", table$name, "): the table has one key; leave out the third argument.",
+         call. = FALSE)
+  }
+  if (is.null(by)) {
+    stop(fname, "(", table$name, "): the table has a second key; give its value as the third ",
+         "argument, such as ", fname, "(", table$name, ", age, sex).", call. = FALSE)
+  }
+  if (!is.numeric(by) || anyNA(by)) {
+    stop(fname, "(", table$name, "): the second key must be a number.", call. = FALSE)
+  }
+  n <- max(length(x), length(by))
+  x <- rep_len(x, n)
+  by <- rep_len(by, n)
+  k <- match(by, table$by)
+  if (anyNA(k)) {
+    stop(fname, "(", table$name, "): the second key has no value ", format(by[is.na(k)][1L]),
+         "; its values are ", paste(format(table$by), collapse = ", "), ".", call. = FALSE)
+  }
+  out <- numeric(n)
+  for (g in unique(k)) {
+    w <- k == g
+    out[w] <- fun(table$parts[[g]], x[w])
+  }
+  out
 }
 
 .pex_sandbox <- function() {
@@ -1706,13 +1753,17 @@ surv_spline_normal <- function(time, gamma, knots) {
       if (any(as.character(e)[-1L] == "")) fail("a function argument is missing.")
       args <- as.list(e)[-1L]
       if (fname %in% c("lookup", "lookup_linear")) {
-        if (length(args) != 2L || !is.symbol(args[[1L]])) {
-          fail(fname, "() needs a table name and a value, e.g. ", fname, "(my_table, age).")
+        # A table with a second key takes its value third (item 195).
+        if (!length(args) %in% 2:3 || !is.symbol(args[[1L]]) || !is.null(names(args))) {
+          fail(fname, "() needs a table name and a value, e.g. ", fname, "(my_table, age), ",
+               "and for a table with a second key its value, e.g. ", fname,
+               "(my_table, age, sex).")
         }
         if (!as.character(args[[1L]]) %in% tables) {
           fail("unknown table '", as.character(args[[1L]]), "' in ", fname, "().")
         }
         walk(args[[2L]])
+        if (length(args) == 3L) walk(args[[3L]])
       } else if (fname %in% names(.pex_vector_args)) {
         # A spline's coefficients and knots, or a piecewise curve's times and
         # rates (D269), each as c() of two or more formulas, the same number in
@@ -1896,7 +1947,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   }
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm
-    tb <- tryCatch(.pex_table(model$tables$x[rows], model$tables$y[rows], nm),
+    tb <- tryCatch(.pex_table(model$tables$x[rows], model$tables$y[rows], nm,
+                              by = model$tables$by[rows]),
                    error = function(err) NULL)
     if (!is.null(tb)) assign(nm, tb, envir = env)
   }

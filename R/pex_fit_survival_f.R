@@ -2363,7 +2363,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
   tb <- curve$tables
   for (nm in unique(tb$name)) {
-    assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm), envir = env)
+    assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm,
+                          by = tb$by[tb$name == nm]), envir = env)
   }
   env$time <- env$time_in_state <- time
   .pex_eval(.pex_parse(curve$formulas$survival[row], "plot"), env, length(time), "plot")

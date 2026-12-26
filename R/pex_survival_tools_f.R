@@ -448,7 +448,8 @@ pex_export_curves <- function(fit, times, n_sim = 1000L, file = NULL, distributi
     for (j in seq_len(ncol(values))) assign(colnames(values)[j], values[, j], envir = env)
     tb <- curve$tables
     for (nm in unique(tb$name)) {
-      assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm), envir = env)
+      assign(nm, .pex_table(tb$x[tb$name == nm], tb$y[tb$name == nm], nm,
+                            by = tb$by[tb$name == nm]), envir = env)
     }
     matrix(vapply(times, function(t) {
       env$time <- env$time_in_state <- t

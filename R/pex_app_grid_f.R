@@ -145,7 +145,9 @@
                    .pex_col("description", "Description")),
   tables = list(.pex_col("name", "Table"),
                 .pex_col("x", "Key (x)", "number"),
-                .pex_col("y", "Value (y)", "number")),
+                .pex_col("y", "Value (y)", "number"),
+                # A second key (item 195).
+                .pex_col("by", "Second key (optional)", "number")),
   # A tree has no time and discounts nothing, so its scenarios change its
   # parameters and calculations only.
   scenarios = {

@@ -320,15 +320,15 @@ buildable ones of most use, in batches 10 to 15, tests written but not run. Item
 | 184 | Decision rules and risk attitudes | Maximin, maximax and minimax regret, and certainty equivalents from a risk tolerance (survey A26, A27). | Low | S | Done |
 | 185 | Summation nodes and probabilities that need not add up to 1 | Nodes whose branches all happen (survey A06, A11). | Low | S | Done |
 | 186 | Label nodes, collapsed subtrees and zoom in tree diagrams | With values in the labels (survey A05, L20, L21). | Low | M | Done |
-| 187 | A lifetime horizon from the cohort | The horizon at which nearly everyone has died, and a stopping rule (survey B14). | Med | S | Chosen |
-| 188 | Resource use over time | Units in use and queues each period of a simulation, for capacity planning (survey C34). | Med | S | Chosen |
-| 189 | Leaving a queue after a wait | Patients who stop waiting for a resource (survey C30). | Low | M | Chosen |
-| 190 | Statistics of one's choice | Medians, shares above a value and other statistics of simulation outputs (survey K08). | Med | S | Chosen |
-| 191 | A carbon footprint | Emissions from the costs or resources, as an outcome (survey J26). | Low | S | Chosen |
-| 192 | Transition probabilities from patient records | Counts of moves between states at visits made into probabilities with Dirichlet uncertainty (survey L17). | Med | M | Chosen |
-| 193 | Forecasts for the budget impact | Population or uptake projected from past years (survey F11). | Low | S | Chosen |
-| 194 | Transitions from a multinomial logistic regression | Fitted to patient records, as hesim's (survey E29). | Low | M | Chosen |
-| 195 | Tables with several columns | Lookup tables by two values, such as age and sex (survey D14). | Low | M | Chosen |
+| 187 | A lifetime horizon from the cohort | The horizon at which nearly everyone has died, and a stopping rule (survey B14). | Med | S | Done |
+| 188 | Resource use over time | Units in use and queues each period of a simulation, for capacity planning (survey C34). | Med | S | Done |
+| 189 | Leaving a queue after a wait | Patients who stop waiting for a resource (survey C30). | Low | M | Done |
+| 190 | Statistics of one's choice | Medians, shares above a value and other statistics of simulation outputs (survey K08). | Med | S | Done |
+| 191 | A carbon footprint | Emissions from the costs or resources, as an outcome (survey J26). | Low | S | Done |
+| 192 | Transition probabilities from patient records | Counts of moves between states at visits made into probabilities with Dirichlet uncertainty (survey L17). | Med | M | Done |
+| 193 | Forecasts for the budget impact | Population or uptake projected from past years (survey F11). | Low | S | Done |
+| 194 | Transitions from a multinomial logistic regression | Fitted to patient records, as hesim's (survey E29). | Low | M | Done |
+| 195 | Tables with several columns | Lookup tables by two values, such as age and sex (survey D14). | Low | M | Done |
 | 196 | The cohort's movement animated | Each state's share over the cycles on the diagram, with play (survey L27). | Low | S | Chosen |
 | 197 | Run on demand | The base case run by a button for large models (survey L47). | Low | S | Chosen |
 | 198 | A watch window | Chosen values and results kept in view while editing (survey M08). | Low | S | Chosen |

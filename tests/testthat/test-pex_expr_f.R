@@ -730,6 +730,23 @@ test_that("lookup uses the largest key at or below the value", {
   expect_error(.pex_table(x = c(1, 2), y = c(1, NA)), "finite")
 })
 
+test_that("a table with a second key is read by both keys (item 195)", {
+  tbl <- .pex_table(x = c(0, 50, 0, 50), y = c(1, 2, 10, 20), name = "lt", by = c(0, 0, 1, 1))
+  expect_equal(.pex_lookup(tbl, c(10, 60, 60), c(0, 0, 1)), c(1, 2, 20))
+  expect_equal(.pex_lookup_linear(tbl, 25, 1), 15)
+  expect_error(.pex_lookup(tbl, 10), "second key")
+  expect_error(.pex_lookup(tbl, 10, 2), "no value 2")
+  expect_error(.pex_lookup(.pex_table(1:2, 1:2), 1, 0), "one key")
+  expect_error(.pex_table(c(0, 1), c(1, 2), "t", by = c(0, NA)), "every row")
+  m <- pex_example("hiv")
+  m$tables <- data.frame(name = "lt", x = c(0, 50, 0, 50), y = c(0.01, 0.02, 0.015, 0.03),
+                         by = c(0, 0, 1, 1))
+  m$calculations <- rbind(m$calculations,
+                          data.frame(name = "q_bg", description = "",
+                                     expression = "lookup(lt, 60, 1)"))
+  expect_equal(get("q_bg", .pex_base_env(.pex_as_model(unclass(m)))), 0.03)
+})
+
 test_that("renaming symbols changes whole names and keeps the layout", {
   f <- c("p_HS * (1 - p_HS)", "p_HS_new + p_HS", "ifelse(x > 1,  p_HS ,0)",
          "rescale_prob(p, to = to)", "lookup(tab, age)", "a + b",

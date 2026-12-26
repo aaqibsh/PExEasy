@@ -1802,8 +1802,8 @@ pex_add_survival_fit <- function(model, x) {
            call. = FALSE)
     }
     old <- out$tables
-    out$tables <- rbind(old[!old$name %in% tb$name, c("name", "x", "y"), drop = FALSE],
-                        tb[c("name", "x", "y")])
+    out$tables <- rbind(old[!old$name %in% tb$name, , drop = FALSE],
+                        .pex_df(tb[c("name", "x", "y")], "tables"))
   }
   .pex_as_model(out)
 }

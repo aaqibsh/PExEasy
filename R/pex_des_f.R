@@ -25,8 +25,9 @@
 .pex_des_resource_funs <- c(seize = "units", n_free = "units", n_using = "units",
                             utilization = "units", queue_size = "units",
                             had_to_queue = "units", queue_time = "units",
+                            leave_queue = "units",
                             shared_value = "shared", shared_add = "shared")
-.pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add")
+.pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add", "leave_queue")
 .pex_des_resource_methods <- c(n_free = "n_free", n_using = "n_using",
                                utilization = "utilization", queue_size = "queue_size",
                                had_to_queue = "had_to_queue",
@@ -1549,6 +1550,10 @@
     if (length(expr) == 3L) out$priority <- .pex_des_rename(expr[[3L]])
     return(out)
   }
+  # A patient who stops waiting (item 189).
+  if (identical(fn, as.name("leave_queue"))) {
+    return(call(".pex_res_leave", expr[[2L]], as.character(expr[[2L]])))
+  }
   # The patient's value (checked: the name of a variable, in quotes).
   if (identical(fn, as.name("patient_value"))) {
     return(call("[", call("[[", as.name("patient_data"), expr[[2L]]), as.name("pat_i")))
@@ -2121,7 +2126,8 @@
   tables <- list()
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm
-    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
+    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm,
+                               by = model$tables$by[rows])
   }
   s <- model$settings
   list(
@@ -2565,6 +2571,8 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   if (!is.null(res_log)) {
     out$resources <- .pex_res_summary(res_log, strategies, prep$warmup %||% 0,
                                       prep$resource_costs)
+    # Each resource's changes, for its use in each period (item 188).
+    out$resource_log <- .pex_res_changes(res_log, strategies)
   }
   out
 }
@@ -3049,7 +3057,8 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                  outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
                  events = out$events, patients = out$patients,
                  by_state = if (is.data.frame(out$by_state)) out$by_state,
-                 state_trace = out$state_trace, resources = out$resources, trace = NULL,
+                 state_trace = out$state_trace, resources = out$resources,
+                 resource_log = out$resource_log, trace = NULL,
                  cycles = out$years$cycles,
                  cycles_by_category = out$years$by_category, survival = out$survival,
                  histories = out$histories,

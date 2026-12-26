@@ -53,7 +53,7 @@
   calculations = list(name = "", description = "", expression = ""),
   # Functions written once and used in many formulas (item 99).
   functions = list(name = "", arguments = "", expression = "", description = ""),
-  tables = list(name = "", x = NA_real_, y = NA_real_),
+  tables = list(name = "", x = NA_real_, y = NA_real_, by = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
   curves = list(strategy = "", state = "", expression = ""),
   initial_shares = list(strategy = "", state = "", expression = ""),
@@ -910,7 +910,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' probability from a logit, the helpers in [rate_to_prob()],
 #' `lookup(table, x)` (the value of the largest key at or below `x`) and
 #' `lookup_linear(table, x)` (read between the keys by straight lines, the
-#' last value beyond the last key). They can refer to parameters,
+#' last value beyond the last key), each with a third argument for a table
+#' with a second key, such as `lookup(life, age, sex)`. They can refer to
+#' parameters,
 #' calculations and the time variables `cycle` (1, 2, ...), `time` (years at
 #' the start of the cycle) and `cycle_length` (years).
 #'
@@ -1133,7 +1135,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
 #'   value for the largest key at or below `x`. Either a long data frame with
 #'   columns `name`, `x` and `y`, or a named list of data frames with columns
-#'   `x` and `y`.
+#'   `x` and `y`. An optional column `by` gives a table a second key, such as
+#'   sex coded 0 and 1 (item 195): its rows with each value of `by` are a
+#'   table of their own, read by `lookup(table, x, by)` with an exact `by`.
 #' @param transitions Data frame with `strategy`, `from`, `to`, `expression`
 #'   (a formula, or `"C"` / `"#"` for one minus the other probabilities in the
 #'   row). Missing transitions are 0.
@@ -2138,7 +2142,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
              call. = FALSE)
       }
       if (length(xy$x) == 0L) stop(where, " has no rows.", call. = FALSE)
-      data.frame(name = nm, x = xy$x, y = xy$y, stringsAsFactors = FALSE)
+      # A second key (item 195).
+      by <- if ("by" %in% cols) as.vector(if (is.matrix(t)) t[, "by"] else t[["by"]]) else NA_real_
+      data.frame(name = nm, x = xy$x, y = xy$y, by = by, stringsAsFactors = FALSE)
     }))
   }
   .pex_df(x, "tables")
@@ -3680,7 +3686,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   tb <- model$tables
   for (nm in unique(tb$name)) {
     rows <- tb$name == nm
-    tryCatch(.pex_table(tb$x[rows], tb$y[rows], nm),
+    tryCatch(.pex_table(tb$x[rows], tb$y[rows], nm, by = tb$by[rows]),
              error = function(e) log$add("error", "Tables", nm, conditionMessage(e)))
   }
 }

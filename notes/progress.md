@@ -28558,6 +28558,10 @@ Built: `pex_evppi(method, bins)` with `.pex_linear_fit()`, `.pex_binned_fit()`, 
 
 Done: summation and label nodes (model column, checks, engine, diagram, grid), `pex_best_policy()`, `pex_decision_rules()` (maximin, maximax, minimax regret, certainty equivalent), diagram options (collapse, reduce, description labels with values) in R and the app, decision rules card. Tests written in test-pex_tree_f.R, not run (tests paused, D157). Smoke checks: summation tree QALYs 2.5 and 3.5 (2 x 1 + 0.5 and 3 x 1 + 0.5); migraine best policies choose relief in the ER; decision rules on costs: Caffeine-Ergotamine by every rule, Sumatriptan's largest regret 29.56; a risk tolerance of 500 lowers the NMB's certainty equivalents below the expected values.
 
+## Batch 14 of the survey's other gaps (items 187-195; D362)
+
+Done: lifetime horizon, carbon footprint (new R/pex_cohort_tools_f.R); resource use per period and patient statistics (new R/pex_sim_tools_f.R); leave_queue() and the resource log (R/pex_des_f.R, R/pex_des_resources_f.R); transition counts with Dirichlet, multinomial logit transitions and forecasts (new R/pex_data_tools_f.R); tables with a second key (R/pex_expr_f.R, R/pex_model_f.R and the places that build tables, the grid). Tests written in test-pex_cohort_tools_f.R, test-pex_sim_tools_f.R, test-pex_data_tools_f.R and test-pex_expr_f.R, not run (D157). Smoke checks: HIV horizon 26 years; HIV emissions 16,393 and 18,099 kg (difference 1,706); beds example with 200 beds: use rises to 100% by year 3, and with patients leaving the queue at death, 404 and 450 left; logit equal to nnet; forecasts linear 1,567 to 1,812 for 2025-2029; lookup(lt, 60, 1) = 0.03.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -100,7 +100,9 @@ show.}
 \item{tables}{Lookup tables used with \code{lookup(table, x)}, which returns the
 value for the largest key at or below \code{x}. Either a long data frame with
 columns \code{name}, \code{x} and \code{y}, or a named list of data frames with columns
-\code{x} and \code{y}.}
+\code{x} and \code{y}. An optional column \code{by} gives a table a second key, such as
+sex coded 0 and 1 (item 195): its rows with each value of \code{by} are a
+table of their own, read by \code{lookup(table, x, by)} with an exact \code{by}.}
 
 \item{transitions}{Data frame with \code{strategy}, \code{from}, \code{to}, \code{expression}
 (a formula, or \code{"C"} / \code{"#"} for one minus the other probabilities in the
@@ -451,7 +453,9 @@ only as \code{TRUE} or \code{FALSE}), such as \code{plogis(b0 + b_age * age)} fo
 probability from a logit, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}},
 \code{lookup(table, x)} (the value of the largest key at or below \code{x}) and
 \code{lookup_linear(table, x)} (read between the keys by straight lines, the
-last value beyond the last key). They can refer to parameters,
+last value beyond the last key), each with a third argument for a table
+with a second key, such as \code{lookup(life, age, sex)}. They can refer to
+parameters,
 calculations and the time variables \code{cycle} (1, 2, ...), \code{time} (years at
 the start of the cycle) and \code{cycle_length} (years).
 

@@ -2908,7 +2908,8 @@
                     list(q_other = 0, time = 0, cycle = 1)), parent = .pex_sandbox())
   tb <- model$tables
   for (tn in unique(tb$name)) {
-    assign(tn, .pex_table(tb$x[tb$name == tn], tb$y[tb$name == tn], tn), envir = env)
+    assign(tn, .pex_table(tb$x[tb$name == tn], tb$y[tb$name == tn], tn,
+                          by = tb$by[tb$name == tn]), envir = env)
   }
   cl <- model$calculations
   calc <- if (!is.null(cl)) which(cl$name != "q_other") else integer(0)

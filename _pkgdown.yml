@@ -64,6 +64,7 @@ reference:
       - pex_model
       - pex_sequence_model
       - pex_settings
+      - pex_lifetime_horizon
       - pex_hta_presets
       - pex_thresholds
       - pex_life_table
@@ -93,6 +94,10 @@ reference:
       - pex_se_from_ci
       - pex_distribution
       - pex_fit_distribution
+      - pex_transition_counts
+      - pex_add_transition_counts
+      - pex_fit_mlogit
+      - pex_add_mlogit
       - pex_set_distribution
       - pex_elicit
       - pex_inflate
@@ -144,6 +149,7 @@ reference:
       - pex_outcomes
       - pex_add_dalys
       - pex_cost_benefit
+      - pex_carbon_footprint
       - pex_by_year
       - pex_microsim
       - pex_plot_histories
@@ -151,6 +157,8 @@ reference:
       - pex_plot_style
       - pex_plot_frame
       - pex_patient_spread
+      - pex_resource_use
+      - pex_patient_statistics
       - pex_nnt
       - pex_price_curve
       - pex_headroom
@@ -225,6 +233,7 @@ reference:
       - pex_set_budget
       - pex_eligible
       - pex_uptake
+      - pex_forecast
   - title: Plots and diagrams
     contents:
       - pex_plots
