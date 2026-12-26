@@ -22,7 +22,7 @@ your agreement to add the Mori package.
 T10), your checks and trial (T11 to T16), and the names and the description
 (T18).
 
-Updated 26 December 2026: the bottom-up tools survey is complete (`notes/tools-survey-2/REPORT.md`); its candidate features are items 93 to 109, proposed for your choice. Before that, after 11.184: groups 3 to 9 of your choice are built. Done items stay in this file, as decisions and notes cite their numbers, but the private page "PExEasy master list" hides them unless "Show done items" is ticked (or the Status filter asks for Done). The page is built from this file by `notes/master/build.R` and republished after every change.
+Updated 26 December 2026, later: you chose to build the survey's remaining gaps Claude proposed (118 to 142, with linked subtrees), and the rest are deferred (143 to 154). Earlier on 26 December 2026: the bottom-up tools survey is complete (`notes/tools-survey-2/REPORT.md`); its candidate features are items 93 to 109, proposed for your choice. Before that, after 11.184: groups 3 to 9 of your choice are built. Done items stay in this file, as decisions and notes cite their numbers, but the private page "PExEasy master list" hides them unless "Show done items" is ticked (or the Status filter asks for Done). The page is built from this file by `notes/master/build.R` and republished after every change.
 
 ## 1. Build: features and tasks for the tool
 
@@ -223,6 +223,63 @@ submodels of general simulation platforms.
 | 115 | Version history in the browser | Earlier versions of a model kept in the browser, to compare and go back to; survey M25. Proposed on 26 Dec; building. | Med | M | Done |
 | 116 | Gamma and trigonometric functions in formulas | `gamma()`, `lgamma()`, `beta()` and the trigonometric functions; survey D05. Proposed on 26 Dec; building. | Low | S | Done |
 | 117 | Resource capacity that changes over time | A shared resource whose units change on a schedule; survey C28. Proposed on 26 Dec. Built (D347, 11.232): *Units over time* (`schedule`), applied by the engine at set times outside the patients' events; rises serve the queue one by one, falls take only freed units. | Low | L | Done |
+
+### The survey's remaining gaps (your choice, 26 December 2026)
+
+From the comparison page's *Where PExEasy falls short* (202 features, 105 missing and 97 partial
+at the survey). Already built since the survey, or narrowed: L19 (113), D05 (116), M13 (111),
+M25 (115), M06 (112), K12 (107), C28 (117), A12 and A25 (106), part of L14 (114). Your choice:
+build all the rest that Claude proposed (118 to 142, with linked subtrees in 106), tests written but
+not run; the others are deferred below.
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 118 | Survival curves with their PSA band | Fitted or modeled survival curves drawn with the band of their PSA samples; survey E36. | High | S | Chosen |
+| 119 | Fit diagnostics | A table of each fit's parameters with 95% intervals, residual plots and the hazard ratio over time from fitted models; survey E45, E34, E43. | High | M | Chosen |
+| 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitized one: a plot, the largest gap and other error measures; survey E51. | Med | S | Chosen |
+| 121 | A distribution fitted to data for a parameter | Sample data (such as patients' costs) fitted by candidate distributions, compared, and the chosen fit put into a parameter; survey E74. | Med | M | Chosen |
+| 122 | Delayed entry and case weights in survival fits | Left-truncated data and weighted fits (such as after matching), with robust standard errors; survey E20, E23. | Med | M | Chosen |
+| 123 | Constraints between sampled parameters | PSA samples kept in order where they must be, such as a worse state's utility below a better one's; survey H14. | High | M | Chosen |
+| 124 | PSA of chosen inputs; inputs behind extreme results | A PSA that samples only chosen parameters, and a comparison of the inputs of the most extreme samples with all; survey H23, H52. | Med | S | Chosen |
+| 125 | DSA from the drivers; inputs that move together | The one-way analysis set up from the main drivers, and parameters linked to move together in it; survey G13, G14. | Med | S | Chosen |
+| 126 | A strategy left out of the analyses | A strategy kept in the model but left out of every analysis; survey J17. | Med | S | Chosen |
+| 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualized care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Med | M | Chosen |
+| 128 | Transparency of a model's workings | Each cycle's transition matrix and calculations on screen, expected-value checks saved with the model, and one R script that reruns every analysis and the report; survey M09, M19, M20. | High | M | Chosen |
+| 129 | A presenter view | Chosen inputs as sliders with the results updating live, for meetings with stakeholders; survey L23, L25, L26. | High | M | Chosen |
+| 130 | Own pieces and templates; inputs from another model | Pieces and templates of one's own kept in the browser, and chosen inputs imported from another model file; survey L14, D15. | Med | S | Chosen |
+| 131 | Independent probabilities combined | A formula function that combines independent probabilities, 1 - (1 - p1)(1 - p2); survey B10. | Low | S | Chosen |
+| 132 | Tree editing and risk profiles | A node inserted between a node and its branches, and each option's risk profile (the chance of each payoff); survey A09, A28. | Low | S | Chosen |
+| 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Med | S | Chosen |
+| 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Low | S | Chosen |
+| 135 | Decimal commas | A setting that reads 0,5 as a half; survey D17. | Low | S | Chosen |
+| 136 | Simulation queues: warm-up, costs and priorities | A warm-up period for resource statistics, costs of resource use, and priorities in queues; survey C32, K13, C29. | Med | S | Chosen |
+| 137 | Cycle lengths that change within a model | Such as monthly cycles in the first year and yearly cycles after; survey B13. | Med | L | Chosen |
+| 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Med | L | Chosen |
+| 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Med | M | Chosen |
+| 140 | Results kept with the model | Results saved in the model file and shown again when it is opened, without rerunning; survey K15. | Med | M | Chosen |
+| 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Low | M | Chosen |
+| 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Low | L | Chosen |
+
+### Deferred from the survey's gaps (26 December 2026)
+
+Not built now, kept so they are not forgotten; each can be picked up by its number. Also deferred
+or not planned elsewhere in this list: other languages (L04, item 74), network meta-analysis
+(E58, items 8 to 11), the live Excel model (D19, K14, K30, L33, item 72, after the release).
+
+| # | Feature | Why not now | Status |
+|---|---|---|---|
+| 143 | Runs on a server or a cluster | Survey L35, L43. PExEasy runs in the browser or in R on one computer; a server breaks the free, private website (see Not recommended). | Deferred |
+| 144 | Bayesian networks and influence diagrams | Survey A13 to A15, A17 to A20. Another kind of decision model, with probabilistic inference; a project of its own. | Deferred |
+| 145 | Agent-based, spatial and system dynamics models | Survey C37 to C41. Other kinds of simulation; infectious disease and transmission stay out for good. | Deferred |
+| 146 | Markov decision processes and reinforcement learning | Survey A16, F08. Policies optimized over states; a project of its own. | Deferred |
+| 147 | Bayesian survival fits | Survey E03. Needs a sampler package (Stan or JAGS), a new dependency that needs your agreement, and does not run in the browser. | Deferred |
+| 148 | EVPPI by INLA, BART or MARS | Survey I05 to I07. Each needs a new package; the regression and Gaussian process methods cover the need. | Deferred |
+| 149 | Zoomable, interactive charts | Survey K18. Needs a JavaScript charting library; the plots' readout line and downloads cover most of it. | Deferred |
+| 150 | User code, outside programs, plug-ins and databases | Survey H37, L39, L40, D18. Against the formula sandbox that keeps strangers' model files safe (D21); in R, users can already write their own code around PExEasy. | Deferred |
+| 151 | Several people editing one model, access control, approvals, hosted security | Survey M29 to M31, M33. Need accounts and a server (see Not recommended). | Deferred |
+| 152 | Services of a commercial product | Survey N02 to N08, N10: licenses, plans, trials, support contracts and consulting do not apply to a free tool. | Deferred |
+| 153 | A user community, courses and a book | Survey N11, N20, N21. Yours to start after the release; the videos are T27 (108) and the paper 104. | Deferred |
+| 154 | The survey's other gaps, of less value for HTA | 102 features, kept here by their codes so none is lost: A04, A05, A06, A11, A24, A26, A27, B04, B14, C06, C23, C26, C30, C31, C33, C34, C36, C42, D03, D04, D11, D14, E14, E15, E16, E19, E21, E22, E24, E26, E27, E29, E35, E38, E44, E47, E52, E55, E57, E62, E68, E73, E75, E76, E78, F03, F06, F07, F09, F10, F11, F12, G11, G15, G18, H08, H09, H16, H17, H19, H21, H27, H30, H51, I02, I08, I09, I22, I29, J18, J25, J26, K08, K10, K11, K16, K23, K28, K32, K33, L05, L13, L15, L17, L20, L21, L24, L27, L47, L49, L51, L52, M04, M08, M10, M11, M14, M15, M27, M32, N17, N27 (names in `notes/tools-survey-2/master-features.csv`). | Deferred |
 
 ### Not recommended
 
