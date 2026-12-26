@@ -725,7 +725,9 @@ pexeasy_app <- function(model = NULL) {
 .pex_session_inputs <- c(
   tr_strategy = "select", sv_strategy = "select", start_strategy = "select",
   rx_strategy = "select", np_strategy = "select", nv_strategy = "select",
-  tree_strategy = "select", res_trace_strategy = "select", res_cycles_strategy = "select",
+  tree_strategy = "select", tree_collapse = "multi", tree_labels = "select",
+  tree_reduce = "checkbox", dr_outcome = "select", dr_tolerance = "numeric",
+  res_trace_strategy = "select", res_cycles_strategy = "select",
   res_years_strategy = "select", res_paths_strategy = "select",
   res_horizon_outcome = "select", res_state_outcome = "select",
   res_state_trace_strategy = "select", res_state_discounted = "checkbox",
@@ -2123,7 +2125,33 @@ pexeasy_app <- function(model = NULL) {
         bslib::card_header("Tree diagram"),
         shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
         shiny::checkboxInput("tree_values", "Show each node's expected cost and QALYs", FALSE),
-        shiny::uiOutput("tree_diagram", class = "pex-diagram"))),
+        # Large trees (item 186) and reduced trees (item 183).
+        bslib::layout_column_wrap(
+          width = "14rem", fill = FALSE,
+          shiny::selectizeInput("tree_collapse", "Collapse the branches of", character(0),
+                                multiple = TRUE),
+          shiny::selectInput("tree_labels", "Branch labels",
+                             c("Node names" = "name", "Descriptions" = "description")),
+          shiny::checkboxInput("tree_reduce", "Hide branches with probability 0", FALSE)),
+        shiny::p(class = "small text-muted",
+                 "A description can show a parameter's value: write its name in braces,",
+                 "such as", shiny::code("Relief {p_relief}"), "."),
+        shiny::uiOutput("tree_diagram", class = "pex-diagram")),
+      bslib::card(
+        bslib::card_header("Decision rules"),
+        shiny::p(class = "small text-muted",
+                 "Each strategy's expected, worst and best outcome over the paths people",
+                 "take; with a risk tolerance, the certainty equivalent of a decision maker",
+                 "who dislikes risk (the sure value worth the same to them)."),
+        bslib::layout_column_wrap(
+          width = "12rem", fill = FALSE,
+          shiny::selectInput("dr_outcome", "Outcome",
+                             c("Net monetary benefit" = "nmb", "QALYs" = "qaly",
+                               "Cost" = "cost")),
+          shiny::numericInput("dr_tolerance", "Risk tolerance (blank: none)", NA, min = 0)),
+        shiny::actionButton("dr_run", "Compare", class = "pex-btn-inline"),
+        shiny::tableOutput("dr_table"),
+        shiny::textOutput("dr_text"))),
     bslib::nav_panel(
       "4. Strategies",
       .pex_intro(shiny::p(
@@ -6808,7 +6836,43 @@ pexeasy_app <- function(model = NULL) {
     })
     output$tree_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy,
-                                        values = isTRUE(input$tree_values)))
+                                        values = isTRUE(input$tree_values),
+                                        collapse = input$tree_collapse,
+                                        reduce = isTRUE(input$tree_reduce),
+                                        labels = input$tree_labels %||% "name"))
+    })
+    # The nodes with branches can be collapsed (item 186).
+    shiny::observe({
+      m <- model()
+      if (!identical(m$type, "decision_tree")) return()
+      inner <- unique(m$nodes$parent[nzchar(m$nodes$parent)])
+      shiny::updateSelectizeInput(session, "tree_collapse", choices = inner,
+                                  selected = intersect(shiny::isolate(input$tree_collapse),
+                                                       inner))
+    })
+    # Decision rules over the paths (item 184).
+    dr_res <- shiny::eventReactive(input$dr_run, {
+      tol <- input$dr_tolerance
+      tryCatch(pex_decision_rules(model(), input$dr_outcome,
+                                  risk_tolerance = if (isTRUE(tol > 0)) tol),
+               error = function(e) conditionMessage(e))
+    })
+    output$dr_table <- shiny::renderTable({
+      r <- dr_res()
+      if (is.character(r)) return(NULL)
+      names(r) <- c("Strategy", "Expected", "Worst", "Best", "Largest regret",
+                    if (ncol(r) > 5L) "Certainty equivalent")
+      r
+    }, digits = 4)
+    output$dr_text <- shiny::renderText({
+      r <- dr_res()
+      if (is.character(r)) return(r)
+      ch <- attr(r, "choice")
+      rule <- c(expected = "the expected value", maximin = "the best worst case (maximin)",
+                maximax = "the best best case (maximax)",
+                minimax_regret = "the smallest largest regret (minimax regret)",
+                certainty_equivalent = "the certainty equivalent")
+      paste(paste0(rule[names(ch)], " chooses ", ch), collapse = "; ")
     })
     output$np_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$np_strategy))

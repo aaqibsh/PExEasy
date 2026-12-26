@@ -4,7 +4,15 @@
 \alias{pex_diagram_svg}
 \title{State-transition, event or tree diagram as SVG}
 \usage{
-pex_diagram_svg(model, strategy = NULL, values = FALSE, interactive = FALSE)
+pex_diagram_svg(
+  model,
+  strategy = NULL,
+  values = FALSE,
+  interactive = FALSE,
+  collapse = NULL,
+  reduce = FALSE,
+  labels = c("name", "description")
+)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -20,6 +28,18 @@ and QALYs under it, from \code{\link[=pex_tree_rollback]{pex_tree_rollback()}} (
 \item{interactive}{For a Markov model, \code{TRUE} marks each state and arrow
 with its name (\code{data-state}, \code{data-from}, \code{data-to}) and gives each arrow
 a wider invisible stroke, so that the app knows which was clicked (D312).}
+
+\item{collapse}{For a decision tree, names of nodes whose branches are
+hidden, each drawn with a plus (item 186), for a large tree.}
+
+\item{reduce}{For a decision tree, \code{TRUE} hides the branches whose
+probability is 0 in the strategy, and the nodes after them: the reduced
+tree of a policy from \code{\link[=pex_tree_policies]{pex_tree_policies()}}, with the chosen branches
+only (item 183).}
+
+\item{labels}{For a decision tree, \code{"name"} (the default) writes each
+node's name on its branch, \code{"description"} its description, in which
+\code{{name}} shows the base value of a parameter or a calculation (item 186).}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

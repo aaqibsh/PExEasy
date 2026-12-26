@@ -316,10 +316,10 @@ buildable ones of most use, in batches 10 to 15, tests written but not run. Item
 | 180 | Convergence plots of a Bayesian calibration | Trace and autocorrelation plots (survey H21). | Low | S | Done |
 | 181 | Optimization over the PSA and trade-offs | A decision variable optimized for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Med | M | Done |
 | 182 | A minimum effect and a maximum cost in the choice of strategy | Constraints beside the threshold (survey J18). | Low | S | Done |
-| 183 | The best choices as a table and a reduced tree | The best option at each decision node (survey A24). | Low | S | Chosen |
-| 184 | Decision rules and risk attitudes | Maximin, maximax and minimax regret, and certainty equivalents from a risk tolerance (survey A26, A27). | Low | S | Chosen |
-| 185 | Summation nodes and probabilities that need not add up to 1 | Nodes whose branches all happen (survey A06, A11). | Low | S | Chosen |
-| 186 | Label nodes, collapsed subtrees and zoom in tree diagrams | With values in the labels (survey A05, L20, L21). | Low | M | Chosen |
+| 183 | The best choices as a table and a reduced tree | The best option at each decision node (survey A24). | Low | S | Done |
+| 184 | Decision rules and risk attitudes | Maximin, maximax and minimax regret, and certainty equivalents from a risk tolerance (survey A26, A27). | Low | S | Done |
+| 185 | Summation nodes and probabilities that need not add up to 1 | Nodes whose branches all happen (survey A06, A11). | Low | S | Done |
+| 186 | Label nodes, collapsed subtrees and zoom in tree diagrams | With values in the labels (survey A05, L20, L21). | Low | M | Done |
 | 187 | A lifetime horizon from the cohort | The horizon at which nearly everyone has died, and a stopping rule (survey B14). | Med | S | Chosen |
 | 188 | Resource use over time | Units in use and queues each period of a simulation, for capacity planning (survey C34). | Med | S | Chosen |
 | 189 | Leaving a queue after a wait | Patients who stop waiting for a resource (survey C30). | Low | M | Chosen |

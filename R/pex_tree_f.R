@@ -16,8 +16,16 @@
 .pex_norm_nodes <- function(x) {
   out <- .pex_named_df(x, "nodes")
   .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$parent) |
-              nzchar(out$link))
+              nzchar(out$link) | nzchar(out$kind))
 }
+
+# The kinds of a node (item 185): a chance node (blank), whose branches'
+# probabilities add up to 1; a summation node ("sum"), all of whose branches
+# happen, each probability a multiplier of the share that reaches it (1 when
+# blank), adding up to anything, such as a node counting events of a dynamic
+# cohort; and a label node ("label"), with one branch that everyone takes, to
+# annotate a path.
+.pex_node_kinds <- c("", "sum", "label")
 
 # Linked subtrees (item 106): a node with a `link` takes the branches of the
 # node it names (its template), which are not written again: before the
@@ -241,6 +249,22 @@
     log$add("warning", "Tree", nodes$name, "The tree has one node, so everyone ends where ",
             "they start: add the chance events that follow it.")
   }
+  # Summation and label nodes (item 185).
+  kind <- nodes$kind %||% rep("", nrow(nodes))
+  for (k in which(!kind %in% .pex_node_kinds)) {
+    log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), ": its kind ",
+            .pex_q(kind[k]), " is not one of blank (a chance node), \"sum\" (all its branches ",
+            "happen) or \"label\" (one branch).")
+  }
+  n_children <- tabulate(match(nodes$parent, nodes$name), nrow(nodes))
+  for (k in which(kind == "label" & n_children != 1L)) {
+    log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), " is a label ",
+            "node, so it needs exactly one branch; it has ", n_children[k], ".")
+  }
+  for (k in which(kind == "sum" & n_children == 0L)) {
+    log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), " is a summation ",
+            "node, so it needs branches.")
+  }
 }
 
 # Known strategies, nodes and values, one row per strategy, node and value,
@@ -284,6 +308,15 @@
     }
   }
   parent <- nodes$parent[match(nv$node, nodes$name)]
+  # Under a summation or label node no probability is a complement (item 185).
+  parent_kind <- (nodes$kind %||% rep("", nrow(nodes)))[match(parent, nodes$name)]
+  for (k in which(comp & prob & parent_kind %in% c("sum", "label"))) {
+    log$add("error", "Tree values", where[k], where[k], ": ", .pex_q(parent[k]), " is a ",
+            if (parent_kind[k] == "sum") "summation" else "label", " node, whose branches ",
+            "need no complement ('C'): ", if (parent_kind[k] == "sum") {
+              "give each a multiplier, or leave it blank for 1."
+            } else "its one branch is always taken.")
+  }
   branch <- comp & prob & !is.na(parent) & nzchar(parent)
   n_comp <- table(paste(nv$strategy, parent, sep = "\r")[branch])
   for (key in names(n_comp)[n_comp > 1L]) {
@@ -351,7 +384,20 @@
   nodes <- model$nodes
   nv <- model$node_values
   strategies <- model$strategies$name
-  for (nm in unique(nodes$name[nzchar(nodes$name) & nzchar(nodes$parent)])) {
+  kind <- nodes$kind %||% rep("", nrow(nodes))
+  parent_kind <- kind[match(nodes$parent, nodes$name)]
+  # A summation node's branch without a probability counts once, a label
+  # node's branch is always taken (item 185).
+  for (k in which(parent_kind %in% "label")) {
+    given <- nv$value == "probability" & nv$node == nodes$name[k]
+    if (any(given)) {
+      log$add("warning", "Tree values", nodes$name[k], "Node ", .pex_q(nodes$name[k]),
+              " follows the label node ", .pex_q(nodes$parent[k]), ", so everyone takes it: ",
+              "its probability is not used.")
+    }
+  }
+  chance <- nzchar(nodes$name) & nzchar(nodes$parent) & !parent_kind %in% c("sum", "label")
+  for (nm in unique(nodes$name[chance])) {
     lacking <- setdiff(strategies, nv$strategy[nv$value == "probability" & nv$node == nm])
     if (length(lacking) == 0L) next
     where <- if (length(lacking) > 1L && length(lacking) == length(strategies)) {
@@ -458,6 +504,7 @@
   list(type = model$type, strategies = strategies, K = length(strategies), cats = cats,
        cat_w = .pex_cat_weights(model), outs = outs, out_disc = rep(FALSE, length(outs)),
        kinds = kinds, nodes = nodes,
+       node_kind = model$nodes$kind %||% rep("", length(nodes)),
        root = tr$root, children = tr$children,
        chance = tr$walk[has_children], ends = ends, paths = paths,
        path_text = vapply(paths, function(p) {
@@ -511,18 +558,35 @@
     reach[, prep$root] <- 1
     for (i in prep$chance) {
       ch <- prep$children[[i]]
-      P <- matrix(0, R, length(ch))
+      kind <- prep$node_kind[i]
+      # A label node's one branch is always taken; a summation node's branches
+      # all happen, each probability a multiplier, 1 when blank (item 185).
+      if (identical(kind, "label")) {
+        reach[, ch] <- reach[, i]
+        next
+      }
+      P <- matrix(if (identical(kind, "sum")) 1 else 0, R, length(ch))
       comp_j <- NA_integer_
       for (q in seq_along(ch)) {
         cl <- st$prob[[ch[q]]]
         if (is.null(cl)) next
         if (cl$comp) comp_j <- q else P[, q] <- .pex_eval(cl$expr, env, R, cl$where, label)
       }
-      rest <- .pex_row_complement(P, comp_j, list(tree = TRUE, strategy = st$name,
-                                                  from = prep$nodes[i],
-                                                  states = prep$nodes[ch], label = label))
-      if (!is.null(rest)) P[, comp_j] <- rest
-      P[P < 0] <- 0
+      if (identical(kind, "sum")) {
+        bad <- which(!(P >= 0), arr.ind = TRUE)
+        if (nrow(bad) > 0L) {
+          stop("Strategy ", .pex_q(st$name), ", summation node ", .pex_q(prep$nodes[i]),
+               ": the multiplier of ", .pex_q(prep$nodes[ch[bad[1L, 2L]]]), " is ",
+               format(P[bad[1L, 1L], bad[1L, 2L]]), ", below 0 (", label(bad[1L, 1L]), ").",
+               call. = FALSE)
+        }
+      } else {
+        rest <- .pex_row_complement(P, comp_j, list(tree = TRUE, strategy = st$name,
+                                                    from = prep$nodes[i],
+                                                    states = prep$nodes[ch], label = label))
+        if (!is.null(rest)) P[, comp_j] <- rest
+        P[P < 0] <- 0
+      }
       reach[, ch] <- reach[, i] * P
     }
     # The expected value of each cost category, QALYs and life years.
@@ -650,19 +714,54 @@ pex_tree_rollback <- function(model, strategy = NULL) {
 # its branch shows the node's description and values in the strategy. With
 # `rollback`, the strategy's rows of pex_tree_rollback(), each node has its
 # expected cost and QALYs under it (D270).
-.pex_tree_diagram_svg <- function(model, strategy, rollback = NULL) {
+.pex_tree_diagram_svg <- function(model, strategy, rollback = NULL, collapse = NULL,
+                                  reduce = FALSE, labels = "name") {
   # Linked subtrees are drawn copied (item 106), when they can be.
   model <- tryCatch(.pex_tree_expand(model), error = \(e) model)
   nodes <- model$nodes
   if (nrow(nodes) == 0L) return(.pex_svg_note("Add nodes to see the tree."))
-  lay <- .pex_tree_layout(nodes)
-  if (is.null(lay)) {
+  if (is.null(.pex_tree_layout(nodes))) {
     return(.pex_svg_note("The tree cannot be drawn until its nodes are fixed: see the checks."))
   }
-  tr <- .pex_tree(nodes)
   if (is.na(strategy)) strategy <- ""
   nv <- model$node_values
   nv <- nv[nv$strategy == strategy, , drop = FALSE]
+  # Subtrees hidden (item 186): below the collapsed nodes, and with `reduce`
+  # below the branches whose probability is 0 in the strategy, such as the
+  # branches a policy does not choose.
+  full <- .pex_tree(nodes)
+  hide <- rep(FALSE, nrow(nodes))
+  if (isTRUE(reduce)) {
+    zero <- nodes$name %in% nv$node[nv$value == "probability" & trimws(nv$expression) == "0"]
+    hide <- hide | zero
+  }
+  folded <- nodes$name %in% collapse
+  for (i in full$walk) {
+    p <- full$parent[i]
+    if (p > 0L && (hide[p] || folded[p])) hide[i] <- TRUE
+  }
+  hide[full$root] <- FALSE
+  folded <- folded & !hide & lengths(full$children) > 0L
+  nodes <- nodes[!hide, , drop = FALSE]
+  lay <- .pex_tree_layout(nodes)
+  tr <- .pex_tree(nodes)
+  folded <- folded[!hide]
+  # Descriptions with {name} show the base value of a parameter or a
+  # calculation (item 186).
+  env <- tryCatch(.pex_base_env(model), error = \(e) NULL)
+  fill <- function(text) {
+    if (is.null(env) || !grepl("{", text, fixed = TRUE)) return(text)
+    m <- gregexpr("\\{[A-Za-z.][A-Za-z0-9._]*\\}", text)[[1L]]
+    if (m[1L] < 0) return(text)
+    keys <- regmatches(text, list(m))[[1L]]
+    vals <- vapply(keys, function(k) {
+      v <- get0(substr(k, 2L, nchar(k) - 1L), envir = env, inherits = FALSE)
+      if (is.numeric(v) && length(v) >= 1L) format(signif(v[1L], 4), big.mark = ",") else k
+    }, "")
+    regmatches(text, list(m)) <- list(vals)
+    text
+  }
+  nodes$description <- vapply(nodes$description, fill, "")
   cats <- model$cost_categories$name
   find <- function(node, value) {
     e <- nv$expression[nv$node == node & nv$value == value]
@@ -683,7 +782,11 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     nm <- nodes$name[i]
     p <- if (i == root) NA_character_ else find(nm, "probability")
     lines <- c(paste0(nm, if (nzchar(nodes$description[i])) paste0(": ", nodes$description[i])),
-               if (i != root) paste0("Probability: ", if (is.na(p)) "none, so 0" else p))
+               if (i != root) paste0("Probability: ", if (is.na(p)) "none, so 0" else p),
+               if (folded[i]) "Its branches are collapsed.")
+    shown <- if (identical(labels, "description") && nzchar(nodes$description[i])) {
+      nodes$description[i]
+    } else nm
     for (v in c(cats, "qaly", "ly")) {
       e <- find(nm, v)
       what <- switch(v, qaly = "QALYs", ly = "Life years", paste0("Cost, ", v))
@@ -696,11 +799,14 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     } else {
       j <- tr$parent[i]
       elbow <- x[j] + r + 24
-      grey <- is.na(p) || isTRUE(.pex_number(p) == 0)
+      # Blank is 1 under a summation node, unused under a label node (item 185).
+      pk <- (nodes$kind %||% rep("", nrow(nodes)))[j]
+      if (pk == "label") p <- NA_character_
+      grey <- (is.na(p) && !pk %in% c("sum", "label")) || isTRUE(.pex_number(p) == 0)
       branch <- sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f\" class=\"%s\"/>",
                         x[j] + r, y[j], elbow, y[i], x[i] - r, y[i], if (grey) "bz" else "br")
       mid <- (elbow + x[i] - r) / 2
-      texts <- paste0(label(mid, y[i] - 7, nm, "tn", 22L),
+      texts <- paste0(label(mid, y[i] - 7, shown, "tn", 22L),
                       if (!is.na(p)) label(mid, y[i] + 17, p, "tp", 24L))
     }
     if (!is.null(rollback)) {
@@ -711,8 +817,18 @@ pex_tree_rollback <- function(model, strategy = NULL) {
           format(round(rollback$qaly[k], 3), nsmall = 3, trim = TRUE), " QALYs"), "tv", 28L))
       }
     }
-    shape <- if (length(tr$children[[i]]) > 0L) {
-      sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r)
+    kind <- (nodes$kind %||% rep("", nrow(nodes)))[i]
+    shape <- if (folded[i]) {
+      # A collapsed node: a circle with a plus.
+      paste0(sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r),
+             sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"tk\">+</text>", x[i], y[i] + 4))
+    } else if (length(tr$children[[i]]) > 0L) {
+      paste0(sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r),
+             # A summation node and a label node are marked (item 185).
+             if (kind %in% c("sum", "label")) {
+               sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"tk\">%s</text>", x[i], y[i] + 4,
+                       if (kind == "sum") "&#931;" else "L")
+             })
     } else {
       sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f Z\" class=\"en\"/>", x[i] - r,
               y[i], x[i] + 9, y[i] - 10, x[i] + 9, y[i] + 10)
@@ -735,6 +851,7 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     ".en{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".tn{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
     ".tp{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
+    ".tk{font:bold 11px system-ui,sans-serif;fill:", .pex_palette()[1L], ";text-anchor:middle}",
     ".tv{font:11px system-ui,sans-serif;fill:", .pex_palette()[1L], ";text-anchor:middle;",
     "paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}",
     "</style>")
@@ -1534,6 +1651,9 @@ pex_risk_profile <- function(model, outcome = "qaly") {
   model <- .pex_read_model(model, "pex_risk_profile")
   fail <- function(...) stop("pex_risk_profile(): ", ..., call. = FALSE)
   if (model$type != "decision_tree") fail("the model must be a decision tree.")
+  if (any((model$nodes$kind %||% "") == "sum")) {
+    fail("the paths of a tree with summation nodes are not chances that add up to 1.")
+  }
   # Each end node's path: its probability and the payoffs along it.
   paths <- pex_run(model)$paths
   col <- if (outcome %in% setdiff(names(paths), c("strategy", "node", "path", "probability"))) {
@@ -1700,4 +1820,142 @@ pex_tree_policies <- function(model, decisions) {
   iv <- x$analysis_settings$threshold_strategy
   if (isTRUE(iv %in% names(first))) x$analysis_settings$threshold_strategy <- first[[iv]]
   .pex_as_model(x)
+}
+
+#' The best choice at each decision of a tree
+#'
+#' Runs every policy of a tree's decisions ([pex_tree_policies()]) and gives,
+#' for each strategy, the policy with the most net monetary benefit at a
+#' threshold and its choice at each decision node (item 183): the optimal
+#' policy as a table, as decision-analysis software gives it.
+#' [pex_diagram_svg()] with `reduce = TRUE` draws the reduced tree of a policy,
+#' with the chosen branches only.
+#'
+#' @inheritParams pex_tree_policies
+#' @param wtp The threshold; by default the model's.
+#' @param outcome `"nmb"` (net monetary benefit at `wtp`), `"qaly"` (most) or
+#'   `"cost"` (least).
+#'
+#' @return A data frame with a row per strategy and decision: `strategy`, the
+#'   best `policy` (the strategy of the policies' model), `decision`, the
+#'   chosen `branch`, and the policy's `cost`, `qaly` and `nmb`; attribute
+#'   `policies`, the policies' model.
+#' @seealso [pex_tree_policies()], [pex_diagram_svg()]
+#' @export
+#'
+#' @examples
+#' best <- pex_best_policy(pex_example("migraine_tree"), "Emergency room")
+#' best
+#' svg <- pex_diagram_svg(attr(best, "policies"), best$policy[1L], reduce = TRUE)
+pex_best_policy <- function(model, decisions, wtp = NULL, outcome = c("nmb", "qaly", "cost")) {
+  fn <- "pex_best_policy"
+  outcome <- match.arg(outcome)
+  model <- .pex_read_model(model, fn)
+  pol <- pex_tree_policies(model, decisions)
+  res <- pex_run(pol)$summary
+  wtp <- wtp %||% model$settings$wtp
+  score <- switch(outcome, nmb = wtp * res$qaly - res$cost, qaly = res$qaly, cost = -res$cost)
+  base <- sub(": .*$", "", res$strategy)
+  chosen_of <- function(name) strsplit(sub("^[^:]*: ", "", name), ", ", fixed = TRUE)[[1L]]
+  out <- do.call(rbind, lapply(unique(base), function(b) {
+    k <- which(base == b)
+    best <- k[which.max(score[k])]
+    data.frame(strategy = b, policy = res$strategy[best], decision = decisions,
+               branch = chosen_of(res$strategy[best]), cost = res$cost[best],
+               qaly = res$qaly[best], nmb = wtp * res$qaly[best] - res$cost[best],
+               stringsAsFactors = FALSE)
+  }))
+  structure(out, policies = pol, wtp = wtp)
+}
+
+#' Decision rules and risk attitudes over a tree's paths
+#'
+#' Ranks the strategies of a decision tree by rules other than the expected
+#' value (item 184): the worst outcome on any path that people take
+#' (maximin, the cautious choice), the best (maximax), the largest regret
+#' (minimax regret: the strategies share the tree, so at each end node that
+#' anyone reaches, a strategy's regret is how much worse its outcome there is
+#' than the best strategy's), and, with a risk tolerance, the certainty
+#' equivalent of an exponential utility, the sure
+#' value a decision maker who dislikes risk would take instead of the
+#' strategy's spread of outcomes (Raiffa 1968): -R log(sum p exp(-x / R)) for
+#' outcomes x with chances p and risk tolerance R. A larger R is closer to
+#' indifference to risk, where the certainty equivalent is the expected
+#' value.
+#'
+#' @param model A decision tree.
+#' @param outcome `"nmb"` (net monetary benefit at `wtp`), `"qaly"` or
+#'   `"cost"` (less is better: the rules take minus the cost).
+#' @param wtp The threshold of the net monetary benefit; by default the
+#'   model's.
+#' @param risk_tolerance For the certainty equivalent, the risk tolerance R,
+#'   in the outcome's units; `NULL` for none.
+#'
+#' @return A data frame with a row per strategy: `expected`, `worst`, `best`,
+#'   `regret` (the largest, as a positive amount) and, with a risk tolerance,
+#'   `certainty_equivalent`, in the outcome's units (costs as costs); attribute
+#'   `choice`, the strategy each rule picks.
+#' @references Raiffa H. Decision analysis: introductory lectures on choices
+#'   under uncertainty. Addison-Wesley; 1968.
+#' @seealso [pex_risk_profile()], [pex_tree_rollback()]
+#' @export
+#'
+#' @examples
+#' r <- pex_decision_rules(pex_example("migraine_tree"), "cost")
+#' r
+#' attr(r, "choice")
+pex_decision_rules <- function(model, outcome = c("nmb", "qaly", "cost"), wtp = NULL,
+                               risk_tolerance = NULL) {
+  fn <- "pex_decision_rules"
+  outcome <- match.arg(outcome)
+  model <- .pex_read_model(model, fn)
+  if (model$type != "decision_tree") {
+    stop(fn, "(): the model must be a decision tree.", call. = FALSE)
+  }
+  if (!is.null(risk_tolerance) &&
+      !(is.numeric(risk_tolerance) && length(risk_tolerance) == 1L && risk_tolerance > 0)) {
+    stop(fn, "(): 'risk_tolerance' must be a number above 0.", call. = FALSE)
+  }
+  if (any((model$nodes$kind %||% "") == "sum")) {
+    stop(fn, "(): the paths of a tree with summation nodes are not chances that add up to 1.",
+         call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  paths <- pex_run(model)$paths
+  paths <- if (is.data.frame(paths)) paths else do.call(rbind, paths)
+  x <- switch(outcome, nmb = wtp * paths$qaly - paths$cost, qaly = paths$qaly,
+              cost = -paths$cost)
+  taken <- paths$probability > 0
+  # Each end node's outcome in each strategy, at the end nodes anyone reaches.
+  ends <- unique(paths$node[taken])
+  strategies <- unique(paths$strategy)
+  pay <- vapply(strategies, \(s) x[paths$strategy == s][match(ends, paths$node[
+    paths$strategy == s])], numeric(length(ends)))
+  pay <- matrix(pay, length(ends), length(strategies))
+  regret <- apply(apply(pay, 1L, max) - pay, 2L, max)
+  out <- do.call(rbind, lapply(strategies, function(s) {
+    k <- paths$strategy == s & taken
+    p <- paths$probability[k] / sum(paths$probability[k])
+    v <- x[k]
+    row <- data.frame(strategy = s, expected = sum(p * v), worst = min(v), best = max(v),
+                      regret = regret[match(s, strategies)])
+    if (!is.null(risk_tolerance)) {
+      R <- risk_tolerance
+      m <- min(v)
+      # Shifted by the worst outcome, so that exp() cannot overflow.
+      row$certainty_equivalent <- m - R * log(sum(p * exp(-(v - m) / R)))
+    }
+    row
+  }))
+  pick <- function(col) out$strategy[which.max(out[[col]])]
+  choice <- c(expected = pick("expected"), maximin = pick("worst"), maximax = pick("best"),
+              minimax_regret = out$strategy[which.min(out$regret)],
+              if (!is.null(risk_tolerance)) c(certainty_equivalent = pick("certainty_equivalent")))
+  # Costs back as costs: the worst outcome is the highest cost.
+  if (outcome == "cost") {
+    for (col in intersect(c("expected", "worst", "best", "certainty_equivalent"), names(out))) {
+      out[[col]] <- -out[[col]]
+    }
+  }
+  structure(out, choice = choice, outcome = outcome)
 }

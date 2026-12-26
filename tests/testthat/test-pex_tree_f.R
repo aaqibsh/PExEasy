@@ -96,7 +96,7 @@ tree_set <- function(m, strategy, node, value, expression) {
 test_that("a decision tree has its sections, normalized as the other tables", {
   m <- tree_test()
   expect_identical(m$type, "decision_tree")
-  expect_named(m$nodes, c("name", "description", "parent"))
+  expect_named(m$nodes, c("name", "description", "parent", "link", "kind"))
   expect_named(m$node_values, c("strategy", "node", "value", "expression"))
   expect_identical(nrow(pex_model()$nodes), 0L)
   expect_identical(nrow(pex_model()$node_values), 0L)
@@ -849,4 +849,64 @@ test_that("pex_risk_profile() gives each strategy's chance of each payoff", {
   pdf(NULL)
   on.exit(grDevices::dev.off())
   expect_invisible(plot(rp))
+})
+
+test_that("summation and label nodes (item 185)", {
+  tree <- function(kind, prob_b = "") {
+    pex_model(type = "decision_tree", strategies = c("S", "T"),
+              nodes = data.frame(name = c("Root", "Visit", "A", "B"),
+                                 parent = c("", "Root", "Visit", "Visit"), kind = kind),
+              node_values = data.frame(
+                strategy = c("S", "S", "S", "S", "T", "T", "T"),
+                node = c("A", "B", "A", "B", "A", "A", "B"),
+                value = c("probability", "probability", "qaly", "qaly", "probability", "qaly",
+                          "qaly"),
+                expression = c("2", prob_b, "1", "0.5", "3", "1", "0.5")))
+  }
+  m <- tree(c("label", "sum", "", ""))
+  expect_equal(pex_run(m)$summary$qaly, c(2.5, 3.5))
+  v <- pex_validate(m)
+  expect_false(any(v$level == "warning" & grepl("counts as 0", v$message)))
+  expect_error(pex_decision_rules(m), "summation")
+  expect_true(grepl("&#931;", pex_diagram_svg(m, "S"), fixed = TRUE))
+  v <- pex_validate(tree(c("label", "sum", "", ""), "C"))
+  expect_true(any(grepl("need no complement", v$message)))
+  v <- pex_validate(tree(c("label", "label", "", "")))
+  expect_true(any(grepl("needs exactly one branch", v$message)))
+  v <- pex_validate(tree(c("odd", "sum", "", "")))
+  expect_true(any(grepl("kind 'odd'", v$message)))
+})
+
+test_that("pex_best_policy() gives the best choice at each decision (item 183)", {
+  best <- pex_best_policy(pex_example("migraine_tree"), "Emergency room")
+  expect_equal(nrow(best), 2L)
+  expect_true(all(best$branch %in% c("Relief in ER", "Hospitalization")))
+  pol <- attr(best, "policies")
+  expect_lt(nchar(pex_diagram_svg(pol, best$policy[1L], reduce = TRUE)),
+            nchar(pex_diagram_svg(pol, best$policy[1L])))
+})
+
+test_that("pex_decision_rules() ranks by worst, best and certainty equivalent (item 184)", {
+  m <- pex_example("migraine_tree")
+  r <- pex_decision_rules(m, "cost")
+  expect_true(all(r$worst >= r$expected & r$expected >= r$best))
+  r2 <- pex_decision_rules(m, "nmb", wtp = 20000, risk_tolerance = 500)
+  expect_true(all(r2$certainty_equivalent <= r2$expected))
+  expect_named(attr(r2, "choice"), c("expected", "maximin", "maximax", "minimax_regret",
+                                     "certainty_equivalent"))
+  expect_true(all(r2$regret >= 0))
+  r3 <- pex_decision_rules(m, "nmb", wtp = 20000, risk_tolerance = 1e9)
+  expect_equal(r3$certainty_equivalent, r3$expected, tolerance = 1e-4)
+  expect_error(pex_decision_rules(m, risk_tolerance = -1), "above 0")
+})
+
+test_that("tree diagrams collapse nodes and show values in labels (item 186)", {
+  m <- pex_example("migraine_tree")
+  inner <- unique(m$nodes$parent[nzchar(m$nodes$parent)])
+  full <- pex_diagram_svg(m)
+  folded <- pex_diagram_svg(m, collapse = inner[2L])
+  expect_lt(nchar(folded), nchar(full))
+  expect_true(grepl(">+<", folded, fixed = TRUE))
+  m$nodes$description[2L] <- "Costs {c_sumatriptan}"
+  expect_true(grepl("Costs 16", pex_diagram_svg(m, labels = "description"), fixed = TRUE))
 })

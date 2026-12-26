@@ -28554,11 +28554,20 @@ Built: `tp_fp()`, `surv_fp()`, `.pex_fp_cumhaz()`, `apply_or_surv()` (formulas, 
 
 Built: `pex_evppi(method, bins)` with `.pex_linear_fit()`, `.pex_binned_fit()`, `.pex_psa_calculations()`; `.pex_base_env(values)`; `pex_psa_drivers(calculations)`; in `R/pex_voi_f.R` `pex_psa_subset()`, `pex_psa_values()`, `pex_evppi_variance()`, `pex_metamodel()` and its plot; new `R/pex_stress_f.R` (`pex_stress_test()`, print, `pex_nearest_correlation()`, `pex_best_strategy()`); antithetic sampling (`.pex_psa_uniforms()`, draws, app, report, methods); `pex_bootstrap_fit(also)`; MCMC chains and `.pex_plot_chains()`; `pex_optimize(psa, seed)` and the frontier; app: EVPPI method select, stress test card. Tests written, not run: test-pex_voi_f.R, test-pex_stress_f.R (new), test-pex_calibrate_f.R, test-pex_optimize_f.R, test-pex_analysis_f.R, test-pex_fit_survival_f.R.
 
+## Batch 13 of the survey's other gaps (items 183-186; D361)
+
+Done: summation and label nodes (model column, checks, engine, diagram, grid), `pex_best_policy()`, `pex_decision_rules()` (maximin, maximax, minimax regret, certainty equivalent), diagram options (collapse, reduce, description labels with values) in R and the app, decision rules card. Tests written in test-pex_tree_f.R, not run (tests paused, D157). Smoke checks: summation tree QALYs 2.5 and 3.5 (2 x 1 + 0.5 and 3 x 1 + 0.5); migraine best policies choose relief in the ER; decision rules on costs: Caffeine-Ergotamine by every rule, Sumatriptan's largest regret 29.56; a risk tolerance of 500 lowers the NMB's certainty equivalents below the expected values.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+Batch 13 (26 December 2026, not run): test-pex_tree_f.R ("a decision tree
+has its sections"): the nodes have the columns `link` (linked subtrees,
+D346/item 106) and `kind` (summation and label nodes, D361) besides name,
+description and parent.
 
 T1, T6 (testing pass, 26 December 2026). Tests written without being run
 (D157) and stale since later decisions:

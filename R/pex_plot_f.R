@@ -2186,6 +2186,15 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'   with its name (`data-state`, `data-from`, `data-to`) and gives each arrow
 #'   a wider invisible stroke, so that the app knows which was clicked (D312).
 #'
+#' @param collapse For a decision tree, names of nodes whose branches are
+#'   hidden, each drawn with a plus (item 186), for a large tree.
+#' @param reduce For a decision tree, `TRUE` hides the branches whose
+#'   probability is 0 in the strategy, and the nodes after them: the reduced
+#'   tree of a policy from [pex_tree_policies()], with the chosen branches
+#'   only (item 183).
+#' @param labels For a decision tree, `"name"` (the default) writes each
+#'   node's name on its branch, `"description"` its description, in which
+#'   `{name}` shows the base value of a parameter or a calculation (item 186).
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
 #'   with each arrow rather than as markers, so the image defines no ids and
@@ -2200,8 +2209,10 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' events <- pex_diagram_svg(pex_example("ipd_sim"), strategy = "int")
 #' tree <- pex_diagram_svg(pex_example("migraine_tree"),
 #'                         strategy = "Sumatriptan")
-pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE) {
+pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE,
+                            collapse = NULL, reduce = FALSE, labels = c("name", "description")) {
   model <- .pex_read_model(model, "pex_diagram_svg")
+  labels <- match.arg(labels)
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
   if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
   if (model$type == "decision_tree") {
@@ -2209,7 +2220,8 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
     rb <- if (isTRUE(values) && strategy %in% model$strategies$name) {
       tryCatch(pex_tree_rollback(model, strategy), error = function(e) NULL)
     }
-    return(.pex_tree_diagram_svg(model, strategy, rb))
+    return(.pex_tree_diagram_svg(model, strategy, rb, collapse = collapse, reduce = reduce,
+                                 labels = labels))
   }
   st <- model$states
   S <- nrow(st)

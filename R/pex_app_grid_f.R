@@ -115,6 +115,9 @@
          # Linked subtrees (item 106).
          .pex_col("link", "Takes the branches of", "select", c("", nodes),
                   labels = c("(its own)", nodes), names_of = "name"),
+         # Summation and label nodes (item 185).
+         .pex_col("kind", "Kind", "select", .pex_node_kinds,
+                  labels = c("Chance", "Summation (all branches)", "Label (one branch)")),
          .pex_col("description", "Description"))
   },
   parameters = list(.pex_col("name", "Name"),

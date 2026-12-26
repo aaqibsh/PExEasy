@@ -100,7 +100,7 @@
                   perspective = "payer"),
   patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
   # `link`: the node whose branches this node takes, kept in step (item 106).
-  nodes = list(name = "", description = "", parent = "", link = ""),
+  nodes = list(name = "", description = "", parent = "", link = "", kind = ""),
   node_values = list(strategy = "", node = "", value = "", expression = "")
 )
 
