@@ -1197,6 +1197,11 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
                     "llr", caption = "Events per patient", code = 2L),
+    if (!is.null(res$resources)) {
+      c(.pex_html_table(.pex_res_table(res$resources), paste0("ll", strrep("r", 9L)),
+                        caption = "Shared resources", code = 2L),
+        paste0("<p>", .pex_res_note, "</p>"))
+    },
     if (!is.null(res$by_state)) .pex_report_by_state(res),
     if (!is.null(res$state_trace)) {
       c("<h3>Patients in each health state</h3>",

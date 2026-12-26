@@ -127,6 +127,11 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     if (is.data.frame(res$by_state)) {
       add("By state", res$by_state, "Each strategy's results by health state.")
     }
+    if (is.data.frame(res$resources)) {
+      add("Resource use", res$resources,
+          paste("The use of each resource of units that a strategy's patients share, over",
+                "time from the start to its last change; times in years (D339)."))
+    }
     if (type %in% c("markov", "psm")) {
       h <- model$settings$cycle_length
       trace <- do.call(rbind, lapply(names(res$trace), function(s) {

@@ -28458,11 +28458,25 @@ D337. The `functions` section (template, `pex_model(functions = )`, `.pex_norm_f
 
 D338. `pkgdown/index.md`, `pkgdown/extra.css`, `pkgdown/assets/img/*.webp` (from `tools/pex_site_shots.js`), articles `features.Rmd`, `examples.Rmd`, `r-users.Rmd`, `_pkgdown.yml` (home, menu), README links, `#example=` links (`pex-web.js`, `input$example_link` in `.pex_server()`, one test), live check pages. Checked: the home page, *Features*, *Examples* and *For R users* built locally and looked at in Chromium at 1360 and 390 pixels wide (no failed requests, nothing external); `check_pkgdown()`; the link test (2 expectations). Not checked: the web build's example link in a browser (the preview will show it). MASTER rows 110-117 added: 110 done; 111-117, proposed on 26 Dec, chosen as the doable items to build next.
 
+## 11.223 Statistics of the resources the patients share (item 107)
+
+D339. `R/pex_des_resources_f.R` (`.pex_res_inputs()`, `.pex_res_entry()`, `.pex_res_record()`, `.pex_res_seize()`, `.pex_res_release()`, `.pex_res_summary()`, `.pex_res_table()`, `.pex_res_note`); `.pex_des_rename()`, the release action, `.pex_des_args(res_log)`, `.pex_des_engine()`, `.pex_des_results()`; the app (*Simulated patients*: table and note), the report, the workbook (*Resource use*). Checked: `beds_sim` (int: 312.6 of 650 beds in use on average, 650 at most, 97 patients queued, mean wait 0.62 years; noint: 327.5, 166 queued, 1.66 years); costs, QALYs and life years identical to the run before the change, with `load_all()` and installed; a PSA of 2 samples runs installed; the report has the table; `ssd_sim` has no `$resources`. New tests: test-pex_des_resources_f.R (10 expectations). Changed tests (see the list): three expectations of test-pex_des_f.R's translation test.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+11.223 (D339; test-pex_des_f.R, "resource functions, release and
+next_event_time() are written for WARDEN's constrained engine"): the
+translation writes `seize(beds)` as `.pex_res_seize(beds, "beds")` and a
+release as `.pex_res_release(beds, "beds", ...)`, so two expected texts
+read so (lines 2760 and 2765, and 2777 for a release without an event).
+In the same test, the expectation for `shared_add(count, patient)` reads
+`shared_incr(count, pat_i)`: D324 (11.191) writes the patient's number as
+`pat_i` and this line was left with `i`, so the test failed since then.
+Run once, passes (16 expectations).
 
 11.213 (D335; test-pex_expr_f.R, "plogis() and pnorm() give probabilities
 from logits and probits"): formulas now take the d, p and q functions of

@@ -1459,7 +1459,7 @@
 
 # Renames PExEasy's built-in names to WARDEN's and calls the functions of
 # stats as stats::f, and mvrnorm() as MASS's, in a checked formula. The
-# functions of resources become WARDEN's (seize() is WARDEN's own).
+# functions of resources become WARDEN's, and seize() .pex_res_seize() (D339).
 .pex_des_rename <- function(expr) {
   if (is.symbol(expr)) {
     nm <- as.character(expr)
@@ -1476,6 +1476,10 @@
   }
   if (identical(fn, as.name("shared_add"))) {
     return(call("shared_incr", expr[[2L]], .pex_des_rename(expr[[3L]])))
+  }
+  # WARDEN's seize() through .pex_res_seize(), which logs a base case's use.
+  if (identical(fn, as.name("seize"))) {
+    return(call(".pex_res_seize", expr[[2L]], as.character(expr[[2L]])))
   }
   # The patient's value (checked: the name of a variable, in quotes).
   if (identical(fn, as.name("patient_value"))) {
@@ -1904,9 +1908,9 @@
         call("<-", call("$", as.name(target), as.name("random_n")), number)
       },
       release = if (nzchar(rx$expression[k])) {
-        call("release", as.name(target), resume_event = rx$expression[k])
+        call(".pex_res_release", as.name(target), target, resume_event = rx$expression[k])
       } else {
-        call("release", as.name(target))
+        call(".pex_res_release", as.name(target), target)
       })
     # A time scheduled at the start is checked after its row, in a block that
     # the start's block takes apart where the row has no condition.
@@ -2118,9 +2122,10 @@
 # (runs x parameters). The values that differ between runs are chosen by
 # `index`: WARDEN's `sens` (one-way and scenario runs, which simulate the
 # same patients) or `simulation` (PSA samples and repeated runs, each with
-# its own patients). `psa_bool` is TRUE in a PSA's runs only.
+# its own patients). `psa_bool` is TRUE in a PSA's runs only. `res_log` is
+# the environment that keeps a base case's use of resources of units (D339).
 .pex_des_args <- function(prep, pm, run_labels = NULL, index = "sens", ipd = 0L,
-                          psa_bool = index == "simulation") {
+                          psa_bool = index == "simulation", res_log = NULL) {
   R <- nrow(pm)
   label <- .pex_label_fun(run_labels)
   env <- new.env(parent = prep$sandbox)
@@ -2165,8 +2170,9 @@
     list(call("<-", as.name("patient_data"), prep$patient_data))
   }
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
-  common_all <- as.call(c(list(as.name("{")), constants, rates, resources, patient_data,
-                          prep$cycle_items, run_items, .pex_des_draw(prep)))
+  logged <- if (any(prep$resource_kinds == "units")) .pex_res_inputs(res_log)
+  common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
+                          patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
          common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
          init_event_list = prep$init, evt_react_list = prep$react),
@@ -2419,8 +2425,12 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
   index <- if (psa || replicate) "simulation" else "sens"
+  # A base case keeps the use of its resources of units (D339).
+  res_log <- if (keep_patients && any(prep$resource_kinds == "units")) {
+    new.env(parent = emptyenv())
+  }
   args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
-                        psa_bool = psa)
+                        psa_bool = psa, res_log = res_log)
   # Some of a PSA's samples (D331): each keeps its random numbers and row of
   # values, so the rows run are those of the whole run; the others stay 0.
   rows <- seq_len(R)
@@ -2465,6 +2475,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     }
   }
   if (keep_patients) out <- c(out, .pex_des_patients(prep, sims[[1L]]))
+  if (!is.null(res_log)) out$resources <- .pex_res_summary(res_log, strategies)
   out
 }
 
@@ -2936,7 +2947,8 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                  outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
                  events = out$events, patients = out$patients,
                  by_state = if (is.data.frame(out$by_state)) out$by_state,
-                 state_trace = out$state_trace, trace = NULL, cycles = out$years$cycles,
+                 state_trace = out$state_trace, resources = out$resources, trace = NULL,
+                 cycles = out$years$cycles,
                  cycles_by_category = out$years$by_category, survival = out$survival,
                  histories = out$histories,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),

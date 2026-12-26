@@ -2912,6 +2912,9 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("res_des_note"),
       .pex_table_div("res_des_mc"),
       .pex_table_div("res_des_events"),
+      # The use of the resources of units that patients share (D339).
+      .pex_table_div("res_des_resources"),
+      shiny::uiOutput("res_des_resources_note"),
       .pex_table_div("res_des_outcomes"),
       # The spread of each patient's outcomes and the first patients'
       # histories (D305).
@@ -7161,6 +7164,16 @@ pexeasy_app <- function(model = NULL) {
                                                    r$histories$strategy)) {
         input$res_hist_strategy
       }, n = 20)
+    })
+    output$res_des_resources <- shiny::renderTable({
+      r <- need_results()$resources
+      if (is.null(r)) return(NULL)
+      .pex_res_table(r)
+    }, align = paste0("ll", strrep("r", 9L)), caption = "Shared resources",
+    caption.placement = "top")
+    output$res_des_resources_note <- shiny::renderUI({
+      if (is.null(need_results()$resources)) return(NULL)
+      shiny::p(class = "text-muted", .pex_res_note)
     })
     output$res_des_events <- shiny::renderTable({
       ev <- need_results()$events

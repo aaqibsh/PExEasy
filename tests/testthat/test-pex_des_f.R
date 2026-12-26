@@ -2755,13 +2755,14 @@ test_that("resource functions, release and next_event_time() are written for WAR
   expect_identical(deparse1(.pex_des_rename(quote(had_to_queue(beds) + queue_time(beds)))),
                    "beds$had_to_queue() + beds$queue_wait_time_current()")
   expect_identical(deparse1(.pex_des_rename(quote(shared_add(count, patient) + shared_value(count)))),
-                   "shared_incr(count, i) + count$value()")
-  expect_identical(deparse1(.pex_des_rename(quote(seize(beds)))), "seize(beds)")
+                   "shared_incr(count, pat_i) + count$value()")
+  expect_identical(deparse1(.pex_des_rename(quote(seize(beds)))),
+                   ".pex_res_seize(beds, \"beds\")")
   m <- beds_model()
   m$reactions$expression[5] <- "next_event_time() - 1"
   prep <- .pex_des_prepare(m)
   code <- paste(deparse(prep$react$death$react), collapse = " ")
-  expect_match(code, "release(beds, resume_event = \"ill\")", fixed = TRUE)
+  expect_match(code, ".pex_res_release(beds, \"beds\", resume_event = \"ill\")", fixed = TRUE)
   ill <- gsub("\\s+", " ", paste(deparse(prep$react$ill$react), collapse = " "))
   expect_match(ill, "next_event_pt()$time - 1", fixed = TRUE)
   expect_false(grepl("next_event()", ill, fixed = TRUE))
@@ -2773,7 +2774,7 @@ test_that("resource functions, release and next_event_time() are written for WAR
   blank <- beds_model()
   blank$reactions$expression[7] <- ""
   expect_match(paste(deparse(.pex_des_prepare(blank)$react$death$react), collapse = " "),
-               "release(beds)", fixed = TRUE)
+               ".pex_res_release(beds, \"beds\")", fixed = TRUE)
   args <- .pex_des_args(.pex_des_prepare(beds_model()), rbind(.pex_base_values(beds_model())))
   expect_true(args$constrained)
   ca <- paste(deparse(args$common_all_inputs), collapse = " ")
