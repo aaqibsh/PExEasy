@@ -1665,6 +1665,7 @@ pexeasy_app <- function(model = NULL) {
       "Vaccination: protection that wanes (illustrative)" = "vaccination"),
     "Partitioned survival" = c(
       "Advanced cancer (illustrative)" = "cancer_psm",
+      "Advanced cancer: severity weight and distributional analysis" = "cancer_severity",
       "Two lines of cancer treatment, three patients (hesim)" = "lines_psm"),
     "Decision trees" = c(
       "Diet or exercise: a first decision tree" = "diet_tree",

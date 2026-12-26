@@ -887,6 +887,16 @@ test_that("the knee replacement example gives the costs and QALYs of rdecision's
   expect_equal(s$qaly * 1.035^(1 / 24), c(5.30898293579666, 5.32329162123058))
 })
 
+test_that("the severity example weighs the cancer model's QALYs by 1.2 (D334)", {
+  m <- pex_example("cancer_severity")
+  expect_equal(pex_run(m)$summary$qaly, pex_run(pex_example("cancer_psm"))$summary$qaly)
+  expect_equal(m$analysis_settings$general_qalys, 11.7552)
+  expect_equal(unname(pex_general_qalys("United Kingdom", 65, pex_utility_norms())), 11.7552,
+               tolerance = 1e-5)
+  expect_output(print(pex_severity(pex_run(m))), "QALY weight +1.2")
+  expect_identical(nrow(pex_dcea(m)$summary), 1L)
+})
+
 test_that("the two lines example gives hesim's QALYs and life years for its patients (D333)", {
   m <- pex_example("lines_psm")
   expect_false(any(pex_validate(m)$severity == "error"))

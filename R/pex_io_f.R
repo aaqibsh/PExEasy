@@ -901,6 +901,12 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   hazards by hazard ratios, and it is given until progression. Monthly
 #'   cycles over 20 years. The tests compare it with a direct computation from
 #'   its curves.
+#' * `"cancer_severity"`: `"cancer_psm"` with the analysis settings that NICE's
+#'   severity weight ([pex_severity()]) and a distributional analysis
+#'   ([pex_dcea()]) need: the expected QALYs of the general population of the
+#'   same age (65) and sex (half men) in the United Kingdom, discounted as the
+#'   model's, and 2,000 patients treated a year. The weight of 1.2 brings the
+#'   new drug's ICER under the threshold.
 #' * `"lines_psm"`: the partitioned survival model of hesim's vignette
 #'   "Partitioned survival models" (Incerti and Jansen): three strategies for
 #'   a cancer treated in two lines, with four states from three Weibull
@@ -1199,7 +1205,8 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker",
-                                 "sick_sicker_time", "vaccination", "cancer_psm", "lines_psm",
+                                 "sick_sicker_time", "vaccination", "cancer_psm", "cancer_severity",
+                                 "lines_psm",
                                  "diet_tree", "migraine_tree", "tegaderm_tree",
                                  "screening_tree", "ssd_sim",
                                  "sick_sicker_microsim", "markov_sim", "thr_sim",
@@ -1220,6 +1227,7 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   sick_sicker_time = .pex_example_sick_sicker_time(),
                   vaccination = .pex_example_vaccination(),
                   cancer_psm = .pex_example_cancer_psm(),
+                  cancer_severity = .pex_example_cancer_severity(),
                   lines_psm = .pex_example_lines_psm(),
                   diet_tree = .pex_example_diet_tree(),
                   migraine_tree = .pex_example_migraine_tree(),
@@ -1914,6 +1922,24 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
       input = c("hr_os", "discount_costs", "discount_effects", "time_horizon"),
       value = c("1", "0.015", "0.015", "10"))
   )
+}
+
+# The illustrative cancer model with NICE's severity weight and a
+# distributional analysis ready to run (D334): the analysis settings hold the
+# general population's QALYs of a UK cohort aged 65, half men,
+# pex_general_qalys("United Kingdom", 65, pex_utility_norms()) with the
+# model's discounting (11.7552), and 2,000 patients treated a year.
+.pex_example_cancer_severity <- function() {
+  m <- .pex_example_cancer_psm()
+  m$name <- "Advanced cancer: severity weight and distributional analysis (illustrative)"
+  m$description <- paste(
+    m$description, "The analysis settings give the expected QALYs of people of the",
+    "same age (65) and sex (half men) in the United Kingdom, for NICE's severity",
+    "weight, and 2,000 patients treated a year, for the distributional analysis",
+    "by deprivation in England.")
+  m$analysis_settings <- pex_analysis_settings(general_qalys = 11.7552,
+                                               population_people = 2000)
+  m
 }
 
 # hesim's partitioned survival model of two lines of treatment (vignette

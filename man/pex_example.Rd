@@ -6,11 +6,12 @@
 \usage{
 pex_example(
   name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicker", "sick_sicker_time",
-    "vaccination", "cancer_psm", "lines_psm", "diet_tree", "migraine_tree",
-    "tegaderm_tree", "screening_tree", "ssd_sim", "sick_sicker_microsim", "markov_sim",
-    "thr_sim", "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
-    "colon_cycles_sim", "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim",
-    "ssd_streams_sim", "ebc_psa_sim", "beds_sim", "chronic_sim")
+    "vaccination", "cancer_psm", "cancer_severity", "lines_psm", "diet_tree",
+    "migraine_tree", "tegaderm_tree", "screening_tree", "ssd_sim",
+    "sick_sicker_microsim", "markov_sim", "thr_sim", "cancer_sim", "exacerbations",
+    "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
+    "no_cycles_sim", "ranges_sim", "ssd_streams_sim", "ebc_psa_sim", "beds_sim",
+    "chronic_sim")
 )
 }
 \arguments{
@@ -86,6 +87,12 @@ standard care follow Weibull curves, the new drug multiplies their
 hazards by hazard ratios, and it is given until progression. Monthly
 cycles over 20 years. The tests compare it with a direct computation from
 its curves.
+\item \code{"cancer_severity"}: \code{"cancer_psm"} with the analysis settings that NICE's
+severity weight (\code{\link[=pex_severity]{pex_severity()}}) and a distributional analysis
+(\code{\link[=pex_dcea]{pex_dcea()}}) need: the expected QALYs of the general population of the
+same age (65) and sex (half men) in the United Kingdom, discounted as the
+model's, and 2,000 patients treated a year. The weight of 1.2 brings the
+new drug's ICER under the threshold.
 \item \code{"lines_psm"}: the partitioned survival model of hesim's vignette
 "Partitioned survival models" (Incerti and Jansen): three strategies for
 a cancer treated in two lines, with four states from three Weibull

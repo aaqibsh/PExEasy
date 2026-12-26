@@ -28382,6 +28382,10 @@ No code change. MASTER item 89 Not planned; CLAUDE.md's to-do updated.
 
 R/pex_io_f.R (`.pex_example_lines_psm()`, name, source, docs), R/pex_app_f.R (list), tests/testthat/test-pex_io_f.R (hesim's undiscounted QALYs and life years; passes when run alone), tools/pex_crossvalidate.R (block `hesim_lines_psm`, 27 rows, all agree when run alone). The user asked for the examples proposed on 25 December; this one covers the second gap (subgroups) too.
 
+## 11.203 An example of the severity weight and the distributional analysis (D334)
+
+R/pex_io_f.R (`.pex_example_cancer_severity()`, name, docs), R/pex_app_f.R (list), tests/testthat/test-pex_io_f.R (passes when run alone). The examples proposed on 25 December, as built: hesim's partitioned survival vignette (`lines_psm`, D333, which also shows subgroups), this one; budget impact with market shares (`hiv`) and calibration (`thr`) were already in examples.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
