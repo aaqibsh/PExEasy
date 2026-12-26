@@ -1250,6 +1250,10 @@ pexeasy_app <- function(model = NULL) {
     c("ifelse(test, yes, no)", "Choose a value", "ifelse(cycle <= 2, 2086.5, 0)"),
     c("min(), max()", "Smallest or largest value", "min(p_death * 3, 1)"),
     c("exp(), log(), sqrt(), abs(), round()", "Mathematical functions", "exp(-rate * cycle_length)"),
+    c("gamma(), lgamma(), beta(), choose(), sin(), cos(), atan(), ...",
+      paste("The gamma and beta functions and their logarithms, digamma(), choose(),",
+            "factorial(), and the trigonometric and hyperbolic functions, as in R"),
+      "gamma(1 + 1 / shape) * scale"),
     c("plogis(x), pnorm(x)",
       "Probability from a logit or a probit (logistic and standard normal distribution functions)",
       "plogis(b0 + b_age * age)"),
@@ -9137,6 +9141,8 @@ pexeasy_app <- function(model = NULL) {
       }
       m <- pex_example(id)
       replace_model(m)
+      if (id %in% names(.pex_example_aliases)) id <- .pex_example_aliases[[id]]
+      shiny::updateSelectInput(session, "example", selected = id)
       shiny::showNotification(paste0("Opened the example: ", m$name, "."), type = "message",
                               duration = 8)
     })

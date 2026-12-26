@@ -2224,7 +2224,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
             "tree models; a simulation's formulas cannot use them.")
     return(invisible())
   }
-  builtin <- c(.pex_operators, .pex_math_funs, .pex_stats_funs, .pex_he_funs)
+  builtin <- c(.pex_operators, .pex_math_funs, .pex_special_funs, .pex_stats_funs,
+               .pex_he_funs)
   taken <- c(model$parameters$name, model$calculations$name, unique(model$tables$name))
   .pex_check_identifiers(log, "Functions", "Function", f$name)
   defs <- .pex_function_defs(model)

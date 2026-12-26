@@ -544,6 +544,19 @@ test_that("plogis() and pnorm() give probabilities from logits and probits", {
   expect_true(all(c("plogis", "pnorm") %in% .pex_reserved_names()))
 })
 
+test_that("formulas take the gamma, beta and trigonometric functions, whose names stay free", {
+  env <- new.env(parent = .pex_sandbox())
+  env$shape <- c(1, 2, 0.5)
+  env$beta <- 3
+  ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, 3L, "t")
+  expect_equal(ev("gamma(1 + 1 / shape)"), gamma(1 + 1 / c(1, 2, 0.5)))
+  expect_equal(ev("beta(shape, beta) + choose(5, 2)"), beta(c(1, 2, 0.5), 3) + 10)
+  expect_equal(ev("sin(shape)^2 + cos(shape)^2"), c(1, 1, 1))
+  expect_silent(.pex_check_ast(.pex_parse("lgamma(beta) * atan(gamma)", "t"),
+                               c("beta", "gamma"), character(), "t"))
+  expect_false(any(c("gamma", "beta", "sin") %in% .pex_reserved_names()))
+})
+
 test_that("the formula checker allows waning_hr() with its four values and a type in quotes", {
   syms <- c("hr", "time", "cycle_length", "t0")
   ok <- c("waning_hr(hr, time, 3, 2)",

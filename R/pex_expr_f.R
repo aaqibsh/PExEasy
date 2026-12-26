@@ -13,6 +13,14 @@
                     "abs", "floor", "ceiling", "round", "trunc", "sign",
                     "pmin", "pmax", "min", "max", "ifelse")
 
+# The gamma, beta and trigonometric functions (item 116), elementwise like
+# the others. Unlike those, their names stay free for parameters, as models
+# often name one beta or gamma: R looks up the function of a call past any
+# value that is not a function.
+.pex_special_funs <- c("gamma", "lgamma", "digamma", "beta", "lbeta", "choose", "factorial",
+                       "lfactorial", "sin", "cos", "tan", "asin", "acos", "atan",
+                       "sinh", "cosh", "tanh")
+
 # The density, distribution and quantile functions of common distributions
 # (item 95), such as plogis() for the probability from a logit, as of a
 # logistic regression or a cure fraction (D110). Their numbers are
@@ -180,7 +188,7 @@
 # its elements (D130).
 .pex_des_funs <- c(
   .pex_operators, "&&", "||", "%in%", "if", "[", "[[", ":", .pex_math_funs,
-  "is.na", "is.finite", "as.numeric", "as.integer", "unlist",
+  .pex_special_funs, "is.na", "is.finite", "as.numeric", "as.integer", "unlist",
   "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
   "which.min", "which.max", "findInterval", "any", "all",
   "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", "draw_n",
@@ -1257,7 +1265,7 @@ surv_spline_normal <- function(time, gamma, knots) {
 .pex_sandbox <- function() {
   env <- new.env(parent = emptyenv())
   base_funs <- c(.pex_operators,
-                 setdiff(.pex_math_funs, c("min", "max", "ifelse")))
+                 setdiff(.pex_math_funs, c("min", "max", "ifelse")), .pex_special_funs)
   for (f in base_funs) assign(f, get(f, envir = baseenv()), envir = env)
   env$min <- pmin
   env$max <- pmax
@@ -1476,7 +1484,8 @@ surv_spline_normal <- function(time, gamma, knots) {
 # `curve` is TRUE for the curves of a partitioned survival model, the only
 # formulas that can use surv_from_tp() (D129).
 .pex_check_ast <- function(expr, symbols, tables, where, curve = FALSE) {
-  allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_stats_funs, .pex_he_funs)
+  allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_special_funs, .pex_stats_funs,
+                     .pex_he_funs)
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   walk <- function(e) {
     if (is.numeric(e)) {
@@ -1732,5 +1741,6 @@ surv_spline_normal <- function(time, gamma, knots) {
 # The names the grid suggests in formula cells (D308): the model's, then
 # these functions.
 .pex_formula_functions <- function() {
-  sort(unique(c(setdiff(.pex_math_funs, .pex_operators), .pex_stats_funs, .pex_he_funs)))
+  sort(unique(c(setdiff(.pex_math_funs, .pex_operators), .pex_special_funs, .pex_stats_funs,
+                .pex_he_funs)))
 }

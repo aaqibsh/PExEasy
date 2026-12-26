@@ -28462,6 +28462,10 @@ D338. `pkgdown/index.md`, `pkgdown/extra.css`, `pkgdown/assets/img/*.webp` (from
 
 D339. `R/pex_des_resources_f.R` (`.pex_res_inputs()`, `.pex_res_entry()`, `.pex_res_record()`, `.pex_res_seize()`, `.pex_res_release()`, `.pex_res_summary()`, `.pex_res_table()`, `.pex_res_note`); `.pex_des_rename()`, the release action, `.pex_des_args(res_log)`, `.pex_des_engine()`, `.pex_des_results()`; the app (*Simulated patients*: table and note), the report, the workbook (*Resource use*). Checked: `beds_sim` (int: 312.6 of 650 beds in use on average, 650 at most, 97 patients queued, mean wait 0.62 years; noint: 327.5, 166 queued, 1.66 years); costs, QALYs and life years identical to the run before the change, with `load_all()` and installed; a PSA of 2 samples runs installed; the report has the table; `ssd_sim` has no `$resources`. New tests: test-pex_des_resources_f.R (10 expectations). Changed tests (see the list): three expectations of test-pex_des_f.R's translation test.
 
+## 11.224 Gamma, beta and trigonometric functions in formulas (item 116)
+
+D340. R/pex_expr_f.R (`.pex_special_funs`, the checker, `.pex_des_funs`, the sandbox, `.pex_formula_functions()`), R/pex_model_f.R (user functions), the formula reference row. Also: a link from the website's examples now selects the example in Start's list. Checked: the new test (5 expectations); the HIV example with a parameter `beta` and `gamma(2)` in a formula runs with the original's results and no errors; the example link's test (2 expectations).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
