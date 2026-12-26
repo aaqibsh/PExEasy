@@ -2592,18 +2592,27 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     survival = .pex_des_survival(strategies, arm[last],
                                  md[["evttime"]][last] - arrival[last]),
     # The first patients' events, for their histories (D305).
-    histories = .pex_des_histories(md)
+    histories = .pex_des_histories(md, prep)
   )
 }
 
 # Each event of the first `n` patients of each strategy (D305), from WARDEN's
-# patient-level data `md`: strategy, patient, event and time.
-.pex_des_histories <- function(md, n = 50L) {
+# patient-level data `md`: strategy, patient, event, time, the time of the
+# patient's next event (`until`), the discounted life years to it, and each
+# outcome's discounted value from the event to the next, at the event
+# included (D343).
+.pex_des_histories <- function(md, prep, n = 50L) {
   keep <- as.integer(md[["pat_id"]]) <= n
-  data.frame(strategy = as.character(md[["arm"]][keep]),
-             patient = as.integer(md[["pat_id"]][keep]),
-             event = as.character(md[["evtname"]][keep]), time = md[["evttime"]][keep],
-             stringsAsFactors = FALSE)
+  out <- data.frame(strategy = as.character(md[["arm"]][keep]),
+                    patient = as.integer(md[["pat_id"]][keep]),
+                    event = as.character(md[["evtname"]][keep]), time = md[["evttime"]][keep],
+                    until = if (is.null(md[["nexttime"]])) NA_real_ else md[["nexttime"]][keep],
+                    life_years = if (is.null(md[["lys"]])) NA_real_ else md[["lys"]][keep],
+                    stringsAsFactors = FALSE)
+  for (v in setdiff(prep$outcomes$variable, names(out))) {
+    if (is.numeric(md[[v]])) out[[v]] <- md[[v]][keep]
+  }
+  out
 }
 
 # Each year's results of a run, from WARDEN's patient-level data `md`. Year

@@ -2940,6 +2940,10 @@ pexeasy_app <- function(model = NULL) {
       shiny::selectInput("res_hist_strategy", "Patient histories of", character(0),
                          width = "14rem"),
       .pex_plot_output("res_des_histories", 420, readout = TRUE),
+      # One patient of that strategy, step by step (D343).
+      shiny::numericInput("res_follow_patient", "Follow patient", 1, min = 1, max = 50,
+                          step = 1, width = "10rem"),
+      .pex_table_div("res_follow"),
       shiny::downloadButton("dl_patients", "Download patient data (.csv)",
                             class = "align-self-start"))),
     des_only(bslib::card(
@@ -7196,6 +7200,29 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(need_results()$resources)) return(NULL)
       shiny::p(class = "text-muted", .pex_res_note)
     })
+    output$res_follow <- shiny::renderTable({
+      r <- need_results()
+      shiny::validate(shiny::need(is.data.frame(r$histories), "Run the simulation."))
+      st <- input$res_hist_strategy
+      if (!isTRUE(st %in% r$model$strategies$name)) st <- NULL
+      p <- input$res_follow_patient
+      d <- tryCatch(pex_patient_history(r, st, if (isTRUE(is.finite(p))) round(p) else 1L),
+                    error = function(e) conditionMessage(e))
+      shiny::validate(shiny::need(!is.character(d), sub("^pex_patient_history\\(\\): ", "", d)))
+      oc <- unique(r$outcomes[c("variable", "kind")])
+      out <- data.frame(Event = d$event, Time = .pex_fmt(d$time, 2),
+                        `Next event at` = .pex_fmt(d$until, 2),
+                        `Life years` = .pex_fmt(d$life_years, 3), check.names = FALSE)
+      for (v in intersect(oc$variable, names(d))) {
+        out[[v]] <- if (oc$kind[oc$variable == v][1L] == "cost") .pex_fmt_cost(d[[v]]) else
+          .pex_fmt(d[[v]], 3)
+      }
+      out$`Cost so far` <- .pex_fmt_cost(d$cost_so_far)
+      out$`QALYs so far` <- .pex_fmt(d$qaly_so_far, 3)
+      out$`Life years so far` <- .pex_fmt(d$ly_so_far, 3)
+      out
+    }, caption = "One patient, step by step (discounted, from each event to the next)",
+    caption.placement = "top")
     output$res_des_events <- shiny::renderTable({
       ev <- need_results()$events
       tab <- data.frame(Event = unique(ev$event))

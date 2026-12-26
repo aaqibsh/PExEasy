@@ -216,7 +216,7 @@ submodels of general simulation platforms.
 | 108 | Video tutorials | Short screen recordings of building and analyzing a model; 5 tools (N19). Done as T27, just before the release. | Med | M | In T27 |
 | 109 | Discount rates in the one-way analysis and PSA | Today only in scenarios; 2 tools (G16). | Low | S | Done |
 | 110 | A home page that shows the tool | The website opens on a product page rather than the package's README: the app's results, how it works, the four kinds of model opening examples, what was checked; with pages of every feature, of the examples (each opens in the app) and for R users. Your request, 26 Dec. | Med | M | Done |
-| 111 | Follow one simulated patient | A simulated patient's events, their times and outcomes, step by step, to check and explain a simulation; survey M15, M14. Proposed on 26 Dec; building. | Med | M | Chosen |
+| 111 | Follow one simulated patient | A simulated patient's events, their times and outcomes, step by step, to check and explain a simulation; survey M15, M14. Proposed on 26 Dec; building. | Med | M | Done |
 | 112 | A formula plotted over time | Any formula of the model (a transition, a curve, a cost) drawn over the time horizon for each strategy; survey K16. Proposed on 26 Dec; building. | Med | S | Done |
 | 113 | Find and replace across formulas | One name or number changed in every formula at once, with a preview; survey L19. Proposed on 26 Dec; building. | Low | S | Done |
 | 114 | Ready-made model pieces | Common pieces (death from other causes, a tunnel of states, a waning effect, an adverse event) added in one click; survey L14. Proposed on 26 Dec; building. | Med | M | Chosen |

@@ -1854,6 +1854,18 @@ test_that("find and replace changes every formula in one step that undo takes ba
   })
 })
 
+test_that("a simulation's results follow one patient step by step", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("ssd_sim")), {
+    session$flushReact()
+    session$setInputs(run_sim = 1)
+    session$setInputs(res_hist_strategy = "int", res_follow_patient = 3)
+    expect_match(output$res_follow, "Cost so far", fixed = TRUE)
+  })
+})
+
 test_that("the web version notes long links and refuses models too large for one", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
