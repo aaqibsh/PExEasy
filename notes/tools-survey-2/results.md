@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-185 features rated again after they were built (to 2026-12-27); not counted in the tables above.
+205 features rated again after they were built (to 2026-12-27); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 416 | 17 | 38 | 5 |
+| With the updates | 432 | 18 | 25 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -540,4 +540,24 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | C39 System dynamics stock-and-flow models | No | Out of scope | 2026-12-27 | e8aeec6 |
 | C40 Stocks and flows stratified by named dimensions | No | Out of scope | 2026-12-27 | e8aeec6 |
 | D11 Automatic names for inputs and outputs | No | Yes | 2026-12-27 | e8aeec6 |
+| A13 Influence diagrams | No | Yes | 2026-12-27 | a89b53f |
+| A14 Bayesian networks with probabilistic inference | No | Yes | 2026-12-27 | a89b53f |
+| A15 Decision networks for asymmetric problems | No | Yes | 2026-12-27 | a89b53f |
+| A17 Canonical probability models (noisy OR, MAX) | Partial | Yes | 2026-12-27 | a89b53f |
+| A18 Probability trees and decision diagrams over variables | No | Partial | 2026-12-27 | a89b53f |
+| A19 Load observed evidence from a file | No | Yes | 2026-12-27 | a89b53f |
+| A20 Comparison of evidence cases in probabilistic networks | No | Yes | 2026-12-27 | a89b53f |
+| F12 Learning probabilistic networks from data | No | Yes | 2026-12-27 | a89b53f |
+| I05 EVPPI by INLA-SPDE approximation | No | Yes | 2026-12-27 | a89b53f |
+| I06 EVPPI by adaptive regression splines | No | Yes | 2026-12-27 | a89b53f |
+| I07 EVPPI by Bayesian additive regression trees | No | Yes | 2026-12-27 | a89b53f |
+| C23 Interaction among simulated individuals | Partial | Yes | 2026-12-27 | a89b53f |
+| C33 Save and resume simulation state | No | Yes | 2026-12-27 | a89b53f |
+| C37 Agent-based models | Out of scope | Partial | 2026-12-27 | a89b53f |
+| C38 Spatial and geographic environments | Out of scope | Partial | 2026-12-27 | a89b53f |
+| C39 System dynamics stock-and-flow models | Out of scope | Yes | 2026-12-27 | a89b53f |
+| C40 Stocks and flows stratified by named dimensions | Out of scope | Yes | 2026-12-27 | a89b53f |
+| C41 Combined discrete and continuous simulation | No | Partial | 2026-12-27 | a89b53f |
+| L24 Change parameters while a simulation runs | No | Yes | 2026-12-27 | a89b53f |
+| M15 Step through a run and inspect it | Partial | Yes | 2026-12-27 | a89b53f |
 
