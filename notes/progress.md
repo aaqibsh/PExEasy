@@ -28627,6 +28627,14 @@ User, 27 December 2026: build 144, 148, 254, 258 and 260, as options, and the pa
 - Fixed after the first commit (a89b53f): lookup tables in system dynamics formulas, outcomes that read stratified values (summed over their dimensions), and group members who have not arrived yet (they get no signal and do not count); tests added for each.
 - Tests written, not run: test-pex_sim_step_f.R, test-pex_network_f.R, test-pex_evppi_methods_f.R, test-pex_sd_f.R, test-pex_spatial_f.R, test-pex_continuous_f.R, test-pex_groups_f.R, and four blocks in test-pex_app_f.R. No existing test changed.
 
+## Main merged, one live website (27 December 2026)
+
+User, 27 December 2026: merge into main, with no checks, so that there is one version of the website to check live.
+
+- The previews had failed since 26 December 13:26: `tools::md5sum()` in `R/pex_results_io_f.R` (batch 5) tripped the web build's package list. Fixed by looking it up by name (585ba8b), no test changed; the preview then built the site, the app and the browser engine.
+- main fast-forwarded from 50b9f06 to 585ba8b (311 commits, no merge commit). The site job built everything, its browser check passed (the app starts and shows the HIV example's ICERs) and it published https://pexeasy.ipen.page/.
+- From now on: work on the branch (previews), and fast-forward main after each round once its preview passes; each push to main republishes the live site.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -139,6 +139,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 ### Known bugs & next TODOs
 
+- main = the branch at 585ba8b (fast-forwarded 27 Dec, live site published); after each round, fast-forward main once the branch's preview passes (each push to main republishes the site)
 - Mori for the parallel engine: evaluated and not used (D332)
 - Update `"i"` iterator with `pat_i` (clearer)
 - Tools survey 2 (bottom-up, 26 Dec): `notes/tools-survey-2/REPORT.md` (protocol, briefs, data, `build.py`); its candidate features are MASTER.md items 93-109 (Proposed, the user's choice)
