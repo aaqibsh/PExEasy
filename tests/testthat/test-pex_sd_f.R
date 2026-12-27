@@ -73,3 +73,23 @@ test_that("the examples compare strategies and their PSA leaves the session's se
   expect_equal(dim(p$cost), c(4L, 2L))
   expect_equal(pex_sd_psa(pex_sd_example("waiting_list"), n_samples = 4)$cost, p$cost)
 })
+
+test_that("lookups are read in formulas and outcomes are summed over dimensions", {
+  m <- pex_sd_model(stocks = data.frame(name = "S", initial = "0"),
+                    flows = data.frame(name = "f", from = "", to = "S",
+                                       rate = "lookup_linear(cap, time)"),
+                    tables = data.frame(name = "cap", x = c(0, 10), y = c(0, 100)),
+                    horizon = 10, dt = 0.25)
+  tr <- pex_sd_run(m)$trajectory
+  expect_equal(tr$value[tr$name == "S"][sum(tr$name == "S")], 500)
+  m2 <- pex_sd_model(dimensions = data.frame(name = "sex", levels = "f, m"),
+                     stocks = data.frame(name = "S", initial = "pop", dims = "sex"),
+                     flows = data.frame(name = "d", from = "S", to = "", rate = "S * 0.1",
+                                        dims = "sex"),
+                     parameters = data.frame(name = "pop", value = c(500, 480),
+                                             at = c("sex = f", "sex = m")),
+                     outcomes = data.frame(name = c("a", "b"), kind = "effect",
+                                           rate = c("S", "total(S)")), horizon = 5)
+  s <- pex_sd_run(m2)$summary
+  expect_equal(s$a, s$b)
+})

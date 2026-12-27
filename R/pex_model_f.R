@@ -283,7 +283,8 @@
 #'   the level `"patient"`, that holds each patient's group, such as a
 #'   household or a patient and their carer (item 252). In reactions to
 #'   events, `group_count()` gives the number of the other patients of the
-#'   group still in the simulation, and `group_sum(x)`, `group_mean(x)`,
+#'   group still in the simulation (and arrived, where patients arrive over
+#'   time), and `group_sum(x)`, `group_mean(x)`,
 #'   `group_min(x)` and `group_max(x)` those of their item `x` (one number
 #'   each; a sum of none is 0, the others `NA`), and a reaction of the
 #'   action `"signal"` gives them an event. The groups need

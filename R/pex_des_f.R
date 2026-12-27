@@ -2640,6 +2640,7 @@
   # Linked patients (item 252): the item of the groups and the helpers.
   if (isTRUE(!is.na(prep$group_item))) {
     logged <- c(logged, list(call("<-", as.name(".pex_group_item"), prep$group_item),
+                             call("<-", as.name(".pex_group_arrives"), isTRUE(prep$arrival)),
                              call("<-", as.name(".pex_group_members"), .pex_group_members),
                              call("<-", as.name(".pex_group_value"), .pex_group_value),
                              call("<-", as.name(".pex_signal"), .pex_signal)))

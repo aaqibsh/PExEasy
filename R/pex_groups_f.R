@@ -45,7 +45,13 @@
   me <- get("i", envir = env, inherits = TRUE)
   mine <- run$.groups[[as.character(get(item, envir = env)[1L])]]
   others <- mine[mine != me]
-  others[vapply(others, \(j) is.finite(get("curtime", envir = envs[[j]])), logical(1))]
+  # Still in the simulation, and, where patients arrive over time, arrived.
+  now <- get("curtime", envir = env)
+  arrives <- isTRUE(get0(".pex_group_arrives", envir = env, inherits = TRUE))
+  others[vapply(others, function(j) {
+    is.finite(get("curtime", envir = envs[[j]])) &&
+      (!arrives || get("arrival", envir = envs[[j]])[1L] <= now)
+  }, logical(1))]
 }
 
 # group_count(), group_sum(), group_mean(), group_min() and group_max(): of the

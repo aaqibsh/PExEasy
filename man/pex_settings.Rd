@@ -182,7 +182,8 @@ value counted at an event for the state after the event.}
 the level \code{"patient"}, that holds each patient's group, such as a
 household or a patient and their carer (item 252). In reactions to
 events, \code{group_count()} gives the number of the other patients of the
-group still in the simulation, and \code{group_sum(x)}, \code{group_mean(x)},
+group still in the simulation (and arrived, where patients arrive over
+time), and \code{group_sum(x)}, \code{group_mean(x)},
 \code{group_min(x)} and \code{group_max(x)} those of their item \code{x} (one number
 each; a sum of none is 0, the others \code{NA}), and a reaction of the
 action \code{"signal"} gives them an event. The groups need

@@ -52,3 +52,11 @@ test_that("the carers example shares the disease's course between strategies", {
   expect_lt(ev$count[ev$event == "care_home" & ev$strategy == "support"],
             ev$count[ev$event == "care_home" & ev$strategy == "usual_care"])
 })
+
+test_that("members of a group who have not arrived yet get no signal", {
+  m <- household_model()
+  m$reactions <- m$reactions[m$reactions$event != "bereaved", ]
+  m$settings$arrival <- "if (patient %% 2 == 0) 200 else 0"
+  ev <- pex_run(m)$events
+  expect_equal(ev$count[ev$event == "bereaved"], c(0, 0))
+})

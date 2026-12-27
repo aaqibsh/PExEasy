@@ -30,7 +30,8 @@
 #'   dimensions as the same for each of the others.
 #' - `outcomes`: `name`, `kind` (`"cost"` or `"effect"`) and `rate` (a formula
 #'   per year, such as a cost per person times a stock), integrated over the
-#'   horizon and discounted continuously; summed over its dimensions.
+#'   horizon and discounted continuously; a rate that reads stratified values
+#'   is summed over their dimensions.
 #' - `strategies`: `strategy`, `parameter`, `value`: each strategy's values of
 #'   some parameters, the others at their base values.
 #'
@@ -272,6 +273,13 @@ pex_sd_model <- function(stocks, flows = NULL, variables = NULL, parameters = NU
       }
     }
   }
+  # An outcome is evaluated over the dimensions of the values it reads, in the
+  # order of the dimensions table, and summed.
+  dim_order <- model$dimensions$name
+  out_dims <- lapply(out, function(e) {
+    d <- unique(unlist(model$dims[intersect(all.vars(e), names(model$dims))]))
+    dim_order[dim_order %in% d]
+  })
   # The order of the variables, flows and totals: each after what it reads,
   # stocks (and hidden stocks) being known.
   calc <- c(form, rate)
@@ -292,8 +300,8 @@ pex_sd_model <- function(stocks, flows = NULL, variables = NULL, parameters = NU
     order <- c(order, ready)
     left <- setdiff(left, ready)
   }
-  list(init = init, rate = rate, form = form, out = out, hidden = hidden, totals = totals,
-       order = order, breaks = breaks)
+  list(init = init, rate = rate, form = form, out = out, out_dims = out_dims, hidden = hidden,
+       totals = totals, order = order, breaks = breaks)
 }
 
 #' Run a system dynamics model
@@ -366,7 +374,9 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
     if (!nm %in% names(pv)) stop(fn, "(): ", .pex_q(nm), " is not a parameter.", call. = FALSE)
     pv[[nm]][] <- values[[nm]]
   }
-  sandbox <- .pex_sandbox()
+  # The lookup tables, in an environment of their own above the formula
+  # sandbox (which is locked).
+  sandbox <- new.env(parent = .pex_sandbox())
   for (t in names(model$tables_obj)) assign(t, model$tables_obj[[t]], envir = sandbox)
   # A value of `from` dimensions read where `to` ones are: repeated for the others.
   expand <- function(v, from, to) {
@@ -378,7 +388,7 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
     env <- new.env(parent = sandbox)
     env$time <- time
     for (v in all.vars(e)) {
-      if (v == "time") next
+      if (v == "time" || v %in% names(model$tables_obj)) next
       x <- vals[[v]]
       if (is.null(x)) stop(fn, "(): ", .pex_q(v), " has no value here.", call. = FALSE)
       d <- if (startsWith(v, ".total.") || startsWith(v, ".sd")) attr(x, "dims") %||%
@@ -438,7 +448,7 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
       }
     }
     oc <- model$outcomes
-    rates <- vapply(seq_len(nrow(oc)), \(k) sum(eval_in(cp$out[[k]], character(0), vals,
+    rates <- vapply(seq_len(nrow(oc)), \(k) sum(eval_in(cp$out[[k]], cp$out_dims[[k]], vals,
                                                         time)), numeric(1))
     list(stocks = ds, hidden = dh, out = rates * exp(-model$discount * time), undisc = rates,
          vals = vals)

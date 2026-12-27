@@ -64,7 +64,8 @@ combination of their levels, and a formula reads a value of fewer
 dimensions as the same for each of the others.
 \item \code{outcomes}: \code{name}, \code{kind} (\code{"cost"} or \code{"effect"}) and \code{rate} (a formula
 per year, such as a cost per person times a stock), integrated over the
-horizon and discounted continuously; summed over its dimensions.
+horizon and discounted continuously; a rate that reads stratified values
+is summed over their dimensions.
 \item \code{strategies}: \code{strategy}, \code{parameter}, \code{value}: each strategy's values of
 some parameters, the others at their base values.
 }
