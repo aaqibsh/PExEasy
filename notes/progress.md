@@ -28614,6 +28614,10 @@ Done (tests written, not run, D157): pre-emptive resources and the corrected pri
 
 Built at the user's request ("work on 251 and 262"; D372, D373). Smoke checks run, as D157 asks: PBKDF2 against RFC 7914's vectors; R and the browser code (Node's WebCrypto) open each other's locked files, and refuse wrong passwords and changed files; the app opens and saves locked files (testServer); `pex_mdp()` gives identical results before and after its refactor; `pex_pomdp()` equals `pex_mdp()` when the state is shown, beats every strategy when nothing is seen, and its value is at or above its plan's bound; `pex_rl()` learns HIV's best policy exactly and comes within 1.1% on Sick-Sicker; the app card runs both. Tests written, not run: `test-pex_lock_f.R`, `test-pex_pomdp_f.R`, a block in `test-pex_app_f.R`. No existing test changed.
 
+## The master list cleaned (27 Dec 2026)
+
+At the user's request (D374): six sections with a clickable contents box, Done grouped by topic, one Cancelled status, the user's moves and cancellations applied, closed gaps moved to Done. Every one of the 337 rows was placed once, apart from 154 and 108 (removed on purpose). The page was checked in Chromium at desktop and phone widths (no script errors; links into Done show the done items).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
