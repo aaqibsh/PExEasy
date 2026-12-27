@@ -33,7 +33,9 @@
     f <- tempfile(fileext = ".json")
     on.exit(unlink(f), add = TRUE)
     writeLines(pex_to_json(.pex_as_model(x), pretty = FALSE), f, useBytes = TRUE)
-    unname(tools::md5sum(f))
+    # tools by name: the web build lists only the packages it bundles, and
+    # tools comes with R and webR.
+    unname(getExportedValue("tools", "md5sum")(f))
   }, error = \(e) NA_character_)
 }
 

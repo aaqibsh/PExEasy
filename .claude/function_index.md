@@ -479,9 +479,9 @@
 - `pex_check_expected()` [L65–90] / `pex_set_expected()` [L94–118] / `print.pex_expected()` [L121–134] *(exported)*: check the expected table; fill it from the results
 
 **`R/pex_results_io_f.R`** — Results kept with the model in its file (item 140; D353)
-- `.pex_model_fingerprint()` [L24–38]: MD5 of the model's results-changing parts
-- `.pex_results_encode()` [L43–91] / `.pex_results_decode()` [L95–146]: data-only JSON of result objects (each result's model as a model file)
-- `.pex_results_part()` [L151–159] / `.pex_results_read()` [L164–175]: the app part's results, written and read for the same model
+- `.pex_model_fingerprint()` [L24–40]: MD5 of the model's results-changing parts
+- `.pex_results_encode()` [L45–93] / `.pex_results_decode()` [L97–148]: data-only JSON of result objects (each result's model as a model file)
+- `.pex_results_part()` [L153–161] / `.pex_results_read()` [L166–177]: the app part's results, written and read for the same model
 
 
 **`R/pex_present_f.R`** — Inputs from another model, own templates, a presenter view (items 129, 130; D356)
