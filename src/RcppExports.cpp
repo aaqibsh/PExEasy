@@ -354,6 +354,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pex_pbkdf2_sha256_cpp
+Rcpp::RawVector pex_pbkdf2_sha256_cpp(Rcpp::RawVector password, Rcpp::RawVector salt, int iterations, int length);
+RcppExport SEXP _PExEasy_pex_pbkdf2_sha256_cpp(SEXP passwordSEXP, SEXP saltSEXP, SEXP iterationsSEXP, SEXP lengthSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::RawVector >::type password(passwordSEXP);
+    Rcpp::traits::input_parameter< Rcpp::RawVector >::type salt(saltSEXP);
+    Rcpp::traits::input_parameter< int >::type iterations(iterationsSEXP);
+    Rcpp::traits::input_parameter< int >::type length(lengthSEXP);
+    rcpp_result_gen = Rcpp::wrap(pex_pbkdf2_sha256_cpp(password, salt, iterations, length));
+    return rcpp_result_gen;
+END_RCPP
+}
 // pex_ignore_sigpipe_cpp
 void pex_ignore_sigpipe_cpp(bool ignore);
 RcppExport SEXP _PExEasy_pex_ignore_sigpipe_cpp(SEXP ignoreSEXP) {
@@ -764,6 +777,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_PExEasy_queue_size_cpp", (DL_FUNC) &_PExEasy_queue_size_cpp, 2},
     {"_PExEasy_has_event_cpp", (DL_FUNC) &_PExEasy_has_event_cpp, 4},
     {"_PExEasy_get_event_cpp", (DL_FUNC) &_PExEasy_get_event_cpp, 3},
+    {"_PExEasy_pex_pbkdf2_sha256_cpp", (DL_FUNC) &_PExEasy_pex_pbkdf2_sha256_cpp, 4},
     {"_PExEasy_pex_ignore_sigpipe_cpp", (DL_FUNC) &_PExEasy_pex_ignore_sigpipe_cpp, 1},
     {"_PExEasy_pex_sigpipe_ignored_cpp", (DL_FUNC) &_PExEasy_pex_sigpipe_ignored_cpp, 0},
     {"_PExEasy_create_discrete_resource_cpp", (DL_FUNC) &_PExEasy_create_discrete_resource_cpp, 4},

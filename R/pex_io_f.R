@@ -56,6 +56,14 @@
 #' @param model A `pex_model`.
 #' @param json JSON text (a single string or a character vector of lines).
 #' @param path Path of the file to write or read.
+#' @param password For `pex_write_json()`, a password of at least 8
+#'   characters that locks the file (item 251), or `NULL` for a plain file;
+#'   for `pex_read_json()`, the password of a locked file. A locked file holds
+#'   the model encrypted with AES-256-GCM, its key derived from the password
+#'   by PBKDF2 with HMAC-SHA-256 (600,000 iterations), as the app's browser
+#'   locks and opens them, so files locked in the app open in R and the other
+#'   way round. It needs the openssl package. A lost password cannot be
+#'   recovered.
 #' @param pretty Whether to indent the JSON for readability.
 #'
 #' @return `pex_to_json()` returns a string, `pex_from_json()` and
@@ -306,8 +314,13 @@ pex_from_json <- function(json) {
 
 #' @rdname pex_to_json
 #' @export
-pex_write_json <- function(model, path) {
+pex_write_json <- function(model, path, password = NULL) {
   json <- pex_to_json(model)
+  # A file locked with a password (item 251).
+  if (!is.null(password)) {
+    .pex_lock_need("pex_write_json")
+    json <- .pex_lock(json, password, "pex_write_json")
+  }
   writeLines(enc2utf8(json), path, useBytes = TRUE)
   invisible(path)
 }
@@ -355,7 +368,7 @@ pex_redact <- function(model, public = NULL) {
 
 #' @rdname pex_to_json
 #' @export
-pex_read_json <- function(path) {
+pex_read_json <- function(path, password = NULL) {
   .pex_need("jsonlite", "pex_read_json")
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
     stop("pex_read_json(): 'path' must be the path of a file, as one piece of text.",
@@ -374,6 +387,11 @@ pex_read_json <- function(path) {
   json <- .pex_drop_bom(paste(lines, collapse = "\n"))
   if (!grepl("[^ \t\r\n]", json, perl = TRUE, useBytes = TRUE)) {
     stop("pex_read_json(): the file is empty, so it holds no model.", call. = FALSE)
+  }
+  # A file locked with a password (item 251).
+  if (.pex_is_locked(json)) {
+    .pex_lock_need("pex_read_json")
+    json <- .pex_unlock(json, password, "pex_read_json")
   }
   .pex_model_from_json(json, "pex_read_json")
 }

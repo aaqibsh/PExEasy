@@ -363,4 +363,161 @@
       }
     }).observe(document.body, { childList: true });
   });
+  // Password-locked model files (item 251). The browser locks and opens them
+  // (WebCrypto): AES-256-GCM with a key from the password by PBKDF2 with
+  // HMAC-SHA-256, the format R reads and writes (R/pex_lock_f.R). The
+  // password boxes have no id, so Shiny never sends the password to R.
+  // lock-core-start
+  var LOCK_MARKER = "PExEasy locked model 1";
+  var LOCK_ITERATIONS = 600000;
+
+  function lockB64(bytes) {
+    var parts = [];
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+    }
+    return btoa(parts.join(""));
+  }
+
+  function lockBytes(text) {
+    var s = atob(text);
+    var out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  function lockKey(password, salt, iterations) {
+    var subtle = window.crypto.subtle;
+    return subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false,
+                            ["deriveKey"]).then(function (base) {
+      return subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iterations,
+                                hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 },
+                              false, ["encrypt", "decrypt"]);
+    });
+  }
+
+  // Resolves with the locked file's text.
+  function lockText(text, password) {
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    return lockKey(password, salt, LOCK_ITERATIONS).then(function (key) {
+      return window.crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(LOCK_MARKER) },
+        key, new TextEncoder().encode(text));
+    }).then(function (data) {
+      return JSON.stringify({ pexeasy_locked: LOCK_MARKER, cipher: "AES-256-GCM",
+                              kdf: "PBKDF2-SHA256", iterations: LOCK_ITERATIONS,
+                              salt: lockB64(salt), iv: lockB64(iv),
+                              data: lockB64(new Uint8Array(data)) });
+    });
+  }
+
+  // Resolves with the model file's text; rejects with a message.
+  function unlockText(locked, password) {
+    var damaged = "This locked file is damaged, or of a kind this version of PExEasy does " +
+      "not know.";
+    var env, salt, iv, data;
+    try {
+      env = JSON.parse(locked);
+      salt = lockBytes(env.salt);
+      iv = lockBytes(env.iv);
+      data = lockBytes(env.data);
+    } catch (e) {
+      return Promise.reject(damaged);
+    }
+    var n = Number(env.iterations);
+    if (env.pexeasy_locked !== LOCK_MARKER || env.cipher !== "AES-256-GCM" ||
+        env.kdf !== "PBKDF2-SHA256" || !(n >= 1 && n <= 1e8 && Math.round(n) === n) ||
+        salt.length < 8 || iv.length !== 12 || data.length <= 16) {
+      return Promise.reject(damaged);
+    }
+    return lockKey(password, salt, n).then(function (key) {
+      return window.crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(LOCK_MARKER) },
+        key, data);
+    }).then(function (plain) {
+      return new TextDecoder().decode(plain);
+    }, function () {
+      throw "The password is wrong, or the file was changed.";
+    });
+  }
+  // lock-core-end
+
+  var NO_CRYPTO = "This browser cannot lock or open locked files here: open PExEasy at its " +
+    "https address, or on this computer (localhost).";
+
+  function lockNotify(message, type) {
+    window.Shiny.notifications.show({ html: message, type: type || "error", duration: 8000 });
+  }
+
+  // Saved from memory, as the web version saves Shiny's downloads.
+  function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  // "pex-lock-save" with the model file's text and the file's name.
+  window.Shiny.addCustomMessageHandler("pex-lock-save", function (msg) {
+    var box = document.querySelector(".pex-lock-password");
+    var again = document.querySelector(".pex-lock-confirm");
+    var password = box ? box.value : "";
+    if (!window.crypto || !window.crypto.subtle) return lockNotify(NO_CRYPTO);
+    if (Array.from(password).length < 8) {
+      return lockNotify("The password needs at least 8 characters.");
+    }
+    if (!again || again.value !== password) {
+      return lockNotify("The two passwords are not the same.");
+    }
+    lockText(msg.json, password).then(function (text) {
+      saveBlob(new Blob([text], { type: "application/json" }), msg.name);
+      box.value = "";
+      again.value = "";
+      window.Shiny.setInputValue("lock_saved", Date.now(), { priority: "event" });
+    }, function () {
+      lockNotify("The file could not be locked.");
+    });
+  });
+
+  // "pex-unlock" with a locked file's text; the dialog's Open button or Enter
+  // opens it, and the model file's text goes to R (unlocked_json).
+  var lockedFile = null;
+  window.Shiny.addCustomMessageHandler("pex-unlock", function (text) {
+    lockedFile = text;
+  });
+
+  function unlockNow() {
+    var box = document.querySelector(".pex-unlock-password");
+    var said = document.querySelector(".pex-unlock-error");
+    function show(message) {
+      if (said) said.textContent = message;
+    }
+    if (!lockedFile || !box) return;
+    if (!window.crypto || !window.crypto.subtle) return show(NO_CRYPTO);
+    show("Opening the file...");
+    unlockText(lockedFile, box.value).then(function (text) {
+      box.value = "";
+      lockedFile = null;
+      show("");
+      window.Shiny.setInputValue("unlocked_json", text, { priority: "event" });
+    }, function (message) {
+      show(typeof message === "string" ? message : "The file could not be opened.");
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest(".pex-unlock-go")) unlockNow();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && event.target.classList &&
+        event.target.classList.contains("pex-unlock-password")) {
+      event.preventDefault();
+      unlockNow();
+    }
+  });
 })();

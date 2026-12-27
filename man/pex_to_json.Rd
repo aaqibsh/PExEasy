@@ -11,9 +11,9 @@ pex_to_json(model, pretty = TRUE)
 
 pex_from_json(json)
 
-pex_write_json(model, path)
+pex_write_json(model, path, password = NULL)
 
-pex_read_json(path)
+pex_read_json(path, password = NULL)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
@@ -23,6 +23,15 @@ pex_read_json(path)
 \item{json}{JSON text (a single string or a character vector of lines).}
 
 \item{path}{Path of the file to write or read.}
+
+\item{password}{For \code{pex_write_json()}, a password of at least 8
+characters that locks the file (item 251), or \code{NULL} for a plain file;
+for \code{pex_read_json()}, the password of a locked file. A locked file holds
+the model encrypted with AES-256-GCM, its key derived from the password
+by PBKDF2 with HMAC-SHA-256 (600,000 iterations), as the app's browser
+locks and opens them, so files locked in the app open in R and the other
+way round. It needs the openssl package. A lost password cannot be
+recovered.}
 }
 \value{
 \code{pex_to_json()} returns a string, \code{pex_from_json()} and

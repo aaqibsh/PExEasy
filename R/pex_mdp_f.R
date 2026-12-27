@@ -68,6 +68,39 @@
 pex_mdp <- function(model, wtp = NULL, strategies = NULL, states = NULL, default = NULL,
                     start = NULL) {
   fn <- "pex_mdp"
+  st <- .pex_mdp_setup(model, wtp, strategies, default, start, fn)
+  prep <- st$prep
+  rw <- st$rw
+  strategies <- st$strategies
+  all_states <- prep$states
+  states <- .pex_mdp_pick(states %||% all_states[!prep$dead], all_states, "states", fn)
+  N <- prep$N
+  S <- prep$S
+  sol <- .pex_mdp_solve(rw, st$wtp, all_states %in% states, match(st$default, strategies))
+  best_run <- .pex_mdp_evaluate(rw, st$m0, sol$choice, all_states)
+  fixed <- lapply(seq_along(strategies),
+                  \(a) .pex_mdp_evaluate(rw, st$m0, matrix(a, S, N), all_states))
+  values <- data.frame(option = c("Best policy", strategies),
+                       cost = c(best_run$cost, vapply(fixed, `[[`, 0, "cost")),
+                       qaly = c(best_run$qaly, vapply(fixed, `[[`, 0, "qaly")))
+  values$nmb <- st$wtp * values$qaly - values$cost
+  map <- matrix(strategies[sol$choice], S, N, dimnames = list(all_states, NULL))
+  policy <- data.frame(state = rep(all_states, N), cycle = rep(seq_len(N), each = S),
+                       time = rep(.pex_mdp_times(prep), each = S), strategy = as.vector(map),
+                       margin = as.vector(sol$margin))
+  policy <- policy[policy$state %in% states, , drop = FALSE]
+  row.names(policy) <- NULL
+  structure(list(policy = policy, map = map, values = values, trace = best_run$trace,
+                 wtp = st$wtp, strategies = strategies, states = states, default = st$default,
+                 start = st$start, cycle_length = prep$h, check = .pex_mdp_check(st, fixed)),
+            class = "pex_mdp")
+}
+
+# The checks and the engine's run that pex_mdp(), pex_pomdp() and pex_rl()
+# share: each strategy's matrix per cycle and discounted cost and QALYs per
+# person starting the cycle in each state, and the starting shares `m0` of
+# `start`.
+.pex_mdp_setup <- function(model, wtp, strategies, default, start, fn) {
   model <- .pex_read_model(model, fn)
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (model$type != "markov") {
@@ -79,108 +112,110 @@ pex_mdp <- function(model, wtp = NULL, strategies = NULL, states = NULL, default
     refuse("'wtp' must be one number of at least 0.")
   }
   all_s <- model$strategies$name
-  strategies <- strategies %||% all_s
-  pick <- function(x, from, arg, one = FALSE) {
-    if (!is.character(x) || anyNA(x) || length(x) == 0L || (one && length(x) != 1L) ||
-        anyDuplicated(x)) {
-      refuse("'", arg, "' must name ", if (one) "one of " else "", "the model's ",
-             if (arg == "states") "states" else "strategies", ".")
-    }
-    bad <- setdiff(x, from)
-    if (length(bad) > 0L) refuse(.pex_q(bad[1L]), " in '", arg, "' is not one of ",
-                                 .pex_and(.pex_q(from)), ".")
-    x
-  }
-  strategies <- pick(strategies, all_s, "strategies")
+  strategies <- .pex_mdp_pick(strategies %||% all_s, all_s, "strategies", fn)
   if (length(strategies) < 2L) refuse("a policy needs at least two strategies to choose from.")
-  default <- pick(default %||% strategies[1L], strategies, "default", one = TRUE)
-  start <- pick(start %||% strategies[1L], all_s, "start", one = TRUE)
+  default <- .pex_mdp_pick(default %||% strategies[1L], strategies, "default", fn, one = TRUE)
+  start <- .pex_mdp_pick(start %||% strategies[1L], all_s, "start", fn, one = TRUE)
   .pex_stop_on_errors(.pex_check_structure(model))
   prep <- .pex_prepare(model)
   if (any(prep$L > 1L)) {
     refuse("the model follows the time spent in a state (tunnels), which an optimal policy ",
            "cannot choose by yet: write those states as states of their own.")
   }
-  all_states <- prep$states
-  states <- pick(states %||% all_states[!prep$dead], all_states, "states")
   out <- .pex_engine(prep, rbind(.pex_base_values(model)), run_labels = "base case",
                      keep_rewards = TRUE)
-  rw <- out$rewards[strategies]
-  N <- prep$N
-  S <- prep$S
-  A <- length(strategies)
-  decide <- all_states %in% states
-  d_idx <- match(default, strategies)
+  list(model = model, prep = prep, out = out, rw = out$rewards[strategies],
+       m0 = out$rewards[[start]]$start, wtp = wtp, strategies = strategies,
+       default = default, start = start)
+}
+
+# `x` checked as names of the model's states or strategies (`from`), for the
+# argument `arg` of `fn`.
+.pex_mdp_pick <- function(x, from, arg, fn, one = FALSE) {
+  if (!is.character(x) || anyNA(x) || length(x) == 0L || (one && length(x) != 1L) ||
+      anyDuplicated(x)) {
+    stop(fn, "(): '", arg, "' must name ", if (one) "one of " else "", "the model's ",
+         if (arg == "states") "states" else "strategies", ".", call. = FALSE)
+  }
+  bad <- setdiff(x, from)
+  if (length(bad) > 0L) {
+    stop(fn, "(): ", .pex_q(bad[1L]), " in '", arg, "' is not one of ",
+         .pex_and(.pex_q(from)), ".", call. = FALSE)
+  }
+  x
+}
+
+# Backward induction over the strategies' rewards `rw` at `wtp`: Q[s, a] is
+# the cycle's net benefit of a in s plus the value of where a's row of
+# transitions leads. Returns the best strategy (its number) per state and
+# cycle, chosen only where `decide` (else `d_idx`, also on ties), its margin
+# over the next best, Q per cycle (cycles x states x strategies) and each
+# state's value from the start, values at the start included.
+.pex_mdp_solve <- function(rw, wtp, decide, d_idx) {
+  S <- length(decide)
+  N <- nrow(rw[[1L]]$cost)
+  A <- length(rw)
   nmb <- lapply(rw, \(r) wtp * r$qaly - r$cost)
   nmb0 <- lapply(rw, \(r) wtp * r$start_qaly - r$start_cost)
-
-  # Backward induction: Q[s, a] = the cycle's net benefit of a in s plus the
-  # value of where a's row of transitions leads.
   V <- numeric(S)
-  choice <- matrix(d_idx, S, N, dimnames = list(all_states, NULL))
-  margin <- matrix(NA_real_, S, N, dimnames = list(all_states, NULL))
+  choice <- matrix(d_idx, S, N)
+  margin <- matrix(NA_real_, S, N)
+  q <- array(0, c(N, S, A))
   for (t in rev(seq_len(N))) {
     Q <- vapply(seq_len(A), function(a) {
-      q <- nmb[[a]][t, ] + drop(rw[[a]]$P[, , t] %*% V)
-      if (t == 1L) q <- q + nmb0[[a]]
-      q
+      x <- nmb[[a]][t, ] + drop(rw[[a]]$P[, , t] %*% V)
+      if (t == 1L) x <- x + nmb0[[a]]
+      x
     }, numeric(S))
     Q <- matrix(Q, S, A)
+    q[t, , ] <- Q
     top <- apply(Q, 1L, max)
     tol <- 1e-9 * pmax(1, abs(top))
     best <- ifelse(top - Q[, d_idx] <= tol, d_idx, max.col(Q, ties.method = "first"))
     best[!decide] <- d_idx
-    if (A > 1L) {
-      second <- vapply(seq_len(S), \(s) max(Q[s, -best[s]]), 0)
-      margin[decide, t] <- (Q[cbind(seq_len(S), best)] - second)[decide]
-    }
+    second <- vapply(seq_len(S), \(s) max(Q[s, -best[s]]), 0)
+    margin[decide, t] <- (Q[cbind(seq_len(S), best)] - second)[decide]
     choice[, t] <- best
     V <- Q[cbind(seq_len(S), best)]
   }
+  list(choice = choice, margin = margin, q = q, value = V)
+}
 
-  # The values of a policy (states x cycles of strategy numbers) from the
-  # starting shares of `start`.
-  m0 <- out$rewards[[start]]$start
-  evaluate <- function(pol) {
-    m <- m0
-    trace <- matrix(0, N + 1L, S, dimnames = list(NULL, all_states))
-    trace[1L, ] <- m
-    cost <- sum(m * vapply(seq_len(S), \(s) rw[[pol[s, 1L]]]$start_cost[s], 0))
-    qaly <- sum(m * vapply(seq_len(S), \(s) rw[[pol[s, 1L]]]$start_qaly[s], 0))
-    for (t in seq_len(N)) {
-      a <- pol[, t]
-      cost <- cost + sum(m * vapply(seq_len(S), \(s) rw[[a[s]]]$cost[t, s], 0))
-      qaly <- qaly + sum(m * vapply(seq_len(S), \(s) rw[[a[s]]]$qaly[t, s], 0))
-      P <- t(vapply(seq_len(S), \(s) rw[[a[s]]]$P[s, , t], numeric(S)))
-      m <- drop(m %*% P)
-      trace[t + 1L, ] <- m
-    }
-    list(cost = cost, qaly = qaly, trace = trace)
+# The cost, QALYs and trace of a policy (states x cycles of strategy numbers)
+# from the starting shares `m0`.
+.pex_mdp_evaluate <- function(rw, m0, pol, states) {
+  S <- length(m0)
+  N <- ncol(pol)
+  m <- m0
+  trace <- matrix(0, N + 1L, S, dimnames = list(NULL, states))
+  trace[1L, ] <- m
+  cost <- sum(m * vapply(seq_len(S), \(s) rw[[pol[s, 1L]]]$start_cost[s], 0))
+  qaly <- sum(m * vapply(seq_len(S), \(s) rw[[pol[s, 1L]]]$start_qaly[s], 0))
+  for (t in seq_len(N)) {
+    a <- pol[, t]
+    cost <- cost + sum(m * vapply(seq_len(S), \(s) rw[[a[s]]]$cost[t, s], 0))
+    qaly <- qaly + sum(m * vapply(seq_len(S), \(s) rw[[a[s]]]$qaly[t, s], 0))
+    P <- t(vapply(seq_len(S), \(s) rw[[a[s]]]$P[s, , t], numeric(S)))
+    m <- drop(m %*% P)
+    trace[t + 1L, ] <- m
   }
-  best_run <- evaluate(choice)
-  fixed <- lapply(seq_len(A), \(a) evaluate(matrix(a, S, N)))
-  # A strategy followed throughout against the engine's results, for the
-  # strategies that start as `start` does.
-  same_start <- vapply(strategies, \(s) isTRUE(all.equal(out$rewards[[s]]$start, m0)), NA)
-  check <- max(0, vapply(which(same_start), function(a) {
-    max(abs(fixed[[a]]$cost - out$cost[1L, strategies[a]]),
-        abs(fixed[[a]]$qaly - out$qaly[1L, strategies[a]]))
+  list(cost = cost, qaly = qaly, trace = trace)
+}
+
+# The largest difference between a strategy followed throughout (`fixed`, from
+# .pex_mdp_evaluate()) and the engine's results for it, for the strategies
+# that start as `start` does.
+.pex_mdp_check <- function(st, fixed) {
+  same <- vapply(st$strategies, \(s) isTRUE(all.equal(st$out$rewards[[s]]$start, st$m0)), NA)
+  max(0, vapply(which(same), function(a) {
+    max(abs(fixed[[a]]$cost - st$out$cost[1L, st$strategies[a]]),
+        abs(fixed[[a]]$qaly - st$out$qaly[1L, st$strategies[a]]))
   }, 0))
-  values <- data.frame(option = c("Best policy", strategies),
-                       cost = c(best_run$cost, vapply(fixed, `[[`, 0, "cost")),
-                       qaly = c(best_run$qaly, vapply(fixed, `[[`, 0, "qaly")))
-  values$nmb <- wtp * values$qaly - values$cost
-  map <- matrix(strategies[choice], S, N, dimnames = list(all_states, NULL))
-  time <- if (isTRUE(prep$varying)) prep$times[seq_len(N)] else (seq_len(N) - 1) * prep$h
-  policy <- data.frame(state = rep(all_states, N), cycle = rep(seq_len(N), each = S),
-                       time = rep(time, each = S), strategy = as.vector(map),
-                       margin = as.vector(margin))
-  policy <- policy[policy$state %in% states, , drop = FALSE]
-  row.names(policy) <- NULL
-  structure(list(policy = policy, map = map, values = values, trace = best_run$trace,
-                 wtp = wtp, strategies = strategies, states = states, default = default,
-                 start = start, cycle_length = prep$h, check = check),
-            class = "pex_mdp")
+}
+
+# The time of each cycle's start.
+.pex_mdp_times <- function(prep) {
+  if (isTRUE(prep$varying)) prep$times[seq_len(prep$N)] else (seq_len(prep$N) - 1) * prep$h
 }
 
 # Runs of the same strategy over the cycles of one state, as text.
@@ -212,31 +247,39 @@ print.pex_mdp <- function(x, ...) {
 
 #' @export
 plot.pex_mdp <- function(x, ...) {
-  st <- x$states
-  n <- ncol(x$map)
-  idx <- matrix(match(x$map[st, , drop = FALSE], x$strategies), length(st), n)
-  cols <- .pex_pal[seq_along(x$strategies)]
+  .pex_policy_map(x$map[x$states, , drop = FALSE], x$strategies, x$cycle_length)
+  invisible(x)
+}
+
+# A policy as a map: a row per state (or what is seen), a tile per cycle in
+# the color of its strategy; NA tiles are left blank.
+.pex_policy_map <- function(map, strategies, cycle_length) {
+  st <- rownames(map)
+  n <- ncol(map)
+  idx <- matrix(match(map, strategies), length(st), n)
+  cols <- .pex_pal[seq_along(strategies)]
   old <- graphics::par(mar = c(4.5, max(6, max(nchar(st)) * 0.55 + 1), 1, 1))
   on.exit(graphics::par(old), add = TRUE)
-  times <- (seq_len(n) - 1) * x$cycle_length
-  graphics::plot(NA, xlim = c(0, n * x$cycle_length), ylim = c(0.5, length(st) + 0.5),
+  times <- (seq_len(n) - 1) * cycle_length
+  graphics::plot(NA, xlim = c(0, n * cycle_length), ylim = c(0.5, length(st) + 0.5),
                  yaxt = "n", xlab = "Years from the start (cycle start)", ylab = "", bty = "n",
                  xaxs = "i")
   graphics::axis(2, at = seq_along(st), labels = rev(st), las = 1, tick = FALSE)
   for (i in seq_along(st)) {
     y <- length(st) - i + 1L
-    graphics::rect(times, y - 0.4, times + x$cycle_length, y + 0.4, col = cols[idx[i, ]],
+    on <- !is.na(idx[i, ])
+    graphics::rect(times[on], y - 0.4, times[on] + cycle_length, y + 0.4, col = cols[idx[i, on]],
                    border = if (n > 40L) NA else "white", lwd = 0.5)
   }
-  graphics::legend("top", legend = x$strategies, fill = cols, border = NA, bty = "n",
+  graphics::legend("top", legend = strategies, fill = cols, border = NA, bty = "n",
                    horiz = TRUE, inset = c(0, -0.02), xpd = TRUE, cex = 0.9)
   # The line under the app's plot: the tile under the pointer.
-  cx <- rep(times + x$cycle_length / 2, each = length(st))
+  cx <- rep(times + cycle_length / 2, each = length(st))
   cy <- rep(rev(seq_along(st)), n)
   .pex_readout_items(function(i) {
     k <- (i - 1L) %/% length(st) + 1L
     s <- st[(i - 1L) %% length(st) + 1L]
-    paste0(s, ", cycle ", k, ": ", x$map[s, k])
+    paste0(s, ", cycle ", k, ": ", if (is.na(map[s, k])) "no choice" else map[s, k])
   }, x = cx, y = cy)
-  invisible(x)
+  invisible(NULL)
 }

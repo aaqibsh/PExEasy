@@ -3410,3 +3410,20 @@ test_that("a link to the Present page opens its model, and kept versions show wh
     expect_match(output$ver_list, "Ann")
   })
 })
+
+test_that("the best policy card finds policies by test results and learns them (item 262)", {
+  shiny::testServer(.pex_server(pex_example("sick_sicker")), {
+    session$setInputs(mdp_strategies = c("SoC", "A", "B", "AB"), mdp_default = "SoC",
+                      mdp_seen = "tests", mdp_beliefs = 30, mdp_episodes = 2000,
+                      mdp_observe = paste("state,well,ill", "Healthy,1,0", "Sick,0,1",
+                                          "Sicker,0,1", sep = "\n"))
+    session$setInputs(mdp_run = 1)
+    expect_match(output$mdp_text, "partially observable")
+    session$setInputs(mdp_learn = 1)
+    expect_match(output$mdp_text, "reinforcement learning")
+    session$setInputs(mdp_observe = "nonsense")
+    session$setInputs(mdp_run = 2)
+    expect_match(output$mdp_text, "could not be read")
+  })
+})
+

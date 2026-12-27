@@ -28610,6 +28610,10 @@ Done (tests written, not run, D157): the modeler's Present page with buttons and
 
 Done (tests written, not run, D157): pre-emptive resources and the corrected priority order (`R/pex_des_resources_f.R`, column `preempt`), cohort then simulation (`R/pex_hybrid_f.R`), a tree in front of a Markov model (`R/pex_nested_f.R`), a simulation from an event log (`R/pex_log_sim_f.R`), units through formulas (`R/pex_units_f.R`). New tests: test-pex_hybrid_f.R, test-pex_nested_f.R, test-pex_log_sim_f.R, test-pex_units_f.R; a block in test-pex_des_f.R. Results change for simulations with queue priorities (D371 (1)).
 
+## Items 251 and 262 (27 Dec 2026): password-locked files, POMDPs and reinforcement learning
+
+Built at the user's request ("work on 251 and 262"; D372, D373). Smoke checks run, as D157 asks: PBKDF2 against RFC 7914's vectors; R and the browser code (Node's WebCrypto) open each other's locked files, and refuse wrong passwords and changed files; the app opens and saves locked files (testServer); `pex_mdp()` gives identical results before and after its refactor; `pex_pomdp()` equals `pex_mdp()` when the state is shown, beats every strategy when nothing is seen, and its value is at or above its plan's bound; `pex_rl()` learns HIV's best policy exactly and comes within 1.1% on Sick-Sicker; the app card runs both. Tests written, not run: `test-pex_lock_f.R`, `test-pex_pomdp_f.R`, a block in `test-pex_app_f.R`. No existing test changed.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

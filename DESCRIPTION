@@ -41,7 +41,8 @@ Suggests:
     flexsurv,
     shiny (>= 1.11.0),
     bslib (>= 0.6.0),
-    jsonlite
+    jsonlite,
+    openssl
 Imports: 
     purrr,
     data.table,

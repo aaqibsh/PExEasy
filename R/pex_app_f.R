@@ -3567,8 +3567,33 @@ pexeasy_app <- function(model = NULL) {
                                          character(0), multiple = TRUE, width = "20rem"),
                    shiny::selectInput("mdp_default", "In other states and on ties", character(0),
                                       width = "14rem"),
+                   # When the state is hidden (item 262).
+                   shiny::radioButtons("mdp_seen", "What is seen at the end of each cycle",
+                                       c("The state" = "state", "Test results" = "tests"),
+                                       inline = TRUE),
                    shiny::actionButton("mdp_run", "Find the best policy",
                                        class = "align-self-end")),
+        shiny::conditionalPanel(
+          "input.mdp_seen == 'tests'",
+          shiny::p(class = "small text-muted",
+                   "The chances of each test result in each state, as CSV: a row per state",
+                   "(dead states can be left out: they are seen), a column per result, each",
+                   "row adding up to 1. The policy then chooses by the belief, the chances of",
+                   "the states given all the results so far (a partially observable Markov",
+                   "decision process)."),
+          shiny::div(class = "pex-inline",
+                     shiny::textAreaInput("mdp_observe", NULL, rows = 5, width = "30rem"),
+                     shiny::numericInput("mdp_beliefs", "Beliefs worked out per cycle", 300, 3,
+                                         5000, 50, width = "12rem"))),
+        # Reinforcement learning (item 262).
+        shiny::div(class = "pex-inline",
+                   shiny::numericInput("mdp_episodes", "People to simulate", 20000, 100, 1e6,
+                                       1000, width = "12rem"),
+                   shiny::actionButton("mdp_learn", "Learn the policy by simulation",
+                                       class = "align-self-end"),
+                   shiny::span(class = "small text-muted align-self-end",
+                               "Reinforcement learning by trial and error, with the state seen,",
+                               "compared with the best policy.")),
         shiny::verbatimTextOutput("mdp_text"),
         .pex_plot_output("mdp_plot", 320, readout = TRUE),
         shiny::downloadLink("dl_mdp", "Download the policy (CSV)"))),
@@ -4204,6 +4229,29 @@ pexeasy_app <- function(model = NULL) {
                                        paste("Keep the current PSA, DSA, scenarios and",
                                              "simulation in the file, to show them again",
                                              "when it is opened"), TRUE),
+                  # A file locked with a password (item 251). The boxes have
+                  # no id, so Shiny never sends the password to R: the
+                  # browser locks the file (pex-app.js).
+                  shiny::h6(class = "mt-3", "Lock the file with a password"),
+                  shiny::div(class = "pex-inline",
+                             shiny::tags$input(type = "password",
+                                               class = "form-control pex-lock-password",
+                                               placeholder = "Password", style = "width: 13rem;",
+                                               autocomplete = "new-password",
+                                               `aria-label` = "Password of the locked file"),
+                             shiny::tags$input(type = "password",
+                                               class = "form-control pex-lock-confirm",
+                                               placeholder = "The password again",
+                                               style = "width: 13rem;",
+                                               autocomplete = "new-password",
+                                               `aria-label` = "The password again"),
+                             shiny::actionButton("lock_save", "Save locked (.json)",
+                                                 class = "pex-btn-inline")),
+                  shiny::p(class = "small text-muted",
+                           "A locked file opens only with its password: in PExEasy, or in R",
+                           "with pex_read_json(password = ). This browser locks it (AES-256",
+                           "with a key from the password); the password is sent nowhere and",
+                           "cannot be recovered, so keep it safe."),
                   shiny::p(class = "small text-muted mt-3",
                            "This browser also keeps a copy of the model you work on, without",
                            "page 6a's data, and offers it when the app opens again, and the",
@@ -5987,8 +6035,57 @@ pexeasy_app <- function(model = NULL) {
       }, error = \(e) NULL)
     }
     shiny::observeEvent(input$open_file, {
-      m <- read_model_file(input$open_file$datapath)
-      if (!is.null(m)) replace_model(m, read_app_part(input$open_file$datapath))
+      path <- input$open_file$datapath
+      # A file locked with a password (item 251): the browser asks for it
+      # and opens the file, then sends its text (unlocked_json).
+      text <- tryCatch(.pex_drop_bom(paste(readLines(path, warn = FALSE, encoding = "UTF-8"),
+                                           collapse = "\n")), error = \(e) "")
+      if (.pex_is_locked(text)) {
+        session$sendCustomMessage("pex-unlock", text)
+        shiny::showModal(shiny::modalDialog(
+          title = "This model file is locked",
+          shiny::p("Type its password. This browser opens the file; the password is sent",
+                   "nowhere."),
+          shiny::tags$input(type = "password", class = "form-control pex-unlock-password",
+                            autocomplete = "current-password", `aria-label` = "Password"),
+          shiny::div(class = "small mt-2 pex-unlock-error", role = "status"),
+          footer = shiny::tagList(
+            shiny::modalButton("Cancel"),
+            shiny::tags$button(type = "button", class = "btn btn-primary pex-unlock-go",
+                               "Open")),
+          easyClose = FALSE))
+        return()
+      }
+      m <- read_model_file(path)
+      if (!is.null(m)) replace_model(m, read_app_part(path))
+    })
+    shiny::observeEvent(input$unlocked_json, {
+      json <- input$unlocked_json
+      if (!is.character(json) || length(json) != 1L) return()
+      m <- tryCatch(withCallingHandlers(
+        .pex_model_from_json(json, "pex_read_json"), pex_unknown_names = function(w) {
+          shiny::showNotification(paste0("This file has names that PExEasy does not use, ",
+                                         "so they were left out: ",
+                                         paste(w$names, collapse = "; "), "."),
+                                  type = "warning", duration = 15)
+          invokeRestart("muffleWarning")
+        }), error = function(e) {
+          shiny::showNotification(paste("This file could not be opened:",
+                                        sub("^pex_read_json\\(\\): ", "", conditionMessage(e))),
+                                  type = "error", duration = 10)
+          NULL
+        })
+      shiny::removeModal()
+      if (is.null(m)) return()
+      # The browser keeps no copy of a locked model, nor its versions, for the
+      # rest of the visit.
+      keep_copy <<- FALSE
+      kept(NULL)
+      session$sendCustomMessage("pex-keep", "")
+      replace_model(m, tryCatch(.pex_session_from_json(json), error = \(e) NULL))
+      shiny::showNotification(paste("The locked file is open. This browser keeps no copy of",
+                                    "it, nor of its versions, for the rest of this visit."),
+                              type = "message", duration = 10)
     })
     # A model imported from files (D322), with what did not carry over.
     shiny::observeEvent(input$import_files, {
@@ -10259,27 +10356,45 @@ pexeasy_app <- function(model = NULL) {
     # then the model as last saved.
     # The file also keeps the display choices and page 6a's data and choices
     # (D83, D77), and says when it holds patient data; links leave them out.
+    # The saved file's text, and a note when it holds page 6a's patient data.
+    file_text <- function(m) {
+      app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
+                  survival = fit_page$session_part(),
+                  results = if (!isFALSE(input$keep_results)) kept_results_part(m))
+      app <- app[!vapply(app, is.null, logical(1))]
+      d <- app$survival$file
+      if (!is.null(d)) {
+        shiny::showNotification(paste0(
+          "This file also holds the patient data of page 6a (",
+          format(nrow(d), big.mark = ","), if (nrow(d) == 1L) " row" else " rows", " of ",
+          app$survival$file_name, "): share it only where those data may go. Links ",
+          "leave them out."), type = "warning", duration = 15, session = session)
+      }
+      .pex_session_json(shared_model(m), app)
+    }
     for (id in c("dl_json", "dl_json_nav", "dl_json_run")) {
       output[[id]] <- shiny::downloadHandler(
         filename = function() paste0(file_stub(), ".json"),
         content = function(file) {
           m <- full_model()
-          app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
-                      survival = fit_page$session_part(),
-                      results = if (!isFALSE(input$keep_results)) kept_results_part(m))
-          app <- app[!vapply(app, is.null, logical(1))]
-          writeLines(enc2utf8(.pex_session_json(shared_model(m), app)), file, useBytes = TRUE)
+          writeLines(enc2utf8(file_text(m)), file, useBytes = TRUE)
           saved_model(m)
-          d <- app$survival$file
-          if (!is.null(d)) {
-            shiny::showNotification(paste0(
-              "This file also holds the patient data of page 6a (",
-              format(nrow(d), big.mark = ","), if (nrow(d) == 1L) " row" else " rows", " of ",
-              app$survival$file_name, "): share it only where those data may go. Links ",
-              "leave them out."), type = "warning", duration = 15, session = session)
-          }
         })
     }
+    # A file locked with a password (item 251): the browser locks the text
+    # and saves the file, then says so (lock_saved).
+    locking <- NULL
+    shiny::observeEvent(input$lock_save, {
+      locking <<- full_model()
+      session$sendCustomMessage("pex-lock-save", list(json = file_text(locking),
+                                                      name = paste0(file_stub(), ".json")))
+    })
+    shiny::observeEvent(input$lock_saved, {
+      if (!is.null(locking)) saved_model(locking)
+      locking <<- NULL
+      shiny::showNotification("The locked file is saved. Keep its password safe.",
+                              type = "message")
+    })
     # The script of a simulation with errors cannot be written: the file
     # says why.
     for (id in c("dl_r", "dl_r_run", "dl_r_all")) {
@@ -10835,27 +10950,60 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectInput(session, "mdp_default", choices = s,
                                selected = if (length(kd) > 0L) kd else s[1L])
     })
+    # A starting table of test results: each living state seen as itself.
+    shiny::observeEvent(input$mdp_seen, {
+      if (!identical(input$mdp_seen, "tests") || nzchar(trimws(input$mdp_observe %||% ""))) {
+        return()
+      }
+      m <- model()
+      living <- m$states$name[!.pex_prepare(m)$dead]
+      rows <- vapply(seq_along(living), function(i) {
+        paste(c(living[i], as.integer(seq_along(living) == i)), collapse = ",")
+      }, "")
+      shiny::updateTextAreaInput(session, "mdp_observe",
+                                 value = paste(c(paste(c("state", living), collapse = ","), rows),
+                                               collapse = "\n"))
+    }, ignoreInit = TRUE)
     shiny::observeEvent(input$mdp_run, {
-      out <- tryCatch(shiny::withProgress(pex_mdp(
-        model(), wtp = model()$settings$wtp, strategies = input$mdp_strategies,
-        default = input$mdp_default), message = "Finding the best policy"),
+      tests <- identical(input$mdp_seen, "tests")
+      out <- tryCatch({
+        if (tests) {
+          seen <- .pex_read_observe_csv(input$mdp_observe)
+          shiny::withProgress(pex_pomdp(
+            model(), seen, wtp = model()$settings$wtp, strategies = input$mdp_strategies,
+            default = input$mdp_default, beliefs = input$mdp_beliefs %||% 300),
+            message = "Finding the best policy by what is seen")
+        } else {
+          shiny::withProgress(pex_mdp(
+            model(), wtp = model()$settings$wtp, strategies = input$mdp_strategies,
+            default = input$mdp_default), message = "Finding the best policy")
+        }
+      }, error = function(e) conditionMessage(e))
+      mdp_res(list(res = out, version = results_version()))
+    })
+    shiny::observeEvent(input$mdp_learn, {
+      out <- tryCatch(shiny::withProgress(pex_rl(
+        model(), wtp = model()$settings$wtp, episodes = input$mdp_episodes %||% 20000,
+        strategies = input$mdp_strategies, default = input$mdp_default),
+        message = "Learning the policy by simulation"),
         error = function(e) conditionMessage(e))
       mdp_res(list(res = out, version = results_version()))
     })
     output$mdp_text <- shiny::renderPrint({
       r <- fresh(mdp_res())
       shiny::validate(shiny::need(!is.null(r), "Choose the strategies and find the best policy."))
-      if (is.character(r)) cat(sub("^pex_mdp\\(\\): ", "", r)) else print(r)
+      if (is.character(r)) cat(sub("^pex_(mdp|pomdp|rl)\\(\\): ", "", r)) else print(r)
     })
     .pex_readout_plot(input, output, "mdp_plot", function() {
       r <- fresh(mdp_res())
-      shiny::validate(shiny::need(inherits(r, "pex_mdp"), ""))
+      shiny::validate(shiny::need(inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl")), ""))
       plot(r)
     })
     output$dl_mdp <- shiny::downloadHandler("best_policy.csv", function(file) {
       r <- fresh(mdp_res())
-      shiny::req(inherits(r, "pex_mdp"))
-      utils::write.csv(r$policy, file, row.names = FALSE)
+      shiny::req(inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl")))
+      utils::write.csv(if (inherits(r, "pex_pomdp")) r$shares else r$policy, file,
+                       row.names = FALSE)
     })
     # The versions this browser kept in earlier visits (D344), once; a name
     # kept in this visit already stays as it is.

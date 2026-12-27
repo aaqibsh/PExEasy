@@ -541,6 +541,10 @@ get_event_cpp <- function(ptr, patient_id, event_name) {
     .Call(`_PExEasy_get_event_cpp`, ptr, patient_id, event_name)
 }
 
+pex_pbkdf2_sha256_cpp <- function(password, salt, iterations, length) {
+    .Call(`_PExEasy_pex_pbkdf2_sha256_cpp`, password, salt, iterations, length)
+}
+
 pex_ignore_sigpipe_cpp <- function(ignore) {
     invisible(.Call(`_PExEasy_pex_ignore_sigpipe_cpp`, ignore))
 }
