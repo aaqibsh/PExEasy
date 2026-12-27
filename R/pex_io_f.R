@@ -10,7 +10,8 @@
                    "parameter_groups", "budget", "price_changes", "budget_scenarios",
                    "budget_prevalent", "calibration_targets",
                    "calibration_parameters", "items", "events", "resources", "reactions",
-                   "outcomes", "patient_data", "nodes", "node_values", "review_notes",
+                   "timed_changes", "outcomes", "patient_data", "nodes", "node_values",
+                   "review_notes",
                    "present", "sealed")
 
 .pex_need <- function(pkg, fn) {
@@ -1106,6 +1107,17 @@ pex_to_r_script <- function(model, path = NULL, all = FALSE) {
 #'   months. A PSA varies the utilities and medical costs only. We took it
 #'   from the paper on the hesim package; the tests compare its results with
 #'   hesim's.
+#' * `"ckd_sim"`: an illustrative simulation, with made-up inputs, of a value
+#'   that changes between events: each patient's eGFR falls along a straight
+#'   line at a slope of their own, which the new drug slows; dialysis starts
+#'   when it reaches 15, at the time [time_to_level()] gives, and an acute
+#'   kidney injury lowers it and brings dialysis forward (`change_time`).
+#' * `"carers_sim"`: an illustrative simulation, with made-up inputs, of linked
+#'   patients: people with dementia and their carers, in pairs (the setting
+#'   `group_item`). A carer's quality of life falls while they care; when the
+#'   person with dementia moves into a care home or dies, the carer's caring
+#'   ends (a reaction of the action `"signal"`), and when the carer dies, the
+#'   person moves into a care home sooner (`group_count()`).
 #' * `"exacerbations"`: an illustrative simulation, with made-up inputs, of a
 #'   chronic disease with exacerbations, such as chronic obstructive
 #'   pulmonary disease, over 10 years. Each patient's exacerbations come at
@@ -1311,7 +1323,8 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                                  "diet_tree", "migraine_tree", "tegaderm_tree",
                                  "screening_tree", "ssd_sim",
                                  "sick_sicker_microsim", "markov_sim", "thr_sim",
-                                 "cancer_sim", "exacerbations", "ebc_sim", "ipd_sim", "colon_sim",
+                                 "cancer_sim", "exacerbations", "ckd_sim", "carers_sim",
+                                 "ebc_sim", "ipd_sim", "colon_sim",
                                  "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
                                  "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
                                  "ebc_psa_sim", "beds_sim", "chronic_sim", "clinic_sim")) {
@@ -1340,6 +1353,8 @@ pex_example <- function(name = c("hiv", "heart_valve", "thr", "tkr", "sick_sicke
                   thr_sim = .pex_example_thr_sim(),
                   cancer_sim = .pex_example_cancer_sim(),
                   exacerbations = .pex_example_exacerbations(),
+                  ckd_sim = .pex_example_ckd_sim(),
+                  carers_sim = .pex_example_carers_sim(),
                   ebc_sim = .pex_example_ebc_sim(),
                   ipd_sim = .pex_example_ipd_sim(),
                   colon_sim = .pex_example_colon_sim(FALSE),

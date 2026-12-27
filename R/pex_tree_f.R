@@ -174,6 +174,7 @@
   # Linked subtrees are checked as they run, copied (item 106).
   model <- .pex_tree_expand(model, log)
   .pex_check_settings(log, model)
+  .pex_check_timed_changes(log, model)
   .pex_check_strategies(log, model)
   .pex_check_categories(log, model)
   .pex_check_natural_outcomes(log, model)

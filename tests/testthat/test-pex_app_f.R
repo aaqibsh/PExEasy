@@ -3427,3 +3427,68 @@ test_that("the best policy card finds policies by test results and learns them (
   })
 })
 
+
+test_that("the card Run step by step starts, steps, changes and keeps changes (item 258)", {
+  skip_if_not_installed("shiny")
+  m <- pex_example("clinic_sim")
+  m$settings$patients <- 40L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(step_clock = "model", step_patients = 30, step_start = 1)
+    expect_true(step_run()$shared)
+    session$setInputs(step_10 = 1)
+    expect_equal(step_state()$status$events, 10)
+    session$setInputs(step_input = "c_visit", step_value = "c_visit * 2", step_change = 1)
+    session$setInputs(step_keep = 1)
+    expect_equal(nrow(model()$timed_changes), 1L)
+    session$setInputs(step_end = 1)
+    expect_true(step_state()$status$finished)
+  })
+})
+
+test_that("the Networks page solves an influence diagram (item 144)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    net <- pex_network_example("test_treat")
+    session$setInputs(net_nodes = .pex_net_csv(net$nodes[c("name", "kind", "states",
+                                                           "parents", "reveals")]),
+                      net_probs = .pex_net_csv(net$probabilities),
+                      net_values = .pex_net_csv(net$values), net_restrictions = "")
+    session$setInputs(net_wtp = 20000, net_solve = 1)
+    expect_match(output$net_solution, "net benefit 195021")
+  })
+})
+
+test_that("the System dynamics page runs a model and its PSA (item 145)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    m <- pex_sd_example("waiting_list")
+    session$setInputs(sd_stocks = .pex_net_csv(m$stocks), sd_flows = .pex_net_csv(m$flows),
+                      sd_variables = "", sd_parameters = .pex_net_csv(m$parameters),
+                      sd_outcomes = .pex_net_csv(m$outcomes),
+                      sd_strategies = .pex_net_csv(m$strategies), sd_dimensions = "",
+                      sd_tables = "", sd_horizon = 10, sd_dt = 0.125, sd_method = "rk4",
+                      sd_discount = 0.035, sd_wtp = 20000)
+    session$setInputs(sd_run = 1)
+    expect_match(output$sd_info, "Ran 2 strategies over 10 years")
+    expect_equal(result()$summary$cost, pex_sd_run(m)$summary$cost)
+    session$setInputs(sd_psa_n = 5, sd_psa = 1)
+    expect_match(output$sd_psa_info, "Samples: 5")
+  })
+})
+
+test_that("the Access to care page computes access and chooses a site (item 145)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    ex <- pex_access_example()
+    session$setInputs(acc_people = .pex_net_csv(ex$people),
+                      acc_facilities = .pex_net_csv(ex$facilities),
+                      acc_edges = .pex_net_csv(ex$edges), acc_nodes = .pex_net_csv(ex$nodes),
+                      acc_speed = 50, acc_detour = 1.3, acc_threshold = 30,
+                      acc_capacity = FALSE)
+    session$setInputs(acc_run = 1)
+    expect_match(output$acc_info, "mean travel time")
+    session$setInputs(acc_p = 1, acc_objective = "time", acc_locate = 1)
+    expect_match(output$acc_sites, "Sites to open: Site")
+  })
+})

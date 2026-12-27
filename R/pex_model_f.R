@@ -107,6 +107,9 @@
                    cost_per_unit = NA_real_, preempt = FALSE),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
+  # Parameters and items changed at set times while a simulation runs (item
+  # 258): from `time` on, `input` takes the value of the formula `value`.
+  timed_changes = list(time = NA_real_, input = "", value = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
                   perspective = "payer"),
   patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
@@ -276,6 +279,18 @@
 #'   QALYs and costs of each health state ([pex_by_state()]): a time between
 #'   two events counts for the state the patient is in during it, and a
 #'   value counted at an event for the state after the event.
+#' @param group_item `NA` (none) or the name of an item of a simulation, of
+#'   the level `"patient"`, that holds each patient's group, such as a
+#'   household or a patient and their carer (item 252). In reactions to
+#'   events, `group_count()` gives the number of the other patients of the
+#'   group still in the simulation, and `group_sum(x)`, `group_mean(x)`,
+#'   `group_min(x)` and `group_max(x)` those of their item `x` (one number
+#'   each; a sum of none is 0, the others `NA`), and a reaction of the
+#'   action `"signal"` gives them an event. The groups need
+#'   `constrained = TRUE`, so that the patients of a strategy share one clock.
+#'   Draws in reactions are best made from patient items (such as `runif(1)`
+#'   at the patient level read with `qexp()`), as an event signalled by
+#'   another patient changes the order of a patient's own draws.
 #' @param arrival `NA` (every patient starts at time 0) or, in a simulation, a
 #'   formula of each patient's arrival time in years, such as
 #'   `"5 * (patient - 1) / patients"` (arrivals spread evenly over 5 years) or
@@ -370,6 +385,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
                          patient_weight = NA, constrained = FALSE, state_item = NA,
+                         group_item = NA,
                          arrival = NA, mortality_table = NA, start_age = NA,
                          utility_norms = NA,
                          perspective = c("payer", "societal"), warmup = 0,
@@ -418,6 +434,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
          call. = FALSE)
   }
   if (is.na(state_item) || !nzchar(state_item)) state_item <- NA_character_
+  if (length(group_item) != 1L || !is.atomic(group_item) ||
+      !(is.na(group_item) || is.character(group_item))) {
+    stop("pex_settings(): 'group_item' must be NA or the name of an item of the simulation.",
+         call. = FALSE)
+  }
+  if (is.na(group_item) || !nzchar(group_item)) group_item <- NA_character_
   if (length(arrival) != 1L || !is.atomic(arrival) ||
       !(is.na(arrival) || is.character(arrival))) {
     stop("pex_settings(): 'arrival' must be NA or a formula of each patient's arrival time ",
@@ -506,6 +528,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     patient_weight = .pex_utf8(patient_weight),
     constrained = constrained,
     state_item = .pex_utf8(state_item),
+    group_item = .pex_utf8(group_item),
     arrival = .pex_utf8(arrival),
     mortality_table = .pex_utf8(trimws(mortality_table)),
     start_age = .pex_utf8(start_age),
@@ -1405,7 +1428,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   scheduled event; `"end"` the patient's simulation, after the other rows
 #'   of the event, though its condition is tested where the row is;
 #'   `"set_random_n"`: the last number drawn from a random stream, as in a
-#'   luck adjustment; `"release"` a unit of a resource, see `resources`),
+#'   luck adjustment; `"release"` a unit of a resource, see `resources`;
+#'   `"signal"` the event `target` to the other patients of the patient's
+#'   group still in the simulation, after the delay of the formula, 0 if it
+#'   is empty, replacing any time they had for it: see `group_item` in
+#'   [pex_settings()]),
 #'   `target` (the item, event, stream or resource), `expression` (the
 #'   formula) and `condition` (a formula; the row applies only when it is
 #'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"` can
@@ -2353,6 +2380,15 @@ pex_set_samples <- function(model, samples, set = "Samples",
               !is.na(out$new))
 }
 
+# Changes at set times (item 258): rows without an input dropped, the input
+# and the formula trimmed.
+.pex_norm_timed_changes <- function(x) {
+  out <- .pex_df(x, "timed_changes")
+  out$input <- trimws(out$input)
+  out$value <- trimws(out$value)
+  .pex_rows(out, nzchar(out$input) | nzchar(out$value) | !is.na(out$time))
+}
+
 # Reviewers' notes (D325): rows without a note dropped; a status that is not
 # "resolved" is open.
 .pex_norm_sealed <- function(x) {
@@ -2663,6 +2699,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     calibration_parameters = .pex_norm_calibration_parameters(x[["calibration_parameters"]]),
     items = .pex_norm_items(x[["items"]]),
     events = .pex_norm_events(x[["events"]]),
+    timed_changes = .pex_norm_timed_changes(x[["timed_changes"]]),
     resources = .pex_norm_resources(x[["resources"]]),
     reactions = .pex_norm_reactions(x[["reactions"]]),
     outcomes = .pex_norm_outcomes(x[["outcomes"]]),
@@ -4227,6 +4264,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   .pex_check_expected(log, model)
   .pex_check_present(log, model)
   .pex_check_sealed(log, model)
+  .pex_check_timed_changes(log, model)
   .pex_check_units(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)

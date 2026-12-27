@@ -10,7 +10,7 @@
 
 .pex_des_levels <- c("run", "patient", "patient_strategy")
 .pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n",
-                      "release")
+                      "release", "signal")
 .pex_des_kinds <- c("cost", "qaly", "other")
 .pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
@@ -444,6 +444,20 @@
               "the level 'patient' or 'patient_strategy'.")
     }
   }
+  # The item that holds each patient's group (item 252): a patient's item,
+  # and the patients on one clock, so that a group's members run together.
+  gi <- s$group_item
+  if (length(gi) == 1L && !is.na(gi)) {
+    it <- .pex_norm_items(model$items)
+    if (!isTRUE(it$level[match(gi, it$name)] == "patient")) {
+      log$add("error", "Settings", "group_item", .pex_q(gi), " is not an item of each patient ",
+              "(of the level 'patient'), so it cannot hold the patients' groups.")
+    }
+    if (!isTRUE(s$constrained)) {
+      log$add("error", "Settings", "group_item", "the patients of a group need to share one ",
+              "clock: set constrained on.")
+    }
+  }
   # The item that holds each patient's health state (D176): its values are
   # checked as the base case runs.
   st <- s$state_item
@@ -609,11 +623,17 @@
       }
     } else if (needs_formula && !nzchar(rx$expression[k])) {
       add(.pex_q(act), " needs a formula.")
-    } else if (!needs_formula && nzchar(rx$expression[k])) {
+    } else if (!needs_formula && act != "signal" && nzchar(rx$expression[k])) {
       add(.pex_q(act), " has no formula; leave it empty.")
     }
+    # A signal (item 252) gives the event to the other patients of the group,
+    # after the delay its formula gives (blank: none).
+    if (act == "signal" && !isTRUE(!is.na(model$settings$group_item %||% NA))) {
+      add("'signal' gives the event to the other patients of a group: set the item of the ",
+          "groups (Settings, group_item).")
+    }
   }
-  scheduled <- rx$target[rx$action == "schedule"]
+  scheduled <- rx$target[rx$action %in% c("schedule", "signal")]
   for (nm in setdiff(ev[nzchar(ev)], scheduled)) {
     log$add("warning", "Events", nm, "Event ", .pex_q(nm), " is never scheduled, so it ",
             "never happens.")
@@ -1163,6 +1183,30 @@
       if (fname == "if" && length(args) != 3L) {
         fail("write if (condition) value else other_value: a formula needs both values.")
       }
+      # The values of the other patients of the group (item 252): the name of
+      # an item, or nothing for group_count().
+      if (fname %in% .pex_des_group_funs) {
+        if (!in_reaction) {
+          fail(fname, "() can only be used in reactions to events, once every patient of ",
+               "the group is in the simulation.")
+        }
+        want <- if (fname == "group_count") 0L else 1L
+        if (length(args) != want || (want == 1L && (!is.symbol(args[[1L]]) ||
+                                                     !as.character(args[[1L]]) %in% symbols))) {
+          fail(fname, "() takes ", if (want == 0L) "nothing" else "the name of an item",
+               ", such as ", if (want == 0L) "group_count()" else paste0(fname, "(age)"), ".")
+        }
+        return(invisible(NULL))
+      }
+      if (fname %in% c("level_at", "time_to_level", "mean_level")) {
+        law <- args[["law"]]
+        if (!is.null(law) && !(is.character(law) && length(law) == 1L &&
+                               law %in% c("linear", "exponential", "logistic"))) {
+          fail(fname, "(): law must be \"linear\", \"exponential\" or \"logistic\".")
+        }
+        for (a in args[names(args) %||% character(length(args)) != "law"]) walk(a)
+        return(invisible(NULL))
+      }
       if (fname %in% c("get_event", "has_event")) {
         if (!in_reaction) {
           fail(fname, "() can only be used in reactions to events, once the patient's ",
@@ -1372,9 +1416,76 @@
       scheduled_for <- c(scheduled_for, rx$strategy[k])
     }
   }
+  # Changes at set times (item 258).
+  tc <- model$timed_changes
+  change_expr <- lapply(seq_len(NROW(tc)), function(k) {
+    attempt("Changes at set times", paste("row", k),
+            .pex_des_change_expr(model, tc$value[k], paste0("Changes at set times, row ", k)))
+  })
   list(calc_expr = calc_expr, item_expr = item_expr, react_expr = react_expr,
        cond_expr = cond_expr, resource_expr = resource_expr,
-       arrival_expr = if (arrives) arrival_expr, failed = failed)
+       arrival_expr = if (arrives) arrival_expr, change_expr = change_expr, failed = failed)
+}
+
+# The formula of a change at set times (item 258), checked as a formula of a
+# reaction to an event: it sees the parameters, calculations and items, and
+# the built-in names, such as time.
+.pex_des_change_expr <- function(model, text, where) {
+  it <- model$items
+  arrival <- model$settings$arrival
+  arrives <- length(arrival) == 1L && !is.na(arrival)
+  rs <- model$resources
+  symbols <- c(model$parameters$name, model$calculations$name, it$name,
+               if (arrives) "arrival", names(.pex_des_builtins))
+  e <- .pex_parse(text, where)
+  .pex_check_des_ast(e, symbols, model$events$name, where, TRUE, .pex_des_streams(it),
+                     unique(model$patient_data$variable), stats::setNames(rs$kind, rs$name))
+  unknown <- setdiff(.pex_des_strategy_texts(e), model$strategies$name)
+  if (length(unknown) > 0L) {
+    stop(where, ": strategy is compared with ", .pex_q(unknown[1L]), ", which is not a ",
+         "strategy (", paste(.pex_q(model$strategies$name), collapse = ", "), ").",
+         call. = FALSE)
+  }
+  e
+}
+
+# The rows of changes at set times (item 258): patient-level simulations only;
+# each a time of 0 or more on the simulation's clock, a parameter or an item
+# that is not a stream of random numbers, and a formula (checked when it is
+# compiled).
+.pex_check_timed_changes <- function(log, model) {
+  tc <- model$timed_changes
+  if (NROW(tc) == 0L) return(invisible(NULL))
+  sec <- "Changes at set times"
+  if (!identical(model$type, "des")) {
+    log$add("error", sec, "", "Changes at set times are for patient-level simulations ",
+            "(type \"des\"); remove them from this model.")
+    return(invisible(NULL))
+  }
+  streams <- .pex_des_streams(model$items)
+  for (k in seq_len(nrow(tc))) {
+    where <- paste0(sec, ", row ", k)
+    nm <- tc$input[k]
+    if (!(is.finite(tc$time[k]) && tc$time[k] >= 0)) {
+      log$add("error", sec, paste("row", k), where, ": the time must be a number of 0 or ",
+              "more, on the simulation's clock.")
+    }
+    if (nm %in% streams) {
+      log$add("error", sec, paste("row", k), where, ": ", .pex_q(nm), " is a stream of ",
+              "random numbers, which a change cannot set.")
+    } else if (nm %in% model$calculations$name) {
+      log$add("error", sec, paste("row", k), where, ": ", .pex_q(nm), " is a calculation, ",
+              "which is computed from the parameters again after a change of one: change a ",
+              "parameter.")
+    } else if (!nm %in% c(model$parameters$name, model$items$name)) {
+      log$add("error", sec, paste("row", k), where, ": ", .pex_q(nm), " is not a parameter ",
+              "or an item of the model.")
+    }
+    if (!nzchar(tc$value[k])) {
+      log$add("error", sec, paste("row", k), where, ": give the formula of the new value.")
+    }
+  }
+  invisible(NULL)
 }
 
 # The kinds of the resources (their names are checked with those of items
@@ -1581,6 +1692,7 @@
   .pex_check_des_reactions(log, model)
   .pex_check_des_outcomes(log, model)
   .pex_check_des_patient_data(log, model)
+  .pex_check_timed_changes(log, model)
   .pex_check_initial_shares(log, model)
   .pex_check_start_values(log, model)
   comp <- .pex_des_compile(model, log)
@@ -1606,6 +1718,122 @@
 }
 
 # Translation ---------------------------------------------------------------------
+
+# A checked formula as the simulation engine runs it: PExEasy's names made
+# WARDEN's, times moved to the engine's clock where patients arrive over time
+# (D330), and the checks of values that reach WARDEN's code added (D125, D126).
+.pex_des_translate <- function(e, arrives, always = FALSE) {
+  e <- .pex_des_group_calls(.pex_des_rename(e))
+  if (arrives) e <- .pex_des_since_arrival(e)
+  e |> .pex_qtimecov_checked() |> .pex_helpers_checked() |> .pex_compiled_checked() |>
+    .pex_draws_checked(always)
+}
+
+# Changes at set times (item 258) --------------------------------------------------
+
+# The block of the patient's values with the parameters changed at its start
+# (its arrival, or 0) made first, after the arrival time, so that the
+# patient's items are computed with them.
+.pex_des_with_start_changes <- function(patient_block, timed, arrives) {
+  if (!timed) return(patient_block)
+  make <- call(".pex_change_apply", quote(environment()), "parameters",
+               if (arrives) as.name("arrival") else 0)
+  statements <- if (is.null(patient_block)) list() else as.list(patient_block)[-1L]
+  at <- if (arrives) 2L else 0L
+  as.call(c(list(as.name("{")), append(statements, list(make), after = at)))
+}
+
+# The reaction to the change event: the changes due by now, then the next
+# change's event while the patient has other events.
+.pex_change_react <- quote({
+  .pex_change_next <- .pex_change_apply(environment(), "event", curtime)
+  if (is.finite(.pex_change_next) && .pex_change_real(environment())) {
+    new_event(c(.pex_change = .pex_change_next))
+  }
+})
+
+# Last in each reaction to an event of the model: the change event goes once
+# it is the patient's only event left.
+.pex_change_guard <- quote(
+  if (is.finite(curtime) && .pex_change_alone(environment())) remove_event(".pex_change"))
+
+# TRUE when the only event with a finite time of the patient of `env` is the
+# change event. The engine's queue functions are called in `env`, where the
+# run finds them.
+.pex_change_alone <- function(env) {
+  ev <- eval(quote(next_event_pt(2L, cur_evtlist, i)), env)
+  finite <- is.finite(ev$time)
+  sum(finite) == 1L && identical(ev$event_name[finite], ".pex_change")
+}
+
+# TRUE when the patient of `env` has an event with a finite time other than
+# the change event, which a patient has at most one of.
+.pex_change_real <- function(env) {
+  ev <- eval(quote(next_event_pt(2L, cur_evtlist, i)), env)
+  any(is.finite(ev$time) & ev$event_name != ".pex_change")
+}
+
+# Makes the changes at set times of a patient's environment `env` (item 258):
+# at its start (`mode` "parameters", before its items, or "items", before its
+# first events) those whose time is `upto` or earlier, or at the change event
+# ("event") those due by `upto` that it has not made yet. A parameter's new
+# value is computed once for the patient and the calculations again from
+# the patient's parameters; an item's is the formula's value for the patient.
+# "items" and "event" keep the number of changes made and return the time of
+# the next one (Inf when none is left).
+.pex_change_apply <- function(env, mode, upto) {
+  ch <- get(".pex_changes", envir = env, inherits = TRUE)
+  n <- length(ch$time)
+  done <- if (mode == "event") get(".pex_change_n", envir = env, inherits = FALSE) else 0L
+  due <- which(ch$time <= upto)
+  rows <- switch(mode,
+    parameters = due[ch$kind[due] == "parameter"],
+    items = due[ch$kind[due] == "item"],
+    event = due[due > done])
+  # The calculations, computed again from the patient's parameters as the run
+  # computed them, before a later formula reads them and at the end.
+  stale <- FALSE
+  recompute <- function(where) {
+    calc_env <- new.env(parent = ch$sandbox)
+    for (p in ch$par_names) assign(p, get(p, envir = env, inherits = TRUE), envir = calc_env)
+    for (tn in names(ch$tables)) assign(tn, ch$tables[[tn]], envir = calc_env)
+    for (j in ch$calc_order) {
+      value <- tryCatch(eval(ch$calc_expr[[j]], calc_env), error = function(e) {
+        stop(ch$calc_where[j], ", after ", where, ": ", conditionMessage(e), call. = FALSE)
+      })
+      assign(ch$calc_names[j], value, envir = calc_env)
+      assign(ch$calc_names[j], value, envir = env)
+    }
+    stale <<- FALSE
+  }
+  where <- ""
+  for (k in rows) {
+    if (stale) recompute(where)
+    where <- paste0("the change of ", ch$input[k], " at time ", format(ch$time[k]))
+    v <- tryCatch(eval(ch$expr[[k]], env), error = function(e) {
+      stop("In ", where, ": ", conditionMessage(e), call. = FALSE)
+    })
+    if (ch$kind[k] == "parameter") {
+      if (!(is.numeric(v) && length(v) == 1L && is.finite(v))) {
+        stop("In ", where, ": a parameter takes one finite number, not ",
+             deparse(v, nlines = 1L, control = NULL), ".", call. = FALSE)
+      }
+      stale <- TRUE
+    } else if (ch$input[k] %in% ch$numbers &&
+               !(length(v) == 1L && (is.numeric(v) || is.logical(v)) && is.finite(v))) {
+      stop("In ", where, ": ", ch$input[k], " is an outcome or kept for each patient, so ",
+           "it takes one number, not ", deparse(v, nlines = 1L, control = NULL), ".",
+           call. = FALSE)
+    }
+    assign(ch$input[k], v, envir = env)
+  }
+  if (stale) recompute(where)
+  if (mode == "parameters") return(invisible(NULL))
+  made <- if (mode == "items") length(due) else done + length(rows)
+  assign(".pex_change_n", made, envir = env)
+  if (made < n) ch$time[made + 1L] else Inf
+}
+
 
 # Renames PExEasy's built-in names to WARDEN's and calls the functions of
 # stats as stats::f, and mvrnorm() as MASS's, in a checked formula. The
@@ -2015,7 +2243,7 @@
 # What runs the same in every run of a simulation: the translated items, the
 # start of each strategy and the reactions, in WARDEN's formats, with what is
 # needed to evaluate the calculations and resources of each run.
-.pex_des_prepare <- function(model) {
+.pex_des_prepare <- function(model, change_event = FALSE) {
   comp <- .pex_des_compile(model)
   calc_names <- model$calculations$name
   calc_order <- .pex_calc_order(calc_names, lapply(comp$calc_expr, all.vars))$order
@@ -2030,12 +2258,7 @@
   arrives <- !is.null(comp$arrival_expr)
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
-  translate <- function(e, always = FALSE) {
-    e <- .pex_des_rename(e)
-    if (arrives) e <- .pex_des_since_arrival(e)
-    e |> .pex_qtimecov_checked() |> .pex_helpers_checked() |> .pex_compiled_checked() |>
-      .pex_draws_checked(always)
-  }
+  translate <- function(e, always = FALSE) .pex_des_translate(e, arrives, always)
   # A time a formula gives the engine is the time since the patient arrived,
   # moved to the engine's clock (D330).
   to_clock <- function(time) if (arrives) call("+", as.name("arrival"), call("(", time)) else time
@@ -2072,7 +2295,8 @@
         call(".pex_res_release", as.name(target), target, resume_event = rx$expression[k])
       } else {
         call(".pex_res_release", as.name(target), target)
-      })
+      },
+      signal = call(".pex_signal", quote(environment()), target, if (is.null(e)) 0 else e))
     # A time scheduled at the start is checked after its row, in a block that
     # the start's block takes apart where the row has no condition.
     if (at_start && rx$action[k] == "schedule") {
@@ -2150,13 +2374,24 @@
     call("stop", paste("no event of this patient has a finite time; schedule an event",
                        "that every patient has, such as death")))
   in_block <- function(st) if (identical(st[[1L]], as.name("{"))) as.list(st)[-1L] else list(st)
+  # Changes at set times (item 258): those due at a patient's start (its
+  # arrival, or 0) are made before its first events, and the others by an
+  # event of PExEasy's own, .pex_change, last in the order of events, which no
+  # model can name. It is there too in a run that stops between events, where
+  # changes can be made as it runs.
+  timed <- change_event || NROW(model$timed_changes) > 0L
+  start_time <- if (arrives) as.name("arrival") else 0
   init <- lapply(strategies, function(s) {
     rows <- which(!nzchar(rx$event) & rx$strategy %in% c("", s))
     statements <- unlist(lapply(lapply(rows, statement, with_strategy = FALSE), in_block),
                          recursive = FALSE)
     moved <- if (arrives) lapply(events, \(ev) assign_to(ev, to_clock(as.name(ev))))
-    list(expr = block(c(statements, moved, list(event_check), outcome_check)), evts = events,
-         other_inp = NULL)
+    first <- if (timed) {
+      list(call("<-", as.name(".pex_change"),
+                call(".pex_change_apply", quote(environment()), "items", start_time)))
+    }
+    list(expr = block(c(first, statements, moved, list(event_check), outcome_check)),
+         evts = c(events, if (timed) ".pex_change"), other_inp = NULL)
   })
   names(init) <- strategies
   # A patient's simulation ends after the other rows of the event, which see
@@ -2183,6 +2418,14 @@
                          lapply(last, statement, with_strategy = TRUE))))
   })
   names(react) <- events
+  if (timed) {
+    # The change event is removed once it is the patient's only event left,
+    # as it would make the patient's simulation last until it.
+    react <- lapply(react, function(r) {
+      list(react = block(c(in_block(r$react), list(.pex_change_guard))))
+    })
+    react[[".pex_change"]] <- list(react = .pex_change_react)
+  }
   constrained <- isTRUE(model$settings$constrained)
   if (constrained) react <- lapply(react, \(r) list(react = .pex_des_own_queue(r$react)))
   lists <- list()
@@ -2238,7 +2481,7 @@
     capacity_plan = .pex_res_plan(model),
     preempt = .pex_res_preempt_events(model),
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
-    common_pt = if (arrives) {
+    common_pt = .pex_des_with_start_changes(if (arrives) {
       # The arrival time first among the patient's values, one number of
       # years, 0 or more, and the default start of an outcome's cycles (D330).
       patient <- item_block("patient")
@@ -2253,7 +2496,7 @@
               if (!is.null(patient)) as.list(patient)[-1L]))
     } else {
       item_block("patient")
-    },
+    }, timed, arrives),
     unique_pt = item_block("patient_strategy"), arrival = arrives,
     init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
     cost_outcomes = oc$variable[oc$kind == "cost"],
@@ -2272,8 +2515,19 @@
       1,
     patient_rows = s$patient_rows, patient_weight = s$patient_weight,
     state_item = if (is.null(s$state_item)) NA_character_ else s$state_item,
+    group_item = if (is.null(s$group_item)) NA_character_ else s$group_item,
     # The warm-up and the costs of the resources (item 136).
     warmup = s$warmup %||% 0,
+    # Changes at set times (item 258), in the order of their times, with their
+    # formulas as the engine runs them; NULL when the run has no change event.
+    timed_changes = if (timed) {
+      tc <- model$timed_changes
+      ord <- order(tc$time, seq_len(nrow(tc)))
+      list(time = tc$time[ord], input = tc$input[ord],
+           kind = ifelse(tc$input[ord] %in% model$parameters$name, "parameter", "item"),
+           expr = lapply(comp$change_expr[ord], translate), text = tc$value[ord],
+           numbers = unique(c(oc$variable, it$name[it$output])))
+    },
     resource_costs = model$resources[model$resources$kind == "units", , drop = FALSE]
   )
 }
@@ -2369,6 +2623,26 @@
     plan <- prep$capacity_plan
     plan$apply <- .pex_res_plan_apply
     logged <- c(logged, list(call("<-", as.name(".pex_capacity_plan"), plan)))
+  }
+  # Changes at set times (item 258), with what computes the calculations
+  # again after a parameter's change.
+  if (!is.null(prep$timed_changes)) {
+    changes <- c(prep$timed_changes,
+                 list(par_names = prep$par_names, calc_names = prep$calc_names,
+                      calc_expr = prep$calc_expr, calc_order = prep$calc_order,
+                      calc_where = prep$calc_where, tables = prep$tables,
+                      sandbox = prep$sandbox))
+    logged <- c(logged, list(call("<-", as.name(".pex_changes"), changes),
+                             call("<-", as.name(".pex_change_apply"), .pex_change_apply),
+                             call("<-", as.name(".pex_change_alone"), .pex_change_alone),
+                             call("<-", as.name(".pex_change_real"), .pex_change_real)))
+  }
+  # Linked patients (item 252): the item of the groups and the helpers.
+  if (isTRUE(!is.na(prep$group_item))) {
+    logged <- c(logged, list(call("<-", as.name(".pex_group_item"), prep$group_item),
+                             call("<-", as.name(".pex_group_members"), .pex_group_members),
+                             call("<-", as.name(".pex_group_value"), .pex_group_value),
+                             call("<-", as.name(".pex_signal"), .pex_signal)))
   }
   # Pre-emptive resources (item 246): each one's event that ends a use.
   if (length(prep$preempt) > 0L) {
@@ -2650,14 +2924,7 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
                             simulations = NULL) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
-  # Units over time need an engine that applies them (D347): an older copy,
-  # such as one a browser kept, would run the model without its changes.
-  if (!is.null(prep$capacity_plan) &&
-      !any(grepl(".pex_capacity_plan", deparse(body(.pex_warden()$run_engine_constrained)),
-                 fixed = TRUE))) {
-    stop("This copy of the simulation engine is older than the model's units over time; ",
-         "reload the page to get the current engine.", call. = FALSE)
-  }
+  .pex_des_engine_current(prep)
   index <- if (psa || replicate) "simulation" else "sens"
   # A base case keeps the use of its resources of units (D339).
   # Only patients who share the resources (constrained) use it over one clock.
@@ -2675,6 +2942,31 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     rows <- as.integer(simulations)
   }
   called <- .pex_des_call(args, run_labels, index, if (index == "simulation") cores else 1L)
+  .pex_des_collect(prep, called, R, rows, index, run_labels, keep_patients, res_log)
+}
+
+# Refuses a copy of the simulation engine older than the model needs, such as
+# one a browser kept: units over time need an engine that applies them (D347),
+# and runs that stop between events the engine split into steps (item 254).
+.pex_des_engine_current <- function(prep, steps = FALSE) {
+  w <- .pex_warden()
+  old <- steps && is.null(get0("engine_pt_step", envir = w, inherits = FALSE))
+  if (!old && !is.null(prep$capacity_plan)) {
+    setup <- get0("engine_arm_setup", envir = w, inherits = FALSE) %||% w$run_engine_constrained
+    old <- !any(grepl(".pex_capacity_plan", deparse(body(setup)), fixed = TRUE))
+  }
+  if (old) {
+    stop("This copy of the simulation engine is older than the model needs; reload the page ",
+         "to get the current engine.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# A run's results as .pex_des_engine() returns them, from run_sim()'s result
+# and warnings (`called`); also the results of a run that stopped between
+# events and went on to its end (pex_simulation_finish()).
+.pex_des_collect <- function(prep, called, R, rows, index, run_labels, keep_patients,
+                             res_log) {
   sims <- if (index == "simulation") called$result[[1L]] else lapply(called$result, `[[`, 1L)
   # A clock in months, weeks or days: the results in years (item 221).
   if (!is.null(prep$clock) && prep$clock != 1) {
@@ -2900,7 +3192,9 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
   keep <- as.integer(md[["pat_id"]]) <= n
   out <- data.frame(strategy = as.character(md[["arm"]][keep]),
                     patient = as.integer(md[["pat_id"]][keep]),
-                    event = as.character(md[["evtname"]][keep]), time = md[["evttime"]][keep],
+                    event = sub("^[.]pex_change$", "values changed",
+                                as.character(md[["evtname"]][keep])),
+                    time = md[["evttime"]][keep],
                     until = if (is.null(md[["nexttime"]])) NA_real_ else md[["nexttime"]][keep],
                     from = if (is.null(md[["prevtime"]])) NA_real_ else md[["prevtime"]][keep],
                     life_years = if (is.null(md[["lys"]])) NA_real_ else md[["lys"]][keep],

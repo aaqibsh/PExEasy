@@ -555,6 +555,19 @@ run_sim <- function(arm_list=c("int","noint"),
       if(is.null(input_list$drq)){input_list$drq <- 0.03}
       
       # Run engine ----------------------------------------------------------
+      # PExEasy (items 254, 258, 260): a run that stops between events,
+      # which pex_simulation_start() makes, takes the engine's arguments here
+      # from the option it sets, instead of running the engine.
+      .engine_hook <- getOption("pexeasy.engine_hook")
+      if (is.function(.engine_hook)) {
+        .set_last_ctx(stage="Simulation finalized", .warden_ctx = .warden_ctx)
+        return(.engine_hook(list(
+          constrained = constrained, arm_list = arm_list, common_pt_inputs = common_pt_inputs,
+          unique_pt_inputs = unique_pt_inputs, input_list = input_list,
+          pt_stream = .rng$pt[[simulation]], n_sens_before_common_pt = .n_before_offsets[3L],
+          n_sens_before_unique_pt = .n_before_offsets[4L], .warden_ctx = .warden_ctx,
+          sens_name_used = sens_name_used, sens = sens, simulation = simulation)))
+      }
       .set_last_ctx(stage="Error in engine:start", sens=sens, simulation=simulation, .warden_ctx = .warden_ctx)
       on_error_check({
         if(constrained){

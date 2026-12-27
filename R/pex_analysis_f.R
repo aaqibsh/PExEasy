@@ -3749,11 +3749,22 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 #'   `FALSE`.
 #' @param method `"regression"` (the default, above), `"linear"`, a linear
 #'   regression of the incremental net benefit on the parameters of each
-#'   group, fast but blind to curvature and interactions, or `"binning"`, for
+#'   group, fast but blind to curvature and interactions, `"binning"`, for
 #'   single parameters, Strong and Oakley's (2013) estimate: the samples
 #'   sorted by the parameter and cut into `bins` groups of equal size, each
 #'   group's mean net benefit taking the place of the regression's fitted
-#'   values (items 171). Neither gives standard errors.
+#'   values (items 171), or one of three other regressions (item 148):
+#'   `"mars"`, multivariate adaptive regression splines (Friedman 1991), with
+#'   hinge functions of the parameters and their pairwise products chosen by
+#'   generalized cross-validation; `"bart"`, Bayesian additive regression trees
+#'   (Chipman, George and McCulloch 2010), the posterior mean of a sum of 50
+#'   trees after 250 draws of burn-in and 500 kept, from the first 3,000
+#'   samples, its draws from `seed`; and `"inla"`, the INLA-SPDE approach of
+#'   Heath, Manolopoulou and Baio (2016), suited to large groups: the
+#'   parameters projected onto two dimensions by principal fitted components,
+#'   then a Gaussian random field of Matern smoothness fitted as an SPDE on a
+#'   grid, with its hyperparameters at their highest marginal likelihood. None
+#'   of these gives standard errors.
 #' @param bins For `method = "binning"`, the number of groups; by default
 #'   the square root of the number of samples, rounded.
 #'
@@ -3790,7 +3801,8 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 #' # With the standard errors of the estimates
 #' pex_evppi(psa, wtp = 6300, parameters = c("rr_comb", "c_med_A"), se = TRUE)
 pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed = psa$seed,
-                      se = FALSE, method = c("regression", "linear", "binning"), bins = NULL) {
+                      se = FALSE, method = c("regression", "linear", "binning", "mars", "bart",
+                                             "inla"), bins = NULL) {
   .pex_assert_psa(psa)
   .pex_check_population(population, "pex_evppi")
   if (!isTRUE(se) && !isFALSE(se)) {
@@ -3856,11 +3868,23 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
     on.exit(restore(), add = TRUE)
     start <- .pex_seed_past(seed, .pex_psa_draws(psa, model))
   }
+  if (method == "bart" && !is.null(seed)) {
+    restore_bart <- .pex_keep_random()
+    on.exit(restore_bart(), add = TRUE)
+  }
   values <- vapply(seq_along(groups), function(i) {
     xs <- inputs[, .pex_evppi_varying(inputs, groups[[i]]), drop = FALSE]
     d <- ncol(xs)
     fit <- if (method == "linear") {
       .pex_linear_fit(xs, inb)
+    } else if (method == "mars") {
+      .pex_mars_fit(xs, inb)
+    } else if (method == "bart") {
+      # Each group's trees from the same seeded random numbers (item 148).
+      if (!is.null(seed)) set.seed(seed)
+      .pex_bart_fit(xs, inb)
+    } else if (method == "inla") {
+      .pex_spde_fit(xs, inb)
     } else if (method == "binning") {
       .pex_binned_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, bins)
     } else if (d <= 1L) {

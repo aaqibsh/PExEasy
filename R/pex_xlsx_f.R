@@ -323,7 +323,7 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
                     "scenarios", "subgroups", "subgroup_values"),
   des = c("strategies", "cost_categories", "parameters", "correlations", "constraints",
           "calculations", "tables", "items", "events", "reactions", "outcomes", "resources",
-          "patient_data", "scenarios"))
+          "timed_changes", "patient_data", "scenarios"))
 
 # The sheets of a template (D322): About, which says how to fill it in,
 # Settings, and every part of the inputs of the model's type, the empty ones

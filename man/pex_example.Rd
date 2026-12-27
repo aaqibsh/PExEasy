@@ -9,9 +9,9 @@ pex_example(
     "vaccination", "cancer_psm", "cancer_severity", "lines_psm", "diet_tree",
     "migraine_tree", "tegaderm_tree", "screening_tree", "ssd_sim",
     "sick_sicker_microsim", "markov_sim", "thr_sim", "cancer_sim", "exacerbations",
-    "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim", "scotcvd_sim", "cycles_sim",
-    "no_cycles_sim", "ranges_sim", "ssd_streams_sim", "ebc_psa_sim", "beds_sim",
-    "chronic_sim", "clinic_sim")
+    "ckd_sim", "carers_sim", "ebc_sim", "ipd_sim", "colon_sim", "colon_cycles_sim",
+    "scotcvd_sim", "cycles_sim", "no_cycles_sim", "ranges_sim", "ssd_streams_sim",
+    "ebc_psa_sim", "beds_sim", "chronic_sim", "clinic_sim")
 )
 }
 \arguments{
@@ -198,6 +198,17 @@ nobody lives beyond 100. The second line costs more in its first 3
 months. A PSA varies the utilities and medical costs only. We took it
 from the paper on the hesim package; the tests compare its results with
 hesim's.
+\item \code{"ckd_sim"}: an illustrative simulation, with made-up inputs, of a value
+that changes between events: each patient's eGFR falls along a straight
+line at a slope of their own, which the new drug slows; dialysis starts
+when it reaches 15, at the time \code{\link[=time_to_level]{time_to_level()}} gives, and an acute
+kidney injury lowers it and brings dialysis forward (\code{change_time}).
+\item \code{"carers_sim"}: an illustrative simulation, with made-up inputs, of linked
+patients: people with dementia and their carers, in pairs (the setting
+\code{group_item}). A carer's quality of life falls while they care; when the
+person with dementia moves into a care home or dies, the carer's caring
+ends (a reaction of the action \code{"signal"}), and when the carer dies, the
+person moves into a care home sooner (\code{group_count()}).
 \item \code{"exacerbations"}: an illustrative simulation, with made-up inputs, of a
 chronic disease with exacerbations, such as chronic obstructive
 pulmonary disease, over 10 years. Each patient's exacerbations come at

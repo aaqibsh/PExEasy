@@ -174,6 +174,10 @@
 # MASS's mvrnorm(), WARDEN's helpers and the functions of resources (D90),
 # which .pex_check_des_ast() checks apart. Their names are reserved in
 # simulations.
+# Functions of the values of the other patients of a patient's group (item
+# 252), which take the name of an item (group_count() none).
+.pex_des_group_funs <- c("group_count", "group_sum", "group_mean", "group_min", "group_max")
+
 .pex_des_sim_funs <- c(
   .pex_des_stats_funs,
   "pgompertz", "qgompertz", "rgompertz", "pllogis", "qllogis", "rllogis", "pweibullPH",
@@ -185,7 +189,9 @@
   "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
   "draw_categorical", "qcategorical", "qtimecov", "qpiecewise", "adj_val", "next_event_time",
   "patient_value", "paste0", "seize", "n_free", "n_using", "utilization", "queue_size",
-  "had_to_queue", "queue_time", "shared_value", "shared_add", "mat_pow", "pick_value"
+  "had_to_queue", "queue_time", "shared_value", "shared_add", "mat_pow", "pick_value",
+  # Continuous values between events (item 145) and linked patients (item 252).
+  "level_at", "time_to_level", "mean_level", .pex_des_group_funs
 )
 
 # The functions of patient-level simulations' formulas (D86), which WARDEN

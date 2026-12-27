@@ -344,7 +344,12 @@
                            labels = c("Payer", "Society only"), initial = "payer")),
   patient_data = list(.pex_col("patient", "Patient", "number"),
                       .pex_col("variable", "Variable"),
-                      .pex_col("value", "Value", "number"))
+                      .pex_col("value", "Value", "number")),
+  # Changes at set times (item 258).
+  timed_changes = list(.pex_col("time", "From time", "number"),
+                       .pex_col("input", "Parameter or item", "select",
+                                c(model$parameters$name, model$items$name), initial = ""),
+                       .pex_col("value", "New value (formula)", "formula"))
 )
 
 .pex_grid_values <- function(model, section) {
@@ -509,7 +514,8 @@
                               "observed", "parameter_groups", "budget", "price_changes",
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
-                              "patient_data", "review_notes", "functions", "present")) {
+                              "patient_data", "timed_changes", "review_notes", "functions",
+                              "present")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

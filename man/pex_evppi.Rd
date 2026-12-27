@@ -11,7 +11,7 @@ pex_evppi(
   population = 1,
   seed = psa$seed,
   se = FALSE,
-  method = c("regression", "linear", "binning"),
+  method = c("regression", "linear", "binning", "mars", "bart", "inla"),
   bins = NULL
 )
 }
@@ -38,11 +38,22 @@ the PSA's. \code{NULL} continues the session's random numbers.}
 
 \item{method}{\code{"regression"} (the default, above), \code{"linear"}, a linear
 regression of the incremental net benefit on the parameters of each
-group, fast but blind to curvature and interactions, or \code{"binning"}, for
+group, fast but blind to curvature and interactions, \code{"binning"}, for
 single parameters, Strong and Oakley's (2013) estimate: the samples
 sorted by the parameter and cut into \code{bins} groups of equal size, each
 group's mean net benefit taking the place of the regression's fitted
-values (items 171). Neither gives standard errors.}
+values (items 171), or one of three other regressions (item 148):
+\code{"mars"}, multivariate adaptive regression splines (Friedman 1991), with
+hinge functions of the parameters and their pairwise products chosen by
+generalized cross-validation; \code{"bart"}, Bayesian additive regression trees
+(Chipman, George and McCulloch 2010), the posterior mean of a sum of 50
+trees after 250 draws of burn-in and 500 kept, from the first 3,000
+samples, its draws from \code{seed}; and \code{"inla"}, the INLA-SPDE approach of
+Heath, Manolopoulou and Baio (2016), suited to large groups: the
+parameters projected onto two dimensions by principal fitted components,
+then a Gaussian random field of Matern smoothness fitted as an SPDE on a
+grid, with its hyperparameters at their highest marginal likelihood. None
+of these gives standard errors.}
 
 \item{bins}{For \code{method = "binning"}, the number of groups; by default
 the square root of the number of samples, rounded.

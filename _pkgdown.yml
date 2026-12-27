@@ -97,6 +97,7 @@ reference:
   - title: Formulas and parameters
     contents:
       - pex_conversions
+      - level_at
       - pex_se_from_ci
       - pex_distribution
       - pex_fit_distribution
@@ -199,6 +200,7 @@ reference:
       - pex_calibrate
       - pex_compare_targets
       - pex_replicate
+      - pex_simulation_start
       - pex_join_simulations
       - pex_hybrid
       - pex_hybrid_example_sim
@@ -254,6 +256,29 @@ reference:
       - pex_evic
       - pex_enbs
       - pex_population
+  - title: More kinds of models
+    desc: >
+      Bayesian networks and influence diagrams, system dynamics models, and
+      access to care: travel times, facilities and their sites.
+    contents:
+      - pex_network
+      - pex_network_query
+      - pex_network_cases
+      - pex_network_solve
+      - pex_network_psa
+      - pex_network_learn
+      - pex_network_example
+      - pex_sd_model
+      - pex_sd_run
+      - pex_sd_psa
+      - pex_sd_example
+      - pex_access
+      - pex_travel_times
+      - pex_road_network
+      - pex_assign_facilities
+      - pex_locate_facilities
+      - pex_regions
+      - pex_access_example
   - title: Budget impact
     contents:
       - pex_budget_impact

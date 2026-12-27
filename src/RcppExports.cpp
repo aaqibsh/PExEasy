@@ -719,6 +719,28 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// discrete_resource_export_state_cpp
+Rcpp::List discrete_resource_export_state_cpp(SEXP xptr);
+RcppExport SEXP _PExEasy_discrete_resource_export_state_cpp(SEXP xptrSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
+    rcpp_result_gen = Rcpp::wrap(discrete_resource_export_state_cpp(xptr));
+    return rcpp_result_gen;
+END_RCPP
+}
+// discrete_resource_import_state_cpp
+void discrete_resource_import_state_cpp(SEXP xptr, Rcpp::List state);
+RcppExport SEXP _PExEasy_discrete_resource_import_state_cpp(SEXP xptrSEXP, SEXP stateSEXP) {
+BEGIN_RCPP
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type state(stateSEXP);
+    discrete_resource_import_state_cpp(xptr, state);
+    return R_NilValue;
+END_RCPP
+}
 // discrete_resource_clone_xptrs_cpp
 Rcpp::List discrete_resource_clone_xptrs_cpp(SEXP wrapper_env, int n);
 RcppExport SEXP _PExEasy_discrete_resource_clone_xptrs_cpp(SEXP wrapper_envSEXP, SEXP nSEXP) {
@@ -807,6 +829,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_PExEasy_discrete_resource_seize_all_cpp", (DL_FUNC) &_PExEasy_discrete_resource_seize_all_cpp, 8},
     {"_PExEasy_discrete_resource_release_all_cpp", (DL_FUNC) &_PExEasy_discrete_resource_release_all_cpp, 4},
     {"_PExEasy_discrete_resource_release_all_if_using_cpp", (DL_FUNC) &_PExEasy_discrete_resource_release_all_if_using_cpp, 3},
+    {"_PExEasy_discrete_resource_export_state_cpp", (DL_FUNC) &_PExEasy_discrete_resource_export_state_cpp, 1},
+    {"_PExEasy_discrete_resource_import_state_cpp", (DL_FUNC) &_PExEasy_discrete_resource_import_state_cpp, 2},
     {"_PExEasy_discrete_resource_clone_xptrs_cpp", (DL_FUNC) &_PExEasy_discrete_resource_clone_xptrs_cpp, 2},
     {"_PExEasy_rpoisgamma_rcpp", (DL_FUNC) &_PExEasy_rpoisgamma_rcpp, 8},
     {NULL, NULL, 0}

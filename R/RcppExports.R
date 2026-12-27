@@ -661,6 +661,14 @@ discrete_resource_release_all_if_using_cpp <- function(resource_xptrs, patient_i
     .Call(`_PExEasy_discrete_resource_release_all_if_using_cpp`, resource_xptrs, patient_id, amounts)
 }
 
+discrete_resource_export_state_cpp <- function(xptr) {
+    .Call(`_PExEasy_discrete_resource_export_state_cpp`, xptr)
+}
+
+discrete_resource_import_state_cpp <- function(xptr, state) {
+    invisible(.Call(`_PExEasy_discrete_resource_import_state_cpp`, xptr, state))
+}
+
 discrete_resource_clone_xptrs_cpp <- function(wrapper_env, n = 1L) {
     .Call(`_PExEasy_discrete_resource_clone_xptrs_cpp`, wrapper_env, n)
 }

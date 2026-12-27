@@ -211,7 +211,11 @@ it is scheduled; \code{"change_time"} of a scheduled event; \code{"remove"} a
 scheduled event; \code{"end"} the patient's simulation, after the other rows
 of the event, though its condition is tested where the row is;
 \code{"set_random_n"}: the last number drawn from a random stream, as in a
-luck adjustment; \code{"release"} a unit of a resource, see \code{resources}),
+luck adjustment; \code{"release"} a unit of a resource, see \code{resources};
+\code{"signal"} the event \code{target} to the other patients of the patient's
+group still in the simulation, after the delay of the formula, 0 if it
+is empty, replacing any time they had for it: see \code{group_item} in
+\code{\link[=pex_settings]{pex_settings()}}),
 \code{target} (the item, event, stream or resource), \code{expression} (the
 formula) and \code{condition} (a formula; the row applies only when it is
 \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"} can

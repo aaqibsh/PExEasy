@@ -22,6 +22,7 @@
   calibration_targets = c("strategy", "state", "time"),
   calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
+  timed_changes = c("time", "input"),
   patient_data = c("patient", "variable"), nodes = "name",
   node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"),
   present = c("kind", "name", "label"), sealed = c("section", "name"),
@@ -43,7 +44,8 @@
   budget_prevalent = "People already in a state",
   calibration_targets = "Calibration targets",
   calibration_parameters = "Parameters to calibrate", items = "Items",
-  events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
+  events = "Events", resources = "Resources", reactions = "Reactions",
+  timed_changes = "Changes at set times", outcomes = "Outcomes",
   patient_data = "Patient data", nodes = "Tree", node_values = "Tree values",
   review_notes = "Review notes", present = "Present page", sealed = "Sealed parts")
 

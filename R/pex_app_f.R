@@ -1781,6 +1781,8 @@ pexeasy_app <- function(model = NULL) {
       "Hip replacement: NP1 versus standard, patient by patient" = "thr_sim",
       "Cancer: stable disease, progression and death (Incerti and Jansen 2021)" = "cancer_sim",
       "Exacerbations: recurring events (illustrative)" = "exacerbations",
+      "Kidney disease: eGFR that falls continuously (illustrative)" = "ckd_sim",
+      "Dementia: people and their carers, linked (illustrative)" = "carers_sim",
       "Chronic disease, person by person (illustrative)" = "chronic_sim",
       "Early breast cancer" = "ebc_sim",
       "Patients drawn from trial data" = "ipd_sim",
@@ -2661,7 +2663,19 @@ pexeasy_app <- function(model = NULL) {
                                   c("Equal weights" = ""), width = "100%",
                                   options = list(allowEmptyOption = TRUE,
                                                  placeholder = "Equal weights"))),
-          .pex_grid_div("grid_patient_data")))),
+          .pex_grid_div("grid_patient_data")),
+        # Changes at set times (item 258).
+        bslib::accordion_panel(
+          "Changes at set times",
+          shiny::p(class = "text-muted",
+                   "A parameter or an item that takes a new value from a time on, for every",
+                   "patient, such as a price that falls after five years. A parameter's",
+                   "formula is computed for each patient and the calculations again from it;",
+                   "an item's is computed with the patient's own values. Values computed",
+                   "before, such as times of events already drawn, keep their values until",
+                   "the model sets them again. Results > Run step by step makes changes as",
+                   "the simulation runs, and keeps them here."),
+          .pex_grid_div("grid_timed_changes")))),
     bslib::nav_panel(
       "6. Probabilities", value = "probabilities",
       .pex_intro(shiny::p(
@@ -3192,6 +3206,51 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("res_follow"),
       shiny::downloadButton("dl_patients", "Download patient data (.csv)",
                             class = "align-self-start"))),
+    # The base case run in steps (items 254, 258, 260).
+    des_only(bslib::card(
+      bslib::card_header("Run step by step"),
+      shiny::p(class = "text-muted",
+               "The base case run in steps: pause it, see the next events, a patient's values",
+               "and the resources, change a parameter or an item from that time on, and save",
+               "the run to go on later. Run to its end without changes, it gives the results",
+               "of the base case."),
+      shiny::div(class = "pex-inline",
+                 shiny::radioButtons("step_clock", NULL,
+                                     c("As the model runs" = "model",
+                                       "All patients on one clock" = "shared"),
+                                     inline = TRUE),
+                 shiny::numericInput("step_patients", "Patients", NA, min = 1, step = 1,
+                                     width = "8rem"),
+                 shiny::actionButton("step_start", "Start", class = "btn-primary pex-btn-inline")),
+      shiny::p(class = "text-muted small",
+               "Patients: blank for the model's. One clock lets the run stop at a time; one",
+               "patient at a time, before a patient."),
+      shiny::div(class = "pex-inline",
+                 shiny::actionButton("step_1", "Next event", class = "pex-btn-inline"),
+                 shiny::actionButton("step_10", "Next 10", class = "pex-btn-inline"),
+                 shiny::actionButton("step_100", "Next 100", class = "pex-btn-inline"),
+                 shiny::numericInput("step_to", "Run to time, or patient", NA, width = "12rem"),
+                 shiny::actionButton("step_to_go", "Go", class = "pex-btn-inline"),
+                 shiny::actionButton("step_end", "Run to the end", class = "pex-btn-inline")),
+      shiny::uiOutput("step_status"),
+      .pex_table_div("step_next"),
+      shiny::numericInput("step_patient", "Values of patient", 1, min = 1, step = 1,
+                          width = "10rem"),
+      .pex_table_div("step_values"),
+      .pex_table_div("step_resources"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("step_input", "Change", character(0), width = "14rem"),
+                 shiny::textInput("step_value", "To (a formula)", "", width = "16rem"),
+                 shiny::actionButton("step_change", "Change from now on",
+                                     class = "pex-btn-inline")),
+      .pex_table_div("step_changes"),
+      shiny::div(class = "pex-inline",
+                 shiny::actionButton("step_keep", "Keep these changes in the model",
+                                     class = "pex-btn-inline"),
+                 shiny::downloadButton("step_save", "Save the run (.json)",
+                                       class = "pex-btn-inline"),
+                 shiny::fileInput("step_load", "Load a saved run", accept = ".json",
+                                  width = "16rem")))),
     des_only(bslib::card(
       bslib::card_header("Repeated runs"),
       shiny::p(class = "text-muted",
@@ -3959,7 +4018,11 @@ pexeasy_app <- function(model = NULL) {
                                shiny::selectInput("evppi_method", "Method",
                                                   c("Regression" = "regression",
                                                     "Linear regression" = "linear",
-                                                    "Binning (single parameters)" = "binning"),
+                                                    "Binning (single parameters)" = "binning",
+                                                    # Item 148.
+                                                    "MARS (adaptive splines)" = "mars",
+                                                    "BART (regression trees, slower)" = "bart",
+                                                    "INLA-SPDE (large groups)" = "inla"),
                                                   width = "15rem")),
                     .pex_plot_output("psa_evppi", 420, readout = TRUE),
                     shiny::uiOutput("psa_evppi_note"),
@@ -4486,6 +4549,12 @@ pexeasy_app <- function(model = NULL) {
     # A presenter view for meetings (item 129).
     bslib::nav_panel("Present", .pex_present_ui()),
     bslib::nav_panel("Sensitivity", sensitivity),
+    # Bayesian networks and influence diagrams (item 144).
+    bslib::nav_menu(
+      "More models",
+      bslib::nav_panel("Networks and influence diagrams", value = "Networks", .pex_network_ui()),
+      bslib::nav_panel("System dynamics", .pex_sd_ui()),
+      bslib::nav_panel("Access to care", .pex_access_ui())),
     bslib::nav_panel("Save and export", export),
     bslib::nav_panel("Help", help),
     bslib::nav_spacer(),
@@ -4611,7 +4680,8 @@ pexeasy_app <- function(model = NULL) {
                      "price_changes", "budget_scenarios", "budget_prevalent",
                      "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
-                     "nodes", "node_probabilities", "node_payoffs", "review_notes",
+                     "timed_changes", "nodes", "node_probabilities", "node_payoffs",
+                     "review_notes",
                      "expected", "present")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
@@ -4639,10 +4709,11 @@ pexeasy_app <- function(model = NULL) {
                      nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
                                     "constraints", "dirichlet", "parameter_groups",
-                                    "calibration_parameters"),
+                                    "calibration_parameters", "timed_changes"),
                      calculations = c("scenarios", "subgroup_values"),
                      subgroups = "subgroup_values", events = "reactions",
-                     resources = "reactions", items = c("reactions", "outcomes"))
+                     resources = "reactions",
+                     items = c("reactions", "outcomes", "timed_changes"))
   # The build steps of each type of model, in matching places: when a change
   # of type hides the step on screen, the step in its place is opened.
   type_pages <- list(markov = c("states", "transitions", "fit", "values"),
@@ -7410,6 +7481,148 @@ pexeasy_app <- function(model = NULL) {
       follow_step(if (is.infinite(s)) 1L else min(follow_n(), s + 1L))
     })
     shiny::observeEvent(input$res_follow_all, follow_step(Inf))
+    # The base case run in steps (items 254, 258, 260): the run changes as it
+    # runs, so a count of its changes makes its outputs show it again.
+    step_run <- shiny::reactiveVal(NULL)
+    step_tick <- shiny::reactiveVal(0L)
+    step_show <- function(run) {
+      step_run(run)
+      step_tick(shiny::isolate(step_tick()) + 1L)
+      m <- run$model
+      shiny::updateSelectInput(session, "step_input",
+                               choices = c(m$parameters$name, m$items$name))
+    }
+    step_do <- function(f) {
+      run <- step_run()
+      if (is.null(run)) {
+        shiny::showNotification("Start the run first.", type = "warning")
+        return(invisible(NULL))
+      }
+      out <- tryCatch(withCallingHandlers(f(run), warning = function(w) {
+        shiny::showNotification(conditionMessage(w), type = "warning", duration = 10)
+        invokeRestart("muffleWarning")
+      }), error = function(e) conditionMessage(e))
+      if (is.character(out)) shiny::showNotification(out, type = "error", duration = 10)
+      step_tick(shiny::isolate(step_tick()) + 1L)
+      invisible(out)
+    }
+    shiny::observeEvent(input$step_start, {
+      m <- model()
+      n <- input$step_patients
+      run <- tryCatch(pex_simulation_start(m, clock = input$step_clock %||% "model",
+                                           patients = if (isTRUE(is.finite(n))) round(n)),
+                      error = function(e) conditionMessage(e))
+      if (is.character(run)) {
+        shiny::showNotification(sub("^pex_simulation_start\\(\\): ", "", run), type = "error",
+                                duration = 10)
+        return()
+      }
+      step_show(run)
+    })
+    shiny::observeEvent(input$step_1, step_do(\(r) pex_simulation_step(r, events = 1)))
+    shiny::observeEvent(input$step_10, step_do(\(r) pex_simulation_step(r, events = 10)))
+    shiny::observeEvent(input$step_100, step_do(\(r) pex_simulation_step(r, events = 100)))
+    shiny::observeEvent(input$step_to_go, step_do(function(r) {
+      to <- input$step_to
+      if (!isTRUE(is.finite(to))) stop("Give a time (one clock) or a patient.", call. = FALSE)
+      if (r$shared) pex_simulation_step(r, until = to) else pex_simulation_step(r, patient = to)
+    }))
+    shiny::observeEvent(input$step_end, step_do(pex_simulation_finish))
+    shiny::observeEvent(input$step_change, step_do(function(r) {
+      pex_simulation_change(r, input$step_input %||% "", input$step_value %||% "")
+    }))
+    shiny::observeEvent(input$step_keep, {
+      run <- step_run()
+      if (is.null(run) || nrow(run$changes) == 0L) {
+        shiny::showNotification("The run has no changes to keep.", type = "warning")
+        return()
+      }
+      m <- model()
+      if (!identical(m$type, "des")) return()
+      m$timed_changes <- rbind(m$timed_changes, run$changes)
+      set_model(m)
+      shiny::showNotification(paste0("The run's changes are now the model's changes at set ",
+                                     "times; run the model to see them in every strategy."),
+                              type = "message")
+    })
+    output$step_save <- shiny::downloadHandler(
+      filename = function() "simulation-run.json",
+      content = function(file) {
+        run <- step_run()
+        msg <- if (is.null(run)) "Start the run first." else tryCatch({
+          pex_simulation_save(run, file)
+          NULL
+        }, error = function(e) conditionMessage(e))
+        if (!is.null(msg)) writeLines(msg, file)
+      })
+    shiny::observeEvent(input$step_load, {
+      f <- input$step_load
+      run <- tryCatch(pex_simulation_load(f$datapath), error = function(e) conditionMessage(e))
+      if (is.character(run)) {
+        shiny::showNotification(sub("^pex_simulation_load\\(\\): ", "", run), type = "error",
+                                duration = 10)
+        return()
+      }
+      step_show(run)
+      shiny::showNotification(paste0("Loaded a run of the model ", .pex_q(run$model$name), "."),
+                              type = "message")
+    })
+    step_state <- shiny::reactive({
+      step_tick()
+      run <- step_run()
+      if (is.null(run)) return(NULL)
+      p <- input$step_patient
+      tryCatch(pex_simulation_state(run, if (run$shared && isTRUE(is.finite(p))) round(p),
+                                    n = 10), error = function(e) conditionMessage(e))
+    })
+    output$step_status <- shiny::renderUI({
+      st <- step_state()
+      if (is.null(st)) return(shiny::p(class = "text-muted", "Not started."))
+      if (is.character(st)) return(shiny::p(class = "text-danger", st))
+      s <- st$status
+      run <- shiny::isolate(step_run())
+      where <- if (s$finished) {
+        "Finished."
+      } else if (is.na(s$strategy) || is.na(s$time)) {
+        "Between strategies."
+      } else {
+        paste0("Strategy ", s$strategy, " (", s$strategy_number, " of ", s$strategies,
+               "), time ", format(s$time, digits = 5), ".")
+      }
+      res <- if (s$finished && !is.null(run$results)) {
+        sm <- run$results$summary
+        paste0(" Results: ", paste0(sm$strategy, " cost ", .pex_fmt_cost(sm$cost), ", QALYs ",
+                                    .pex_fmt_small(sm$qaly), collapse = "; "), ".")
+      }
+      shiny::p(paste0(where, " ", s$events, " events run",
+                      if (!is.na(s$patient)) paste0("; patient ", s$patient, " of ", s$patients),
+                      ".", if (!is.na(s$error)) paste0(" Stopped by an error", s$error), res))
+    })
+    output$step_next <- shiny::renderTable({
+      st <- step_state()
+      if (is.list(st) && nrow(st$next_events) > 0L) {
+        stats::setNames(st$next_events, c("Patient", "Next event", "Time"))
+      }
+    }, digits = 4)
+    output$step_values <- shiny::renderTable({
+      st <- step_state()
+      if (is.list(st) && !is.null(st$patient)) {
+        stats::setNames(as.data.frame(st$patient), c("Value", "Now"))
+      }
+    })
+    output$step_resources <- shiny::renderTable({
+      st <- step_state()
+      r <- if (is.list(st)) st$resources
+      if (is.null(r)) return(NULL)
+      if (all(is.na(r$value))) r$value <- NULL
+      stats::setNames(r, c("Resource", "Units", "In use", "Waiting", "Value")[seq_along(r)])
+    })
+    output$step_changes <- shiny::renderTable({
+      st <- step_state()
+      if (is.list(st) && nrow(st$changes) > 0L) {
+        stats::setNames(st$changes, c("From time", "Changed", "To"))
+      }
+    }, digits = 4)
     # The nodes with branches can be collapsed (item 186).
     shiny::observe({
       m <- model()
@@ -9741,6 +9954,10 @@ pexeasy_app <- function(model = NULL) {
     })
     .pex_external_server(input, output, session, psa_res)
     .pex_priority_server(input, output, session)
+    # Bayesian networks and influence diagrams (item 144).
+    .pex_network_server(input, output, session)
+    .pex_sd_server(input, output, session)
+    .pex_access_server(input, output, session)
     .pex_data_server(input, output, session, model, set_model, push_grid)
 
     # Repeated runs of a simulation (Results > Repeated runs)
@@ -10081,7 +10298,8 @@ pexeasy_app <- function(model = NULL) {
     psa_evppi <- shiny::reactive({
       p <- psa()
       targets <- evppi_targets()$targets
-      method <- if (isTRUE(input$evppi_method %in% c("linear", "binning"))) {
+      method <- if (isTRUE(input$evppi_method %in% c("linear", "binning", "mars", "bart",
+                                                     "inla"))) {
         input$evppi_method
       } else {
         "regression"

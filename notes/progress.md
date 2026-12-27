@@ -28618,6 +28618,14 @@ Built at the user's request ("work on 251 and 262"; D372, D373). Smoke checks ru
 
 At the user's request (D374): six sections with a clickable contents box, Done grouped by topic, one Cancelled status, the user's moves and cancellations applied, closed gaps moved to Done. Every one of the 337 rows was placed once, apart from 154 and 108 (removed on purpose). The page was checked in Chromium at desktop and phone widths (no script errors; links into Done show the done items).
 
+## Items 144, 145 and 252 (without transmission), 148, 254, 258 and 260 (27 December 2026)
+
+User, 27 December 2026: build 144, 148, 254, 258 and 260, as options, and the parts of 145 and 252 that are not about infectious disease or transmission, strongly and robustly.
+
+- Built: steppable simulation runs with save and resume and changes at set times (D375; `R/pex_sim_step_f.R`, the engines split, `timed_changes`, the card Run step by step); Bayesian networks and influence diagrams (D376; `R/pex_network_f.R`, page Networks and influence diagrams); EVPPI by MARS, BART and INLA-SPDE (D377; `R/pex_evppi_methods_f.R`); system dynamics, access to care, continuous values and linked patients (D378; `R/pex_sd_f.R`, `R/pex_spatial_f.R`, `R/pex_continuous_f.R`, `R/pex_groups_f.R`, `R/pex_app_sd_f.R`, examples `ckd_sim` and `carers_sim`); the menu More models.
+- Checked (smoke checks only, as asked): all 19 existing simulation examples and a PSA identical to the commit before; stepped runs and save/load at five stops equal uninterrupted runs on four examples; system dynamics against closed forms; inference against enumeration; learning against bnlearn; EVPPI methods against regression, earth and dbarts; shortest paths against Floyd-Warshall; capacities and sites against brute force; the app pages through testServer.
+- Tests written, not run: test-pex_sim_step_f.R, test-pex_network_f.R, test-pex_evppi_methods_f.R, test-pex_sd_f.R, test-pex_spatial_f.R, test-pex_continuous_f.R, test-pex_groups_f.R, and four blocks in test-pex_app_f.R. No existing test changed.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

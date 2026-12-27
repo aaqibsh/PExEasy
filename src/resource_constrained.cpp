@@ -705,6 +705,161 @@ public:
   int total_patients_queued() const {
     return static_cast<int>(unique_patients_queued.size());
   }
+
+  // PExEasy (item 254): the whole state as plain values, and back, so that a
+  // simulation saved part way can be resumed. Only the valid queue entries
+  // are kept: their order (priority, then insertion order) is the same, so
+  // the resource then behaves as it would have. Priorities and versions,
+  // 64-bit integers, are kept as doubles, exact below 2^53.
+  List export_state() {
+    IntegerVector u_id, u_amount;
+    NumericVector u_time;
+    for (const auto& p : patients_using) {
+      u_id.push_back(p.patient_id);
+      u_time.push_back(p.start_time);
+      u_amount.push_back(p.amount);
+    }
+    IntegerVector q_id, q_order, q_amount;
+    NumericVector q_priority, q_time, q_version;
+    std::priority_queue<QueuedPatient, std::vector<QueuedPatient>, QueueComparator> tmp =
+      patient_queue;
+    while (!tmp.empty()) {
+      const QueuedPatient& e = tmp.top();
+      if (is_entry_valid(e)) {
+        q_id.push_back(e.patient_id);
+        q_priority.push_back(static_cast<double>(e.priority));
+        q_order.push_back(e.insertion_order);
+        q_time.push_back(e.queue_start_time);
+        q_version.push_back(static_cast<double>(e.version));
+        q_amount.push_back(e.amount_requested);
+      }
+      tmp.pop();
+    }
+    // Maps and sets in the order of the patients' numbers, so that the same
+    // state always exports the same values.
+    auto sorted_keys = [](const auto& m) {
+      std::vector<int> k;
+      k.reserve(m.size());
+      for (const auto& kv : m) k.push_back(kv.first);
+      std::sort(k.begin(), k.end());
+      return k;
+    };
+    IntegerVector count_id, count_n;
+    for (int id : sorted_keys(patient_queue_count)) {
+      count_id.push_back(id);
+      count_n.push_back(patient_queue_count.at(id));
+    }
+    IntegerVector times_id;
+    List times_values;
+    for (int id : sorted_keys(patient_queue_start_times)) {
+      times_id.push_back(id);
+      times_values.push_back(wrap(patient_queue_start_times.at(id)));
+    }
+    IntegerVector version_id;
+    NumericVector version_value;
+    for (int id : sorted_keys(patient_current_version)) {
+      version_id.push_back(id);
+      version_value.push_back(static_cast<double>(patient_current_version.at(id)));
+    }
+    IntegerVector wait_id;
+    NumericVector wait_value;
+    for (int id : sorted_keys(patient_last_queue_wait)) {
+      wait_id.push_back(id);
+      wait_value.push_back(patient_last_queue_wait.at(id));
+    }
+    std::vector<int> blocked_v(unique_patients_blocked.begin(), unique_patients_blocked.end());
+    std::vector<int> queued_v(unique_patients_queued.begin(), unique_patients_queued.end());
+    std::sort(blocked_v.begin(), blocked_v.end());
+    std::sort(queued_v.begin(), queued_v.end());
+    IntegerVector blocked = wrap(blocked_v), queued = wrap(queued_v);
+    return List::create(
+      _["total_capacity"] = total_capacity, _["current_total_used"] = current_total_used,
+      _["is_lifo"] = is_lifo, _["max_queue_capacity"] = max_queue_capacity,
+      _["allow_multiple_queue"] = allow_multiple_queue,
+      _["next_insertion_order"] = next_insertion_order,
+      _["current_max_priority"] = static_cast<double>(current_max_priority),
+      _["current_valid_entries"] = current_valid_entries,
+      _["operations_since_cleanup"] = operations_since_cleanup,
+      _["next_version"] = static_cast<double>(next_version),
+      _["using_id"] = u_id, _["using_time"] = u_time, _["using_amount"] = u_amount,
+      _["queue_id"] = q_id, _["queue_priority"] = q_priority, _["queue_order"] = q_order,
+      _["queue_time"] = q_time, _["queue_version"] = q_version, _["queue_amount"] = q_amount,
+      _["count_id"] = count_id, _["count_n"] = count_n,
+      _["times_id"] = times_id, _["times_values"] = times_values,
+      _["version_id"] = version_id, _["version_value"] = version_value,
+      _["wait_id"] = wait_id, _["wait_value"] = wait_value,
+      _["blocked"] = blocked, _["queued"] = queued);
+  }
+
+  void import_state(List s) {
+    if (as<bool>(s["is_lifo"]) != is_lifo ||
+        as<int>(s["max_queue_capacity"]) != max_queue_capacity ||
+        as<bool>(s["allow_multiple_queue"]) != allow_multiple_queue) {
+      stop("The saved resource has other settings than this one.");
+    }
+    IntegerVector u_id = s["using_id"], u_amount = s["using_amount"];
+    NumericVector u_time = s["using_time"];
+    IntegerVector q_id = s["queue_id"], q_order = s["queue_order"], q_amount = s["queue_amount"];
+    NumericVector q_priority = s["queue_priority"], q_time = s["queue_time"],
+      q_version = s["queue_version"];
+    IntegerVector count_id = s["count_id"], count_n = s["count_n"];
+    IntegerVector times_id = s["times_id"];
+    List times_values = s["times_values"];
+    IntegerVector version_id = s["version_id"];
+    NumericVector version_value = s["version_value"];
+    IntegerVector wait_id = s["wait_id"];
+    NumericVector wait_value = s["wait_value"];
+    IntegerVector blocked = s["blocked"], queued = s["queued"];
+    if (u_time.size() != u_id.size() || u_amount.size() != u_id.size() ||
+        q_priority.size() != q_id.size() || q_order.size() != q_id.size() ||
+        q_time.size() != q_id.size() || q_version.size() != q_id.size() ||
+        q_amount.size() != q_id.size() || count_n.size() != count_id.size() ||
+        times_values.size() != times_id.size() || version_value.size() != version_id.size() ||
+        wait_value.size() != wait_id.size()) {
+      stop("The saved resource state is damaged.");
+    }
+    total_capacity = as<int>(s["total_capacity"]);
+    next_insertion_order = as<int>(s["next_insertion_order"]);
+    current_max_priority = static_cast<int64_t>(as<double>(s["current_max_priority"]));
+    operations_since_cleanup = as<int>(s["operations_since_cleanup"]);
+    next_version = static_cast<uint64_t>(as<double>(s["next_version"]));
+    patients_using.clear();
+    current_total_used = 0;
+    for (int k = 0; k < u_id.size(); ++k) {
+      patients_using.emplace_back(u_id[k], u_time[k], u_amount[k]);
+      current_total_used += u_amount[k];
+    }
+    if (current_total_used != as<int>(s["current_total_used"])) {
+      stop("The saved resource state is damaged: its units in use do not add up.");
+    }
+    patient_queue = std::priority_queue<QueuedPatient, std::vector<QueuedPatient>, QueueComparator>(
+      QueueComparator(is_lifo));
+    for (int k = 0; k < q_id.size(); ++k) {
+      patient_queue.emplace(q_id[k], static_cast<int64_t>(q_priority[k]), q_order[k], q_time[k],
+                            static_cast<uint64_t>(q_version[k]), q_amount[k]);
+    }
+    current_valid_entries = static_cast<int>(q_id.size());
+    total_entries_ever_added = current_valid_entries;
+    if (current_valid_entries != as<int>(s["current_valid_entries"])) {
+      stop("The saved resource state is damaged: its queue does not add up.");
+    }
+    patient_queue_count.clear();
+    for (int k = 0; k < count_id.size(); ++k) patient_queue_count[count_id[k]] = count_n[k];
+    patient_queue_start_times.clear();
+    for (int k = 0; k < times_id.size(); ++k) {
+      patient_queue_start_times[times_id[k]] = as<std::vector<double>>(times_values[k]);
+    }
+    patient_current_version.clear();
+    for (int k = 0; k < version_id.size(); ++k) {
+      patient_current_version[version_id[k]] = static_cast<uint64_t>(version_value[k]);
+    }
+    patient_last_queue_wait.clear();
+    for (int k = 0; k < wait_id.size(); ++k) patient_last_queue_wait[wait_id[k]] = wait_value[k];
+    unique_patients_blocked.clear();
+    unique_patients_blocked.insert(blocked.begin(), blocked.end());
+    unique_patients_queued.clear();
+    unique_patients_queued.insert(queued.begin(), queued.end());
+  }
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1019,6 +1174,19 @@ static SEXP get_dotptr_from_env(SEXP wrapper_env) {
   SEXP v = env[".ptr"];
   if (TYPEOF(v) != EXTPTRSXP) Rcpp::stop("Wrapper is missing a valid '.ptr' external pointer.");
   return v;
+}
+
+// PExEasy (item 254): a resource's whole state, and a state put back.
+// [[Rcpp::export]]
+Rcpp::List discrete_resource_export_state_cpp(SEXP xptr) {
+  validate_xptr(xptr);
+  return XPtr<DiscreteResource>(xptr)->export_state();
+}
+
+// [[Rcpp::export]]
+void discrete_resource_import_state_cpp(SEXP xptr, Rcpp::List state) {
+  validate_xptr(xptr);
+  XPtr<DiscreteResource>(xptr)->import_state(state);
 }
 
 // [[Rcpp::export]]

@@ -140,6 +140,19 @@ Changes made to these files for PExEasy (December 2026):
   lower values are higher priority. PExEasy's models, whose seize() goes
   through PExEasy's own code, keep lower numbers first, as PExEasy's help
   says (item 246, D371).
+- Both engines are split into a run that keeps its state, a step that
+  processes events up to a number, a time or a patient, and the output,
+  so that a run can be paused, inspected, changed and resumed (items 254,
+  258, 260; run_engine.R and run_engine_constrained.R): run_engine() and
+  run_engine_constrained() are the three in a row and give the same
+  results as before. run_sim() hands its prepared arguments to a function
+  named by the option pexeasy.engine_hook when one is set (run_sim.R). The
+  constrained engine keeps the patients' environments of the strategy it
+  runs where PExEasy's functions of linked patients read them (item 252).
+- The resources of units can export their state as plain data and import
+  it, checking that it fits (resource_constrained.cpp:
+  discrete_resource_export_state_cpp() and
+  discrete_resource_import_state_cpp()), for saved runs.
 - The tests load PExEasy instead of WARDEN.
 - Files were renamed or moved as listed above.
 

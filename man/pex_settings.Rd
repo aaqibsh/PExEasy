@@ -29,6 +29,7 @@ pex_settings(
   patient_weight = NA,
   constrained = FALSE,
   state_item = NA,
+  group_item = NA,
   arrival = NA,
   mortality_table = NA,
   start_age = NA,
@@ -176,6 +177,19 @@ at most 50 different values. The base case then gives the life years,
 QALYs and costs of each health state (\code{\link[=pex_by_state]{pex_by_state()}}): a time between
 two events counts for the state the patient is in during it, and a
 value counted at an event for the state after the event.}
+
+\item{group_item}{\code{NA} (none) or the name of an item of a simulation, of
+the level \code{"patient"}, that holds each patient's group, such as a
+household or a patient and their carer (item 252). In reactions to
+events, \code{group_count()} gives the number of the other patients of the
+group still in the simulation, and \code{group_sum(x)}, \code{group_mean(x)},
+\code{group_min(x)} and \code{group_max(x)} those of their item \code{x} (one number
+each; a sum of none is 0, the others \code{NA}), and a reaction of the
+action \code{"signal"} gives them an event. The groups need
+\code{constrained = TRUE}, so that the patients of a strategy share one clock.
+Draws in reactions are best made from patient items (such as \code{runif(1)}
+at the patient level read with \code{qexp()}), as an event signalled by
+another patient changes the order of a patient's own draws.}
 
 \item{arrival}{\code{NA} (every patient starts at time 0) or, in a simulation, a
 formula of each patient's arrival time in years, such as

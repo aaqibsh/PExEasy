@@ -17,9 +17,9 @@ and videos (T27).
 evidence synthesis are a separate project; the live Excel model (72) after the first release;
 testing passes later, with a pilot just before the release.
 
-Last change, 27 December 2026: grouped by topic, with one status for what will not be done;
-145 and 252 cancelled, 143, 150 to 153, 253, 257 and 261 moved after the release, 108 kept in
-T27, 154 removed (its features are items 207 to 261), 255 done, and closed gaps moved to Done.
+Last change, 27 December 2026: 144, 148, 254, 258 and 260 built, as options, with the parts of
+145 and 252 outside transmission models (your choice); nothing waits on your choice. Earlier
+the same day: grouped by topic, with one status for what will not be done.
 
 ## 1. Open: your choice and what to build
 
@@ -28,13 +28,7 @@ or more.
 
 ### Waiting on your choice
 
-| # | Feature | What it would give | Claude's view | Value | Size | Status |
-|---|---|---|---|---|---|---|
-| 144 | Bayesian networks and influence diagrams | Survey A13 to A15, A17 to A20, F12. Networks of chance variables whose probabilities update when evidence is entered, such as a test result, and decisions drawn as such networks instead of trees. A noisy-OR of independent causes is already `combine_prob()`. | After the release, smaller: influence diagrams drawn as networks and solved as PExEasy's trees; no learning of networks from data. | Low | L | Waiting on you |
-| 148 | EVPPI by INLA, BART or MARS | Survey I05 to I07. Three more ways to estimate the same value of partial perfect information, for large groups of parameters. | Cancel: PExEasy already estimates it several ways (regression, Gaussian process, linear, binning, nested); these need new packages (INLA is not on CRAN) that the website could not run. | Low | M | Waiting on you |
-| 254 | Saving and resuming a running simulation | Survey C33. A running simulation saved to a file and continued later, for example to reuse a warm-up. | Cancel: runs take seconds to minutes, the same seed gives the same run, and the warm-up is an option; the event queue lives in the engine's compiled code. | Low | L | Waiting on you |
-| 258 | Inputs changed while a simulation runs | Survey L24. Sliders moved during a run, the run reacting at once. | Cancel: a result must come from one set of inputs to be reproducible; a rerun takes seconds, and the Present page's sliders rerun the model. | Low | M | Waiting on you |
-| 260 | Pausing a running simulation | Survey M15. A run paused, stepped event by event and resumed, its values inspected as it goes. | Cancel: stepping through a finished run (item 200), the watch window (198) and following one simulated patient (111) give the same view without changing the engine. | Low | L | Waiting on you |
+Nothing waits on your choice.
 
 ### To build after the testing pass
 
@@ -193,8 +187,6 @@ never (your decision, 25 December 2026).
 | 11 | Population-adjusted comparisons (MAIC, STC) | Your choice, 25 December 2026: evidence synthesis is a separate project. | Cancelled |
 | 74 | Languages | Your choice, 25 December 2026: the app is in English only; its menus in Spanish, French and Portuguese were removed (D231). | Cancelled |
 | 89 | The engine's parallel runs on the Mori package | Evaluated on 25 Dec 2026 and not used (D332): it would save milliseconds, needs R 4.3 and compiled code, and cannot help the website. | Cancelled |
-| 145 | Agent-based, spatial and system dynamics models | Your choice, 27 December 2026 (survey C37 to C41): in health economics these are mostly transmission models; the rest is covered (patient-level simulations, shared resources, rates in continuous time) or outside health (tanks and pipes, C41). | Cancelled |
-| 252 | Interaction among simulated people | Your choice, 27 December 2026 (survey C23): beyond the shared resources and queues PExEasy has, links between people are what transmission models are made of. | Cancelled |
 | 259 | Exact fractions | Your choice, 26 December 2026 (survey L51): rounding errors are far below any decision's precision. | Cancelled |
 | T15 | A native reader for each language | The languages were cancelled (item 74). | Cancelled |
 | L5 | The translations have not been read by native readers | The languages were cancelled (item 74). | Cancelled |
@@ -231,6 +223,7 @@ items* is ticked.
 | 220 | A stopping rule written as a formula | Survey B14. The horizon ends at the first cycle where a condition of your own on the trace holds, beside the share alive. | Done |
 | 248 | Nested submodels | Survey L13. Submodels shown at several levels, beyond linked subtrees. | Done |
 | 262 | POMDPs and reinforcement learning | Policies when the true state is hidden and only test results are seen (`pex_pomdp()`, a partially observable Markov decision process), and policies learned by simulation (`pex_rl()`, reinforcement learning), in the card *Best policy* (D373). | Done |
+| 144 | Bayesian networks and influence diagrams | Survey A13 to A15, A17 to A20, F12. Networks of chance nodes (tables, noisy-OR, noisy-MAX) whose probabilities update with hard or soft evidence, exactly, also for each case of a file; influence diagrams with decisions, values, options that cannot be chosen and decisions that reveal a node, solved for the best policy, with a PSA; networks learned from data (BIC or BDeu); the page *Networks and influence diagrams* (`pex_network()` and others, D376). | Done |
 
 ### Patient-level simulations
 
@@ -251,6 +244,11 @@ items* is ticked.
 | 246 | Pre-emption in queues | Survey C29. A higher-priority patient interrupting a lower one, who keeps the rest of their time: a change to the engine's compiled queue. | Done |
 | 247 | Cohort and individual parts in one model | Survey C42. A cohort model handing people to a simulation, or events added to a Markov model. | Done |
 | 249 | A simulation built from an event log | Survey L17. Events and the times between them taken from records of patient, activity and time; visit records already give Markov transitions. | Done |
+| 145 | System dynamics, access to care and continuous values (without transmission) | Survey C37 to C41. Your choice, 27 December 2026: built without any transmission part. System dynamics models: stocks, flows, delays, smoothing, lookups, stratification by named dimensions, costs, effects and PSA (`pex_sd_model()`); access to care: travel times on road networks, facilities within capacities, the best sites, regions and maps (`pex_access()`); values that change continuously between a simulation's events, with threshold events (`level_at()`, `time_to_level()`); the pages *System dynamics* and *Access to care*; examples of a waiting list, a chronic disease and kidney disease (D378). Transmission models: never. | Done |
+| 252 | Linked people in a simulation (without transmission) | Survey C23. Households, or patients and their carers: the setting `group_item`, functions that read the others in reactions and the action `"signal"`, with spillovers such as carers' quality of life; the example `carers_sim` (D378). Transmission between people: never. | Done |
+| 254 | Saving and resuming a running simulation | Survey C33. A run saved part way to a file of plain data and resumed later, with the same results as a run without a stop (`pex_simulation_save()`, `pex_simulation_load()`, D375). | Done |
+| 258 | Inputs changed while a simulation runs | Survey L24. An option: a parameter or item changed at a set time for every patient still in the simulation (*Changes at set times*), or while a run is paused, kept as such a change; models without changes run as before (D375). | Done |
+| 260 | Pausing a running simulation | Survey M15. A run started, stepped event by event, to a time or to a patient, its queue, patients' values and resources seen as it goes, and finished (`pex_simulation_start()` and others; the card *Run step by step*, D375). | Done |
 
 ### Inputs, data and formulas
 
@@ -393,6 +391,7 @@ items* is ticked.
 | 231 | Distributions made of others | Survey H09. Sums, compounds and splices of distributions as a parameter's distribution; calculations already give sums. | Done |
 | 232 | A choice of random number generator | Survey H27. The generator of the cohort PSA chosen among R's; simulations keep theirs, which their streams need. | Done |
 | 233 | Study designs of your own for the EVSI | Survey I22. In R, a design given as a function that simulates the study's data, its EVSI by regression on a summary of the data. | Done |
+| 148 | EVPPI by MARS, BART or INLA | Survey I05 to I07. Three more methods of `pex_evppi()`, in base R so that the website runs them too: adaptive regression splines, Bayesian additive regression trees, and a Gaussian random field fitted by the SPDE approach for large groups (INLA's method without the INLA package) (D377). | Done |
 
 ### Calibration, optimization and statistics
 
