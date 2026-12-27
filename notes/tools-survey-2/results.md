@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-180 features rated again after they were built (to 2026-12-27); not counted in the tables above.
+185 features rated again after they were built (to 2026-12-27); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 415 | 17 | 43 | 1 |
+| With the updates | 416 | 17 | 38 | 5 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -535,4 +535,9 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | A16 Markov decision processes and POMDPs | Partial | Yes | 2026-12-27 | a10a184 |
 | F08 Reinforcement learning on simulation models | No | Partial | 2026-12-27 | a10a184 |
 | M32 Password protection of models | Partial | Yes | 2026-12-27 | a10a184 |
+| C37 Agent-based models | No | Out of scope | 2026-12-27 | e8aeec6 |
+| C38 Spatial and geographic environments | No | Out of scope | 2026-12-27 | e8aeec6 |
+| C39 System dynamics stock-and-flow models | No | Out of scope | 2026-12-27 | e8aeec6 |
+| C40 Stocks and flows stratified by named dimensions | No | Out of scope | 2026-12-27 | e8aeec6 |
+| D11 Automatic names for inputs and outputs | No | Yes | 2026-12-27 | e8aeec6 |
 
