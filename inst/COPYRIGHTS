@@ -244,7 +244,7 @@ by others, so that the app also runs in a web browser:
   40(2), 170-182 (<https://doi.org/10.1177/0272989X20904360>; CC BY 4.0).
   Changes: none.
 
-- .pex_sobol_table in R/pex_analysis_f.R: the direction numbers of Sobol
+- .pex_sobol_table in R/pex_psa_f.R: the direction numbers of Sobol
   points for dimensions 2 to 500, from the file new-joe-kuo-6.21201 of Joe
   S, Kuo FY (2008). Constructing Sobol sequences with better
   two-dimensional projections. SIAM Journal on Scientific Computing 30(5),

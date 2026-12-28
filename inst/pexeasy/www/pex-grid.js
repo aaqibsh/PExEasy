@@ -13,7 +13,7 @@
   "use strict";
 
   // Numbers in decimal notation only, the pattern by which R reads the cells
-  // (.pex_number_pattern in pex_model_f.R, D133).
+  // (.pex_number_pattern in pex_model_read_f.R, D133).
   var NUMBER = /^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$/;
   var NUMBER_HELP = "Not a number. Use digits, a point for decimals and e for " +
     "powers of ten, for example 0.05, 1500 or 3e-05.";

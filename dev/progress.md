@@ -8,7 +8,7 @@ review. The log up to 28 December 2026 is in
 
 Specification: D379 (the user's answers 3A, 4A, 5A, 6B, 7A, 8A, 9C and a minimal test framework).
 
-Phase 1, structure with no code changes (one round, the first pull request; done in the pull request of 28 December 2026, with the changes of D380):
+Phase 1, structure with no code changes (one round, the first pull request; merged on 28 December 2026 as pull request 3, merge commit 1861e7e, with the changes of D380; step 7, main's protection, is the owner's to set in GitHub's settings, T29):
 1. AGENTS.md at the root: what PExEasy is; the folder map; the commands; the user's rules from CLAUDE.md, kept word for word (style, tests, documentation, NEWS, writing, workflow, no new dependencies, no transmission models, privacy); the definition of done of a round; the test framework; the branch and pull request flow. Under about 3,000 tokens.
 2. CLAUDE.md moves to the root and only imports AGENTS.md, with what is Claude's own (the cloud container, the private pages and their artifacts); .claude/CLAUDE.md goes.
 3. dev/: decisions split one file per decision (dev/decisions/D001.md to D379.md, an index README generated); dev/archive/progress-2026.md archived whole as dev/archive/progress-2026.md, and a new short dev/progress.md for the current plan and the "Changed tests" list; dev/STATUS.md, one page; dev/MASTER.md, dev/master/, calls.md, PLAN.md and the surveys moved under dev/; DECISIONS.md and notes/ removed.
@@ -18,6 +18,8 @@ Phase 1, structure with no code changes (one round, the first pull request; done
 7. main protected: pull requests only, the pkgdown check must pass, no reviews required (Claude merges), admins may override; through the API if the token may, otherwise the user sets it in Settings.
 8. References updated: README, about.Rmd, developers.Rmd, two R comments, .Rbuildignore (dev/, AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md), the master page's build path; labels for issues (bug, idea, help wanted, good first issue).
 Checks: check_pkgdown(); the package tarball holds no dev files; the pull request's own check; then the merge.
+
+Phase 3, done before phase 2 on the owner's word of 28 December 2026 (D381): the five largest files split by moving whole top-level definitions into 23 files (plan: the definitions grouped by topic by their first line, the order kept; checked by the lines moved once each, the namespace's fingerprints before and after, the help pages' source lines, an install from scratch and the HIV example; the pull request's site check). The app's server and page functions stay whole until the testing pass.
 
 Phase 2, the v1.0.0 checks (the "before a new version" level): T1 to T7, fixes in the code, changed tests listed; then the user's items (T11 to T14, T18) and the pilot (T16).
 Phase 3, the five largest files split by topic (pure moves, at most about 2,000 lines each), on the passing baseline; the tests and R CMD check run again.
