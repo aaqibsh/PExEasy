@@ -10,7 +10,8 @@ Use [GitHub's Issues](https://github.com/aaqibsh/PExEasy/issues) and pick a
 form: *Report a problem* or *Suggest an improvement*. Issues are public:
 never post patient data, confidential prices or confidential models. For
 anything private, write to [support@ipen.page](mailto:support@ipen.page);
-for a security problem, follow [SECURITY.md](SECURITY.md).
+for a security problem, follow
+[SECURITY.md](https://github.com/aaqibsh/PExEasy/blob/main/.github/SECURITY.md).
 
 ## Before you write code
 
@@ -32,11 +33,12 @@ issue* and *help wanted* mark good places to start.
    run_pexeasy()   # opens the app
    ```
 
-[AGENTS.md](../AGENTS.md) describes the layout of the code, the commands and
-the rules: read it first. The website's
+[AGENTS.md](https://github.com/aaqibsh/PExEasy/blob/main/AGENTS.md) describes the
+layout of the code, the commands and the rules: read it first. The website's
 [guide for developers](https://pexeasy.ipen.page/articles/developers.html)
 explains how to add an analysis, a plot or an example, and
-[dev/](../dev/README.md) holds the project's notes and decisions.
+[dev/](https://github.com/aaqibsh/PExEasy/blob/main/dev/README.md) holds the
+project's notes and decisions.
 
 ## The rules in short
 
@@ -66,5 +68,6 @@ project's license, the GNU General Public License, version 3 or later.
 
 ## Code of conduct
 
-Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report anything
-that breaks it to [support@ipen.page](mailto:support@ipen.page).
+Please follow the
+[code of conduct](https://github.com/aaqibsh/PExEasy/blob/main/.github/CODE_OF_CONDUCT.md).
+Report anything that breaks it to [support@ipen.page](mailto:support@ipen.page).
