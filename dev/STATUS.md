@@ -6,8 +6,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 
 ## Where things stand
 
-- Phase 1 of D379, this structure (D380), is the pull request of 28
-  December. Next, phase 2: the checks before v1.0.0 ([testing.md](testing.md);
+- Phase 1 of D379, this structure (D380), was merged into main on 28
+  December (pull request 3). Main's protection, pull requests only with the
+  check `pkgdown` required, waits on the owner's settings (T29), since
+  GitHub refuses it to Claude. Next, phase 2: the checks before v1.0.0
+  ([testing.md](testing.md);
   master list T1 to T7, then the owner's items T11 to T14 and T18, and the
   pilot T16). Phase 3: the five largest files split by topic, at most about
   2,000 lines each (D379 8A). Phase 4: the release of v1.0.0, then the

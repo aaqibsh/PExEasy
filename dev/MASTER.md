@@ -81,6 +81,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
 | T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
 | T27 | A tutorial and short videos (item 108) | Screen recordings of building and analyzing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
+| T29 | main protected: pull requests only, the check `pkgdown` required | GitHub refuses the setting to Claude. Settings, Branches, Add rule: pattern `main`; Require a pull request (0 approvals); Require status checks: `pkgdown`; admins may bypass (D379). | You | Now | Waiting on you |
 | T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Optional |
 
 ## 3. After the release

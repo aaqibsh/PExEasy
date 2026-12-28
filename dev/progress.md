@@ -8,7 +8,7 @@ review. The log up to 28 December 2026 is in
 
 Specification: D379 (the user's answers 3A, 4A, 5A, 6B, 7A, 8A, 9C and a minimal test framework).
 
-Phase 1, structure with no code changes (one round, the first pull request; done in the pull request of 28 December 2026, with the changes of D380):
+Phase 1, structure with no code changes (one round, the first pull request; merged on 28 December 2026 as pull request 3, merge commit 1861e7e, with the changes of D380; step 7, main's protection, is the owner's to set in GitHub's settings, T29):
 1. AGENTS.md at the root: what PExEasy is; the folder map; the commands; the user's rules from CLAUDE.md, kept word for word (style, tests, documentation, NEWS, writing, workflow, no new dependencies, no transmission models, privacy); the definition of done of a round; the test framework; the branch and pull request flow. Under about 3,000 tokens.
 2. CLAUDE.md moves to the root and only imports AGENTS.md, with what is Claude's own (the cloud container, the private pages and their artifacts); .claude/CLAUDE.md goes.
 3. dev/: decisions split one file per decision (dev/decisions/D001.md to D379.md, an index README generated); dev/archive/progress-2026.md archived whole as dev/archive/progress-2026.md, and a new short dev/progress.md for the current plan and the "Changed tests" list; dev/STATUS.md, one page; dev/MASTER.md, dev/master/, calls.md, PLAN.md and the surveys moved under dev/; DECISIONS.md and notes/ removed.
