@@ -14,7 +14,7 @@ Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status: step 1, outlin
 2. **The shift.** PExEasy moves the work to where the expertise is: the clinical question, the evidence and the methods. The code is written for you, and you can still read it.
 3. **Who it frees.** Clinicians with a question; HTA researchers and analysts; students and teachers; agencies and teams in low-budget settings; reviewers who must reproduce a submitted model.
 4. **What is different.** No single category does all of: free and open source; nothing to install, runs in the browser, works offline, data stays on the computer; four model types including patient-level simulation; the full set of uncertainty and value-of-information analyses; reports, methods and the CHEERS checklist; and every result reproducible as an R script.
-5. **The proof.** 7,354 results agree with 11 established packages; 365 of 476 features found across 26 other tools' documentation (next: 194), with the caveats; 32 worked examples, many of them published models, open in one click.
+5. **The proof.** 7,354 results agree with 11 established packages; 365 of 476 features found across 26 other tools' documentation (next: 194), with the caveats; 35 worked examples, many of them published models, open in one click.
 6. **Fair comparison and honest limits** (Why page): each category's strengths; PExEasy's limits (no live spreadsheet model yet; very large simulations faster in R on a desktop; 1.0 not released; no vendor support or training courses).
 
 ## 2. Homepage copy (draft)
@@ -31,7 +31,7 @@ Changes to the current page: a new hero (problem-led), a new "the problem" band,
 
 ### Stats (one replaced)
 
-4 kinds of model · 32 worked examples · 7,354 results checked against 11 R packages · 365 of 476 features found across 27 tools (footnote link)
+4 kinds of model · 35 worked examples · 7,354 results checked against 11 R packages · 365 of 476 features found across 27 tools (footnote link)
 
 ### The problem (new band)
 
@@ -41,7 +41,7 @@ Health systems decide which treatments to pay for with decision models: what a t
 
 - **Excel or other spreadsheets.** Familiar, and many HTA bodies ask for them, but large models become hard to check, and simulations and the value of information need add-ons or macros.
 - **R or other programming languages and their packages.** Flexible and transparent, but only for those who code, and a model's checks are only as good as its programmer's.
-- **Licensed point-and-click desktop programs.** Polished and established, but they cost a license per seat, install on one computer, and their files open only in the same program.
+- **Licensed point-and-click desktop programs.** Polished and established, but they cost a license per seat, install on one computer, and their files usually open only in the same program.
 
 PExEasy takes the strengths of each: point and click like the desktop programs, the transparency of code, and files HTA bodies can read, for free. Coding stops being the bottleneck; clinical knowledge and research methods become the skill that matters.
 
@@ -49,7 +49,7 @@ PExEasy takes the strengths of each: point and click like the desktop programs, 
 
 - **Clinicians** with a question about value: answer plain questions and get a working model.
 - **HTA researchers and analysts**: every analysis a submission needs, and the R script behind it.
-- **Students and teachers**: 32 published and textbook models to open, change and break.
+- **Students and teachers**: 35 published, textbook and illustrative models to open, change and break.
 - **Agencies and teams with small budgets**: no license, no installation, no server; it works offline.
 - **Reviewers**: open the model, rerun every number, and rebuild it in R.
 
