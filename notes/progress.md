@@ -28635,6 +28635,28 @@ User, 27 December 2026: merge into main, with no checks, so that there is one ve
 - main fast-forwarded from 50b9f06 to 585ba8b (311 commits, no merge commit). The site job built everything, its browser check passed (the app starts and shows the HIV example's ICERs) and it published https://pexeasy.ipen.page/.
 - From now on: work on the branch (previews), and fast-forward main after each round once its preview passes; each push to main republishes the live site.
 
+## Repository structure and minimal checks: plan (28 December 2026, D379)
+
+Specification: D379 (the user's answers 3A, 4A, 5A, 6B, 7A, 8A, 9C and a minimal test framework).
+
+Phase 1, structure with no code changes (one round, the first pull request):
+1. AGENTS.md at the root: what PExEasy is; the folder map; the commands; the user's rules from CLAUDE.md, kept word for word (style, tests, documentation, NEWS, writing, workflow, no new dependencies, no transmission models, privacy); the definition of done of a round; the test framework; the branch and pull request flow. Under about 3,000 tokens.
+2. CLAUDE.md moves to the root and only imports AGENTS.md, with what is Claude's own (the cloud container, the private pages and their artifacts); .claude/CLAUDE.md goes.
+3. dev/: decisions split one file per decision (dev/decisions/D001.md to D379.md, an index README generated); notes/progress.md archived whole as dev/archive/progress-2026.md, and a new short dev/progress.md for the current plan and the "Changed tests" list; dev/STATUS.md, one page; notes/MASTER.md, notes/master/, calls.md, PLAN.md and the surveys moved under dev/; DECISIONS.md and notes/ removed.
+4. tools/dev/ in R, no Python: function_index.R (writes dev/function-index.md from the sources; --check fails when it is stale), new_decision.R, news.R (a bullet in its place) and checks.R (line lengths, duplicate names, no personal email, the index fresh, check_pkgdown()).
+5. CONTRIBUTING.md, CODE_OF_CONDUCT.md (Contributor Covenant 2.1, contact support@ipen.page), .github/pull_request_template.md, dev/testing.md (the test framework); the README's contributing section.
+6. Workflows: pkgdown.yaml also runs on pull requests into main (its publishing step already runs only on main); preview.yaml by hand only; R-CMD-check.yaml adds Windows (by hand, for releases).
+7. main protected: pull requests only, the pkgdown check must pass, no reviews required (Claude merges), admins may override; through the API if the token may, otherwise the user sets it in Settings.
+8. References updated: README, about.Rmd, developers.Rmd, two R comments, .Rbuildignore (dev/, AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md), the master page's build path; labels for issues (bug, idea, help wanted, good first issue).
+Checks: check_pkgdown(); the package tarball holds no dev files; the pull request's own check; then the merge.
+
+Phase 2, the v1.0.0 checks (the "before a new version" level): T1 to T7, fixes in the code, changed tests listed; then the user's items (T11 to T14, T18) and the pilot (T16).
+Phase 3, the five largest files split by topic (pure moves, at most about 2,000 lines each), on the passing baseline; the tests and R CMD check run again.
+Phase 4, release v1.0.0 (T20 to T23), then the development version 1.0.0.9000.
+
+Risks: moved files break references (found by searching for old paths); a renamed check would block merges (the job name stays pkgdown); the split of DECISIONS.md keeps every D number as a file name, so references in the code and notes stay valid.
+Plan review against D379: every answer has its step (3A: 5, 7; 4A: 1, 2, 4; 5A: 3; 6B and 7A: 6, 7; 8A: phase 3; 9C: 8; the test framework: 5, 6 and phase 2).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
