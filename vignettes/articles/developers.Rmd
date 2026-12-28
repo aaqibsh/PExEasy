@@ -136,5 +136,6 @@ Playwright and compares it with R.
 Code uses the base pipe `|>`, `\(x)` for short anonymous functions, and base
 R where it can: a new package is added only when nothing in base R does the
 job. Every change a user can see has a line in `NEWS.md`; decisions are
-recorded in `DECISIONS.md`; `.claude/function_index.md` lists every function
-of `R/` with its lines.
+recorded one per file in `dev/decisions/`; `dev/function-index.md` lists
+every function of `R/` with its lines. `AGENTS.md` gives the rules and the
+commands, and `.github/CONTRIBUTING.md` the steps of a pull request.

@@ -1,5 +1,6 @@
 name: Report a problem
 description: Something in PExEasy does not work as it should, or gives a wrong result.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

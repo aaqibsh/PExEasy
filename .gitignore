@@ -9,4 +9,5 @@ inst/doc
 /.claude/btw_setup.R
 /tests/testthat/_problems/
 /tests/testthat/testthat-problems.rds
-/notes/master/index.html
+/dev/master/index.html
+.claude/settings.local.json

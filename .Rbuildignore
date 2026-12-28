@@ -20,9 +20,10 @@
 ^src/.*\.so$
 ^src/.*\.dylib$
 ^data/CVDparameters\.xlsx$
-^DECISIONS\.md$
-^notes$
 ^tests/testthat/_problems$
 ^tests/testthat/testthat-problems\.rds$
 ^_engine$
 ^preview-site$
+^dev$
+^AGENTS\.md$
+^CLAUDE\.md$

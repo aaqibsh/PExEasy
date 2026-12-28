@@ -1,0 +1,234 @@
+# Progress
+
+The current plan, round by round, and the tests changed for the owner's
+review. The log up to 28 December 2026 is in
+[archive/progress-2026.md](archive/progress-2026.md).
+
+## Repository structure and minimal checks: plan (28 December 2026, D379)
+
+Specification: D379 (the user's answers 3A, 4A, 5A, 6B, 7A, 8A, 9C and a minimal test framework).
+
+Phase 1, structure with no code changes (one round, the first pull request; done in the pull request of 28 December 2026, with the changes of D380):
+1. AGENTS.md at the root: what PExEasy is; the folder map; the commands; the user's rules from CLAUDE.md, kept word for word (style, tests, documentation, NEWS, writing, workflow, no new dependencies, no transmission models, privacy); the definition of done of a round; the test framework; the branch and pull request flow. Under about 3,000 tokens.
+2. CLAUDE.md moves to the root and only imports AGENTS.md, with what is Claude's own (the cloud container, the private pages and their artifacts); .claude/CLAUDE.md goes.
+3. dev/: decisions split one file per decision (dev/decisions/D001.md to D379.md, an index README generated); dev/archive/progress-2026.md archived whole as dev/archive/progress-2026.md, and a new short dev/progress.md for the current plan and the "Changed tests" list; dev/STATUS.md, one page; dev/MASTER.md, dev/master/, calls.md, PLAN.md and the surveys moved under dev/; DECISIONS.md and notes/ removed.
+4. tools/dev/ in R, no Python: function_index.R (writes dev/function-index.md from the sources; --check fails when it is stale), new_decision.R, news.R (a bullet in its place) and checks.R (line lengths, duplicate names, no personal email, the index fresh, check_pkgdown()).
+5. CONTRIBUTING.md, CODE_OF_CONDUCT.md (Contributor Covenant 2.1, contact support@ipen.page), .github/pull_request_template.md, dev/testing.md (the test framework); the README's contributing section.
+6. Workflows: pkgdown.yaml also runs on pull requests into main (its publishing step already runs only on main); preview.yaml by hand only; R-CMD-check.yaml adds Windows (by hand, for releases).
+7. main protected: pull requests only, the pkgdown check must pass, no reviews required (Claude merges), admins may override; through the API if the token may, otherwise the user sets it in Settings.
+8. References updated: README, about.Rmd, developers.Rmd, two R comments, .Rbuildignore (dev/, AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md), the master page's build path; labels for issues (bug, idea, help wanted, good first issue).
+Checks: check_pkgdown(); the package tarball holds no dev files; the pull request's own check; then the merge.
+
+Phase 2, the v1.0.0 checks (the "before a new version" level): T1 to T7, fixes in the code, changed tests listed; then the user's items (T11 to T14, T18) and the pilot (T16).
+Phase 3, the five largest files split by topic (pure moves, at most about 2,000 lines each), on the passing baseline; the tests and R CMD check run again.
+Phase 4, release v1.0.0 (T20 to T23), then the development version 1.0.0.9000.
+
+Risks: moved files break references (found by searching for old paths); a renamed check would block merges (the job name stays pkgdown); the split of DECISIONS.md keeps every D number as a file name, so references in the code and notes stay valid.
+Plan review against D379: every answer has its step (3A: 5, 7; 4A: 1, 2, 4; 5A: 3; 6B and 7A: 6, 7; 8A: phase 3; 9C: 8; the test framework: 5, 6 and phase 2).
+
+## Changed tests (for the user's later review)
+Tests changed under the standing permission of 24 December 2026 (a
+recorded decision changes the expected result, or a rename or wording;
+never to make broken code pass), and under D143's answers for D37 and
+D142, which allowed these tests to change.
+
+Batch 13 (26 December 2026, not run): test-pex_tree_f.R ("a decision tree
+has its sections"): the nodes have the columns `link` (linked subtrees,
+D346/item 106) and `kind` (summation and label nodes, D361) besides name,
+description and parent.
+
+T1, T6 (testing pass, 26 December 2026). Tests written without being run
+(D157) and stale since later decisions:
+- Parameter rows built in the tests lack the columns `source`, `unit` and
+  `confidential` (D234, D262, D277), so `rbind()` fails; each gains
+  `source = "", unit = "", confidential = FALSE`: test-pex_analysis_f.R
+  (two places), test-pex_changes_f.R, test-pex_des_f.R, test-pex_engine_f.R
+  (two), test-pex_model_f.R (two), test-pex_tree_f.R.
+- test-pex_analysis_f.R: the refused sampling is "halton", not "sobol"
+  (D299 made Sobol points valid); the design refused by pex_evsi() is
+  "unknown", not "survival", and the follow-up message is "'followup' is
+  only for the designs" (D247 added designs); pex_enbs()'s message is
+  matched without its final period, as it now goes on to EVSIs estimated
+  elsewhere; `pex_run(low)$results$cost` (no such field) is
+  `pex_run(low)$summary$cost`, and likewise for QALYs.
+- test-pex_app_f.R ("the parts of the app that need time or states"):
+  the calibration targets' grid is shown for every model but a tree, not
+  only for models with cycles (D326, calibration of simulations).
+- test-pex_des_resources_f.R ("the use of a resource is averaged over
+  time"): the hand-built log has a fifth column (0, a patient's change), as
+  the log now marks the scheduled changes (D347, T6); the expected numbers
+  are unchanged.
+- test-pex_app_grid_f.R: the grids gained columns and choices under later
+  decisions: cost categories' *perspective* (D278), the scenarios' input
+  `discount_steps` (D09, 11.45), the subgroups' `time_horizon` (D220), the
+  calibration targets' `n` (D250) and the resources' `schedule` (D347).
+
+11.223 (D339; test-pex_des_f.R, "resource functions, release and
+next_event_time() are written for WARDEN's constrained engine"): the
+translation writes `seize(beds)` as `.pex_res_seize(beds, "beds")` and a
+release as `.pex_res_release(beds, "beds", ...)`, so two expected texts
+read so (lines 2760 and 2765, and 2777 for a release without an event).
+In the same test, the expectation for `shared_add(count, patient)` reads
+`shared_incr(count, pat_i)`: D324 (11.191) writes the patient's number as
+`pat_i` and this line was left with `i`, so the test failed since then.
+Run once, passes (16 expectations).
+
+11.213 (D335; test-pex_expr_f.R, "plogis() and pnorm() give probabilities
+from logits and probits"): formulas now take the d, p and q functions of
+ten distributions with all their arguments, so `plogis(b0, 2)`,
+`plogis(q = b0)`, `pnorm(b0, lower.tail = FALSE)`, `pnorm(b0, 0, 2)`,
+`qlogis(b0)` and `dnorm(b0)` move from refused to accepted; `plogis()` is
+still refused, now as missing its argument `q`, and `rnorm(b0)` as not
+allowed. The test's title lost "of one value". Run once, passes.
+
+11.191 (rename, item 90; test-pex_des_f.R lines 1159 and 2743): the
+translation writes the patient's number as `pat_i`, so the expected text
+reads `patient_data[["w"]][pat_i]` and `if (pat_i == 1L)`. Both run once
+and pass.
+
+11.188 (rename; test-pex_lay_f.R): the summary's money helper is
+`.pex_lay_money()`, as `.pex_money()` was already the analysis's helper,
+which the new one had replaced (summary() of results failed). Run once: 8
+passed.
+
+11.39 (D37; test-pex_app_grid_f.R):
+1. "a blank share is zero, text is missing, and optional numbers refuse
+   text" is now "a blank share is zero, and every number cell refuses
+   text": "0,5" as a share at start is refused with its message and the
+   model unchanged, where it was kept as missing (NA) with a check error.
+2. "the grids read numbers as the browser marks them, in decimal notation
+   only": a value "0x1A" is refused with its message, where it was kept as
+   missing.
+3. "parameter grid coerces numbers and keeps blanks as NA": the value made
+   missing is now a blank, and "abc" is refused with its message.
+
+11.39 (D142, D179; test-pex_app_wizard_f.R; new helpers `wizard_two_ways()`
+and `wizard_competing()` at the top of the file):
+4. ".pex_wizard_model builds a Markov model from yearly numbers": Healthy's
+   formulas are the competing ones, and Statin's trace uses the competing
+   probabilities (Statin's Healthy to Dead is 2.05%, not 2%).
+5. "death from other causes doubles every 8 years and comes before the
+   disease": the three Healthy formulas of the model with two ways out.
+6. "the wizard takes moves back to an earlier state": Sick to Healthy's
+   formula.
+7. "a Markov model's one-off costs and drops agree with closed forms":
+   Statin's yearly share that falls sick.
+8. ".pex_wizard_model adds moves that differ in the first year to a Markov
+   model": Statin's trace, and the formula and first two shares of `both`.
+9. ".pex_wizard_model adds how long effects and yearly costs last to a
+   Markov model": the two formulas of Statin's Healthy to Sick.
+10. "a Markov model's effects and yearly costs stop after their years": the
+   hand trace takes each cycle's hazard ratio.
+11. (11.44, D75 answered in D143) "summary sorts the fits by AIC and print
+   shows the data and the best fits" (test-pex_fit_survival_f.R): the
+   summary's names gain `bic_events`.
+12. (11.53, D183) "pex_validate checks the sets of samples and the parameters
+   drawn from them" (test-pex_model_f.R): the expected list of distributions
+   gains `dirichlet`.
+13. (11.56, D186) "the expert-only elements are the listed options and hold
+   their inputs" (test-pex_app_guided_f.R): the expected options gain
+   `transitions`, whose element holds `set_transitions`.
+14. (11.63, D193) "pex_settings returns defaults" or its first block
+   (test-pex_model_f.R): the refused correction is "midpoint", where it was
+   "simpson", which is now accepted (and checked to be kept).
+15. (11.63, D193) the scenario-warnings test (test-pex_model_f.R): the
+   unknown correction of a scenario is "midpoint", where it was "simpson".
+16. (11.64, D194) the check of an unknown distribution
+   (test-pex_model_f.R, "Use one of: ..."): the list gains `pert` after
+   `triangular`.
+17. (11.64, D194; wording) the methods of the PSA of a scenario
+   (test-pex_methods_f.R): "its mode for triangular and PERT distributions",
+   where it was "for triangular distributions".
+18. 11.66 (D196 adds an analysis setting): test-pex_model_f.R "pex_analysis_settings stores the
+    app's defaults and rejects bad types" expects the names to end with `psa_sampling`.
+19. 11.68 (new test, corrected before its first commit): test-pex_app_f.R "server runs every
+    strategy over each range and shows one parameter" chose c_lami, which has no DSA range in
+    the HIV example; it now chooses the analysis's first parameter.
+20. 11.78 (D208 adds the correlations' `kind`): test-pex_model_f.R "pex_model keeps
+    correlations and drops blank rows" expects `kind = c("normal", "normal")` in the two
+    tables it compares (after pex_model() and after pex_set_covariance()).
+21. 11.91 (D221 takes a plain data frame as an EVSI estimated elsewhere):
+    test-pex_analysis_f.R "pex_enbs explains what it needs" expects, for
+    `pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 10)`, the message "give 'wtp', the
+    threshold at which 'evsi' was estimated." where it was "'evsi' must be the result of
+    pex_evsi()." (same input).
+22. 11.102 (test question 4; test-pex_app_wizard_f.R) ".pex_wizard_model adds how long effects
+    and yearly costs last to a simulation": the start rows expect `max(0, years_effect_statin)`
+    in the move and `max(0, years_cost_statin)` for `treatment_end`.
+23. 11.102 (question 5; D168, D176; test-pex_app_f.R) "the parts of the app that need time or
+    states are shown for models with cycles": `res_survival`, `res_horizon` and `res_by_state`
+    move from the check over models with cycles to the check over every model but a tree.
+24. 11.102 (question 6; test-pex_io_f.R): removed "the R script of a simulation runs its
+    threshold and its base case's budget impact", which tested a misread design.
+25. 11.102 (question 7; test-calculator_f.R): "draw_tte's normal draws are around coef1 unless
+    beta_tx is given" no longer skipped; "draw_tte's normal draws with beta_tx = 0, as its
+    warning advises, are R's" renamed "draw_tte's draws with beta_tx = 0 are R's, and no beta_tx
+    has no effect", with two expectations that leaving out beta_tx equals 1 ("exp") and 0
+    ("norm").
+26. 11.102 (question 7; test-pex_des_f.R): "a normal draw of draw_tte() without beta_tx warns
+    that it is 1 lower than coef1" is "a normal draw of draw_tte() without beta_tx gives no
+    warning", expecting no warning that names beta_tx.
+27. 11.102 (question 8; test-pex_model_f.R) "pex_validate does not warn about normal parameters
+    where simulations take any number": `cg_sh`, a conditional Gompertz shape, leaves the
+    expected warnings.
+28. 11.102 (question 9; test-pex_des_f.R): "qtimecov() warns of a distribution other than
+    "exp" with dt above 0.1, refuses dt or max_time of 0" is "qtimecov() gives no warning about
+    its steps, and refuses dt or max_time of 0", expecting no warning that names qtimecov.
+29. 11.102 (question 10; test-pex_des_f.R, the checks of qtimecov()'s parameters): the refused
+    Gompertz shape of 0, with its message, is replaced by a refused shape of Inf, and shapes of
+    0 and -0.2 join the formulas that pass.
+30. 11.102 (question 10; test-RcppExports.R): the error for a Gompertz shape of 0 is replaced by
+    the exponential time for a shape of 0, the conditional Gompertz time for -0.1, `max_time`
+    for a luck beyond the share that ever has the event, and an error for Inf.
+31. 11.102 (question 11; test-results_summary_f.R) "the PSA summaries give the ratio of the mean
+    increments as the ICER and ICUR": the cells are "7,167", "5,375" and "7,385" exactly, where
+    they started "7,167 (" and so on.
+32. 11.102 (D176 point 5; test-pex_app_wizard_f.R): the builder's simulations gain the item
+    `state` (after the others in the 11.20, 11.21 and 11.22 tests, whose item lists, levels,
+    expressions and outputs say so; the first also checks `settings$state_item`), and the full
+    lists of reactions gain the rows that set it on arriving in a state and at death (the
+    11.20 test, the 11.21 test's deaths and both 11.23 tests).
+33. 11.103 (D234; test-pex_model_f.R) "pex_checklist lists what a model has and what it still
+    needs": the source task's message reads "6 parameters have no source: ..." where it read
+    "no description", and the second model sets `source` rather than `description` to have
+    the task done.
+34. 11.103 (D234; test-pex_prices_f.R) "a cost parameter is converted with its ranges": the
+    conversion's note is expected in `source` ("Converted from 100"; "Study A; converted from
+    100"), with the descriptions unchanged, where it was expected in `description`.
+35. 11.107 (D238; test-RcppExports.R) "qtimecov() refuses values of a and b that are not one
+    finite number of their range": the messages expected are the new ones, which name the
+    parameter, what it is, the value and the time; text has a message of its own.
+36. 11.107 (D238; test-pex_des_f.R) "qtimecov()'s luck, a and b are checked before the run and
+    as it runs": the run-time messages expected are qtimecov()'s own, and the translated code
+    has the formula of b without `.pex_value` (matched across deparse()'s line break).
+37. 11.107 (calls.md D115/D171, 11.102; test-pex_des_f.R) "qtimecov() takes \"weibullPH\"...":
+    no warning about qtimecov()'s steps, which 11.102 removed (the test still expected one).
+38. 11.116 (D248; test-pex_model_f.R) "pex_apply_preset gives a model an HTA body's reference
+    case": the unknown preset of the refusal is "aifa", as "zin" is now a preset.
+
+### 11.188 A clash of helpers fixed (after D320)
+
+D320 defined `.pex_money()` in R/pex_lay_f.R, a name R/pex_analysis_f.R
+already used with another signature; the later file won, so `summary()` of
+results, and with it the report and the workbook, failed from D320's commit
+until this fix. The summary's helper is now `.pex_lay_money()`; a test in
+test-PExEasy-package.R fails when a name is defined twice in R/ (the only
+other one, `.pex_join_problems()`, defined the same way in two files since
+D214, is now defined once). Run once: test-pex_lay_f.R, test-PExEasy-package.R
+and test-pex_xlsx_f.R pass.
+
+### 11.216 Tools survey 2: the checks of the results and PExEasy after the snapshot
+
+The three checks of deviation 6 came back (`work/check-*.csv`). Check A:
+53 of 60 checkable marks supported, 5 in part, 2 not (DARTH H02, K29).
+Check B: 4 of 49 Not documented features documented (8.2%), 6 in part.
+Check C: the blind second rating agreed on 48 of 50 (kappa 0.93), both
+differences rating PExEasy higher (D03, D05). REPORT.md: deviation 6 in
+2.7, section 3.6 (the checks and a robustness table: PExEasy keeps the most
+features in full except when 34.3% of the other tools' Not documented
+features count in full), 3.7 (PExEasy after the snapshot), summary,
+discussion, limitations, files, use of AI. `build.py report` computes the
+checks and the updates into `results.md`; `pexeasy-updates.csv` records the
+8 features built since the rating (D12, H04, H43, G05, H42, H45, H34, G16),
+dated and apart from the snapshot. The agents' reports are condensed in
+`work/agent-reports.md`; the rating's worktree was removed.

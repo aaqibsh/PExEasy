@@ -64,7 +64,8 @@ Known limitations:
   behaviors of WARDEN 2.0.6: the normal draws of `draw_tte()` and the
   direction of its `beta_tx`. PExEasy's own models warn about the first, and the help of
   `draw_tte()` says what `beta_tx` does for each distribution.
-  `DECISIONS.md` in the repository describes them (D114).
+  The decision D114 in the repository (`dev/decisions/D114.md`) describes
+  them.
 
 Each version's changes are listed in the [news](../news/index.html).
 

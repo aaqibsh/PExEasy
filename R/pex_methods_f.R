@@ -472,7 +472,7 @@ print.pex_cheers <- function(x, ...) {
 # A pipe table, with its caption before it as pandoc reads one. A `|` in a
 # cell is escaped. No code span holding `|` shows right in both GitHub, which
 # needs it escaped, and pandoc, which then shows the backslash, so a formula
-# with `|` is written as escaped text in <code> (notes/progress.md 5.1, item 10).
+# with `|` is written as escaped text in <code> (dev/archive/progress-2026.md 5.1, item 10).
 .pex_md_table <- function(b) {
   df <- b$df
   if (nrow(df) == 0L) return(.pex_md_text(paste0(b$caption %||% "Table", ": none.")))

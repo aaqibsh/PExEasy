@@ -1164,7 +1164,7 @@
 
 # The model ----------------------------------------------------------------------
 
-# The model of a list of answers (see notes/progress.md 10.37 and 11.20 for
+# The model of a list of answers (see dev/archive/progress-2026.md 10.37 and 11.20 for
 # its elements), or an error that starts with the step to change: a Markov
 # model or, with `type = "des"`, a patient-level simulation. The numbers of
 # the moves, effects, costs and qualities of life, and those of death from
