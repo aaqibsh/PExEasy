@@ -1,12 +1,16 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 #
-# Publishes the website and the web app from main (D157): one check, that the
-# built app works in Chromium, and nothing on pull requests. Started by hand
-# with check "full", it checks the app in three engines against R instead, as
-# before a release; it publishes only from main.
+# Builds the website and the web app, and checks that the built app works in
+# Chromium: on every pull request into main, which cannot merge unless this
+# job (pkgdown) passes, and on every push to main, which then publishes the
+# site (D157, D379). Started by hand with check "full", it checks the app in
+# three engines against R instead, as before a release; it publishes only
+# from main.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -42,6 +46,11 @@ jobs:
         with:
           extra-packages: any::pkgdown, any::shinylive, any::pkgload, local::.
           needs: website
+
+      # pkgdown publishes every Markdown file of the top folder as a page
+      # (D154); the files for developers' tools stay off the website.
+      - name: Leave the developers' files out of the site
+        run: rm -f AGENTS.md CLAUDE.md
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)

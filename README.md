@@ -126,6 +126,14 @@ anyone can read: never post patient data, confidential prices or
 confidential models there. For anything private, write to
 <support@ipen.page>.
 
+## Contributing
+
+Help of every kind is welcome: problems, ideas, documentation and code.
+[The contributing guide](.github/CONTRIBUTING.md) explains how to start,
+and [AGENTS.md](AGENTS.md) describes the code and its rules for people and
+AI coding assistants alike. Everyone who takes part follows the
+[code of conduct](.github/CODE_OF_CONDUCT.md).
+
 ## Documentation
 
 - [What PExEasy does](https://pexeasy.ipen.page/articles/features.html)
@@ -135,8 +143,8 @@ confidential models there. For anything private, write to
 - [About PExEasy](https://pexeasy.ipen.page/articles/about.html): its
   status, data, license and credits, and running it on a server
 - [Reference](https://pexeasy.ipen.page/reference/index.html)
-- `DECISIONS.md` in the repository gives the reasons for the main build
-  decisions.
+- [`dev/decisions/`](dev/decisions/README.md) in the repository gives the
+  reasons for the main build decisions, one file each.
 
 ## Who made PExEasy
 

@@ -1,23 +1,16 @@
-# Previews (D158): the website and the app of the main working branch, named
-# below, or of any branch when started by hand, without checks, published to
-# the branch preview, which Cloudflare Pages shows at
+# Previews (D158, D379): the website and the app of any branch, built without
+# checks when started by hand (Actions, preview.yaml, Run workflow), published
+# to the branch preview, which Cloudflare Pages shows at
 # https://preview.pexeasy.pages.dev/ (preview deployments for that branch
-# alone). The one address shows one branch, so a push to another branch, such
-# as a side chat's, builds nothing; a new main working branch changes the name.
+# alone). Pull requests into main build and check the site themselves
+# (pkgdown.yaml), so a preview is optional.
 # When only the app's sources changed since the commit last shown,
 # only the app is rebuilt, in a few minutes; otherwise the whole site, in
 # about 12. Either way the simulation engine is built into the app (D181),
-# which takes some minutes more. A newer push replaces a preview still being
+# which takes some minutes more. A newer run replaces a preview still being
 # built. The branch keeps one commit, whose preview-source.txt names the
 # commit shown.
 on:
-  push:
-    branches: ['claude/magical-faraday-im7csx']
-    paths:
-      - '**'
-      - '!notes/**'
-      - '!tests/**'
-      - '!.claude/**'
   workflow_dispatch:
     inputs:
       part:
@@ -47,9 +40,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Files in notes/, tests/ and .claude/ are not on the site; the app
-      # alone is rebuilt when every other file changed is one of its sources
-      # or of its simulation engine (code, not documentation).
+      # Files in dev/, tests/ and .claude/, AGENTS.md and CLAUDE.md are not on
+      # the site; the app alone is rebuilt when every other file changed is
+      # one of its sources or of its simulation engine (code, not
+      # documentation).
       - name: Decide what to rebuild
         id: part
         env:
@@ -66,7 +60,7 @@ jobs:
             part=site
             if [ -n "$shown" ] && git merge-base --is-ancestor "$shown" HEAD; then
               site_files="$(git diff --name-only "$shown" HEAD |
-                grep -Ev '^(notes|tests|\.claude)/' |
+                grep -Ev '^(dev|tests|\.claude)/|^(AGENTS|CLAUDE)\.md$' |
                 grep -Ev '^(R/[^/]*\.R|src/.*|NAMESPACE|inst/pexeasy/.*|tools/build_pexeasy_(web|engine|wasm)\.R|\.github/actions/web-engine/.*)$' ||
                 true)"
               if [ -z "$site_files" ]; then part=app; fi
@@ -92,6 +86,12 @@ jobs:
         if: steps.part.outputs.part == 'app'
         with:
           packages: any::shinylive, any::renv, any::shiny, any::bslib, any::jsonlite
+
+      # pkgdown publishes every Markdown file of the top folder as a page
+      # (D154); the files for developers' tools stay off the website.
+      - name: Leave the developers' files out of the site
+        if: steps.part.outputs.part == 'site'
+        run: rm -f AGENTS.md CLAUDE.md
 
       - name: Build the site
         if: steps.part.outputs.part == 'site'
