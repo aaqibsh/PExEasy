@@ -9,12 +9,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - Phase 1 of D379, this structure (D380), was merged into main on 28
   December (pull request 3). Main's protection, pull requests only with the
   check `pkgdown` required, waits on the owner's settings (T29), since
-  GitHub refuses it to Claude. Next, phase 2: the checks before v1.0.0
+  GitHub refuses it to Claude; set by the owner on 28 December. Phase 3,
+  the five largest files split (D381), is the second pull request of 28
+  December. Testing waits until the website, its look included, is final;
+  until then changes go live as their pull requests merge (the owner, 28
+  December). Then phase 2: the checks before v1.0.0
   ([testing.md](testing.md);
   master list T1 to T7, then the owner's items T11 to T14 and T18, and the
-  pilot T16). Phase 3: the five largest files split by topic, at most about
-  2,000 lines each (D379 8A). Phase 4: the release of v1.0.0, then the
-  development version 1.0.0.9000.
+  pilot T16). Phase 4: the release of v1.0.0, then the development version
+  1.0.0.9000.
 - The last full testing pass was on 22 December 2026 (11.9). Since then,
   over 330 commits added tests that were written but not run (D157).
 - A side chat writes the website's story (home page, a "Why PExEasy" page,

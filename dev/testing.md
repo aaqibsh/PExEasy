@@ -8,6 +8,10 @@ The owner, 24 December 2026: "Please keep on developing with very minimal
 test ... just do the testing later"; "keep validations minimal, paperwork just
 as much as required, and you take decisions". On 28 December 2026: "Suggest a
 minimal test framework (most tests only before new version release ...)".
+And on 28 December 2026: "don't start tests yet, planned for later once we
+finalise the website especially including looks and all, just let things
+come online now as and when they are changed". So the testing pass comes
+after the website, its look included, is final (D381).
 
 ## The five stops
 

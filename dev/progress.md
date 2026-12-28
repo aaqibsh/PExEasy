@@ -19,6 +19,8 @@ Phase 1, structure with no code changes (one round, the first pull request; merg
 8. References updated: README, about.Rmd, developers.Rmd, two R comments, .Rbuildignore (dev/, AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md), the master page's build path; labels for issues (bug, idea, help wanted, good first issue).
 Checks: check_pkgdown(); the package tarball holds no dev files; the pull request's own check; then the merge.
 
+Phase 3, done before phase 2 on the owner's word of 28 December 2026 (D381): the five largest files split by moving whole top-level definitions into 23 files (plan: the definitions grouped by topic by their first line, the order kept; checked by the lines moved once each, the namespace's fingerprints before and after, the help pages' source lines, an install from scratch and the HIV example; the pull request's site check). The app's server and page functions stay whole until the testing pass.
+
 Phase 2, the v1.0.0 checks (the "before a new version" level): T1 to T7, fixes in the code, changed tests listed; then the user's items (T11 to T14, T18) and the pilot (T16).
 Phase 3, the five largest files split by topic (pure moves, at most about 2,000 lines each), on the passing baseline; the tests and R CMD check run again.
 Phase 4, release v1.0.0 (T20 to T23), then the development version 1.0.0.9000.

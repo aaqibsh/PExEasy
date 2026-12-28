@@ -35,7 +35,7 @@ Nothing waits on your choice.
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After the testing pass |
-| 88 | The largest code files split | Five files over 4,000 lines, easier to review. | Low | M | After the testing pass |
+| 88 | The largest code files split | Done in part on 28 December 2026 (D381): the five files over 4,000 lines are 23 files of at most about 2,100 lines, moved whole and checked by fingerprints. Left: the app's server and page functions split inside, with the tests. | Low | M | After the testing pass |
 
 ## 2. Check, test and release
 
@@ -171,7 +171,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L32 | Five files over 4,000 lines | `pex_app_f.R` 11,240, `pex_analysis_f.R` 7,644, `pex_des_f.R` 5,831, `pex_model_f.R` 5,678, `pex_app_wizard_f.R` 4,358 lines (27 December 2026): slow to review. | Code health | Item 88 |
+| L32 | Two functions over 2,000 lines | Since the split of D381: the app's server `.pex_server` (6,794 lines) and page layout `.pex_ui` (2,839); four files of 2,600 to 3,700 lines (`pex_fit_survival_f.R`, `pex_methods_f.R`, `pex_plot_f.R`, `pex_report_f.R`). | Code health | Item 88, with the tests |
 | L33 | The engine's build cache misses after most commits | Its key covers every R file, kept for correctness; previews take minutes longer. | Code health | Keep (D239) |
 
 ## 5. Cancelled

@@ -4,7 +4,7 @@
 # origin/main), committed or not, new files included:
 # 1. PExEasy's own files (R/pex_*, its tests, inst/pexeasy, src/pex_*): added
 #    lines at most 102 characters, roxygen lines at most 80. WARDEN's files
-#    keep their own style.
+#    keep their own style, and lines that only moved are not checked again.
 # 2. No function defined twice in R/.
 # 3. No e-mail address in added lines but the project's support address,
 #    the commit trailers' noreply addresses, those of DESCRIPTION and the
@@ -29,6 +29,7 @@ merge_base <- git("merge-base", base, "HEAD")
 if (!is.null(attr(merge_base, "status"))) stop("git cannot compare with ", base, ".", call. = FALSE)
 diff <- git("diff", "--unified=0", "--no-color", "--no-ext-diff", merge_base)
 added <- list()
+removed <- character()
 file <- ""
 at <- 0L
 for (l in diff) {
@@ -39,6 +40,8 @@ for (l in diff) {
   } else if (startsWith(l, "+")) {
     added[[length(added) + 1L]] <- list(file = file, line = at, text = substring(l, 2L))
     at <- at + 1L
+  } else if (startsWith(l, "-") && !startsWith(l, "--- ")) {
+    removed <- c(removed, substring(l, 2L))
   }
 }
 for (f in git("ls-files", "--others", "--exclude-standard")) {
@@ -50,8 +53,20 @@ files <- vapply(added, `[[`, "", "file")
 texts <- vapply(added, `[[`, "", "text")
 nums <- vapply(added, `[[`, 0L, "line")
 
+# A line removed in one place and added in another has moved, not been
+# written: the line checks skip it.
+moved <- logical(length(texts))
+left <- table(removed)
+for (k in seq_along(texts)) {
+  n <- left[texts[k]]
+  if (!is.na(n) && n > 0L) {
+    moved[k] <- TRUE
+    left[texts[k]] <- n - 1L
+  }
+}
+
 # 1. Line lengths in PExEasy's own files.
-own <- grepl("^(R/pex_|tests/testthat/(test|helper)-pex|inst/pexeasy/|src/pex_)", files)
+own <- grepl("^(R/pex_|tests/testthat/(test|helper)-pex|inst/pexeasy/|src/pex_)", files) & !moved
 width <- nchar(texts, type = "chars", allowNA = TRUE)
 roxygen <- grepl("^\\s*#'", texts)
 long <- own & !is.na(width) & ((roxygen & width > 80L) | (!roxygen & width > 102L))
@@ -112,4 +127,5 @@ if (length(problems)) {
   cat(sprintf("\n%d problems.\n", length(problems)))
   quit(status = 1L)
 }
-cat(sprintf("All checks passed (%d added lines compared with %s).\n", length(texts), base))
+cat(sprintf("All checks passed (%d added lines, %d of them moved, compared with %s).\n",
+            length(texts), sum(moved), base))

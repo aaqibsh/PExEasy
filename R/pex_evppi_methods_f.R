@@ -408,3 +408,411 @@
   mu <- backsolve(cp, forwardsolve(t(cp), Aty / s2))
   as.vector(A %*% mu) + ybar
 }
+
+# The regressions behind the EVPPI and EVSI: GAM, tensor and Gaussian process fits ---
+
+# The "cr" basis of mgcv (Wood 2017, section 5.3.1) for x, with K knots at
+# evenly spaced distinct values of x (x has at least K): the n x K basis X
+# and the K x K penalty S, the integral of the squared second derivative.
+# Knots more than a million times closer together than others (a parameter
+# spread over many orders of magnitude) leave too few accurate digits: the
+# basis is then built on the ranks of x, whose knots are evenly spread.
+.pex_cr_basis <- function(x, K) {
+  ux <- sort(unique(x))
+  knot_at <- unique(round(seq(1, length(ux), length.out = K)))
+  v <- x
+  knots <- ux[knot_at]
+  if (max(diff(knots)) > 1e6 * min(diff(knots))) {
+    v <- rank(x)
+    knots <- sort(unique(v))[knot_at]
+  }
+  # The spline is built on v scaled to [0, 1]; each knot is a value of v, so
+  # its row of the basis is a row of the identity and the basis has full rank.
+  vs <- (v - knots[1L]) / (knots[K] - knots[1L])
+  ks <- (knots - knots[1L]) / (knots[K] - knots[1L])
+  h <- diff(ks)
+  # A natural cubic spline is set by its values beta at the knots: its second
+  # derivatives there are F2 beta, and the integral of its squared second
+  # derivative is beta' S beta. Between knots j and j + 1, with weights a and
+  # b = 1 - a, it is a beta_j + b beta_j+1 plus the second-derivative terms.
+  D <- matrix(0, K - 2L, K)
+  B <- matrix(0, K - 2L, K - 2L)
+  for (i in seq_len(K - 2L)) {
+    D[i, i:(i + 2L)] <- c(1 / h[i], -1 / h[i] - 1 / h[i + 1L], 1 / h[i + 1L])
+    B[i, i] <- (h[i] + h[i + 1L]) / 3
+    if (i > 1L) B[i, i - 1L] <- B[i - 1L, i] <- h[i] / 6
+  }
+  BD <- solve(B, D)
+  F2 <- rbind(0, BD, 0)
+  j <- findInterval(vs, ks, rightmost.closed = TRUE, all.inside = TRUE)
+  a <- (ks[j + 1L] - vs) / h[j]
+  b <- 1 - a
+  id <- diag(K)
+  X <- a * id[j, ] + b * id[j + 1L, ] + (a^3 - a) * h[j]^2 / 6 * F2[j, ] +
+    (b^3 - b) * h[j]^2 / 6 * F2[j + 1L, ]
+  list(X = X, S = crossprod(D, BD))
+}
+
+# Expected value of each column of the matrix y given x: a penalized cubic
+# regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
+# 10 knots at evenly spaced distinct values of x and one basis for all
+# columns, or the straight line, whichever has the lower generalized
+# cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
+# of freedom so the fit does not follow noise, and it also chooses each
+# column's penalty, from none to large. With fewer than four distinct values
+# of x, the mean of y at each value.
+#
+# With `posterior = TRUE`, the fit has the attribute "posterior": for each
+# column of y, a list of blocks list(rows, X, L), rows NULL for all rows, such
+# that X L z, z standard normal, is a draw from the posterior of the fitted
+# values less the fit (.pex_voi_se()): L L' is the covariance of the
+# coefficients, mgcv's vcov() for the fit's penalty, with the residual
+# variance RSS / (n - effective degrees of freedom), or `sigma2` (one per
+# column) if given. The attribute "residual" then has each column's RSS and
+# residual degrees of freedom (rows "rss" and "df"), for a variance pooled
+# over several fits.
+.pex_smooth_fit <- function(x, y, posterior = FALSE, sigma2 = NULL) {
+  gamma <- 1.4
+  n <- nrow(y)
+  ux <- sort(unique(x))
+  if (length(ux) < 4L) {
+    fit <- y
+    for (d in seq_len(ncol(y))) fit[, d] <- stats::ave(y[, d], x)
+    if (posterior) {
+      # The means are independent, each with the residual variance over its
+      # number of samples; with as many values as samples, the variance is
+      # unknown (NaN).
+      group <- match(x, ux)
+      indicators <- outer(group, seq_along(ux), "==") * 1
+      size <- tabulate(group, length(ux))
+      residual <- rbind(rss = colSums((y - fit)^2), df = n - length(ux))
+      s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+      attr(fit, "posterior") <- lapply(s2, function(v) {
+        list(list(rows = NULL, X = indicators, L = diag(sqrt(v / size), length(ux))))
+      })
+      attr(fit, "residual") <- residual
+    }
+    return(fit)
+  }
+  K <- min(10L, length(ux))
+  basis <- .pex_cr_basis(x, K)
+  X <- basis$X
+  S <- basis$S
+  # With X'X = R'R (X'X is at least the identity, so R is accurate) and
+  # R'^-1 S R^-1 = U diag(ev) U', the coefficients for penalty lambda are
+  # R^-1 U diag(1 / (1 + lambda ev)) z, with z = U'R'^-1 X'y. The two smallest
+  # eigenvalues are 0 (the straight lines, which the penalty leaves alone);
+  # rounding can make others 0 too, which then stay unpenalized.
+  Ri <- backsolve(chol(crossprod(X)), diag(K))
+  eg <- eigen(crossprod(Ri, S %*% Ri), symmetric = TRUE)
+  ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
+  RiU <- Ri %*% eg$vectors
+  z <- crossprod(RiU, crossprod(X, y))
+  rss_unpenalized <- colSums((y - X %*% (RiU %*% z))^2)
+  lambda <- c(0, 10^seq(log10(1e-3 / max(ev)), log10(1e3 / min(ev[ev > 0])), by = 0.001))
+  shrink <- 1 / (1 + outer(lambda, ev))
+  edf <- rowSums(shrink)
+  rss <- (1 - shrink)^2 %*% z^2 + rep(rss_unpenalized, each = length(lambda))
+  gcv <- n * rss / (n - gamma * edf)^2
+  gcv[n - gamma * edf <= 0, ] <- Inf
+  best <- apply(gcv, 2L, which.min)
+  fit <- X %*% (RiU %*% (t(shrink[best, , drop = FALSE]) * z))
+  # The straight line is the spline's limit for a large penalty; fitting it
+  # directly makes it exact, also when the spline is built on the ranks.
+  xc <- x - mean(x)
+  line <- rep(colMeans(y), each = n) + outer(xc, drop(crossprod(xc, y)) / sum(xc^2))
+  rss_line <- colSums((y - line)^2)
+  use_line <- n * rss_line / (n - gamma * 2)^2 <= gcv[cbind(best, seq_along(best))]
+  fit[, use_line] <- line[, use_line]
+  if (posterior) {
+    # The line's intercept (the mean) and slope are independent. The spline's
+    # coefficients for penalty lambda have covariance sigma^2 (X'X + lambda
+    # S)^-1 = sigma^2 R^-1 U diag(1 / (1 + lambda ev)) U' R'^-1.
+    line_x <- cbind(1, xc)
+    residual <- rbind(rss = ifelse(use_line, rss_line, rss[cbind(best, seq_along(best))]),
+                      df = ifelse(use_line, n - 2, n - edf[best]))
+    s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+    attr(fit, "posterior") <- lapply(seq_len(ncol(y)), function(d) {
+      if (use_line[d]) {
+        list(list(rows = NULL, X = line_x, L = diag(sqrt(s2[d] / c(n, sum(xc^2))))))
+      } else {
+        list(list(rows = NULL, X = X, L = RiU * rep(sqrt(s2[d] * shrink[best[d], ]), each = K)))
+      }
+    })
+    attr(fit, "residual") <- residual
+  }
+  fit
+}
+
+# Knots per parameter of the regression of a group, as in the voi package:
+# mgcv's five for two or three parameters, four for four.
+.pex_group_knots <- function(d) ifelse(d >= 4, 4L, 5L)
+
+# PSA samples a group of d parameters needs: twice the number of
+# coefficients of its regression (50, 250 and 512), and 512 for a Gaussian
+# process of five or more, as a larger group never needs fewer.
+.pex_group_samples <- function(d) {
+  d <- pmin(d, 4)
+  2 * .pex_group_knots(d)^d
+}
+
+# Expected value of each column of the matrix y given the two to four
+# columns of xs (a group of parameters): the tensor product of the
+# parameters' cubic regression splines, mgcv's te(..., bs = "cr"), with one
+# penalty per parameter. The product is constrained to have mean 0, so it is
+# orthogonal to the intercept, which is the mean of y. The penalties are
+# chosen for each column of y by GCV with the factor 1.4 of .pex_smooth_fit(),
+# between 1e-5 and 1e7 times the mean diagonal of X'X. At the upper end the
+# fit is the penalties' limit, the products of straight lines in each
+# parameter, to a negligible difference; past it, rounding in the penalties
+# (about 1e-16 of their size) would start to penalize those products too.
+# Smaller penalties would make M too close to singular to factorize where the
+# samples barely determine some coefficients, as in the corners of the
+# parameters' range. With `posterior = TRUE`, the attribute "posterior" is as
+# in .pex_smooth_fit(), with two blocks per column: the intercept and the
+# product, whose coefficients are independent as the product is centered.
+.pex_tensor_fit <- function(xs, y, posterior = FALSE) {
+  gamma <- 1.4
+  n <- nrow(y)
+  d <- ncol(xs)
+  k <- .pex_group_knots(d)
+  X <- matrix(1, n, 1L)
+  S <- list()
+  for (j in seq_len(d)) {
+    m <- .pex_cr_basis(xs[, j], k)
+    # Each parameter's penalty is scaled to a largest eigenvalue of 1, as in
+    # mgcv. Row by row, X becomes the Kronecker product of X and the new basis,
+    # so the index of an earlier parameter changes slowest, as does the first
+    # factor's in kronecker().
+    Sj <- m$S / max(eigen(m$S, symmetric = TRUE, only.values = TRUE)$values)
+    p <- ncol(X)
+    X <- X[, rep(seq_len(p), each = k), drop = FALSE] * m$X[, rep(seq_len(k), p), drop = FALSE]
+    S <- c(lapply(S, \(s) s %x% diag(k)), list(diag(p) %x% Sj))
+  }
+  # The columns of X Z sum to 0: Z spans the directions orthogonal to the
+  # column sums of X.
+  Z <- qr.Q(qr(colSums(X)), complete = TRUE)[, -1L, drop = FALSE]
+  X <- X %*% Z
+  S <- lapply(S, \(s) crossprod(Z, s %*% Z))
+  mu <- colMeans(y)
+  yc <- y - rep(mu, each = n)
+  G <- crossprod(X)
+  Xy <- crossprod(X, yc)
+  scale <- mean(diag(G))
+  lower <- log(1e-5 * scale)
+  upper <- log(1e7 * scale)
+  penalized <- function(rho) {
+    M <- G
+    for (j in seq_len(d)) M <- M + exp(rho[j]) * S[[j]]
+    M
+  }
+  # Larger penalties only add to M, so if M is positive definite at the lower
+  # bound, it is at every penalty searched.
+  if (inherits(try(chol(penalized(rep(lower, d))), silent = TRUE), "try-error")) {
+    stop("its parameters are too closely related in the PSA samples", call. = FALSE)
+  }
+  coefficients <- function(R, col) {
+    backsolve(R, forwardsolve(R, Xy[, col], upper.tri = TRUE, transpose = TRUE))
+  }
+  score <- function(rho, col) {
+    R <- chol(penalized(rho))
+    edf <- 1 + sum(chol2inv(R) * G)
+    rss <- sum((yc[, col] - X %*% coefficients(R, col))^2)
+    n * rss / (n - gamma * edf)^2
+  }
+  # The search, on the logs of the penalties: the best common penalty on a
+  # grid, then L-BFGS-B. The GCV score often has several local minima, so each
+  # penalty alone is then tried over the grid, and L-BFGS-B starts again from
+  # any better point, until no penalty alone improves the score.
+  grid <- seq(lower, upper, length.out = 13L)
+  fit <- matrix(mu, n, ncol(y), byrow = TRUE)
+  blocks <- vector("list", ncol(y))
+  ones <- matrix(1, n, 1L)
+  for (col in seq_len(ncol(y))) {
+    f <- function(rho) score(rho, col)
+    common <- vapply(grid, \(r) f(rep(r, d)), numeric(1))
+    rho <- rep(grid[which.min(common)], d)
+    repeat {
+      opt <- stats::optim(rho, f, method = "L-BFGS-B", lower = lower, upper = upper)
+      rho <- opt$par
+      best <- opt$value
+      moved <- FALSE
+      for (j in seq_len(d)) {
+        trial <- vapply(grid, \(r) f(replace(rho, j, r)), numeric(1))
+        if (min(trial) < best * (1 - 1e-9)) {
+          rho[j] <- grid[which.min(trial)]
+          best <- min(trial)
+          moved <- TRUE
+        }
+      }
+      if (!moved) break
+    }
+    R <- chol(penalized(rho))
+    product <- X %*% coefficients(R, col)
+    fit[, col] <- fit[, col] + product
+    if (posterior) {
+      # The residual variance over n less the effective degrees of freedom,
+      # those of the intercept and of the product; the product's coefficients
+      # have covariance sigma^2 M^-1 = sigma^2 R^-1 R'^-1.
+      s2 <- sum((yc[, col] - product)^2) / (n - 1 - sum(chol2inv(R) * G))
+      blocks[[col]] <- list(list(rows = NULL, X = ones, L = matrix(sqrt(s2 / n))),
+                            list(rows = NULL, X = X,
+                                 L = sqrt(s2) * backsolve(R, diag(ncol(X)))))
+    }
+  }
+  if (posterior) attr(fit, "posterior") <- blocks
+  fit
+}
+
+# Standard error of a value of information (EVPPI or EVSI) estimated from
+# `fit`, the fitted incremental net benefits of each strategy but the
+# comparator, as voi's se = TRUE: the standard deviation of the values of
+# `draws` draws of the fitted values from their posterior, the blocks of
+# .pex_smooth_fit() and .pex_tensor_fit() for each column. Each value is the
+# mean of the largest fitted value (the comparator's being 0) minus the
+# largest mean, which only rounding could take below 0; as in voi, it is not
+# floored at 0. NA when a residual variance is unknown.
+.pex_voi_se <- function(fit, posterior, draws = 1000L) {
+  blocks <- unlist(posterior, recursive = FALSE)
+  if (!all(vapply(blocks, \(b) all(is.finite(b$L)), logical(1)))) return(NA_real_)
+  n <- nrow(fit)
+  k <- ncol(fit)
+  # The normals of every column and block first, in order, so that they do
+  # not depend on the chunks: L z for each, ncol(L) x draws.
+  lz <- lapply(posterior, function(column) {
+    lapply(column, \(b) b$L %*% matrix(stats::rnorm(ncol(b$L) * draws), ncol(b$L)))
+  })
+  # A million fitted values at a time, of which a few matrices are kept at
+  # once: about 40 MB.
+  chunk <- max(1L, min(draws, floor(1e6 / n)))
+  values <- numeric(draws)
+  for (first in seq(1L, draws, by = chunk)) {
+    idx <- first:min(draws, first + chunk - 1L)
+    best <- matrix(0, n, length(idx))
+    means <- matrix(0, k + 1L, length(idx))
+    for (j in seq_len(k)) {
+      g <- matrix(fit[, j], n, length(idx))
+      for (b in seq_along(posterior[[j]])) {
+        rows <- posterior[[j]][[b]]$rows
+        add <- posterior[[j]][[b]]$X %*% lz[[j]][[b]][, idx, drop = FALSE]
+        if (is.null(rows)) g <- g + add else g[rows, ] <- g[rows, ] + add
+      }
+      best <- pmax(best, g)
+      means[j + 1L, ] <- colMeans(g)
+    }
+    values[idx] <- colMeans(best) - apply(means, 2L, max)
+  }
+  stats::sd(values)
+}
+
+# Expected value of each column of the matrix y given the five or more
+# columns of xs (a group of parameters), by Gaussian process regression
+# (Strong, Oakley and Brennan 2014) as in voi's gp(): on the first max_n
+# samples, each parameter rescaled to 0 to 1 over them, with the
+# hyperparameters of each column of y from its first min(30 x parameters,
+# 250) samples.
+.pex_gp_fit <- function(xs, y, max_n = 5000L) {
+  n <- min(nrow(xs), max_n)
+  x <- xs[seq_len(n), , drop = FALSE]
+  # A parameter constant over these samples changes nothing (as a fixed one)
+  # and has no range to rescale by.
+  x <- x[, apply(x, 2L, \(v) any(v != v[1L])), drop = FALSE]
+  if (ncol(x) == 0L) {
+    stop("its parameters take a single value over the first ", n, " samples",
+         call. = FALSE)
+  }
+  # From 111 parameters voi's prior, a product of densities, is 0 even at
+  # the starting point.
+  if (ncol(x) > 100L) {
+    stop("a Gaussian process is fitted for up to 100 parameters; this group has ",
+         ncol(x), call. = FALSE)
+  }
+  lo <- apply(x, 2L, min)
+  x <- sweep(sweep(x, 2L, lo), 2L, apply(x, 2L, max) - lo, "/")
+  y <- y[seq_len(n), , drop = FALSE]
+  d <- ncol(x)
+  first <- seq_len(min(30L * d, 250L, n))
+  for (j in seq_len(ncol(y))) {
+    hyper <- .pex_gp_hyper(x[first, , drop = FALSE], y[first, j])
+    y[, j] <- .pex_gp_fitted(x, y[, j], hyper[seq_len(d)], hyper[d + 1L])
+  }
+  y
+}
+
+# Correlation lengths and nugget of a Gaussian process of the vector y on
+# the rows of x, at their posterior mode, as voi's estimate.hyperparameters():
+# Nelder-Mead from log values of 0, started again from its last solution
+# until they move less than 0.05 in total, which voi repeats without a limit.
+.pex_gp_hyper <- function(x, y) {
+  d <- ncol(x)
+  sq <- lapply(seq_len(d), \(k) outer(x[, k], x[, k], "-")^2)
+  H <- cbind(1, x)
+  theta <- numeric(d + 1L)
+  for (run in 1:50) {
+    new <- stats::optim(theta, .pex_gp_log_post, sq = sq, y = y, H = H,
+                        method = "Nelder-Mead",
+                        control = list(fnscale = -1, maxit = 10000L))$par
+    settled <- sum(abs(new - theta)) < 0.05
+    theta <- new
+    if (settled) return(exp(theta))
+  }
+  stop("the hyperparameters of its Gaussian process did not settle in 50 runs of ",
+       "the optimizer", call. = FALSE)
+}
+
+# Log posterior density of theta, the logs of the correlation lengths delta
+# and of the nugget nu, given the vector y at the rows of H = (1, x), whose
+# squared differences are the list sq, one matrix per parameter: voi's
+# post.density(). The correlation of two rows is exp(-sum_k ((x_k - x'_k) /
+# delta_k)^2); beta (flat prior) and sigma^2 (inverse gamma(0.001, 0.001))
+# are integrated out, with a ridge of 1e-7 on H' S^-1 H; log delta_k ~
+# N(0, 10^5) and nu ~ inverse gamma(0.001, 1). The prior is the product of
+# the densities, as in voi, so it underflows to 0 for a small nugget (below
+# 1/712 for five parameters, 1/410 for 50): the mode never has such a
+# nugget, which keeps S well conditioned. A correlation matrix that cannot
+# be factored gives -Inf too.
+.pex_gp_log_post <- function(theta, sq, y, H) {
+  d <- length(sq)
+  delta <- exp(theta[seq_len(d)])
+  nu <- exp(theta[d + 1L])
+  D <- sq[[1L]] / delta[1L]^2
+  for (k in seq_len(d)[-1L]) D <- D + sq[[k]] / delta[k]^2
+  S <- exp(-D)
+  diag(S) <- diag(S) + nu
+  R <- tryCatch(chol(S), error = \(e) NULL)
+  if (is.null(R)) return(-Inf)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  M <- crossprod(h) + 1e-7 * diag(ncol(H))
+  hz <- crossprod(h, z)
+  rss <- sum(z^2) - sum(hz * solve(M, hz))
+  prior <- prod(stats::dnorm(theta[seq_len(d)], 0, sqrt(1e5))) *
+    (1 / gamma(0.001) * nu^-1.001 * exp(-1 / nu))
+  -sum(log(diag(R))) - sum(log(diag(chol(M)))) -
+    (nrow(H) - ncol(H) + 0.002) / 2 * log(rss / 2 + 0.001) + log(prior)
+}
+
+# Fitted values of the vector y given the rows of x, for correlation lengths
+# delta and nugget nu: the posterior mean H beta + A S^-1 (y - H beta), with
+# A the correlations, S = A + nu I, H = (1, x) and beta = (H' S^-1 H +
+# 1e-7 I)^-1 H' S^-1 y, written y - nu S^-1 (y - H beta) as A = S - nu I. S
+# is built a column at a time and solved with its Cholesky factor, so at
+# most two n x n matrices are held at once (400 MB for 5,000 samples).
+.pex_gp_fitted <- function(x, y, delta, nu) {
+  n <- nrow(x)
+  xt <- t(x)
+  S <- matrix(0, n, n)
+  for (j in seq_len(n)) {
+    s <- exp(-colSums(((xt - xt[, j]) / delta)^2))
+    s[j] <- s[j] + nu
+    S[, j] <- s
+  }
+  R <- chol(S)
+  rm(S)
+  H <- cbind(1, x)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  beta <- solve(crossprod(h) + 1e-7 * diag(ncol(H)), crossprod(h, z))
+  r <- y - H %*% beta
+  c(y - nu * backsolve(R, backsolve(R, r, transpose = TRUE)))
+}
