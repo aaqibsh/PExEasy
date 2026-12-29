@@ -55,16 +55,17 @@ file that many HTA bodies expect.
 sheets, and the links between them can be hard to follow unless they are
 annotated with care ([Naylor and colleagues, 2023](#sources)). To
 understand a complex model, a reader "may be required to trace the model
-calculations cell-by-cell" ([Sampson and colleagues, 2019](#sources)). Some analyses are out of reach of formulas
-alone. Patient-level simulations "can take a very long time to run or
-become computationally infeasible", and some statistical methods, the value
-of sample information among them, "can hardly be implemented at all" or
-depend on other programs ([Smith and Schneider, 2020](#sources)). In a
-published tutorial that runs the same analysis both ways, the partial value
-of information was worked out with macros in the spreadsheet and took about
-11 times as long as in R ([Naylor and colleagues, 2023](#sources)). A spreadsheet has
-nothing for health economics built in: every model is built by hand, and
-add-ins that add simulation are sold separately.
+calculations cell-by-cell" ([Sampson and colleagues, 2019](#sources)). Some
+analyses are out of reach of formulas alone. Patient-level simulations "can
+take a very long time to run or become computationally infeasible", and
+some statistical methods, the value of sample information among them, "can
+hardly be implemented at all" or depend on other programs ([Smith and
+Schneider, 2020](#sources)). In a published tutorial that runs the same
+analysis both ways, the partial value of information was worked out with
+macros in the spreadsheet and took about 11 times as long as in R ([Naylor
+and colleagues, 2023](#sources)). A spreadsheet has nothing for health
+economics built in: every model is built by hand, and add-ins that add
+simulation are sold separately.
 
 ### R or other programming languages and their packages
 
@@ -109,8 +110,8 @@ ones; one vendor's spreadsheet add-ins cost US$2,900 to US$4,790 a year;
 the simulation programs and web platforms show no list price or quote on
 request, and two of them offer a free edition for learning. An installation
 on each computer follows, and some programs run on one operating system
-only. The reader needs the program too: proprietary
-software "may limit access to those with active licenses and installations"
+only. The reader needs the program too: proprietary software "may limit
+access to those with active licenses and installations"
 ([Alarid-Escudero and colleagues, 2019](#sources)), although several
 vendors now run a service of their own for sharing a model with people who
 have no licence. The same paper says of such programs that "any manual
@@ -229,8 +230,8 @@ in R around it.
 built-in analyses. You gain open code, the R script, no licence and no
 installation, and models that open from a link. You give up a vendor's
 helpdesk and courses, years of track record, and some specialities: the
-leading licensed program documents more features for editing decision
-trees than PExEasy has.
+licensed decision-analysis program in our survey documents more features
+for decision trees than PExEasy has.
 
 **New to modelling.** Start with the step-by-step builder, which asks plain
 questions and builds a first model, and with [the 35 worked
@@ -497,9 +498,10 @@ data](about.html#your-data).
   record.** PExEasy is new; help comes from its developers.
 - **You need the interface in a language other than English.** It is in
   English only.
-- **You need a specialist's depth.** For editing large decision trees, for
-  optimisation, or for the newest methods for the value of information, a
-  specialised tool documents more than PExEasy has.
+- **You need a specialist's depth.** For decision trees, for calibration
+  and optimisation, and for the value of information, a specialised tool
+  documents more features than PExEasy has. [The table by
+  area](#measured) shows where.
 
 ## Try it {#try}
 

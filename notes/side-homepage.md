@@ -2,7 +2,7 @@
 
 Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). Still open: two small questions to the owner on the homepage, the launch video's script and storyboard for the owner's approval ("Launch video"), and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
-A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat), made from these files with the live site's styles.
+A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
 The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat reports (29 Dec) that the owner settled the scope with it: UK spelling for everything people read (website, articles, the app's labels and help, messages, reports, methods text); function and argument names, file keys and CSS stay as they are; the main chat makes the sweep in a pull request of its own. The side chat's suggestion for the suffix, where IPEN.Page has no precedent: -ise and -yse (analyse, organise, generalised), "program" for software, "licence" as a noun, "judgement".
 
@@ -67,6 +67,7 @@ Sections and their ids (the homepage links to `#papers` and `#measured`): `#ques
 4. Three sentences were corrected against their sources while the Why page was written: the spreadsheet's links between sheets "can be hard to follow unless they are annotated with care" (Naylor and colleagues), in place of "thousands of cells"; the partial value of information "was worked out with macros" in the tutorial, in place of "needed macros"; code is "suited to very large models", in place of "the fastest".
 5. Prices are list prices with the date they were read, by kind of tool, and the two free learning editions among the simulation programs are mentioned.
 6. Wide tables scroll sideways inside their own box on a phone, and the comparison keeps its first column in view.
+7. A last read of both pages (29 Dec, night) changed two sentences of the Why page so that they say only what the table by area shows: "the leading licensed program documents more features for editing decision trees" became "the licensed decision-analysis program in our survey documents more features for decision trees" (19 against 17), and the limit "a specialist's depth" now names decision trees, calibration and optimisation and the value of information, with a link to the table, in place of "editing large decision trees", "optimisation" and "the newest methods".
 
 ### How the pages were checked here
 
@@ -77,6 +78,7 @@ This container has no R, so pkgdown could not run: **the main chat's preview is 
 - Every link inside the two pages points to a page or an id that exists (22 on the homepage, 28 on the Why page).
 - Every quotation from a paper on both pages (2 on the homepage, 33 on the Why page) is, word for word, part of a quotation that was checked against PubMed or the free full text (`notes/side-homepage-references.md`, section 2); the 14 entries of the source list match that file.
 - Every number of the Why page was recomputed from `matrix.csv` or read again in the survey's report, the validation article or the first survey.
+- The private preview page holds the two built pages as they came out of this check, with the live site's stylesheet reduced to the rules the two pages use (compared with the full stylesheet: the same pixels at 1440 and 390, and with the phone menu open). It was looked at the way the owner sees it: both pages show, the menu, the icons, the four pictures and the links between the two pages work, and nothing is refused or loaded from anywhere but the icon and menu libraries.
 - Not checked here: the pages inside a real pkgdown build (the contents box of the article, the search index, the dark mode if the site has one), and the app links from a served site.
 
 ## Evidence the copy rests on
