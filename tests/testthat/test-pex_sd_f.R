@@ -93,3 +93,17 @@ test_that("lookups are read in formulas and outcomes are summed over dimensions"
   s <- pex_sd_run(m2)$summary
   expect_equal(s$a, s$b)
 })
+
+test_that("an outcome cannot take a column of the summary", {
+  oc <- function(name, kind) data.frame(name = name, kind = kind, rate = "S")
+  sd <- function(outcomes) {
+    pex_sd_model(stocks = data.frame(name = "S", initial = "1"),
+                 flows = data.frame(name = "out", from = "S", to = "", rate = "0.1 * S"),
+                 outcomes = outcomes, horizon = 2)
+  }
+  expect_error(sd(oc(c("cost", "drug"), "cost")), "must be the only cost outcome")
+  expect_error(sd(oc("effect", "cost")), "must be the only effect outcome")
+  expect_error(sd(oc("icer", "effect")), "takes the name of a column")
+  expect_error(sd(oc("ly_undisc", "effect")), "takes the name of a column")
+  expect_s3_class(sd(oc(c("cost", "ly"), c("cost", "effect"))), "pex_sd_model")
+})

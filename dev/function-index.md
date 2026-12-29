@@ -1550,10 +1550,10 @@
 - `.pex_gp_fitted()` [L801–818]: Gaussian process posterior mean y - nu S^-1 (y - H beta), S built a column at a time, solved by its Cholesky factor
 
 **`R/pex_sd_f.R`** — System dynamics models (item 145, without transmission)
-- `pex_sd_model()` [L63–163]: stocks, flows, variables, parameters (by dimension levels), lookups, dimensions, outcomes and strategies checked and compiled; `.pex_sd_grid()` [L168–171]: the combinations of levels; `.pex_sd_funs` [L165–165]
-- `.pex_sd_compile()` [L177–305]: step, ramp and pulse as formulas of time (their times for the grid), delays and smoothing as hidden stocks, total() as hidden sums, the sandbox, dimensions read, and the order of the variables and flows
-- `pex_sd_run()` [L329–361] / `.pex_sd_solve()` [L365–549]: each strategy solved by RK4 or Euler on a grid that holds the steps' times, outcomes discounted continuously; `print.pex_sd_results()` [L552–557] / `plot.pex_sd_results()` [L560–577]
-- `pex_sd_psa()` [L598–652] / `.pex_sd_refresh()` [L655–671]: PSA of the parameters with a distribution; `pex_sd_example()` [L687–737]: a waiting list and a chronic disease by sex
+- `pex_sd_model()` [L67–181]: stocks, flows, variables, parameters (by dimension levels), lookups, dimensions, outcomes and strategies checked and compiled; `.pex_sd_grid()` [L186–189]: the combinations of levels; `.pex_sd_funs` [L183–183]
+- `.pex_sd_compile()` [L195–323]: step, ramp and pulse as formulas of time (their times for the grid), delays and smoothing as hidden stocks, total() as hidden sums, the sandbox, dimensions read, and the order of the variables and flows
+- `pex_sd_run()` [L347–379] / `.pex_sd_solve()` [L383–567]: each strategy solved by RK4 or Euler on a grid that holds the steps' times, outcomes discounted continuously; `print.pex_sd_results()` [L570–575] / `plot.pex_sd_results()` [L578–595]
+- `pex_sd_psa()` [L616–670] / `.pex_sd_refresh()` [L673–689]: PSA of the parameters with a distribution; `pex_sd_example()` [L705–755]: a waiting list and a chronic disease by sex
 
 **`R/pex_app_sd_f.R`** — The app's pages System dynamics and Access to care
 - `.pex_sd_ui()` [L6–70] / `.pex_sd_server()` [L72–188]: the model as tables, run, plot, values over time, PSA and CEAC
