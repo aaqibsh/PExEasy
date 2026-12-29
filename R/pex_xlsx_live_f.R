@@ -366,7 +366,7 @@
     fn <- paste0(k, d)
     a <- .pex_xl_args(e, getExportedValue("stats", fn), fn, ctx, flags = .pex_stats_flags)
     given <- attr(a, "given")
-    if ("ncp" %in% given) stop(fn, "(): ncp has no Excel formula.", call. = FALSE)
+    if ("ncp" %in% given) return(.pex_xl_ncp(k, d, a, fn))
     x <- a[[1L]]
     lower <- !isFALSE(a$lower.tail)
     P <- .pex_xl_prec
@@ -429,11 +429,25 @@
       "d pois" = tpl("POISSON.DIST({1},{2},FALSE)", x, a$lambda),
       "p pois" = up("POISSON.DIST({1},{2},TRUE)", "1-POISSON.DIST({1},{2},TRUE)", x,
                     a$lambda, prec_upper = P[["add"]]),
-      "q pois" = stop("qpois() has no Excel formula in this version of PExEasy.", call. = FALSE)
+      "q pois" = .pex_xl_qpois(x, a$lambda, lower)
     )
     if ((k == "p" && isTRUE(a$log.p)) || (k == "d" && isTRUE(a$log))) out <- tpl("LN({1})", out)
     out
   }
+}
+
+# A non-central distribution (`ncp`), which Excel's functions lack: the beta,
+# the only one formulas take with ncp, by the workbook's macro functions
+# (D384, stage 5b), which take the tails and logs themselves.
+.pex_xl_ncp <- function(k, d, a, fn) {
+  if (d != "beta") stop(fn, "(): ncp has no Excel formula.", call. = FALSE)
+  flag <- function(v) if (v) "TRUE" else "FALSE"
+  args <- paste(vapply(list(a[[1L]], a$shape1, a$shape2, a$ncp), `[[`, "", "text"),
+                collapse = ",")
+  .pex_xl_piece(paste0("PEX_", toupper(k), "NBETA(", args, ",",
+                       if (k == "d") flag(isTRUE(a$log)) else {
+                         paste0(flag(!isFALSE(a$lower.tail)), ",", flag(isTRUE(a$log.p)))
+                       }, ")"))
 }
 
 # PExEasy's helpers: conversions, competing ways out, lookups and waning.
@@ -603,6 +617,8 @@
 .pex_xl_surv_funs <- function() {
   P <- .pex_xl_prec
   tpl <- .pex_xl_tpl
+  # A piece that stands alone as a function's argument, without brackets.
+  arg <- function(p) .pex_xl_piece(p$text)
   # expm1(x) / x, with its series near 0, where exp(x) - 1 loses digits.
   g_of <- function(x) {
     tpl("IF(ABS({1})<0.001,1+{1}*(1/2+{1}*(1/6+{1}*(1/24+{1}/120))),(EXP({1})-1)/{1})", x)
@@ -637,7 +653,16 @@
       scale <- tpl("{1}/(-LN(1-{2}))^(1/{3})", a$period, a$p, a$shape, prec = P[["mul"]])
       tpl("EXP(-(({1}/{3})^{2}))", t, a$shape, scale)
     },
-    pwexp = function(t, a) tpl("EXP(-{1})", .pex_xl_pwexp_cumhaz(t, a))
+    pwexp = function(t, a) tpl("EXP(-{1})", .pex_xl_pwexp_cumhaz(t, a)),
+    spline = function(t, a) tpl("IF({1}>0,EXP(-EXP({2})),1)", t, arg(.pex_xl_spline_s(t, a))),
+    spline_odds = function(t, a) {
+      tpl("IF({1}>0,1/(1+EXP({2})),1)", t, arg(.pex_xl_spline_s(t, a)))
+    },
+    spline_normal = function(t, a) {
+      tpl("IF({1}>0,NORM.S.DIST(-{2},TRUE),1)", t, .pex_xl_spline_s(t, a))
+    },
+    genf = function(t, a) .pex_xl_genf_surv(t, a),
+    fp = function(t, a) tpl("EXP(-{1})", .pex_xl_fp_cumhaz(.pex_xl_piece("0"), t, a))
   )
   log_surv <- list(
     weibull = function(t, a) tpl("-(({1}/{3})^{2})", t, a$shape, a$scale, prec = P[["neg"]]),
@@ -646,7 +671,15 @@
       tpl("-(({1}/{3})^{2})-({1}/{5})^{4}", t, a$shape1, a$scale1, a$shape2, a$scale2,
           prec = P[["add"]])
     },
-    pwexp = function(t, a) tpl("-{1}", .pex_xl_pwexp_cumhaz(t, a), prec = P[["neg"]])
+    pwexp = function(t, a) tpl("-{1}", .pex_xl_pwexp_cumhaz(t, a), prec = P[["neg"]]),
+    spline = function(t, a) tpl("IF({1}>0,-EXP({2}),0)", t, arg(.pex_xl_spline_s(t, a))),
+    # -log(1 + e^s), written so that a large s does not overflow, as PExEasy.
+    spline_odds = function(t, a) {
+      tpl("IF({1}>0,-(MAX({2},0)+LN(1+EXP(-ABS({2})))),0)", t, arg(.pex_xl_spline_s(t, a)))
+    },
+    spline_normal = function(t, a) {
+      tpl("IF({1}>0,LN(NORM.S.DIST(-{2},TRUE)),0)", t, .pex_xl_spline_s(t, a))
+    }
   )
   h <- list()
   for (d in names(surv)) {
@@ -670,6 +703,10 @@
           x <- tpl("{1}*{2}", a$shape, a$cycle_length, prec = P[["mul"]])
           return(tpl("1-EXP(-{1}*EXP({2}*{3})*{4}*{5})", a$rate, a$shape, t, a$cycle_length,
                      g_of(x), prec = P[["add"]]))
+        }
+        # A fractional polynomial's sum of its hazard over the cycle itself.
+        if (dd == "fp") {
+          return(tpl("1-EXP(-{1})", .pex_xl_fp_cumhaz(t, th, a), prec = P[["add"]]))
         }
         if (dd == "weibull_prob") {
           a$scale <- tpl("{1}/(-LN(1-{2}))^(1/{3})", a$period, a$p, a$shape, prec = P[["mul"]])
@@ -707,12 +744,16 @@
   })
 }
 
+# TRUE for the translated values of a c() (.pex_xl_curve_args()), FALSE for one
+# translated value, itself a list of its text and precedence.
+.pex_xl_is_c <- function(x) is.list(x) && is.null(x$text)
+
 # The cumulative hazard of a piecewise exponential curve at t: each rate times
 # the time spent in its period, its cuts the periods' starts (D269).
 .pex_xl_pwexp_cumhaz <- function(t, a) {
   cuts <- a$cuts
   rates <- a$rates
-  if (!is.list(cuts) || !is.list(rates) || length(cuts) != length(rates)) {
+  if (!.pex_xl_is_c(cuts) || !.pex_xl_is_c(rates) || length(cuts) != length(rates)) {
     stop("A piecewise exponential curve needs its cuts and rates as c() of as many values.",
          call. = FALSE)
   }
@@ -724,6 +765,103 @@
     paste0(b(rates[[j]]), "*MAX(", end, "-", b(cuts[[j]]), ",0)")
   }, "")
   .pex_xl_piece(paste(terms, collapse = "+"), .pex_xl_prec[["add"]])
+}
+
+# A spline's s(x) at x = LN(t), t above 0 (D112), as .pex_spline() computes
+# it: gamma0 + gamma1 x + the sum over the inner knots k_j of
+# gamma_(j+1) (v(k_j) - l_j v(k_min) - (1 - l_j) v(k_max)), v(k) = max(x - k, 0)^3
+# and l_j = (k_max - k_j) / (k_max - k_min); gamma and knots as c() lists.
+.pex_xl_spline_s <- function(t, a) {
+  g <- a$gamma
+  k <- a$knots
+  if (!.pex_xl_is_c(g) || !.pex_xl_is_c(k) || length(g) != length(k) || length(k) < 2L) {
+    stop("A spline curve needs its gamma and knots as c() of as many values, two or more.",
+         call. = FALSE)
+  }
+  b <- function(p) .pex_xl_br(p, .pex_xl_prec[["atom"]])
+  x <- paste0("LN(", t$text, ")")
+  m <- length(k)
+  cube <- function(kn) paste0("MAX(", x, "-", b(kn), ",0)^3")
+  terms <- c(b(g[[1L]]), paste0(b(g[[2L]]), "*", x))
+  for (j in seq_len(m - 2L)) {
+    l <- paste0("(", b(k[[m]]), "-", b(k[[j + 1L]]), ")/(", b(k[[m]]), "-", b(k[[1L]]), ")")
+    terms <- c(terms, paste0(b(g[[j + 2L]]), "*(", cube(k[[j + 1L]]), "-", l, "*",
+                             cube(k[[1L]]), "-(1-", l, ")*", cube(k[[m]]), ")"))
+  }
+  .pex_xl_piece(paste(terms, collapse = "+"), .pex_xl_prec[["add"]])
+}
+
+# The generalised F's survival at t (.pex_genf_logS()): with delta, s1, s2 and
+# the log ratio from Q and P and r = log ratio + delta (LN(t) - mu) / sigma,
+# the beta(s2, s1) distribution at plogis(-r) where r is above 0, else 1 less
+# the beta(s1, s2) distribution at plogis(r).
+.pex_xl_genf_surv <- function(t, a) {
+  b <- function(p) .pex_xl_br(p, .pex_xl_prec[["atom"]])
+  q <- b(a$Q)
+  delta <- paste0("SQRT(", q, "^2+2*", b(a$P), ")")
+  small <- paste0("2*", b(a$P), "/(", delta, "+ABS(", q, "))")
+  plus <- paste0("IF(", q, "<0,", small, ",", delta, "+", q, ")")
+  minus <- paste0("IF(", q, ">0,", small, ",", delta, "-", q, ")")
+  s1 <- paste0("2/(", delta, "*", plus, ")")
+  s2 <- paste0("2/(", delta, "*", minus, ")")
+  tt <- b(t)
+  r <- paste0("(LN(", minus, ")-LN(", plus, ")+", delta, "*(LN(", tt, ")-", b(a$mu), ")/",
+              b(a$sigma), ")")
+  .pex_xl_piece(paste0("IF(", tt, ">0,IF(", r, ">0,BETA.DIST(1/(1+EXP(", r, ")),", s2, ",", s1,
+                       ",TRUE),1-BETA.DIST(1/(1+EXP(-", r, ")),", s1, ",", s2, ",TRUE)),1)"))
+}
+
+# A fractional polynomial's cumulative hazard from `from` to `to`
+# (.pex_fp_cumhaz()): its hazard exp(b0 + b1 B(u, p1) + b2 B2(u)) at the
+# middles u of K equal steps no longer than `step`, times the step; B(u, p)
+# is LN(u) for the power 0 and u^p otherwise, and B2 is B(u, p1) LN(u) for a
+# repeated power. The steps are rows 1 to K, as ROW(INDIRECT()) gives them.
+.pex_xl_fp_cumhaz <- function(from, to, a) {
+  b <- function(p) .pex_xl_br(p, .pex_xl_prec[["atom"]])
+  num <- function(p) if (is.null(p)) NA_real_ else suppressWarnings(as.numeric(p$text))
+  width <- paste0("(", b(to), "-", b(from), ")")
+  k <- paste0("MAX(1,-INT(-(", width, "/", b(a$step), "-1E-9)))")
+  dt <- paste0("(", width, "/", k, ")")
+  u <- paste0("(", b(from), "+", dt, "*(ROW(INDIRECT(\"1:\"&", k, "))-0.5))")
+  basis <- function(p) {
+    v <- num(p)
+    if (!is.na(v)) return(if (v == 0) paste0("LN(", u, ")") else paste0(u, "^", b(p)))
+    paste0("((", b(p), "=0)*LN(", u, ")+(", b(p), "<>0)*", u, "^", b(p), ")")
+  }
+  b1 <- basis(a$p1)
+  log_term <- paste0(b1, "*LN(", u, ")")
+  p1 <- num(a$p1)
+  p2 <- num(a$p2)
+  second <- if (is.null(a$p2) || identical(a$p2$text, a$p1$text)) {
+    log_term
+  } else if (!is.na(p1) && !is.na(p2)) {
+    if (p1 == p2) log_term else basis(a$p2)
+  } else {
+    paste0("((", b(a$p2), "=", b(a$p1), ")*", log_term, "+(", b(a$p2), "<>", b(a$p1), ")*",
+           basis(a$p2), ")")
+  }
+  terms <- paste0(b(a$b0), "+", b(a$b1), "*", b1)
+  if (!identical(num(a$b2), 0)) terms <- paste0(terms, "+", b(a$b2), "*", second)
+  .pex_xl_piece(paste0("IF(", width, ">0,SUMPRODUCT(EXP(", terms, "))*", dt, ",0)"))
+}
+
+# qpois(): the number of whole numbers k from 0 whose distribution function
+# is below p (lower tail), or whose upper tail is at or above p, as R's search
+# with its fuzz of 8 times the machine's precision; k runs over rows from
+# 10 standard deviations and 15 below the mean to as far above it.
+.pex_xl_qpois <- function(p, lambda, lower) {
+  b <- function(x) .pex_xl_br(x, .pex_xl_prec[["atom"]])
+  lam <- b(lambda)
+  from <- paste0("MAX(0,INT(", lam, "-10*SQRT(", lam, ")-15))")
+  n <- paste0("INT(", lam, "+10*SQRT(", lam, ")+15)-", from, "+1")
+  cdf <- paste0("POISSON.DIST(", from, "-1+ROW(INDIRECT(\"1:\"&(", n, "))),", lam, ",TRUE)")
+  pp <- b(p)
+  test <- if (lower) {
+    paste0(cdf, "<", pp, "*(1-8*2^-52)")
+  } else {
+    paste0("1-", cdf, ">=IF(1-", pp, ">32*2^-52,", pp, "*(1+8*2^-52),", pp, ")")
+  }
+  .pex_xl_piece(paste0(from, "+SUMPRODUCT(--(", test, "))"), .pex_xl_prec[["add"]])
 }
 
 # Handlers of the functions that formulas call: function(e, ctx) giving a
@@ -783,6 +921,20 @@
     tpl(paste0("IF(AND({1}=INT({1}),{2}=INT({2})),COMBIN({1},{2}),",
                "EXP(GAMMALN({1}+1)-GAMMALN({2}+1)-GAMMALN({1}-{2}+1)))"),
         tr(e[[2L]], ctx), tr(e[[3L]], ctx))
+  }
+  # digamma(x): psi(x + 10) by its asymptotic series, less 1/x + ... + 1/(x + 9);
+  # at or below 0 by the reflection psi(1 - x) - pi / tan(pi x).
+  h$digamma <- function(e, ctx) {
+    x <- .pex_xl_br(tr(e[[2L]], ctx), P[["atom"]])
+    psi <- function(a) {
+      y <- paste0("(", a, "+10)")
+      z <- paste0("(1/", y, "^2)")
+      series <- paste0("LN(", y, ")-0.5/", y, "-", z, "*(1/12-", z, "*(1/120-", z, "*(1/252-",
+                       z, "*(1/240-", z, "*(1/132-", z, "*(691/32760-", z, "/12))))))")
+      paste0(series, "-(1/", a, paste0("+1/(", a, "+", 1:9, ")", collapse = ""), ")")
+    }
+    .pex_xl_piece(paste0("IF(", x, ">0,", psi(x), ",", psi(paste0("(1-", x, ")")),
+                         "-PI()/TAN(PI()*", x, "))"))
   }
   for (d in .pex_dist_names) {
     for (k in c("d", "p", "q")) h[[paste0(k, d)]] <- .pex_xl_dist(k, d)

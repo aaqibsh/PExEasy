@@ -97,11 +97,34 @@ Stage 4e: Markov decision processes live.
 - Result (29 December 2026): `tools/check_xlsx_live.R` passes for the ten on the first run (up to 28,822 cells; 0 differ; worst relative difference 1.2e-12, in a margin; values against `pex_mdp()`, worst 4.5e-15). The app's two downloads run once through `shiny::testServer()`. Tests run once: test-pex_xlsx_live_mdp_f.R (new) 4 passed; test-pex_xlsx_live_sheets_f.R 21, test-pex_xlsx_f.R 33, test-pex_mdp_f.R 13.
 - Stage 4f next: POMDPs, reinforcement learning and access to care as numbers.
 
+Stage 4f: POMDPs, reinforcement learning and access to care as numbers.
+- Specification and plan. `pex_write_xlsx(mdp =)` takes `pex_pomdp()` and `pex_rl()` results too (value sheets); `pex_write_xlsx(pex_access(...), file)` writes an access workbook (refusing `live = TRUE`); the app passes its policy card's last result and gets a "Results (.xlsx)" button on the access page.
+- Result (29 December 2026): the POMDP, learned policy and access workbooks written; test-pex_xlsx_f.R 37 passed (4 new expectations in one new test).
+- Stage 5 next: small macro functions where formulas cannot (the macro file, its code also as text).
+
+Stage 5a: the curves and functions without an Excel formula, as formulas.
+- Specification and plan. The translator writes spline curves (s(LN(t)) as .pex_spline()), the generalised F (BETA.DIST(), as .pex_genf_logS() chooses its tail), fractional polynomials (SUMPRODUCT() over ROW(INDIRECT()) steps, the cycle's own sum for tp_fp()), digamma() (asymptotic series after a shift of 10, reflection at or below 0) and qpois() (a count with R's fuzz). Only the non-central distributions stay refused, for stage 5b. Two check models made from the examples, one per model type; a translator test.
+- Result (29 December 2026): both check models match LibreOffice cell by cell (1,792 and 4,382 formula cells); test-pex_xlsx_live_f.R 26 passed (one new test; one changed test, below).
+- Stage 5b next: macro functions for the non-central distributions, with the macro file's writer (its code also as text), the base for stage 6.
+
+Stage 5b: macro functions where formulas cannot.
+- Specification and plan. Only the non-central beta is left (the one formula distribution with `ncp`). A VBA module (ports of R's dnbeta(), pnbeta() and qnbeta(); a Lanczos log-gamma; the incomplete beta's continued fraction) in a VBA project written in base R (R/pex_xlsx_vba_f.R: compound file, MS-OVBA streams); the translator calls PEX_DNBETA/PNBETA/QNBETA; a workbook that calls them is an .xlsm with the sheet Macro code; `pex_write_xlsx()` renames .xlsx to .xlsm with a message; the app's live download names the file by its content. tools/xlsx_recalc.py loads the workbook's macros; the check's profile allows them.
+- Result (29 December 2026): a spike first (LibreOffice ran a macro function from a project written in R; olevba decoded it); the module matches R in 25 cases (worst relative difference 3.4e-13); the check model hiv_nbeta matches LibreOffice cell by cell (1,623 cells); test-pex_xlsx_vba_f.R 10 passed; the app's download is .xlsm for that model and .xlsx otherwise (shiny::testServer()).
+- For the testing pass: open an .xlsm in Excel (Windows and Mac) to confirm the project loads and the functions run (only LibreOffice and olevba could be used here).
+- Stage 6 next: simulations by a macro that replays PExEasy's random numbers.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 5a (29 December 2026, D384; the decision's
+stage 5a changes the expected result):
+- test-pex_xlsx_live_f.R, "formulas become Excel formulas that keep R's
+  precedence and arguments": digamma() has an Excel formula now, so the
+  refusal of a function without one is checked on surv_from_tp() outside a
+  curve. Run and passing.
 
 The live Excel model, stage 2 (29 December 2026, D384; the decision's
 stage 2 changes the expected result):

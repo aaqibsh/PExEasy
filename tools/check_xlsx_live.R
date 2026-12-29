@@ -33,6 +33,13 @@ writeLines(c(
   'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
   paste0('<item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" ',
          'oor:op="fuse"><value>0</value></prop></item>'),
+  # Macros allowed and the VBA project loaded, for the macro functions.
+  paste0('<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop ',
+         'oor:name="MacroSecurityLevel" oor:op="fuse"><value>0</value></prop></item>'),
+  paste0('<item oor:path="/org.openoffice.Office.Calc/Filter/Import/VBA"><prop oor:name="Load" ',
+         'oor:op="fuse"><value>true</value></prop></item>'),
+  paste0('<item oor:path="/org.openoffice.Office.Calc/Filter/Import/VBA"><prop ',
+         'oor:name="Executable" oor:op="fuse"><value>true</value></prop></item>'),
   '</oor:items>'), file.path(profile, "user", "registrymodifications.xcu"))
 
 # The cells of each sheet of a workbook: sheet, ref, formula, number and text.
@@ -247,6 +254,69 @@ live_models <- function() {
                                                current = c(300, 0),
                                                new = c(200, 100))
   hiv_prevalent <- .pex_as_model(hiv_prevalent)
+  # Stage 5a: spline, generalised F and fractional polynomial curves (their
+  # transition probabilities in a Markov model, their survival in a
+  # partitioned survival model), digamma() and qpois().
+  hiv_more <- unclass(hiv)
+  tr <- hiv_more$transitions
+  sv <- hiv_more$state_values
+  put <- function(d, strategy, from, to, expr) {
+    d$expression[d$strategy == strategy & d[[2L]] == from & d[[3L]] == to] <- expr
+    d
+  }
+  tr <- put(tr, "Monotherapy", "CD4 200-500", "Death",
+            "tp_spline(time, cycle_length, c(-3.5, 1.1, 0.05), c(-1, 1.2, 3.2))")
+  tr <- put(tr, "Monotherapy", "CD4 below 200", "Death",
+            "tp_genf(time, cycle_length, 2.5, 0.8, 0.5, 1.2)")
+  tr <- put(tr, "Monotherapy", "AIDS", "Death", "tp_fp(time, cycle_length, -1.5, 0.3, -0.2, 0, 1)")
+  tr <- put(tr, "Combination", "CD4 200-500", "Death",
+            "tp_spline_odds(time, cycle_length, c(-4, 1.3), c(-1, 3))")
+  tr <- put(tr, "Combination", "CD4 below 200", "Death",
+            "tp_spline_normal(time, cycle_length, c(-2.2, 0.6, 0.02, -0.01), c(-1, 0.5, 1.5, 3))")
+  tr <- put(tr, "Combination", "AIDS", "Death",
+            "tp_fp(time, cycle_length, -1.2, 0.4, 0.1, 0.5, step = 0.5)")
+  sv <- put(sv, "Monotherapy", "CD4 200-500", "medical", "c_med_A * (1 + 0.01 * digamma(1 + time))")
+  sv <- put(sv, "Monotherapy", "AIDS", "medical", "c_med_C + 100 * qpois(0.2 + 0.03 * time, 3)")
+  sv <- put(sv, "Combination", "AIDS", "medical",
+            "c_med_C + 50 * qpois(0.4, 2 + 0.5 * time, lower.tail = FALSE)")
+  sv <- put(sv, "Combination", "CD4 below 200", "medical",
+            paste("c_med_B * (1 + 0.001 * digamma(-0.5 - 0.37 * time)) +",
+                  "qpois(log(0.6), 5, log.p = TRUE)"))
+  hiv_more$transitions <- tr
+  hiv_more$state_values <- sv
+  hiv_more <- .pex_as_model(hiv_more)
+  # Stage 5b: the non-central beta distribution, by the workbook's macro
+  # functions (its density, both tails and a quantile, with logs).
+  hiv_nbeta <- unclass(hiv)
+  sv <- hiv_nbeta$state_values
+  sv <- put(sv, "Monotherapy", "CD4 200-500", "medical",
+            "c_med_A * (1 + 0.1 * pbeta(0.3 + 0.02 * time, 2, 3, ncp = 1.5))")
+  sv <- put(sv, "Monotherapy", "AIDS", "medical",
+            "c_med_C * (1 + 0.1 * qbeta(0.4, 2, 5, ncp = 3, lower.tail = FALSE))")
+  sv <- put(sv, "Combination", "CD4 below 200", "medical",
+            paste("c_med_B * (1 + 0.01 * dbeta(0.2 + 0.03 * time, 2, 3, ncp = 0.7, log = TRUE)",
+                  "+ 0.01 * pbeta(0.5, 3, 2, ncp = 4 + 0.1 * time, lower.tail = FALSE,",
+                  "log.p = TRUE))"))
+  hiv_nbeta$state_values <- sv
+  hiv_nbeta <- .pex_as_model(hiv_nbeta)
+  psm_more <- pex_model(
+    name = "More curves", type = "psm",
+    settings = pex_settings(cycle_length = 0.25, n_cycles = 60),
+    states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B", "C"),
+    parameters = data.frame(name = c("g0", "g1", "g2", "mu", "sigma", "Q", "P"),
+                            value = c(-2, 1.4, 0.03, 2.2, 0.6, -0.4, 0.8)),
+    curves = data.frame(
+      strategy = c("A", "A", "B", "B", "C", "C"), state = c("PF", "PD", "PF", "PD", "PF", "PD"),
+      expression = c("surv_spline(time, c(g0, g1, g2), c(-2, 0.8, 3))",
+                     "surv_genf(time, mu, sigma, Q, P)",
+                     "surv_fp(time, -2.8, 0.3, 0.05, -0.5, 1, step = 0.25)",
+                     "surv_spline_normal(time, c(-2.5, 1.1), c(-2, 3))",
+                     "surv_spline_odds(time, c(-2, 1.2, 0.04, -0.02), c(-2, 0, 1.5, 3))",
+                     "surv_genf(time, 3.2, 0.7, 0.8, 1.5)")),
+    state_values = data.frame(state = c("PF", "PF", "PD", "PD"),
+                              value = c("utility", "cost", "utility", "cost"),
+                              expression = c("0.8", "1000", "0.5", "3000")))
   list(
     hiv_rates = hiv_rates,
     hiv_rates_td = hiv_rates_td,
@@ -271,7 +341,10 @@ live_models <- function() {
     migraine_tree_budget = with_budget(pex_example("migraine_tree")),
     sick_sicker_time_budget = with_budget(sst),
     hiv_varying_budget = varying(hiv, 2, 1.5),
-    tree_front_budget = with_budget(front, 4L)
+    tree_front_budget = with_budget(front, 4L),
+    hiv_more = hiv_more,
+    psm_more = psm_more,
+    hiv_nbeta = hiv_nbeta
   )
 }
 extra <- live_models()
@@ -374,15 +447,17 @@ check <- function(ex) {
     if (is_net) {
       writeBin(.pex_net_xlsx(m, TRUE, evidence = net_extra[[ex]]$evidence), orig)
     } else if (grepl("_runs$", ex)) {
-      pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
-                     psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
+      orig <- pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
+                             psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11),
+                             live = TRUE)
     } else if (grepl("_mdp$", ex)) {
       mdp <- do.call(pex_mdp, c(list(m), margs[setdiff(names(margs), "base")]))
-      pex_write_xlsx(m, orig, mdp = mdp, live = TRUE)
+      orig <- pex_write_xlsx(m, orig, mdp = mdp, live = TRUE)
     } else if (grepl("_dcea$", ex)) {
-      pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
+      orig <- pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
     } else {
-      pex_write_xlsx(m, orig, live = TRUE)
+      # A model with macro functions is written as an .xlsm (D384, stage 5b).
+      orig <- suppressMessages(pex_write_xlsx(m, orig, live = TRUE))
     }
     TRUE
   }, error = function(e) conditionMessage(e))

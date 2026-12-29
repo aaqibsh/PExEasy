@@ -23,7 +23,8 @@ pex_write_xlsx(
 }
 \arguments{
 \item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}), a system dynamics model
-(see \code{\link[=pex_sd_model]{pex_sd_model()}}) or a network (see \code{\link[=pex_network]{pex_network()}}).}
+(see \code{\link[=pex_sd_model]{pex_sd_model()}}), a network (see \code{\link[=pex_network]{pex_network()}}) or a result of
+\code{\link[=pex_access]{pex_access()}}.}
 
 \item{file}{Path of the workbook to write, usually ending in \code{.xlsx}.}
 
@@ -44,14 +45,16 @@ and its groups.}
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model, each on a sheet.}
 
-\item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}} for this model: its policy and
-values, and with \code{live = TRUE} Live MDP (see Details).}
+\item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}}, \code{\link[=pex_pomdp]{pex_pomdp()}} or \code{\link[=pex_rl]{pex_rl()}} for
+this model: its tables, and for \code{\link[=pex_mdp]{pex_mdp()}}'s with \code{live = TRUE} Live MDP
+(see Details).}
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
 }
 \value{
-\code{file}, invisibly.
+\code{file}, invisibly: the name it was written to, an .xlsm for a
+workbook with macro functions.
 }
 \description{
 Writes the model's inputs and results to an Excel workbook (.xlsx), for
@@ -90,9 +93,11 @@ in each state), states that track the time spent in them (their people by
 cycle in the state, and Live time in state), the general population's risk
 of death as the lowest and utilities that fall with age, and cycles of
 several lengths; partitioned survival models, with curves built cycle by
-cycle; and decision trees. It refuses, with a message that names it, what it
-does not write yet (other types of model and a few functions); a model with
-confidential values is refused, as its workbook would show them. A model's
+cycle; and decision trees. Every function of a formula has an Excel
+formula, spline, generalised F and fractional polynomial curves included. It
+refuses, with a message that names it, what it does not write yet (other
+types of model); a model with confidential values is refused, as its
+workbook would show them. A model's
 subgroups are left out: the live sheets compute its base case, as
 \code{\link[=pex_run]{pex_run()}} does.
 
@@ -107,6 +112,16 @@ stocks of their own, and the outcomes discounted continuously at the rate
 in Settings) and Live SD results. The time grid, including the times where
 a step, ramp or pulse changes, is fixed when the workbook is written. A
 system dynamics model takes only \code{file} and \code{live}.
+
+A model that uses the non-central beta distribution (\code{dbeta()}, \code{pbeta()}
+or \code{qbeta()} with \code{ncp}), which Excel's functions lack, gets macro functions
+that compute it as R does: the workbook is an .xlsm (a \code{file} ending in
+.xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
+is also on the sheet Macro code, to paste in where macros do not load.
+
+A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
+regional access, each area's assigned facility and travel time, the travel
+times to every facility and the patient data for a simulation.
 
 So does a Bayesian network or influence diagram (\code{\link[=pex_network]{pex_network()}}): its
 tables, a network's probabilities from \code{\link[=pex_network_query]{pex_network_query()}} and an

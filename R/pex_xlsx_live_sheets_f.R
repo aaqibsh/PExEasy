@@ -49,7 +49,8 @@
   wb$sheets <- list()
   wb$names <- data.frame(name = character(), ref = character())
   wb$taken <- tolower(taken)
-  wb$namer <- .pex_xl_namer(.pex_xl_own_names)
+  # The macro functions' names are kept from the model's names too.
+  wb$namer <- .pex_xl_namer(c(.pex_xl_own_names, .pex_vba_functions))
   wb$about <- character()
   wb
 }
@@ -107,7 +108,7 @@
   .pex_xl_budget(model, prep, wb, base)
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
-  if (model$type == "markov") .pex_xl_mdp(model, prep, wb, base, mdp)
+  if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
   .pex_xl_runs(model, prep, wb, base, dsa, psa)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }

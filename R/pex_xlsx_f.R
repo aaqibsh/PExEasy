@@ -37,9 +37,11 @@
 #' cycle in the state, and Live time in state), the general population's risk
 #' of death as the lowest and utilities that fall with age, and cycles of
 #' several lengths; partitioned survival models, with curves built cycle by
-#' cycle; and decision trees. It refuses, with a message that names it, what it
-#' does not write yet (other types of model and a few functions); a model with
-#' confidential values is refused, as its workbook would show them. A model's
+#' cycle; and decision trees. Every function of a formula has an Excel
+#' formula, spline, generalised F and fractional polynomial curves included. It
+#' refuses, with a message that names it, what it does not write yet (other
+#' types of model); a model with confidential values is refused, as its
+#' workbook would show them. A model's
 #' subgroups are left out: the live sheets compute its base case, as
 #' [pex_run()] does.
 #'
@@ -55,6 +57,16 @@
 #' in Settings) and Live SD results. The time grid, including the times where
 #' a step, ramp or pulse changes, is fixed when the workbook is written. A
 #' system dynamics model takes only `file` and `live`.
+#'
+#' A model that uses the non-central beta distribution (`dbeta()`, `pbeta()`
+#' or `qbeta()` with `ncp`), which Excel's functions lack, gets macro functions
+#' that compute it as R does: the workbook is an .xlsm (a `file` ending in
+#' .xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
+#' is also on the sheet Macro code, to paste in where macros do not load.
+#'
+#' A result of [pex_access()] gets a workbook of numbers: the overall and
+#' regional access, each area's assigned facility and travel time, the travel
+#' times to every facility and the patient data for a simulation.
 #'
 #' So does a Bayesian network or influence diagram ([pex_network()]): its
 #' tables, a network's probabilities from [pex_network_query()] and an
@@ -117,7 +129,8 @@
 #' holds (32,767 characters) is cut, with a warning.
 #'
 #' @param model A PExEasy model (see [pex_model()]), a system dynamics model
-#'   (see [pex_sd_model()]) or a network (see [pex_network()]).
+#'   (see [pex_sd_model()]), a network (see [pex_network()]) or a result of
+#'   [pex_access()].
 #' @param file Path of the workbook to write, usually ending in `.xlsx`.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
@@ -130,12 +143,14 @@
 #'   this model, each on a sheet.
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
-#' @param mdp Optional result of [pex_mdp()] for this model: its policy and
-#'   values, and with `live = TRUE` Live MDP (see Details).
+#' @param mdp Optional result of [pex_mdp()], [pex_pomdp()] or [pex_rl()] for
+#'   this model: its tables, and for [pex_mdp()]'s with `live = TRUE` Live MDP
+#'   (see Details).
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
-#' @return `file`, invisibly.
+#' @return `file`, invisibly: the name it was written to, an .xlsm for a
+#'   workbook with macro functions.
 #' @seealso [pex_report()] for a report of the model and its analyses,
 #'   [pex_write_json()] for the model file that PExEasy opens again,
 #'   [pex_read_xlsx()] to read a workbook's inputs back.
@@ -165,6 +180,15 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     writeBin(.pex_sd_xlsx(model, live), file)
     return(invisible(file))
   }
+  # So has an access to care result, as numbers (D384).
+  if (inherits(model, "pex_access")) {
+    if (isTRUE(live)) {
+      stop("pex_write_xlsx(): an access to care result is written as numbers; leave out ",
+           "live = TRUE.", call. = FALSE)
+    }
+    writeBin(.pex_access_xlsx(model), file)
+    return(invisible(file))
+  }
   # So has a Bayesian network or influence diagram (D384).
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
@@ -187,17 +211,25 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
   .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
   .pex_check_price_results(price_curve, headroom, implementation, model, "pex_write_xlsx")
-  if (!is.null(mdp) && !inherits(mdp, "pex_mdp")) {
-    stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp() for this model.", call. = FALSE)
+  if (!is.null(mdp) && !inherits(mdp, c("pex_mdp", "pex_pomdp", "pex_rl"))) {
+    stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp(), pex_pomdp() or pex_rl() for ",
+         "this model.", call. = FALSE)
   }
   res <- pex_run(model)
-  writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
+  bytes <- .pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
                                            implementation = implementation, mdp = mdp),
-                              live = live),
-           file)
+                              live = live)
+  # A workbook with macro functions is an .xlsm, which Excel opens only by
+  # that extension.
+  if (isTRUE(attr(bytes, "macros")) && !grepl("\\.xlsm$", file, ignore.case = TRUE)) {
+    file <- paste0(sub("\\.xlsx$", "", file, ignore.case = TRUE), ".xlsm")
+    message("pex_write_xlsx(): the live sheets use macro functions (the non-central beta), ",
+            "so the workbook is written as ", file, ".")
+  }
+  writeBin(as.vector(bytes), file)
   invisible(file)
 }
 
@@ -219,7 +251,14 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                     "formulas, as PExEasy does: change an input on the parameters, tables or",
                     "states sheet, a discount rate or the threshold in Settings, and they follow.",
                     "pex_read_xlsx() reads the inputs back."), unname(x$about))))
-  .pex_xlsx(c(sheets, x$sheets), x$names)
+  # A model that needs the macro functions (D384, stage 5b) gets the VBA
+  # project, and the module's code as text to paste in where it does not load.
+  if (!.pex_vba_used(x$sheets)) return(.pex_xlsx(c(sheets, x$sheets), x$names))
+  sheets$About <- rbind(sheets$About, data.frame(
+    Item = "Macro code", Value = .pex_vba_note))
+  out <- .pex_xlsx(c(sheets, x$sheets, list(`Macro code` = data.frame(Code = .pex_vba_code))),
+                   x$names, vba = .pex_vba_project())
+  structure(out, macros = TRUE)
 }
 
 # The sheets of the workbook, a named list of data frames: About first, which
@@ -334,13 +373,29 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     add("DCEA groups", extra$dcea$groups,
         "Each group's shares, gains, losses and net health benefit, for each strategy.")
   }
-  if (!is.null(extra$mdp)) {
-    add("MDP policy", extra$mdp$policy,
+  x <- extra$mdp
+  if (inherits(x, "pex_mdp")) {
+    add("MDP policy", x$policy,
         paste("The best policy (pex_mdp()): the strategy chosen in each state and cycle and its",
               "margin over the next best, in net benefit per person from that cycle on."))
-    add("MDP values", extra$mdp$values,
+    add("MDP values", x$values,
         paste("The cost, QALYs and net benefit of the best policy and of each strategy",
               "followed throughout."))
+  } else if (inherits(x, "pex_pomdp")) {
+    add("POMDP values", x$values,
+        paste("The best policy by what is seen (pex_pomdp()), the policy if the states were",
+              "seen and each strategy followed throughout: cost, QALYs, net benefit."))
+    add("POMDP shares", x$shares, "The share of the cohort on each strategy in each cycle.")
+    add("POMDP trace", data.frame(cycle = seq_len(nrow(x$trace)) - 1L, x$trace,
+                                  check.names = FALSE),
+        "The cohort's shares in each state under the policy.")
+  } else if (inherits(x, "pex_rl")) {
+    add("RL policy", x$policy,
+        paste("The policy learned by simulation (pex_rl()): the strategy in each state and",
+              "cycle and the people who reached it."))
+    add("RL values", x$values,
+        "The learned policy's and the best policy's cost, QALYs and net benefit.")
+    add("RL learning", x$curve, "The policy's net benefit as the episodes went on.")
   }
   if (!is.null(extra$price_curve)) {
     x <- extra$price_curve
@@ -624,7 +679,7 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
 # whatever its case, as Excel asks. `defined` holds the names of cells of the
 # live sheets (name and reference); a workbook with live sheets is
 # recalculated when it opens.
-.pex_xlsx <- function(sheets, defined = NULL) {
+.pex_xlsx <- function(sheets, defined = NULL, vba = NULL) {
   names <- names(sheets)
   if (is.null(names) || any(!nzchar(names) | nchar(names) > 31L) ||
       any(grepl("[]*?:/\\\\[]", names)) || anyDuplicated(tolower(names))) {
@@ -643,8 +698,13 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     "<Default Extension=\"rels\" ",
     "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>",
     "<Default Extension=\"xml\" ContentType=\"application/xml\"/>",
+    if (!is.null(vba)) {
+      "<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>"
+    },
     "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/",
-    "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>",
+    if (is.null(vba)) "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" else {
+      "vnd.ms-excel.sheet.macroEnabled.main+xml\"/>"
+    },
     "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/",
     "vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>",
     paste0("<Override PartName=\"/xl/worksheets/sheet", k, ".xml\" ContentType=\"application/",
@@ -656,7 +716,8 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     "</Relationships>")
   workbook <- paste0(
     .pex_xml_head, "<workbook xmlns=\"", ns, "spreadsheetml/2006/main\" xmlns:r=\"", ns,
-    "officeDocument/2006/relationships\"><sheets>",
+    "officeDocument/2006/relationships\">",
+    if (!is.null(vba)) "<workbookPr codeName=\"ThisWorkbook\"/>", "<sheets>",
     paste0("<sheet name=\"", .pex_xlsx_text(names), "\" sheetId=\"", k, "\" r:id=\"rId", k,
            "\"/>", collapse = ""),
     "</sheets>",
@@ -672,7 +733,12 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     paste0("<Relationship Id=\"rId", k, "\" Type=\"", rel, "worksheet\" ",
            "Target=\"worksheets/sheet", k, ".xml\"/>", collapse = ""),
     "<Relationship Id=\"rId", length(k) + 1L, "\" Type=\"", rel, "styles\" ",
-    "Target=\"styles.xml\"/></Relationships>")
+    "Target=\"styles.xml\"/>",
+    if (!is.null(vba)) {
+      paste0("<Relationship Id=\"rId", length(k) + 2L, "\" Type=\"http://schemas.microsoft.com/",
+             "office/2006/relationships/vbaProject\" Target=\"vbaProject.bin\"/>")
+    },
+    "</Relationships>")
   # Style 0 is the default; style 1 is bold, for the headers. Live sheets
   # have more (.pex_xl_style).
   styles <- if (live) .pex_xl_styles_xml() else paste0(
@@ -696,5 +762,26 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     if (is.environment(x)) .pex_xl_sheet_xml(x) else .pex_xlsx_sheet(x)
   })
   names(sheet_parts) <- paste0("xl/worksheets/sheet", k, ".xml")
-  .pex_zip_raw(c(parts, sheet_parts))
+  .pex_zip_raw(c(parts, sheet_parts, if (!is.null(vba)) list(`xl/vbaProject.bin` = vba)))
+}
+
+# The workbook of an access to care result (pex_access()), as raw bytes: its
+# tables as numbers (D384, stage 4f).
+.pex_access_xlsx <- function(a) {
+  times <- data.frame(area = rownames(a$times) %||% seq_len(nrow(a$times)), a$times,
+                      check.names = FALSE, row.names = NULL)
+  sheets <- list(Overall = a$overall, `By region` = a$by_region, Assignment = a$assignment,
+                 `Travel times` = times, `Patient data` = a$patient_data)
+  sheets <- Filter(\(d) !is.null(d) && nrow(d) > 0L, sheets)
+  about <- c(Overall = "The share of the people within the threshold and the travel times.",
+             `By region` = "The same for each region.",
+             Assignment = "Each area's facility and its travel time.",
+             `Travel times` = "The travel time in minutes from each area to each facility.",
+             `Patient data` = "Each area's weight and travel time, for a simulation.")
+  head <- data.frame(
+    Item = c("Type", "Written", "Threshold (minutes)", names(sheets)),
+    Value = c("Access to care", paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ",
+                                       .pex_version()),
+              format(a$threshold), unname(about[names(sheets)])))
+  .pex_xlsx(c(list(About = head), sheets))
 }
