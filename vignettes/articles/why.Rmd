@@ -213,11 +213,13 @@ The limits that the papers name, and what PExEasy does about each:
 ## If you come from another tool {#from}
 
 **From spreadsheets.** You keep tables of named inputs, formulas that you
-type yourself, and an Excel workbook of the inputs and results to pass on.
-You gain a model that is drawn and checked as you build it, and
-probabilistic analysis, the value of information and patient-level
-simulation without macros. You give up, for now, the live spreadsheet model
-as the thing you hand over, and the freedom to put anything in any cell.
+type yourself, and a spreadsheet to hand over: for Markov, partitioned
+survival and decision-tree models PExEasy writes a live Excel workbook,
+whose formulas are linked to the inputs. You gain a model that is drawn and
+checked as you build it, and probabilistic analysis, the value of
+information and patient-level simulation without macros. You give up the
+freedom to put anything in any cell and, for now, a live workbook of a
+patient-level simulation.
 
 **From R.** You keep R: every model is also an R object, the package's
 functions give the same results as the app, and a script rebuilds every
@@ -260,7 +262,7 @@ tools' public documentation in December 2026.
 | **Open source** | No; your workbook is open to read | Yes | No | Yes (GPL-3) |
 | **Sharing** | Send the file; nearly everyone can open it | Send the code; the reader needs the language | The reader needs the program, or the vendor's sharing service | Send a file or a link; it opens in a browser |
 | **Privacy** | On your computer | On your computer | On your computer; web editions run on the vendor's servers | In your browser; the model is not sent anywhere |
-| **Files for HTA bodies** | The format most bodies expect | Accepted by several bodies, by some only on agreement | Accepted by some bodies | An R script, reports and an Excel workbook of inputs and results; not yet a live spreadsheet model |
+| **Files for HTA bodies** | The format most bodies expect | Accepted by several bodies, by some only on agreement | Accepted by some bodies | An R script, reports and a live Excel workbook (formulas linked to the inputs) for Markov, partitioned survival and decision-tree models; for a simulation, a workbook of inputs and results |
 
 </div>
 
@@ -458,8 +460,14 @@ every result. The code of PExEasy itself is public.
 spreadsheet model and some require one; several accept models in R, some
 only by agreement. What PExEasy gives you to submit is the R script that
 rebuilds the model and every analysis, which runs in R on any computer
-without the website, the report and the methods, and an Excel workbook of
-the inputs and results. It does not yet write a live spreadsheet model.
+without the website, the report and the methods, and an Excel workbook.
+For Markov, partitioned survival and decision-tree models the workbook can
+be live: its formulas compute the base case from the inputs, and Excel's
+data tables run the one-way and the probabilistic analysis again. It is in
+PExEasy's own layout, not in a body's template, and it is new: it was
+checked by recalculating every example in LibreOffice, so open it in your
+own Excel before you rely on it. A patient-level simulation is not yet
+written as a live workbook; its workbook holds the inputs and results.
 
 **What if the project stops?** The code is public under the GPL-3 licence,
 so anyone may keep it, run it and change it. Your model is a plain text
@@ -485,10 +493,14 @@ data](about.html#your-data).
 
 ## When another tool is the better choice {#limits}
 
-- **Your HTA body asks for a live spreadsheet model.** PExEasy writes an
-  Excel workbook of the inputs and results, not yet a working spreadsheet
-  model. Build in a spreadsheet, or use PExEasy to check the spreadsheet's
-  results.
+- **Your HTA body asks for a live spreadsheet model of a patient-level
+  simulation, or in a template of its own.** PExEasy writes a live Excel
+  workbook for Markov, partitioned survival and decision-tree models, in its
+  own layout; for a simulation the workbook holds the inputs and results,
+  not yet the formulas. The live workbook is new and was checked by
+  recalculating it in LibreOffice, not yet in Excel itself. Where it does
+  not fit, build in a spreadsheet and use PExEasy to check the
+  spreadsheet's results.
 - **Your simulation is very large.** It runs faster in R on a desktop than
   in a browser. PExEasy is also an R package, so the same model runs
   there.
