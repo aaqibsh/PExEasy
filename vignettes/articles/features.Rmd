@@ -10,7 +10,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-PExEasy builds, checks and analyzes the decision models of health technology
+PExEasy builds, checks and analyses the decision models of health technology
 assessment, in the browser or in R. This page lists what it does. [The
 guide](pexeasy.html) shows how, [the examples](examples.html) open in the app
 with one click, and [the validation article](pexeasy_validation.html) shows
@@ -62,7 +62,7 @@ Across all four:
 - **Calculations, lookup tables** (with interpolation) **and functions of your
   own**, used in any formula.
 - **Formulas** in a safe language with survival functions in flexsurv's
-  parametrizations, conversions between rates, probabilities and odds,
+  parametrisations, conversions between rates, probabilities and odds,
   density and quantile functions, waning treatment effects and competing
   risks.
 - **Death from other causes** from the life tables of 237 countries (United
@@ -83,17 +83,17 @@ Across all four:
 ## Survival curves
 
 - **Curves fitted to patient data**, in the browser: exponential, Weibull,
-  Gompertz, gamma, lognormal, log-logistic and generalized gamma
+  Gompertz, gamma, lognormal, log-logistic and generalised gamma
   distributions, cure models and splines, compared by AIC and BIC, and
   averaged by their weights.
 - **Fitted models read from R**: flexsurv and flexsurvcure fits, including
-  curves standardized over the patients, and survival predictions for
+  curves standardised over the patients, and survival predictions for
   covariate profiles.
 - **Curves from published parameters**, including those that survreg, Stata or
   SAS report, and another strategy's curve from a hazard ratio.
 - **Patient data rebuilt from a published Kaplan-Meier curve** (the method of
   Guyot and colleagues), read off its figure in the app: set the axes and
-  click the points, or trace the curve by its color. The figure stays in your
+  click the points, or trace the curve by its colour. The figure stays in your
   browser.
 - **Plots** of survival, hazards (with the data's smoothed hazard) and log
   cumulative hazards.

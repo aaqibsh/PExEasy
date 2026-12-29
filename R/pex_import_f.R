@@ -422,7 +422,7 @@ pex_read_csv <- function(files, dec = ".") {
 #'
 #' What cannot be translated is kept as written, so that the model's checks
 #' point to it, and named in a warning: PSA distributions whose mean differs
-#' from the base case (PExEasy centers a distribution on the parameter's
+#' from the base case (PExEasy centres a distribution on the parameter's
 #' value), binomial and Poisson draws (taken as a beta and a gamma of the
 #' same mean and standard error), heemod's survival functions, `get_who_mr()`
 #' and text values.
@@ -918,7 +918,7 @@ pex_read_heemod <- function(path) {
   if (anyNA(counts) || any(counts <= 0)) NULL else counts
 }
 
-# A heemod PSA distribution as PExEasy's, centered on the parameter's value
+# A heemod PSA distribution as PExEasy's, centred on the parameter's value
 # `value`: a list of dist, se, min and max.
 .pex_heemod_psa <- function(text, value, name, note) {
   e <- tryCatch(str2lang(text), error = function(err) NULL)
@@ -936,7 +936,7 @@ pex_read_heemod <- function(path) {
   a <- if (is.null(m)) list() else lapply(as.list(m)[-1L], .pex_heemod_number)
   centre <- function(mean) {
     if (is.finite(mean) && abs(mean - value) > 1e-9 * max(1, abs(value))) {
-      note("The PSA of '", name, "' is centered on its value, ", format(value), ", not on ",
+      note("The PSA of '", name, "' is centred on its value, ", format(value), ", not on ",
            "heemod's ", format(signif(mean, 6)), ".")
     }
   }

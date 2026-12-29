@@ -95,7 +95,7 @@ alternatives are in [`DECISIONS.md`](DECISIONS.md) (referenced below as Dxx).
 | File | Contents |
 |---|---|
 | `R/pex_expr_f.R` | Formula sandbox: parse, AST whitelist, safe `ifelse`, lookup, HE helpers (`rate_to_prob()` etc.) |
-| `R/pex_model_f.R` | `pex_settings()`, `pex_model()`, normalizers, `pex_validate()`, print methods |
+| `R/pex_model_f.R` | `pex_settings()`, `pex_model()`, normalisers, `pex_validate()`, print methods |
 | `R/pex_engine_f.R` | `.pex_prepare()`, `.pex_engine()`, `pex_run()`, results methods |
 | `R/pex_analysis_f.R` | `pex_icer()`, pairwise, `pex_sample_parameters()`, `pex_run_psa()`, `pex_run_dsa()`, `pex_tornado()`, `pex_ceac()`, `pex_evpi()`, `pex_dsa_fill_ranges()` |
 | `R/pex_plot_f.R` | Base-graphics plots: trace, tornado, CE plane, CEAC, EVPI; state diagram SVG |
@@ -133,7 +133,7 @@ alternatives are in [`DECISIONS.md`](DECISIONS.md) (referenced below as Dxx).
 
 ### 3.3 Tests (written before the implementation)
 - Expressions: whitelist accept/reject; vector safety; helper maths; lookup.
-- Model: normalization; each validation error; examples validate cleanly.
+- Model: normalisation; each validation error; examples validate cleanly.
 - Engine: closed-form two-state model under all corrections and discount
   timings; complements; time dependence; calculations order; entry values;
   dead-state LYs; batch runs equal single runs; error locations; HIV and THR
@@ -578,13 +578,13 @@ a value in a way `testServer()` cannot show it:
    run).
 39. (10.27, new tests to make stronger, not failures)
    `test-results_summary_f.R`: the code review found two more of
-   WARDEN's problems (D116): `summary_results_sens()` summarizes every
+   WARDEN's problems (D116): `summary_results_sens()` summarises every
    analysis over the first analysis's number of simulations, and the
    PSA summaries show "NaN (NA; NA)" as the reference arm's ICER, ICUR
    and INMB; and the skipped test "the summaries name an arm that is
    not in the results" matches any error with a capital Z. Fix: two
    blocks skipped with the reason "D116 [discuss]": "summary_results_sens
-   summarizes each analysis over its own simulations" (the values of
+   summarises each analysis over its own simulations" (the values of
    the second analysis of `list(sims[1:2], sims)` and of `list(sims,
    sims[1:2])` are those of the first analysis of `list(sims)` and of
    `list(sims[1:2])`), and "the PSA summaries show NA as the reference
@@ -706,7 +706,7 @@ a value in a way `testServer()` cannot show it:
    expected text.
 50. (10.32b, tests to add, not failures) `test-pex_app_fit_f.R`: the
    refusals of *Make the curve* that spec 2's amendments added, which
-   the frozen blocks do not reach: a generalized gamma with mu 0, sigma
+   the frozen blocks do not reach: a generalised gamma with mu 0, sigma
    1 and Q 1e-300 ("The curve's survival is not a number at some times
    before the end of the time horizon: check its parameters."), a model
    whose horizon box is emptied (`set_horizon = NA`; "Set the time
@@ -1184,7 +1184,7 @@ Specification:
    `inmb`, `inmb_change` (from the base case), `quadrant` and
    `cost_effective`, as `pex_compare()` computes them.
 6. `pex_plot_scenarios(comparison, outcome, currency)`: one bar per scenario
-   from zero, the base case in gray and marked by a dashed line.
+   from zero, the base case in grey and marked by a dashed line.
 7. App: *Sensitivity > Scenarios* holds the scenarios grid (scenario, change
    chosen from the parameters, calculations and settings, value), a strategy
    and outcome choice, *Run scenarios*, the plot, the table and the
@@ -1216,7 +1216,7 @@ Plan:
 
 Tests (before the code):
 
-- model: normalization (exact text, blank rows dropped), every problem in
+- model: normalisation (exact text, blank rows dropped), every problem in
   spec 2 reported as a warning that does not stop `pex_run()`;
 - analysis: each scenario equals `pex_run()` of a model changed by hand
   (parameter, calculation, settings, horizon in months); `pex_apply_scenario()`
@@ -1536,7 +1536,7 @@ Specification:
    EVPPI of each parameter (by default every uncertain parameter) at one
    threshold (by default the model's), from a `pex_psa`. For each strategy
    other than the comparator, its incremental net benefit is regressed on
-   the parameter: a penalized cubic regression spline (mgcv's "cr" smooth
+   the parameter: a penalised cubic regression spline (mgcv's "cr" smooth
    with 10 knots, written in base R) or the straight line, whichever has the
    lower GCV score (factor 1.4 on the degrees of freedom); a parameter with
    fewer than four distinct values uses the mean at each value. (The first
@@ -1580,7 +1580,7 @@ took 3.0 s, twice the PSA itself, almost all inside `smooth.spline()` (one
 spline per strategy, and its grouping of tied values in R). Its source also
 showed that it stops when more than half the samples of a parameter are
 equal (an interquartile range of 0), which would break the app card and the
-report download. It was replaced by a penalized cubic regression spline in
+report download. It was replaced by a penalised cubic regression spline in
 base R, mgcv's "cr" smooth: one basis per parameter serves all strategies,
 each strategy's penalty is chosen by GCV on a grid of 0.001 decades through
 one eigendecomposition, and the straight line is fitted directly. Checks
@@ -1680,7 +1680,7 @@ Specification:
    of cost, filled markers for the strategies on the frontier and open
    markers for the others (dominated, extendedly dominated or identical),
    with the strategy names next to the points.
-2. Colors follow the strategy order of the model, as in the other plots;
+2. Colours follow the strategy order of the model, as in the other plots;
    with more than 8 strategies (the palette's size) the points are drawn in
    the primary ink and only the strategies on the frontier are named.
    Strategies with exactly the same costs and QALYs share one label.
@@ -1725,7 +1725,7 @@ inches) until every name fits. Checked by eye: Sick-Sicker, HIV, 12
 strategies (only the frontier named) and an edge case with a long name at
 the left edge and two identical strategies (one shared name). In the app the
 plot fills the *Incremental analysis* card above the tables (1,058 by 380
-pixels, no console messages). The colors follow the model's strategy order
+pixels, no console messages). The colours follow the model's strategy order
 (checked with the strategies reordered).
 
 Status: done; the new tests pass.
@@ -1739,7 +1739,7 @@ of values of two parameters, the others at their base values, and maps the
 strategy with the highest net monetary benefit at each point (with two
 strategies, the region where the intervention is cost-effective). D49 left
 it for discussion; it is built here and recorded as D52. The grid runs as
-one vectorized engine call (in chunks, like the PSA): 961 runs of
+one vectorised engine call (in chunks, like the PSA): 961 runs of
 Sick-Sicker take 0.08 s. Within the examples' DSA ranges (95% intervals)
 two strategies at most are optimal; over prices of 0 to 30,000 for both
 Sick-Sicker treatments all four are (A 10% of the grid, AB 20%, B 37%, SoC
@@ -1767,7 +1767,7 @@ Specification:
    share of the grid each strategy is optimal; the app uses the same
    sentence.
 5. `pex_plot_twoway()` (in `?pex_plots`) maps the optimal strategy in the
-   strategies' colors, with white lines where it changes, names inside the
+   strategies' colours, with white lines where it changes, names inside the
    regions where they fit, the base case as a point and a legend. Between
    grid values each strategy's net benefit is interpolated (bilinearly) for
    the drawing only, so the lines are not stair steps.
@@ -1946,7 +1946,7 @@ new test passes except one expectation with a slip in the test itself
 failing for your decision; the PEx Easy tests give 126 tests, the 4
 failures of 5.1, no errors. One point was added while writing the code:
 the consistency check splits the correlated parameters into groups (by
-repeated products of the matrix of links) and factorizes each group's
+repeated products of the matrix of links) and factorises each group's
 matrix, so the message names only the parameters whose correlations
 conflict. Measured:
 
@@ -2209,12 +2209,12 @@ Status: done.
 
 Design. Most HTA models take their risks from parametric survival curves
 fitted to trial or registry data (NICE DSU TSD 14: exponential, Weibull,
-Gompertz, log-logistic, lognormal and generalized gamma). In a Markov model
+Gompertz, log-logistic, lognormal and generalised gamma). In a Markov model
 a curve S(t) gives the probability of the event in a cycle of length h that
 starts at t, among those still at risk, as 1 - S(t + h) / S(t) (Briggs et
 al. 2006, tp(t)). PEx Easy users had to write this by hand, as the hip
 replacement example does for its Weibull revision risk, which is error-prone
-(the wrong parametrization, h forgotten, t and t + h swapped). With the time
+(the wrong parametrisation, h forgotten, t and t + h swapped). With the time
 in a state (7.13) the same curve can also start when people enter a state.
 
 Helpers named after the distribution, `tp_<distribution>(time,
@@ -2222,7 +2222,7 @@ cycle_length, ...)`, return that probability. `time` is the time on the
 curve's clock at the start of the cycle, in the curve's units (usually
 `time` or `time_in_state`, in years); `cycle_length` is the length of the
 cycle in the same units. Parameters follow flexsurv, whose names and
-parametrizations are what most fits report (flexsurv is already imported by
+parametrisations are what most fits report (flexsurv is already imported by
 WARDEN, so the tests can use it). The names are spelled out for readers
 without R (`tp_loglogistic`, not `tp_llogis`); the help maps them to
 flexsurv's names. The probability is computed from the difference of the
@@ -2242,9 +2242,9 @@ Specification:
    scale)`, `tp_weibull_ph(..., shape, scale)` (H(t) = scale * t^shape),
    `tp_gompertz(..., shape, rate)`, `tp_loglogistic(..., shape, scale)`,
    `tp_lognormal(..., meanlog, sdlog)`, `tp_gamma(..., shape, rate)` and
-   `tp_gengamma(..., mu, sigma, Q)` are exported, vectorized (recycling),
+   `tp_gengamma(..., mu, sigma, Q)` are exported, vectorised (recycling),
    and return 1 - S(time + cycle_length) / S(time) with flexsurv's
-   parametrizations.
+   parametrisations.
 2. Checks with messages like those of the conversion helpers: `time`
    finite and at least 0; `cycle_length` finite and above 0; every
    parameter finite; the exponential rate at least 0; shapes, scales, the
@@ -2258,7 +2258,7 @@ Specification:
 5. Each function equals 1 - S(t + h) / S(t) computed from stats or
    flexsurv, to within 1e-12, over times from 0 to 60 years, annual and
    monthly cycles and several parameter values, also as vectors; the
-   Gompertz with shape 0 is the exponential, the generalized gamma with
+   Gompertz with shape 0 is the exponential, the generalised gamma with
    Q = 0 the lognormal; far tails give probabilities between 0 and 1.
 6. In models: the hip replacement example with its revision risk written
    with `tp_weibull_ph()` and the time-in-state example with `tp_weibull()`
@@ -2298,11 +2298,11 @@ Tests (before the code):
   `flexsurv::pweibullPH`, `pgompertz`, `pllogis`, `pgengamma` (Q above and
   below 0), for vectors of times and parameters;
 - Gompertz shape 0 equals the exponential and a negative shape levels off;
-  generalized gamma Q = 0 equals the lognormal;
+  generalised gamma Q = 0 equals the lognormal;
 - tails: the lognormal at 200 years with a small sdlog, the Gompertz at
   large times, all between 0 and 1;
 - argument errors (negative time, zero cycle length, zero shape, NA);
-- in a formula, vectorized over runs and a block of cycles;
+- in a formula, vectorised over runs and a block of cycles;
 - the two examples rewritten with the helpers give the same results.
 
 Implementation notes:
@@ -2316,7 +2316,7 @@ Implementation notes:
   closed form of the cumulative hazard over the cycle,
   rate * exp(shape * t) * h * (exp(shape * h) - 1) / (shape * h), with the
   limit 1 of the last factor at shape 0, which avoids cancellation for
-  shapes near 0. The generalized gamma computes all three branches by
+  shapes near 0. The generalised gamma computes all three branches by
   position (Q above, below or equal to 0), so a vector of Q values from a
   PSA works.
 - `.pex_survival_funs` lists the names; `.pex_he_funs` includes it, so the
@@ -2352,9 +2352,9 @@ has a test (spec 1, 2 and 5 in `test-pex_expr_f.R`, spec 3 in
 spec 7 in the cross-check). Spec 8: the helpers use `stats::pnorm()` and
 `stats::pgamma()` only, and the web sources test runs them without WARDEN.
 Checked by hand: time 0 gives S(0) = 1 for every curve (the log survival is
-0, also for the lognormal and generalized gamma, where log(0) is -Inf); NA,
+0, also for the lognormal and generalised gamma, where log(0) is -Inf); NA,
 NaN and Inf arguments stop with the function and argument named; the
-generalized gamma takes a vector of Q values with mixed signs. A survival
+generalised gamma takes a vector of Q values with mixed signs. A survival
 probability that underflows at both ends of a cycle would give NaN, which
 the engine reports as an invalid probability; it needs parameters far
 outside fitted values (for example (t / scale)^shape above 1e308).
@@ -2450,7 +2450,7 @@ Tests (before the code):
 Implementation notes:
 
 - `pex_population()` checks `years` first, so the message about
-  `per_year` can say how many values it needs. The sum is one vectorized
+  `per_year` can say how many values it needs. The sum is one vectorised
   line, `sum(rep_len(per_year, years) / (1 + discount)^(seq_len(years) - 1))`;
   `years` is capped at 1,000 so a typo cannot allocate a huge vector.
 - `.pex_voi_population()` is the one place that multiplies: `pex_evpi()`
@@ -2524,8 +2524,8 @@ Specification:
    strategy the result has no rows.
 2. The running means and standard errors are computed from cumulative sums
    of the INMB minus its overall mean (accurate also when the mean is large
-   compared with the spread), in one pass, vectorized.
-3. `pex_plot_convergence()` draws one line per strategy (colors as the other
+   compared with the spread), in one pass, vectorised.
+3. `pex_plot_convergence()` draws one line per strategy (colours as the other
    plots, by the strategy's position) with its interval as a band, a line
    at 0 when it is in range, and a y-range taken from the last 95% of the
    samples, so the wide start does not flatten the rest. No rows: a message.
@@ -2575,9 +2575,9 @@ Implementation notes:
   whole result costs a few vector operations per strategy (well under a
   second for 20,000 samples). The standard error of the first sample is set
   to NA (0 / 0).
-- The plot takes its colors from the strategy's position among all
-  strategies (the comparator keeps its color slot), as in the other plots,
-  so a strategy has the same color in the CEAC and here. With one strategy
+- The plot takes its colours from the strategy's position among all
+  strategies (the comparator keeps its colour slot), as in the other plots,
+  so a strategy has the same colour in the CEAC and here. With one strategy
   there is no legend and the title names it ("NP1 versus Standard at GBP
   20,000 per QALY", like the CE plane); the first title, "Mean INMB of NP1
   against ...", was cut off in the half-width card.
@@ -2586,7 +2586,7 @@ Implementation notes:
   of the interval divided by qnorm(0.975).
 - The app note was shortened after a screenshot ("with 95% Monte Carlo
   intervals: A USD -54,167 (-55,089 to -53,245); ..."), and the value of
-  information note now uses the same plain text color, since both give
+  information note now uses the same plain text colour, since both give
   results.
 
 Results:
@@ -2695,7 +2695,7 @@ Implementation notes:
   per-cycle costs, QALYs and life years of `results$cycles` as an n x K
   matrix per outcome, so the incremental results, the ICER (same-sign rule
   of `pex_compare()`) and the optimal strategy (`.pex_nmb_best()`: first on
-  ties, exact comparison) are vectorized over all horizons; the rows are the
+  ties, exact comparison) are vectorised over all horizons; the rows are the
   columns of the matrices, strategy by strategy.
 - `.pex_horizon_sentence()` finds the runs of the optimal strategy over the
   cycles and writes the first ("up to"), middle ("from ... to", or "at"
@@ -2703,7 +2703,7 @@ Implementation notes:
   to 1.
 - `pex_plot_horizon()` starts the horizontal axis at 0 and always includes
   0 on the vertical axis, so the horizon where a strategy pays off is where
-  its line crosses the zero line; colors follow the strategy's position in
+  its line crosses the zero line; colours follow the strategy's position in
   the model.
 - App: a *Results by time horizon* card on the Results page (outcome,
   sentence, plot), `res_horizon()` in the server; the outcome choices reuse
@@ -2888,7 +2888,7 @@ Specification:
    `"normal"`, `"lognormal"`, `"beta"` or `"gamma"` and no default (a
    wrong scale must not be chosen silently), returns (log(upper) -
    log(lower)) / (2 z) for the lognormal and (upper - lower) / (2 z) for
-   the others, z = qnorm((1 + level) / 2); vectorized over `lower` and
+   the others, z = qnorm((1 + level) / 2); vectorised over `lower` and
    `upper` (same length). Errors: limits that are not finite numbers or not
    increasing, a lognormal limit of 0 or less, beta limits outside [0, 1],
    negative gamma limits, a level outside (0, 1).
@@ -3037,7 +3037,7 @@ Implementation notes:
 
 - `.pex_copy_strategy()` (after the grid setters) binds the source's
   strategy row under the new name and the source's rows of each matrix
-  section, then normalizes with `.pex_as_model()`.
+  section, then normalises with `.pex_as_model()`.
 - Server: the observer checks the strategy to copy, builds the name (typed
   and trimmed, or the first free "<strategy> (copy k)" of 100), refuses a
   used or too long name with a notification, then `set_model()`,
@@ -3086,7 +3086,7 @@ Specification:
 1. `surv_exponential()`, `surv_weibull()`, `surv_weibull_ph()`,
    `surv_gompertz()`, `surv_loglogistic()`, `surv_lognormal()`,
    `surv_gamma()`, `surv_gengamma()` (time, then the parameters of the
-   matching `tp_*()`): S(t), 1 at time 0, vectorized, allowed in formulas,
+   matching `tp_*()`): S(t), 1 at time 0, vectorised, allowed in formulas,
    documented in `?pex_survival`.
 2. `pex_model(type = c("markov", "psm"), curves = NULL)`: `curves` has
    `strategy`, `state`, `expression` (a row with no strategy applies to
@@ -3168,8 +3168,8 @@ Tests (before the code):
   the curves; a curve above a later one is limited (with the warning);
   increasing or out-of-range curves are errors; values on entry count new
   deaths; time-dependent calculations in curves use the boundary time;
-  PSA runs vectorized give the same results as runs one by one;
-- model: normalization keeps `type` and both sections; checks (no dead
+  PSA runs vectorised give the same results as runs one by one;
+- model: normalisation keeps `type` and both sections; checks (no dead
   state, two dead states, missing curve, curve for the dead state, entry
   value on an alive state, `time_in_state`); JSON and R script round
   trips of the example;
@@ -3373,7 +3373,7 @@ Specification:
    one "Alive (overall survival)"; in a Markov model, "Alive (overall
    survival)" only.
 2. `pex_plot_survival(results, strategy = NULL)`: one panel per curve, one
-   line per strategy (the strategy's color as in the other plots), a
+   line per strategy (the strategy's colour as in the other plots), a
    legend of the strategies below (with one strategy, its name in the panel
    titles instead); returns the curves invisibly: a list of data frames, one
    per strategy, with `time` and one column per curve.
@@ -3391,7 +3391,7 @@ Plan:
    boundary times) and `pex_survival_summary()`, documented with roxygen
    and added to `_pkgdown.yml`.
 2. `R/pex_plot_f.R`: `pex_plot_survival()` in the `pex_plots` topic,
-   following `pex_plot_trace()` (panels, legend, colors).
+   following `pex_plot_trace()` (panels, legend, colours).
 3. `R/pex_app_f.R`: the Results card (`res_survival`,
    `res_survival_table`), the curves step plot (`cv_plot`), the trace card
    title.
@@ -3451,7 +3451,7 @@ messages.
 
 Code review against the plan: specs 1 to 4 are done as planned, in the
 files planned. The table and plot share `.pex_survival_curves()`; the
-plot keeps each strategy's color when strategies are left out (index in
+plot keeps each strategy's colour when strategies are left out (index in
 the model, as the other plots); a single strategy is named in the panel
 titles instead of a legend. The app's plot outputs are suspended while
 hidden, so a Markov model never draws the curves step plot. No changes
@@ -3459,12 +3459,12 @@ were needed to the R script export (it only runs the base case).
 
 Status: done.
 
-### 7.24 Start a new model with a short dialog (D64)
+### 7.24 Start a new model with a short dialogue (D64)
 
 Design. The Start page's "Start a new model from the template" opens a fixed
 worked example (Healthy, Sick and Dead with made-up values). Someone new to
-modeling (tier 2 of the brief) then has to understand all of it and replace
-it. A short dialog that asks five plain questions builds the skeleton of
+modelling (tier 2 of the brief) then has to understand all of it and replace
+it. A short dialogue that asks five plain questions builds the skeleton of
 their own model instead: the type, the health states, the strategies, the
 cycle length and the time horizon. The rest (parameters, transitions or
 survival curves, costs and utilities) is entered in the build steps, where
@@ -3472,7 +3472,7 @@ survival curves, costs and utilities) is entered in the build steps, where
 
 Specification:
 
-1. The Start page button is "Start a new model". It opens a dialog with:
+1. The Start page button is "Start a new model". It opens a dialogue with:
    the name ("New model"); the model type (Markov or partitioned survival,
    each with one line of explanation); the health states, one per line, in
    order, the last one death ("Healthy / Sick / Dead", or
@@ -3482,7 +3482,7 @@ Specification:
    treatment"); the cycle length and its unit (1 year) and the time horizon
    in years (20). Buttons: "Open the worked template instead", Cancel and
    Create.
-2. Create checks the answers and shows any problem in the dialog, which
+2. Create checks the answers and shows any problem in the dialogue, which
    stays open: at least two health states and one strategy, no name used
    twice, a cycle length above 0, a time horizon of at least one cycle and
    at most 10,000 cycles. A blank name becomes "New model".
@@ -3503,18 +3503,18 @@ Plan:
    cycle_length, cycle_unit, horizon)`, which stops with a plain message
    when an answer is not usable.
 2. `.pex_ui()`: the button label. `.pex_server()`: `input$new_model` shows
-   the dialog (`nm_*` inputs, `nm_error` output); `nm_type` switches the
+   the dialogue (`nm_*` inputs, `nm_error` output); `nm_type` switches the
    default states; `nm_create` builds the model (errors to `nm_error`) and
    calls `replace_model()`; `nm_template` opens the template.
-   `replace_model()` closes the dialog when it opens the model at once
-   (`removeModal()`; showing the confirmation replaces the dialog, and
+   `replace_model()` closes the dialogue when it opens the model at once
+   (`removeModal()`; showing the confirmation replaces the dialogue, and
    removing then showing in one flush can close the new modal).
 3. Docs: guide (Start row of the table and the build text), NEWS (the
    `run_pexeasy()` bullet), D64, function index.
 
 Plan review against the specification: spec 1 is step 2, specs 2 and 3
 step 1, spec 4 step 2 (`replace_model()` unchanged apart from closing the
-dialog).
+dialogue).
 
 Tests (before the code):
 
@@ -3527,29 +3527,29 @@ Tests (before the code):
   error message (too few states, a repeated state, no strategy, a
   repeated strategy, a cycle length of 0, a horizon shorter than a cycle,
   too many cycles); a blank name;
-- server: the button opens the dialog; Create with the answers opens the
+- server: the button opens the dialogue; Create with the answers opens the
   skeleton; bad answers keep the model and set the error; the template
   button opens the template.
 
 Implementation notes:
 
 - `.pex_skeleton_model()` uses `pex_model()`, so the new model goes
-  through the usual normalization; the number checks accept only a single
+  through the usual normalisation; the number checks accept only a single
   finite number (an empty number box gives `NA`).
-- The dialog's error message is a `reactiveVal` (`nm_error`) shown by a
-  `uiOutput` inside the dialog, reset each time the dialog opens.
+- The dialogue's error message is a `reactiveVal` (`nm_error`) shown by a
+  `uiOutput` inside the dialogue, reset each time the dialogue opens.
 - `replace_model()` now calls `removeModal()` before opening a model at
-  once (harmless when no dialog is open); with unsaved edits, its question
-  replaces the dialog, and *Replace it* closes it as before.
+  once (harmless when no dialogue is open); with unsaved edits, its question
+  replaces the dialogue, and *Replace it* closes it as before.
 
 Results: the new tests passed after the code (they failed before it).
 Playwright (`e2e_new.js`, `e2e_new2.js`): choosing partitioned survival
 switches the default states; one state shows "Enter at least two health
-states, one per line; the last one is death." and keeps the dialog open;
+states, one per line; the last one is death." and keeps the dialogue open;
 Create opens "Lung cancer model" (partitioned survival, 180 cycles of 1
 month, 15 years) with step 6 *Survival curves* and four errors for the
 missing curves; with an edited model, Create asks "Replace the current
-model?" and *Replace it* leaves no dialog open; the worked template button
+model?" and *Replace it* leaves no dialogue open; the worked template button
 opens the template; no console messages.
 
 Code review against the plan: specs 1 to 4 are done as planned. The type
@@ -3592,12 +3592,12 @@ Specification:
    diagonal that is not 1 (correlation); a correlation of -1 or 1 or beyond;
    a matrix that is not positive definite.
 3. App: the correlations card of the Parameters page gets *Paste a
-   matrix*: a dialog with a text box for a matrix with the parameter names
+   matrix*: a dialogue with a text box for a matrix with the parameter names
    in its first row and first column (cells separated by tabs, as pasted
    from a spreadsheet, or by commas, semicolons or spaces; an empty or
    extra label in the top-left corner is ignored; quotes around names are
    removed), a choice between covariance (sets the standard errors too) and
-   correlation, and Apply. Problems show in the dialog; Apply is one
+   correlation, and Apply. Problems show in the dialogue; Apply is one
    undoable change and refreshes the parameters and correlations grids.
 
 Plan:
@@ -3605,7 +3605,7 @@ Plan:
 1. `R/pex_model_f.R`: `pex_set_covariance()` (roxygen, `_pkgdown.yml`
    under "Build and check a model").
 2. `R/pex_app_f.R`: `.pex_parse_matrix(text)` (names and a numeric matrix
-   from pasted text, with plain errors); the button and dialog (`cv_*`
+   from pasted text, with plain errors); the button and dialogue (`cv_*`
    ids are taken by the curves step, so `mx_*`), its observers, the
    grids pushed after Apply.
 3. Docs: guide (Parameters section), NEWS, D65, function index.
@@ -3633,7 +3633,7 @@ paste missing its last row got a message about the first row; an empty
 top-left cell now always counts as the corner, so the message says the
 first row names 2 columns but there is 1 row (tests unchanged; two "there
 are" slips fixed). Checked: full suite (only the four known test bugs
-fail), the dialog in the local app and in the web version, the guide knits,
+fail), the dialogue in the local app and in the web version, the guide knits,
 `pkgdown::check_pkgdown()`.
 Status: done.
 
@@ -3660,8 +3660,8 @@ Specification:
    `pex_ceac()`), whose loss equals `pex_evpi()` exactly. The attribute
    `population` is kept, as for `pex_evpi()`.
 2. `pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)`: one line
-   per strategy in its model color, the optimal strategy's loss (the EVPI)
-   under a wide gray band; a log scale by default, because a dominated
+   per strategy in its model colour, the optimal strategy's loss (the EVPI)
+   under a wide grey band; a log scale by default, because a dominated
    strategy can lose a hundred times more than those near the frontier (as
    dampack's plot); a loss of 0 cannot be drawn on a log scale and is left
    out (a linear scale is used if no loss is above 0). The axis says per
@@ -3683,7 +3683,7 @@ Plan:
    rounding guard), roxygen with the reference; `_pkgdown.yml` after
    `pex_evpi`.
 2. `R/pex_plot_f.R`: `.pex_frame(ylog = FALSE)` (log axis, ticks from
-   `axTicks()`, each labeled like the linear ones);
+   `axTicks()`, each labelled like the linear ones);
    `pex_plot_expected_loss()` in `pex_plots`.
 3. `R/pex_app_f.R`: the card and its output; `R/pex_report_f.R`: the
    section.
@@ -3823,7 +3823,7 @@ known failures (2,928 passed); the HIV example with three planted mistakes
 (an unused parameter, a cost per cycle on the dead state, a copied
 strategy) shows exactly those three new warnings, in R and on the app's
 Check step (browser walkthrough, no console messages). The reading of
-TECH-VER's table of black-box tests (through PubMed) is summarized in D67:
+TECH-VER's table of black-box tests (through PubMed) is summarised in D67:
 it has three of the six checks in another form, not the other three.
 
 Code review against the plan: steps 1-4 done as planned, plus the
@@ -3836,7 +3836,7 @@ does, so editing in the app is as fast as before. Status: done.
 
 Design. Survival curves enter a PEx Easy model as typed parameters (from
 a flexsurv fit, a publication or a submission), and a parameter typed
-from another parametrization (a Weibull scale for a rate, months for
+from another parametrisation (a Weibull scale for a rate, months for
 years) gives a curve that looks plausible on its own. Drawing the
 model's curves over the observed survival they came from, such as the
 Kaplan-Meier estimates of the trial, catches such mistakes at once (D68:
@@ -3862,7 +3862,7 @@ Specification:
    outside 0 to 1 (with "0.85 for 85%" when it is between 1 and 100). Such
    rows are left out of the plot and the comparison.
 3. `pex_plot_survival()` draws the usable points of the plotted strategies
-   in each curve's panel, in the strategy's color, with a legend key
+   in each curve's panel, in the strategy's colour, with a legend key
    "Observed"; the time axis extends to the last observed time.
 4. `pex_compare_observed(results)`: one row per curve and strategy with
    observed points: `curve` (named as in `pex_survival_summary()`),
@@ -3893,7 +3893,7 @@ Plan:
 4. `R/pex_app_grid_f.R`: the grid's columns and rows, renames and
    deletions; `R/pex_app_f.R`: the accordion, the grid and the table.
 5. `R/pex_report_f.R`: the input table and the comparison.
-6. Tests first: model (normalization, warnings), io (round trips),
+6. Tests first: model (normalisation, warnings), io (round trips),
    analysis (comparison by hand on `pex_test_psm()`), plot, app grid
    (curve list, renames), app (UI and an edit), report.
 7. Docs: roxygen, `_pkgdown.yml`, the guide (a worked example: overall
@@ -3980,7 +3980,7 @@ observed survival (D68).
 Specification:
 
 1. `pex_evppi(parameters = )` also takes a list: each element is a
-   parameter name or a group of names, labeled by the list's names (an
+   parameter name or a group of names, labelled by the list's names (an
    unnamed group by its names joined with " + "). A character vector
    keeps today's result, one EVPPI per parameter. The output gains
    `n_parameters` (after `description`); a group's description lists its
@@ -3995,7 +3995,7 @@ Specification:
    for four parameters), constrained to mean 0 with the intercept fitted
    apart, one penalty per parameter, chosen per strategy by GCV with the
    factor 1.4 (search: the best common penalty on a grid, then L-BFGS-B
-   within bounds where the fit is effectively unpenalized and effectively
+   within bounds where the fit is effectively unpenalised and effectively
    the multilinear limit). It equals mgcv's
    `gam(y ~ te(x1, ..., bs = "cr", k = k), method = "GCV.Cp",
    gamma = 1.4)` with the same knots, within the tolerance of the
@@ -4010,7 +4010,7 @@ Specification:
 5. App: the *Value of information by parameter* card gets *Groups of
    parameters*: a grid (group name, parameter from a list) under the
    plot. Groups follow renamed parameters. The plot shows groups in a
-   second color with a legend; groups that need more samples are named in
+   second colour with a legend; groups that need more samples are named in
    a note. Editing groups keeps the PSA current.
 6. Report: the groups in the inputs; group rows in the EVPPI table and
    plot, with the same note.
@@ -4025,7 +4025,7 @@ Plan:
    `.pex_parameter_groups()` (usable groups and problems),
    `.pex_check_parameter_groups()`, `print.pex_model()`,
    `.pex_same_results()` ignores the groups; `R/pex_io_f.R`: the section.
-3. `R/pex_plot_f.R`: the color and legend in `pex_plot_evppi()`.
+3. `R/pex_plot_f.R`: the colour and legend in `pex_plot_evppi()`.
 4. `R/pex_app_grid_f.R`: columns, plain section, renames;
    `R/pex_app_f.R`: the accordion, the targets and the note.
 5. `R/pex_report_f.R`: the inputs table, the targets and the note.
@@ -4033,7 +4033,7 @@ Plan:
    parameters); a group whose net benefit is linear in its parameters
    gives the EVPI exactly, and a group of every uncertain parameter gives
    it nearly; list labels, descriptions, `n_parameters`, errors; model
-   (normalization, warnings), io round trip, plot, grid renames, app edit
+   (normalisation, warnings), io round trip, plot, grid renames, app edit
    keeping the PSA, report.
 7. Cross-check against mgcv in `tools/pex_crossvalidate.R` and the
    validation article; docs: roxygen, guide, NEWS, D69, function index,
@@ -4047,7 +4047,7 @@ validation numbers must not move.
 
 Tests first: the new tests (tensor fit against mgcv's values for two and
 four parameters, a group whose net benefit is linear in its parameters
-giving the EVPI, labels and errors of `pex_evppi()`, model normalization
+giving the EVPI, labels and errors of `pex_evppi()`, model normalisation
 and warnings, JSON round trip, plot, grid columns and renames, app edits
 keeping the PSA, report) gave 13 failures and 8 errors before any code,
 with the existing tests of the same files passing (57).
@@ -4072,7 +4072,7 @@ Implementation notes and fixes:
   degrees of freedom instead of 8 (our arithmetic at its penalties: 7.88),
   so our upper bound of 1e7 stays. A lower bound of 1e-8 found lower scores
   than mgcv's for HIV's four parameters (checked with a QR-based
-  calculation to 1e-9), but 1e-10 made the factorization fail when some
+  calculation to 1e-9), but 1e-10 made the factorisation fail when some
   penalties were small and others large, so the lower bound stays at 1e-5
   and the comment says what the bounds do. 80 random groups of the five
   examples (300 to 2,000 samples) all ran, the slowest in 11.5 s (four
@@ -4104,7 +4104,7 @@ Checks: the full suite has only the six known failures (from the five test
 bugs awaiting permission), no errors, 3,084 passing before the two server
 tests above, which pass with the app and report files in full (192 and 98
 expectations); browser walkthroughs of the app (Sick-Sicker, 300 samples:
-pasted groups, the note for the four-parameter group, the second color, a
+pasted groups, the note for the four-parameter group, the second colour, a
 warning for a group of one on the Check step, a rename followed, no console
 errors) and of the web build (a three-parameter group in 1.7 s in webR);
 the full cross-check script (516 numbers agree; the 507 earlier rows are
@@ -4122,7 +4122,7 @@ move); `.pex_tensor_fit()`, `pex_evppi()` with lists and
 argument, `.pex_parameter_groups()`, the check (with `.pex_warn_rows()`
 shared with observed survival), the print line and `.pex_same_results()`
 are in `R/pex_model_f.R`; the section is saved by `R/pex_io_f.R`. (3) The
-plot's second color and legend. (4) The grid columns, plain section and
+plot's second colour and legend. (4) The grid columns, plain section and
 renames; the accordion, targets and note in the app. (5) The report's
 inputs table, targets and note. (6) Tests as planned. (7) Cross-check,
 article, guide, NEWS, D69, function index and CLAUDE.md. The search
@@ -4241,7 +4241,7 @@ Implementation notes and fixes:
   example `parameters` without `dist`) crashes `pex_run()` with an R error
   ("argument is of length zero"), because only `pex_model()` and the app
   fill in missing columns; this is older than this batch. The guide builds
-  its spline model with `pex_model()`; normalizing models at every entry
+  its spline model with `pex_model()`; normalising models at every entry
   point is the next batch (7.31).
 - In the cross-check model a strategy's own cost row for a state replaced
   the shared one (as documented: a strategy row replaces the shared row of
@@ -4285,8 +4285,8 @@ normal parameters below 0, and a cure fraction entry in the glossary.
 
 Design: a PEx Easy model is a list of data frames, and R users edit it
 directly (`m$parameters <- ...`, `m$settings$n_cycles <- 40`). Only
-`pex_model()`, the app and the JSON reader normalized a model; every other
-function assumed a normalized one. An edited model could then crash with
+`pex_model()`, the app and the JSON reader normalised a model; every other
+function assumed a normalised one. An edited model could then crash with
 an R error (a section without a column such as `dist`, strategies as plain
 text, a misspelled column: "argument is of length zero"), be checked as
 written rather than as `pex_model()` reads it (numbers as text are "missing
@@ -4295,7 +4295,7 @@ strategy names an unknown strategy ''), or lose an input without a word: a
 misspelled setting, element or column is ignored, and a misspelled `dist`
 column would make every parameter fixed in the PSA. Every exported
 function that takes a model now reads it as `pex_model()` does and warns
-about the names it ignores. Normalizing takes about 5 ms per model, mostly
+about the names it ignores. Normalising takes about 5 ms per model, mostly
 in building data frames with `data.frame()` and subsetting them;
 `list2DF()` and column-wise row selection make it cheap enough to do on
 every call (the app's own runs on each edit use internal functions and are
@@ -4315,7 +4315,7 @@ Specification:
    strategy without its own row, blank rows are dropped, missing settings
    get their defaults, and strategies, states and cost categories can be
    given as text. Results and returned models hold the model as read. A
-   model that is already normalized is unchanged (`identical()`), so no
+   model that is already normalised is unchanged (`identical()`), so no
    result changes.
 2. One warning per call names what it ignores: elements of the model that
    are not part of it, settings that `pex_settings()` does not have, and
@@ -4326,7 +4326,7 @@ Specification:
    warns in the same way about a file's names, and the app shows the
    warning when it opens such a file.
 3. Anything that is not a `pex_model` is refused, as before.
-4. Normalizing a model takes well under a millisecond for the examples
+4. Normalising a model takes well under a millisecond for the examples
    (about 5 ms before), with the same result to the bit.
 
 Plan:
@@ -4336,20 +4336,20 @@ Plan:
    (`.pex_unknown_names()`), then `.pex_as_model()`; `print.pex_model()`
    reads its model the same way. `.pex_df()` builds the data frame with
    `list2DF()`; `.pex_rows()` selects rows column by column, used by the
-   section normalizers and `.pex_expand()`.
+   section normalisers and `.pex_expand()`.
 2. The entry points in `R/pex_engine_f.R`, `R/pex_analysis_f.R`,
    `R/pex_io_f.R`, `R/pex_plot_f.R`, `R/pex_report_f.R` and
    `R/pex_app_f.R` use `model <- .pex_read_model(model, "fn")`;
    `.pex_server()` keeps the class check. `pex_from_json()` warns about
-   unknown names before normalizing; the app's file upload turns warnings
+   unknown names before normalising; the app's file upload turns warnings
    into a notification.
-3. Tests first (`test-pex_model_f.R`, next to the normalization tests): an
+3. Tests first (`test-pex_model_f.R`, next to the normalisation tests): an
    edited model (strategies as text, values as text, distributions in
    capitals, a row with a blank strategy added, parameters without their
    distribution columns) gives the results of the original in `pex_run()`,
    `pex_validate()`, `pex_run_psa()` and the other entry points, and
    `pex_run(model)$model` is the model as read; unknown names give one
-   warning naming each, and a normalized model none; normalizing leaves
+   warning naming each, and a normalised model none; normalising leaves
    every example identical. `test-pex_io_f.R`: `pex_from_json()` warns
    about an unknown element of a file. `test-pex_app_f.R`: opening such a
    file in the app shows the warning.
@@ -4384,7 +4384,7 @@ Implementation notes and fixes:
   checking.
 - `print.pex_model()` reads the model in a local copy and still returns its
   argument.
-- Speed: normalizing took 4.6 ms (Sick-Sicker) and 4.4 ms
+- Speed: normalising took 4.6 ms (Sick-Sicker) and 4.4 ms
   (`cancer_psm`); with `list2DF()`, `.pex_rows()` and fast paths for empty
   sections, 1.7 and 2.3 ms. The rest is mostly `trimws()` (about 15 us per
   text column even when empty, from compiling its regular expressions),
@@ -4428,7 +4428,7 @@ Checks:
 - Full suite: 3,205 passed, the six known failures (5.1), no warnings.
 - Cross-check: 556 numbers compared, all agree, and
   `pexeasy-validation.csv` is byte-identical to the file before the batch.
-- Normalizing gives identical output for the five examples, the three
+- Normalising gives identical output for the five examples, the three
   test models and nine edge inputs, in 1.6 ms (Sick-Sicker) and 2.2 ms
   (`cancer_psm`) instead of 4.4 and 4.1 ms.
 - The help examples of the 37 PEx Easy pages run without warnings or
@@ -4544,7 +4544,7 @@ Plan:
    three years; monthly cycles; a constant cost with 4-weekly cycles; THR
    with people starting only in year 2 (the per-person costs shifted by a
    year); categories; errors. `test-pex_engine_f.R`: `cycles_by_category`
-   adds up. `test-pex_model_f.R`: checks, normalization, results-neutral.
+   adds up. `test-pex_model_f.R`: checks, normalisation, results-neutral.
    `test-pex_io_f.R`: JSON and R script round trips with a budget.
    `test-pex_app_grid_f.R`: renames, deletions, copies. `test-pex_app_f.R`:
    a grid edit and the outputs. `test-pex_report_f.R` and
@@ -4785,7 +4785,7 @@ so a refitted curve updates a model without touching its formulas.
 The warning about normal distributions below 0 (D67) assumed that only
 spline coefficients may be negative. A covariate's coefficient inside
 `exp()`, a Gompertz shape, the `meanlog` of a lognormal and the `mu` and `Q`
-of a generalized gamma may be negative too, so the warning skips every
+of a generalised gamma may be negative too, so the warning skips every
 parameter used in such an argument, directly or through calculations.
 
 Specification:
@@ -4840,7 +4840,7 @@ Specification:
 3. `pex_validate()`: the warning about a normal distribution below 0 skips
    parameters used, directly or through calculations, inside `exp()`, in the
    coefficients of a spline curve, as a Gompertz shape, as the `meanlog` of
-   a lognormal or as the `mu` or `Q` of a generalized gamma.
+   a lognormal or as the `mu` or `Q` of a generalised gamma.
 4. Documentation: help pages with examples on flexsurv's `bc` data; the
    guide; a validation section comparing the formulas with flexsurv's
    survival for every distribution and the PSA with `normboot.flexsurvreg()`.
@@ -4883,7 +4883,7 @@ the text of one formula (so the formulas stay readable) and the print
 method. Spec 2 and 3 are steps 1 and 2 with their tests; spec 4 is steps
 4 and 5. Risks: flexsurv's internal elements could change in later
 versions, so the helper checks each element it reads and refuses a fit it
-does not recognize rather than guessing; `exp(a) * exp(b)` differs from
+does not recognise rather than guessing; `exp(a) * exp(b)` differs from
 flexsurv's `exp(a + b)` by rounding only (relative 1e-15), so the tests
 allow 1e-12.
 
@@ -4943,7 +4943,7 @@ Code review against the plan:
   model with annual cycles evaluates its curves at the cycle boundaries,
   and the tests already cover 0 to 15 years with the formulas themselves.
   The PSA rows are for two fits: a Weibull with the group on the shape too
-  (six parameters) and the generalized gamma.
+  (six parameters) and the generalised gamma.
 - Plan 5: done.
 
 
@@ -4970,8 +4970,8 @@ distributions by AIC, BIC and how well they follow the Kaplan-Meier curve
 who has the data (or, later, data reconstructed from a published
 Kaplan-Meier curve) cannot fit curves there. `pex_fit_survival()` fits the
 seven distributions of TSD 14 and flexsurv's `flexsurvreg()` (exponential,
-Weibull, Gompertz, log-logistic, lognormal, gamma, generalized gamma) by
-maximum likelihood in base R, in flexsurv's parametrizations, and returns
+Weibull, Gompertz, log-logistic, lognormal, gamma, generalised gamma) by
+maximum likelihood in base R, in flexsurv's parametrisations, and returns
 each fit as a `pex_survival_fit` curve, so `pex_add_survival_fit()` and the
 formulas of 7.34 apply unchanged. A group column (such as the treatment
 arm) acts on the location parameter, as flexsurv's `~ group`. The fits
@@ -4983,9 +4983,9 @@ A prototype settled the method (D75): BFGS with central-difference
 gradients from nested starting fits, then Newton steps with a
 finite-difference Hessian; on `bc`, with and without the group, every
 distribution reached a log-likelihood at least as high as flexsurv's with
-a tight tolerance (gamma and generalized gamma 1e-10 higher), estimates
+a tight tolerance (gamma and generalised gamma 1e-10 higher), estimates
 within 4e-6, standard errors within 1.2e-5 relative, at most 0.13 s per
-fit. The generalized gamma needs care near Q = 0: its density is written
+fit. The generalised gamma needs care near Q = 0: its density is written
 with series for the terms that cancel, and its survival uses a
 second-order expansion in Q (derived for this batch: log S = log Phi(-w) +
 Q a1 + Q^2 (a2 - a1^2 / 2), a1 = -(w^2 + 2) h / 6, a2 = (w^5 + 2 w^3 + 6
@@ -5033,7 +5033,7 @@ Specification:
 3. `plot(x, distributions = names(x), max_time = NULL, ...)`: one panel per
    group with its Kaplan-Meier curve (steps) and the fitted curves up to
    `max_time` in the data's unit (default: the longest time in the data),
-   a fixed color per distribution in the palette's order, and a legend.
+   a fixed colour per distribution in the palette's order, and a legend.
 4. `pex_survival_fit()` also returns `statistics`, from the flexsurv fit
    (`N`, `events`, `loglik`, `AIC`, and the BIC with `N`), and
    `print.pex_survival_fit()` shows them.
@@ -5052,15 +5052,15 @@ Plan:
    method shows the statistics.
 2. New file `R/pex_fit_survival_f.R`: the table of the seven distributions
    (parameters, log scales, location parameter), their log-likelihoods
-   with events and censored rows apart (computed once), the generalized
+   with events and censored rows apart (computed once), the generalised
    gamma's log density and log survival as above, `.pex_kaplan_meier()`,
    `.pex_mle()` (BFGS, then Newton steps; convergence check),
    `pex_fit_survival()` (checks, the chain of starting values, the
    curves), and the `print`, `summary` and `plot` methods.
 3. Tests first, in `test-pex_fit_survival_f.R`: every distribution against
-   flexsurv on `bc`, with and without the group; the generalized gamma's
+   flexsurv on `bc`, with and without the group; the generalised gamma's
    likelihood at least that of the nested curves; the exponential's
-   standard error 1 / sqrt(events) (exact); the generalized gamma's log
+   standard error 1 / sqrt(events) (exact); the generalised gamma's log
    density and survival near Q = 0 (both signs) against flexsurv and the
    expansion; the names, formulas and `pex_add_survival_fit()` with a
    model run; refusals; the summary's order; the print; the plot runs; the
@@ -5096,9 +5096,9 @@ Implementation notes:
   gain is below what a double shows of the log-likelihood, so it is kept
   unless the log-likelihood falls by more than rounding (1e-12 relative).
   The estimate is now within 6e-12.
-- `pgamma()` warns ("NaNs produced") at points the optimizer tries far from
+- `pgamma()` warns ("NaNs produced") at points the optimiser tries far from
   the maximum. The log-likelihood is computed inside `suppressWarnings()`,
-  and a value that is not finite counts as infinite, which the optimizer
+  and a value that is not finite counts as infinite, which the optimiser
   avoids.
 - The cross-check found the Gompertz on `veteran` in days with standard
   errors 0.45% and 0.8% off flexsurv's. An exact Hessian (by hand, in a
@@ -5114,7 +5114,7 @@ Implementation notes:
   with 10,000 people and a group, each curve with the fits that start it
   takes 0.08 s (exponential, Gompertz), 0.14 s (Weibull), 0.21 s
   (lognormal), 0.31 s (log-logistic), 0.49 s (gamma) and 1.31 s
-  (generalized gamma); the seven curves of `bc` by group take 0.4 s.
+  (generalised gamma); the seven curves of `bc` by group take 0.4 s.
 - Test bug (5.1, item 6): in the test of the groups' names I wrote the
   Good group's Weibull scale as `os_scale * os_armGood` instead of
   `os_scale * exp(os_armGood)`; the code is right (checked by hand against
@@ -5136,10 +5136,10 @@ Code review against the plan:
   log-likelihoods; the AIC follows from the log-likelihood and the number
   of parameters, which the tests check. It uses `veteran` as one curve in
   days rather than by arm, because a curve in days is where the scaling of
-  the Gompertz shows; `veteran` by arm is in the tests (the generalized
+  the Gompertz shows; `veteran` by arm is in the tests (the generalised
   gamma at least the nested curves, the formula in days). It also compares
   the Kaplan-Meier curve at the 97 event times with `survfit()`.
-- Step 5: done; the guide fits the trial's arms and adds the generalized
+- Step 5: done; the guide fits the trial's arms and adds the generalised
   gamma to the model of the previous section.
 - Read again for errors: the Kaplan-Meier risk sets (`findInterval(...,
   left.open = TRUE)` counts the times below each event time), the
@@ -5172,7 +5172,7 @@ Design: 7.35 fits curves to patient data, which an analyst rarely has for
 published trials. The standard way round (NICE DSU TSD 14, most
 submissions) is to rebuild the data from the published Kaplan-Meier curve
 with the algorithm of Guyot et al. (2012): the points read off the curve
-with a digitizer, the numbers at risk printed under it and, if reported,
+with a digitiser, the numbers at risk printed under it and, if reported,
 the total number of events give back the time of each person's event or
 censoring. `pex_reconstruct_ipd()` does this in base R, so that the web
 version can go from a published figure to fitted curves and a model (the
@@ -5180,9 +5180,9 @@ app page is a later batch).
 
 Guyot's R code (as distributed in survHE's `digitise()`) was read line by
 line and run against a prototype on the Bonner trial's two arms
-(IPDfromKM's digitization of Guyot's example), with and without a total
+(IPDfromKM's digitisation of Guyot's example), with and without a total
 of events: identical events and censored counts at every point. A random
-search over digitized curves found five ways the published code fails, each
+search over digitised curves found five ways the published code fails, each
 reproduced by a hand-checkable example:
 
 1. Negative events: with readings rounded to three decimals, n (1 - S)
@@ -5250,9 +5250,9 @@ Specification:
      at that time) and `at_risk` (`time`, `published`, `rebuilt`). Warnings
      when a rebuilt number at risk differs from the published one and when
      the rebuilt events differ from `events`.
-2. Documentation: help page; the guide (digitize, rebuild, fit, add to a
+2. Documentation: help page; the guide (digitise, rebuild, fit, add to a
    model); the validation article: the events and censored counts against
-   Guyot's code on the Bonner curves, on curves digitized from `bc` and on
+   Guyot's code on the Bonner curves, on curves digitised from `bc` and on
    random curves, the trial's published results, and a round trip from
    known data.
 
@@ -5274,12 +5274,12 @@ Plan:
    pass limit (`.pex_guyot_search()` with a made-up gap); `.pex_hist_counts()`
    against `hist()`; the cleaning (order, lowering with its warning, (0, 1),
    inserted points, dropped rows); the refusals; a round trip (curves
-   digitized from `bc` by group, rebuilt, Kaplan-Meier within 0.01 of the
+   digitised from `bc` by group, rebuilt, Kaplan-Meier within 0.01 of the
    original at each year); the patient data in `pex_fit_survival()`.
 3. `tools/pex_crossvalidate.R`: a block that reads Guyot's code from
    survHE's source package (downloaded from CRAN: survHE itself needs Java
    to install) and compares the counts at every point on the Bonner arms
-   (IPDfromKM), curves digitized from `bc` (with and without numbers at
+   (IPDfromKM), curves digitised from `bc` (with and without numbers at
    risk and totals) and random curves; the trial's published results
    (Guyot's Table 3) with his reported error bounds as allowances; the
    round trip. The validation article's section.
@@ -5568,7 +5568,7 @@ locale; `test-pex_app_f.R` 223 passed; `test-pex_plot_f.R` 80 passed;
 `test-pex_fit_survival_f.R` 262 passed with the known test bug (5.1 item
 6). In a browser (Playwright, the app with `cancer_psm`): the `bc` file
 read (686 rows, 3 columns), refusals in order, seven fits by group, the
-generalized gamma (lowest AIC) placed as New drug's progression-free curve;
+generalised gamma (lowest AIC) placed as New drug's progression-free curve;
 switched to Markov, the clock and the transition menus shown and the state
 menu hidden; a curve pasted in percentages rebuilt (50 people, 11 events),
 fitted with the time in the state and placed as a transition; no console
@@ -5597,7 +5597,7 @@ Specification:
    `"survival"` draws what it draws now.
 2. `"hazard"`: a panel per group, as for survival. Each chosen curve's
    hazard at 200 times from `max_time / 200` to `max_time`, per unit of the
-   data's times (vertical axis "Hazard per <unit>"), in the curve's color;
+   data's times (vertical axis "Hazard per <unit>"), in the curve's colour;
    the data's hazard as steps in the primary ink (legend "Data (events /
    time at risk)"), to the group's last time. The vertical axis runs from 0
    to twice the data's largest hazard (corrected during implementation: an
@@ -5610,7 +5610,7 @@ Specification:
    rate; Weibull: (a / b) (t / b)^(a - 1); Gompertz: b exp(a t);
    log-logistic: (a / b) (t / b)^(a - 1) / (1 + (t / b)^a)) or as exp(log f
    - log S) (lognormal and gamma with `log = TRUE` and `log.p = TRUE`;
-   generalized gamma with `.pex_gengamma_logf()` and `.pex_gengamma_logS()`).
+   generalised gamma with `.pex_gengamma_logf()` and `.pex_gengamma_logS()`).
    They equal flexsurv's `hexp()`, `hweibull()`, `hgompertz()`, `hllogis()`,
    `hlnorm()`, `hgamma()` and `hgengamma()`.
 4. The data's hazard: E events give k = max(1, min(10, floor(E / 10)))
@@ -5622,7 +5622,7 @@ Specification:
 5. `"cloglog"`: one panel with the Kaplan-Meier cumulative hazard,
    -log S(t), of each group at its event times (where S > 0) as steps,
    extended to the group's last time when S stays above 0, both axes on log
-   scales; a color per group in the order of the groups, with a legend when
+   scales; a colour per group in the order of the groups, with a legend when
    there are groups. `distributions` must still name fitted curves;
    `max_time` is not used.
 6. The page: a select *Plot* (`fit_plot_type`: Survival, Hazard, Log
@@ -5658,7 +5658,7 @@ the plot tests; spec 2 and 4 are `.pex_data_hazard()` and the plot,
 tested by hand; spec 3 is `.pex_fit_hazard_values()`, tested against
 flexsurv for every distribution and group; spec 6 is the app test. Risk:
 `.pex_frame()` is shared by every plot, so `xlog` defaults to the current
-behavior and the existing plot tests run unchanged.
+behaviour and the existing plot tests run unchanged.
 
 Implementation notes (7.38):
 
@@ -5666,7 +5666,7 @@ Implementation notes (7.38):
   group, evaluates its arguments in the sandbox as `plot()` evaluates the
   formula, and computes the hazard per unit of the data's times; the time
   grid of the hazard plot starts after 0, where some hazards are infinite
-  (and the generalized gamma's log density is 0 * Inf).
+  (and the generalised gamma's log density is 0 * Inf).
 - The vertical axis of the hazard plot was first set to cover the fitted
   hazards after 5% of the time shown: on `bc` by group to 30 years, the
   Gompertz's rising extrapolation (to a hazard of 11 per year) left the data
@@ -5775,7 +5775,7 @@ Plan:
 4. `R/pex_app_f.R`: a reactive `checklist` from `model()` and
    `base_run()$checks`; *Next steps* in `output$status` before its early
    return for a model with errors; step 8's heading, text and
-   `uiOutput("checklist")`; `pex.css`: a border color per status (to do in
+   `uiOutput("checklist")`; `pex.css`: a border colour per status (to do in
    the primary blue, check in the warnings' amber, done in the palette's
    green).
 5. Documentation: roxygen, `NAMESPACE`, `_pkgdown.yml` (after
@@ -5806,9 +5806,9 @@ Implementation notes (7.39):
   messages say "observed data".
 - The Status panel lists the tasks left other than those of step 8 (the
   errors and warnings its badge counts), also above a model with errors;
-  each item has a left border in its status color. The sidebar rule first
+  each item has a left border in its status colour. The sidebar rule first
   set `border-left: 3px solid`, whose selector outweighs the status class
-  and reset the color to the text's; it now sets the width and style only.
+  and reset the colour to the text's; it now sets the width and style only.
 - The report's section is a table after the checks: status, task, what was
   found and the step in the app.
 
@@ -5818,7 +5818,7 @@ and `test-pex_app_f.R` 238, in the C and the UTF-8 locale. In a browser
 steps (the parameters fixed in the PSA and the observed data, both to
 check), not the warnings; step 8 lists the nine tasks; clearing the model's
 name adds "Name the model" to do at the top of the next steps; the border
-of each next step has its status color; no console errors. Full suite:
+of each next step has its status colour; no console errors. Full suite:
 4,140 passed, the 8 known failures (5.1), 0 errors, 1 skipped; every PEx
 Easy test file in the UTF-8 locale: the same 8 failures and the 6 errors of
 5.1 item 8. Help examples (44 pages) without warnings;
@@ -5894,7 +5894,7 @@ Plan:
 Plan review against the specification: spec 1-3 are plan step 2 with the
 tests of plan step 1 (every kind of row, both value formats, the order);
 spec 4 is the print test; spec 5 is plan step 3 with the `testServer()`
-test. Points checked: both models are normalized first, so two entries of
+test. Points checked: both models are normalised first, so two entries of
 the same model compare equal (a blank strategy is one row per strategy in
 both); hidden outputs do not compute in Shiny, so the card costs nothing
 while another page is shown; the function is base R in a `pex_` file,
@@ -5918,7 +5918,7 @@ Implementation notes:
   (5.1, item 9). In a browser the same edit gives one change, because the
   grid keeps each cell's exact text.
 - Probed by hand: integer and double settings, and `NA` and blank text,
-  give no changes (normalization makes them alike); a removed description
+  give no changes (normalisation makes them alike); a removed description
   shows as changed to blank; a vector `wtp` is refused by `pex_settings()`
   first. `sick_sicker` against `sick_sicker_time`: 30 changes in 16 ms.
 
@@ -6078,7 +6078,7 @@ Implementation notes:
   bullet on the package and WARDEN; WARDEN's history is in
   `inst/NEWS-WARDEN.md`.
 - README rewritten for PEx Easy (try it, a first model, what it does,
-  validation, documentation, WARDEN, citation, license); its R code was
+  validation, documentation, WARDEN, citation, licence); its R code was
   run. `_pkgdown.yml`: PExEasy's address, no analytics tag, menu *Open PEx
   Easy*, *Guide*, *Validation*, *Reference*, *WARDEN engine* (WARDEN's
   articles); reference index with PEx Easy first and WARDEN's sections
@@ -6405,7 +6405,7 @@ Specification:
      not record (the decision problem, the perspective, the population and
      setting, the price year and the reasons for the choices) is for the
      authors to add, for example by the CHEERS 2022 checklist;
-   - the model's description, labeled as entered;
+   - the model's description, labelled as entered;
    - *Key points*: the type and states, the strategies and the comparator,
      the cycle length and time horizon, the within-cycle correction, the
      discount rates and timing, the outcomes and the willingness to pay,
@@ -6647,7 +6647,7 @@ walkthrough of the guided view.
 Contract (what makes "checking one checks both" hold):
 
 1. One `.pex_ui()` and one `.pex_server()`; the view is never an input:
-   the switch and the welcome dialog are plain buttons, not Shiny inputs.
+   the switch and the welcome dialogue are plain buttons, not Shiny inputs.
 2. A guided-only element holds no input and no button.
 3. An expert-only element is hidden by the page's style, never removed,
    and names its option; when a model uses one of these options, the
@@ -6695,7 +6695,7 @@ Specification:
    settings). The Status panel shows them in a guided-only note: the
    model uses options of the expert view, which work as there.
 5. A "Guided | Expert" switch in the menu bar, the current view marked
-   (`aria-pressed`). On the first visit (no cookie), a welcome dialog asks
+   (`aria-pressed`). On the first visit (no cookie), a welcome dialogue asks
    which view: both build the same models and give the same results, and
    the switch is at the top. The choice is kept for a year in the cookie
    (cookies belong to a host, not a port, so the desktop app, which
@@ -6711,15 +6711,15 @@ Plan:
    guided notes hold no input or button, each text of
    `.pex_guided_text` is placed once and the list covers every step and
    page; the expert-only elements are exactly the four options and hold
-   their inputs and outputs; the switch and the welcome dialog are plain
+   their inputs and outputs; the switch and the welcome dialogue are plain
    buttons; `.pex_expert_options_used()` for the example models and for
    each option; the Status panel's guided note with `testServer()`.
 2. `R/pex_app_guided_f.R` (new, the adaptation layer in one file): the
    texts, `.pex_guided()`, `.pex_expert()`, `.pex_expert_options`,
-   `.pex_expert_options_used()`, the switch and the welcome dialog.
+   `.pex_expert_options_used()`, the switch and the welcome dialogue.
 3. `R/pex_app_f.R`: the marks and notes placed in `.pex_ui()`, the switch
-   in the menu bar, the dialog, and the note in `output$status`.
-4. `inst/pexeasy/www/pex-app.js` (cookie, class, switch, dialog) and
+   in the menu bar, the dialogue, and the note in `output$status`.
+4. `inst/pexeasy/www/pex-app.js` (cookie, class, switch, dialogue) and
    `pex.css` (hiding rules, the style of the notes and of the switch).
 5. Documentation: `?run_pexeasy`, the guide, NEWS, D85, function index,
    CLAUDE.md.
@@ -6730,7 +6730,7 @@ Plan:
 Plan review against the specification: spec 1 is plan step 4; spec 2 and
 3 are plan steps 2 and 3, tested by plan step 1; spec 4 is plan steps 2
 and 3 (the note) with its tests; spec 5 is plan steps 2 (markup) and 4
-(behavior), checked in the browser (no automated test of JavaScript, as
+(behaviour), checked in the browser (no automated test of JavaScript, as
 before); spec 6 is a rule for writing the texts, checked by reading them
 against the code. Contract 1 is tested by the plain buttons (no `id`, no
 input class); contract 2 by walking the tags of every guided note;
@@ -6748,7 +6748,7 @@ pages, and nothing inside a note with an `id` or that a user can change;
 the expert-only elements are exactly the four options, hold their inputs
 and outputs, and leave the correction, lookup tables, states, the plane,
 the acceptability curves, convergence, two-way and the budget impact
-alone; the switch and the welcome dialog are four plain buttons; the
+alone; the switch and the welcome dialogue are four plain buttons; the
 options used by the HIV and THR models and by a model with all four), and
 one test in `test-pex_app_f.R` (the Status panel's guided note for THR,
 for a population entered in the app, and for a model with an error). They
@@ -6758,8 +6758,8 @@ Implementation: `R/pex_app_guided_f.R` holds the whole adaptation: the 16
 texts, `.pex_guided()`, `.pex_expert_options` with the reasons,
 `.pex_expert()` (it adds the class `pex-expert` and `data-pex-option` with
 `shiny::tagAppendAttributes()`, so bslib's cards and accordion panels keep
-their own classes and behavior), `.pex_expert_options_used()`, the switch
-and the welcome dialog (a Bootstrap modal in the page's footer, with a
+their own classes and behaviour), `.pex_expert_options_used()`, the switch
+and the welcome dialogue (a Bootstrap modal in the page's footer, with a
 static backdrop so that a view is chosen). `.pex_ui()` places a note on
 each build step after its introduction (before it on 1. Start, where it
 explains the views), on Results, on each Sensitivity tab and on Save and
@@ -6771,7 +6771,7 @@ its groups and population) and the R script card. bslib's
 expert-only card too (`:has()`), and the plane, the acceptability curves
 and convergence close up without a gap. `pex-app.js` sets the view before
 the page is drawn, from the cookie (a year, `SameSite=Lax`, saved again
-at each visit), marks the switch, opens the dialog when there is no cookie
+at each visit), marks the switch, opens the dialogue when there is no cookie
 and keeps the choice on a click; after a switch it sends Shiny's `shown`
 or `hidden` event to the expert-only elements (code review, below). The Status panel adds its guided note after the badge, in both of
 its forms (with and without errors).
@@ -6785,14 +6785,14 @@ and 9, and item 11's two), 0 errors, 1 skipped. Browser walkthrough of
 both views with Playwright (`views84.js`, not in the repository), in the
 desktop app (HIV, 34 checks) and in the web version built with
 `tools/build_pexeasy_web.R` (35 checks: it starts from the outline, which
-uses no expert option, then opens HIV): the welcome dialog on the first
+uses no expert option, then opens HIV): the welcome dialogue on the first
 visit, in the expert view; after *Guided view*, the class, the marked
 switch and the cookie; the notes on Start, Settings, PSA and Save and
 export; the Status panel's note; discount timing, correlations, the three
 value of information cards and the R script hidden, the correction,
 lookup tables, the plane, the acceptability curves and convergence shown,
 the plane and the curves side by side with convergence below and no gap;
-no dialog and still the guided view after a reload; the expert view hides
+no dialogue and still the guided view after a reload; the expert view hides
 the notes and shows the hidden options again; no console errors.
 `pkgdown::check_pkgdown()` finds no problems.
 
@@ -6823,7 +6823,7 @@ Code review (an independent reviewer, then my checks of each finding):
   expert view.
 - Safari keeps a cookie set by a script for 7 days: each visit now saves
   the choice again.
-- The welcome dialog is described by its text (`aria-describedby`), and
+- The welcome dialogue is described by its text (`aria-describedby`), and
   after a choice the keyboard focus goes to the switch (a new walkthrough
   check, in both versions).
 - Wording: the guide no longer says the views have the same tables and
@@ -6835,7 +6835,7 @@ Code review (an independent reviewer, then my checks of each finding):
   project's rules ask. Only the spelling changed; the tests check the same
   things and give the same results.
 - Left as they are: on narrow screens the switch is in the collapsed menu,
-  still at the top of the page; Escape does not close the dialog, by
+  still at the top of the page; Escape does not close the dialogue, by
   design (a view is chosen).
 
 Checks after the review: the views tests 47 passed, the app tests 285
@@ -6854,7 +6854,7 @@ checked against the app's pages and server.
 In the app, directly or through the internal function it wraps:
 
 - building: `pex_model()` and `pex_settings()` (the grids and Settings),
-  `pex_example()` (Start), `pex_se_from_ci()` (the dialog of 5.
+  `pex_example()` (Start), `pex_se_from_ci()` (the dialogue of 5.
   Parameters), `pex_set_covariance()` (*Paste a matrix*),
   `pex_dsa_fill_ranges()`, `pex_set_subgroups()` (*Paste a table*),
   `pex_fit_survival()`, `pex_reconstruct_ipd()` and
@@ -7462,7 +7462,7 @@ Specification:
 9. Downloads: the results CSV uses the current results or runs the
    simulation; the report and the methods run it, as they do now (the same
    seed gives the same results).
-10. Start a new model: the dialog offers a patient-level simulation on the
+10. Start a new model: the dialogue offers a patient-level simulation on the
     desktop and asks for its events (one per line; the first starts each
     patient's simulation and the last ends it), strategies and number of
     patients. The outline schedules the first event at time 0 and the last
@@ -7504,7 +7504,7 @@ Plan:
   button; help tables and glossary; server: `show_type()` for three types,
   settings inputs, `sim_res`, `base_run()` and `need_results()` for
   simulations, the Status panel, the run, the estimate and question before
-  long analyses, the patient data download, the new model dialog
+  long analyses, the patient data download, the new model dialogue
   (`.pex_skeleton_des()`), `.pex_app_model()` refusing simulations in the
   web version only.
 - `R/pex_app_guided_f.R`: notes `events`, `items`, `reactions`; option
@@ -7514,7 +7514,7 @@ Plan:
   (columns, labels, renames, deletions), `test-pex_app_f.R` (choices by
   version, a server flow from the example: type, run, current and stale
   results, the threshold kept, undo, the patient data, the analyses' gate;
-  the new simulation dialog; refusal in the web version),
+  the new simulation dialogue; refusal in the web version),
   `test-pex_app_guided_f.R` (new notes; the accumulate option).
 - Docs: the article's section on simulations, NEWS, D86, the function
   index, CLAUDE.md; a browser walkthrough of the example.
@@ -7526,7 +7526,7 @@ renames in `R/pex_app_grid_f.R` with the text functions of
 `base_run()`; 7 the conditional panels and the new card; 8 the gate before
 analyses; 9 the downloads; 10 `.pex_skeleton_des()`; 11 help and guided
 notes. Nothing in the plan changes cohort models' results; the shared
-changes (`.pex_col()`, the JS rule, renames) keep their behavior for
+changes (`.pex_col()`, the JS rule, renames) keep their behaviour for
 existing grids, which the existing tests cover. The run's random numbers
 come from the model's seed, so a run repeated for a download gives the
 same results as the one on screen.
@@ -7540,7 +7540,7 @@ whose only entries are choices ("End the simulation") is kept; Run
 simulation gives int 71,262 / 6.981 and noint 63,063 / 6.629 (ICER GBP
 23,297, means over 1,000 patients); the Simulated patients card and its
 CSV (2,000 rows); no two-way tab or threshold card; the DSA table; a
-switch to Markov and its undo; the new model dialog for a simulation; no
+switch to Markov and its undo; the new model dialogue for a simulation; no
 errors in the console. Found on the way and fixed: the fit page's
 *Total events* input started as `NA`, which browsers reject with a console
 warning for every model (now blank); long choice labels of the reactions
@@ -7552,7 +7552,7 @@ editing what only the analyses use (scenarios, correlations, the
 parameters' distributions and DSA ranges) no longer makes the run stale, so
 setting DSA ranges and pressing Run DSA does not run the base case again;
 the report and methods downloads, which run the model again, show a
-progress message; the new simulation dialog accepts one-letter event names
+progress message; the new simulation dialogue accepts one-letter event names
 (as the checks do) and refuses names ending in WARDEN's suffixes and the
 names of its own items (utility, cost), which gave a model with an error;
 the time estimate of an analysis no longer counts the base case, which has
@@ -7701,7 +7701,7 @@ Specification:
    scenarios, the one-way runs and scenarios identical to the article's
    model run with the same values (as for `warden_ssd`).
 6. Documented: a stream made for each patient is shared by the
-   strategies, which draw from it in turn (WARDEN's behavior: the second
+   strategies, which draw from it in turn (WARDEN's behaviour: the second
    strategy takes the numbers after the first strategy's), and a stream
    made for each patient in each strategy gives each strategy other
    numbers (checked with WARDEN). Numbers the strategies should share are
@@ -8137,7 +8137,7 @@ the expert-only options, so the card adds neither: its explanation is a
 plain paragraph in both views. `.pex_check_analyses()` is called by
 `pex_report()` and `pex_methods()` only, and a last argument with a default
 changes neither call. `start_analysis()`'s calls pass two arguments, so a
-third with a default keeps them, and its dialog's text changes only for
+third with a default keeps them, and its dialogue's text changes only for
 repeated runs. The summary's statistics keep their arithmetic and order, so
 its tests are unchanged.
 
@@ -8153,7 +8153,7 @@ or an apostrophe between digits ("1.000" would be read as 1 patient). The
 glossary's Monte Carlo error entry (desktop) points to Results > Simulated
 patients and Repeated runs. Browser check (Playwright, both views): the
 card refuses "1,000" with its message, runs 10 runs of 50 and 200
-patients, shows the table and the plot in the strategy's color, says why
+patients, shows the table and the plot in the strategy's colour, says why
 the comparator has no ICER, and the report downloaded afterwards has the
 section with the ICER plot. A model with one strategy gives the report the
 cost plot and no incremental sentence. Point f (saving the choices) waits
@@ -8202,12 +8202,12 @@ Specification:
    per event in the order of the events table (rows of five, as states),
    and a box *End* below when a reaction of the strategy ends a patient's
    simulation. An arrow joins the start or an event to each event its rows
-   schedule, change the time of (labeled "changes time") or remove
-   (labeled "removes"), and to *End*; one arrow per pair, dashed when every
+   schedule, change the time of (labelled "changes time") or remove
+   (labelled "removes"), and to *End*; one arrow per pair, dashed when every
    row it stands for has a condition. Hovering over an arrow shows its rows
    (action, formula, condition); over a box, the event's description and
    the items its rows set. Rows of other strategies and rows with errors
-   (unknown events or actions) are left out. The image is labeled "Event
+   (unknown events or actions) are left out. The image is labelled "Event
    diagram", with "for strategy X" when a reaction is for one strategy. A
    model without events shows "Add events to see the diagram." The state
    diagram is unchanged: both draw with one internal function.
@@ -8270,14 +8270,14 @@ change (five cohort examples by strategy and three test models) are
 identical afterwards, apart from the added style rule. Browser check
 (Playwright, warden_ipd, both views): the card shows the diagram of `int`
 by default, the hover texts list the reactions, `ref` has one arrow
-labeled "changes time" where `int` has two, the table has six rows, and
+labelled "changes time" where `int` has two, the table has six rows, and
 there are no script errors. The cross-check adds nine rows, one per
 WARDEN example (13 to 86 rows each), all in both lists: 1,711 numbers,
 all agree. Both articles render, and `pkgdown::check_pkgdown()` finds no
 problems. Code review: `?pex_diagram_svg` now says which reactions are
 left out (those naming an event or action the model does not have); a
 name the model does not know warns once, from `pex_diagram_svg()`, as the
-functions it calls get the normalized model.
+functions it calls get the normalised model.
 
 ### 9.12 Phase 2h: a simulation's results over time (D86)
 
@@ -8752,7 +8752,7 @@ D86's phase 4 item "heemod's subgroups".
   sections (older files read with none); `pex_changes()` lists them; the
   sections are not results-neutral (as scenarios).
 - The app (9.16b): a *Subgroups* tab after *Scenarios* with both grids, a
-  dialog to paste a table with a row per subgroup (`pex_set_subgroups()`),
+  dialogue to paste a table with a row per subgroup (`pex_set_subgroups()`),
   the run button, the plot and the table; renames follow into
   `subgroup_values`; the report and the methods file; guided notes.
 
@@ -8800,7 +8800,7 @@ Specification (9.16a, R):
 Plan (9.16a): tests first (`test-pex_subgroups_f.R` for the new file;
 model checks in `test-pex_model_f.R`, round trips in `test-pex_io_f.R`,
 `test-pex_changes_f.R`, `test-pex_plot_f.R`); `R/pex_model_f.R`: columns,
-arguments, normalization, checks (a helper that checks the value of an
+arguments, normalisation, checks (a helper that checks the value of an
 input, shared with `.pex_scenario_changes()`), unused; `R/pex_io_f.R`:
 sections, R script; `R/pex_changes_f.R`; a new `R/pex_subgroups_f.R`
 (`pex_set_subgroups()`, `pex_run_subgroups()`, `pex_compare_subgroups()`,
@@ -8853,7 +8853,7 @@ Specification (9.16b, the app, the report and the methods file):
    input, and the names in a calculation's formula), as into scenarios.
 3. A *Subgroups* tab after *Scenarios*: what a subgroup analysis is
    (heterogeneity rather than uncertainty) and how the population is
-   computed; both grids; *Paste a table*, a dialog that reads a table with a
+   computed; both grids; *Paste a table*, a dialogue that reads a table with a
    header row and a row per subgroup and writes both sections with
    `pex_set_subgroups()` in one undo step, showing its errors instead. Cells
    are separated by tabs (as copied from a spreadsheet) when a line has a
@@ -8895,10 +8895,10 @@ Specification (9.16b, the app, the report and the methods file):
 Plan (9.16b): tests first (`test-pex_app_grid_f.R`: columns, rows with ids,
 renames and deletions of subgroups, parameter and calculation renames into
 the values; `test-pex_app_f.R`: the tab and grids in the page, the pasted
-table reader, a `testServer()` flow for the dialog, the run, the report and
+table reader, a `testServer()` flow for the dialogue, the run, the report and
 a stale result; `test-pex_report_f.R` and `test-pex_methods_f.R`: the
 sections and the version check); `R/pex_app_grid_f.R`; `R/pex_app_f.R`
-(reader, tab, dialog, server); `R/pex_report_f.R`, `R/pex_methods_f.R`;
+(reader, tab, dialogue, server); `R/pex_report_f.R`, `R/pex_methods_f.R`;
 then a Playwright walkthrough of both views, NEWS, D87, the function index
 and CLAUDE.md.
 
@@ -8922,8 +8922,8 @@ report, a stale result, undo; a model of one strategy), `test-pex_report_f.R`
 walkthrough of the THR model (paste errors, 6 and 14 subgroups, the run,
 the plot's height, the report, the guided view, undo) and of a model of one
 strategy (results per person) found no page errors. The code review found
-ten issues, all fixed: the dialog's example now uses semicolons and the
-dialog names the separators; the separator is found outside quoted cells;
+ten issues, all fixed: the dialogue's example now uses semicolons and the
+dialogue names the separators; the separator is found outside quoted cells;
 the report escapes the currency in the paragraphs of the one-way,
 scenario, subgroup, EVPPI and convergence sections (all but the
 subgroups' were there before); a model of one strategy shows each run's results per person
@@ -9217,7 +9217,7 @@ Plan (9.18a, R): tests first, as new blocks: `helper-pex.R` gains
 `pex_constrained_vignette()`, the article's code with its values written
 in (the base case, not constrained, a number of beds, its one-way runs and
 its repeated runs); `test-pex_des_f.R` gains blocks for the section and the
-setting (normalization, JSON and link round trips, defaults of old files),
+setting (normalisation, JSON and link round trips, defaults of old files),
 the checks and warnings, the translation (the functions, `release`,
 `next_event_pt()` in a constrained model only, `constrained` and
 `shared_input()` in the arguments and the script), a run's stop on a bad
@@ -9236,7 +9236,7 @@ translation, runs, script, effects, the example), `R/pex_io_f.R` (sections,
 function index, CLAUDE.md.
 
 Plan review: every point has a step. The section follows the items and
-events (columns in `.pex_cols`, a normalizer, `.pex_sections` for JSON and
+events (columns in `.pex_cols`, a normaliser, `.pex_sections` for JSON and
 links, `.pex_change_keys`, the report's tables), so files and comparisons
 need no code of their own; old files read with no resources and
 `constrained = FALSE`. The resources' formulas are evaluated in
@@ -9337,7 +9337,7 @@ example on Start in the desktop app, not in the web version; a
 setting and the run goes out of date, undo brings both back, and a rename
 in the grid reaches the reactions. Then `R/pex_app_grid_f.R` (the
 section among the simulation's named sections, its columns, the rename
-generalized to three sections) and `R/pex_app_f.R` (the page, the box and
+generalised to three sections) and `R/pex_app_f.R` (the page, the box and
 its observer, `update_setting_inputs()`, `grid_sections`, `dependents`,
 the help, the glossary, Start). A browser check of the desktop app; the
 guide (the table of the app and R, the bullet that said "planned",
@@ -9395,7 +9395,7 @@ the descriptions of the rows, as it left out the model's own).
 
 Design: WARDEN's article example_ScotCVD_LinBriggs writes in WARDEN the
 discrete event simulation that Lin and Briggs (2025) built from the
-Scottish cardiovascular disease policy model with plain vectorized R. Each
+Scottish cardiovascular disease policy model with plain vectorised R. Each
 patient has a first event among four competing ones (non-fatal coronary
 heart disease, non-fatal cerebrovascular disease, death from CVD and death
 from other causes), from Gompertz curves whose linear predictors use the
@@ -9611,7 +9611,7 @@ given.
 - Checks: the scenario analysis leaves out parameter warnings, which
   concern the PSA and the DSA (D47); the PSA of a scenario keeps those
   about the distributions, as a moved distribution can give values the
-  base case's does not (a normal cost moved toward 0 gives negative
+  base case's does not (a normal cost moved towards 0 gives negative
   samples), and leaves out those about DSA ranges (a value outside its DSA
   range says nothing about the PSA). Warnings that the base case already
   has, with other numbers or not, are left out, as in the scenario
@@ -9659,7 +9659,7 @@ Specification (10.1):
    "probabilistic (of the scenario <name>)", and the PSA section says that
    the analysis was of that scenario, the base case with the changes listed
    (Change, Value), that a parameter whose value the scenario changed kept
-   its distribution and standard error, centered on its value in the
+   its distribution and standard error, centred on its value in the
    scenario (its mean; its median for lognormal and its mode for triangular
    distributions), and, when the scenario changes a uniform parameter, that
    its uniform distribution did not use the scenario's value.
@@ -9683,7 +9683,7 @@ calculations; the three-state model, a parameter), with `model`,
 checks; common random numbers (every parameter but the changed one
 identical to the base case's PSA, the changed one's mean moved); the
 errors (an unknown name, a scenario with problems, a scenario whose model
-has errors); the checks (a uniform parameter, a normal one moved toward 0
+has errors); the checks (a uniform parameter, a normal one moved towards 0
 without the DSA range's warning, a rounded time horizon, a base-case
 warning left out); the summary's print. `test-pex_des_f.R`: a simulation's PSA of a scenario equals the PSA
 of its model. `test-pex_report_f.R` and `test-pex_methods_f.R`: accepted
@@ -9764,7 +9764,7 @@ for more than four parameters is Gaussian process regression (Strong,
 Oakley and Brennan 2014), whose cost grows with the number of samples
 instead (the cube of it) and not with the number of parameters. PEx Easy
 estimates groups of five or more that way, with voi's model, priors,
-optimizer and samples, so its results are voi's `evppi(method = "gp")`
+optimiser and samples, so its results are voi's `evppi(method = "gp")`
 (to 1e-12 in a prototype on the THR, HIV and Sick-Sicker PSAs). It factors
 the covariance matrix once per strategy and solves with the factor instead
 of forming its inverse and N x N products, so it is two to five times as
@@ -10261,9 +10261,9 @@ diagrams are visible).
   13 (from 11), "time in state" 12 (from 10). Boxes 152 x 50 (from 140 x
   44) hold 17 characters at 15 px (126 to 130 px measured); labels are cut
   at 18 characters (from 20; the hover text keeps the whole formula), at
-  most 135 px at 13 px, so neighbors in a row are 296 apart (from 260),
+  most 135 px at 13 px, so neighbours in a row are 296 apart (from 260),
   leaving 144 between them. The margin around the boxes is what can reach
-  beyond them: 24 at the sides, as labels are centered on their arrows
+  beyond them: 24 at the sides, as labels are centred on their arrows
   and loops and never wider than a box, and 64 above and below, for loops
   and their labels (from 90 all around). A row of four is then 1,088 wide
   (from 1,100), with text 15% to 18% larger at the same scale.
@@ -10273,7 +10273,7 @@ diagrams are visible).
 - The app shows a diagram between 80% and 125% of its natural size: a
   narrower card scrolls sideways rather than shrink names below 12 pixels
   and labels below 10.4; a wider card enlarges it by at most a quarter,
-  centered. The height limit goes.
+  centred. The height limit goes.
 - Arrowheads are small filled triangles drawn at the end of each arrow,
   along its direction there (that of a straight arrow, the tangent of an
   arc or loop at its end), so no diagram needs an id another can take.
@@ -10290,15 +10290,15 @@ Specification (10.5):
    `<path class="ah" .../>` 10 long and 10 wide whose tip is the end point,
    along the arrow's direction at its end. No `<defs>` or `<marker>`; `.e`
    and `.ec` lose `marker-end`; `.ah` is filled with the secondary ink.
-3. With a second line, the name's baseline is 3 above the center and the
-   second line's 15 below it; alone, the name's is 5 below the center.
+3. With a second line, the name's baseline is 3 above the centre and the
+   second line's 15 below it; alone, the name's is 5 below the centre.
 4. `.pex_svg_note()` states its size (300 x 60).
 5. The boxes, arrows, labels, hover texts and aria labels are the same as
    now (the existing tests count and read them).
 6. App: `.pex_diagram_html(svg)` puts the SVG in a box `min-width` 80% and
    `max-width` 125% of the SVG's `width` (an SVG without one is shown as
    it is); the state and event diagram outputs use it. CSS: `.pex-diagram`
-   scrolls sideways, the box is centered, the SVG fills the box
+   scrolls sideways, the box is centred, the SVG fills the box
    (`width: 100%; height: auto; display: block`); the 32rem limit goes.
 7. Documentation: `?pex_diagram_svg` (the size and the arrowheads), NEWS,
    D96, CLAUDE.md, the function index.
@@ -10377,7 +10377,7 @@ as they are.
 Specification (10.6):
 
 1. A model section `initial_shares` with columns `strategy`, `state` and
-   `expression`, normalized like the curves: a row without a strategy
+   `expression`, normalised like the curves: a row without a strategy
    applies to every strategy without a row of its own for the state; rows
    without a formula are left out. Files list it after `curves`.
 2. In a Markov model, a strategy with rows starts with their shares, a
@@ -10422,7 +10422,7 @@ Specification (10.6):
 9. Documentation: `?pex_model`, NEWS, D97, the guide, CLAUDE.md, the
    function index.
 
-Plan (10.6): tests first. `test-pex_model_f.R`: normalization (a row
+Plan (10.6): tests first. `test-pex_model_f.R`: normalisation (a row
 without a strategy fills strategies without their own row; empty formulas
 dropped; order), every check of item 5 and the warning. `test-pex_engine_f.R`:
 a three-state model by hand (two cycles, two strategies, one with its own
@@ -10436,7 +10436,7 @@ the other, with the same samples); the wording and run of the errors.
 deletions of states and strategies, a parameter rename and a copy.
 `test-pex_app_f.R`: the card's grid in the UI and an edit through the
 server. `test-pex_report_f.R` and `test-pex_methods_f.R`: the tables and
-sentences. Then `R/pex_model_f.R` (columns, normalization, checks, compile,
+sentences. Then `R/pex_model_f.R` (columns, normalisation, checks, compile,
 help), `R/pex_engine_f.R` (preparation, start of the trace and tunnels,
 error wording), `R/pex_io_f.R`, `R/pex_changes_f.R`, `R/pex_app_grid_f.R`
 (a matrix section with one column), `R/pex_app_f.R` (card, grid list,
@@ -10519,7 +10519,7 @@ counterpart it is for the starting cohort (D97 [discuss] item 2).
 Specification (10.7):
 
 1. A model section `start_values` with columns `strategy`, `state`, `value`
-   (a cost category or `"qaly"`) and `expression`, normalized as
+   (a cost category or `"qaly"`) and `expression`, normalised as
    `entry_values`: a row without a strategy applies to every strategy
    without its own row for the same state and value; rows without a
    formula are left out. Files list it after `entry_values`.
@@ -10581,7 +10581,7 @@ Specification (10.7):
     start), CLAUDE.md, the function index.
 
 Plan (10.7): tests first, in new blocks. `test-pex_model_f.R`: the
-normalization (a row without a strategy fills the strategies without their
+normalisation (a row without a strategy fills the strategies without their
 own row; empty formulas dropped) and every check and warning of item 5.
 `test-pex_engine_f.R`: a three-state model (two strategies, one with
 starting shares of its own, values at the start in two states for two
@@ -10605,7 +10605,7 @@ and deletions of states, strategies and cost categories; a parameter
 rename; *Add a copy*; a strategy added in the strategies grid has none.
 `test-pex_app_f.R`: the panel's grid in the UI and an edit through the
 server. `test-pex_report_f.R`, `test-pex_methods_f.R`: the tables and the
-equation. Then `R/pex_model_f.R` (columns, normalization, compile, checks,
+equation. Then `R/pex_model_f.R` (columns, normalisation, compile, checks,
 help), `R/pex_engine_f.R` (preparation, the values at the start, results),
 `R/pex_analysis_f.R` (budget impact), `R/pex_io_f.R`, `R/pex_changes_f.R`,
 `R/pex_app_grid_f.R`, `R/pex_app_f.R`, `R/pex_report_f.R`,
@@ -10687,7 +10687,7 @@ probability, and the cross-check draws heemod's binomial exactly by the
 inverse of its distribution function, a uniform parameter looked up in a
 table of the binomial distribution function. heemod's one-way analysis
 varies rr, a formula (`exp(np1)`); PEx Easy varies parameters, so two
-scenarios replace the formula. PEx Easy's distributions are centered on
+scenarios replace the formula. PEx Easy's distributions are centred on
 the base case, so the PSA of (h) is that of a copy of the model with the
 PSA's means. Options for the package: (1) a binomial distribution type and
 a reader of heemod's tabular files; (2) no change. Chosen: (2) (D99): the
@@ -10889,7 +10889,7 @@ the two parameters of the revision of the primary prosthesis, the Weibull
 shape `gamma` and the relative risk `rrNP1` of the new prosthesis, at which
 the model has 2.5 of its 1,000 patients in RevisionTHR at `model_time` 20
 with the standard prosthesis and 0.8 with the new one. `calibrate_model()`
-minimizes the sum of the squared differences between the model's counts
+minimises the sum of the squared differences between the model's counts
 and the targets with optimx's Nelder-Mead, which calls `stats::optim()`;
 with one parameter it uses `stats::optimise()`. A second call, not run by
 the vignette (`eval = FALSE`), starts from three points within bounds. The
@@ -11169,14 +11169,14 @@ Specification (10.10b):
 9. Roxygen, `_pkgdown.yml`, NEWS, guide, D101, function index, CLAUDE.md,
    progress status.
 
-Plan (10.10b): tests first: the sections (normalization, checks, JSON and
+Plan (10.10b): tests first: the sections (normalisation, checks, JSON and
 link round trips, R script, changes) in `test-pex_model_f.R` and
 `test-pex_io_f.R`; `pex_calibrate()` from the sections, the new elements,
 `pex_compare_targets()` and `pex_plot_calibration()` in
 `test-pex_calibrate_f.R`; the grids and renames in `test-pex_app_grid_f.R`;
 the card, the run and the button in `test-pex_app_f.R` (`testServer()`);
 the report and methods sections in their test files. Then the model
-(template, `pex_model()`, normalization, checks, neutral sections, renames,
+(template, `pex_model()`, normalisation, checks, neutral sections, renames,
 simulation inputs), `pex_calibrate()`, the comparison and the plot, io and
 changes, the grids, the card and its server code, the report and methods
 sections, the example, and the documentation; then the full suite, the
@@ -11189,7 +11189,7 @@ analysis settings, the guided notes and the expert options keep their
 names, and the example's new rows change no result. The comparison and the
 calibration share one interpolation, so a calibrated model's comparison
 gives the calibration's shares. A calibration's model is the calibrated
-one, so the report recognizes a result whether or not the base case uses
+one, so the report recognises a result whether or not the base case uses
 the calibrated values.
 
 Status (10.10b): done. Tests: the new blocks pass (model, io, changes,
@@ -11244,14 +11244,14 @@ and 7 on), and runs a cohort model of 20 yearly cycles for 100 patients
 drawn from the data, with utilities (beta) and medical costs (gamma) by
 state and drug costs by strategy (fixed), a PSA of 100 samples whose
 coefficients are drawn from their multivariate normal distribution, and the
-ICER of each patient. "Cost-effectiveness analysis" (`cea`) analyzes
+ICER of each patient. "Cost-effectiveness analysis" (`cea`) analyses
 simulated PSA output of three strategies in two groups: `cea()` gives each
 strategy's probability of being the most cost-effective, the strategy with
 the highest expected net monetary benefit (whose probability is the
 acceptability frontier) and the EVPI, `cea_pw()` the incremental costs and
 QALYs against a comparator, the ICER and the probability that the
 incremental net monetary benefit is positive; it ends with the expected
-value of individualized care (EVIC), the gain from choosing the best
+value of individualised care (EVIC), the gain from choosing the best
 strategy in each group. "Time inhomogeneous individual-level models" runs
 the hip replacement model as a continuous-time simulation.
 
@@ -11636,7 +11636,7 @@ Specification (10.15a).
 - `pex_plot_evsi(evsi, currency = NULL)` in `R/pex_plot_f.R`, after
   `pex_plot_evppi()`, documented with the other plots (`pex_plots`): the
   EVSI against `n` on a log axis, a line with points; the EVPPI as a
-  dashed line labeled "EVPPI <value>"; the vertical axis from 0 to 1.1
+  dashed line labelled "EVPPI <value>"; the vertical axis from 0 to 1.1
   times the larger of the EVPPI and the EVSI, which leaves room for the
   label; with an EVPPI of 0 a note that a
   study cannot change the decision. Title "EVSI at <wtp> per QALY";
@@ -11823,7 +11823,7 @@ Specification (10.15b).
      "people per group" for the trial.
    - table: "People" ("People per group"), "EVSI per person" (2
      decimals) or "Population EVSI" (0 decimals), "Share of the EVPPI"
-     (percent, 0 decimals; "-" when the EVPPI is 0).
+     (per cent, 0 decimals; "-" when the EVPPI is 0).
 6. `pex_report(..., evsi = NULL)` and `pex_methods(..., evsi = NULL)`,
    the last argument: one result of `pex_evsi()` or a list of them.
    `.pex_check_analyses(..., evsi = NULL)` returns them as a list (NULL
@@ -12004,9 +12004,9 @@ Specification (10.16a).
 5. `pex_plot_enbs(enbs, currency = NULL)`: title "ENBS at <wtp> per QALY";
    x "People in the study" ("People per group" for a trial), log axis; y
    "Value and cost for the population" with the currency; lines for
-   "Population EVSI" (second color), "Study cost" (gray, dashed) and
-   "ENBS" (first color, with points); a line at 0; the best size circled
-   and labeled "Best: <n>" when its ENBS is above 0; refuses anything but
+   "Population EVSI" (second colour), "Study cost" (grey, dashed) and
+   "ENBS" (first colour, with points); a line at 0; the best size circled
+   and labelled "Best: <n>" when its ENBS is above 0; refuses anything but
    a result of `pex_enbs()` ("'enbs' must be a data frame from
    pex_enbs().").
 6. Cross-check (tools/pex_crossvalidate.R, voi): `voi::enbs()` with `pop =
@@ -12284,7 +12284,7 @@ them in the app, the report and the methods.
    (fewer than four values): X the indicators of the values, L = diag(σ /
    sqrt(n_v)), σ² = RSS / (n - number of values); a single value (a fixed
    parameter) gives a standard error of 0, as its EVPPI is 0. The tensor
-   product: the intercept, orthogonal to the centered product (X a column
+   product: the intercept, orthogonal to the centred product (X a column
    of 1, L = σ / sqrt(n)), and the product (L = σ R^-1, with R'R = X'X + Σ
    λ_j S_j); σ² = RSS / (n - edf). A trial whose count with fewer values
    takes fewer than five: the blocks of each value's fit, in its rows.
@@ -12325,7 +12325,7 @@ them in the app, the report and the methods.
    replacement model (two strategies) and Sick-Sicker (four), and for the
    EVSI on statistics made by the documented rule. The tests check the
    posterior standard deviations against mgcv's at a few rows, and the
-   behavior: the column, its scaling, reproducibility, independence from
+   behaviour: the column, its scaling, reproducibility, independence from
    the other estimates, 0 and NA, the session's random numbers, nothing
    changed without `se`, and the ENBS's column.
 8. What the standard errors show: how far the regression's fitted values
@@ -12514,12 +12514,12 @@ Specification (10.17b).
    half-height 0.12 at both ends, in `.pex_ink[["primary"]]` with
    `lwd = 1.5`; the horizontal axis reaches the highest end.
    `pex_plot_evsi()`: a band from `pmax(0, evsi - 1.96 * se)` to
-   `evsi + 1.96 * se` in the series color at 15% opacity, under the line,
+   `evsi + 1.96 * se` in the series colour at 15% opacity, under the line,
    drawn by `.pex_se_band()`: a polygon over each run of sizes with a
    finite standard error, and a bar (a line 10 wide) at a size alone, as
    when only one size is estimated; the vertical axis reaches the highest
    end. `pex_plot_enbs()`: the same around the ENBS, from
-   `enbs - 1.96 * se` to `enbs + 1.96 * se`, in the ENBS color; the
+   `enbs - 1.96 * se` to `enbs + 1.96 * se`, in the ENBS colour; the
    vertical axis covers it.
 4. `pex_report(..., evppi_se = FALSE)`, the last argument: TRUE or FALSE
    ("pex_report(): 'evppi_se' must be TRUE or FALSE."), passed to
@@ -12697,7 +12697,7 @@ says the costs are known when they are not.
 4. Text: the print, the app's note and the report give each interval after
    its cost and add the probability that a study of the best size is worth
    its cost; their tables add the ENBS's standard deviation and the
-   probability of each size. A probability is shown in whole percent, as
+   probability of each size. A probability is shown in whole per cent, as
    ">99%" or "<1%" when it is that close to, but not, 1 or 0, so that an
    uncertain study never reads as certain.
 5. Plot: `pex_plot_enbs()` draws a band 1.96 standard deviations either
@@ -12769,7 +12769,7 @@ Specification (10.18).
    group" for a trial), none where it is NA.
 5. `pex_plot_enbs()`: with `cost_sd`, a band from
    `pmax(0, cost - 1.96 * cost_sd)` to `cost + 1.96 * cost_sd` in the
-   cost's color by `.pex_se_band()`, before the lines; the ENBS's band
+   cost's colour by `.pex_se_band()`, before the lines; the ENBS's band
    from `enbs_sd`, or else `se`; the vertical axis covers both.
 6. App: each cost's box gets a row of its own with two
    `shiny::numericInput()`s for its 95% interval, `enbs_setup_low` and
@@ -13021,10 +13021,10 @@ Specification (10.19).
 
 1. `pex_survival_fit()`: a fit that inherits from "flexsurvcure" is a cure
    fit. Its `link` must be one of "logistic", "loglog", "probit" and
-   "identity", else "PEx Easy does not recognize the link of this cure
+   "identity", else "PEx Easy does not recognise the link of this cure
    model: it reads the links \"logistic\", \"loglog\", \"probit\" and
    \"identity\"."; its `mixture` TRUE or FALSE, else "PEx Easy does not
-   recognize whether this cure model is a mixture model."; its
+   recognise whether this cure model is a mixture model."; its
    distribution's name `<name>_mix` with `<name>` in `.pex_fit_helpers`,
    else "PEx Easy has no curve for flexsurvcure's distribution 'x'. It
    reads cure models of flexsurvcure() with distribution \"exp\",
@@ -13087,7 +13087,7 @@ Specification (10.19).
    installed. Fits of `Surv(recyrs, censrec) ~ group` to `bc`: mixture
    Weibull (logistic link); non-mixture Weibull (logistic); mixture
    lognormal with `sdlog ~ group` (loglog); mixture log-logistic (probit);
-   mixture gamma without covariates (identity); mixture generalized gamma
+   mixture gamma without covariates (identity); mixture generalised gamma
    (logistic); non-mixture Gompertz (probit); non-mixture Weibull PH
    (loglog); mixture exponential (logistic). For each,
    `pex_survival_fit()` and `pex_add_survival_fit()` give a partitioned
@@ -13250,7 +13250,7 @@ standard errors within 4e-5).
    0.95; each other from the cure fit that starts it (`.pex_mle_starts`),
    its curve's estimates mapped as now and its cure fraction's kept, so
    that a cure curve fits at least as well as the cure curves it contains
-   (the Weibull, Gompertz and gamma the exponential, the generalized gamma
+   (the Weibull, Gompertz and gamma the exponential, the generalised gamma
    the Weibull, lognormal and gamma).
 7. A cure fraction that tends to 0: where the data, or a group's, show no
    plateau, the likelihood keeps rising as that cure fraction falls
@@ -13258,19 +13258,19 @@ standard errors within 4e-5).
    curve tends to another curve. There is then no maximum: flexsurvcure
    reports estimates far out with standard errors that mean nothing (the
    logit of the mixture exponential's cure fraction on `bc` by group -14.7
-   with standard error 579; the non-mixture generalized gamma's -40.7),
+   with standard error 579; the non-mixture generalised gamma's -40.7),
    from which a PSA would draw cure fractions anywhere between 0 and 1.
    PEx Easy stops such a fit as soon as it improves at a cure fraction
    below 0.0001 in the data or a group, and lists it as not converged:
    "did not converge: the likelihood keeps rising as the cure fraction of
    'Poor' falls towards 0" (without groups, "as the cure fraction falls
    towards 0"; for several, "as the cure fractions of 'Medium' and 'Poor'
-   fall towards 0"). The check also saves time, as the optimizer would
+   fall towards 0"). The check also saves time, as the optimiser would
    otherwise creep towards 0 for its 1,000 iterations (6 s for the
-   non-mixture generalized gamma on `bc` by group, 0.2 s with it). Without
+   non-mixture generalised gamma on `bc` by group, 0.2 s with it). Without
    it, the non-mixture lognormal on `veteran` passed the convergence test
    with a logit of -89 and a standard error of 222. A maximum just above
-   0.0001 can be stopped if the optimizer passes below it on the way,
+   0.0001 can be stopped if the optimiser passes below it on the way,
    which changes nothing of use: such a cure fraction is 0 for any
    decision.
 8. The cure fraction with its uncertainty: each cure curve, fitted here or
@@ -13506,7 +13506,7 @@ Code review (high): five findings, all fixed. (1) A cure curve's
 refused in a cure model, with a request to rename it (checked: the four
 refusals, and standard fits still take the names). (2) A fit was stopped
 at its first best value with a cure fraction below 0.0001, so a maximum
-just above it was lost if the optimizer passed below it on the way. The
+just above it was lost if the optimiser passed below it on the way. The
 best values now decide at the end, and the fit stops early only below
 1e-8 (checked: the same 15 fits stop, the others with the same
 estimates; on seven datasets, no fit that converges has best values below
@@ -13636,8 +13636,8 @@ is analytic, the standard errors within 1.1e-5 relative; a fit takes 1 to
    times for 3 internal knots".
 10. Hazard plot and colors: a spline's hazard is s'(x) / t times e^s
     (hazard scale), plogis(s) (odds) or phi(s) / Phi(-s) (normal). Each
-    curve keeps its color, the 22 names in order taking the palette's
-    eight colors, and past eight a dashed and then a dotted line, so that
+    curve keeps its colour, the 22 names in order taking the palette's
+    eight colours, and past eight a dashed and then a dotted line, so that
     no two curves share both.
 11. No cure model: spline names with `cure` other than "none" are
     refused.
@@ -13724,7 +13724,7 @@ Specification (10.21).
     rows.
 12. `.pex_fit_hazard_values()`: a `surv_spline*()` call gives the hazard
     of design 10, its `gamma` and `knots` evaluated element by element.
-13. `plot.pex_survival_fits()`: each curve's color and line type by its
+13. `plot.pex_survival_fits()`: each curve's colour and line type by its
     place in `c(names(.pex_mle_dists), .pex_spline_fits)`
     (`.pex_series_col()`, `.pex_series_lty()`), the legend with them.
 14. The app: `fit_spline_scales`, "Spline curves", a checkbox group
@@ -13782,7 +13782,7 @@ likelihood and its derivatives (design 6; spec 3 and 5; the numbers, the
 own likelihood and the derivatives' block), the starts (design 7; spec 4;
 the numbers, which a poor start would not reach within tolerance), the
 rising curves (design 8; spec 6, 7 and 11; `ovarian`), the coinciding
-knots (design 9; spec 7; their block), the hazard and colors (design 10;
+knots (design 9; spec 7; their block), the hazard and colours (design 10;
 spec 12 and 13; the hazard's block and the plot), the app (design 12;
 spec 14; the app's blocks) and the validation (design 13; spec 16). The
 standard and cure fits keep their code path (`.pex_mle()`'s new arguments
@@ -13912,7 +13912,7 @@ check: the guard (design 1; spec 1; its test), the names (design 2; specs
 2 to 4; the scan's test, and the existing tests of cores, which run
 `.pex_check_cores()`, and of `mvrnorm()`, which run the translated
 call), the build's refusal (design 3; spec 5; a build), the walkthrough
-(design 4). The desktop's behavior does not change: the same functions
+(design 4). The desktop's behaviour does not change: the same functions
 are called, looked up by name; no dependency is added (future and MASS
 stay in Imports, for WARDEN's code).
 
@@ -13939,7 +13939,7 @@ three subgroups pasted and run (1.6 s); the report's value of
 information sections and the methods' sentences on the standard
 errors, the EVSI and the ENBS. Fit page (cancer_psm, the `bc` file by
 group): 7 distributions (2.0 s), 2 with 15 splines (1.5 s), 4 mixture
-cure curves (4.9 s; the generalized gamma not converged, with its
+cure curves (4.9 s; the generalised gamma not converged, with its
 note), a spline curve placed in the model. Sick-Sicker (guided view):
 saved and opened again, undo, a link made and opened in a new page, a
 damaged link refused, and a simulation file refused with the message
@@ -14024,13 +14024,13 @@ Specification (10.23).
 4. No NEWS bullet or decision (an internal change); the function index.
 
 Plan (10.23). Tests first (spec 2), run against the current code (they
-pin its behavior, so they pass before and after); spec 1; the checks;
+pin its behaviour, so they pass before and after); spec 1; the checks;
 the index; code review; commit.
 
 Plan review (10.23). The design's one change has a specification item
-(1), tests that fix its behavior before it changes (2) and checks of
+(1), tests that fix its behaviour before it changes (2) and checks of
 results and speed (3). The tests pass before the change by design: they
-guard behavior a faster check could alter (the run and state named, the
+guard behaviour a faster check could alter (the run and state named, the
 tolerance), not a new feature. The revision changes how a row is
 completed, not what it holds: the same tests guard it, and the checks
 add a comparison of the committed engine with the new one (identical
@@ -14176,7 +14176,7 @@ Specification (10.25).
 
 1. A new test file, `tests/testthat/test-calculator_f.R`, checks
    against base R, flexsurv and closed forms: `draw_tte()`'s
-   parametrizations and `beta_tx`; the moments of `rbeta_mse()`,
+   parametrisations and `beta_tx`; the moments of `rbeta_mse()`,
    `qbeta_mse()`, `rgamma_mse()` and `qgamma_mse()`, and the gamma's
    standard error of 0; `rdirichlet()` and the means of
    `rdirichlet_prob()`; the conditional Gompertz functions with a
@@ -14203,7 +14203,7 @@ Plan (10.25). (a) Write the test file and the new blocks for the warning
 in `test-pex_des_f.R`; run them: the WARDEN tests pass or skip, the
 warning blocks fail. (b) Add `.pex_des_shifted_normal()` next to
 `.pex_des_draws()` and the warning in `.pex_check_des_resources()`'s
-neighbor, a new `.pex_check_des_normal()` called by
+neighbour, a new `.pex_check_des_normal()` called by
 `.pex_check_des_structure()`; edit the help row. (c) Run the new blocks,
 test-pex_des_f.R, test-pex_model_f.R and the full suite; check that no
 example gets the warning. (d) Code review; documentation; commit.
@@ -14509,7 +14509,7 @@ as before (5.1), none new and none fixed; 7,563 expectations pass
 Code review (10.27). Five findings. (1) `summary_results_sens()` takes
 the first analysis's number of simulations for every analysis: one with
 more (the first's last simulation failed) has its increments, ICERs and
-INMB summarized over fewer simulations, silently, and one with fewer
+INMB summarised over fewer simulations, silently, and one with fewer
 stops with "subscript out of bounds"; added to D116's problem 4. (2) A
 running test of PEx Easy states problem 1 (WARDEN's uncertainty article
 in `test-pex_des_f.R`), so a fix of 1 changes it: D116 says so. (3)
@@ -14545,7 +14545,7 @@ numbers stay the job of the tests and the validation article.
 It checks the web version's own risks:
 
 1. The app starts: webR loads the bundled packages, the app connects
-   (the time is printed) and the welcome dialog offers the two views.
+   (the time is printed) and the welcome dialogue offers the two views.
 2. A Markov model runs in webR: HIV's and THR's ICERs are R's.
 3. Plots draw (the tornado diagram, the cost-effectiveness plane, the
    acceptability curves), and a PSA of 200 samples gives R's summary.
@@ -14592,7 +14592,7 @@ Specification (10.28).
    `appdir` on 127.0.0.1 at a free port (Node's http module; MIME types
    including `.wasm`; a path outside `appdir` refused; 404 for a missing
    file), opens it in headless Chromium and checks, in order:
-   (a) start (at most 5 minutes; the welcome dialog shown, the expert
+   (a) start (at most 5 minutes; the welcome dialogue shown, the expert
    view chosen); (b) HIV opened (its name in Build > 1. Start), its
    ICERs (Results); (c) the one-way analysis (table rows, the tornado
    drawn); (d) a PSA of 200 samples (the summary's rows are R's; the
@@ -14661,7 +14661,7 @@ Code review (10.28). Eight findings, seven fixed: (1) Node's
 `server.closeAllConnections()` exists from 18.2 only, so the check
 calls it only where it exists; (2) an error in the last step's
 aftermath was lost, so each step now waits a quiet second and then
-looks for problems; (3) the check confirmed the dialog that asks
+looks for problems; (3) the check confirmed the dialogue that asks
 before a model is replaced, which hides a model wrongly marked as
 unsaved, so it now fails when asked after a save; (4) older
 Playwright versions report a service worker's requests only with
@@ -14919,7 +14919,7 @@ Specification (10.30a).
    (`name`, `description`,
    `parent`) and `node_values` (`strategy`, `node`, `value`,
    `expression`). `nodes` keeps its order, trims text and drops rows
-   with nothing in them. `node_values` is normalized like the values of
+   with nothing in them. `node_values` is normalised like the values of
    states (`.pex_expand()`: a row without a strategy applies to every
    strategy without a row of its own for the node and value; rows
    without a formula are dropped), ordered by strategy, node (in the
@@ -15027,7 +15027,7 @@ Specification (10.30a).
 Plan (10.30a). Tests first, in a new file `test-pex_tree_f.R`, as a
 simulation's are in `test-pex_des_f.R` (most of the code is in
 `R/pex_tree_f.R`), so that no existing test file changes. Sections and
-checks: normalization (order, rows without a strategy, empty rows);
+checks: normalisation (order, rows without a strategy, empty rows);
 each error and warning of items 2 to 5 on small trees; the reserved
 categories; formulas and a calculation using time; a scenario of a
 setting; a tree ignores states and transitions; the print. The
@@ -15044,7 +15044,7 @@ Box 2.3 (path A 0.331 and 5.34, H 0.571 and 0.75; costs 22.06 and
 (shapes, labels, grey branches, hover, one node). The report and the
 methods: the tree sections; the checklist. Then
 `R/pex_tree_f.R` and the touch points: `pex_model_f.R` (choices,
-columns, arguments, normalization, check dispatch, settings, reserved
+columns, arguments, normalisation, check dispatch, settings, reserved
 categories, scenario and subgroup symbols, help, print, checklist),
 `pex_engine_f.R` (dispatch; row errors with a head for trees),
 `pex_analysis_f.R` (refusals, budget, scenario costs),
@@ -15169,7 +15169,7 @@ subgroup and probabilistic analyses and the value of information run
 trees; the scenarios grid offers a tree its parameters and calculations
 only (10.30a item 4).
 
-(g) A new tree. The new-model dialog offers "Decision tree": the nodes,
+(g) A new tree. The new-model dialogue offers "Decision tree": the nodes,
 one per line, the first where everyone starts and the others its
 branches, and the strategies; the outline gives the last branch the
 probability C in every strategy and leaves the others blank, which the
@@ -15213,7 +15213,7 @@ Specification (10.30b).
    `nv_strategy` and the grid `grid_node_payoffs`. Each page has an
    introduction (`.pex_intro()`).
 2. Grids. `nodes`: Node (text), Branches from (a select of "" and the
-   saved nodes, labeled "(none: the first node)" and the names; a new
+   saved nodes, labelled "(none: the first node)" and the names; a new
    row takes the first node, or "" when there is none) and Description,
    with row ids as states have; names may not be empty or repeated
    ("Node names cannot be empty.", "Node names must be unique: ..."); a
@@ -15266,7 +15266,7 @@ Specification (10.30b).
    calibration, the results by time horizon and the accordion of results
    by state and by cycle for models with cycles; the budget card's
    sentence on when costs count follows the type. Start: a paragraph on
-   trees; the type menu and the new-model dialog offer "Decision tree"
+   trees; the type menu and the new-model dialogue offer "Decision tree"
    in both versions, and the example menu "Migraine: a decision tree
    (Evans et al.)".
 7. `.pex_skeleton_tree(name, nodes, strategies)`: at least two nodes
@@ -15276,7 +15276,7 @@ Specification (10.30b).
    a tree named `name` (blank: "New tree") whose first node is the root
    and the others its branches, the last with the probability `C` in
    every strategy, the first strategy as the comparator, and a
-   description of the next steps. The dialog's text box takes the nodes
+   description of the next steps. The dialogue's text box takes the nodes
    ("Nodes, one per line (the first is where everyone starts; the
    others are its branches)", default Treatment, Response, No
    response); the cycle inputs are for models with cycles.
@@ -15306,13 +15306,13 @@ choices in both versions; `.pex_app_model()`; `.pex_skeleton_tree()`; a
 server with the migraine tree (results, paths and their select, the
 summary's columns, the diagrams); grid edits (a node added and renamed,
 a probability, a cost); the type switch showing and hiding the steps;
-the dialog creating a tree. `test-pex_app_guided_f.R`: the notes' tree
+the dialogue creating a tree. `test-pex_app_guided_f.R`: the notes' tree
 sentences and a tree's expert options. `test-pex_report_f.R`:
 `.pex_paths_table()`. Then the code: `pex_model_f.R`
 (`.pex_reserved_categories()`), `pex_app_grid_f.R`, `pex-grid.js`,
 `pex_report_f.R` (the paths helpers), `pex_app_f.R` (UI, server,
 outline, help) and `pex_app_guided_f.R`; then a browser walkthrough that
-builds a tree from the dialog, the web check, the docs, the full suite,
+builds a tree from the dialogue, the web check, the docs, the full suite,
 code review and commit.
 
 Plan review (10.30b). Each item has tests: 1, 5, 6, 7 and 8 in
@@ -15338,7 +15338,7 @@ where they failed at 10.30a (HEAD gives the same failures with the
 `test-pex_app_guided_f.R`, one of `test-pex_report_f.R` and two of
 `test-pex_methods_f.R`, among the 24 known; `test-pex_app_grid_f.R`
 fails only 5.1 item 2. The desktop walkthrough builds the screening
-tree from the dialog: nodes, parents, renames, both grids of values,
+tree from the dialogue: nodes, parents, renames, both grids of values,
 settings, results, paths and a switch to Markov and back, without
 errors in the console. The web check passes with the migraine tree.
 
@@ -15509,7 +15509,7 @@ accepted, since a column has one number of decimals and needs 4 to show
 
 Design. A curve whose parameters come from a publication, a
 submission's appendix or a fit made elsewhere is typed into a formula
-by hand: the helper's name, its parameters' order and parametrization,
+by hand: the helper's name, its parameters' order and parametrisation,
 the conversion of the model's years to the parameters' time unit, and
 for a PSA the parameters' distributions and their correlations from
 the covariance matrix (`pex_set_covariance()`). The guide shows how
@@ -15660,7 +15660,7 @@ the identity link and a covariance was taken, and its normal
 distribution would draw half the samples outside 0 to 1: it is refused
 now (spec 2). The refusal also refused the cross-check's mixture
 exponential model with the identity link, as flexsurvcure stops it at a
-cure fraction of exactly 0, the bound of its optimizer, with a standard
+cure fraction of exactly 0, the bound of its optimiser, with a standard
 error of 0.144; the block takes the gamma model with the identity link
 instead (0.380, standard error 0.0386). The same fit read by
 `pex_survival_fit()` gives no warning, and the PSA would draw negative
@@ -15814,7 +15814,7 @@ it: added. (8) The non-mixture cure block still fails in its own fit:
 Design. 10.32a gave R `pex_survival_curve()`, but page 6a only fits
 curves, so in the app a curve whose parameters a publication gives is
 still typed into a formula by hand: the helper's name, the
-parametrization, the conversion of the model's years and, for a PSA, the
+parametrisation, the conversion of the model's years and, for a PSA, the
 parameters' distributions and correlations (D121). 10.32b gives page 6a
 a card, *A curve from its parameters*, between *Fit* and *Add to the
 model*. It takes the name of the parameters, the distribution, the unit
@@ -15822,7 +15822,7 @@ of time of the parameters, a cure model with its link and cure fraction,
 the clock of the formulas in a Markov model, and the values of the
 distribution's parameters in boxes of its own, beside its survival
 function S(t) as flexsurv defines it, so that the publication's
-parametrization can be matched against it; optionally also the
+parametrisation can be matched against it; optionally also the
 covariance matrix of the estimates, pasted with the parameters' names.
 *Make the curve* calls `pex_survival_curve()`. The curve joins the
 fitted curves under *Add to the model*, first and chosen, where its
@@ -15830,7 +15830,7 @@ parameters are added and its formula put into the model as a fitted
 curve's are, each in one step that Undo takes back.
 
 A curve typed in the wrong unit, or with a parameter of another
-parametrization, looks like any other curve in its formula. So the note
+parametrisation, looks like any other curve in its formula. So the note
 under the button says where its survival falls to 50% and what it is at
 the end of the time horizon, to compare with the publication's median
 and figure, and a plot draws it to the end of the horizon; without a
@@ -15846,7 +15846,7 @@ boxes per distribution keeps each one's values); one box for `shape =
 names, in the parameters' order (a trap that nothing would show;
 flexsurv's `vcov()` prints the names); standard errors without a
 covariance matrix (D121); conversions from other software's
-parametrizations, such as `survreg()`'s intercept and log scale or
+parametrisations, such as `survreg()`'s intercept and log scale or
 Stata's Weibull (many variants, each a trap of its own: the S(t) beside
 the boxes says which one the card takes, and the guide shows
 `survreg()`'s conversion; D121 [discuss] (3)); several curves made at
@@ -15869,7 +15869,7 @@ Specification (10.32b).
    theta, from 0 to 1* (`pc_theta`); for each distribution but the
    splines, shown when it is chosen, its S(t) and a box for each
    parameter (`pc_<distribution>_<parameter>`, such as
-   `pc_weibull_shape`, labeled with the parameter's name); for the three
+   `pc_weibull_shape`, labelled with the parameter's name); for the three
    spline scales, shown when one of them is chosen, the scale's S(t),
    *Knots, on log time* (`pc_spline_knots`) and *Coefficients gamma0,
    gamma1, ...* (`pc_spline_gammas`); *Covariance matrix of the
@@ -15909,7 +15909,7 @@ Specification (10.32b).
    leave them unnamed", as the page needs the names.
 
 3. The curve made replaces the one made before. Under *Add to the model*
-   it is the first choice of *Curve* (value "parameters"), labeled with
+   it is the first choice of *Curve* (value "parameters"), labelled with
    its label and ", from its parameters", such as "Weibull, from its
    parameters", and is chosen; the fitted curves follow by AIC, and
    fitting curves again keeps it among the choices, with the best fit
@@ -15945,7 +15945,7 @@ Specification (10.32b).
    "Choose a curve."
 
 5. The page's introduction and its guided note mention the card, the
-   guided note with what to check (the parametrization beside the boxes,
+   guided note with what to check (the parametrisation beside the boxes,
    and the median against the publication's). The curve is not saved,
    but what is added to the model is, as for fitted curves.
 
@@ -16000,7 +16000,7 @@ is empty ("Set the time horizon of the model first: the note and the
 plot of the curve run to its end."), and, after `pex_survival_curve()`,
 a curve whose survival is not a number at some time of the plot's grid
 ("The curve's survival is not a number at some times before the end of
-the time horizon: check its parameters."), such as a generalized gamma
+the time horizon: check its parameters."), such as a generalised gamma
 whose Q is so close to 0 (below about 1e-154) that Q^2 is 0, a limit of
 `surv_gengamma()` that realistic values of Q (1e-10) do not reach. With
 two knots, the count names "gamma0 and gamma1" rather than "gamma0 to
@@ -16017,7 +16017,7 @@ than a survival that is not a number is given in its own words by
 gamma1 is 0 or below ("'gamma1' must be above 0 for the curve to start
 at 1."), as `surv_spline()` refuses it: the curve's formula would fail
 in the model. The page says "gamma1, the second coefficient," for
-'gamma1'. The generalized gamma's S(t) is written beside its boxes as
+'gamma1'. The generalised gamma's S(t) is written beside its boxes as
 `?pex_survival` writes it. 5.1 item 51.
 
 Status (10.32b). Done. `test-pex_app_fit_f.R` runs 23 tests, the seven
@@ -16028,7 +16028,7 @@ suite has 1,091 tests with the same 24 failing blocks as 10.33's, none
 new. A walkthrough of the desktop app in Chromium made Weibull, mixture
 cure, spline and partitioned survival curves with the specified notes,
 choices and boxes, and no console errors. After the review, a second
-walkthrough checked the labels, the generalized gamma's S(t) and median
+walkthrough checked the labels, the generalised gamma's S(t) and median
 (6.44 years, as flexsurv's `qgengamma()`), the note at a new horizon
 once its card is in view (Shiny 1.16 renders an output that is out of
 view when it comes into view) and with the horizon emptied, and the
@@ -16050,7 +16050,7 @@ of the formula in their own words (spec amendments). (3) The note kept
 the horizon of the click while the plot followed the model's: the note
 follows it too. (4) Two labels differed from spec 1 ("Unit of the
 parameters", "Link of the cure fraction"): spec 1's now, the unit's box
-16rem wide so that its label fits on one line. (5) The generalized gamma
+16rem wide so that its label fits on one line. (5) The generalised gamma
 had no S(t) beside its boxes: written as `?pex_survival` writes it. (6)
 A two-line anonymous function written with `\()`: written with
 `function() {...}`, as CLAUDE.md asks. 5.1 item 51 proposes tests of (1)
@@ -16120,7 +16120,7 @@ Specification (10.34a).
 
 2. While `.pex_record_readout(draw)` runs `draw`, the plot functions
    record each panel they draw, in order, with `.pex_readout_panel()`:
-   its region (the plot region in normalized device coordinates, from 0
+   its region (the plot region in normalised device coordinates, from 0
    to 1 from the bottom left of the image), its axes (`par("usr")`, and
    whether each is on a log scale), its name (shown when the plot has
    two panels or more), the text of a point on its horizontal axis, the
@@ -16310,7 +16310,7 @@ go (5.1 item 53): two lines of the app then, and a test.
 Rejected: reading a bar from its label in the margin (a panel is its
 plot region, as for curves, and a bar's row reads it anywhere in the
 plot); the two-way analysis read between the model's runs (the map
-colors a finer grid interpolated between them; the line reads the runs,
+colours a finer grid interpolated between them; the line reads the runs,
 as D123 reads computed points); a distance within which the frontier's
 strategies and the two-way's runs are read (a few points, or a grid that
 covers the plot); each of the repeated runs (the plot's lines and the
@@ -16518,7 +16518,7 @@ costs and QALYs are exactly equal, as `pex_icer()` does.
 
 Design (10.35). WARDEN's `qtimecov()` takes the distribution "weibullPH"
 (`src/condq.cpp`: `sf_weibullPH()`, the survival exp(-scale ×
-time^shape), and `qcond_weibullPH_s()`), flexsurv's parametrization of
+time^shape), and `qcond_weibullPH_s()`), flexsurv's parametrisation of
 the Weibull curve of proportional hazards (`pweibullPH(q, shape,
 scale)`: the cumulative hazard is scale × time^shape), although its help
 lists only seven distributions. PEx Easy's checks of simulation formulas
@@ -16527,7 +16527,7 @@ for a batch with its own tests). It is the curve whose scale a hazard
 ratio multiplies, so a covariate that changes over time enters as `b *
 exp(beta * x)` with `x` a formula of `at`, which is what `qtimecov()` is
 for; WARDEN's `draw_tte()` and PEx Easy's `surv_weibull_ph()` and
-`tp_weibull_ph()` take the same parametrization.
+`tp_weibull_ph()` take the same parametrisation.
 
 Probes of WARDEN's `qtimecov()` with "weibullPH": with shape 1, the time
 is `qexp()`'s at any dt (to 1e-14), and with a scale that changes at the
@@ -16941,9 +16941,9 @@ for dt = 0.1, where the medians give 39% (4.9 s to 6.8 s): fixed.
 Design (10.37). Roadmap 6.1 asks for a guided wizard for tier 2,
 researchers without training in health economics: a model built from
 questions, with defaults and explanations at each step and "is this
-sensible?" prompts. D28 deferred it; D64's dialog was a first step (the
+sensible?" prompts. D28 deferred it; D64's dialogue was a first step (the
 user's own states and strategies, without values), and its [discuss]
-asked whether the dialog should also ask the questions that guide the
+asked whether the dialogue should also ask the questions that guide the
 next steps, such as whether the risk of death depends on age. D85 keeps
 one app: a part with inputs is in both views, and the views differ only
 in text.
@@ -16958,10 +16958,10 @@ they know, in the words of their sources, and fills in the conventions
 with defaults that it names.
 
 *Build a model step by step* on the Start page, in both views, opens a
-dialog of eight steps, each with a short explanation and Back and Next
+dialogue of eight steps, each with a short explanation and Back and Next
 buttons; Next checks the step's answers and names what to change. It
 builds a Markov model, the most common type (trees, partitioned survival
-models and simulations keep D64's dialog; [discuss] 1):
+models and simulations keep D64's dialogue; [discuss] 1):
 
 1. Your question: the name of the model and the strategies, the first
    what is done today.
@@ -16993,13 +16993,13 @@ models and simulations keep D64's dialog; [discuss] 1):
 7. Quality of life: from 0 (as bad as dead) to 1 (full health) in each
    living state; the threshold per QALY.
 
-8. Is this sensible? The model is built and run, and the dialog shows
+8. Is this sensible? The model is built and run, and the dialogue shows
    what it implies for each strategy (the years lived on average, and in
    full health; when half of the people have died; the share alive at
    the end; the years in each state; the average cost) above prompts on
    answers that are allowed but unusual. *Create* opens the model, as
    one change that can be undone; the app asks first if the current
-   model has unsaved edits, as for D64's dialog.
+   model has unsaved edits, as for D64's dialogue.
 
 Rules:
 
@@ -17042,7 +17042,7 @@ Where: a new file `R/pex_app_wizard_f.R` with
 `.pex_wizard_model(answers)`, which builds the model from a list of
 answers or stops with a message that names the step,
 `.pex_wizard_review()`, which gives the facts and prompts of step 8, and
-the dialog's interface and server parts; tests in
+the dialogue's interface and server parts; tests in
 `test-pex_app_wizard_f.R`.
 
 [discuss]: (1) Markov models only in this batch: should the wizard also
@@ -17138,7 +17138,7 @@ Specification (10.37).
    alive at the end; a state that half or more of its people leave in a
    cycle.
 
-6. The dialog, in both views and both versions: *Build a model step by
+6. The dialogue, in both views and both versions: *Build a model step by
    step* (`wz_open`) on the Start page, after *Start a new model*. A
    large modal holds the eight steps as a hidden tabset (`wz_step`),
    each with a heading, an explanation and its inputs; the footer has
@@ -17160,7 +17160,7 @@ Specification (10.37).
    has its question as its accessible name. `.pex_wizard_answers(get)`
    reads the answers through `get(id)`.
 
-7. The guided note of the Start page names the dialog. The help (the
+7. The guided note of the Start page names the dialogue. The help (the
    guide's Start section) describes it; NEWS has a bullet; D124 records
    the decision.
 
@@ -17171,7 +17171,7 @@ Specification (10.37).
    hazard ratio; costs by category; names with spaces and punctuation; a
    move back to an earlier state; the messages of each step; the facts
    and each prompt; the ids; the reading of the answers; the server's
-   way through the dialog (a refused step, Back, Create) and the button
+   way through the dialogue (a refused step, Back, Create) and the button
    and note in the interface.
 
 Plan (10.37).
@@ -17187,7 +17187,7 @@ Plan (10.37).
    session, replace_model)`, returning its `error` and `review` for the
    tests. 2. `R/pex_app_f.R`: the button in the *Start from* card;
    `.pex_wizard_server()` called in `.pex_server()` beside the D64
-   dialog. `R/pex_app_guided_f.R`: the start note. 3. The web version
+   dialogue. `R/pex_app_guided_f.R`: the start note. 3. The web version
    builds from `R/pex_*.R`, so the new file is in it; it uses shiny,
    base R and the model's functions only. 4. Tests first (8), run to
    fail; then the code; then the files of the app, the guided view and
@@ -17205,18 +17205,18 @@ from other causes takes its share first). Numbers follow their names
 (6), so that inserting a state cannot put a number on the wrong move.
 Nothing is added to the model's format, the engine or the files, so the
 report, methods, R script, links and changes work on the model as on any
-other. D85's rules hold: the dialog is in both views, and the guided
+other. D85's rules hold: the dialogue is in both views, and the guided
 view adds only text. No package is added. The frozen test of the guided
-notes fixes the set of their names, so the start note names the dialog
-and no note is added; the dialog's text is in both views, as D64's is.
+notes fixes the set of their names, so the start note names the dialogue
+and no note is added; the dialogue's text is in both views, as D64's is.
 The builder refuses answers that name a state or strategy that is not
 there (a move from death, an effect of the comparator or on a move of 0,
-a cost of death), which the dialog cannot send but R code could.
+a cost of death), which the dialogue cannot send but R code could.
 
 Spec amendments (10.37).
 
 1. *Create* opens the model with `replace_model()`, as spec 6 says and
-   as D64's dialog and the examples do: the app asks first if the
+   as D64's dialogue and the examples do: the app asks first if the
    current model has unsaved changes, and the model starts its own
    history. The design's "as one change that can be undone" was wrong:
    Undo does not bring back the model before it.
@@ -17234,7 +17234,7 @@ Spec amendments (10.37).
    made unique within 60 (`.pex_max_name_chars`).
 
 4. Shiny's number boxes report text that is not a number (such as "1e")
-   as a blank box, which the dialog would take as 0 or as left out: a
+   as a blank box, which the dialogue would take as 0 or as left out: a
    binding of `pex-app.js` (`pexeasy.wizardNumber`, for the boxes of
    class `pex-wz-number`) reports the text, which Next refuses with the
    message of a number, and such a box has a red border.
@@ -17561,7 +17561,7 @@ themselves). (2) CLAUDE.md still listed the clear messages as the next
 step and 56 test fixes: it lists 10.38's follow-ups and 58. (3) The
 roxygen of `?pex_model`'s reactions did not say what `condq` must be: it
 says `TRUE` or `FALSE`. (4) `in_block` is written with `function`: no
-change, as it is a named helper, as are its neighbors.
+change, as it is a named helper, as are its neighbours.
 
 ### 10.39 Values checked in WARDEN's R helpers and random streams
 
@@ -17831,7 +17831,7 @@ bootstrap samples of a regression, the samples of a Bayesian survival
 model. Submissions to NICE usually take an NMA's samples into the PSA as
 they are. PEx Easy draws each parameter from a named distribution (D17),
 with correlations by a Gaussian copula (D53, D65), so a set of samples
-has to be summarized by means, standard errors and correlations, which
+has to be summarised by means, standard errors and correlations, which
 loses the skewness of each parameter and any dependence that is not
 linear. hesim takes samples with `custom()` (a matrix with a column per
 parameter), and BCEA and voi work from samples. 10.41 lets a model hold
@@ -17955,7 +17955,7 @@ Specification (10.41a).
 
 Plan (10.41a). (a) Write the test blocks; run them: they fail. (b)
 `R/pex_model_f.R`: the section's columns and the distribution,
-`pex_model()`'s argument and normalizer, `.pex_check_samples()` (called
+`pex_model()`'s argument and normaliser, `.pex_check_samples()` (called
 by `.pex_check_parameters()`, so that every model type and
 `pex_sample_parameters()` check the sets), the correlations' refusal,
 `pex_set_samples()`. (c) `R/pex_analysis_f.R`: the sets' rows and draws
@@ -18036,7 +18036,7 @@ says. (4) A parameter renamed in the app's grid kept its old name in the
 samples, which then gave two errors: the samples follow the rename
 (`.pex_grid_set_formula_names()`; no grid to show again). (5) The
 methods of a scenario's PSA said that a parameter the scenario changes
-was centered on its new value, also when it is drawn from a set: they
+was centred on its new value, also when it is drawn from a set: they
 now say, as for a uniform parameter, that the scenario's value was not
 used. No test covers (4) and (5); 10.41b's tests of the app will cover
 the rename.
@@ -18246,7 +18246,7 @@ medians of 22.2 and 16.7 months against the true 22.0 and 16.7.
 - The figure never leaves the browser: an image file chosen or dropped
   on the page, or a screenshot pasted. The browser shows it and sends R
   only the positions clicked, in the image's pixels, and for a trace the
-  runs of the curve's colour in each column. R keeps the digitizer's
+  runs of the curve's colour in each column. R keeps the digitiser's
   state (the axes and the points), works out times and survival, and
   tells the browser what to draw. The rules are thus in R, tested like
   the rest of the app, and the same in the desktop and web versions.
@@ -18413,7 +18413,7 @@ Specification (10.42a).
    - The pointer line: "Time 12.31, survival 0.853" with the map's
      digits; empty without a map or off the figure.
 7. `.pex_fit_ui()`: the published panel's paragraph begins "Read the
-   curve off its figure below, or with a digitizer such as
+   curve off its figure below, or with a digitiser such as
    WebPlotDigitizer, clicking both ends of each drop, and paste the
    points"; the section follows it. `.pex_ui()` loads
    `pexeasy/pex-digitize.js`; `pex.css` styles the view.
@@ -18449,16 +18449,16 @@ Specification (10.42b).
 3. The browser, in *Trace a curve* with a region from R, draws the
    region's pixels on a canvas filled with white, so that transparent
    pixels read as the page shows them. The background is the region's
-   most common color (counted on at most about 250,000 of its pixels,
-   spread evenly). The curve's color is the pixel within 3 pixels of
+   most common colour (counted on at most about 250,000 of its pixels,
+   spread evenly). The curve's colour is the pixel within 3 pixels of
    the click farthest from the background, if at least 48 from it, and
-   else there is none (distances between colors are Euclidean, with
+   else there is none (distances between colours are Euclidean, with
    red, green and blue from 0 to 255). A pixel is the curve's when its
-   distance from that color is at most half the distance between the
-   curve's color and the background's. The browser sends `dg_trace` =
+   distance from that colour is at most half the distance between the
+   curve's colour and the background's. The browser sends `dg_trace` =
    {x, y, runs}: for each column of the region, the curve's runs of
    rows as [top, bottom, top, bottom, ...] (rows from 0, both ends in
-   the run), none without a color. Without a region, or with another
+   the run), none without a colour. Without a region, or with another
    mode chosen in the page, the click goes as `dg_click`.
 4. `.pex_dg_trace(runs, region, click)`: the step function traced, in
    pixels, as a list: `steps`, a data frame of `x0`, `x1` (its first and
@@ -18614,7 +18614,7 @@ between 25% and 100%. (5) An image without a size was called too large,
 and any type of image was taken while the messages named four: PNG,
 JPEG, GIF, WebP and BMP are taken and named, and an image without a size
 "could not be read". (6) A file let go beside the box made the browser
-open it in place of the app: while the digitizer shows, a file let go
+open it in place of the app: while the digitiser shows, a file let go
 where nothing takes files is refused. (7) Two one-line helpers used
 `function()`: they use `\()`. (8) Clicks 9.6 pixels apart were "10
 pixels apart": the distance is rounded down. The walkthrough, run again,
@@ -18622,7 +18622,7 @@ showed fixes 1, 3, 4, 5 and 6: a point refused for a first time of -10
 lost its red when Put succeeded with 0; the axes completed by the second
 time typed chose *Click points*; a figure 4,000 pixels wide opened at
 25%; a text file was refused with the new message; a file let go beside
-the box was refused. The digitizer's blocks and the fit file pass again,
+the box was refused. The digitiser's blocks and the fit file pass again,
 the app file fails only where it failed at 10.41b, and the web check
 passes (101 s).
 
@@ -18638,8 +18638,8 @@ the mode chosen when the axes are set: the 10.42a server block expects
 it (choosing *Trace a curve* is D128 [discuss] (3)). (2) The region's
 top reaches the survival axis's top, 1 or 100, even when the higher
 click's survival is lower, so that the curve above it is traced. (3)
-The background is the region's most common color, not the image's: a
-ggplot2 panel is gray within white margins. Transparent pixels read as
+The background is the region's most common colour, not the image's: a
+ggplot2 panel is grey within white margins. Transparent pixels read as
 on white, a click near nothing at least 48 from the background (of 441
 at most) finds no curve, and at most about 250,000 pixels are counted.
 (4) The line's width is the median of all the runs in the 11 columns,
@@ -18662,8 +18662,8 @@ Results (10.42b). The six new blocks pass (152 expectations in the
 file's 12 blocks) with no change to them. The desktop walkthrough traced
 both arms of R's figure of two arms (81 and 95 events, marks of
 censoring, a legend) drawn three ways: in R's look, on a transparent
-background, and in ggplot2's (a gray panel, white grid lines, its
-colors, lines 1.4 wide). It changed items 4 and 5 above. (1) A click on
+background, and in ggplot2's (a grey panel, white grid lines, its
+colours, lines 1.4 wide). It changed items 4 and 5 above. (1) A click on
 a long run started at the nearest short run beside it, which on one arm
 was a pixel of a mark that led nowhere, so the trace stopped at time 32
 going left: it starts at the centre of the run clicked. (2) A step ended
@@ -18713,9 +18713,9 @@ axis turned by more than half a degree, saying what to do (item 2); an
 upright figure's axes clicked 3 pixels off over 540 pass. Tracing
 turned figures is D128 [discuss] (6) and (7). (2) A black curve's
 tolerance takes in mid-gray: on R's figure of a black arm beside a
-gray40, gray50 or gray60 one, both arms traced as colored ones do
+grey40, grey50 or grey60 one, both arms traced as coloured ones do
 (0.0042 and 0.006 from the true curves on average, the true events); a
-tighter tolerance would lose thin black lines, whose edges are gray, so
+tighter tolerance would lose thin black lines, whose edges are grey, so
 the help, NEWS, the guided note and D128 name the case. (3) A click on
 a one-sided tick (Stata's) more than three line widths tall started off
 the line, and the walk away from the tick stopped with a wrong note
@@ -19068,7 +19068,7 @@ the warning wherever it is. Simulation formulas also have functions of
 their own with arguments that can be negative: the means and locations
 of the normal, lognormal and logistic distributions (stats' `qnorm()`,
 `rlnorm()`, `qlogis()` and the others; WARDEN's `qcond_norm()` and
-`qcond_lnorm()`), a Gompertz shape and the generalized gamma's `mu` and
+`qcond_lnorm()`), a Gompertz shape and the generalised gamma's `mu` and
 `Q` (flexsurv's), `mvrnorm()`'s `mu`, `draw_tte()`'s coefficients,
 which by distribution are on the log scale, a mean, a Gompertz shape or
 a `Q` (`R/calculator_f.R`), with `beta_tx` where it is subtracted from
@@ -20122,7 +20122,7 @@ Next (10.51): R CMD check after 10.41 to 10.50.
 Design (10.51). The package was last checked with R CMD check in 10.40
 (0 errors, 0 warnings, 1 note from the container: the installed size).
 Batches 10.41 to 10.50 have since added sets of PSA samples (in R and
-the app), the digitizer and its tracing of curves, waning effects and
+the app), the digitiser and its tracing of curves, waning effects and
 curves built per cycle, clearer messages for table columns, sections
 given as lists of columns, checks of `draw_tte()`'s and of poisgamma's
 arguments, the example of recurrent events and rdecision's Markov
@@ -20172,7 +20172,7 @@ Design (10.52). The app's grid marks a number cell red, "Not a number",
 unless its text is in decimal notation: an optional sign, digits with an
 optional point (or a point and digits), and an optional e or E with a
 whole number (`NUMBER` in pex-grid.js; `.pex_number_pattern` in R, which
-the fit card and the digitizer use). The server reads the same text with
+the fit card and the digitiser use). The server reads the same text with
 `as.numeric()`, which also reads hexadecimal text ("0x1A" is 26) and an
 exponent without digits ("1e", "1e+" and "1e-" are 1, "2.5e" is 2.5). So
 a cell the grid marks red can hold a number of the model: a cost typed
@@ -20199,7 +20199,7 @@ be finite ("1e999"), which the server refuses.
 Not changed: formulas, which are R code (D21), where "0x1A" is R's
 hexadecimal constant and "1e" a syntax error; `pex_settings()` and
 `pex_analysis_settings()`, which take numbers only; the boxes of the fit
-card and of the digitizer, which already read with the pattern and also
+card and of the digitiser, which already read with the pattern and also
 take the minus sign and spaces of PDFs (`.pex_typed_text()`).
 
 Specification (10.52).
@@ -20217,7 +20217,7 @@ Specification (10.52).
    `read.table()` would make numbers holding a value `.pex_as_number()`
    does not read stays text.
 4. `.pex_samples_columns()`, `.pex_read_pasted()`, `.pex_parse_matrix()`,
-   `.pex_parse_patients()`, `.pex_parse_starts()` and the wizard's dialog
+   `.pex_parse_patients()`, `.pex_parse_starts()` and the wizard's dialogue
    read text with `.pex_as_number()`; their messages stay as they are.
 5. The grid: `NUMBER` written as `.pex_number_pattern`, and a value whose
    `Number()` is not finite marked as not a number; a test checks that
@@ -20655,7 +20655,7 @@ in UTF-8 and C sessions); 4, 5 and 6 their blocks. The existing
 download blocks read the CSV files back with `read.csv()` and are
 unchanged by 6, which writes the same bytes in a UTF-8 session. Speed:
 `.pex_utf8()` sees only the distinct values of each column, and every
-check is vectorized; `.pex_as_model()` of the largest example is timed
+check is vectorised; `.pex_as_model()` of the largest example is timed
 before and after, and `.pex_write_csv()` must not be slower than
 `write.csv()`. The web build: `l10n_info()`, `iconv()`, `validUTF8()`,
 `Encoding()`, `enc2utf8()` and `sprintf()` are base R, and webR's
@@ -20754,7 +20754,7 @@ approximation with a prior sample size, which the design weighs.
 ### 10.55 dampack's vignette "Value of Information" (D136)
 
 Design (10.55). dampack's vignette "Value of Information"
-(dampack 1.0.2.1000) analyzes its example PSA, `example_psa`: 10,000
+(dampack 1.0.2.1000) analyses its example PSA, `example_psa`: 10,000
 samples of the costs and effects of three strategies (chemotherapy,
 radiotherapy and surgery) and of eight parameters. It computes the EVPI
 at 15 thresholds, the EVPPI of the probabilities that surgery and
@@ -20777,7 +20777,7 @@ The EVPI is compared already (D45). Of the rest:
   to 0.14 standard errors.
 - EVSI: `calc_evsi()` takes the Gaussian approximation of Jalal and
   Alarid-Escudero (2018, doi:10.1177/0272989X17715627): the EVPPI's
-  regression predicted with each smooth's basis shrunk toward its mean
+  regression predicted with each smooth's basis shrunk towards its mean
   by sqrt(n / (n + n0)), where n0 is the prior's "effective sample
   size", here 50 for both parameters. `pex_evsi()` simulates the
   study's data (D106); for two probabilities its design "trial_binary"
@@ -20919,7 +20919,7 @@ samples, in R (10.56a) and in the app (10.56b).
   need a model, the report, the methods and the budget impact, to
   refuse the PSA plainly.
 - The effects are called QALYs in the results, as everywhere in PEx
-  Easy: a PSA of life years is analyzed per life year, though the
+  Easy: a PSA of life years is analysed per life year, though the
   results say QALYs (D137 (1)). The PSA has no life years (its summary
   gives NA), undiscounted results or costs by year.
 - Parameters are named as their columns are, spaces and all, unlike a
@@ -21417,7 +21417,7 @@ Generation", the last of its vignettes outside the cross-check.
 Design (10.58). dampack's vignette "Probabilistic Sensitivity Analysis:
 Generation" draws 100 samples of 15 parameters with `gen_psa_samp()`
 (beta, log-normal, gamma and truncated normal distributions, each in
-one of dampack's parameterizations), runs a Sick-Sicker model on each
+one of dampack's parameterisations), runs a Sick-Sicker model on each
 with `run_psa()`, which gives each sample's costs, QALYs, life years
 and net benefits at 100,000 per QALY of three strategies, and makes
 them a PSA with `make_psa_obj()`. Its base case and model functions
@@ -21441,7 +21441,7 @@ Two checks follow, both exact:
   3e-15 of their size, its QALYs and life years within 8e-14, and the
   acceptability at 100,000 was the same (0.46, 0.54 and 0).
 - The distributions: PEx Easy gives a distribution by a value and a
-  standard error, dampack by its parameterizations. The vignette's beta
+  standard error, dampack by its parameterisations. The vignette's beta
   "a, b" is PEx Easy's beta with mean a / (a + b) and standard error
   sqrt(a b / ((a + b)^2 (a + b + 1))); its gamma "shape, scale" is PEx
   Easy's gamma with mean shape x scale and standard error sqrt(shape) x
@@ -21539,7 +21539,7 @@ benefits were compared only through their means: each strategy's sample
 is now the one with the largest relative difference, so if it agrees
 every sample does, and its net benefit is compared too (3 more rows: 27
 and 22, 49 in all; the CSV holds 6,738 numbers); (2) the check of the
-distributions' parameterizations stopped with `stopifnot()`'s message:
+distributions' parameterisations stopped with `stopifnot()`'s message:
 now a plain `stop()`; (3) the guide said that dampack offers its
 truncated normal for utilities, which only its vignette does; (4) the
 article's bullet on the unread draws could be read as every parameter
@@ -22073,7 +22073,7 @@ and a WARDEN simulation of an illness-death model against `pmatrix.fs()`
 and `totlos.fs()`. What the vignettes add, with what a probe gave:
 
 - The user guide fits seven models of `bc` by group: fs1 (Weibull), fs2
-  (generalized gamma), fs3 (fs2 with the group on sigma too), sp1 (a
+  (generalised gamma), fs3 (fs2 with the group on sigma too), sp1 (a
   spline on the odds scale, 1 knot), sp2 (sp1 with the group on gamma1),
   sp3 (on the hazard scale, 1 knot) and sp4 (sp3 with the group on
   gamma1 and gamma2), with a table of their -2 log-likelihoods, numbers
@@ -22123,10 +22123,10 @@ and `totlos.fs()`. What the vignettes add, with what a probe gave:
   from flexsurv's hazards and survival, which `integrate()` gives to
   1e-10; `pmatrix.simfs()` with 100,000 people agrees with those within
   two standard errors.
-- The standardized survival vignette fits `model.weibull.sep`, weibullPH
+- The standardised survival vignette fits `model.weibull.sep`, weibullPH
   by group2 (Good, Medium/Poor) with the group on the shape too, and
   plots `standsurv()`'s survival, hazard and restricted means by group2.
-  With group2 the only covariate, each standardized curve is its
+  With group2 the only covariate, each standardised curve is its
   group's: PEx Easy's survival at 1 to 7 years is exact and its
   restricted means, `pex_horizon()`'s undiscounted life years at a
   utility of 1, within 3.9e-6 (weekly cycles) and 1.0e-6 (half-weekly).
@@ -22153,7 +22153,7 @@ interval, as PEx Easy shows the hazards only of curves it fits (compared
 in "Curves fitted to data"); intervals by simulation (`summary(B =
 10000)`, `standsurv()`'s bootstrap and delta method); sp3's coefficients
 against `coxph()`'s; the GBSG2 example (TH.data is not installed); right
-truncation; mixtures; mstate; `simfinal_fmsm()`; and the standardized,
+truncation; mixtures; mstate; `simfinal_fmsm()`; and the standardised,
 expected and relative survival over ages: PEx Easy's curves are at given
 covariate values (see `pex_survival_fit()`), and these need ages and a
 life table that `bc` does not have (the vignette simulates the ages).
@@ -22164,7 +22164,7 @@ above and the first-order error of one move a cycle; (b) a formula
 helper for those exits, so that a user need not write the formula; (c)
 probabilities that allow two moves in a cycle, such as the matrix
 exponential of a cycle's hazards, which make the error of an
-illness-death model second order; (d) standardized curves, the mean of
+illness-death model second order; (d) standardised curves, the mean of
 the curves of the people of a data set, in `pex_survival_fit()`. (a) is
 chosen; (b) is the next batch, 10.63; (c) and (d) go to D141 as
 [discuss].
@@ -22283,7 +22283,7 @@ own; (3) the table of conventions gave `pex_horizon()`'s life years by
 the trapezoid rule and flexsurv's restricted means by `integrate()`: now
 with the default correction, and for most distributions (an
 exponential's is a closed form); (4) the article left out the hazard
-that the standardized survival vignette shows; (5) single-line functions
+that the standardised survival vignette shows; (5) single-line functions
 written with `function()` (`median_weibull` in the block, two of the
 article's helpers) now use `\()`, as CLAUDE.md asks; (6) the
 specification's check name and sp1's reference differ from the block:
@@ -22550,7 +22550,7 @@ Main answers. The 67 test changes of 5.1 may be made as written when
 building resumes, without test runs while building (A1). WARDEN's
 mistakes are corrected in PEx Easy's copy, each change listed in
 `inst/COPYRIGHTS`; copying and changing code with credit is allowed
-where licenses allow it (A2, A2a). Reports to WARDEN's author and to
+where licences allow it (A2, A2a). Reports to WARDEN's author and to
 other packages, heemod's vignettes included, are drafted for the user to
 send (A3). The website is planned now and CRAN later: one source, two
 builds, the web app from PEx Easy's own files, the corrected engine
@@ -22690,9 +22690,9 @@ of a simulation with errors.
   or *Start a new model*, as any model does.
 - Run: on the web, *Run simulation* and the buttons that would run a
   simulation's analyses (DSA, scenarios, subgroups, PSA, repeated runs)
-  open the dialog *Run this simulation on your computer* when the model
+  open the dialogue *Run this simulation on your computer* when the model
   has no errors; with errors, the notification says to fix them, as now.
-  The dialog offers two ways. *In PEx Easy, with every result and
+  The dialogue offers two ways. *In PEx Easy, with every result and
   analysis*: a button that downloads the model file, as *Save model*
   does (so the model is then saved), and the lines to run in R, which
   install remotes, shiny, bslib and jsonlite, install PEx Easy from
@@ -22726,12 +22726,12 @@ Plan.
    the line on results says that a simulation runs when *Run simulation*
    is pressed only in the local version.
 2. New, outside the server: `.pex_github_repo` ("aaqibsh/PExEasy"),
-   `.pex_web_run_note` and `.pex_run_elsewhere_dialog(stub)`, the dialog
+   `.pex_web_run_note` and `.pex_run_elsewhere_dialog(stub)`, the dialogue
    with its two download buttons, `dl_json_run` and `dl_r_run`, and its
    lines with the files' names.
 3. `.pex_server()`: *Start a new model* offers the simulation type on
    the web; `run_elsewhere()` gives the notification of
-   `cannot_simulate()` for a model with errors and shows the dialog
+   `cannot_simulate()` for a model with errors and shows the dialogue
    otherwise; the `run_sim` observer and `start_analysis()` call it on
    the web, before any run; `need_results()` and the Status badge give
    the web note; `dl_json_run` joins the loop of *Save model*, and
@@ -22745,7 +22745,7 @@ Plan.
    simulation* does in each version.
 6. `tools/check_pexeasy_web.R` and `tools/check_pexeasy_web.js`:
    `expected$simulation` (the file, the model's name, R's model file and
-   script, the dialog's title) replaces `expected$refusal`; the step
+   script, the dialogue's title) replaces `expected$refusal`; the step
    "simulation refused" becomes "simulation opened", as above, and the
    header comments say so.
 7. Documents: NEWS.md, the article's passages on the web version and
@@ -22762,14 +22762,14 @@ in the two versions:
 - "the web version gives no files for a simulation with errors"
 - "the R script of a simulation with errors says why it cannot be
   written"
-- "the dialog to run a simulation names its files and DESCRIPTION's
+- "the dialogue to run a simulation names its files and DESCRIPTION's
   repository"
 - "the web sources check, save and script simulations without the
   installed package"
 
 Plan review, against the specification and the rules:
 
-- The web build still names only shiny, bslib and jsonlite: the dialog's
+- The web build still names only shiny, bslib and jsonlite: the dialogue's
   lines are text, and "the web sources name only the packages the web
   version uses" reads code only.
 - Nothing on the web calls `simulate()`: the `run_sim` observer and
@@ -22778,14 +22778,14 @@ Plan review, against the specification and the rules:
   `.pex_check_and_run()` makes that a check, so the web never reaches
   WARDEN; `.pex_des_web_refusal` stays as that safety net, with its
   test.
-- No new dependency; tags from `shiny::tags`; the dialog is built
+- No new dependency; tags from `shiny::tags`; the dialogue is built
   outside the server, so a test reads it whole.
 - The repository's name is in one place, which a test keeps equal to
   DESCRIPTION's URL, so a move to another account at the launch (D145)
   is one change.
-- Download buttons in a dialog: Shiny binds a dialog's outputs when it
+- Download buttons in a dialogue: Shiny binds a dialogue's outputs when it
   opens, and `pex-web.js` handles download links anywhere on the page,
-  so they work in Shinylive. A browser probe of the dialog, with the
+  so they work in Shinylive. A browser probe of the dialogue, with the
   local server and the web option, checks it now, and the web check at
   the testing step.
 - D144: the new blocks run alone; the existing blocks that change wait
@@ -22833,8 +22833,8 @@ only in items 70 to 75 (eight expectations); item 76 passes as
 written, and `test-pex_app_guided_f.R` fails only in item 68. A
 browser probe, with the local server and the web option, opened
 `warden_ssd` from its file: the 20 examples offered, the Status
-panel's note, the dialog, both downloads the same as R's files, the
-dialog closed, nothing to save and no console or page error. Also
+panel's note, the dialogue, both downloads the same as R's files, the
+dialogue closed, nothing to save and no console or page error. Also
 changed: `run_pexeasy()`'s help and two comments that said simulations
 were desktop only, and NEWS, the article, PLAN.md, CLAUDE.md and the
 function index. The web check runs at the testing step (D144).
@@ -23286,7 +23286,7 @@ R's largest integer, and PEx Easy refuses them first
 (`.pex_des_seed_max()`: the settings' check, `.pex_des_engine()` and
 `pex_replicate()`). The R script of a simulation loads WARDEN and says
 that it gives the base case with the same patients; the web version's
-dialog, `pex_to_r_script()`'s help and the article say that it needs
+dialogue, `pex_to_r_script()`'s help and the article say that it needs
 only WARDEN.
 
 Design. The streams of L'Ecuyer-CMRG (`parallel::nextRNGStream()`, a
@@ -23356,7 +23356,7 @@ Specification.
    of its own, so that with `library(PExEasy)` in place of
    `library(WARDEN)` the script gives PEx Easy's results, and that
    WARDEN 2.0.6 from CRAN draws other numbers, so its results differ
-   from PEx Easy's. The web version's dialog, `pex_to_r_script()`'s
+   from PEx Easy's. The web version's dialogue, `pex_to_r_script()`'s
    help and the article say the same.
 8. The methods text of the repeated runs says how they are seeded now:
    each run's patients take the streams after the previous run's, so
@@ -23400,7 +23400,7 @@ Plan.
    - `test-pex_des_f.R`: a seed up to 2,147,483,647 is accepted whatever
      the patients, and repeated runs with that seed run; the script's
      header names `library(PExEasy)` and WARDEN from CRAN;
-   - `test-pex_app_f.R`: the dialog says the same;
+   - `test-pex_app_f.R`: the dialogue says the same;
    - `test-pex_methods_f.R`: the methods of repeated runs say how their
      patients are drawn.
 2. `R/run_sim.R`: `rng_states()`; `run_sim()` as specified; its help.
@@ -23506,7 +23506,7 @@ E7's changes to expected numbers and tests (each checked first):
 Code review (high): one finding, fixed. A seed PEx Easy takes can be
 too large for WARDEN from CRAN (above 2147483647 / (1007 + 349 x
 patients), 6,135 for 1,000 patients): the script's first lines say so
-for such a seed and name CRAN's limit; the dialog mentions it; a new
+for such a seed and name CRAN's limit; the dialogue mentions it; a new
 test block checks 6,135 and 6,136.
 
 Two tests of this batch's test step changed, with the user's approval
@@ -23708,7 +23708,7 @@ Specification.
    decompression, types), the HTML report and the methods (escaping,
    no scripts), the R scripts the app writes (text written into code),
    the files the app reads (samples, a PSA, curves' points) and the
-   digitizer's image.
+   digitiser's image.
 8. Fixes as above; NEWS for what users see; the documents; commit and
    push. Then the draft pull request, once Actions are on.
 
@@ -23836,7 +23836,7 @@ Specification of the fixes.
 
 Plan.
 
-1. Tests first, next to their neighbors: the parser (app), the
+1. Tests first, next to their neighbours: the parser (app), the
    report's and the methods' wording, the streams (`test-run_sim.R`),
    the CSV, the link, the engines' limit (with a smaller limit through
    `local_mocked_bindings()`), the nesting.
@@ -23993,9 +23993,9 @@ title and the web app's title describe cohort models only (written
 before trees and simulations); the README's list of packages stops at
 mgcv. Nothing public says how data is handled beyond "models never
 leave your computer", that results come with no warranty, or where to
-report a problem, and the app shows no license notice (GPL 3's
+report a problem, and the app shows no licence notice (GPL 3's
 "Appropriate Legal Notices" for an interactive program: a copyright
-notice, no warranty, the license and how to read it). The repository
+notice, no warranty, the licence and how to read it). The repository
 has no issue forms; its Issues are off. `?PExEasy` and the README do
 not mention D150's event limit, which `inst/COPYRIGHTS` lists.
 
@@ -24019,7 +24019,7 @@ Design. One page holds the launch information, *About PEx Easy*
 (`vignettes/articles/about.Rmd`, "About" in the site's menu); the
 README gives each part in a sentence or two with a link to it, and
 the app's Help page has a card *About PEx Easy* with the same parts
-in short and the license notice, so that a visitor who opens the app
+in short and the licence notice, so that a visitor who opens the app
 from a link sees them too. The project's address lives only in
 DESCRIPTION: the About page reads it from there and shows it once it
 is not the placeholder (`@example.com`), and the README, the card and
@@ -24042,7 +24042,7 @@ Specification.
    report a problem (Issues, public, no patient data or confidential
    models; the project's address from DESCRIPTION once it is not the
    placeholder, else a sentence that it is to come); who makes PEx
-   Easy (the maintainer is not named for now); license and credits
+   Easy (the maintainer is not named for now); licence and credits
    (GPL 3, WARDEN's authors, the methods of `inst/COPYRIGHTS`, the
    packages it runs on); citing; running PEx Easy on a server (D150:
    a time and memory limit per R process, one session per process).
@@ -24052,12 +24052,12 @@ Specification.
    the WARDEN section names the event limit; README.md knitted.
 3. App, Help page: a card *About PEx Easy* (`.pex_about_card()`): the
    version, the model types, the data (web or desktop), the results,
-   reporting (Issues and the page's section) and the license notice
+   reporting (Issues and the page's section) and the licence notice
    with its link; links open in a new tab. `.pex_site_url`, the
    website's address, kept equal to DESCRIPTION's by a test.
 4. The web version's welcome: "Your models stay on your computer:
    PEx Easy runs in this page and sends them nowhere. Help > About PEx
-   Easy says more, with the license and how to report a problem."
+   Easy says more, with the licence and how to report a problem."
 5. `.github/ISSUE_TEMPLATE/`: a form for problems and one for ideas,
    each opening with the warning on patient data and confidential
    models and a required tick that the report has none; blank issues
@@ -24284,7 +24284,7 @@ will correct it pre my view too (for me too)".
 
 - **Results.** The new test passes against a copy of the current
   package installed in a scratch library (2 tests, 8 expectations); it
-  passes at once, as it pins the engine's behavior that the article now
+  passes at once, as it pins the engine's behaviour that the article now
   relies on. The article, knitted with that copy, gives undiscounted
   QALYs 6.03 and 4.00, discounted QALYs 5.07 and 3.59 and, after its
   own post-processing, life years 6.50 and 4.67, each equal to the
@@ -24297,7 +24297,7 @@ will correct it pre my view too (for me too)".
   expectations) and `test-pex_io_f.R` (45, 305) pass; the function
   index matches. `test-pex_app_f.R` has two failures, both from 11.12:
   the block "the About card gives the version, the data, the warranty,
-  reporting and the license" expects the card's old link to the About
+  reporting and the licence" expects the card's old link to the About
   page and every link of the card to open in a new tab, which the email
   link does not (a `mailto:` link in a new tab leaves an empty tab), and
   11.12 ran only the card's three newer blocks. 11.12's own block needs
@@ -24322,7 +24322,7 @@ r-universe is good go ahead".
   packages appear within about an hour, and each push rebuilds them.
   The default branch is WARDEN's code until the merge, so the user sets
   it up after the merge, before the trial. (2) The README and the web
-  version's dialog for running a simulation give R-universe's line
+  version's dialogue for running a simulation give R-universe's line
   first, with CRAN for the dependencies, and keep
   `remotes::install_github()` for those with compilers. The universe's
   address follows the repository's owner, so it is derived from
@@ -24331,22 +24331,22 @@ r-universe is good go ahead".
   reminded before the release, after the trial (PLAN.md 7.7, the
   release's task, CLAUDE.md).
 - **Specification.** `.pex_universe_url` is
-  `https://<owner>.r-universe.dev`, the owner lowercase. The dialog's
+  `https://<owner>.r-universe.dev`, the owner lowercase. The dialogue's
   first line: `install.packages(c("PExEasy", "shiny", "bslib",
   "jsonlite"), repos = c("<universe>", "https://cloud.r-project.org"))`;
   its paragraph names R-universe and the GitHub line with what it
   needs.
 - **Plan.** Tests first: a new block expects the universe's line in the
-  dialog and the address made from the repository's owner; the
+  dialogue and the address made from the repository's owner; the
   existing block, which expects `remotes::install_github()` in the
-  dialog, stays as it is and still holds. Then the dialog, the README
+  dialogue, stays as it is and still holds. Then the dialogue, the README
   (knitted), NEWS, PLAN.md 7.7, CLAUDE.md and the index.
-- **Plan review.** The web check compares no text of this dialog with
+- **Plan review.** The web check compares no text of this dialogue with
   R's beyond what the tests check. The universe does not exist until
   the user sets it up after the merge; until then the README's GitHub
   line works, and the trial checks the R-universe line.
 - **Results.** Against a copy of the current package in a scratch
-  library: the dialog's three blocks pass (14 expectations, the new one
+  library: the dialogue's three blocks pass (14 expectations, the new one
   included, the existing ones unchanged), as do the web version's 14
   blocks that load the sources or open simulations (112) and three of
   the About card's four blocks; 11.10's block of the card keeps its two
@@ -24359,10 +24359,10 @@ r-universe is good go ahead".
   platform and say that where R-universe has no ready-made copy (an
   older version of R, or Linux), R builds PEx Easy. The function index
   matches. The big checks wait for the trial (D144).
-- **Code review against the plan.** The GitHub line stays in the dialog,
+- **Code review against the plan.** The GitHub line stays in the dialogue,
   so the existing test holds unchanged; the address is derived from the
   repository's owner, so it changes in one place; "the first two" lines
-  of the dialog now hold one call written over two lines, which the
+  of the dialogue now hold one call written over two lines, which the
   paragraph's wording still fits. No findings.
 
 ## 11.15 The email address in a new tab, and the example counted backward
@@ -24468,7 +24468,7 @@ on this branch, each fix shown failing and then passing before its push.
    runs keep each run's yearly costs": element 15 differed in its last
    bit, 608437.03632965009 against ...4997). The runners install
    OpenBLAS 0.3.32 as R's BLAS. The engine summed the cycles of a
-   tunnel as matrix products (`x %*% ones`), and an optimized BLAS
+   tunnel as matrix products (`x %*% ones`), and an optimised BLAS
    sums a row in another order when the matrix has more rows, so a
    run's results changed with the runs computed alongside it (the
    engine's chunks of runs, `max_cells`). Reproduced here with OpenBLAS
@@ -24512,7 +24512,7 @@ on this branch, each fix shown failing and then passing before its push.
    of bounds. R CMD check keeps only the output's last lines, so the
    failures' values and the test that stopped are not known. WARDEN's
    compiled code has not changed since 8.1 and compiles without
-   warnings (clang and gcc, uninitialized values included); built with
+   warnings (clang and gcc, uninitialised values included); built with
    AddressSanitizer and UndefinedBehaviorSanitizer, the tests of its
    queues, resources, compiled helpers and constrained engine pass here
    with no report. The check workflow has a temporary step for macOS:
@@ -24524,7 +24524,7 @@ on this branch, each fix shown failing and then passing before its push.
    never came, so it stopped in one of the 51 tests from line 1230 on.
    The full test file passes here under AddressSanitizer and
    UndefinedBehaviorSanitizer (1,128 expectations), and valgrind's
-   memcheck finds no error (uninitialized values included) in the two
+   memcheck finds no error (uninitialised values included) in the two
    tests that failed or in the tests of WARDEN's queues, resources,
    compiled helpers and constrained engine (186 tests). On a54d5c7 the
    check stopped at the same place, after the print of the test at 1217,
@@ -24886,7 +24886,7 @@ this (he will work on my laptop) / It's cloud flare".
    apostrophes stay as they were: only the links and their lines'
    wrapping change); `?PExEasy` by `devtools::document()`.
 7. **Testing.** The new test, the test of DESCRIPTION's address, the
-   About card's and the simulation dialog's pass (4, 2, 17 and 8
+   About card's and the simulation dialogue's pass (4, 2, 17 and 8
    expectations, `LANG=C.UTF-8`); `pkgdown::check_pkgdown()` finds no
    problem; pkgdown's `cname_url()` gives `pexeasy.ipen.page` for the
    new `url`. The pull request's checks run the rest.
@@ -25136,7 +25136,7 @@ Specification (11.20).
    cost of care, a quality of life below 0 or higher in a worse state);
    with results also more than 5% alive at the end and the check of
    chance.
-5. The dialog: `wz_type` in step 3, the cycle shown for a Markov model
+5. The dialogue: `wz_type` in step 3, the cycle shown for a Markov model
    and `wz_age_sd` and `wz_patients` for a simulation, with a note on
    the website that simulations run on the user's computer; step 4's
    and step 8's texts by type; the review's last note on the website.
@@ -25154,7 +25154,7 @@ Plan (11.20).
   so that the Markov review gives the same text;
   `.pex_wizard_review_sim(a, results)`; `.pex_wizard_review_people`
   (10,000) and `.pex_wizard_try()`; `.pex_wizard_answers()`; the
-  dialog's step 3, 4 and 8 texts and inputs; `.pex_wizard_review_ui()`'s
+  dialogue's step 3, 4 and 8 texts and inputs; `.pex_wizard_review_ui()`'s
   note.
 - `R/pex_app_guided_f.R`: the Start page's note.
 - Tests (`test-pex_app_wizard_f.R`, new blocks after the Markov ones):
@@ -25165,7 +25165,7 @@ Plan (11.20).
   standard errors); identical strategies give identical results
   (common random numbers); ages within 0 to 100 with the mean and
   spread; the checks of steps 3 to 5; the review with results and on
-  the website; the answers read from the dialog; the dialog's inputs;
+  the website; the answers read from the dialogue; the dialogue's inputs;
   the server builds and opens a simulation.
 - Docs: NEWS, the article's section, D162, CLAUDE.md, the function
   index.
@@ -25173,13 +25173,13 @@ Plan (11.20).
 Plan review (11.20). Against the specification: items 1 and 2 are the
 checks (plan, first bullet); 3 the simulation, built from the parts the
 Markov model uses, so that the questions and their parameters stay one
-code; 4 the review and the run; 5 the dialog and texts. The Markov
+code; 4 the review and the run; 5 the dialogue and texts. The Markov
 model's tests stay as they are and check that the split changes
 nothing. Risks: the review's run on the desktop takes about a second for
 each 1,000 people (measured: 2.3 s for 1,000 with the package's load, 9.5
 s for 10,000), hence the cap; the website must not call `pex_run()` on a
 simulation (it stops there, D146). Checks of this batch: the wizard's
-test file, then the app's and the guided view's, which name the dialog.
+test file, then the app's and the guided view's, which name the dialogue.
 
 Status (11.20, 23 December 2026). Done: the plan's items, with the tests
 written first (`test-pex_app_wizard_f.R`, 13 new blocks; the 16 Markov
@@ -25187,7 +25187,7 @@ blocks unchanged and passing, so the split changed nothing they check).
 Checks run, by the minimal level (D157): the wizard's test file in
 C.UTF-8 and in the C locale, the guided view's and the app's test files
 (one skip, as before), and one walk in Chromium through the desktop
-dialog (step 3 shows the cycle for a Markov model and the people and the
+dialogue (step 3 shows the cycle for a Markov model and the people and the
 ages' standard deviation for a simulation; step 8 ran 500 people and gave
 the facts, the note and two prompts). Edge cases run by hand: death from
 other causes of 0 of 100 (a Gompertz rate of 0 draws Inf, so nobody dies
@@ -25257,7 +25257,7 @@ Specification (11.21).
 5. The reviews count a strategy's one-off cost and drop at the start
    as a difference from the first strategy (no "changes no move and
    costs nothing more" prompt for a strategy with an operation).
-6. The dialog: the tables in steps 6 and 7, with the box ids `wz_c0`
+6. The dialogue: the tables in steps 6 and 7, with the box ids `wz_c0`
    (strategy), `wz_ca` (state), `wz_d0` and `wz_w0` (strategy), `wz_da`
    and `wz_wa` (state); the reader reads only the rows the tables show,
    leaves out a drop whose two boxes are blank and takes a blank box of
@@ -25287,7 +25287,7 @@ Plan (11.21).
 
 Plan review (11.21). Against the specification: 1 is the tidy answers
 and the reader; 2 the checks; 3 the parts; 4 the two builders; 5 the
-reviews; 6 the dialog. The existing tests do not set the new answers,
+reviews; 6 the dialogue. The existing tests do not set the new answers,
 so they check that the models are built as before. Risks: WARDEN must
 count an instant value set just before `end` (the reaction runs before
 the event is recorded; checked by the test of the event counts); a
@@ -25295,7 +25295,7 @@ drop's QALYs are negative, which outcomes allow; the reader must not
 read a box of a row the table no longer shows (Shiny keeps the last
 value of a removed input). Checks of this batch: the wizard's test file
 in C.UTF-8 and C, then the app's and the guided view's test files and
-one walk through the desktop dialog.
+one walk through the desktop dialogue.
 
 Status (11.21, 23 December 2026). Done: the tests above, then the
 implementation, which passes them. One change to a test at the testing
@@ -25307,7 +25307,7 @@ difference of two cells of the trace, carried the trace's column name
 lines of the tests are wrapped, with the same strings. Checks, as D157 asks: the wizard's test file in C.UTF-8 and C
 (no failures), the app's and the guided view's test files (no failures;
 the usual skip of the missing-shiny test) and one walk through the
-desktop dialog to a simulation: step 6 shows the one-off cost of each
+desktop dialogue to a simulation: step 6 shows the one-off cost of each
 strategy at the start and of arriving in each state reached (Healthy,
 Sick and dying), step 7 the drops of the same rows but death, a drop
 without its weeks stops Next with its message, the review counts the
@@ -25393,7 +25393,7 @@ Specification (11.22).
    how they are drawn.
 5. Step 8's facts and prompts of the design, and the number of people
    it simulates.
-6. The dialog: the step 2 list (`wz_events`), the tables of steps 4 and
+6. The dialogue: the step 2 list (`wz_events`), the tables of steps 4 and
    5 (box ids `wz_ev` (event, state) and `wz_rr` (strategy, event)),
    and the rows of steps 6 and 7 (`wz_ce`, `wz_de`, `wz_we`, by event);
    the reader reads only the rows the tables show.
@@ -25420,7 +25420,7 @@ Plan (11.22).
   age, answers = NULL)` (the answers give the events per person) and
   `.pex_wizard_review_sim()`, both sorting their prompts by step;
   `.pex_wizard_review_patients(a)` used by `.pex_wizard_try()`;
-  `.pex_wizard_answers()`; the dialog's step 2 and the tables of steps
+  `.pex_wizard_answers()`; the dialogue's step 2 and the tables of steps
   4 to 7.
 - Tests (`test-pex_app_wizard_f.R`, new blocks next to those of
   D163): the Markov parameters, cost category and state values, and its
@@ -25429,7 +25429,7 @@ Plan (11.22).
   counts against each other and the rate; common random numbers (a
   ratio below 1 keeps a subset of the first strategy's events); the
   checks; the reviews' facts and prompts; the number of people of step
-  8; the reader; the dialog's boxes; reserved endings of keys.
+  8; the reader; the dialogue's boxes; reserved endings of keys.
 - Docs: NEWS, the article's section, D164, CLAUDE.md, the function
   index.
 - Added at implementation: `.pex_wizard_unique(x, max_chars, taken)`
@@ -25443,7 +25443,7 @@ Plan (11.22).
 
 Plan review (11.22). Against the specification: 1 is the tidy answers
 and the reader; 2 the checks; 3 the parts; 4 the two builders; 5 the
-reviews and `.pex_wizard_review_patients()`; 6 the dialog; 7 the keys
+reviews and `.pex_wizard_review_patients()`; 6 the dialogue; 7 the keys
 and names. The existing tests set none of the new answers, so they
 check that models without events are built and drawn as before. Risks:
 an item reset to 0 at each event must count only the events that set it
@@ -25455,7 +25455,7 @@ random numbers part; the per-strategy utility rows of a Markov model
 must not also have a row with strategy NA, which the review's sums
 would count twice. Checks of this batch: the wizard's test file in
 C.UTF-8 and C, then the app's and the guided view's test files and one
-walk through the desktop dialog.
+walk through the desktop dialogue.
 
 Status (11.22). Implemented in `R/pex_app_wizard_f.R`, with D164, NEWS,
 the article, CLAUDE.md and the function index. Checks (D157's minimal
@@ -25464,7 +25464,7 @@ code; the app's and the guided view's test files pass (one run of the
 three files, which began before the last fix of a message, so that the
 wizard's newest test failed there on the old wording "A event name");
 one walk through the
-desktop dialog with two events (Fall and Stay in hospital, 2 a year in
+desktop dialogue with two events (Fall and Stay in hospital, 2 a year in
 each living state, a rate ratio of 0.5, costs and drops): every box has
 its question, Next refuses a drop without its weeks, and step 8 counts
 Fall 14.9 a person with the first strategy and 7.3 with the rate ratio of
@@ -25576,7 +25576,7 @@ Specification (11.23).
 5. The Markov model and the simulation of the design; each one's
    description names the followed states.
 6. Step 8's checks and facts of the design.
-7. The dialog: the step 4 section (`tags$details`, open when the answers
+7. The dialogue: the step 4 section (`tags$details`, open when the answers
    have first-year numbers) with boxes `wz_fy` (from, to) labelled "Of
    100 people who have just arrived in X, how many ... a year later?";
    the reader reads them, a blank box as nothing.
@@ -25602,7 +25602,7 @@ Plan (11.23). All in `R/pex_app_wizard_f.R` and its test file.
   by hand, monthly and yearly cycles at whole years, a move in the first
   year alone); the simulation (calculations, events, reactions; a run
   whose deaths in each year agree with the two numbers); the checks; the
-  reader; the dialog's section; the reviews (the larger period, the
+  reader; the dialogue's section; the reviews (the larger period, the
   website's stays).
 - Docs: NEWS, the article's section, D165, CLAUDE.md, the function
   index.
@@ -25629,13 +25629,13 @@ implementation: a move with no rate in a period is not drawn in it,
 rather than drawn at a rate written `0` (D165 and the design above say
 so). Checks (D157's minimal level): the wizard's test file passes in
 C.UTF-8 and C on the final code, at its first run; one walk through the
-desktop dialog with a simulation (Healthy, Sick and Dead; 10 in each box
+desktop dialogue with a simulation (Healthy, Sick and Dead; 10 in each box
 of the table of moves; in the first year in Sick, 30 die and 0 recover;
 hazard ratios of 0.8): the section starts closed, its four boxes have
 their questions ("or start there" for the starting state alone), Next
 refuses 120, Back to step 4 shows the section open with its numbers,
 step 8 runs 500 people (6.5 years lived with the first strategy, 7.9
-with the second), Create closes the dialog, *5. Parameters* holds
+with the second), Create closes the dialogue, *5. Parameters* holds
 `p_first_sick_dead` (0.3) and no parameter for the first-year 0, and *7.
 Reactions and outcomes* names `year_in_sick`. The review against the
 plan found nothing to change: `.pex_wizard_choices()` takes the larger
@@ -25744,7 +25744,7 @@ Plan (11.24).
    stays; step 8's number of people with a rate ratio of a
    characteristic.
 3. Implementation in `R/pex_app_wizard_f.R`: tidy, checks, the event
-   rates' `people`, parts, simulation, reviews, reader, dialog.
+   rates' `people`, parts, simulation, reviews, reader, dialogue.
 4. The builder's test file in C.UTF-8 and C; one browser walk.
 5. NEWS, the article, CLAUDE.md, the function index; review against
    this plan; commit and push.
@@ -25764,7 +25764,7 @@ Status (11.24). Implemented in `R/pex_app_wizard_f.R`, with D166, NEWS,
 the article, CLAUDE.md and the function index. Checks (D157's minimal
 level): the wizard's test file passed in C.UTF-8 and C at its first run,
 new tests included, and again in both on the final code (with the
-correction and the test below). One walk through the desktop dialog with
+correction and the test below). One walk through the desktop dialogue with
 a simulation (Healthy, Sick and Dead; the event Fall once a year in
 Healthy and Sick; 500 people aged 60; 10 in each box of the table of
 moves): step 3's box of characteristics shows for a simulation alone,
@@ -25774,7 +25774,7 @@ ratios of Fall, each box with its question, and refuses blank shares;
 with shares of 30, hazard ratios of 1.5 (2 for death from other causes)
 and rate ratios of 1.2, step 8 runs 500 people (5.8 years lived and 6.4
 falls per person with the first strategy, 6.9 and 5.2 with the second),
-Create closes the dialog and *7. Reactions and outcomes* uses
+Create closes the dialogue and *7. Reactions and outcomes* uses
 `has_smoker`, `hr_person_healthy_sick` and `rr_person_fall`. The walk's
 first run found a bug: when two characteristics both change death from
 other causes, the model could not be built ("arguments imply differing
@@ -25905,10 +25905,10 @@ Plan (tests first, in `test-pex_app_wizard_f.R`, then the code):
 5. Review: prompts; Markov events per person with years equal those of
    the whole time when the years pass the horizon and fewer for a rate
    ratio above 1 that ends; the website's phrase.
-6. Dialog: the two tables with their boxes and questions, and the
+6. Dialogue: the two tables with their boxes and questions, and the
    reader.
 Implementation: answers, tidy, checks, parts, Markov, simulation,
-reviews, dialog; no new dependency. Speed: one or two calculations per
+reviews, dialogue; no new dependency. Speed: one or two calculations per
 strategy, one more row per move drawn.
 
 Plan review against the specification: every item of the design has a
@@ -25925,7 +25925,7 @@ the article, CLAUDE.md and the function index. Checks (D157's minimal
 level): the wizard's test file passed in C.UTF-8 and C at its first run
 (755 expectations, the 11.25 tests included, none changed after they
 were written), and again in both on the final code. One walk through the
-desktop dialog with a simulation (Healthy, Sick and Dead; the event Fall
+desktop dialogue with a simulation (Healthy, Sick and Dead; the event Fall
 once a year in Healthy and Sick; 500 people aged 60; 10 in each box of
 the table of moves; hazard ratios 0.8 and rate ratio 0.7): step 5 shows
 the box of the years that the effect of New treatment lasts, with its
@@ -26090,7 +26090,7 @@ the report's, methods' and app's test files; then the code):
 2. `test-pex_report_f.R`, `test-pex_methods_f.R`, `test-pex_app_f.R`: the
    sections, sentences and cards.
 Implementation in the files of the specification; no new dependency.
-Speed: the step curve's summaries are vectorized over each strategy's
+Speed: the step curve's summaries are vectorised over each strategy's
 times; the budget reads the yearly table once.
 
 Plan review against the specification: each of items 1 to 11 has a test
@@ -26404,7 +26404,7 @@ are implemented as specified, with three changes found on the way:
   join the columns before the data frame is made (D170 point 3).
 - Code review: `rcond_gompertz_lu()` sets the top of its uniform draws to 1
   only for an upper bound of exactly Inf (`isTRUE(upper_bound == Inf)`), so
-  that -Inf or a vector of bounds keeps WARDEN's behavior; the long lines
+  that -Inf or a vector of bounds keeps WARDEN's behaviour; the long lines
   of the help and of `qcond_gompertz()` are wrapped. The credits (README,
   the About article, `?PExEasy` and NEWS's first bullet, which still said
   WARDEN was unchanged) name the corrected helpers.
@@ -26605,7 +26605,7 @@ wrong and no further; each change marked "changed for PExEasy, D116").
   the list; the summaries, `ceac_des()` and `evpi_des()` take the arms
   and other outputs from the first simulation that ran, and
   `.detect_results_level()` looks past NULL simulations and analyses;
-  `summary_results_sens()` summarizes each analysis over its own
+  `summary_results_sens()` summarises each analysis over its own
   simulations and leaves out an analysis with none that ran. Also found
   while designing (D172): `summary_results_det()` given a simulation
   that did not run says so, where it stopped with an unclear error, and
@@ -26662,7 +26662,7 @@ Specification.
    run, with a test block of its own).
 7. `summary_results_sim()` and `summary_results_sens()` skip the
    simulations that did not run, whichever they are; `summary_results_sens()`
-   summarizes each analysis over its own simulations.
+   summarises each analysis over its own simulations.
 8. Their ICER, ICUR, ICER_undisc and ICUR_undisc are the ratio of the
    mean increments, written as the means are (rounded to 0 digits, with
    a comma), followed by " (NA; NA)"; the reference arm's ICER, ICUR,
@@ -26850,9 +26850,9 @@ then the code):
    with the fading shares (years 4.5 and 3: shares 1, 1, 1, 1, 23/24, 2/3,
    1/3, 1/24 and 0) and a fading that passes the horizon gives the facts
    of the whole time; the website's stays.
-7. Dialog and reader: the second column's boxes and caption; `wz_yf` read.
+7. Dialogue and reader: the second column's boxes and caption; `wz_yf` read.
 Implementation: answers, tidy, checks, the helper, parts, Markov,
-simulation, reviews, dialog; no new dependency. Speed: no new
+simulation, reviews, dialogue; no new dependency. Speed: no new
 calculation; a simulation gains one row per move and one per event and
 strategy, for strategies that fade only.
 
@@ -26887,8 +26887,8 @@ know once this restructuring is done". 11.31 waits until this is done.
 
 ### Specification
 
-1. The need, in one line (1A), with "analyze" in US English: "Health
-   economic models without code: build, check and analyze the decision
+1. The need, in one line (1A), with "analyse" in US English: "Health
+   economic models without code: build, check and analyse the decision
    models that HTA needs, in your browser, free, with every result
    reproducible in R." It opens the README (the site's home), with the
    second sentence "Today a credible model means a spreadsheet (hard to
@@ -27184,7 +27184,7 @@ give each year's results" written, not run.
 
 ## 11.38 A unit for each cost category (D10, D178)
 
-`cost_categories$unit` ("cycle" default, "year"), normalized in
+`cost_categories$unit` ("cycle" default, "year"), normalised in
 `.pex_as_model()`, checked in `.pex_check_categories()`, read by
 `.pex_cost_units()`. Engine: `prep$cat_h` multiplies a yearly category's
 per-cycle and by-state costs by h (one-off and start values untouched;
@@ -27222,7 +27222,7 @@ subgroup and scenario tables of the app, report and print methods, and
 the summary sentence's cost difference (ICER, threshold and INMB stay
 whole). `.pex_warnings_note` in the Check step, the report and
 `print.pex_checks()`. `pex-app.js`: Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z press
-Undo or Redo outside inputs and dialogs; button titles name the keys.
+Undo or Redo outside inputs and dialogues; button titles name the keys.
 `.pex_welcome()`: close button, no static backdrop. Guide and NEWS. One
 smoke run (tree summary 22.06 and 4.71, its sentence "CAD 17.34 more" with
 the ICER whole, HIV unchanged, the note, the welcome, the titles). Five
@@ -27315,7 +27315,7 @@ Plan item 18, second step. The workflows build PExEasy for the app's webR
 with r-wasm's action (`.github/actions/web-engine`), and
 `tools/build_pexeasy_engine.R` puts it with its imports in `<app>/wasm`
 with `engine.dcf`; `R/pex_app_engine_f.R` reads it, installs it at the
-first Run of a visit (size shown first) and keeps D146's dialog where the
+first Run of a visit (size shown first) and keeps D146's dialogue where the
 site has no engine or the install fails. Existing texts were worded so
 that no test changes. One smoke run: the new test file passes. Not yet
 seen: the engine built in CI and installed in a browser (the preview's
@@ -27339,7 +27339,7 @@ step.
 
 On the website a base case of more than 500 patients first runs 100,
 timed; a run estimated over two minutes asks whether to run it here or
-gives the files for R (the analyses' long-run dialog offers it too). One
+gives the files for R (the analyses' long-run dialogue offers it too). One
 smoke run: the new test passes. No test changed. Next: the full web
 check's simulation step (item 18's last step), then item 19.
 
@@ -27348,7 +27348,7 @@ check's simulation step (item 18's last step), then item 19.
 `tools/check_pexeasy_web.js`: where the app has `wasm/engine.dcf` (the
 site's `check: full` on docs/app), *Run simulation* installs the engine and
 the ICERs match R's (`check_pexeasy_web.R`, 200 patients, under the timed
-run's size); without it, the dialog's files as before. Not run (a release
+run's size); without it, the dialogue's files as before. Not run (a release
 check). Item 18 done; next, item 19.
 
 ## 11.52 The engine build in CI (D181)
@@ -27530,7 +27530,7 @@ said every number was fixed even with step 7's ranges (11.70); the guide's
 builder section names the four model types and the ranges. One new test,
 run once (12 of 13 passed; the failing check was the test's own, which
 counted the QALY row of an end as a chance; corrected before any rerun).
-Untried: the dialog in a browser.
+Untried: the dialogue in a browser.
 
 ## 11.73 Maps of the INMB and a two-way PSA (D203)
 
@@ -27546,7 +27546,7 @@ report and methods were run once. Untried: the tab in a browser.
 `pex_survival_curve(software = "survreg" / "stata_ph" / "stata_aft")`
 converts survreg's and Stata's estimates, covariance and standard errors to
 flexsurv's (`.pex_curve_software`, `.pex_software_names()`); the curve card
-has a *Parametrization* box with each software's boxes; the guide's survreg
+has a *Parametrisation* box with each software's boxes; the guide's survreg
 example uses it. Two new tests, run once, passed (15 and 9 expectations).
 Untried: the card in a browser.
 
@@ -27568,10 +27568,10 @@ browser.
 `.pex_budget_outcomes_per_person()`) and `states` (people in each state at
 each year's end, `.pex_budget_state_shares()`); `pex_set_budget()` fills the
 budget table from eligible people and market shares; the app's budget card
-has two new tables and the *Fill from market shares* dialog
+has two new tables and the *Fill from market shares* dialogue
 (`.pex_number_list()`); print, report and methods updated. Two new tests,
 run once, passed (6 and 7 expectations); report and methods run once.
-Untried: the dialog in a browser.
+Untried: the dialogue in a browser.
 
 ## 11.77 A Bayesian calibration's predictive intervals and posteriors (D207)
 
@@ -27585,7 +27585,7 @@ and report run once. Untried: the app plot in a browser.
 
 ## 11.78 Rank correlations and pasted triangles (D208)
 
-`.pex_cols$correlations` gains `kind` ("normal" default, "rank"); normalized
+`.pex_cols$correlations` gains `kind` ("normal" default, "rank"); normalised
 in `.pex_norm_correlations()`, checked in `.pex_check_correlations()`,
 converted in `.pex_correlation_matrix()`; `pex_set_covariance()` and
 `pex_add_survival_fit()` add "normal" rows; grid column *Kind*; report and
@@ -27603,11 +27603,11 @@ validation check to the Parameters section).
 
 ## 11.80 Templates by decision problem (D210)
 
-`.pex_templates` in the new-model dialog's select; `pex_example()` gains
+`.pex_templates` in the new-model dialogue's select; `pex_example()` gains
 `"screening_tree"` (`.pex_example_screening_tree()`) and `"vaccination"`
 (`.pex_example_vaccination()`), listed in the app's examples. Three small
 tests, run once (screening against a hand calculation, vaccination's
-gains, the dialog's template).
+gains, the dialogue's template).
 
 ## 11.81 Numbers at risk under the Kaplan-Meier curves (D211)
 
@@ -27666,7 +27666,7 @@ once.
 One new test and an expectation added at the end of the app's plot test,
 run once.
 
-## 11.89 Standardized survival curves (D219)
+## 11.89 Standardised survival curves (D219)
 
 `pex_survival_fit()`'s `standardize`. Two new tests (a cure model's in its
 own test after the cure tests, where `cure_fit()` is defined), run once;
@@ -27800,14 +27800,14 @@ the card in a browser.
 ## 11.100 Treatment sequences (D230)
 
 New R/pex_sequence_f.R (`pex_sequence_model()`, `pex_all_sequences()`, the
-dialog and its readers); the Start page's button *Build treatment
+dialogue and its readers); the Start page's button *Build treatment
 sequences* and the template *Treatment sequences* in *Start a new model*.
 Tests written in test-pex_sequence_f.R and one block in test-pex_app_f.R,
 not run; one script ran: two sequences (one with start costs on later lines)
 equal a hand calculation with the matrix exponential (58,477.47 and
-61,168.36; QALYs 5.989565 and 6.404902); the dialog built the model, every
+61,168.36; QALYs 5.989565 and 6.404902); the dialogue built the model, every
 order of two of three treatments, and refused a probability of death of 1;
-the template opened. No existing test changed. Release check: the dialog in
+the template opened. No existing test changed. Release check: the dialogue in
 a browser.
 
 ## 11.101 Other languages (D231)
@@ -27820,7 +27820,7 @@ in English, the cookie `pexeasy_lang`); the list after the view switch,
 `lang = "en"` on the page, pex.css's `.pex-language`. Tests written in
 test-pex_app_language_f.R, not run; one browser check ran: Spanish and
 French menus, sidebar, Undo's tip, the Sensitivity tabs and Run DSA after
-an example opened, the sequences dialog the server opened, the choice kept
+an example opened, the sequences dialogue the server opened, the choice kept
 after a reload, English restored, Shiny's `main_nav` still "Sensitivity",
 no errors. No existing test changed. Release checks: the web version, and a
 reader of each language for the wording.
@@ -28090,7 +28090,7 @@ the outcomes card.
 
 `.pex_dist_update()` and `pex_distribution(prior =)`; the calculator's form *update* (`dc_uevents`, `dc_un`). One test (run once: 3 passed).
 
-## 11.128 Experts' judgments pooled into a distribution (D260)
+## 11.128 Experts' judgements pooled into a distribution (D260)
 
 `pex_elicit()`, `.pex_dist_fit_quantiles()`, `.pex_dist_cdf()`, `.pex_chips_to_judgments()`, print and plot methods (R/pex_distribution_f.R); the calculator's form *elicit* (`dc_eprobs`, `dc_experts`). One test (run once: 5 passed; its first expectation of the pool's median, a guess of 0.25, replaced before it was committed by the exact check that the experts' mean distribution function is 0.5 there).
 
@@ -28124,7 +28124,7 @@ New R/pex_price_f.R: `.pex_price_runs()`, `pex_price_curve()`, print and plot me
 
 ## 11.136 An eligible population funnel and market uptake (D268)
 
-`pex_eligible()`, `pex_uptake()` and `pex_set_budget(uptake, strategy)` (R/pex_analysis_f.R); the dialog's rows (`bs_pop`, `bs_frac`, `bs_growth`, `bs_years`, `bs_fill_eligible`; `bs_up_strategy`, `bs_up_peak`, `bs_up_years`, `bs_up_shape`, `bs_fill_uptake`). One test (run once: 5 passed).
+`pex_eligible()`, `pex_uptake()` and `pex_set_budget(uptake, strategy)` (R/pex_analysis_f.R); the dialogue's rows (`bs_pop`, `bs_frac`, `bs_growth`, `bs_years`, `bs_fill_eligible`; `bs_up_strategy`, `bs_up_peak`, `bs_up_years`, `bs_up_shape`, `bs_fill_uptake`). One test (run once: 5 passed).
 
 ## 11.137 Piecewise exponential curves and a test of proportional hazards (D269)
 
@@ -28274,9 +28274,9 @@ R/pex_fit_survival_f.R (`background`, `.pex_relative_loglik()`), page 6a's `fit_
 
 R/pex_des_f.R (`histories`), `pex_plot_histories()` (R/pex_plot_f.R), `pex_patient_spread()` (R/pex_outcomes_f.R), the app's simulated-patients card. One test (run once: 5 passed; the test's comparison of means first failed on tapply()'s array dimension, fixed in the new test before it passed).
 
-## 11.174 Plot colors (D306)
+## 11.174 Plot colours (D306)
 
-`.pex_palettes`, `.pex_palette()`, `pex_plot_style()` (R/pex_plot_f.R); every `.pex_pal` use in plots, the calculator and the tree diagram now `.pex_palette()`; the app's `plot_palette`. One test (run once: 6 passed; a CEAC drawn in greys). Item 45's builder parts (shared resources and queues, characteristics that change over time) follow groups 8 and 9: treatment sequences already have the start page's dialog (D230).
+`.pex_palettes`, `.pex_palette()`, `pex_plot_style()` (R/pex_plot_f.R); every `.pex_pal` use in plots, the calculator and the tree diagram now `.pex_palette()`; the app's `plot_palette`. One test (run once: 6 passed; a CEAC drawn in greys). Item 45's builder parts (shared resources and queues, characteristics that change over time) follow groups 8 and 9: treatment sequences already have the start page's dialogue (D230).
 
 ## 11.175 Named versions with results side by side (D307)
 
@@ -28300,7 +28300,7 @@ R/pex_app_f.R (the switch; `kept_versions`), pex.css. Browser walk of group 8's 
 
 ## 11.180 The model drawn with the mouse (D312); group 8 done
 
-R/pex_plot_f.R (`interactive`), R/pex_model_f.R (`.pex_add_state()`, `.pex_set_transition()`), the server's dialogs, pex-app.js. One test (run once: 8 passed). Browser walk in Chromium: an arrow's dialog (a bad formula refused, then 0.123 shown on the arrow), an arrow drawn between two states, a state added; no page or server errors, no backdrop left. Group 8 (48, 58, 55, 73, 62, 60, 54) is done; item 45's remaining builder parts (shared resources and queues, characteristics that change over time) follow group 9.
+R/pex_plot_f.R (`interactive`), R/pex_model_f.R (`.pex_add_state()`, `.pex_set_transition()`), the server's dialogues, pex-app.js. One test (run once: 8 passed). Browser walk in Chromium: an arrow's dialogue (a bad formula refused, then 0.123 shown on the arrow), an arrow drawn between two states, a state added; no page or server errors, no backdrop left. Group 8 (48, 58, 55, 73, 62, 60, 54) is done; item 45's remaining builder parts (shared resources and queues, characteristics that change over time) follow group 9.
 
 ## 11.181 Trial-based QALYs and cost-effectiveness (D313, D314)
 
@@ -28320,7 +28320,7 @@ The builder's step 3 text points to the simulation's pages for gained characteri
 
 ## 11.185 Philips and AdViSHE checklists (D319); US spellings
 
-New R/pex_checklists_f.R and tests/testthat/test-pex_checklists_f.R (run once: 8 passed; both checklists run on Markov, PSM, tree and simulation examples); the app's checklist card. Sources checked in PubMed (Philips 2006, Vemer 2016). Also: British spellings added since D306 (colour, programme, licence, centred) are now US ones (color, program, license, centered), in code, docs, the app and the notes; `pex_unit_costs()`'s column is `license` (a `licence` column is still read). Changed tests (wording only): test-pex_plot_f.R's description says colors; test-pex_prices_f.R's table uses the column `license` (both run once: 6 passed each).
+New R/pex_checklists_f.R and tests/testthat/test-pex_checklists_f.R (run once: 8 passed; both checklists run on Markov, PSM, tree and simulation examples); the app's checklist card. Sources checked in PubMed (Philips 2006, Vemer 2016). Also: British spellings added since D306 (colour, programme, licence, centred) are now US ones (color, program, license, centered), in code, docs, the app and the notes; `pex_unit_costs()`'s column is `license` (a `licence` column is still read). Changed tests (wording only): test-pex_plot_f.R's description says colours; test-pex_prices_f.R's table uses the column `license` (both run once: 6 passed each). <!-- uk-spelling: skip -->
 
 ## 11.186 A summary in plain words (D320)
 
@@ -28344,7 +28344,7 @@ Engines, forbidden names, translation; a test in test-model_runs.R (pat_i and i 
 
 ## 11.192 Reviewers' notes kept in the model (D325)
 
-Section, normalizer, grid, Check-page panel, report section and `pex_add_note()`; a test in test-pex_changes_f.R (run once: 6 passed: open by default, results unchanged, kept by JSON, listed by the report, refusals). Read: notes survive the workbook and the R script, `pex_changes()` lists an added note; in the browser the panel and its grid show with no errors.
+Section, normaliser, grid, Check-page panel, report section and `pex_add_note()`; a test in test-pex_changes_f.R (run once: 6 passed: open by default, results unchanged, kept by JSON, listed by the report, refusals). Read: notes survive the workbook and the R script, `pex_changes()` lists an added note; in the browser the panel and its grid show with no errors.
 
 ## 11.193 Calibrating a patient-level simulation (D326)
 
@@ -28398,7 +28398,7 @@ R/pex_price_f.R (`.pex_check_price_results()`, `.pex_report_prices()`, `.pex_met
 
 ## 11.205 Payer and societal perspectives in simulations (L38, D278)
 
-R/pex_model_f.R (`.pex_cols$outcomes$perspective`, `.pex_cat_weights()` for simulations, docs), R/pex_des_f.R (normalization, checks, `cost_weights` in the prepared model, totals of each run, patients' costs, yearly totals), R/pex_cost_f.R (`.pex_societal_costs()`, `pex_perspectives()` for simulations), R/pex_report_f.R (the table in a simulation's results), R/pex_app_f.R (results card), R/pex_app_grid_f.R (the outcomes grid's Perspective column). Test added in test-pex_des_f.R (its checks pass when run alone). Changed tests: test-pex_des_f.R, "a simulation model has its sections and settings": the outcomes' names now end with "perspective" (a new column, D278 changed).
+R/pex_model_f.R (`.pex_cols$outcomes$perspective`, `.pex_cat_weights()` for simulations, docs), R/pex_des_f.R (normalisation, checks, `cost_weights` in the prepared model, totals of each run, patients' costs, yearly totals), R/pex_cost_f.R (`.pex_societal_costs()`, `pex_perspectives()` for simulations), R/pex_report_f.R (the table in a simulation's results), R/pex_app_f.R (results card), R/pex_app_grid_f.R (the outcomes grid's Perspective column). Test added in test-pex_des_f.R (its checks pass when run alone). Changed tests: test-pex_des_f.R, "a simulation model has its sections and settings": the outcomes' names now end with "perspective" (a new column, D278 changed).
 
 ## 11.206 A title and axis ranges for plots (L45); counts of past events kept to simulations (L41)
 
@@ -28408,9 +28408,9 @@ R/pex_plot_f.R (`pex_plot_frame()`; `.pex_frame()` reads the option `pexeasy.plo
 
 R/pex_survival_fit_f.R (`pex_combine_relative()`), _pkgdown.yml. A partitioned survival model's overall survival with the combined curve equals the relative curve times the life table's survival to rounding (2e-16). Test added in test-pex_survival_fit_f.R (passes when run alone).
 
-## 11.208 Standardized curves from covariate fits in base R (L42)
+## 11.208 Standardised curves from covariate fits in base R (L42)
 
-R/pex_fit_survival_f.R (`standardize`: the design gets a row per group and different combination of covariates, then `.pex_standard_curve()` (D219) averages them by their numbers of people; refused with `at`, without covariates, or past `.pex_max_standard_patterns` combinations). Each standardized curve equals the mix of the curves at each covariate value weighted by the people's shares, to rounding. Test added in test-pex_fit_survival_f.R (passes when run alone). The simulation builder's use of each patient's covariates waits with L47.
+R/pex_fit_survival_f.R (`standardize`: the design gets a row per group and different combination of covariates, then `.pex_standard_curve()` (D219) averages them by their numbers of people; refused with `at`, without covariates, or past `.pex_max_standard_patterns` combinations). Each standardised curve equals the mix of the curves at each covariate value weighted by the people's shares, to rounding. Test added in test-pex_fit_survival_f.R (passes when run alone). The simulation builder's use of each patient's covariates waits with L47.
 
 ## 11.209 The engine's extract_from_reactions() reads function definitions (L25)
 
@@ -28426,7 +28426,7 @@ Found by the tools survey's PExEasy rating (dev/surveys/tools-survey-2): the abo
 
 ## 11.212 The bottom-up tools survey completed
 
-dev/surveys/tools-survey-2/: 26 tools' documentation (1,924 features) merged into 476 master features in 14 areas; links of bundled features (887) and add-on judgments; PExEasy rated by four agents (259 Yes, 106 Partial, 110 No, 1 out of scope); REPORT.md with methods, results, discussion, limitations and five protocol deviations; results.md generated by build.py report; to-test.md for checking by hand; work/agent-reports.md. The private comparison page now shows survey 2. MASTER.md items 93 to 109: the candidate features it found, proposed for the user's choice. The first survey's method note points to it.
+dev/surveys/tools-survey-2/: 26 tools' documentation (1,924 features) merged into 476 master features in 14 areas; links of bundled features (887) and add-on judgements; PExEasy rated by four agents (259 Yes, 106 Partial, 110 No, 1 out of scope); REPORT.md with methods, results, discussion, limitations and five protocol deviations; results.md generated by build.py report; to-test.md for checking by hand; work/agent-reports.md. The private comparison page now shows survey 2. MASTER.md items 93 to 109: the candidate features it found, proposed for the user's choice. The first survey's method note points to it.
 
 ## 11.213 Distribution functions and linear lookups in formulas (items 94, 95)
 
@@ -28474,7 +28474,7 @@ D340. R/pex_expr_f.R (`.pex_special_funs`, the checker, `.pex_des_funs`, the san
 
 ## 11.225 Find and replace in the formulas (item 113)
 
-D341. R/pex_replace_f.R (`.pex_formula_replacements()`, `.pex_single_name()`, `.pex_readable()`, `.pex_row_labels()`, `pex_replace_in_formulas()`), the app's button, dialog and handlers, `_pkgdown.yml`. New tests: test-pex_replace_f.R (8 expectations) and the app's find-and-replace test (3). Checked: the HIV example's `tot_A` to `(tot_A)` changes three calculations and gives the same results; Undo restores the model.
+D341. R/pex_replace_f.R (`.pex_formula_replacements()`, `.pex_single_name()`, `.pex_readable()`, `.pex_row_labels()`, `pex_replace_in_formulas()`), the app's button, dialogue and handlers, `_pkgdown.yml`. New tests: test-pex_replace_f.R (8 expectations) and the app's find-and-replace test (3). Checked: the HIV example's `tot_A` to `(tot_A)` changes three calculations and gives the same results; Undo restores the model.
 
 ## 11.226 A formula's value over time (item 112)
 
@@ -28490,7 +28490,7 @@ D344. pex-app.js (`pex-versions` handler, `stored_versions` on connecting, `vers
 
 ## 11.229 Ready-made model pieces (item 114)
 
-D345. R/pex_pieces_f.R (`pex_add_adverse_event()`, `pex_add_waning()`, `pex_add_background_mortality()`, helpers), the app's *Pieces* button and dialog. New tests: test-pex_pieces_f.R (10 expectations) and the app's (3). Checked on `hiv`: an adverse event adds exactly 0.05 x 400 and 0.08 x 400 to the costs and 0.05 x 0.1 x 4 weeks of QALYs; the waning rewrites the calculation `rr`; the floor at age 90 lowers QALYs from 7.99 to 3.74; on `cancer_psm`, an adverse event in the progression-free state.
+D345. R/pex_pieces_f.R (`pex_add_adverse_event()`, `pex_add_waning()`, `pex_add_background_mortality()`, helpers), the app's *Pieces* button and dialogue. New tests: test-pex_pieces_f.R (10 expectations) and the app's (3). Checked on `hiv`: an adverse event adds exactly 0.05 x 400 and 0.08 x 400 to the costs and 0.05 x 0.1 x 4 weeks of QALYs; the waning rewrites the calculation `rr`; the floor at age 90 lowers QALYs from 7.99 to 3.74; on `cancer_psm`, an adverse event in the progression-free state.
 
 ## 11.230 Decisions inside a tree (item 106)
 
@@ -28518,7 +28518,7 @@ Built, tests written and not run (D157); one smoke run: estimates, residuals and
 
 ## Batch 2 of the survey's gaps (items 122, 141, 138; D350)
 
-Built: `weights`, `entry` and `robust` in `pex_fit_survival()` (all distributions, cure and relative survival fits, splines with exact gradients), the weighted and truncated Kaplan-Meier, numbers at risk and data hazards in the plots and residuals; the generalized F in fits, formulas (`surv_genf()`, `tp_genf()`), simulation formulas (`pgenf()`, `qgenf()`, `rgenf()`), the app's lists and help; `R/pex_multistate_f.R` (`pex_fit_multistate()`, `pex_multistate_model()`, print and plot methods) and page 6a's multi-state panel; page 6a's weights and entry columns. Smoke checks against flexsurv (see D350). Tests written, not run: test-pex_fit_survival_f.R (weights and entry, generalized F), test-pex_expr_f.R (surv_genf), test-pex_multistate_f.R.
+Built: `weights`, `entry` and `robust` in `pex_fit_survival()` (all distributions, cure and relative survival fits, splines with exact gradients), the weighted and truncated Kaplan-Meier, numbers at risk and data hazards in the plots and residuals; the generalised F in fits, formulas (`surv_genf()`, `tp_genf()`), simulation formulas (`pgenf()`, `qgenf()`, `rgenf()`), the app's lists and help; `R/pex_multistate_f.R` (`pex_fit_multistate()`, `pex_multistate_model()`, print and plot methods) and page 6a's multi-state panel; page 6a's weights and entry columns. Smoke checks against flexsurv (see D350). Tests written, not run: test-pex_fit_survival_f.R (weights and entry, generalised F), test-pex_expr_f.R (surv_genf), test-pex_multistate_f.R.
 
 ## Batch 3 of the survey's gaps (items 123-126, 133, 121; D351)
 
@@ -28542,7 +28542,7 @@ Built: `seize(r, priority)` (checks, translation, .pex_res_seize()), `warmup` se
 
 ## Batch 8 of the survey's gaps (items 129, 130; D356)
 
-Built: `R/pex_present_f.R` (`pex_import_inputs()`, the presenter view's UI and server, slider ranges); app: Present page, import dialog, own templates (JS store pexeasy_templates). Tests written, not run: test-pex_present_f.R (new).
+Built: `R/pex_present_f.R` (`pex_import_inputs()`, the presenter view's UI and server, slider ranges); app: Present page, import dialogue, own templates (JS store pexeasy_templates). Tests written, not run: test-pex_present_f.R (new).
 
 ## Batch 9 of the survey's gaps (item 139; D357)
 
@@ -28570,7 +28570,7 @@ Done: lifetime horizon, carbon footprint (new R/pex_cohort_tools_f.R); resource 
 
 ## Batch 15 of the survey's other gaps (items 196-206; D363)
 
-Done: diagram shares and the cohort animation card with stepping; run on demand and the watch window in the Status panel; tints in the grids; patient event stepping; chart builder (`pex_chart_data()`, `pex_chart()`), templates (`pex_fill_template()`), precomputed results (`pex_precompute()`) in new R/pex_custom_f.R and app cards; drag-to-zoom on every app plot; example clinic_sim; article developers.Rmd. Tests written in test-pex_custom_f.R, test-pex_plot_f.R, test-pex_des_f.R and test-pex_app_f.R, not run (D157). Smoke checks: charts drawn; template gives the ICER 6,276; nine precomputed combinations, Combination optimal in all; clinic utilization 88% and 60%.
+Done: diagram shares and the cohort animation card with stepping; run on demand and the watch window in the Status panel; tints in the grids; patient event stepping; chart builder (`pex_chart_data()`, `pex_chart()`), templates (`pex_fill_template()`), precomputed results (`pex_precompute()`) in new R/pex_custom_f.R and app cards; drag-to-zoom on every app plot; example clinic_sim; article developers.Rmd. Tests written in test-pex_custom_f.R, test-pex_plot_f.R, test-pex_des_f.R and test-pex_app_f.R, not run (D157). Smoke checks: charts drawn; template gives the ICER 6,276; nine precomputed combinations, Combination optimal in all; clinic utilisation 88% and 60%.
 
 ## Batch 16: survival fits (items 147, 209, 210, 211, 216, 226; D364)
 
@@ -28592,7 +28592,7 @@ Tests written, not run (D157): test-pex_analysis_f.R, test-pex_expr_f.R, test-pe
 
 ## Batch 18: engine and analyses (items 207, 213, 215, 217, 219, 220; D367)
 
-Built as in D367. New file: R/pex_tree_voi_f.R. Smoke checks: exact correction QALYs 2.8323739970 at cycle lengths 1, 0.5 and 3 years against the analytic 2.832374 (trapezoid 2.849, 2.836, 2.983); a model of probabilities with "exact" is refused; HIV horizons 26 years by share alive, 20 years with Death > 0.95, 25 with the CD4 states below 0.1%; optimizer limit on the incremental cost; a table times 0.8 and 1.2 moves the INMB from 11,811 to 14,160 in the tornado; node value 90 on the treat-or-wait example (hand-checked), 0 for the migraine tree's No relief node, refusals for nodes whose chances differ by strategy; a logic node routes age 70 to the event branch (cost 200) and age 40 to the other (cost 50).
+Built as in D367. New file: R/pex_tree_voi_f.R. Smoke checks: exact correction QALYs 2.8323739970 at cycle lengths 1, 0.5 and 3 years against the analytic 2.832374 (trapezoid 2.849, 2.836, 2.983); a model of probabilities with "exact" is refused; HIV horizons 26 years by share alive, 20 years with Death > 0.95, 25 with the CD4 states below 0.1%; optimiser limit on the incremental cost; a table times 0.8 and 1.2 moves the INMB from 11,811 to 14,160 in the tornado; node value 90 on the treat-or-wait example (hand-checked), 0 for the migraine tree's No relief node, refusals for nodes whose chances differ by strategy; a logic node routes age 70 to the event branch (cost 200) and age 40 to the other (cost 50).
 
 Tests written, not run (D157): test-pex_engine_f.R, test-pex_cohort_tools_f.R, test-pex_optimize_f.R, test-pex_analysis_f.R, test-pex_tree_voi_f.R (new).
 
@@ -28610,7 +28610,7 @@ Tests written, not run (D157): test-pex_des_f.R, test-pex_join_f.R (new), test-p
 
 ## Batch 21: app and sharing (items 218, 236-239, 244, 245; D370)
 
-Done (tests written, not run, D157): the modeler's Present page with buttons and questions and a link to it alone (`R/pex_present_f.R`, part `present`, `pex-web.js` `#present=`), sealed parts (`R/pex_seal_f.R`, part `sealed`, the app's guard in `set_model()`), three more pieces (`R/pex_pieces_f.R`), the formula debugger (`pex_formula_parts()`), who kept each version (`ver_author`, `version_info`). New tests: test-pex_seal_f.R; blocks in test-pex_pieces_f.R, test-pex_formula_time_f.R, test-pex_present_f.R, test-pex_app_f.R.
+Done (tests written, not run, D157): the modeller's Present page with buttons and questions and a link to it alone (`R/pex_present_f.R`, part `present`, `pex-web.js` `#present=`), sealed parts (`R/pex_seal_f.R`, part `sealed`, the app's guard in `set_model()`), three more pieces (`R/pex_pieces_f.R`), the formula debugger (`pex_formula_parts()`), who kept each version (`ver_author`, `version_info`). New tests: test-pex_seal_f.R; blocks in test-pex_pieces_f.R, test-pex_formula_time_f.R, test-pex_present_f.R, test-pex_app_f.R.
 
 ## Batch 22: large projects (items 246-250; D371)
 

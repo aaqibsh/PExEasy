@@ -86,7 +86,7 @@ pex_resource_use <- function(results, period = 1) {
 #'   kept for each patient.
 #' @param statistics The statistics: any of `"mean"`, `"sd"`, `"se"`,
 #'   `"median"`, `"min"`, `"max"` and percentiles written `"p"` and the
-#'   percent, such as `"p2.5"` or `"p90"`.
+#'   per cent, such as `"p2.5"` or `"p90"`.
 #' @param above,below Values: the share of patients whose outcome is above
 #'   (or below) each.
 #'

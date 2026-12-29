@@ -311,7 +311,7 @@ pex_all_sequences <- function(treatments, lines = length(treatments)) {
              dsa_high = hi)
 }
 
-# The app's dialog: its boxes of treatments and of sequences, read.
+# The app's dialogue: its boxes of treatments and of sequences, read.
 .pex_sequence_read_treatments <- function(text) {
   lines <- strsplit(if (length(text) == 1L && !is.na(text)) text else "", "\r\n|\n|\r")[[1L]]
   lines <- lines[nzchar(trimws(lines))]
@@ -348,7 +348,7 @@ pex_all_sequences <- function(treatments, lines = length(treatments)) {
   orders
 }
 
-# The dialog's illustrative treatments and sequences, also the template's.
+# The dialogue's illustrative treatments and sequences, also the template's.
 .pex_sequence_defaults <- list(
   treatments = paste(
     "Treatment\tMedian years on it\tYearly cost\tUtility\tCost at the start",
@@ -364,7 +364,7 @@ pex_all_sequences <- function(treatments, lines = length(treatments)) {
                      name = "Treatment sequences (illustrative)")
 }
 
-# The app's dialog *Build treatment sequences* (D230).
+# The app's dialogue *Build treatment sequences* (D230).
 .pex_sequence_dialog <- function() {
   d <- .pex_sequence_defaults
   cycles <- .pex_wizard_cycles
@@ -411,7 +411,7 @@ pex_all_sequences <- function(treatments, lines = length(treatments)) {
                             shiny::actionButton("seq_create", "Create", class = "btn-primary")))
 }
 
-# The model of the dialog's answers; errors in plain words.
+# The model of the dialogue's answers; errors in plain words.
 .pex_sequence_from_dialog <- function(input) {
   number <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
   checks <- list(

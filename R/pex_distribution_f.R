@@ -477,7 +477,7 @@ pex_set_distribution <- function(model, parameter, distribution) {
   v <- v[o]
   span <- diff(range(v))
   if (length(unique(p)) < 2L || !(span > 0)) {
-    refuse("each expert needs two or more judgments with different probabilities and values.")
+    refuse("each expert needs two or more judgements with different probabilities and values.")
   }
   if (is.unsorted(v)) refuse("the values must rise with the probabilities.")
   if (dist %in% c("normal", "lognormal")) {
@@ -542,7 +542,7 @@ pex_set_distribution <- function(model, parameter, distribution) {
 #' share of the expert's chips at or below it (edges with none or all of the
 #' chips left out).
 #'
-#' @param judgments A data frame with a row per judgment: `expert`,
+#' @param judgments A data frame with a row per judgement: `expert`,
 #'   `probability` (between 0 and 1) and `value`; two or more per expert. Or,
 #'   for chips in bins, a row per bin: `expert`, `upper` (the bin's upper edge)
 #'   and `chips`.
@@ -587,7 +587,7 @@ pex_elicit <- function(judgments, dist = "beta", weights = NULL) {
   v <- judgments$value
   if (!is.numeric(p) || !is.numeric(v) || anyNA(ex) || any(!is.finite(p) | !is.finite(v)) ||
       any(p <= 0 | p >= 1)) {
-    refuse("each judgment needs an expert, a probability between 0 and 1 and a value.")
+    refuse("each judgement needs an expert, a probability between 0 and 1 and a value.")
   }
   experts <- unique(ex)
   w <- if (is.null(weights)) rep(1, length(experts)) else weights
@@ -610,7 +610,7 @@ pex_elicit <- function(judgments, dist = "beta", weights = NULL) {
   }, numeric(1))
   fit <- .pex_dist_fit_quantiles(dist, probs, q)
   pooled <- pex_distribution(dist, value = fit$value, se = fit$se)
-  pooled$from <- paste0("the pooled judgments of ", length(experts),
+  pooled$from <- paste0("the pooled judgements of ", length(experts),
                         if (length(experts) == 1L) " expert" else " experts")
   structure(list(experts = data.frame(expert = experts, weight = w,
                                       value = vapply(fits, `[[`, 0, "value"),
@@ -620,7 +620,7 @@ pex_elicit <- function(judgments, dist = "beta", weights = NULL) {
             class = "pex_elicitation")
 }
 
-# Chips in bins (the roulette method) as judgments: at each bin's upper edge,
+# Chips in bins (the roulette method) as judgements: at each bin's upper edge,
 # the share of the expert's chips at or below it, between 0 and 1 only.
 .pex_chips_to_judgments <- function(bins) {
   chips <- bins$chips
@@ -677,7 +677,7 @@ plot.pex_elicitation <- function(x, ...) {
   lg <- .pex_legend_grid(labels)
   op <- .pex_par(c(4 + 1.2 * lg$nrow, 4.5, 2.5, 1))
   on.exit(graphics::par(op))
-  .pex_frame(lims, c(0, 1.05), "Experts' judgments", "Value", "Density (peak = 1)")
+  .pex_frame(lims, c(0, 1.05), "Experts' judgements", "Value", "Density (peak = 1)")
   k <- seq_along(fits)
   for (i in k) graphics::lines(xs, ys[[i]] / top, col = .pex_series_col(i + 1L), lwd = 1.5)
   graphics::lines(xs, mix / top, col = .pex_ink[["primary"]], lwd = 2)

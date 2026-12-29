@@ -8,7 +8,7 @@ list and do not compare tools: read each tool's own documentation and list what 
 
 ## Scope
 Features relevant to health economic, decision-analytic and HTA modelling work: what a
-modeller can build, enter, analyze, report, and how they work with the tool (interface,
+modeller can build, enter, analyse, report, and how they work with the tool (interface,
 collaboration, quality assurance, computing, licensing, support, learning material).
 For general tools (Excel, simulation platforms, risk add-ins), include the generic
 capabilities modellers use (data tables, scenario manager, solver, distributions,

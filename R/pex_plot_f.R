@@ -1,9 +1,9 @@
 # PExEasy plots (base graphics) and state diagram (SVG) ---------------------------
 #
-# Colors: a categorical palette validated for color-vision deficiency
+# Colors: a categorical palette validated for colour-vision deficiency
 # (adjacent pairs) on a white surface, assigned to states and strategies in
-# their model order so an item keeps its color across plots. Text uses ink
-# colors, never series colors.
+# their model order so an item keeps its colour across plots. Text uses ink
+# colours, never series colours.
 
 .pex_pal <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
               "#6a4ce2", "#ec4647")
@@ -11,7 +11,7 @@
               axis = "#c2c2c2")
 
 # The palettes that pex_plot_style() and the app offer (D306): the default; a
-# color-blind safe one, Okabe and Ito's six chromatic colors (their black and
+# colour-blind safe one, Okabe and Ito's six chromatic colours (their black and
 # yellow fail the palette checks of lightness and chroma); and four greys for
 # printing, past which series change line type. Plots read the current one
 # through .pex_palette(), the option pexeasy.palette.
@@ -21,7 +21,7 @@
   grey = c("#1a1a1a", "#808080", "#4d4d4d", "#b3b3b3"))
 .pex_palette <- function() getOption("pexeasy.palette", .pex_pal)
 
-# Color and line type of series k: past 8 series the colors repeat with a
+# Colour and line type of series k: past 8 series the colours repeat with a
 # different line type, so no two series share both.
 .pex_series_col <- function(k) .pex_palette()[(k - 1L) %% length(.pex_palette()) + 1L]
 .pex_series_lty <- function(k) (k - 1L) %/% length(.pex_palette()) + 1L
@@ -80,7 +80,7 @@
   xt <- xt[inside]
   yt <- yt[yt >= ylim[1L] & yt <= ylim[2L]]
   lab <- function(at, pct) if (pct) paste0(round(100 * at), "%") else .pex_tick_labels(at)
-  # Log ticks span powers of 10, so each is labeled on its own scale.
+  # Log ticks span powers of 10, so each is labelled on its own scale.
   graphics::axis(1, at = xt, labels = if (!is.null(xlabels)) xlabels[inside] else if (xlog)
     vapply(xt, .pex_tick_labels, "") else lab(xt, xpct), lwd = 0, lwd.ticks = 1)
   if (horizontal) {
@@ -110,7 +110,7 @@
   list(ncol = ncol, nrow = ceiling(length(labels) / ncol))
 }
 
-# Legend centered at the bottom edge of the current figure (below the axis
+# Legend centred at the bottom edge of the current figure (below the axis
 # title), so it never covers data. Pass only the key arguments that apply:
 # legend() lays out keys differently when 'pch' is given.
 .pex_legend <- function(...) {
@@ -350,7 +350,7 @@
 #'   survival; in a patient-level simulation, the step curve of the share
 #'   whose simulation has not ended) and one line per strategy, with the
 #'   observed survival saved with the model (see [pex_compare_observed()])
-#'   as points in the strategy's color; the time axis extends to the last
+#'   as points in the strategy's colour; the time axis extends to the last
 #'   observed point.
 #'   Returns a data frame per strategy: `time` (years at each cycle boundary,
 #'   or in a simulation at 0 and at each time a simulation ends) and one
@@ -362,7 +362,7 @@
 #' * `pex_plot_frontier()`: the discounted costs and QALYs of each strategy,
 #'   with the efficiency frontier of [pex_icer()]: filled markers on the
 #'   frontier, open markers off it. With more than 8 strategies the points
-#'   are drawn in one color and only those on the frontier are named.
+#'   are drawn in one colour and only those on the frontier are named.
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier); for the PSAs of every scenario
@@ -378,7 +378,7 @@
 #' * `pex_plot_evpi()`: EVPI from [pex_evpi()], per person or for a
 #'   population.
 #' * `pex_plot_evppi()`: EVPPI of each parameter, and of each group of
-#'   parameters in a second color, from [pex_evppi()], per person or for a
+#'   parameters in a second colour, from [pex_evppi()], per person or for a
 #'   population, with the EVPI (the most any parameter can be worth) as a
 #'   dashed line. With standard errors (`se = TRUE`), a line across each bar
 #'   spans 1.96 standard errors either side of its EVPPI, not below 0 (none
@@ -416,14 +416,14 @@
 #'   off from the horizon where its line crosses the zero line.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
-#'   base case in gray and marked by a dashed line. An ICER that is not
+#'   base case in grey and marked by a dashed line. An ICER that is not
 #'   defined has no bar and names the quadrant instead (for example dominant);
 #'   the ICER of a strategy that is less costly and less effective is marked
 #'   as a saving per QALY lost.
 #' * `pex_plot_subgroups()`: one bar per subgroup from
 #'   [pex_compare_subgroups()] (for one strategy), as for scenarios, with the
-#'   population in gray and marked by a dashed line. Above 30 subgroups, whose
-#'   bars could not be labeled, it draws the share of the population in each
+#'   population in grey and marked by a dashed line. Above 30 subgroups, whose
+#'   bars could not be labelled, it draws the share of the population in each
 #'   range of the outcome (a histogram weighted by the subgroups' shares) and
 #'   the population's value as a dashed line; subgroups whose ICER is not a
 #'   cost per QALY gained are left out of an ICER histogram and counted below
@@ -437,15 +437,15 @@
 #'   Between grid values each strategy's net benefit is interpolated
 #'   bilinearly, for the drawing only. With `show = "inmb"`, the incremental
 #'   net monetary benefit of `strategy` versus the comparator in bands, in
-#'   tints of the comparator's color below 0 and of the strategy's above,
+#'   tints of the comparator's colour below 0 and of the strategy's above,
 #'   with a line at 0; with `show = "probability"` (a two-way PSA), the
 #'   probability that `strategy` is cost-effective in bands of 20%, with a
 #'   line at 50%. With samples, net benefits are expected net benefits.
 #' * `pex_plot_oneway()`: with `parameter`, or with one parameter in the
 #'   analysis of [pex_oneway()], every strategy's net monetary benefit over
-#'   its range, the highest in a wide gray band, with dashed lines where the
+#'   its range, the highest in a wide grey band, with dashed lines where the
 #'   optimal strategy changes and a dotted line at the base case. Otherwise a
-#'   bar for each parameter from its lowest to its highest value, colored by
+#'   bar for each parameter from its lowest to its highest value, coloured by
 #'   the strategy optimal over each part, with the values where it changes
 #'   above it and the base case as a point; the parameters whose range
 #'   changes the optimal strategy come first.
@@ -884,7 +884,7 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
   lg <- .pex_legend_grid(keys)
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
   # One panel of curves; the PSAs of every scenario or subgroup have one
-  # each, on the same axes, each strategy in its own color in all of them.
+  # each, on the same axes, each strategy in its own colour in all of them.
   panel <- function(d, main, name) {
     .pex_frame(range(ceac$wtp), c(0, 1), main, paste0("Willingness to pay per QALY", cur),
                "Probability cost-effective", ypct = TRUE)
@@ -1032,7 +1032,7 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   }
   d <- utils::head(evppi, n)
   k <- nrow(d)
-  # Groups of parameters get the second color and a legend.
+  # Groups of parameters get the second colour and a legend.
   group <- if (is.null(d$n_parameters)) rep(FALSE, k) else d$n_parameters > 1L
   keys <- c("One parameter", "Group of parameters")
   lg <- .pex_legend_grid(keys)
@@ -1482,8 +1482,8 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
                            inc_qaly = "incremental QALYs")
 
 # One horizontal bar per row of a comparison of one strategy, drawn from
-# zero and labeled with `labels`; the reference row (the base case of
-# scenarios, the population of subgroups) is gray and marked by a dashed line
+# zero and labelled with `labels`; the reference row (the base case of
+# scenarios, the population of subgroups) is grey and marked by a dashed line
 # named `reference`. The line under the plot (D123) reads a row with its
 # `share` of the population after its label, unless it is "".
 .pex_outcome_bars <- function(d, labels, is_ref, reference, outcome, currency, share = NULL) {
@@ -1508,7 +1508,7 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
             .pex_outcome_label(outcome, currency), text)
 }
 
-# Horizontal bars of the values `v`, labeled `labels`, with the reference's
+# Horizontal bars of the values `v`, labelled `labels`, with the reference's
 # (`is_ref`) in grey and a dashed line named `reference` at its value; a
 # `note` is written after its bar, or at 0 for a value that is not finite. The
 # line under the plot reads a bar's row with `text`, a function of its index.
@@ -1589,7 +1589,7 @@ pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost
                       share = ifelse(is_pop, "", .pex_share(d$weight)))
     return(invisible(comparison))
   }
-  # Above 30 subgroups the bars could not be labeled: the share of the
+  # Above 30 subgroups the bars could not be labelled: the share of the
   # population in each range of the outcome, and the population's value. An
   # ICER is shown only where it is a cost per QALY gained.
   v <- d[[outcome]]
@@ -1611,7 +1611,7 @@ pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost
              "Share of the population", ypct = TRUE)
   graphics::title(main = paste0(d$strategy[1L], " versus ", d$comparator[1L]), adj = 0,
                   line = 1.5)
-  # White borders leave a gap between neighboring bars.
+  # White borders leave a gap between neighbouring bars.
   graphics::rect(breaks[-length(breaks)], 0, breaks[-1L], share, border = "white", lwd = 2,
                  col = .pex_palette()[1L])
   count <- tabulate(bin, length(share))
@@ -1722,7 +1722,7 @@ pex_plot_twoway <- function(twoway, show = c("optimal", "inmb", "probability"),
   }
   ink <- .pex_ink[["primary"]]
   money <- .pex_money(tw$wtp, tw$model$settings$currency)
-  # Colors mixed with white: weight w of the color, both recycled.
+  # Colours mixed with white: weight w of the colour, both recycled.
   mix <- function(col, w) {
     n <- max(length(col), length(w))
     rgb01 <- grDevices::col2rgb(rep_len(col, n)) / 255
@@ -1754,7 +1754,7 @@ pex_plot_twoway <- function(twoway, show = c("optimal", "inmb", "probability"),
   fine <- vapply(seq_len(K), \(k) fine_of(nmb[, k]), matrix(0, m, m))
   best <- matrix(.pex_nmb_best(matrix(fine, m * m, K)), m, m)
   shown <- sort(unique(c(best)))
-  # Opaque tints of the strategies' colors, so they read as areas.
+  # Opaque tints of the strategies' colours, so they read as areas.
   tint <- mix(.pex_series_col(seq_len(K)), 0.45)
   keys <- c(strategies[shown], if (base_shown) "Base case")
   lg <- .pex_legend_grid(keys)
@@ -1776,7 +1776,7 @@ pex_plot_twoway <- function(twoway, show = c("optimal", "inmb", "probability"),
                         col = "white", lwd = 2)
     }
   }
-  # Each name at the point of its region nearest the region's center where a
+  # Each name at the point of its region nearest the region's centre where a
   # rectangle the size of the name lies inside the region: the region's cells
   # in the window around each point are counted from cumulative sums.
   pin <- graphics::par("pin")
@@ -1817,10 +1817,10 @@ pex_plot_twoway <- function(twoway, show = c("optimal", "inmb", "probability"),
 }
 
 # The maps of pex_plot_twoway() in bands (D203): the incremental net benefit
-# of `strategy` versus `comp` ("inmb"), in tints of the comparator's color
+# of `strategy` versus `comp` ("inmb"), in tints of the comparator's colour
 # below 0 and of the strategy's above, deeper the further from 0, with a line
 # at 0; or the probability that `strategy` is cost-effective ("probability",
-# a two-way PSA), in five bands of its color, with a line at 50%. The fine
+# a two-way PSA), in five bands of its colour, with a line at 50%. The fine
 # grid, `nmb`, `mix()`, `money` and `base_shown` are pex_plot_twoway()'s.
 .pex_plot_twoway_bands <- function(tw, show, strategy, comp, fx, fy, fine_of, nmb, mix,
                                    money, base_shown) {
@@ -1944,7 +1944,7 @@ pex_plot_oneway <- function(oneway, parameter = NULL) {
 }
 
 # The optimal strategy over each parameter's range of pex_oneway(): a bar for
-# each parameter from its lowest to its highest value, in the color of the
+# each parameter from its lowest to its highest value, in the colour of the
 # strategy optimal over each part, the parameters whose range changes it
 # first.
 .pex_plot_oneway_bars <- function(x) {
@@ -2147,7 +2147,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'
 #' Draws the states of a model and the transitions of one strategy: alive
 #' states in rows, dead states below, an arrow for every transition that is
-#' not 0, labeled with its formula (hover to see long formulas in full).
+#' not 0, labelled with its formula (hover to see long formulas in full).
 #' States that track the time spent in them (their formulas use
 #' `cycle_in_state` or `time_in_state`) are marked "time in state". For a
 #' partitioned survival model the arrows, without formulas, join each alive
@@ -2158,8 +2158,8 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' simulation, one for each event in the order of the events table and one
 #' for the end when a reaction ends the simulation. An arrow joins the start
 #' or an event to each event its reactions schedule, change the time of
-#' (labeled "changes time") or remove (labeled "removes"), to the event a
-#' release of a resource gives the next patient in its queue (labeled "next
+#' (labelled "changes time") or remove (labelled "removes"), to the event a
+#' release of a resource gives the next patient in its queue (labelled "next
 #' in the queue"), and to the end; it is dashed when each reaction it stands
 #' for has a condition. Hover over
 #' an arrow to see its reactions, and over an event to see its description
@@ -2292,7 +2292,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
 }
 
 # Places boxes `idx` of a diagram in rows of five from `first_row`, each row
-# centered: their row, column and center.
+# centered: their row, column and centre.
 .pex_diagram_rows <- function(idx, first_row) {
   rows <- (seq_along(idx) - 1L) %/% 5L
   cols <- (seq_along(idx) - 1L) %% 5L
@@ -2302,7 +2302,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
 }
 
 # Boxes joined by arrows, as an SVG image: the state and event diagrams.
-# `boxes` has a row per box: its center (x, y), its row and column in the
+# `boxes` has a row per box: its centre (x, y), its row and column in the
 # layout, `below` (TRUE: an arrow from the box to itself loops under it),
 # its text, hover text, class, second line ("" for none) and corner radius.
 # `arrows` has a row per arrow: the boxes it joins (row numbers of `boxes`),
@@ -2323,7 +2323,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
   # How far arcs over and under the rows reach, so that the image holds them.
   top <- Inf
   bottom <- -Inf
-  # Point where the segment from the center of box i towards (x, y) leaves it.
+  # Point where the segment from the centre of box i towards (x, y) leaves it.
   border_pt <- function(i, x, y) {
     c0 <- pos[i, ]
     d <- c(x, y) - c0
@@ -2382,7 +2382,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
       # boxes of the rows above and below.
       peak <- 62 + 14 * (abs(col_of[i] - col_of[j]) - 2)
       if (sgn < 0) top <- min(top, y - peak - 20) else bottom <- max(bottom, y + peak + 20)
-      # Ends offset from the box centers, clear of the self-loops.
+      # Ends offset from the box centres, clear of the self-loops.
       off <- 40 * sign(x2 - x)
       tip <- c(x2 - off, y)
       dir <- tip - c((x + x2) / 2, y + sgn * 2 * peak)
@@ -2446,7 +2446,7 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
                            "\" class=\"st\">", .pex_xml(boxes$second[i]), "</text>"),
            "</g>")
   }, character(1))
-  # Labels are centered on their arrows and loops, so only names and the
+  # Labels are centred on their arrows and loops, so only names and the
   # labels of loops wider than a box reach beyond the boxes at the sides,
   # and loops and their labels above and below them.
   half <- pmax(bw / 2, text_px(boxes$text, 17L, 15) / 2)
@@ -2648,7 +2648,7 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
 #' Gives the plots drawn afterwards a title and axis ranges of your own (L45),
 #' as for a figure in a report: the ranges apply to every panel of a plot,
 #' the title to its first panel. The ranges are in the plot's own units, such
-#' as probabilities from 0 to 1 on an axis labeled in percent. The app's
+#' as probabilities from 0 to 1 on an axis labelled in per cent. The app's
 #' *Downloaded plots* setting does the same for its downloads. Plots that
 #' draw no axes, such as the model's diagram, keep their own.
 #'
@@ -2657,7 +2657,7 @@ pex_plot_histories <- function(results, strategy = NULL, n = 20L) {
 #'   `NULL` for each plot's own.
 #' @return The settings before, invisibly, to restore them with
 #'   `do.call(pex_plot_frame, old)`.
-#' @seealso [pex_plot_style()] for the colors.
+#' @seealso [pex_plot_style()] for the colours.
 #' @export
 #' @examples
 #' old <- pex_plot_frame(title = "Figure 2. Acceptability", xlim = c(0, 50000))
@@ -2690,7 +2690,7 @@ pex_plot_frame <- function(title = NULL, xlim = NULL, ylim = NULL) {
 #' colors repeat with another line type. The app's setting *Plot colors*
 #' does the same for its plots and their downloads.
 #'
-#' @param palette `"default"`, `"colorblind"`, `"grey"`, or two or more colors
+#' @param palette `"default"`, `"colorblind"`, `"grey"`, or two or more colours
 #'   (names or hex codes).
 #' @return The palette before, invisibly, to restore it with
 #'   `pex_plot_style(old)`.
@@ -2708,7 +2708,7 @@ pex_plot_style <- function(palette = "default") {
     palette
   } else {
     stop("pex_plot_style(): 'palette' must be \"default\", \"colorblind\", \"grey\" or two ",
-         "or more colors.", call. = FALSE)
+         "or more colours.", call. = FALSE)
   }
   old <- .pex_palette()
   options(pexeasy.palette = cols)

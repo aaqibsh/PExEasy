@@ -13,7 +13,7 @@ pex_elicit(judgments, dist = "beta", weights = NULL)
 \method{plot}{pex_elicitation}(x, ...)
 }
 \arguments{
-\item{judgments}{A data frame with a row per judgment: \code{expert},
+\item{judgments}{A data frame with a row per judgement: \code{expert},
 \code{probability} (between 0 and 1) and \code{value}; two or more per expert. Or,
 for chips in bins, a row per bin: \code{expert}, \code{upper} (the bin's upper edge)
 and \code{chips}.}

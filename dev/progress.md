@@ -28,11 +28,43 @@ Phase 4, release v1.0.0 (T20 to T23), then the development version 1.0.0.9000.
 Risks: moved files break references (found by searching for old paths); a renamed check would block merges (the job name stays pkgdown); the split of DECISIONS.md keeps every D number as a file name, so references in the code and notes stay valid.
 Plan review against D379: every answer has its step (3A: 5, 7; 4A: 1, 2, 4; 5A: 3; 6B and 7A: 6, 7; 8A: phase 3; 9C: 8; the test framework: 5, 6 and phase 2).
 
+## UK spelling and the credit note (29 December 2026, D382, D383)
+
+The owner's answers of 29 December: UK spelling with -ise for everything people read, code comments and the records; the credit note as on IPEN.Page.
+1. Credit: the About card, the About article, the README, the NEWS bullet of the About article and AGENTS.md's privacy rule say "PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur." The About card's test follows (below).
+2. tools/dev/uk_spelling.R: a list of US words and their UK forms (with every -ize and -yze word but size, seize, prize and the like), applied only to prose: Markdown outside code, comments, roxygen text (not the names tags take, not examples or references) and strings that read as prose (not identifiers, CSS, HTML, selectors, patterns or the values of arguments such as class and style); proper names and titles kept; lines marked `uk-spelling: skip` or between `uk-spelling: off` and `on` kept. Each kind of change reviewed by eye before `fix`; "license" (the noun) and "program" (health programmes) by hand.
+3. Kept: code names, WARDEN's status strings, the licence texts, the Contributor Covenant, WARDEN's NEWS, the survey's quoted evidence, and the cross-check's labels (they change with its table at the testing pass, with the validation article's code).
+4. tools/dev/checks.R checks the lines a branch adds (check 7); an e-mail address already in a rewritten line is not new (check 3).
+5. Paperwork: AGENTS.md (the rule, the command), CONTRIBUTING.md, inst/COPYRIGHTS (WARDEN's files), D382, D383, NEWS, MASTER items 264 and 265, STATUS; the help pages made again; the function and decisions indexes.
+Checks: every changed R and JavaScript file parses; the app's page builds; the HIV example gives 44,663 and 50,602 as before; the decision tree tests as on main (318 pass; the same 4 errors, which predate this round: "a decision tree has its sections", "a decision inside a tree", "a linked node takes the branches of its template", "pex_risk_profile()"; for the testing pass); `Rscript tools/dev/checks.R`.
+
+## The live Excel model (29 December 2026, D384, MASTER item 72)
+
+Design and the owner's answers: D384. Stages, a pull request each.
+
+Stage 1: the machinery, the translator, and the base case of Markov, partitioned survival and decision trees.
+- Specification. `pex_write_xlsx(model, file, live = TRUE)` adds to the workbook of values: *Live parameters* (each parameter's input, linked to the *parameters* sheet, and the value used, which `psa_run`, `dsa_parameter` and `dsa_side` pick; days, weeks and months made years; one Excel name each), *Calculations* (each formula as PExEasy writes it and as an Excel formula), *Tables* (each table's keys and values, named), a sheet per strategy (a row per cycle: cycle and time, the formulas that depend on the time, each row of transitions with its complement and its clamps, the trace, the occupancy of the within-cycle correction, the values, the discount factors) or per tree, and *Live results* (each strategy's totals discounted and not, the comparison with the comparator, the net benefit at the threshold). The input sheets stay as `pex_read_xlsx()` reads them. Formulas use only functions of Excel 2010 and LibreOffice; a formula the translator cannot write is refused with a message naming it (stage 5 gives those macro functions). The workbook recalculates automatically except data tables. Cached values are PExEasy's, so the file shows the numbers before Excel recalculates.
+- The translator turns a formula's tree into Excel: arguments matched by name as R matches them; every operation bracketed (Excel puts unary minus before ^ and reads ^ left to right); numbers with 17 significant digits; R's round() (halves to even), floor, ceiling, %% and %/%; the distributions' d, p and q with their tails and logs; the conversions (rate_to_prob and the rest), lookup() (INDEX and MATCH, the largest key not above) and lookup_linear(); the survival curves and their transition probabilities; ifelse() as IF().
+- Plan. (1) R/pex_xlsx_live_f.R: cells with formulas and cached values, Excel names (a name Excel reads as a cell gets "_"), styles (inputs on yellow), the calculation mode. (2) The translator and its context (each name to an Excel name or to a column of the cycle's row). (3) The Markov sheet, following `.pex_engine()` for one run; then partitioned survival; then trees. (4) tools/check_xlsx_live.R: every example of these types written live, recalculated by LibreOffice (recalculation on load forced, no cached values), read back and compared with `pex_run(keep_cycles = TRUE)`: totals to 1e-9 relative, traces to 1e-12. (5) The app's download, docs, NEWS.
+- Plan review against D384: inputs round-trip (input sheets unchanged); Excel 2010 functions only; no macros at this stage; the examples are the check.
+- What stage 1 refuses (each named, for later stages): tunnels, rates, the general population's floor, utility norms, cycles of several lengths, values on entry and at the start, Simpson's rule and the exact correction, subgroups and scenarios.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+UK spelling and the credit note (29 December 2026, D382, D383; wording):
+- test-pex_app_f.R, "the About card says who made PExEasy": the new credit
+  note (D383), run and passing.
+- Test names and comments in UK spelling across tests/testthat (D382), with
+  the texts the tests match where the messages changed: "Hospitalisation"
+  (the migraine example's node, test-pex_tree_f.R, test-pex_app_f.R,
+  test-pex_app_grid_f.R), "centred on its value" (test-pex_methods_f.R),
+  "generalised gamma" (test-pex_fit_survival_f.R), "a digitiser"
+  (test-pex_app_digitize_f.R) and "licence: OGL v3" (test-pex_prices_f.R).
+  The tree tests ran: as on main.
 
 Batch 13 (26 December 2026, not run): test-pex_tree_f.R ("a decision tree
 has its sections"): the nodes have the columns `link` (linked subtrees,

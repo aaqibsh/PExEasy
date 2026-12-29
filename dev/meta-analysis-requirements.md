@@ -44,10 +44,10 @@ forms, plus names, units and provenance:
 | 2 | Indirect comparison (Bucher) | A versus C from A versus B and C versus B, with its standard error | Must | | |
 | 3 | Network meta-analysis of relative effects, frequentist or Bayesian, with multi-arm trials | Every treatment versus the reference as joint samples, or estimates with their covariance; inconsistency checks | Must | | |
 | 4 | Baseline outcome of the reference treatment, pooled apart from the relative effects (NICE DSU TSD 5) | The reference's probability, rate or survival, with its uncertainty | Must | | |
-| 5 | Survival network meta-analysis: fractional polynomial, piecewise exponential, parametric or spline models | Each treatment's curve as a distribution and parameters in a stated parametrization, with joint samples; or time-varying hazard ratios as formulas with coefficients | Should | | |
+| 5 | Survival network meta-analysis: fractional polynomial, piecewise exponential, parametric or spline models | Each treatment's curve as a distribution and parameters in a stated parametrisation, with joint samples; or time-varying hazard ratios as formulas with coefficients | Should | | |
 | 6 | Population-adjusted comparisons: MAIC, STC, ML-NMR (NICE DSU TSD 18) | Adjusted relative effects with bootstrap or posterior samples; weighted Kaplan-Meier or fitted curves; the effective sample size | Should | | |
 | 7 | Pooling of utilities and costs | Pooled means with standard errors, and each study's instrument or price year | Should | | |
-| 8 | Correlated outcomes synthesized jointly, such as progression-free and overall survival | Joint samples across the outcomes | Nice to have | | |
+| 8 | Correlated outcomes synthesised jointly, such as progression-free and overall survival | Joint samples across the outcomes | Nice to have | | |
 | 9 | Meta-regression, such as on age or baseline risk | Coefficients with their covariance, for inputs by subgroup | Nice to have | | |
 
 ## Details of the export
@@ -58,10 +58,10 @@ points below decide whether PExEasy can read a file as it stands:
 - **Scale:** each column says whether it is on the natural, log or logit
   scale; PExEasy can transform values with formulas.
 - **Survival curves:** the distribution and its parameters in a stated
-  parametrization: Weibull (shape, scale) or Weibull proportional hazards,
+  parametrisation: Weibull (shape, scale) or Weibull proportional hazards,
   Gompertz (shape, rate), lognormal (meanlog, sdlog), log-logistic (shape,
-  scale), generalized gamma (mu, sigma, Q), or Royston-Parmar splines
-  (coefficients, knots, scale). flexsurv's parametrizations are read
+  scale), generalised gamma (mu, sigma, Q), or Royston-Parmar splines
+  (coefficients, knots, scale). flexsurv's parametrisations are read
   directly, and survreg's and Stata's are converted (`pex_survival_curve()`,
   D121, D204).
 - **Size:** 1,000 to 10,000 draws is enough; thinning is fine if the rows
@@ -76,7 +76,7 @@ points below decide whether PExEasy can read a file as it stands:
    which are not?
 2. Can it export joint samples, one row per draw? If not, the covariance
    matrix of the estimates?
-3. Which survival models and parametrizations does it fit, and are curve
+3. Which survival models and parametrisations does it fit, and are curve
    parameters exported with their samples?
 4. How does it handle multi-arm trials, zero events and small numbers of
    studies?

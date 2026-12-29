@@ -21,7 +21,7 @@ kept for each patient.}
 
 \item{statistics}{The statistics: any of \code{"mean"}, \code{"sd"}, \code{"se"},
 \code{"median"}, \code{"min"}, \code{"max"} and percentiles written \code{"p"} and the
-percent, such as \code{"p2.5"} or \code{"p90"}.}
+per cent, such as \code{"p2.5"} or \code{"p90"}.}
 
 \item{above, below}{Values: the share of patients whose outcome is above
 (or below) each.}

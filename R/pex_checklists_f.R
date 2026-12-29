@@ -198,7 +198,7 @@ print.pex_quality_checklist <- function(x, ...) {
       "Add scenarios of the structural choices, such as other survival curves."
     },
     heterogeneity = if (nrow(model$subgroups) > 0L) {
-      paste0(nrow(model$subgroups), " subgroups are analyzed.")
+      paste0(nrow(model$subgroups), " subgroups are analysed.")
     } else {
       "No subgroups; give whether results differ between groups of patients."
     },

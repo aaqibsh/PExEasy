@@ -32,11 +32,11 @@ parameters used where a negative value is valid, directly or through
 calculations: inside \code{exp()}, as the value of a density or distribution
 function or the mean or location of a normal, lognormal, logistic or
 uniform distribution, in the coefficients of a spline curve, as a
-Gompertz shape, a lognormal's \code{meanlog}, a generalized gamma's \code{mu} or \code{Q},
+Gompertz shape, a lognormal's \code{meanlog}, a generalised gamma's \code{mu} or \code{Q},
 or \code{waning_hr()}'s \code{start} or \code{time_on_tx}; in simulations, also through
 items and the reactions that set them, as the mean or location of a
 normal, lognormal or logistic distribution, flexsurv's Gompertz shape or
-generalized gamma \code{mu} or \code{Q}, \code{mvrnorm()}'s \code{mu}, a coefficient of
+generalised gamma \code{mu} or \code{Q}, \code{mvrnorm()}'s \code{mu}, a coefficient of
 \code{draw_tte()} that can be negative for its distribution, or \code{qtimecov()}'s
 mean or \code{meanlog}; not as the shape of the conditional Gompertz
 functions, which do not handle a shape of 0 or below). Rows of observed

@@ -187,7 +187,7 @@ NumericVector qcond_gompertz(NumericVector rnd, NumericVector shape, NumericVect
 //' @param sdlog The sdlog parameter
 //' @param lower_bound The lower bound to be used (current time)
 //' @param s_obs is the survival observed up to lower_bound time,
-//'  normally defined from time 0 as 1 - plnorm(q = lower_bound, meanlog, sdlog) but may be different if parametrization has changed previously
+//'  normally defined from time 0 as 1 - plnorm(q = lower_bound, meanlog, sdlog) but may be different if parametrisation has changed previously
 //'
 //' @importFrom stats qnorm
 //'
@@ -222,7 +222,7 @@ NumericVector qcond_lnorm(NumericVector rnd, NumericVector meanlog, NumericVecto
 //' @param sd The sd parameter
 //' @param lower_bound The lower bound to be used (current time)
 //' @param s_obs is the survival observed up to lower_bound time,
-//'  normally defined from time 0 as 1 - pnorm(q = lower_bound, mean, sd) but may be different if parametrization has changed previously
+//'  normally defined from time 0 as 1 - pnorm(q = lower_bound, mean, sd) but may be different if parametrisation has changed previously
 //'
 //' @importFrom stats qnorm
 //'
@@ -257,7 +257,7 @@ NumericVector qcond_norm(NumericVector rnd, NumericVector mean, NumericVector sd
 //' @param shape The shape parameter
 //' @param lower_bound The lower bound to be used (current time)
 //' @param s_obs is the survival observed up to lower_bound time,
-//'  normally defined from time 0 as 1 - pgamma(q = lower_bound, rate, shape) but may be different if parametrization has changed previously
+//'  normally defined from time 0 as 1 - pgamma(q = lower_bound, rate, shape) but may be different if parametrisation has changed previously
 //'
 //' @importFrom stats qgamma
 //'
@@ -714,7 +714,7 @@ List qtimecov(double luck,
     stop("qtimecov(): \"%s\" needs b_fun, the function of .time that gives its second "
          "parameter.", dist);
   }
-  // Construct b_fun_func once outside the loop (C4 optimization)
+  // Construct b_fun_func once outside the loop (C4 optimisation)
   Function b_fun_func = has_b ? Function(b_fun) : Function("identity");
 
   // Each step starts at `time`, with the values of a and b there and the log

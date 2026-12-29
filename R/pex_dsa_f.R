@@ -439,7 +439,7 @@ pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp
     return(paste0(x$intervention, " has the same net monetary benefit as ", x$comparator,
                   at, "at every value of ", x$parameter, searched))
   }
-  # Neighboring regions on the same side are merged before they are named.
+  # Neighbouring regions on the same side are merged before they are named.
   runs <- rle(x$regions$cost_effective)
   last <- cumsum(runs$lengths)
   first <- last - runs$lengths + 1L
@@ -780,9 +780,9 @@ print.pex_twoway <- function(x, ...) {
 #' The model is run at `n` evenly spaced values of each parameter, together as
 #' vectors (in chunks of 5,000 runs), and at the base case. Ties go to the
 #' strategy listed first, as in the PSA. Where the optimal strategy differs
-#' between two neighboring values, the value at which the two strategies' net
+#' between two neighbouring values, the value at which the two strategies' net
 #' monetary benefits are equal is found with [stats::uniroot()] to 1e-14 of
-#' the range. A strategy that is optimal only between two neighboring values
+#' the range. A strategy that is optimal only between two neighbouring values
 #' is missed; a larger `n` finds it.
 #'
 #' In a patient-level simulation, each value is a run of the simulation with

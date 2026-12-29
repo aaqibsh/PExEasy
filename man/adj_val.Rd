@@ -58,7 +58,7 @@ vec <- 1:8/10
 # Calculate adjusted value without discounting
 adj_val(0, 4, by = 1, expression = vec[floor(.time + bs_age)])
 adj_val(0, 4, by = 1, expression = .time * 1.1)
-#same result since .time * 1.1 can be vectorized w.r.t time
+#same result since .time * 1.1 can be vectorised w.r.t time
 adj_val(0, 4, by = 1, expression = .time * 1.1, vectorized_f = TRUE)
 
 # Calculate adjusted value with discounting

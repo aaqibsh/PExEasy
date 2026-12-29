@@ -247,7 +247,7 @@ test_that("release_all only triggers events for resources with queued patients",
 test_that("seize_all all_or_none: queue_wait_time correct after dequeue via release_all", {
   # P1 seizes both at t=0. P2 tries at t=1 (both full) -> queued for BOTH (all_or_none).
   # P1 releases at t=5 -> triggers P2. P2 acquires both.
-  # New behavior: P2 queues for ALL bottleneck resources, not just the first.
+  # New behaviour: P2 queues for ALL bottleneck resources, not just the first.
   i <- 1L; curtime <- 0.0
   cur_evtlist <- queue_create(c("sicker", "death"))
   beds        <- resource_discrete(1)

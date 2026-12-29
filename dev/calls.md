@@ -117,7 +117,7 @@ bullet.
 | D211, D212 | Keep all. |
 | D213 VOI extras | Keep (1) to (3). (4) Done (D221). |
 | D214 to D218 | Keep all (D216 (4) is done by D218). |
-| D219 Standardized curves | Keep all. A cycle's probability from a survival formula: later, if the 5,000-character limit bites. |
+| D219 Standardised curves | Keep all. A cycle's probability from a survival formula: later, if the 5,000-character limit bites. |
 | D220 A horizon per subgroup | Keep all. |
 | D221 EVSI made elsewhere | Keep (1), (2), (4). (3) Testing pass: the cross-check passes voi's EVSI directly. |
 | D222 People already in a state | Keep all. |

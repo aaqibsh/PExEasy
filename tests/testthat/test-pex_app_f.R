@@ -702,7 +702,7 @@ test_that("the R script of a simulation with errors says why it cannot be writte
   })
 })
 
-test_that("the dialog to run a simulation names its files and DESCRIPTION's repository", {
+test_that("the dialogue to run a simulation names its files and DESCRIPTION's repository", {
   skip_if_not_installed("shiny")
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))
   for (x in c("Run this simulation on your computer", "id=\"dl_json_run\"", "id=\"dl_r_run\"",
@@ -716,7 +716,7 @@ test_that("the dialog to run a simulation names its files and DESCRIPTION's repo
   expect_match(url, paste0("https://github.com/", .pex_github_repo), fixed = TRUE)
 })
 
-test_that("the dialog to run a simulation installs PExEasy from the repository owner's R-universe", {
+test_that("the dialogue to run a simulation installs PExEasy from its owner's R-universe", {
   skip_if_not_installed("shiny")
   owner <- tolower(sub("/.*", "", .pex_github_repo))
   expect_identical(.pex_universe_url, paste0("https://", owner, ".r-universe.dev"))
@@ -728,14 +728,14 @@ test_that("the dialog to run a simulation installs PExEasy from the repository o
   }
 })
 
-test_that("the dialog to run a simulation says that WARDEN's results differ from PExEasy's", {
+test_that("the dialogue to run a simulation says that WARDEN's results differ from PExEasy's", {
   skip_if_not_installed("shiny")
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))
   expect_match(html, "its results differ from PExEasy's", fixed = TRUE)
   expect_match(html, "library(WARDEN) in place of its library(PExEasy)", fixed = TRUE)
 })
 
-test_that("the About card gives the version, the data, the warranty, reporting and the license", {
+test_that("the About card gives the version, the data, the warranty, reporting and the licence", {
   skip_if_not_installed("shiny")
   squish <- \(x) gsub("\\s+", " ", as.character(x))
   html <- squish(.pex_about_card())
@@ -793,7 +793,9 @@ test_that("the website's address is a domain's root, in its settings and the iss
 test_that("the About card says who made PExEasy", {
   skip_if_not_installed("shiny")
   expect_match(gsub("\\s+", " ", as.character(.pex_about_card())),
-               "It was made by Claude, from the ideas of Muhammad Aaqib Shamim.",
+               paste("It was made by Claude, under the ideas of the Lab of Pharmacoeconomics",
+                     "(Dr. Pradeep Dwivedi), Department of Pharmacology, All India",
+                     "Institute of Medical Sciences, Jodhpur."),
                fixed = TRUE)
 })
 
@@ -1046,7 +1048,7 @@ test_that(".pex_skeleton_des builds the outline of a simulation", {
   expect_error(.pex_skeleton_des("x", c("start", "death"), "A", 0), "patients")
 })
 
-test_that("server starts a new simulation from the dialog", {
+test_that("server starts a new simulation from the dialogue", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   shiny::testServer(.pex_server(pex_example("hiv")), {
@@ -1409,7 +1411,7 @@ test_that(".pex_skeleton_model explains answers it cannot use", {
   expect_error(make(unit = "days", horizon = 100), "10,000")
 })
 
-test_that("server starts a new model from the dialog", {
+test_that("server starts a new model from the dialogue", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   shiny::testServer(.pex_server(pex_example("hiv")), {
@@ -1888,7 +1890,7 @@ test_that("named versions come back from the browser and can be forgotten (D344)
   })
 })
 
-test_that("the Pieces dialog adds an adverse event and death from other causes (D345)", {
+test_that("the Pieces dialogue adds an adverse event and death from other causes (D345)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")
@@ -3093,10 +3095,10 @@ test_that("server applies edits of a tree's nodes, probabilities and values", {
     expect_false("grid_nodes" %in% names(sent))
     g <- .pex_grid_get(model(), "nodes")
     rows <- rbind(g$rows, data.frame(.id = "", name = "Death", description = "",
-                                     parent = "Hospitalization"))
+                                     parent = "Hospitalisation"))
     session$setInputs(grid_nodes = send(g, rows, 5))
     expect_equal(model()$nodes$name[10], "Death")
-    expect_equal(model()$nodes$parent[10], "Hospitalization")
+    expect_equal(model()$nodes$parent[10], "Hospitalisation")
   })
 })
 
@@ -3168,7 +3170,7 @@ test_that("server shows a tree's build steps when the model becomes a decision t
   })
 })
 
-test_that("server starts a new tree from the dialog", {
+test_that("server starts a new tree from the dialogue", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   shiny::testServer(.pex_server(pex_example("hiv")), {
@@ -3329,7 +3331,7 @@ test_that("the card of who gains and who loses shares the net health benefit", {
   })
 })
 
-test_that("the dialog Build treatment sequences opens the model it builds", {
+test_that("the dialogue Build treatment sequences opens the model it builds", {
   shiny::testServer(.pex_server(pex_example("hiv")), {
     session$flushReact()
     d <- .pex_sequence_defaults

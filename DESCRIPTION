@@ -12,7 +12,7 @@ Authors@R: c(
            comment = "contributor to WARDEN")
   )
 Maintainer: PExEasy maintainer <support@ipen.page>
-Description: Build, check and analyze the decision models that health
+Description: Build, check and analyse the decision models that health
     technology assessment (HTA) needs without writing code, in a browser app
     that is free and runs with or without R, with every result reproducible
     in R. Today a credible model means a spreadsheet, which is hard to check

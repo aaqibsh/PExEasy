@@ -15,7 +15,7 @@
 # acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
 # curve made from its parameters, the points read off a Kaplan-Meier figure,
-# the curve traced on another by its color, a set of samples read from a file
+# the curve traced on another by its colour, a set of samples read from a file
 # with the PSA that draws it, a PSA made elsewhere read from files, the model
 # file and R script that Run simulation gives for a simulation opened from a
 # file (D146), or its ICERs where the app has the site's simulation engine
@@ -52,11 +52,11 @@ write_bmp <- function(image, file) {
   }
 }
 
-# A Kaplan-Meier figure of two arms drawn pixel by pixel in three colors,
+# A Kaplan-Meier figure of two arms drawn pixel by pixel in three colours,
 # written to `file`, and what the app shows when the arm drawn first, under
 # the other, is traced from a click on it (Trace a curve): the other arm
 # crosses it on top, at its drops and its flats, and two marks of censoring
-# stand on it. The colors are crisp, so the browser reads the traced arm's
+# stand on it. The colours are crisp, so the browser reads the traced arm's
 # pixels as R draws them, and R checks that a click landing within 2 pixels
 # of its place traces the same.
 trace_figure <- function(file) {

@@ -30,6 +30,12 @@ or more.
 
 Nothing waits on your choice.
 
+### To build now, before the testing pass
+
+| # | Feature | What users get | Value | Size | Status |
+|---|---|---|---|---|---|
+| 72 | A live Excel model | Every model type that formulas can express (trees, Markov, partitioned survival, a tree in front of a Markov model, sequences, budget impact, distributional CEA, severity weights, system dynamics, small Bayesian networks and influence diagrams, Markov decision processes) as Excel formulas that recalculate in Excel 2010 or later and LibreOffice; the DSA and PSA re-run with Excel's data tables, no macros, replaying PExEasy's PSA samples; simulations and the cohort-to-simulation hybrid through a macro in the workbook (.xlsm, its code also as text) that replays PExEasy's random numbers, so the base case matches to the last digit; small macro functions where formulas cannot; inputs changed in Excel come back. Checked without Excel: LibreOffice recalculates every example against PExEasy's results (the owner's answers, 29 December 2026). | High | L | Building |
+
 ### To build after the testing pass
 
 | # | Feature | What users get | Value | Size | Status |
@@ -64,7 +70,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
 | T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (38) and `dev/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
-| T16 | Pilot testing with other modelers | Just before the release. | You | Before release | Waiting on you |
+| T16 | Pilot testing with other modellers | Just before the release. | You | Before release | Waiting on you |
 | T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
 
 ### Release and hosting
@@ -80,24 +86,24 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
 | T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
-| T27 | A tutorial and short videos (item 108) | Screen recordings of building and analyzing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
+| T27 | A tutorial and short videos (item 108) | Screen recordings of building and analysing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
 | T29 | main protected: pull requests only, the check `pkgdown` required | GitHub refuses the setting to Claude. Settings, Branches, Add rule: pattern `main`; Require a pull request (0 approvals); Require status checks: `pkgdown`; admins may bypass (D379). | You | Now | Waiting on you |
 | T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Optional |
 
 ## 3. After the release
 
-Work that waits until version 1.0.0 is out, as you chose (72 on 25 December 2026; 104 and
-256 on 26 December 2026; the rest on 27 December 2026).
+Work that waits until version 1.0.0 is out, as you chose (104 and
+256 on 26 December 2026; the rest on 27 December 2026). The live Excel model (72) moved
+to now on 29 December 2026.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. | Med | M | After release |
-| 72 | A live Excel model | Cohort models and trees written as Excel formulas, with the probabilistic samples and results as values. | High | L | After release |
 | 256 | Interactive value dossiers | Survey K33. A value dossier made with the model: the clinical evidence, burden of disease, the model and its results and the references in one page that payers can browse, its results kept live from the model. The report, slides, Present page and precomputed results page already cover the model's part. | Low | L | After release |
 | 143 | Runs on a server | Survey L35, L43. A hosted server that runs models for users, and saving to cloud drives through it; simulations already run on a cluster from R (item 241). It must stay apart from the free website, which keeps models in the browser. | Low | L | After release |
 | 150 | User code, outside programs, plug-ins and databases | Survey H37, L39, L40, D18. Against the formula sandbox that keeps strangers' model files safe (D21); in R, users can already write their own code around PExEasy. | Low | L | After release |
 | 151 | Several people editing one model, access control, approvals, hosted security | Survey M29 to M31, M33. They need accounts and a server. | Med | L | After release |
-| 152 | Services of a commercial product | Survey N02 to N08, N10: licenses, plans, trials, support contracts and consulting, which a free tool needs few of. | Low | S | After release |
+| 152 | Services of a commercial product | Survey N02 to N08, N10: licences, plans, trials, support contracts and consulting, which a free tool needs few of. | Low | S | After release |
 | 153 | A user community, courses and a book | Survey N11, N20, N21. Yours to start after the release; the videos are T27 and the paper 104. | Med | M | After release |
 | 253 | Routing by trained machine-learning models | Survey C26. Models in other languages cannot run inside the formula sandbox; a fitted regression's coefficients already can. | Low | L | After release |
 | 257 | An AI assistant | Survey L05. Needs a server and an API key, and would send models elsewhere; the website keeps them in the browser. | Low | L | After release |
@@ -114,7 +120,7 @@ and 3; closed gaps are under Done.
 |---|---|---|---|---|
 | L1 | Over 250 test blocks have not run together since 11.9 | A change may have broken an older feature unseen. | Untested | T1 |
 | L2 | Screens added since 11.9 were checked in Chromium only, or not at all | A screen may fail in Firefox or Safari. | Untested | T4 |
-| L3 | No tests of the browser code | The grid, digitizer and website scripts are checked only by click-throughs. | Untested | T7 |
+| L3 | No tests of the browser code | The grid, digitiser and website scripts are checked only by click-throughs. | Untested | T7 |
 | L4 | The workbook and Word files have not been opened in Excel or Word | They follow the file formats, unproved in the programs. | Untested | T10, T11 |
 | L6 | Several cores' probabilistic analyses of simulations are untested at their edges |  | Untested | T7 |
 
@@ -147,10 +153,10 @@ and 3; closed gaps are under Done.
 |---|---|---|---|---|
 | L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
 | L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | Add verified value sets and the mapping |
-| L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardized curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47 |
+| L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47 |
 | L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` and `pex_two_stage()` (the simplified two-stage method, 11.210) give adjusted times; inverse probability of censoring weights and a bootstrap of the adjusted hazard ratio are not built. | Partial | Add IPCW |
-| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licenses; PExEasy ships no national lists. | Partial | Add national lists once their licenses and yearly updates are checked |
-| L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialog; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
+| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
+| L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialogue; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
 
 ### The simulation engine (WARDEN's code)
 
@@ -261,7 +267,7 @@ items* is ticked.
 | 64 | EQ-5D value sets | Utilities from EQ-5D answers for many countries, and mapping between the 5L and 3L versions. | Done |
 | 65 | Cost-effectiveness thresholds by country |  | Done |
 | 66 | Disability weights of the Global Burden of Disease | Needed for item 21; terms of use to check. | Done |
-| 67 | Unit costs by country | Licenses and yearly updates to check. | Done |
+| 67 | Unit costs by country | Licences and yearly updates to check. | Done |
 | 75 | Ireland's reference case (HIQA) | From its 2025 guidelines; its site was down on every try. | Done |
 | 77 | More reference cases | India, Thailand, Brazil, South Korea, China, Norway, Belgium, Poland, Colombia and others; 20 HTA bodies in all (D328). | Done |
 | 80 | An input updated with new data | A prior and new counts give the updated distribution (beta-binomial, gamma-Poisson). | Done |
@@ -318,13 +324,13 @@ items* is ticked.
 | 33 | Curve uncertainty by resampling patients | The bootstrap, beside the normal approximation. | Done |
 | 34 | A survival model selection report | Fit statistics, plots, survival at 5, 10 and 20 years and mean survival per curve, in one Word section, as NICE's technical support document 14 asks. | Done |
 | 98 | Survival predictions for covariate profiles | A fitted model's curves for chosen patient profiles, plotted and used as model curves; 5 tools (E37). | Done |
-| 118 | Survival curves with their PSA band | Fitted or modeled survival curves drawn with the band of their PSA samples; survey E36. | Done |
+| 118 | Survival curves with their PSA band | Fitted or modelled survival curves drawn with the band of their PSA samples; survey E36. | Done |
 | 119 | Fit diagnostics | A table of each fit's parameters with 95% intervals, residual plots and the hazard ratio over time from fitted models; survey E45, E34, E43. | Done |
-| 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitized one: a plot, the largest gap and other error measures; survey E51. | Done |
+| 120 | Accuracy of reconstructed patient data | The reconstructed Kaplan-Meier curve against the digitised one: a plot, the largest gap and other error measures; survey E51. | Done |
 | 122 | Delayed entry and case weights in survival fits | Left-truncated data and weighted fits (such as after matching), with robust standard errors; survey E20, E23. | Done |
 | 134 | Spline knots chosen | The knots of a spline fit placed where the user says; survey E12. | Done |
 | 138 | Multi-state fits beyond three states | Transition models fitted from multi-state data of any structure; survey E28. | Done |
-| 141 | Generalized F fits | The generalized F distribution among the survival fits; survey E11. | Done |
+| 141 | Generalised F fits | The generalised F distribution among the survival fits; survey E11. | Done |
 | 147 | Bayesian survival fits | Survey E03. A random-walk Metropolis sampler on PExEasy's own likelihoods, with priors you set, that runs in the browser too, without Stan or JAGS (D364). | Done |
 | 155 | Effects on a fitted curve's shape | The group or covariates also change a fitted curve's shape: dependent models without proportional hazards (survey E19). | Done |
 | 156 | Cure fraction links and covariates | Probit and log-log links, and covariates on the cure fraction (survey E16). | Done |
@@ -340,7 +346,7 @@ items* is ticked.
 | 166 | Censored data simulated from a curve | Synthetic trial data from a fitted or given curve (survey E78). | Done |
 | 167 | Partitioned survival over all curve combinations | Every pair of progression-free and overall survival curves run at once (survey E73). | Done |
 | 169 | Multi-state fits checked against the data | Aalen-Johansen state occupancy against the fitted model's, and each way out's cumulative incidence (survey E35, E44). | Done |
-| 170 | Contrasts of standardized curves | Differences and ratios of standardized curves, with intervals (survey E38). | Done |
+| 170 | Contrasts of standardised curves | Differences and ratios of standardised curves, with intervals (survey E38). | Done |
 | 209 | Poly-Weibull survival fits | Survey E14. A sum of two or more Weibull hazards, such as one per cause, fitted and used as a curve in formulas. | Done |
 | 210 | Survival distributions of your own | Survey E15. A hazard written as a formula with its parameters, fitted to data by maximum likelihood and used as a curve. | Done |
 | 211 | Right-truncated survival data | Survey E22. Fits to data seen only when the event happened before a date, beside the delayed entry already there. | Done |
@@ -372,7 +378,7 @@ items* is ticked.
 | 123 | Constraints between sampled parameters | PSA samples kept in order where they must be, such as a worse state's utility below a better one's; survey H14. | Done |
 | 124 | PSA of chosen inputs; inputs behind extreme results | A PSA that samples only chosen parameters, and a comparison of the inputs of the most extreme samples with all; survey H23, H52. | Done |
 | 125 | DSA from the drivers; inputs that move together | The one-way analysis set up from the main drivers, and parameters linked to move together in it; survey G13, G14. | Done |
-| 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualized care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Done |
+| 127 | Value of information extras | Checks of the regression fits behind the EVPPI and EVSI, the expected value of individualised care, and nested Monte Carlo EVPPI as an exact check; survey I15, I28, I10. | Done |
 | 133 | A one-page summary figure | The main results (plane, acceptability curve, tornado, value of information) on one page; survey H47. | Done |
 | 142 | More EVSI methods | The EVSI by importance sampling, moment matching and a Gaussian approximation, beside regression; survey I18, I19, I20. | Done |
 | 168 | Distributions and dependence fitted to several data series | Each column's distribution and their rank correlations, ready for the PSA (survey E75, E76). | Done |
@@ -380,7 +386,7 @@ items* is ticked.
 | 172 | Value of information for estimation | The expected fall in an output's variance from learning inputs (survey I29). | Done |
 | 173 | Calculations as inputs of sensitivity analyses | A calculation's EVPPI and its place among the PSA's drivers (survey H51). | Done |
 | 174 | One- and two-way curves from the PSA | The expected net benefit as a function of one or two inputs, from the PSA's metamodel (survey G18). | Done |
-| 175 | A stress test at extreme percentiles | Several inputs at their unfavorable percentiles at once (survey G11). | Done |
+| 175 | A stress test at extreme percentiles | Several inputs at their unfavourable percentiles at once (survey G11). | Done |
 | 176 | The nearest valid correlation matrix | An inconsistent correlation matrix replaced by the nearest valid one (survey H16). | Done |
 | 177 | Antithetic sampling | Mirrored PSA samples for smaller Monte Carlo error (survey H30). | Done |
 | 178 | PSA samples filtered and outputs fitted | Results of a subset of samples, distributions fitted to an output's samples, chosen numbers of samples for slow analyses (survey K10, K11, L49). | Done |
@@ -394,21 +400,21 @@ items* is ticked.
 | 233 | Study designs of your own for the EVSI | Survey I22. In R, a design given as a function that simulates the study's data, its EVSI by regression on a summary of the data. | Done |
 | 148 | EVPPI by MARS, BART or INLA | Survey I05 to I07. Three more methods of `pex_evppi()`, in base R so that the website runs them too: adaptive regression splines, Bayesian additive regression trees, and a Gaussian random field fitted by the SPDE approach for large groups (INLA's method without the INLA package) (D377). | Done |
 
-### Calibration, optimization and statistics
+### Calibration, optimisation and statistics
 
 | # | Feature | What users get | Status |
 |---|---|---|---|
 | 43 | Calibrating a patient-level simulation | Patient-level simulations calibrated to their shares (D326). | Done |
 | 68 | Cost-effectiveness alongside a trial | Patient-level costs and QALYs bootstrapped, adjusted for baseline, with an acceptability curve. | Done |
 | 69 | QALYs from repeated EQ-5D measurements | The area under the curve, adjusted for baseline. | Done |
-| 70 | The best set of programs under a budget | League tables and expansion paths in the WHO-CHOICE style. | Done |
-| 139 | A decision variable optimized | The value of a parameter (such as a screening interval or a price) that maximizes net benefit within limits; survey F05. | Done |
+| 70 | The best set of programmes under a budget | League tables and expansion paths in the WHO-CHOICE style. | Done |
+| 139 | A decision variable optimised | The value of a parameter (such as a screening interval or a price) that maximises net benefit within limits; survey F05. | Done |
 | 180 | Convergence plots of a Bayesian calibration | Trace and autocorrelation plots (survey H21). | Done |
-| 181 | Optimization over the PSA and trade-offs | A decision variable optimized for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Done |
+| 181 | Optimisation over the PSA and trade-offs | A decision variable optimised for the expected net benefit over the PSA, and the cost-QALY trade-off curve (survey F06, F07). | Done |
 | 193 | Forecasts for the budget impact | Population or uptake projected from past years (survey F11). | Done |
 | 194 | Transitions from a multinomial logistic regression | Fitted to patient records, as hesim's (survey E29). | Done |
 | 212 | A fixed probability turned into a Weibull form | Survey F03. A formula function giving each cycle's Weibull probability that matches a fixed probability over a period, for a chosen shape, such as before calibrating the shape. | Done |
-| 213 | Limits on outputs in the optimizer | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Done |
+| 213 | Limits on outputs in the optimiser | Survey F05. pex_optimize() keeping only values whose QALYs, costs or other outputs meet limits, beside the budget. | Done |
 | 214 | Regression models fitted to data | Survey F10. Linear, logistic and Poisson regressions (base R's glm()) of patient data, their coefficients and covariance put into the model as parameters, such as risk equations. | Done |
 | 216 | Convergence statistics of MCMC calibrations | Survey H21. Gelman-Rubin R-hat and effective sample sizes beside the trace and autocorrelation plots. | Done |
 | 228 | Statistics and tests of data in the app | Survey F09. Summaries, correlations and standard tests of an uploaded table. | Done |
@@ -419,7 +425,7 @@ items* is ticked.
 | # | Feature | What users get | Status |
 |---|---|---|---|
 | 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. | Done |
-| 48 | Plots restyled | Titles, strategy names, colors and axis ranges. | Done |
+| 48 | Plots restyled | Titles, strategy names, colours and axis ranges. | Done |
 | 49 | PowerPoint slides of the key results |  | Done |
 | 50 | Submission tables | Results laid out as in NICE's company submission template, then other agencies'. | Done |
 | 51 | A plain-language summary | For patients and the public. | Done |
@@ -460,11 +466,11 @@ items* is ticked.
 | 196 | The cohort's movement animated | Each state's share over the cycles on the diagram, with play (survey L27). | Done |
 | 197 | Run on demand | The base case run by a button for large models (survey L47). | Done |
 | 198 | A watch window | Chosen values and results kept in view while editing (survey M08). | Done |
-| 199 | Colors for inputs and outputs in the tables | Uncertain inputs, formulas and results told apart (survey M11). | Done |
+| 199 | Colours for inputs and outputs in the tables | Uncertain inputs, formulas and results told apart (survey M11). | Done |
 | 200 | Stepping through a run | Previous and next through a cohort's cycles and a patient's events (survey M15). | Done |
-| 218 | A front end designed by the modeler | Survey L25. The Present page's inputs, labels and text chosen by the modeler and saved with the model, and a link that opens straight there, for users who should not see the build pages. | Done |
+| 218 | A front end designed by the modeller | Survey L25. The Present page's inputs, labels and text chosen by the modeller and saved with the model, and a link that opens straight there, for users who should not see the build pages. | Done |
 | 236 | Pieces that cannot be changed | Survey L14. Sealed pieces and templates that others reuse as they are. | Done |
-| 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialog. | Done |
+| 237 | More ready-made pieces | Survey L15. A screening programme, treatment stopping rules, tunnel states and others in the Pieces dialogue. | Done |
 | 238 | Buttons on the Present page | Survey L23. Buttons that run the PSA or switch scenarios in a meeting. | Done |
 | 239 | Questions for stakeholders | Survey L26. Questions on the Present page whose answers are saved to a file. | Done |
 | 240 | Simulated patients animated | Survey L27. A simulation's patients moving between states on the diagram over time. | Done |
@@ -484,6 +490,8 @@ items* is ticked.
 | 241 | Simulations on a cluster from R | Survey L43. run_sim_parallel() using the future plan you set, such as a cluster; R only (item 143 keeps servers out of the website). | Done |
 | 242 | Where a model spends its run time | Survey L52. The time each formula and analysis takes, for slow models. | Done |
 | 263 | A repository others can use | AGENTS.md, a contributing guide, a code of conduct and a pull request template; notes under dev/ with one file per decision; the function index kept by a script; pull requests into main checked by the website's build (D379, D380). | Done |
+| 264 | UK spelling | UK English with -ise in the app, its help and messages, the reports, the website, the comments and the records; code names, proper names and published titles kept; a check of the lines each change adds (D382). | Done |
+| 265 | The credit note as on IPEN.Page | "PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur" on the About card, the About article and the README (D383). | Done |
 
 ### Learning and support
 
@@ -505,4 +513,4 @@ items* is ticked.
 | L38 | Simulations count every cost category | A simulation's cost outcomes have a perspective: the payer's leaves society's out of the totals, the patients and the years (11.205, D278). | Done |
 | L40 | Cycles of different lengths in one run | Closed: cycles that change length within a run (item 137, D353). | Done |
 | L43 | Relative survival curves are combined by hand | `pex_combine_relative()` rewrites a relative curve's formulas with the model's life table: survival times the population's, probabilities combined with its cycle's risk of death (11.207). | Done |
-| L45 | Plots restyled by color only | `pex_plot_frame()` and the setting *Downloaded plots* give plots a title and axis ranges of one's own (11.206); plots without axes keep theirs. | Done |
+| L45 | Plots restyled by colour only | `pex_plot_frame()` and the setting *Downloaded plots* give plots a title and axis ranges of one's own (11.206); plots without axes keep theirs. | Done |

@@ -62,7 +62,7 @@
   tree_only <- function(...) shiny::conditionalPanel(tree, ...)
   not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
   des_only <- function(...) shiny::conditionalPanel(des, ...)
-  # Cohort models and trees: not simulations (item 139's optimizer).
+  # Cohort models and trees: not simulations (item 139's optimiser).
   cycles_or_tree <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
   type_text <- \(cond, text) shiny::span(`data-display-if` = cond, `data-ns-prefix` = "", text)
   build <- bslib::navset_pill_list(
@@ -327,10 +327,10 @@
           # The tables' decimal mark, saved with the model (item 135).
           shiny::selectInput("decimal_mark", "Decimal mark in the tables",
                              c("Point (0.5)" = ".", "Comma (0,5)" = ",")),
-          # The plots' colors, a choice of this browser's session (D306).
-          shiny::selectInput("plot_palette", "Plot colors",
+          # The plots' colours, a choice of this browser's session (D306).
+          shiny::selectInput("plot_palette", "Plot colours",
                              c("Default" = "default",
-                               "Color-blind safe (Okabe and Ito)" = "colorblind",
+                               "Colour-blind safe (Okabe and Ito)" = "colorblind",
                                "Greys, for printing" = "grey")),
           # A title and axis ranges of the user's own for the downloads (L45).
           shiny::tags$fieldset(
@@ -530,7 +530,7 @@
                        "Events in a time at risk (gamma)" = "events_time",
                        "A minimum, most likely value and maximum" = "range",
                        "The parameter's distribution updated with new data" = "update",
-                       "Experts' judgments, pooled" = "elicit",
+                       "Experts' judgements, pooled" = "elicit",
                        "Sample data, such as patients' costs" = "data"),
                        width = "20rem")),
           shiny::div(class = "pex-inline",
@@ -1117,7 +1117,7 @@
                               class = "btn-sm btn-outline-secondary mb-2"),
           shiny::uiOutput("expected_check"),
           .pex_grid_div("grid_expected")),
-        # The Present page as the modeler designs it (items 218, 238, 239).
+        # The Present page as the modeller designs it (items 218, 238, 239).
         bslib::accordion_panel(
           "Present page", value = "present",
           shiny::p(class = "text-muted",
@@ -1607,7 +1607,7 @@
                    "Enter survival observed in the trial or registry the curves come from,",
                    "such as Kaplan-Meier estimates at a few times, to draw it over the",
                    "model's curves: a curve far from its data can mean a parameter in other",
-                   "units or another parametrization than the formula expects. Time is in",
+                   "units or another parametrisation than the formula expects. Time is in",
                    "years since the start and survival is a share (0.85 for 85%). A block",
                    "copied from a spreadsheet can be pasted from any column. The data are saved",
                    "with the model and change no result."),
@@ -1796,8 +1796,8 @@
                  "state at the end of the year."),
         shiny::selectInput("res_years_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_years"))))),
-    # Choices across programs, which need no model (D315, D316).
-    shiny::h5(class = "mt-4", "Priorities across programs"),
+    # Choices across programmes, which need no model (D315, D316).
+    shiny::h5(class = "mt-4", "Priorities across programmes"),
     .pex_priority_panel())
 
   sensitivity <- bslib::navset_card_underline(
@@ -2810,7 +2810,7 @@
     bslib::nav_spacer(),
     bslib::nav_item(.pex_view_switch()),
     # Light or dark (D311): it starts light; plots and diagrams keep a white
-    # background, so their colors and downloads are the same in both.
+    # background, so their colours and downloads are the same in both.
     bslib::nav_item(bslib::input_dark_mode(id = "dark_mode", mode = "light")),
     bslib::nav_item(shiny::div(
       class = "pex-history",

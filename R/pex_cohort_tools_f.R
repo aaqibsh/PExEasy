@@ -10,7 +10,7 @@
 #'
 #' @param model A Markov or partitioned survival model.
 #' @param threshold The share alive below which the cohort counts as gone:
-#'   0.01 (1 percent) by default.
+#'   0.01 (1 per cent) by default.
 #' @param max_years The longest horizon tried, in years.
 #' @param set `TRUE` returns the model with the horizon in its settings
 #'   (`n_cycles`).

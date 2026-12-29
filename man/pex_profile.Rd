@@ -27,7 +27,7 @@ model's checks name them), their number and share of the run's time, and
 the rest (checks, matrices and summaries). The formulas of a simulation's
 events run inside the simulation engine and are counted together as the
 engine's time; its parameters and calculations are timed as in a cohort
-model. Times vary from run to run by a few percent.
+model. Times vary from run to run by a few per cent.
 }
 \examples{
 p <- pex_profile(pex_example("hiv"))

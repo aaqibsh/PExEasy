@@ -15,9 +15,9 @@ on your choice; the others were decided earlier. A feature's survey description 
 | E14 | Survival analysis and distribution fitting | Poly-Weibull survival fit | No | 209 | Recommended |
 | E15 | Survival analysis and distribution fitting | Fit user-defined survival distributions | No | 210 | Recommended |
 | E22 | Survival analysis and distribution fitting | Right-truncated survival data | No | 211 | Recommended |
-| F03 | Calibration, optimization and statistical analysis | Fixed probability converted to Weibull form | No | 212 | Recommended |
-| F05 | Calibration, optimization and statistical analysis | Optimization of decision variables under constraints | Partial | 213 | Recommended |
-| F10 | Calibration, optimization and statistical analysis | Regression and prediction models fitted to data | Partial | 214 | Recommended |
+| F03 | Calibration, optimisation and statistical analysis | Fixed probability converted to Weibull form | No | 212 | Recommended |
+| F05 | Calibration, optimisation and statistical analysis | Optimisation of decision variables under constraints | Partial | 213 | Recommended |
+| F10 | Calibration, optimisation and statistical analysis | Regression and prediction models fitted to data | Partial | 214 | Recommended |
 | G15 | Deterministic sensitivity and scenario analysis | Sensitivity analysis of table inputs | Partial | 215 | Recommended |
 | H21 | Probability distributions and probabilistic analysis | MCMC convergence diagnostics | Partial | 216 | Recommended |
 | I02 | Value of information | Value of information by tree restructuring | No | 217 | Recommended |
@@ -26,14 +26,14 @@ on your choice; the others were decided earlier. A feature's survey description 
 | B14 | Cohort state-transition and partitioned survival models | Termination condition and maximum cycles | Partial | 220 | Optional |
 | C06 | Individual-level, discrete event and hybrid simulation | Time units and run length | Partial | 221 | Optional |
 | C31 | Individual-level, discrete event and hybrid simulation | Batching and splitting entities | No | 222 | Optional |
-| C36 | Individual-level, discrete event and hybrid simulation | Several diseases modeled at once | Partial | 223 | Optional |
+| C36 | Individual-level, discrete event and hybrid simulation | Several diseases modelled at once | Partial | 223 | Optional |
 | D03 | Inputs, parameters and data | Array and matrix parameters | Partial | 224 | Optional |
 | D14 | Inputs, parameters and data | Built-in data tables for inputs | Partial | 225 | Optional |
 | E27 | Survival analysis and distribution fitting | Competing risks by mixture models | No | 226 | Optional |
 | E76 | Survival analysis and distribution fitting | Fit a copula to multivariate data | Partial | 227 | Optional |
 | H17 | Probability distributions and probabilistic analysis | Copulas for dependence between inputs | Partial | 227 | Optional |
-| F09 | Calibration, optimization and statistical analysis | Descriptive statistics and hypothesis tests on data | Partial | 228 | Optional |
-| F11 | Calibration, optimization and statistical analysis | Time-series forecasting from historical data | Partial | 229 | Optional |
+| F09 | Calibration, optimisation and statistical analysis | Descriptive statistics and hypothesis tests on data | Partial | 228 | Optional |
+| F11 | Calibration, optimisation and statistical analysis | Time-series forecasting from historical data | Partial | 229 | Optional |
 | H08 | Probability distributions and probabilistic analysis | Shifted distributions | Partial | 230 | Optional |
 | H09 | Probability distributions and probabilistic analysis | Distributions combined from other distributions | Partial | 231 | Optional |
 | H27 | Probability distributions and probabilistic analysis | Choice of random number generator | No | 232 | Optional |
@@ -73,7 +73,7 @@ on your choice; the others were decided earlier. A feature's survey description 
 | N22 | Licensing, support and learning resources | Papers describing the tool | Partial | 104 | After the release: paper |
 | N19 | Licensing, support and learning resources | Video tutorials | No | 108 | Before the release: videos |
 | A16 | Decision trees and decision analysis | Markov decision processes and POMDPs | No | 146 | Deferred: a project of its own |
-| F08 | Calibration, optimization and statistical analysis | Reinforcement learning on simulation models | No | 146 | Deferred: a project of its own |
+| F08 | Calibration, optimisation and statistical analysis | Reinforcement learning on simulation models | No | 146 | Deferred: a project of its own |
 | D18 | Inputs, parameters and data | Connections to external databases | No | 150 | Deferred: against the formula sandbox |
 | H37 | Probability distributions and probabilistic analysis | User code run during simulations | Partial | 150 | Deferred: against the formula sandbox |
 | L39 | Interface, integration and computing | Calls to external code or programs | Partial | 150 | Deferred: against the formula sandbox |
@@ -85,7 +85,7 @@ on your choice; the others were decided earlier. A feature's survey description 
 | A18 | Decision trees and decision analysis | Probability trees and decision diagrams over variables | No | 144 | Deferred: another kind of model |
 | A19 | Decision trees and decision analysis | Load observed evidence from a file | No | 144 | Deferred: another kind of model |
 | A20 | Decision trees and decision analysis | Comparison of evidence cases in probabilistic networks | No | 144 | Deferred: another kind of model |
-| F12 | Calibration, optimization and statistical analysis | Learning probabilistic networks from data | No | 144 | Deferred: another kind of model |
+| F12 | Calibration, optimisation and statistical analysis | Learning probabilistic networks from data | No | 144 | Deferred: another kind of model |
 | L35 | Interface, integration and computing | Server-side computation | Partial | 143 | Deferred: needs a server |
 | M29 | Quality assurance, collaboration and security | Several people edit one model | No | 151 | Deferred: needs accounts and a server |
 | M30 | Quality assurance, collaboration and security | Approval workflow before release | No | 151 | Deferred: needs accounts and a server |
@@ -99,11 +99,11 @@ on your choice; the others were decided earlier. A feature's survey description 
 | C39 | Individual-level, discrete event and hybrid simulation | System dynamics stock-and-flow models | No | 145 | Deferred: other kinds of simulation |
 | C40 | Individual-level, discrete event and hybrid simulation | Stocks and flows stratified by named dimensions | No | 145 | Deferred: other kinds of simulation |
 | C41 | Individual-level, discrete event and hybrid simulation | Combined discrete and continuous simulation | No | 145 | Deferred: other kinds of simulation |
-| N02 | Licensing, support and learning resources | Paid commercial license | No | 152 | Not applicable: a free tool |
+| N02 | Licensing, support and learning resources | Paid commercial licence | No | 152 | Not applicable: a free tool |
 | N03 | Licensing, support and learning resources | Free trial | No | 152 | Not applicable: a free tool |
-| N04 | Licensing, support and learning resources | Academic and student licenses | No | 152 | Not applicable: a free tool |
+| N04 | Licensing, support and learning resources | Academic and student licences | No | 152 | Not applicable: a free tool |
 | N05 | Licensing, support and learning resources | Editions, plans and optional modules | No | 152 | Not applicable: a free tool |
-| N06 | Licensing, support and learning resources | Network and multi-user licenses | No | 152 | Not applicable: a free tool |
+| N06 | Licensing, support and learning resources | Network and multi-user licences | No | 152 | Not applicable: a free tool |
 | N07 | Licensing, support and learning resources | Maintenance plan for upgrades and support | No | 152 | Not applicable: a free tool |
 | N08 | Licensing, support and learning resources | Technical support from the vendor | No | 152 | Not applicable: a free tool |
 | N10 | Licensing, support and learning resources | Consulting and model-building services | No | 152 | Not applicable: a free tool |

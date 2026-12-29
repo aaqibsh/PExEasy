@@ -2,7 +2,7 @@
 # vignettes/articles/pexeasy-timings.csv for the article "Run times".
 #
 # Run from the package's folder with PExEasy installed (not loaded with
-# devtools::load_all(), whose compiled code is built without optimization):
+# devtools::load_all(), whose compiled code is built without optimisation):
 #   Rscript tools/pex_timings.R [library]
 # Each analysis is timed on one core; a fast one is repeated and its median
 # kept.

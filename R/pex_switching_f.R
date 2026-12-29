@@ -30,7 +30,7 @@
 #' @param data A data frame with a row per patient.
 #' @param time,event The columns of the observed time and event (1, or 0 if
 #'   censored).
-#' @param arm The column of the randomized arm, with two values.
+#' @param arm The column of the randomised arm, with two values.
 #' @param experimental The value of `arm` of the experimental arm.
 #' @param secondary_time The column of each patient's time of the secondary
 #'   baseline, `NA` for those who did not reach it, at most their time.

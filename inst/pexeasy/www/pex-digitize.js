@@ -1,7 +1,7 @@
-// PExEasy: the digitizer of page 6a, which reads a Kaplan-Meier curve off
+// PExEasy: the digitiser of page 6a, which reads a Kaplan-Meier curve off
 // its figure (D128). The figure stays in the browser: this script shows it,
 // sends R the positions clicked, in the image's pixels, and to trace a
-// curve the runs of its color in each column, and draws what R sends back.
+// curve the runs of its colour in each column, and draws what R sends back.
 // Both the desktop and the web version load it.
 (function () {
   "use strict";
@@ -14,8 +14,8 @@
   var SVG = "http://www.w3.org/2000/svg";
   var LABELS = ["T1", "T2", "S1", "S2"];
   // A trace finds the background among at most this many pixels, and takes
-  // as the curve's color one this far from it at least (of 441, the
-  // largest distance between two colors), so that a click beside the
+  // as the curve's colour one this far from it at least (of 441, the
+  // largest distance between two colours), so that a click beside the
   // curve, on the background or a faint grid line, finds no curve.
   var MAX_COUNTED = 250000;
   var MIN_CONTRAST = 48;
@@ -197,7 +197,7 @@
       fixed(m.m[2] * dx + m.m[3] * dy, m.digits[1]);
   }
 
-  // The squared distance between the color of the pixel at `i` and `color`.
+  // The squared distance between the colour of the pixel at `i` and `color`.
   function distance2(data, i, color) {
     var r = data[i] - color[0];
     var g = data[i + 1] - color[1];
@@ -205,12 +205,12 @@
     return r * r + g * g + b * b;
   }
 
-  // For a trace from a click, the runs of the curve's color in each column
+  // For a trace from a click, the runs of the curve's colour in each column
   // of the region R sent, as [top, bottom, top, bottom, ...] in the image's
   // rows (both ends in the run). The region is drawn on white, as the page
-  // shows it. The background is its most common color, the curve's color
+  // shows it. The background is its most common colour, the curve's colour
   // the pixel within 3 pixels of the click farthest from it, and a pixel is
-  // the curve's when nearer that color than half the way to the
+  // the curve's when nearer that colour than half the way to the
   // background. R follows the curve in the runs.
   function curveRuns(point) {
     var region = drawn.region;
@@ -343,7 +343,7 @@
     return !!p && p.root.offsetParent !== null;
   }
 
-  // While the digitizer is shown, a file let go outside its box, and
+  // While the digitiser is shown, a file let go outside its box, and
   // outside any other place that takes files, is refused: the browser
   // would open it in place of the app.
   document.addEventListener("dragover", function (event) {
@@ -382,7 +382,7 @@
       /^(|text|search|number|email|url|tel|password)$/.test(element.type || "");
   }
 
-  // A screenshot pasted while the digitizer is shown, unless the focus is in
+  // A screenshot pasted while the digitiser is shown, unless the focus is in
   // a box of text, where a paste is the box's.
   document.addEventListener("paste", function (event) {
     if (!shown() || isTextBox(event.target)) return;

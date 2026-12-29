@@ -74,7 +74,7 @@ The *Build* tab walks through the model in eight steps:
 
 | Step | What you enter |
 |---|---|
-| 1. Start | A name, a description and the model type (Markov, partitioned survival, decision tree or patient-level simulation); open an example or a saved model, build a model step by step from questions in plain words (see [Building a model step by step](#building-a-model-step-by-step)), or start a new one: a short dialog asks for the type, the health states, the strategies, the cycle length and the time horizon, and builds the outline of the model |
+| 1. Start | A name, a description and the model type (Markov, partitioned survival, decision tree or patient-level simulation); open an example or a saved model, build a model step by step from questions in plain words (see [Building a model step by step](#building-a-model-step-by-step)), or start a new one: a short dialogue asks for the type, the health states, the strategies, the cycle length and the time horizon, and builds the outline of the model |
 | 2. Settings | Cycle length, time horizon, within-cycle correction, discount rates, when each cycle is discounted (its start, middle or end, or by whole years for shorter cycles), willingness to pay, currency and comparator |
 | 3. Health states | The states, the share of the cohort that starts in each, which states are death and, optionally, for how many cycles to track the time spent in a state (a partitioned survival model needs only the states, in order, and which one is death) |
 | 4. Strategies | The options being compared; *Add a copy* copies a strategy with all its formulas |
@@ -90,7 +90,7 @@ strategy or cost category updates every table that uses it, and renaming a
 parameter, calculation or lookup table updates every formula that uses it.
 *Undo* and *Redo* (top right) take back or repeat the last 100 changes, as
 do Ctrl+Z and Ctrl+Y (Cmd on a Mac) when no cell or box is being edited. The
-base case is recalculated after every edit and summarized in the Status
+base case is recalculated after every edit and summarised in the Status
 panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
 results, the one-way (DSA), scenario and probabilistic (PSA) analyses, and
 the downloads.
@@ -139,7 +139,7 @@ eight steps:
    at the start, on arriving in a state or at each event; and the
    threshold per QALY.
 8. *Is this sensible?*: the model is built and run (a simulation with up
-   to 10,000 people, and not on the website), and the dialog says what it
+   to 10,000 people, and not on the website), and the dialogue says what it
    implies before it is created.
 
 *Next* checks each step and says what to change, for example moves from a
@@ -150,7 +150,7 @@ died, the share alive at the end, the years in each state and the average
 cost. Below, it points to answers worth a second look, such as a state
 that nobody reaches, a hazard ratio above 1 or a quality of life that is
 higher in a worse state. *Back* goes back to change an answer, and the
-answers are kept when the dialog is closed and opened again.
+answers are kept when the dialogue is closed and opened again.
 
 *Create* opens the model like any other (the app asks first if the current
 model has unsaved changes). Each answer is a parameter whose description
@@ -665,7 +665,7 @@ means.
 
 ## Comparing survival with observed data
 
-A survival curve typed in with parameters in another parametrization or
+A survival curve typed in with parameters in another parametrisation or
 other time units than its formula expects can still look plausible on its
 own; drawn over the data it was fitted to, the mistake shows at once. A
 model can therefore keep observed survival, such as the Kaplan-Meier
@@ -757,13 +757,13 @@ taking some back from the log scale, writing the effect of each covariate
 into the right parameter and copying the covariance matrix.
 `pex_survival_fit()` reads all of it from a curve fitted with flexsurv's
 `flexsurvreg()` (exponential, Weibull, Gompertz, log-logistic, lognormal,
-gamma or generalized gamma) or `flexsurvspline()`. It gives a parameter for
+gamma or generalised gamma) or `flexsurvspline()`. It gives a parameter for
 each estimate, on the scale flexsurv estimated it on, with the standard
 errors and correlations of the fit, and the formulas of the curve for each
 covariate pattern: a survival for partitioned survival models and a
 probability per cycle for Markov models. In the Veterans' Administration
 lung cancer trial, the `veteran` data of the survival package, 137 people
-were randomized to a standard or a test chemotherapy. A Weibull curve with
+were randomised to a standard or a test chemotherapy. A Weibull curve with
 the arm as a covariate gives the curves of both:
 
 ```{r}
@@ -899,7 +899,7 @@ makes the same curve as `pex_survival_fit()` from the distribution, its
 parameters by the names of flexsurv and the survival helpers, their time unit
 and, for a probabilistic analysis, the covariance matrix of the estimates on
 the scale flexsurv estimates them on: the log of a positive parameter, such
-as a Weibull's shape and scale. Other software parametrizes some curves
+as a Weibull's shape and scale. Other software parametrises some curves
 otherwise: with `software`, `pex_survival_curve()` takes the estimates of
 survival's `survreg()` (`"survreg"`) or of Stata's `streg` (`"stata_ph"` and
 `"stata_aft"`, for its two metrics), with their covariance matrix, and
@@ -946,11 +946,11 @@ model.
 
 `pex_fit_survival()` fits the curves itself, in base R, from a data frame
 with one row per person: the exponential, Weibull, Gompertz, log-logistic,
-lognormal, gamma and generalized gamma distributions, by maximum likelihood,
+lognormal, gamma and generalised gamma distributions, by maximum likelihood,
 with flexsurv's parameters (the validation article compares the two). A
 group column, such as the arm, changes each curve's location parameter: the
 rate of the exponential, Gompertz and gamma, the scale of the Weibull and
-log-logistic, the meanlog of the lognormal and the mu of the generalized
+log-logistic, the meanlog of the lognormal and the mu of the generalised
 gamma. The curves are listed by AIC:
 
 ```{r}
@@ -999,7 +999,7 @@ gg_compare <- pex_compare_observed(pex_run(gg_model))
 gg_compare
 ```
 
-With the arm acting on its location alone, the generalized gamma too is up to
+With the arm acting on its location alone, the generalised gamma too is up to
 `r sprintf("%.0f", 100 * max(abs(gg_compare$largest_difference)))` percentage
 points from the data. AIC and BIC measure how well each curve fits the data
 within the follow-up, but curves that fit equally well there can part beyond
@@ -1025,7 +1025,7 @@ cure_fits
 cure_fits$weibull$cure_fraction
 ```
 
-Two curves did not converge: for the generalized gamma, the likelihood keeps
+Two curves did not converge: for the generalised gamma, the likelihood keeps
 rising as the cure fraction of the Poor group falls towards 0, and for the
 exponential as those of all three groups fall, so these curves fit those
 groups best with no one cured. At that edge of the model the estimate and its
@@ -1079,13 +1079,13 @@ over time, as in `flexsurvspline()`.
 Most trials publish their survival only as Kaplan-Meier curves.
 `pex_reconstruct_ipd()` rebuilds the patient data behind a published curve
 with the algorithm of Guyot et al. (2012) from three things: the points read
-off the curve with a digitizer such as WebPlotDigitizer, the numbers at risk
+off the curve with a digitiser such as WebPlotDigitizer, the numbers at risk
 printed under it and, if published, the total number of events. Its counts
 are those of the authors' own R code (see the validation article), and the
 rebuilt data go into `pex_fit_survival()` like patient data from the trial.
 
 To see how close the rebuilt data come, the two curves of the veteran trial
-can be read as a digitizer would read them: both ends of each drop, to three
+can be read as a digitiser would read them: both ends of each drop, to three
 decimals, with the numbers at risk every three months and the deaths in each
 arm.
 
@@ -1162,7 +1162,7 @@ age, for example, still needs the trial's own data.
 Step 6a of the app, *Fit survival curves*, does all of this without code. It
 reads a CSV or tab-separated file with one row per person and the names of
 its columns in the first line, or rebuilds each published curve from the
-points and the numbers at risk pasted into two boxes (from a digitizer and a
+points and the numbers at risk pasted into two boxes (from a digitiser and a
 spreadsheet, for example). It fits the distributions ticked, and the spline
 curves of each scale ticked with each number of internal knots ticked, to the
 groups ticked and lists them by AIC, with a plot of the curves or of their
@@ -1194,7 +1194,7 @@ tell. A point just outside the axes is moved onto them, and a point at time
 the top, is refused and shown in red. Zoomed in, up to 800%, each pixel of
 the figure shows as a square, for drops close together.
 
-*Trace a curve* reads a curve by its color. Once the axes are set, a dashed
+*Trace a curve* reads a curve by its colour. Once the axes are set, a dashed
 box shows the part of the figure it looks at, and a click on the curve there
 follows it both ways, across marks of censoring and where other curves cross
 it, and adds both ends of each drop, as one change that *Undo* takes back. A
@@ -1203,9 +1203,9 @@ survival 0. The note gives the times traced and the drops and points added;
 where the trace lost the curve, as where it is hidden under another, it says
 where to click to trace on. Tracing needs an upright figure, within half a
 degree: a scanned page turned further is read by clicking its points. So is
-a curve drawn in dashes, or in the color of another curve. The points traced
+a curve drawn in dashes, or in the colour of another curve. The points traced
 are worth checking against the curve, zoomed in, above all where it meets a
-curve of a close color, such as black beside gray.
+curve of a close colour, such as black beside grey.
 
 The page's card *A curve from its parameters* makes the curve that
 `pex_survival_curve()` makes, from the parameters a publication gives: their
@@ -1216,7 +1216,7 @@ of the estimates if there is one, pasted with the names of the parameters in
 its first row and first column. Its note gives the curve's median and its
 survival at the end of the time horizon, to check against the publication: a
 curve typed in months as if in years, or in another software's
-parametrization, looks like any other curve. The curve is then the first
+parametrisation, looks like any other curve. The curve is then the first
 choice under *Add to the model*, and the fitted curves follow it.
 
 ## Kaplan-Meier curves and combined curves
@@ -1391,7 +1391,7 @@ at which the model reproduces what has been observed, the targets (Vanni et
 al. 2011). In `pex_calibrate()`, a target is the share of one strategy's
 cohort in one state at a time in years: survival is 1 minus the share in
 the dead state, and the share free of progression is the share in the
-first state. The search minimizes the sum of the squared differences
+first state. The search minimises the sum of the squared differences
 between the model's shares and the targets, with every other input at its
 base-case value.
 
@@ -1963,7 +1963,7 @@ at least 50 for two parameters, 250 for three and 512 for four or more. In
 the app, name groups of parameters under *Groups of parameters*
 in the card of the EVPPI, one row per parameter. They are saved with the
 model (`parameter_groups` in `pex_model()`), and the plot and the report
-show them in a second color.
+show them in a second colour.
 
 A group of five or more would need too many coefficients for splines, so
 `pex_evppi()` estimates it by Gaussian process regression (Strong, Oakley
@@ -2213,7 +2213,7 @@ runs with `scenario` (in the app, choose the scenario in the PSA tab). It is
 the PSA of the scenario's model, drawn with the same random numbers as the
 PSA of the base case, so the two differ only by the scenario's changes. A
 parameter whose value the scenario changes keeps its distribution and
-standard error, centered on the new value. Only a uniform distribution,
+standard error, centred on the new value. Only a uniform distribution,
 drawn from its minimum to its maximum, ignores the value, and the checks of
 the PSA say so; they also list the other warnings of the scenario's model
 that the base case does not have.
@@ -2364,7 +2364,7 @@ identical(pex_read_json(path), m)
 ```
 
 A model file also keeps the choices made on the analysis pages, so a model
-can be built and analyzed over several visits: the number of PSA samples and
+can be built and analysed over several visits: the number of PSA samples and
 the seed, the highest threshold of the acceptability curves, the parameters,
 strategy and ranges of the threshold and two-way analyses, the population of
 the value of information and the cost categories of the budget impact

@@ -90,7 +90,7 @@ whose \code{evaluations} are the prior samples.
 \description{
 Looks for the values of one or more parameters at which the model's shares
 of the cohort in states at given times best match observed values, the
-targets: the values that minimize the weighted sum of squared differences
+targets: the values that minimise the weighted sum of squared differences
 between the model's shares and the targets, with every other input at its
 base-case value.
 }

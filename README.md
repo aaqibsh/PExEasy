@@ -6,7 +6,7 @@
 <!-- badges: start -->
 <!-- badges: end -->
 
-**Build, check and analyze the decision models that health technology
+**Build, check and analyse the decision models that health technology
 assessment (HTA) needs, in your browser, free, with every result
 reproducible in R.**
 
@@ -141,14 +141,14 @@ AI coding assistants alike. Everyone who takes part follows the
   which opens in the app with one click
 - [Guide to PExEasy](https://pexeasy.ipen.page/articles/pexeasy.html)
 - [About PExEasy](https://pexeasy.ipen.page/articles/about.html): its
-  status, data, license and credits, and running it on a server
+  status, data, licence and credits, and running it on a server
 - [Reference](https://pexeasy.ipen.page/reference/index.html)
 - [`dev/decisions/`](dev/decisions/README.md) in the repository gives the
   reasons for the main build decisions, one file each.
 
 ## Who made PExEasy
 
-PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
+PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur.
 
 ## Built with
 
@@ -196,7 +196,7 @@ can, and credits each one.
 `citation("PExEasy")` gives the citations of PExEasy and, for its
 patient-level simulations, WARDEN.
 
-## License
+## Licence
 
 GPL (\>= 3): PExEasy is free software, which you can use, share and
-change under the license’s terms, and it comes with no warranty.
+change under the licence’s terms, and it comes with no warranty.

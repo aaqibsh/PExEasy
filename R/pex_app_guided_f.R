@@ -140,7 +140,7 @@
           "distribution does, with a parameter for each knot; fewer knots extrapolate more",
           "steadily."),
     paste("If a publication gives a curve's parameters rather than the data, type them",
-          "under A curve from its parameters. Check that its parametrization is the one",
+          "under A curve from its parameters. Check that its parametrisation is the one",
           "written beside the boxes, and that the median in the note is the",
           "publication's: a curve typed in months as if in years, or with another",
           "software's parameters, looks like any other curve."),
@@ -148,7 +148,7 @@
           "set the axes with four clicks and check them with the pointer. Then choose Trace a",
           "curve and click the curve, or click it at both ends of each drop; check the points",
           "drawn against the curve, as a trace can lose a curve that is hidden or dashed,",
-          "or follow another of a close color where they meet."),
+          "or follow another of a close colour where they meet."),
     paste("Then add the curve you choose: its parameters, with their uncertainty, go into",
           "5. Parameters, and its formula into the survival curve or transition of a",
           "strategy.")),
@@ -195,7 +195,7 @@
     "finds the value of one parameter at which the decision changes."),
   twoway = paste(
     "The map shows the strategy with the highest net monetary benefit for each pair of",
-    "values of the two parameters: the decision changes where the color changes. The",
+    "values of the two parameters: the decision changes where the colour changes. The",
     "other maps show by how much a strategy's net benefit differs from the comparator's",
     "and, with samples at each point, how likely it is to be cost-effective."),
   scenarios = paste(
@@ -296,9 +296,9 @@
              `aria-label` = "View", button("guided", "Guided"), button("expert", "Expert"))
 }
 
-# The dialog that asks for a view on the first visit; pex-app.js opens it
+# The dialogue that asks for a view on the first visit; pex-app.js opens it
 # when no view has been chosen yet. It can be closed without choosing (D85,
-# D143): the page keeps the expert view, and the dialog asks again on the next
+# D143): the page keeps the expert view, and the dialogue asks again on the next
 # visit, until a view is chosen here or at the top of the page.
 .pex_welcome <- function() {
   shiny::div(
@@ -324,7 +324,7 @@
                    if (isTRUE(getOption("pexeasy.web"))) {
                      shiny::p("Your models stay on your computer: PExEasy runs in this page",
                               "and sends them nowhere. Help > About PExEasy says more, with",
-                              "the license and how to report a problem.")
+                              "the licence and how to report a problem.")
                    }),
         shiny::div(class = "modal-footer",
                    shiny::tags$button(type = "button", class = "btn btn-primary",

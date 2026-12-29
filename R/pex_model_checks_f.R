@@ -341,7 +341,7 @@
 # items and the reactions that set them): inside exp(), as the value or the
 # mean or location of pnorm() or plogis(), or in an argument of
 # .pex_signed_args (a spline curve's coefficients, a Gompertz shape, a
-# lognormal meanlog, a generalized gamma's mu and Q, waning_hr()'s start and
+# lognormal meanlog, a generalised gamma's mu and Q, waning_hr()'s start and
 # time on treatment) or, in simulations, of .pex_des_signed_args, and in
 # those of draw_tte() and qtimecov() that take any number for the
 # distribution. The warning about normal distributions below 0 does not
@@ -793,7 +793,7 @@
 
 # Correlations between parameters for the PSA (D53). The rows are checked
 # first; the correlations of each group of parameters linked by them must
-# then be consistent, which a Cholesky factorization of their matrix tests.
+# then be consistent, which a Cholesky factorisation of their matrix tests.
 .pex_check_correlations <- function(log, model) {
   cr <- model$correlations
   if (nrow(cr) == 0L) return(invisible(NULL))

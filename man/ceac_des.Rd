@@ -15,7 +15,7 @@ ceac_des(wtp, results, interventions = NULL, sensitivity_used = 1)
 interventions to be used for the analysis: arms of the results, or
 \code{NULL} for all of them}
 
-\item{sensitivity_used}{Integer signaling which sensitivity analysis to use}
+\item{sensitivity_used}{Integer signalling which sensitivity analysis to use}
 }
 \value{
 A data frame with the CEAC results: for each threshold (as given)

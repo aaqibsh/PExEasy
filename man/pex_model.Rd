@@ -445,7 +445,7 @@ parameters, so the samples come from the parameters' joint distribution
 restricted to the orders (\code{\link[=pex_sample_parameters]{pex_sample_parameters()}}). The base case must
 keep them; parameters drawn from sets of samples cannot be in them.}
 
-\item{present}{The Present page as the modeler designs it (items 218,
+\item{present}{The Present page as the modeller designs it (items 218,
 238, 239), changing no result: a row per element, in order, with \code{kind}
 \code{"text"} (a paragraph, \code{label}), \code{"input"} (a slider of the parameter
 \code{name}, labelled \code{label}, from \code{min} to \code{max} in steps of \code{step}, blank

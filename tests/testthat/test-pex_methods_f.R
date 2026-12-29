@@ -321,7 +321,7 @@ test_that("the methods name the scenario of a PSA and its changes", {
   for (x in c("Sensitivity analyses: probabilistic (of the scenario Dear).",
               paste0("The probabilistic sensitivity analysis was of a scenario, Dear: the base ",
                      "case with the changes below. A parameter whose value the scenario ",
-                     "changed kept its distribution and standard error, centered on its value ",
+                     "changed kept its distribution and standard error, centred on its value ",
                      "in the scenario (its mean; its median for lognormal and its mode for ",
                      "triangular and PERT distributions)."),
               "Table: Changes of the scenario", "| c\\_new | `600` |", "| p\\_HD | `p_HD * 2` |",

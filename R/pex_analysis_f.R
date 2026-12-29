@@ -26,7 +26,7 @@
 #' A strategy is *dominated* if another costs the same or less and is at least
 #' as effective (and better on one of the two). It is *extendedly dominated*
 #' if its ICER is higher than that of the next more effective strategy on the
-#' frontier, so a mix of its neighbors would do better. Strategies with
+#' frontier, so a mix of its neighbours would do better. Strategies with
 #' exactly the same costs and effects as a cheaper-listed one are marked
 #' `"identical"`.
 #'

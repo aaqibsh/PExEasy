@@ -50,7 +50,7 @@ project's notes and decisions.
   users call has roxygen documentation and a place in `_pkgdown.yml`. A
   change users can see has a bullet in NEWS.md
   (`Rscript tools/dev/news.R "..."`).
-- US English, and sentence case for headings.
+- UK English (organise, analyse, colour), and sentence case for headings.
 - Out of scope: infectious-disease and transmission models.
 
 ## Pull requests
@@ -64,7 +64,7 @@ project's notes and decisions.
 5. A maintainer reviews it and merges it.
 
 By contributing, you agree that your contribution is licensed under the
-project's license, the GNU General Public License, version 3 or later.
+project's licence, the GNU General Public License, version 3 or later.
 
 ## Code of conduct
 

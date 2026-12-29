@@ -507,7 +507,7 @@ test_that("sandbox cannot reach functions outside the whitelist", {
   expect_error(eval(quote(library(stats)), env), "could not find function")
 })
 
-test_that("sandbox ifelse and min/max are vectorized over runs", {
+test_that("sandbox ifelse and min/max are vectorised over runs", {
   env <- new.env(parent = .pex_sandbox())
   env$p <- c(0.1, 0.2, 0.3)
   env$cycle <- 1
@@ -835,7 +835,7 @@ test_that("surv_polyweibull() and tp_polyweibull() add two Weibull hazards (item
   expect_error(surv_polyweibull(1, 0.5, 30, -4, 6), "shape2")
 })
 
-test_that("surv_genf() and tp_genf() are flexsurv's generalized F (item 141)", {
+test_that("surv_genf() and tp_genf() are flexsurv's generalised F (item 141)", {
   skip_if_not_installed("flexsurv")
   t <- c(0.3, 1, 2.5, 6, 20)
   expect_equal(surv_genf(t, 1.2, 0.6, 0.4, 1.5),

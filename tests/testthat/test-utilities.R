@@ -40,7 +40,7 @@ test_that("draw_categorical picks correct bin", {
   expect_equal(draw_categorical(0.99, c(0.3, 0.5, 0.2)), 3L)
 })
 
-test_that("draw_categorical normalizes probs", {
+test_that("draw_categorical normalises probs", {
   expect_equal(draw_categorical(0.5, c(1, 1, 1)), 2L)
   expect_equal(draw_categorical(0.01, c(2, 2, 2)), 1L)
 })

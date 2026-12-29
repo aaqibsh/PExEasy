@@ -11,7 +11,7 @@
 # and max(0, t - x) added in pairs (interactions of two parameters at most)
 # while they reduce the residual sum of squares by more than `thresh` of it,
 # then terms removed one at a time, keeping the model of the lowest
-# generalized cross-validation, with earth's penalty (3 per knot with
+# generalised cross-validation, with earth's penalty (3 per knot with
 # interactions, 2 without).
 .pex_mars_fit <- function(xs, y, degree = 2L, knots = 20L, thresh = 0.001) {
   x <- as.matrix(xs)
@@ -308,7 +308,7 @@
 }
 
 # The samples projected onto the two directions of principal fitted components
-# (Cook 2007): the parameters, standardized, regressed on a cubic in the
+# (Cook 2007): the parameters, standardised, regressed on a cubic in the
 # response; the directions are the leading eigenvectors of the fitted
 # covariance, whitened.
 .pex_pfc_project <- function(x, y) {
@@ -453,10 +453,10 @@
   list(X = X, S = crossprod(D, BD))
 }
 
-# Expected value of each column of the matrix y given x: a penalized cubic
+# Expected value of each column of the matrix y given x: a penalised cubic
 # regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
 # 10 knots at evenly spaced distinct values of x and one basis for all
-# columns, or the straight line, whichever has the lower generalized
+# columns, or the straight line, whichever has the lower generalised
 # cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
 # of freedom so the fit does not follow noise, and it also chooses each
 # column's penalty, from none to large. With fewer than four distinct values
@@ -502,7 +502,7 @@
   # R'^-1 S R^-1 = U diag(ev) U', the coefficients for penalty lambda are
   # R^-1 U diag(1 / (1 + lambda ev)) z, with z = U'R'^-1 X'y. The two smallest
   # eigenvalues are 0 (the straight lines, which the penalty leaves alone);
-  # rounding can make others 0 too, which then stay unpenalized.
+  # rounding can make others 0 too, which then stay unpenalised.
   Ri <- backsolve(chol(crossprod(X)), diag(K))
   eg <- eigen(crossprod(Ri, S %*% Ri), symmetric = TRUE)
   ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
@@ -565,12 +565,12 @@
 # between 1e-5 and 1e7 times the mean diagonal of X'X. At the upper end the
 # fit is the penalties' limit, the products of straight lines in each
 # parameter, to a negligible difference; past it, rounding in the penalties
-# (about 1e-16 of their size) would start to penalize those products too.
-# Smaller penalties would make M too close to singular to factorize where the
+# (about 1e-16 of their size) would start to penalise those products too.
+# Smaller penalties would make M too close to singular to factorise where the
 # samples barely determine some coefficients, as in the corners of the
 # parameters' range. With `posterior = TRUE`, the attribute "posterior" is as
 # in .pex_smooth_fit(), with two blocks per column: the intercept and the
-# product, whose coefficients are independent as the product is centered.
+# product, whose coefficients are independent as the product is centred.
 .pex_tensor_fit <- function(xs, y, posterior = FALSE) {
   gamma <- 1.4
   n <- nrow(y)
@@ -757,7 +757,7 @@
     if (settled) return(exp(theta))
   }
   stop("the hyperparameters of its Gaussian process did not settle in 50 runs of ",
-       "the optimizer", call. = FALSE)
+       "the optimiser", call. = FALSE)
 }
 
 # Log posterior density of theta, the logs of the correlation lengths delta

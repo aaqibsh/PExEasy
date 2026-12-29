@@ -1,12 +1,12 @@
 #' PExEasy: health economic models without code
 #'
-#' PExEasy builds, checks and analyzes the decision models that health
+#' PExEasy builds, checks and analyses the decision models that health
 #' technology assessment needs (Markov models, partitioned survival models,
 #' decision trees and patient-level simulations) without code, in a browser
 #' app ([run_pexeasy()]) or with R functions (start with [pex_example()],
 #' [pex_run()] and the article *PExEasy*), with every result reproducible in
 #' R. The article *About PExEasy* on the package's website gives its status,
-#' how data is handled, where to report problems, its license and what it is
+#' how data is handled, where to report problems, its licence and what it is
 #' built with.
 #'
 #' @section Credits:

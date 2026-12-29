@@ -165,7 +165,7 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95, value = NULL) {
 # (D60). A grid of standard errors, evenly spaced on the log scale from far
 # below the normal approximation to the largest a beta can have (or far above
 # the approximation for a gamma), finds the region of the best fit, and
-# optimize() refines it between the grid's neighbors, so that a flat or
+# optimize() refines it between the grid's neighbours, so that a flat or
 # uneven loss does not stop the search at a poor value.
 .pex_se_fit <- function(lower, upper, dist, level, value) {
   p <- c(1 - level, 1 + level) / 2
@@ -480,7 +480,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 # 2008; their file new-joe-kuo-6.21201): the degree s of each dimension's
 # primitive polynomial, its coefficients a and the first numbers m_1 to m_s.
 # Copyright (c) 2008, Frances Y. Kuo and Stephen Joe, under their BSD-style
-# license (inst/COPYRIGHTS).
+# licence (inst/COPYRIGHTS).
 .pex_sobol_table <- c(
   "1 0 1", "2 1 1 3", "3 1 1 3 1", "3 2 1 1 1", "4 1 1 1 3 3", "4 4 1 3 5 13", "5 2 1 1 5 5 17",
   "5 4 1 1 5 5 5", "5 7 1 1 7 11 19", "5 11 1 1 5 1 1", "5 13 1 1 1 3 11", "5 14 1 3 5 5 31",
@@ -843,7 +843,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #'   the model's scenarios (see the `scenarios` argument of [pex_model()]) for
 #'   the PSA of that scenario: exactly the PSA of
 #'   `pex_apply_scenario(model, scenario)`. A parameter whose value the
-#'   scenario changes keeps its distribution and standard error, centered on
+#'   scenario changes keeps its distribution and standard error, centred on
 #'   the new value (its mean; its median for lognormal and its mode for
 #'   triangular and PERT distributions); a uniform distribution is drawn from
 #'   its minimum to its maximum, and a parameter of a set of samples from its
@@ -1510,7 +1510,7 @@ print.pex_psa_scenarios_summary <- function(x, ...) {
 #' @param strategies The names of the strategies, one per column of `cost`;
 #'   by default the column names of `cost` (or of `effect`).
 #' @param wtp Willingness-to-pay threshold per QALY, the default of the
-#'   functions that analyze the PSA, as a model's setting.
+#'   functions that analyse the PSA, as a model's setting.
 #' @param comparator The strategy the others are compared with, or `NA` for
 #'   the first.
 #' @param currency Currency label used when displaying results.
@@ -1523,7 +1523,7 @@ print.pex_psa_scenarios_summary <- function(x, ...) {
 #'   those draws would then reuse.
 #'
 #' @return A `pex_psa` object (see [pex_run_psa()]) whose `model` is not a
-#'   model but a list of what the functions that analyze a PSA read:
+#'   model but a list of what the functions that analyse a PSA read:
 #'   `strategies`, `settings` (`wtp`, `comparator` and `currency`),
 #'   `parameters` (`name`, `description` and `dist`, `"fixed"` for a
 #'   parameter with one value and `"samples"` for the others) and
@@ -1776,7 +1776,7 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 #'   cycles, regressed on beside the parameters, their values computed from
 #'   each sample's parameters (item 173).
 #'
-#' @return A data frame with `parameter`, `coefficient` (standardized),
+#' @return A data frame with `parameter`, `coefficient` (standardised),
 #'   `r2_alone` and `r2_partial`, ordered by the size of the coefficient, with
 #'   the attribute `r2`, the share of variance the parameters explain together.
 #' @seealso [pex_run_psa()], [pex_evppi()]

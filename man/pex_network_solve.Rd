@@ -26,7 +26,7 @@ tree under the policy, with their probabilities, costs and effects) and
 \code{wtp}.
 }
 \description{
-Finds the policy that maximizes the expected net monetary benefit
+Finds the policy that maximises the expected net monetary benefit
 (willingness to pay x effects - costs) of an influence diagram: for each
 decision, the option to choose given what is known when it is made (the
 chance nodes observed before it, those its options revealed and the earlier

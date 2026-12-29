@@ -1,10 +1,10 @@
-# A decision variable optimized (item 139) ------------------------------------------
+# A decision variable optimised (item 139) ------------------------------------------
 
 #' The best value of a decision variable
 #'
 #' Finds the values of one to three parameters that are choices, such as a
-#' screening interval, a dose or a price, that maximize a strategy's net
-#' monetary benefit or QALYs, or minimize its cost, within bounds and,
+#' screening interval, a dose or a price, that maximise a strategy's net
+#' monetary benefit or QALYs, or minimise its cost, within bounds and,
 #' optionally, a budget (item 139). The model runs on a grid of the values
 #' in one pass of the engine, and the best point of the grid is then refined
 #' (Brent's method for one variable, L-BFGS-B for more), so a best value
@@ -60,7 +60,7 @@ pex_optimize <- function(model, parameters, lower, upper, strategy = NULL,
   objective <- match.arg(objective)
   fail <- function(...) stop(fn, ..., call. = FALSE)
   if (model$type == "des") {
-    fail("a simulation's results vary with its random draws; optimize a cohort model or a tree.")
+    fail("a simulation's results vary with its random draws; optimise a cohort model or a tree.")
   }
   p <- model$parameters
   if (!is.character(parameters) || length(parameters) < 1L || length(parameters) > 3L ||

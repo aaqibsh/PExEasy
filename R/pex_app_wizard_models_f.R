@@ -357,7 +357,7 @@
 # it, both halfway to 1 at most; and where the tops of the ranges would make
 # the moves out of a state add up to more than steps 4 and 5 allow, or an
 # event happen more often than step 4 and its drops in quality of life allow
-# (D164), the tops of the ranges concerned are pulled toward their values, by
+# (D164), the tops of the ranges concerned are pulled towards their values, by
 # the same share for all, until they do not.
 .pex_wizard_ranges <- function(pars, a) {
   pars$dist <- "fixed"
@@ -383,7 +383,7 @@
     lo[k1] <- max(lo[k1], mid)
     hi[k2] <- min(hi[k2], mid)
   }
-  # Pulls the tops of rows k toward their values, by the largest share of
+  # Pulls the tops of rows k towards their values, by the largest share of
   # their ranges for which worst(), of all the tops, is at most `limit`.
   pull <- function(k, worst, limit) {
     top <- function(f) {

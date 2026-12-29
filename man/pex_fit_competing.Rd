@@ -53,7 +53,7 @@ overall survival \eqn{\sum_k \pi_k S_k(t)}{sum of pi_k S_k(t)} and, for a
 Markov model, the probability of each cause in a cycle among those alive
 at its start, \eqn{\pi_k (S_k(t) - S_k(t + h)) / S(t)}{pi_k (S_k(t) -
 S_k(t + h)) / S(t)}, as formulas of the model's time. The likelihood is
-maximized in base R: an event of cause k adds
+maximised in base R: an event of cause k adds
 \eqn{\log \pi_k + \log f_k(t)}{log(pi_k) + log(f_k(t))}, a censored time
 \eqn{\log \sum_k \pi_k S_k(t)}{log(sum of pi_k S_k(t))}.
 }

@@ -121,7 +121,7 @@ test_that("pex_survival_fit takes covariate values from newdata and keeps its ot
   for (i in 1:2) expect_lt(rel_diff(fit_curve(x, i, fs_times), s[, i]), 1e-12)
 })
 
-test_that("pex_survival_fit gives standardized curves, the mean of the people's curves", {
+test_that("pex_survival_fit gives standardised curves, the mean of the people's curves", {
   d <- flexsurv::bc
   d$age <- 45 + 5 * ((seq_len(nrow(d)) * 37) %% 6)
   fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group + age, data = d,
@@ -387,7 +387,7 @@ cure_fit <- function(formula, dist = "weibull", link = "logistic", mixture = TRU
                     location = "theta", transforms = c(links[[link]][[1]], base$transforms),
                     inv.transforms = c(links[[link]][[2]], base$inv),
                     inits = function(t) c(0.5, base$inits))
-  # flexsurv's messages, and the warnings of its optimizer's trial steps.
+  # flexsurv's messages, and the warnings of its optimiser's trial steps.
   fit <- suppressWarnings(suppressMessages(flexsurv::flexsurvreg(
     formula, data = flexsurv::bc, dist = dist_list, dfns = list(d = d_cure, p = p_cure), ...)))
   fit$link <- link
@@ -598,7 +598,7 @@ test_that("pex_survival_fit gives a cure model's cure fractions with their 95% i
                                  signif(cf$upper[1], 4), ")"), fixed = TRUE)
 })
 
-test_that("pex_survival_fit standardizes a cure model's curve and cure fraction", {
+test_that("pex_survival_fit standardises a cure model's curve and cure fraction", {
   fit <- cure_fit(survival::Surv(recyrs, censrec) ~ group)
   n <- as.vector(table(flexsurv::bc$group))
   cure <- pex_survival_fit(fit, "rfs", standardize = flexsurv::bc)

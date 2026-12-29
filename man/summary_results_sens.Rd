@@ -18,8 +18,8 @@ the arms)}
 }
 \value{
 A data frame with each sensitivity output per arm, in long
-format: each analysis summarized as by \code{\link[=summary_results_sim]{summary_results_sim()}}, over
-its own simulations that ran (changed for PExEasy: WARDEN summarizes
+format: each analysis summarised as by \code{\link[=summary_results_sim]{summary_results_sim()}}, over
+its own simulations that ran (changed for PExEasy: WARDEN summarises
 every analysis over the first analysis's number of simulations); an
 analysis with none that ran is left out.
 }

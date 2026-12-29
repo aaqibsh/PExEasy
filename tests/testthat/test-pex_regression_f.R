@@ -31,7 +31,7 @@ test_that("pex_add_regression writes a risk equation with its covariance (item 2
   expect_error(pex_add_regression(pex_example("hiv"), fit, "p_ev", list(age = 60)), "sex")
 })
 
-test_that("pex_describe_data and pex_test_data summarize and test columns (item 228)", {
+test_that("pex_describe_data and pex_test_data summarise and test columns (item 228)", {
   d <- data.frame(cost = c(1200, 950, 3100, 2200, 1800, 2600, 900, 3000),
                   arm = rep(c("A", "B"), 4), age = c(60, 65, 70, 58, 62, 71, 55, 68))
   s <- pex_describe_data(d)

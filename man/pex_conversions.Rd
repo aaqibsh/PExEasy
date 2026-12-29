@@ -94,7 +94,7 @@ out alone; for \code{rescale_competing()}, their shares over the period
 A numeric vector.
 }
 \description{
-Standard conversions for health economic models. They are vectorized and
+Standard conversions for health economic models. They are vectorised and
 are available inside PExEasy formulas.
 }
 \details{

@@ -945,9 +945,9 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
 }
 
 # The ENBS `y` smoothed over the sizes `n` (D213), as voi's enbs(smooth =
-# TRUE): a penalized cubic regression spline of y on log(n), mgcv's "cr"
+# TRUE): a penalised cubic regression spline of y on log(n), mgcv's "cr"
 # smooth (.pex_cr_basis()), with min(6, sizes - 1) knots at evenly spaced
-# distinct sizes and its penalty chosen by generalized cross-validation. The
+# distinct sizes and its penalty chosen by generalised cross-validation. The
 # spline is set by its values at the knots, so it is returned as those, on
 # the log scale: list(knots, values), joined by a natural cubic spline.
 .pex_enbs_smooth <- function(n, y) {

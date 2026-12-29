@@ -36,7 +36,7 @@ bought, and \code{chosen} those bought within the budget.
 }
 \description{
 Ranks programs by the order in which they would be bought as the budget
-grows, in the manner of WHO-CHOICE's generalized cost-effectiveness
+grows, in the manner of WHO-CHOICE's generalised cost-effectiveness
 analysis (Hutubessy, Chisholm and Tan-Torres Edejer, 2003) (D315). Each
 step buys the program, or the upgrade within a group of alternatives,
 with the lowest incremental cost per unit of health gained; programs of

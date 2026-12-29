@@ -17,7 +17,7 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # counts as agreement: half the last published digit for published numbers,
 # floating-point error for exact comparisons, n_se standard errors of the
 # difference for every number that depends on chance (see n_se), for curves
-# fitted to data what two optimizers stopping near the same maximum can differ by
+# fitted to data what two optimisers stopping near the same maximum can differ by
 # (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods;
 # 0.001 for a cure fraction that falls towards 0), and for patient data
 # rebuilt from published curves the reconstruction errors that Guyot et al.
@@ -1163,7 +1163,7 @@ unc_rep_rows <- lapply(unc_sizes, function(N) {
   rows
 })
 # The article's PSA: 20 samples of 1,000 patients, each drawing the inputs,
-# summarized alike, and its acceptability curves and EVPI by WARDEN's
+# summarised alike, and its acceptability curves and EVPI by WARDEN's
 # ceac_des() and evpi_des(). WARDEN's ceac_des() gave every strategy a
 # probability of 0 at a threshold where a sample's largest net benefit was not
 # positive; PExEasy's ceac_des() counts every sample (D116), so the curves are
@@ -4265,7 +4265,7 @@ if (has("hesim", "data.table", "nnet")) {
 
 if (has("hesim", "data.table")) {
   suppressMessages(library(hesim))
-  # hesim's vignette "Cost-effectiveness analysis" summarizes PSA samples
+  # hesim's vignette "Cost-effectiveness analysis" summarises PSA samples
   # with cea() and cea_pw(). Here they are given PExEasy's own samples of the
   # Sick-Sicker model, with the strategies as a factor in PExEasy's order
   # (hesim sorts by strategy), at thresholds from 0 to 200,000.
@@ -4804,7 +4804,7 @@ if (has("flexsurvcure", "flexsurv", "survival")) {
     } else {
       survival::Surv(recyrs, censrec) ~ 1
     }
-    # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+    # flexsurv's warnings of the optimiser's trial steps (NaNs produced).
     suppressWarnings(flexsurvcure::flexsurvcure(f, data = flexsurv::bc, dist = dist, link = link,
                                                 mixture = mixture, ...))
   }
@@ -4931,7 +4931,7 @@ if (has("flexsurv", "survival")) {
          fit = pub_spline(k = 1, scale = "normal"), distribution = "spline_normal"))
   if (has("flexsurvcure")) {
     pub_cure <- function(dist, link, mixture) {
-      # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+      # flexsurv's warnings of the optimiser's trial steps (NaNs produced).
       suppressWarnings(flexsurvcure::flexsurvcure(pub_formula, data = flexsurv::bc, dist = dist,
                                                   link = link, mixture = mixture))
     }
@@ -5017,7 +5017,7 @@ if (has("flexsurv", "survival")) {
   # (D75). Its estimates (on the scale they are estimated on), standard errors
   # and log-likelihoods are compared with flexsurv's flexsurvreg() run with a
   # tight tolerance (reltol 1e-15: at its default, flexsurv stops the Gompertz
-  # and generalized gamma up to 4e-4 from the maximum), on bc by prognostic
+  # and generalised gamma up to 4e-4 from the maximum), on bc by prognostic
   # group and on survival's veteran data as one curve, in days. Its
   # Kaplan-Meier curve is compared with survival's survfit().
   mle_dists <- c(exponential = "exp", weibull = "weibull", gompertz = "gompertz",
@@ -5200,7 +5200,7 @@ if (has("flexsurvcure", "flexsurv", "survival", "numDeriv")) {
       do.call(rbind, lapply(names(mle_dists), function(dist) {
         reference_fit <- function(control = list(reltol = 1e-14, maxit = 10000), ...) {
           anc <- if (!is.null(set$group)) stats::setNames(list(f[-2L]), cure_location[[dist]])
-          # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+          # flexsurv's warnings of the optimiser's trial steps (NaNs produced).
           tryCatch(suppressWarnings(flexsurvcure::flexsurvcure(
             f, data = set$data, dist = mle_dists[[dist]], link = "logistic",
             mixture = cure == "mixture", anc = anc, control = control, ...)),
@@ -5405,7 +5405,7 @@ if (has("flexsurv", "survival", "numDeriv")) {
 
 if (has("flexsurv", "survival")) {
   # The vignettes of flexsurv 2.4.0: the user guide (Jackson 2016), the
-  # supplementary examples, multi-state modelling and standardized survival
+  # supplementary examples, multi-state modelling and standardised survival
   # measures. A number that depends on the cycles (a median, a mean, a share
   # in a state) is PExEasy's with cycles of length h / 2, allowed twice its
   # change from cycles of length h: for an error of order p >= 1 in the
@@ -5718,10 +5718,10 @@ if (has("flexsurv", "survival")) {
               c(run$allowed) + c(error) + exact(c(reference)))
     })
 
-    # The standardized survival vignette: model.weibull.sep, a Weibull with
+    # The standardised survival vignette: model.weibull.sep, a Weibull with
     # proportional hazards by group2 (Good against Medium or Poor), the group
     # on the shape too. With group2 its only covariate, standsurv()'s curve
-    # standardized at a group is that group's curve: survival and restricted
+    # standardised at a group is that group's curve: survival and restricted
     # means at 1 to 7 years, from a partitioned survival model over 7 years
     # (the restricted means are pex_horizon()'s life years).
     bc2 <- transform(bc, group2 = ifelse(group == "Good", "Good", "Medium/Poor"))
@@ -5886,8 +5886,8 @@ if (has("IPDfromKM", "survival")) {
   # its patient data are compared with those of the authors' R code as survHE
   # distributes it (digitise(), read from survHE's source package because
   # survHE needs Java to install), run in memory on the same cleaned points:
-  # on IPDfromKM's digitization of the paper's example (locoregional control
-  # in the Bonner trial), on curves digitized from bc and on random curves.
+  # on IPDfromKM's digitisation of the paper's example (locoregional control
+  # in the Bonner trial), on curves digitised from bc and on random curves.
   # The rebuilt Bonner data are compared with the trial's published results
   # (Guyot et al., Table 3) and bc's rebuilt data with bc's own curves, within
   # the reconstruction errors Guyot et al. report with numbers at risk and a
@@ -6655,7 +6655,7 @@ if (has("dampack")) {
   # k = 3 and their ti() interaction, and pex_evppi() by the tensor product
   # of their cubic regression splines (D69); and the EVSI of a study of n
   # people for each, which calc_evsi() approximates by shrinking that
-  # regression toward its mean by sqrt(n / (n + n0)) (Jalal and
+  # regression towards its mean by sqrt(n / (n + n0)) (Jalal and
   # Alarid-Escudero 2018) and pex_evsi() estimates from the study's
   # simulated data ("trial_binary"). For a beta prior and binomial data the
   # shrinking is exact for the variance of the posterior mean when n0 is the
@@ -6744,7 +6744,7 @@ if (has("BCEA")) {
 # with mgcv. The same regression with mgcv: for each strategy against the
 # comparator, mgcv's cubic regression spline with PExEasy's knots and GCV
 # with gamma = 1.4, or the straight line when its GCV score is lower. Where
-# the score is flat near the straight line, mgcv penalizes the line slightly
+# the score is flat near the straight line, mgcv penalises the line slightly
 # (rounding in its penalty), so its search can stop at a slightly different
 # fit; an EVPPI that rests on a few samples in a tail then moves by up to
 # about 1%, which is the allowed difference.
@@ -6853,7 +6853,7 @@ if (has("mgcv")) {
 # voi: EVPPI of groups of five or more ---------------------------------------------
 
 # pex_evppi() estimates a group of five or more parameters by voi's Gaussian
-# process regression (its model, priors, optimizer and samples), written with
+# process regression (its model, priors, optimiser and samples), written with
 # Cholesky factors instead of inverses, so the two agree to rounding. voi's
 # evppi() fits every sample (it passes no maxSample to gp()), PExEasy the
 # first 5,000 at most: 1,000 samples here. Nine parameters take the
@@ -7855,7 +7855,7 @@ if (has("rdecision")) {
   dt01_label <- "Migraine, rdecision's vignette DT01"
   drugs <- c("Sumatriptan", "Caffeine-Ergotamine")
   leaf_nodes <- c("No recurrence", "Recurrence", "Endures attack", "Relief in ER",
-                  "Hospitalization")
+                  "Hospitalisation")
   ep <- dt01$ep[order(dt01$ep$Leaf), ]
   paths <- mig$paths[match(paste(ep$d1, leaf_nodes),
                            paste(mig$paths$strategy, mig$paths$node)), ]
@@ -8275,7 +8275,7 @@ if (has("rdecision")) {
   # standard deviation of the logarithm log(1.25). It runs here 2,000 times
   # rather than 250, for a closer comparison. Dong and Buxton's Table 4, as
   # the vignette's tests quote it, sums each month's people in a state, in
-  # percent of the cohort; the tests take its numbers within 0.2 percentage
+  # per cent of the cohort; the tests take its numbers within 0.2 percentage
   # points, 100 pounds and 0.25 QALYs a person, and the differences within
   # 50 pounds and 0.005 QALYs. Their test of the QALYs with CAS sets a
   # relative tolerance of 250, which is no limit; here it is 0.25 too.
@@ -8337,7 +8337,7 @@ if (has("rdecision")) {
   tkr_end <- pex_run(tkr)
   tkr_qaly <- pex_run(tkr_trapezoid)$summary$qaly * tkr_middle
   # Table 4 after 10 years: each month's people in B, C, E and F added up and
-  # those dead, in percent of the cohort, and the cost and QALYs per person.
+  # those dead, in per cent of the cohort, and the cost and QALYs per person.
   table4_pex <- function(k) {
     shares <- tkr_end$trace[[k]] * 100
     c(colSums(shares[, c("B", "C", "E", "F")]), shares[121L, "I"], tkr_end$summary$cost[k],

@@ -83,7 +83,7 @@
   # Reviewers' notes on rows of the model, with the answers (D325).
   review_notes = list(section = "", row = "", note = "", reply = "", status = "open",
                       author = ""),
-  # The Present page as the modeler designs it (items 218, 238, 239): its
+  # The Present page as the modeller designs it (items 218, 238, 239): its
   # texts, inputs, buttons and questions, in order.
   present = list(kind = "", name = "", label = "", min = NA_real_, max = NA_real_,
                  step = NA_real_, choices = ""),
@@ -1349,7 +1349,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
-#' @param present The Present page as the modeler designs it (items 218,
+#' @param present The Present page as the modeller designs it (items 218,
 #'   238, 239), changing no result: a row per element, in order, with `kind`
 #'   `"text"` (a paragraph, `label`), `"input"` (a slider of the parameter
 #'   `name`, labelled `label`, from `min` to `max` in steps of `step`, blank

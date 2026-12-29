@@ -28,7 +28,7 @@ cycles, regressed on beside the parameters, their values computed from
 each sample's parameters (item 173).}
 }
 \value{
-A data frame with \code{parameter}, \code{coefficient} (standardized),
+A data frame with \code{parameter}, \code{coefficient} (standardised),
 \code{r2_alone} and \code{r2_partial}, ordered by the size of the coefficient, with
 the attribute \code{r2}, the share of variance the parameters explain together.
 }

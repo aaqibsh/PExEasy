@@ -2330,7 +2330,7 @@ test_that(".pex_wizard_answers reads the years over which effects fade away", {
   expect_equal(.pex_wizard_answers(\(x) inputs[[x]])$effect_fade, c(B = 3))
 })
 
-test_that("a number box of the dialog has its question as its accessible name", {
+test_that("a number box of the dialogue has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
   expect_match(box, 'type="number"', fixed = TRUE)
@@ -2362,7 +2362,7 @@ test_that("steps 6 and 7 ask for one-off costs and drops where people arrive", {
   }
 })
 
-test_that("the dialog asks for events in step 2 and for their numbers in steps 4 to 7", {
+test_that("the dialogue asks for events in step 2 and for their numbers in steps 4 to 7", {
   skip_if_not_installed("shiny")
   id <- .pex_wizard_id
   has <- \(html, x) expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
@@ -2417,7 +2417,7 @@ test_that("step 4 asks for the moves that differ in the first year, open when it
   expect_match(effects, id("wz_hr", "Statin", "Sick", "Healthy"), fixed = TRUE)
 })
 
-test_that("the dialog asks for characteristics in step 3 and for their numbers in step 5", {
+test_that("the dialogue asks for characteristics in step 3 and for their numbers in step 5", {
   skip_if_not_installed("shiny")
   id <- .pex_wizard_id
   has <- \(html, x) expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
@@ -2481,7 +2481,7 @@ test_that("steps 5 and 6 ask for how many years effects and yearly costs last", 
                      fixed = TRUE))
 })
 
-test_that("the Start page offers the dialog, and its guided note names it", {
+test_that("the Start page offers the dialogue, and its guided note names it", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   expect_match(as.character(.pex_ui()), 'id="wz_open"', fixed = TRUE)
@@ -2495,7 +2495,7 @@ test_that("the Start page offers the dialog, and its guided note names it", {
   }
 })
 
-test_that("the dialog asks how the model follows the people", {
+test_that("the dialogue asks how the model follows the people", {
   skip_if_not_installed("shiny")
   expect_true(any(grepl("patient-level simulation", .pex_guided_text$start, fixed = TRUE)))
   ui <- as.character(.pex_wizard_ui())

@@ -377,7 +377,7 @@ pex_slides <- function(model, file, results = NULL, psa = NULL, dsa = NULL, scen
   .pex_zip_raw(lapply(out, \(x) if (is.raw(x)) x else charToRaw(enc2utf8(x))))
 }
 
-# A plain theme: the palette's colors, Calibri, and the formats a theme must
+# A plain theme: the palette's colours, Calibri, and the formats a theme must
 # list.
 .pex_pptx_theme <- local({
   fill <- "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>"

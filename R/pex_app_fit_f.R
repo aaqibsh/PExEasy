@@ -88,7 +88,7 @@
 # 1]` of the file. An unnamed column at the end with no values (from
 # separators at the ends of the lines) is dropped. Fewer than `min_columns`
 # columns are refused: a file with one column is usually one whose separator
-# was not recognized, but a set of samples can have one parameter. With
+# was not recognised, but a set of samples can have one parameter. With
 # `row_names`, a column of the rows' names is left out, and the attribute
 # `row_names` is TRUE: the first value of lines that all have one more value
 # than the first line (as write.table() writes row names), or a first column
@@ -357,7 +357,7 @@
 # A curve from its parameters (D121) -------------------------------------------------
 
 # Each distribution's survival function, as ?pex_survival writes it, shown
-# beside its boxes so that a publication's parametrization can be matched
+# beside its boxes so that a publication's parametrisation can be matched
 # against flexsurv's.
 .pex_curve_survival_text <- local({
   flexsurv <- ", with t in the unit of the parameters, as flexsurv defines it"
@@ -374,15 +374,15 @@
     gamma = paste0("S(t) = 1 - pgamma(t, shape, rate)", flexsurv, "."),
     gengamma = paste0("S(t) = 1 - pgamma(u, 1 / Q^2) when Q > 0, pgamma(u, 1 / Q^2) when Q < 0 ",
                       "and 1 - Phi(w) when Q = 0, where w = (log(t) - mu) / sigma and u = ",
-                      "exp(Q * w) / Q^2", flexsurv, ": Prentice's generalized gamma, the Weibull ",
+                      "exp(Q * w) / Q^2", flexsurv, ": Prentice's generalised gamma, the Weibull ",
                       "when Q = 1 and the gamma when Q = sigma."),
     polyweibull = paste0("S(t) = exp(-(t / scale1)^shape1 - (t / scale2)^shape2): two Weibull ",
                          "hazards added (Demiris, Lunn and Sharples 2015), so that the hazard ",
                          "can fall and then rise; fitted without groups or covariates."),
     genf = paste0("log T = mu + sigma / delta * log F, F an F variable with 2 s1 and 2 s2 ",
                   "degrees of freedom, delta = sqrt(Q^2 + 2 P), s1 = 2 / (delta (delta + Q)) ",
-                  "and s2 = 2 / (delta (delta - Q))", flexsurv, ": Prentice's generalized F, ",
-                  "the generalized gamma as P falls to 0 and the log-logistic when Q = 0 and ",
+                  "and s2 = 2 / (delta (delta - Q))", flexsurv, ": Prentice's generalised F, ",
+                  "the generalised gamma as P falls to 0 and the log-logistic when Q = 0 and ",
                   "P = 1."),
     spline = paste0("S(t) = exp(-exp(s(x)))", spline),
     spline_odds = paste0("S(t) = 1 / (1 + exp(s(x)))", spline),
@@ -660,7 +660,7 @@
       shiny::conditionalPanel(
         "input.fit_source == 'published'",
         shiny::p(class = "text-muted",
-                 "Read the curve off its figure below, or with a digitizer such as",
+                 "Read the curve off its figure below, or with a digitiser such as",
                  "WebPlotDigitizer, clicking both ends of each drop, and paste the points: time,",
                  "then survival, one per line. Type the numbers at risk printed under the",
                  "figure, from time 0, and the total number of events if the paper gives it.",
@@ -791,10 +791,10 @@
                "flexsurv, survreg() or Stata fit. Check that the survival function written",
                "beside the boxes is the publication's, and that the median in the note is the",
                "publication's: a curve with its parameters in another unit of time, or in",
-               "another parametrization than the one chosen, looks like any other curve."),
+               "another parametrisation than the one chosen, looks like any other curve."),
       shiny::div(class = "pex-inline",
                  shiny::textInput("pc_name", "Name of the parameters", "os", width = "12rem"),
-                 shiny::selectInput("pc_software", "Parametrization",
+                 shiny::selectInput("pc_software", "Parametrisation",
                                     c("flexsurv" = "flexsurv",
                                       "R's survreg() or SAS's LIFEREG" = "survreg",
                                       "Stata's streg, proportional hazards" = "stata_ph",
@@ -1037,7 +1037,7 @@
 # each change of the model is one set_model() step, after which show_model()
 # shows the model again. Returns the page's state for tests: the file's data,
 # the rebuilt curves, the fits, the curve made from its parameters and the
-# digitizer's state (D128).
+# digitiser's state (D128).
 .pex_fit_server <- function(input, output, session, model, set_model, show_model) {
   file_data <- shiny::reactiveVal(NULL)
   data_lines <- NULL
@@ -1605,7 +1605,7 @@
       })
     if (is.null(curve)) return()
     # Extreme parameters can give a survival that is not a number, such as
-    # a generalized gamma whose Q is so close to 0 that Q^2 is 0.
+    # a generalised gamma whose Q is so close to 0 that Q^2 is 0.
     landmarks <- tryCatch(.pex_curve_landmarks(curve, horizon), error = function(e) {
       fail(.pex_curve_message(conditionMessage(e)))
       NULL

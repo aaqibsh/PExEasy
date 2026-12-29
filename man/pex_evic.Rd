@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_voi_f.R
 \name{pex_evic}
 \alias{pex_evic}
-\title{Expected value of individualized care}
+\title{Expected value of individualised care}
 \usage{
 pex_evic(x, wtp = NULL)
 }
@@ -24,7 +24,7 @@ for everyone (item 127; Basu and Meltzer 2007): the weighted mean over the
 subgroups of their best net benefit, less the best weighted mean net
 benefit of one strategy for all. With a PSA of every subgroup
 (\code{\link[=pex_run_psa_subgroups]{pex_run_psa_subgroups()}}), the net benefits are the samples' means, and
-the value of individualized care with perfect information on the
+the value of individualised care with perfect information on the
 parameters is given too: the mean over the samples of the subgroups' best
 net benefits, less the same best mean.
 }

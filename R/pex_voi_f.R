@@ -1,5 +1,5 @@
 # PExEasy value of information: nested EVPPI, regression checks and the value
-# of individualized care (item 127) ------------------------------------------
+# of individualised care (item 127) ------------------------------------------
 
 #' EVPPI by nested Monte Carlo simulation
 #'
@@ -226,14 +226,14 @@ plot.pex_voi_check <- function(x, ...) {
   invisible(x)
 }
 
-#' Expected value of individualized care
+#' Expected value of individualised care
 #'
 #' The value of choosing each subgroup's best strategy instead of the one best
 #' for everyone (item 127; Basu and Meltzer 2007): the weighted mean over the
 #' subgroups of their best net benefit, less the best weighted mean net
 #' benefit of one strategy for all. With a PSA of every subgroup
 #' ([pex_run_psa_subgroups()]), the net benefits are the samples' means, and
-#' the value of individualized care with perfect information on the
+#' the value of individualised care with perfect information on the
 #' parameters is given too: the mean over the samples of the subgroups' best
 #' net benefits, less the same best mean.
 #'
@@ -283,7 +283,7 @@ pex_evic <- function(x, wtp = NULL) {
     best_each <- Reduce(`+`, Map(\(m, wg) wg * apply(m, 1L, max), nb_samples, w_norm))
     perfect <- mean(best_each) - max(colSums(nb * w_norm))
   }
-  if (length(groups) < 2L) stop(fn, "(): individualized care needs two or more subgroups.",
+  if (length(groups) < 2L) stop(fn, "(): individualised care needs two or more subgroups.",
                                 call. = FALSE)
   w <- w / sum(w)
   all_best <- strategies[which.max(colSums(nb * w))]
@@ -298,7 +298,7 @@ pex_evic <- function(x, wtp = NULL) {
 
 #' @export
 print.pex_evic <- function(x, ...) {
-  cat("Expected value of individualized care at a threshold of",
+  cat("Expected value of individualised care at a threshold of",
       format(x$wtp, big.mark = ","), "per QALY\n")
   cat("Per person:", format(signif(x$evic, 4), big.mark = ","), "\n")
   if (is.finite(x$evic_perfect)) {
@@ -318,7 +318,7 @@ print.pex_evic <- function(x, ...) {
 #'
 #' `pex_psa_subset()` keeps some samples of a PSA (item 178): those where an
 #' input or an output meets a condition, such as the samples in which a
-#' relative risk is above 0.6, to analyze the results of that part, or the
+#' relative risk is above 0.6, to analyse the results of that part, or the
 #' first samples, to try a slow analysis (an EVPPI of a large group, an EVSI)
 #' on fewer of them. Every PSA analysis takes the result. `pex_psa_values()`
 #' gives the samples of an output of a strategy, or of its difference from

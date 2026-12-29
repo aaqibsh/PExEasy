@@ -6,7 +6,7 @@
 \alias{PExEasy-package}
 \title{PExEasy: health economic models without code}
 \description{
-PExEasy builds, checks and analyzes the decision models that health
+PExEasy builds, checks and analyses the decision models that health
 technology assessment needs (Markov models, partitioned survival models,
 decision trees and patient-level simulations) without code, in a browser
 app (\code{\link[=run_pexeasy]{run_pexeasy()}}) or with R functions (start with \code{\link[=pex_example]{pex_example()}},

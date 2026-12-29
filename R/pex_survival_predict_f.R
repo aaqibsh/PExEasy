@@ -7,7 +7,7 @@
 #'
 #' The profiles are those of the fit's formulas: each group of
 #' [pex_fit_survival()] at the covariates' values `at`, each row of the
-#' `newdata` of [pex_survival_fit()], or a standardized curve. For other
+#' `newdata` of [pex_survival_fit()], or a standardised curve. For other
 #' values of the covariates, fit again with them in `at` or `newdata`. The
 #' estimate evaluates the curve's formula at the fitted parameters; the
 #' interval gives the quantiles of the formula over `n_sim` draws of the
@@ -20,7 +20,7 @@
 #' constant, and with an accelerated failure time curve it changes over time.
 #' The contrasts `"difference"` and `"ratio"` compare each profile's survival
 #' with the reference's draw by draw in the same way, as do
-#' `"rmst_difference"` with the restricted means; for a standardized curve
+#' `"rmst_difference"` with the restricted means; for a standardised curve
 #' they are the contrasts of marginal survival (item 170). `"rmst"` is the
 #' restricted mean survival up to each time, the area under the curve, and
 #' `"quantile"` the time by which a share `probs` of the people have had the

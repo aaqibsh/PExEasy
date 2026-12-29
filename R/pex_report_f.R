@@ -1100,7 +1100,7 @@ img, svg { max-width: 100%; height: auto; }
   "In the event diagram, arrows go from the start of each patient's simulation, or from",
   "an event, to the events its reactions schedule, change the time of or remove, and to",
   "End when a reaction ends the patient's simulation. A dashed arrow stands for reactions",
-  "that each have a condition. An arrow labeled next in the queue goes to the event a",
+  "that each have a condition. An arrow labelled next in the queue goes to the event a",
   "release of a resource gives the next patient waiting for it.")
 
 # The paragraph on reactions, shared by the report and the methods file.
@@ -1154,7 +1154,7 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(tb$outcomes, caption = "Outcomes", code = 1L))
 }
 
-# The patient data, summarized for each variable rather than row by row.
+# The patient data, summarised for each variable rather than row by row.
 .pex_report_patient_data <- function(model) {
   pd <- model$patient_data
   if (nrow(pd) == 0L) return(NULL)
@@ -2176,7 +2176,7 @@ img, svg { max-width: 100%; height: auto; }
     paste0("<p>The expected value of partial perfect information (EVPPI)", who, " at ",
            .pex_xml(.pex_money(sm$wtp, cur)), " per QALY: what removing the uncertainty in one ",
            "parameter",
-           if (grouped) ", or in the parameters of a group together (in the second color),",
+           if (grouped) ", or in the parameters of a group together (in the second colour),",
            " would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
            "(Strong, Oakley and Brennan, 2014)",
@@ -2267,9 +2267,9 @@ img, svg { max-width: 100%; height: auto; }
                   if (smoothed) {
                     paste(if (several) " Where the ENBS is smoothed" else
                             " The ENBS is smoothed",
-                          "over the sizes, by a penalized cubic regression spline of the",
+                          "over the sizes, by a penalised cubic regression spline of the",
                           "ENBS on the logarithm of the size (at most six knots, its penalty",
-                          "chosen by generalized cross-validation), as voi's",
+                          "chosen by generalised cross-validation), as voi's",
                           "enbs(smooth = TRUE) does: the best size is the whole number of",
                           "people, from the smallest size to the largest, with the highest",
                           "smoothed ENBS, and the sizes near it are read off the same curve.")
@@ -2335,7 +2335,7 @@ img, svg { max-width: 100%; height: auto; }
   chk <- chk[chk$section != "Samples", , drop = FALSE]
   c(paste0("<p>This analysis is of a scenario, ", .pex_xml(psa$scenario), ": the base case ",
            "with the changes listed here. A parameter whose value the scenario changes keeps ",
-           "its distribution and standard error, centered on the new value (its mean; its ",
+           "its distribution and standard error, centred on the new value (its mean; its ",
            "median for lognormal and its mode for triangular and PERT distributions).",
            if (nrow(chk) > 0L) {
              " The warnings are those of the scenario's model that the base case does not have."
@@ -2426,7 +2426,7 @@ img, svg { max-width: 100%; height: auto; }
                                  ", the comparator's group with an event rate of ",
                                  .pex_num_label(attr(evsi, "rate"), 6), " per year"),
          own = paste0("a study of the analyst's own design that informs ", .pex_and(p),
-                      ", its data summarized by a regression on what the study's function ",
+                      ", its data summarised by a regression on what the study's function ",
                       "returns"),
          given = "one whose EVSI was estimated outside PExEasy")
 }

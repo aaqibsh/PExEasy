@@ -61,7 +61,7 @@ several images can share a page.
 \description{
 Draws the states of a model and the transitions of one strategy: alive
 states in rows, dead states below, an arrow for every transition that is
-not 0, labeled with its formula (hover to see long formulas in full).
+not 0, labelled with its formula (hover to see long formulas in full).
 States that track the time spent in them (their formulas use
 \code{cycle_in_state} or \code{time_in_state}) are marked "time in state". For a
 partitioned survival model the arrows, without formulas, join each alive
@@ -73,8 +73,8 @@ reactions of one strategy change: a box for the start of each patient's
 simulation, one for each event in the order of the events table and one
 for the end when a reaction ends the simulation. An arrow joins the start
 or an event to each event its reactions schedule, change the time of
-(labeled "changes time") or remove (labeled "removes"), to the event a
-release of a resource gives the next patient in its queue (labeled "next
+(labelled "changes time") or remove (labelled "removes"), to the event a
+release of a resource gives the next patient in its queue (labelled "next
 in the queue"), and to the end; it is dashed when each reaction it stands
 for has a condition. Hover over
 an arrow to see its reactions, and over an event to see its description

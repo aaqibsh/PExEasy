@@ -178,7 +178,7 @@ model used it, then overall survival; in a Markov model, overall
 survival; in a patient-level simulation, the step curve of the share
 whose simulation has not ended) and one line per strategy, with the
 observed survival saved with the model (see \code{\link[=pex_compare_observed]{pex_compare_observed()}})
-as points in the strategy's color; the time axis extends to the last
+as points in the strategy's colour; the time axis extends to the last
 observed point.
 Returns a data frame per strategy: \code{time} (years at each cycle boundary,
 or in a simulation at 0 and at each time a simulation ends) and one
@@ -190,7 +190,7 @@ in its corner and the share below the line in the legend.
 \item \code{pex_plot_frontier()}: the discounted costs and QALYs of each strategy,
 with the efficiency frontier of \code{\link[=pex_icer]{pex_icer()}}: filled markers on the
 frontier, open markers off it. With more than 8 strategies the points
-are drawn in one color and only those on the frontier are named.
+are drawn in one colour and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier); for the PSAs of every scenario
@@ -206,7 +206,7 @@ no loss is above 0).
 \item \code{pex_plot_evpi()}: EVPI from \code{\link[=pex_evpi]{pex_evpi()}}, per person or for a
 population.
 \item \code{pex_plot_evppi()}: EVPPI of each parameter, and of each group of
-parameters in a second color, from \code{\link[=pex_evppi]{pex_evppi()}}, per person or for a
+parameters in a second colour, from \code{\link[=pex_evppi]{pex_evppi()}}, per person or for a
 population, with the EVPI (the most any parameter can be worth) as a
 dashed line. With standard errors (\code{se = TRUE}), a line across each bar
 spans 1.96 standard errors either side of its EVPPI, not below 0 (none
@@ -244,14 +244,14 @@ from \code{\link[=pex_horizon]{pex_horizon()}}. The vertical axis includes 0, so
 off from the horizon where its line crosses the zero line.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
-base case in gray and marked by a dashed line. An ICER that is not
+base case in grey and marked by a dashed line. An ICER that is not
 defined has no bar and names the quadrant instead (for example dominant);
 the ICER of a strategy that is less costly and less effective is marked
 as a saving per QALY lost.
 \item \code{pex_plot_subgroups()}: one bar per subgroup from
 \code{\link[=pex_compare_subgroups]{pex_compare_subgroups()}} (for one strategy), as for scenarios, with the
-population in gray and marked by a dashed line. Above 30 subgroups, whose
-bars could not be labeled, it draws the share of the population in each
+population in grey and marked by a dashed line. Above 30 subgroups, whose
+bars could not be labelled, it draws the share of the population in each
 range of the outcome (a histogram weighted by the subgroups' shares) and
 the population's value as a dashed line; subgroups whose ICER is not a
 cost per QALY gained are left out of an ICER histogram and counted below
@@ -265,15 +265,15 @@ names inside the regions where they fit and the base case as a point.
 Between grid values each strategy's net benefit is interpolated
 bilinearly, for the drawing only. With \code{show = "inmb"}, the incremental
 net monetary benefit of \code{strategy} versus the comparator in bands, in
-tints of the comparator's color below 0 and of the strategy's above,
+tints of the comparator's colour below 0 and of the strategy's above,
 with a line at 0; with \code{show = "probability"} (a two-way PSA), the
 probability that \code{strategy} is cost-effective in bands of 20\%, with a
 line at 50\%. With samples, net benefits are expected net benefits.
 \item \code{pex_plot_oneway()}: with \code{parameter}, or with one parameter in the
 analysis of \code{\link[=pex_oneway]{pex_oneway()}}, every strategy's net monetary benefit over
-its range, the highest in a wide gray band, with dashed lines where the
+its range, the highest in a wide grey band, with dashed lines where the
 optimal strategy changes and a dotted line at the base case. Otherwise a
-bar for each parameter from its lowest to its highest value, colored by
+bar for each parameter from its lowest to its highest value, coloured by
 the strategy optimal over each part, with the values where it changes
 above it and the base case as a point; the parameters whose range
 changes the optimal strategy come first.

@@ -35,7 +35,7 @@ waning_hr <- function(base_hr, time_on_tx, start, duration, type = "linear") {
 #' 1-based integer index of the selected category.
 #'
 #' @param luck Numeric between 0 and 1 (inclusive). A uniform random draw.
-#' @param probs Numeric vector of probabilities. Will be normalized to sum
+#' @param probs Numeric vector of probabilities. Will be normalised to sum
 #'   to 1 internally. All values must be >= 0.
 #'
 #' @return Integer: 1-based index of the selected category.

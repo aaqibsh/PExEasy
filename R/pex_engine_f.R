@@ -437,7 +437,7 @@
 # of moving between states (runs x states each, D186): the matrix exponential
 # exp(A) of A = Q h with each diagonal cell minus the sum of the others of its
 # row, which lets moves follow one another within the cycle. Scaling and
-# squaring with a Taylor polynomial of degree 14, vectorized over the runs:
+# squaring with a Taylor polynomial of degree 14, vectorised over the runs:
 # the scaled matrix has a norm of at most 1/2, where the polynomial's error is
 # below 1e-16. A product skips the cells of A that are 0 in every run, such as
 # the rows of absorbing states. The rows of the result are those of the
@@ -1295,7 +1295,7 @@
           # transitions that does not change with the time in the state
           # applies to everyone in the state (m_prev). Sums over the cycles in a
           # tunnel are rowSums(), not matrix products, which are faster: an
-          # optimized BLAS such as OpenBLAS rounds a run's sum differently with
+          # optimised BLAS such as OpenBLAS rounds a run's sum differently with
           # more runs in the matrix, so a run's results would change with the
           # runs computed alongside it (chunks of runs, above).
           flow <- matrix(0, R, S)

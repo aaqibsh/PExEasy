@@ -4,7 +4,7 @@
 #   United Nations, Department of Economic and Social Affairs, Population
 #   Division (2024). World Population Prospects 2024. Complete life tables,
 #   medium variant, estimates 1950-2023. Copyright (C) 2024 United Nations,
-#   made available under a Creative Commons license CC BY 3.0 IGO,
+#   made available under a Creative Commons licence CC BY 3.0 IGO,
 #   <http://creativecommons.org/licenses/by/3.0/igo/>.
 #
 # Kept: the year 2023, the 237 countries and areas (no regions), men and

@@ -52,7 +52,7 @@ test_that("pex_all_sequences() gives every order of the treatments", {
   expect_error(pex_all_sequences(c("A", "B"), 3), "from 1 to 2")
 })
 
-test_that("the dialog's boxes read treatments and sequences", {
+test_that("the dialogue's boxes read treatments and sequences", {
   tx <- .pex_sequence_read_treatments(.pex_sequence_defaults$treatments)
   expect_identical(tx$treatment, c("Drug A", "Drug B", "Drug C"))
   expect_equal(tx$start_cost, c(500, 500, 0))

@@ -487,7 +487,7 @@ pcond_gompertz <- function(time=1,shape,rate,lower_bound=0){
 
 rpoisgamma <- function(n, rate, theta=NULL, obs_time=1, t_reps, seed=NULL,return_ind_rate=FALSE, return_df=FALSE){
   # Create data with sampled event times for n observations and t_reps replications                      
-  # Approach is different for Poisson and PG to optimize run time
+  # Approach is different for Poisson and PG to optimise run time
   # If t_reps not provided, derive based on 99.9th quantile of Poisson or negative binomial distribution
 
   if(is.null(theta)){
