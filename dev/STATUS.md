@@ -26,9 +26,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   and the EVPI, checked for six models (LibreOffice computes the tables in a
   hard recalculation, tools/xlsx_recalc.py). Stage 4 in parts: 4a (29
   December) the budget impact live (Live budget), with trees in front of
-  Markov models and treatment sequences checked; next 4b, severity weights
-  and the distributional analysis, then system dynamics, networks and
-  influence diagrams, Markov decision processes.
+  Markov models and treatment sequences checked; 4b (29 December) severity
+  weights and the distributional analysis live; next 4c, system dynamics,
+  then networks and influence diagrams, Markov decision processes.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

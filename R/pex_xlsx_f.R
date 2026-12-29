@@ -64,6 +64,14 @@
 #' already in a state at the start are counted as PExEasy's numbers, fixed
 #' when the workbook is written.
 #'
+#' A model whose analysis setting `general_qalys` is set gets Live severity:
+#' [pex_severity()]'s QALY shortfall, weight (NICE's weights, which can be
+#' changed) and weighted incremental QALYs, ICERs and net benefits. With
+#' `dcea` (from [pex_dcea()] without subgroups), Live DCEA shares each
+#' strategy's net health benefit among the groups, whose numbers can be
+#' changed, and gives the inequality before and after; the aversion at which
+#' the welfare change turns sign is PExEasy's number.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -138,7 +146,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # The live sheets (D384) compute the model of the analyses, after the
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
-                      sheets$Settings, dsa, psa)
+                      sheets$Settings, dsa, psa, extra$dcea)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",

@@ -274,18 +274,22 @@ live_models <- function() {
   )
 }
 extra <- live_models()
+# Models written with a distributional analysis (pex_dcea()): name_dcea.
+dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # Models written with their DSA and a PSA of `n` samples: name_runs.
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
              sick_sicker_time = 5L)
 
 check <- function(ex) {
-  base_name <- sub("_runs$", "", ex)
+  base_name <- sub("_(runs|dcea)$", "", ex)
   m <- if (base_name %in% names(extra)) extra[[base_name]] else pex_example(base_name)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
     if (grepl("_runs$", ex)) {
       pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
                      psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
+    } else if (grepl("_dcea$", ex)) {
+      pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
     } else {
       pex_write_xlsx(m, orig, live = TRUE)
     }
@@ -347,7 +351,8 @@ check <- function(ex) {
 examples <- commandArgs(TRUE)
 if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
-                       eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"))
+                       eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"),
+                paste0(dceas, "_dcea"))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)
