@@ -128,7 +128,7 @@
   head_row <- r0 + 1L
   .pex_xl_put(sh, head_row, 1:7, txt = c("Parameter", "Name in formulas", "Input",
                                         "Factor to years", "Value used", "Unit", "Description"),
-              style = .pex_xl_style[["bold"]])
+              style = .pex_xl_style[["header"]])
   rows <- head_row + seq_len(nrow(p))
   value_col <- .pex_xl_col_of(p, "value")
   scale <- rep(1, nrow(p))
@@ -397,7 +397,7 @@
   cols <- c("Cycle", "Time", "Discount time", "Discount factor (costs)",
             "Discount factor (effects)", if (simpson) c("Weight at the start", "Weight at the end"),
             calc$name[td])
-  .pex_xl_put(sh, head, seq_along(cols), txt = cols, style = .pex_xl_style[["bold"]])
+  .pex_xl_put(sh, head, seq_along(cols), txt = cols, style = .pex_xl_style[["header"]])
   sh$widths <- c(8, 12, 14, 16, 16, if (simpson) c(12, 12), rep(16, length(td)))
   cyc <- seq_len(N)
   time <- (cyc - 1) * h
@@ -434,8 +434,10 @@
   rate_e <- get("pex_rate_e", envir = base)
   df_c <- .pex_discount_factors(rate_c, prep$disc_times, prep$disc_after, prep$r_c_after)
   df_e <- .pex_discount_factors(rate_e, prep$disc_times, prep$disc_after, prep$r_e_after)
-  .pex_xl_put(sh, rows, 4L, num = df_c, formula = df_formula("pex_disc_costs", prep$r_c_after))
-  .pex_xl_put(sh, rows, 5L, num = df_e, formula = df_formula("pex_disc_effects", prep$r_e_after))
+  .pex_xl_put(sh, rows, 4L, num = df_c, formula = df_formula("pex_disc_costs", prep$r_c_after),
+              style = .pex_xl_style[["prob"]])
+  .pex_xl_put(sh, rows, 5L, num = df_e, formula = df_formula("pex_disc_effects", prep$r_e_after),
+              style = .pex_xl_style[["prob"]])
   base$df_c <- df_c
   base$df_e <- df_e
   col <- 6L
@@ -513,6 +515,17 @@
       "transitions", ", values, the cohort's trace and each cycle's values."))
   bold <- .pex_xl_style[["bold"]]
   note <- .pex_xl_style[["note"]]
+  prob <- .pex_xl_style[["prob"]]
+  # A value's format: money for the cost categories (kinds 2 to 1 + their
+  # number, after utility or QALYs), 4 decimals for the others.
+  kind_style <- function(k) .pex_xl_style[[if (k >= 2L && k <= 1L + n_cat) "money" else "value"]]
+  label_style <- function(label) {
+    .pex_xl_style[[if (label == "Costs" || startsWith(label, "Cost ")) "money" else "value"]]
+  }
+  result_style <- function(label) {
+    .pex_xl_style[[if (label == "Costs" || startsWith(label, "Cost ")) "result_money" else
+      "result_value"]]
+  }
   .pex_xl_heading(sh, paste("Strategy:", st$name), c(
     paste("The cohort's trace and each cycle's values, computed from Live parameters,",
           "Live calculations and Live cycles as PExEasy computes them."),
@@ -589,12 +602,12 @@
         td_cells[[length(td_cells) + 1L]] <- cl
       } else {
         Ps[cl$i, cl$j] <- eval1(cl)
-        .pex_xl_put(sh, tr_rows[cl$i], 1L + cl$j, num = Ps[cl$i, cl$j],
+        .pex_xl_put(sh, tr_rows[cl$i], 1L + cl$j, num = Ps[cl$i, cl$j], style = prob,
                     formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
       }
     }
     for (i in seq_len(S)) {
-      for (j in which(!defined[i, ])) .pex_xl_put(sh, tr_rows[i], 1L + j, num = 0)
+      for (j in which(!defined[i, ])) .pex_xl_put(sh, tr_rows[i], 1L + j, num = 0, style = prob)
       comp_j <- st$comp_col[i]
       if (st$row_td[i]) {
         for (j in which(defined[i, ])) {
@@ -609,7 +622,7 @@
       if (!is.na(comp_j)) {
         others <- setdiff(which(defined[i, ]), comp_j)
         Ps[i, comp_j] <- max(1 - sum(Ps[i, -comp_j]), 0)
-        .pex_xl_put(sh, tr_rows[i], 1L + comp_j, num = Ps[i, comp_j],
+        .pex_xl_put(sh, tr_rows[i], 1L + comp_j, num = Ps[i, comp_j], style = prob,
                     formula = paste0("MAX(1-(",
                                      .pex_xl_sum(vapply(others, \(j) matrix_ref(i, j), "")), "),0)"))
       }
@@ -645,7 +658,7 @@
         if (cl$td) {
           .pex_xl_put(sh, block_rows[k], 1L + cl$j, txt = "each cycle", style = note)
         } else {
-          .pex_xl_put(sh, block_rows[k], 1L + cl$j, num = V[[k]]$static[cl$j],
+          .pex_xl_put(sh, block_rows[k], 1L + cl$j, num = V[[k]]$static[cl$j], style = kind_style(k),
                       formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
         }
       }
@@ -725,7 +738,7 @@
               out_labels, paste(out_labels, "(discounted)"))
   .pex_xl_put(sh, r_cyc, 1L, style = bold,
               txt = "Each cycle (the trace is the cohort's shares at the end of the cycle)")
-  .pex_xl_put(sh, r_cyc + 1L, seq_along(header), txt = header, style = bold)
+  .pex_xl_put(sh, r_cyc + 1L, seq_along(header), txt = header, style = .pex_xl_style[["header"]])
   sh$widths <- c(24, rep(14, length(header) - 1L))
   .pex_xl_put(sh, r0, 1L, num = 0)
   .pex_xl_put(sh, rows, 1L, num = seq_len(N))
@@ -736,7 +749,7 @@
   Ptd <- lapply(td_cells, evalN)
   for (q in seq_along(td_cells)) {
     cl <- td_cells[[q]]
-    .pex_xl_put(sh, rows, td_tr_cols[q], num = Ptd[[q]],
+    .pex_xl_put(sh, rows, td_tr_cols[q], num = Ptd[[q]], style = prob,
                 formula = .pex_xl_translate(cl$expr, ctxc, cl$where, crow))
   }
   # Each cycle's matrix as R values: P[[t]], from the static cells, the cells
@@ -768,7 +781,7 @@
     f <- vapply(seq_len(N), function(t) {
       paste0("MAX(1-(", .pex_xl_sum(vapply(refs, `[`, "", t)), "),0)")
     }, "")
-    .pex_xl_put(sh, rows, comp_cols[[as.character(i)]],
+    .pex_xl_put(sh, rows, comp_cols[[as.character(i)]], style = prob,
                 num = vapply(Pt, \(m) m[i, cj], 0), formula = f)
   }
   if (length(check_col)) {
@@ -810,7 +823,7 @@
       from <- which(defined[, j])
       terms <- lapply(from, function(i) paste0(prev_ref(i), "*", p_ref(i, j)))
       f <- if (length(terms)) do.call(paste, c(terms, sep = "+")) else rep("0", N)
-      .pex_xl_put(sh, rows, trace_cols[j], num = trace[-1L, j], formula = f)
+      .pex_xl_put(sh, rows, trace_cols[j], num = trace[-1L, j], formula = f, style = prob)
     }
   }
   # The people counted in each state in each cycle (the within-cycle correction).
@@ -825,7 +838,7 @@
                 trapezoid = paste0("(", prev_ref(j), "+", here_ref(j), ")*0.5"),
                 paste0(prev_ref(j), "*", cyc_col(.pex_xlsx_columns(base$w_cols[1L])), "+",
                        here_ref(j), "*", cyc_col(.pex_xlsx_columns(base$w_cols[2L]))))
-    .pex_xl_put(sh, rows, occ_cols[j], num = occ[, j], formula = f)
+    .pex_xl_put(sh, rows, occ_cols[j], num = occ[, j], formula = f, style = prob)
   }
   occ_ref <- function(j) paste0("$", .pex_xlsx_columns(occ_cols[j]), rows)
   # Arrivals: everyone in a state at the cycle's end but those who stayed.
@@ -834,14 +847,14 @@
     if (psm) {
       arr[, j] <- trace[-1L, j] - trace[-(N + 1L), j]
       f <- paste0(here_ref(j), "-", prev_ref(j))
-      .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f)
+      .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f, style = prob)
       next
     }
     pjj <- vapply(Pt, \(m) m[j, j], 0)
     arr[, j] <- trace[-1L, j] - trace[-(N + 1L), j] * pjj
     stay <- p_ref(j, j)
     f <- if (is.null(stay)) here_ref(j) else paste0(here_ref(j), "-", prev_ref(j), "*", stay)
-    .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f)
+    .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f, style = prob)
   }
   arr_ref <- function(j) paste0("$", .pex_xlsx_columns(arr_cols[[as.character(j)]]), rows)
 
@@ -850,7 +863,7 @@
     x <- td_values[[q]]
     set <- if (x$set == "sv") sv else ev
     cl <- set[[x$k]]$cell[[x$j]]
-    .pex_xl_put(sh, rows, tdv_cols[q], num = set[[x$k]]$td[[x$j]],
+    .pex_xl_put(sh, rows, tdv_cols[q], num = set[[x$k]]$td[[x$j]], style = kind_style(x$k),
                 formula = .pex_xl_translate(cl$expr, ctxc, cl$where, crow))
   }
   # The value of kind k of state j on the cycles' rows, as references and as
@@ -898,11 +911,11 @@
   und <- dis <- stats::setNames(rep(list(rep(0, N)), length(out_labels)), out_labels)
   start <- stats::setNames(rep(0, length(out_labels)), out_labels)
   put_value <- function(label, x, disc, df_ref, df) {
-    .pex_xl_put(sh, rows, und_cols[[label]], num = x$num, formula = x$f)
+    .pex_xl_put(sh, rows, und_cols[[label]], num = x$num, formula = x$f, style = label_style(label))
     u <- paste0("$", .pex_xlsx_columns(und_cols[[label]]), rows)
     und[[label]] <<- x$num
     dis[[label]] <<- if (disc) x$num * df else x$num
-    .pex_xl_put(sh, rows, dis_cols[[label]], num = dis[[label]],
+    .pex_xl_put(sh, rows, dis_cols[[label]], num = dis[[label]], style = label_style(label),
                 formula = if (disc) paste0(u, "*", df_ref) else u)
   }
   put_value("QALYs", value_of(1L, TRUE, 1L), TRUE, dfe_ref, base$df_e)
@@ -933,8 +946,9 @@
       if (!length(terms)) next
       label <- out_labels[k + (k > 1L)]
       start[[label]] <- v0
-      .pex_xl_put(sh, r0, und_cols[[label]], num = v0, formula = .pex_xl_sum(terms))
-      .pex_xl_put(sh, r0, dis_cols[[label]], num = v0,
+      .pex_xl_put(sh, r0, und_cols[[label]], num = v0, formula = .pex_xl_sum(terms),
+                  style = label_style(label))
+      .pex_xl_put(sh, r0, dis_cols[[label]], num = v0, style = label_style(label),
                   formula = paste0(.pex_xlsx_columns(und_cols[[label]]), r0))
     }
   }
@@ -946,13 +960,16 @@
   for (d in list(list(cols = und_cols, num = und$Costs), list(cols = dis_cols, num = dis$Costs))) {
     refs <- lapply(counted, \(c) paste0("$", .pex_xlsx_columns(d$cols[[cat_labels[c]]]), rows))
     f <- if (length(refs)) do.call(paste, c(refs, sep = "+")) else rep("0", N)
-    .pex_xl_put(sh, rows, d$cols[["Costs"]], num = d$num, formula = f)
+    .pex_xl_put(sh, rows, d$cols[["Costs"]], num = d$num, formula = f,
+                style = .pex_xl_style[["money"]])
   }
   if (start[["Costs"]] != 0 || st$has_bv) {
     refs <- paste0(.pex_xlsx_columns(vapply(cat_labels[counted], \(l) und_cols[[l]], 0L)), r0)
-    .pex_xl_put(sh, r0, und_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs))
+    .pex_xl_put(sh, r0, und_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs),
+                style = .pex_xl_style[["money"]])
     refs <- paste0(.pex_xlsx_columns(vapply(cat_labels[counted], \(l) dis_cols[[l]], 0L)), r0)
-    .pex_xl_put(sh, r0, dis_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs))
+    .pex_xl_put(sh, r0, dis_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs),
+                style = .pex_xl_style[["money"]])
   }
 
   # Totals: each column summed over the start and the cycles; the costs, the
@@ -966,15 +983,15 @@
     lab <- res_labels[k]
     tot[k, ] <- c(start[[lab]] + sum(dis[[lab]]), start[[lab]] + sum(und[[lab]]))
     .pex_xl_put(sh, res_rows[k], 2L, num = tot[k, 1L], formula = col_sum(dis_cols[[lab]]),
-                style = .pex_xl_style[["result"]])
+                style = result_style(lab))
     .pex_xl_put(sh, res_rows[k], 3L, num = tot[k, 2L], formula = col_sum(und_cols[[lab]]),
-                style = .pex_xl_style[["result"]])
+                style = result_style(lab))
   }
   cat_rows <- res_rows[3L + counted]
   tot[1L, ] <- c(sum(tot[3L + counted, 1L]), sum(tot[3L + counted, 2L]))
   .pex_xl_put(sh, res_rows[1L], 2:3, num = tot[1L, ],
               formula = c(.pex_xl_sum(paste0("B", cat_rows)), .pex_xl_sum(paste0("C", cat_rows))),
-              style = .pex_xl_style[["result"]])
+              style = .pex_xl_style[["result_money"]])
   static_bad <- if (psm) 0 else sum(vapply(which(!st$row_td), function(i) {
     !(min(Ps[i, ]) >= -.pex_tol_cell && max(Ps[i, ]) <= 1 + .pex_tol_cell &&
         abs(sum(Ps[i, ]) - 1) <= .pex_tol_row)
@@ -1011,22 +1028,24 @@
   if (is.null(st$start)) {
     init_col <- .pex_xl_col_of(model$states, "initial")
     m0 <- prep$init
-    .pex_xl_put(sh, r0, trace_cols, num = m0,
+    .pex_xl_put(sh, r0, trace_cols, num = m0, style = .pex_xl_style[["prob"]],
                 formula = .pex_xl_ref(seq_len(S) + 1L, init_col, "states", absolute = TRUE))
     return(m0)
   }
   m0 <- numeric(S)
   for (cl in st$start$cells) {
     m0[cl$j] <- .pex_eval(cl$expr, base$env, 1L, cl$where)
-    .pex_xl_put(sh, r0, trace_cols[cl$j], num = m0[cl$j],
+    .pex_xl_put(sh, r0, trace_cols[cl$j], num = m0[cl$j], style = .pex_xl_style[["prob"]],
                 formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
   }
   given <- vapply(st$start$cells, `[[`, 0L, "j")
-  for (j in setdiff(seq_len(S), c(given, st$start$comp))) .pex_xl_put(sh, r0, trace_cols[j], num = 0)
+  for (j in setdiff(seq_len(S), c(given, st$start$comp))) {
+    .pex_xl_put(sh, r0, trace_cols[j], num = 0, style = .pex_xl_style[["prob"]])
+  }
   cj <- st$start$comp
   if (!is.na(cj)) {
     m0[cj] <- max(1 - sum(m0), 0)
-    .pex_xl_put(sh, r0, trace_cols[cj], num = m0[cj],
+    .pex_xl_put(sh, r0, trace_cols[cj], num = m0[cj], style = .pex_xl_style[["prob"]],
                 formula = paste0("MAX(1-(",
                                  .pex_xl_sum(paste0(.pex_xlsx_columns(trace_cols[given]), r0)),
                                  "),0)"))
@@ -1049,9 +1068,10 @@
   bold <- .pex_xl_style[["bold"]]
   res <- .pex_xl_style[["result"]]
   r <- r + 1L
-  .pex_xl_put(sh, r, 1:8, txt = c("Strategy", "Costs", "QALYs", "Life years", "Costs (undiscounted)",
+  .pex_xl_put(sh, r, 1:8, style = .pex_xl_style[["header"]],
+              txt = c("Strategy", "Costs", "QALYs", "Life years", "Costs (undiscounted)",
                                  "QALYs (undiscounted)", "Life years (undiscounted)",
-                                 "Net monetary benefit"), style = bold)
+                                 "Net monetary benefit"))
   K <- length(out)
   rows <- r + seq_len(K)
   wtp <- model$settings$wtp
@@ -1061,11 +1081,13 @@
     .pex_xl_put(sh, rows[s], 1L, txt = prep$strategies[s])
     .pex_xl_put(sh, rows[s], 2:4, num = o$totals[c("Costs", "QALYs", "Life years"), 1L],
                 formula = c(ref("Costs", "B"), ref("QALYs", "B"), ref("Life years", "B")),
-                style = res)
+                style = .pex_xl_style[c("result_money", "result_value", "result_value")])
     .pex_xl_put(sh, rows[s], 5:7, num = o$totals[c("Costs", "QALYs", "Life years"), 2L],
-                formula = c(ref("Costs", "C"), ref("QALYs", "C"), ref("Life years", "C")))
+                formula = c(ref("Costs", "C"), ref("QALYs", "C"), ref("Life years", "C")),
+                style = .pex_xl_style[c("money", "value", "value")])
     .pex_xl_put(sh, rows[s], 8L, num = o$totals["QALYs", 1L] * wtp - o$totals["Costs", 1L],
-                formula = paste0("C", rows[s], "*pex_threshold-B", rows[s]))
+                formula = paste0("C", rows[s], "*pex_threshold-B", rows[s]),
+                style = .pex_xl_style[["money"]])
   }
   comp <- .pex_comparator(model)
   ref_s <- match(comp, prep$strategies)
@@ -1081,15 +1103,19 @@
       dc <- out[[s]]$totals["Costs", 1L] - out[[ref_s]]$totals["Costs", 1L]
       de <- out[[s]]$totals["QALYs", 1L] - out[[ref_s]]$totals["QALYs", 1L]
       .pex_xl_put(sh, cr[q], 1L, txt = prep$strategies[s])
-      .pex_xl_put(sh, cr[q], 2L, num = dc, formula = paste0("B", rows[s], "-B", rows[ref_s]))
-      .pex_xl_put(sh, cr[q], 3L, num = de, formula = paste0("C", rows[s], "-C", rows[ref_s]))
+      .pex_xl_put(sh, cr[q], 2L, num = dc, formula = paste0("B", rows[s], "-B", rows[ref_s]),
+                  style = .pex_xl_style[["money"]])
+      .pex_xl_put(sh, cr[q], 3L, num = de, formula = paste0("C", rows[s], "-C", rows[ref_s]),
+                  style = .pex_xl_style[["value"]])
       same <- (dc > 0 && de > 0) || (dc < 0 && de < 0)
       .pex_xl_put(sh, cr[q], 4L, num = if (same) dc / de else NA_real_,
+                  style = .pex_xl_style[["money"]],
                   txt = if (same) NA_character_ else "-",
                   formula = paste0("IF(OR(AND(B", cr[q], ">0,C", cr[q], ">0),AND(B", cr[q], "<0,C",
                                    cr[q], "<0)),B", cr[q], "/C", cr[q], ",\"-\")"))
       .pex_xl_put(sh, cr[q], 5L, num = wtp * de - dc,
-                  formula = paste0("pex_threshold*C", cr[q], "-B", cr[q]), style = res)
+                  formula = paste0("pex_threshold*C", cr[q], "-B", cr[q]),
+                  style = .pex_xl_style[["result_money"]])
     }
     r <- max(cr) + 2L
   }
@@ -1181,16 +1207,16 @@
   for (q in seq_len(J)) {
     cl <- st$curves[[q]]
     C[, q] <- .pex_eval(cl$expr, base$benv, N + 1L, cl$where, n_runs = 1L)
-    .pex_xl_put(sh, all_rows, curve_cols[q], num = C[, q],
+    .pex_xl_put(sh, all_rows, curve_cols[q], num = C[, q], style = .pex_xl_style[["prob"]],
                 formula = .pex_xl_translate(cl$expr, ctx, cl$where, base$bnd_rows))
   }
   Cc <- pmin(pmax(C, 0), 1)
   lim <- Cc
   for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(Cc[, q], lim[, q + 1L])
   for (q in seq_len(J)) {
-    .pex_xl_put(sh, all_rows, clamp_cols[q], num = Cc[, q],
+    .pex_xl_put(sh, all_rows, clamp_cols[q], num = Cc[, q], style = .pex_xl_style[["prob"]],
                 formula = paste0("MIN(MAX(", cell(curve_cols, q, all_rows), ",0),1)"))
-    .pex_xl_put(sh, all_rows, lim_cols[q], num = lim[, q],
+    .pex_xl_put(sh, all_rows, lim_cols[q], num = lim[, q], style = .pex_xl_style[["prob"]],
                 formula = if (q == J) cell(clamp_cols, q, all_rows) else
                   paste0("MIN(", cell(clamp_cols, q, all_rows), ",",
                          cell(lim_cols, q + 1L, all_rows), ")"))
@@ -1201,11 +1227,12 @@
   for (d in dead_state) trace[, d] <- 1 - lim[, J]
   for (q in seq_len(J)) {
     .pex_xl_put(sh, all_rows, trace_cols[alive_states[q]], num = trace[, alive_states[q]],
+                style = .pex_xl_style[["prob"]],
                 formula = if (q == 1L) cell(lim_cols, 1L, all_rows) else
                   paste0(cell(lim_cols, q, all_rows), "-", cell(lim_cols, q - 1L, all_rows)))
   }
   for (d in dead_state) {
-    .pex_xl_put(sh, all_rows, trace_cols[d], num = trace[, d],
+    .pex_xl_put(sh, all_rows, trace_cols[d], num = trace[, d], style = .pex_xl_style[["prob"]],
                 formula = paste0("1-", cell(lim_cols, J, all_rows)))
   }
   bad <- rowSums(C < -.pex_tol_cell | C > 1 + .pex_tol_cell) +
@@ -1267,7 +1294,7 @@
   header <- c("Node", "Path", "Kind", "Probability", "Reaches it", "Check", value_labels)
   vcols <- 6L + seq_along(prep$kinds)
   .pex_xl_put(sh, r_tab, 1L, txt = "The tree, node by node", style = bold)
-  .pex_xl_put(sh, r_tab + 1L, seq_along(header), txt = header, style = bold)
+  .pex_xl_put(sh, r_tab + 1L, seq_along(header), txt = header, style = .pex_xl_style[["header"]])
   sh$widths <- c(28, 40, 10, 14, 14, 16, rep(14, length(value_labels)))
   path <- vapply(seq_len(n), function(i) {
     p <- i
@@ -1284,15 +1311,16 @@
   reach_ref <- function(i) paste0("E", row_of[i])
   reach <- numeric(n)
   reach[prep$root] <- 1
-  .pex_xl_put(sh, row_of[prep$root], 5L, num = 1)
+  .pex_xl_put(sh, row_of[prep$root], 5L, num = 1, style = .pex_xl_style[["prob"]])
   bad <- 0
   for (i in prep$chance) {
     ch <- prep$children[[i]]
     k <- prep$node_kind[i]
     if (identical(k, "label")) {
       reach[ch] <- reach[i]
-      .pex_xl_put(sh, row_of[ch], 4L, num = 1)
-      .pex_xl_put(sh, row_of[ch], 5L, num = reach[i], formula = reach_ref(i))
+      .pex_xl_put(sh, row_of[ch], 4L, num = 1, style = .pex_xl_style[["prob"]])
+      .pex_xl_put(sh, row_of[ch], 5L, num = reach[i], formula = reach_ref(i),
+                  style = .pex_xl_style[["prob"]])
       next
     }
     if (identical(k, "logic")) {
@@ -1307,7 +1335,7 @@
           paste0("IF((", .pex_xl_translate(cl$expr, ctx, cl$where), ")<>0,1,0)")
         .pex_xl_put(sh, row_of[ch[q]], 4L, num = holds, formula = f)
         reach[ch[q]] <- reach[i] * left * holds
-        .pex_xl_put(sh, row_of[ch[q]], 5L, num = reach[ch[q]],
+        .pex_xl_put(sh, row_of[ch[q]], 5L, num = reach[ch[q]], style = .pex_xl_style[["prob"]],
                     formula = paste0(reach_ref(i), paste0("*(1-", held, ")", collapse = ""), "*",
                                      prob_ref(ch[q])))
         held <- c(held, prob_ref(ch[q]))
@@ -1321,7 +1349,7 @@
     for (q in seq_along(ch)) {
       cl <- st$prob[[ch[q]]]
       if (is.null(cl)) {
-        .pex_xl_put(sh, row_of[ch[q]], 4L, num = P[q])
+        .pex_xl_put(sh, row_of[ch[q]], 4L, num = P[q], style = .pex_xl_style[["prob"]])
         next
       }
       if (cl$comp) {
@@ -1329,13 +1357,13 @@
         next
       }
       P[q] <- .pex_eval(cl$expr, base$env, 1L, cl$where)
-      .pex_xl_put(sh, row_of[ch[q]], 4L, num = P[q],
+      .pex_xl_put(sh, row_of[ch[q]], 4L, num = P[q], style = .pex_xl_style[["prob"]],
                   formula = .pex_xl_translate(cl$expr, ctx, cl$where))
     }
     if (!sum_node) {
       if (!is.na(comp_q)) {
         P[comp_q] <- max(1 - sum(P), 0)
-        .pex_xl_put(sh, row_of[ch[comp_q]], 4L, num = P[comp_q],
+        .pex_xl_put(sh, row_of[ch[comp_q]], 4L, num = P[comp_q], style = .pex_xl_style[["prob"]],
                     formula = paste0("MAX(1-(", .pex_xl_sum(vapply(ch[-comp_q], prob_ref, "")),
                                      "),0)"))
       }
@@ -1347,7 +1375,7 @@
                                               "\"Check its branches\""))
     }
     reach[ch] <- reach[i] * P
-    .pex_xl_put(sh, row_of[ch], 5L, num = reach[ch],
+    .pex_xl_put(sh, row_of[ch], 5L, num = reach[ch], style = .pex_xl_style[["prob"]],
                 formula = paste0(reach_ref(i), "*", vapply(ch, prob_ref, "")))
   }
   # Values, and the totals of each kind: each value times the share that
@@ -1359,6 +1387,7 @@
     for (cl in st$values[[v]]) {
       x <- .pex_eval(cl$expr, base$env, 1L, cl$where)
       .pex_xl_put(sh, row_of[cl$j], vcols[v], num = x,
+                  style = .pex_xl_style[[if (v <= n_cat) "money" else "value"]],
                   formula = .pex_xl_translate(cl$expr, ctx, cl$where))
       totals[v] <- totals[v] + reach[cl$j] * x
       terms <- c(terms, paste0(reach_ref(cl$j), "*", .pex_xlsx_columns(vcols[v]), row_of[cl$j]))
@@ -1373,16 +1402,18 @@
   tot <- matrix(NA_real_, length(res_labels), 2L, dimnames = list(res_labels, NULL))
   for (v in seq_along(prep$kinds)) {
     tot[at[v], ] <- totals[v]
-    .pex_xl_put(sh, res_rows[at[v]], 2L, num = totals[v], formula = tot_f[v],
-                style = .pex_xl_style[["result"]])
-    .pex_xl_put(sh, res_rows[at[v]], 3L, num = totals[v], formula = paste0("B", res_rows[at[v]]))
+    st_v <- .pex_xl_style[[if (v <= n_cat) "result_money" else "result_value"]]
+    .pex_xl_put(sh, res_rows[at[v]], 2L, num = totals[v], formula = tot_f[v], style = st_v)
+    .pex_xl_put(sh, res_rows[at[v]], 3L, num = totals[v], formula = paste0("B", res_rows[at[v]]),
+                style = st_v)
   }
   counted <- which(prep$cat_w > 0)
   tot[1L, ] <- sum(totals[counted])
   .pex_xl_put(sh, res_rows[1L], 2L, num = tot[1L, 1L],
               formula = .pex_xl_sum(paste0("B", res_rows[3L + counted])),
-              style = .pex_xl_style[["result"]])
-  .pex_xl_put(sh, res_rows[1L], 3L, num = tot[1L, 2L], formula = paste0("B", res_rows[1L]))
+              style = .pex_xl_style[["result_money"]])
+  .pex_xl_put(sh, res_rows[1L], 3L, num = tot[1L, 2L], formula = paste0("B", res_rows[1L]),
+              style = .pex_xl_style[["result_money"]])
   list(sheet = sh$name, rows = stats::setNames(res_rows, res_labels), totals = tot, bad = bad,
        check = NULL,
        check_static = paste0("COUNTIF(", .pex_xl_sheet_name(sh$name), "!F", min(row_of), ":F",

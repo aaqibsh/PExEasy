@@ -32,16 +32,22 @@
   invisible(sh)
 }
 
-# Styles: 0 plain, 1 bold (headers), 2 an input to edit (yellow), 3 a note
-# (grey italics), 4 a result (bold on pale blue), 5 a title (bold, larger), 6 a
-# check that needs attention (bold red text).
+# Styles: 0 plain, 1 bold, 2 an input to edit (yellow), 3 a note (grey
+# italics), 4 a result (bold on pale blue), 5 a title (bold, larger), 6 a check
+# that needs attention (bold red text), 7 a probability or share (6
+# decimals), 8 money (thousands separated, 2 decimals), 9 QALYs, life years
+# and other values (4 decimals), 10 and 11 results as money and as values, 12
+# a header (bold, wrapped). The formats show fewer digits than the cells hold.
 .pex_xl_style <- c(plain = 0L, bold = 1L, input = 2L, note = 3L, result = 4L, title = 5L,
-                   warn = 6L)
+                   warn = 6L, prob = 7L, money = 8L, value = 9L, result_money = 10L,
+                   result_value = 11L, header = 12L)
 
 .pex_xl_styles_xml <- function() {
   ns <- "http://schemas.openxmlformats.org/"
   paste0(
     .pex_xml_head, "<styleSheet xmlns=\"", ns, "spreadsheetml/2006/main\">",
+    "<numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"0.000000\"/>",
+    "<numFmt numFmtId=\"165\" formatCode=\"0.0000\"/></numFmts>",
     "<fonts count=\"5\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font>",
     "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>",
     "<font><i/><sz val=\"11\"/><color rgb=\"FF595959\"/><name val=\"Calibri\"/></font>",
@@ -55,7 +61,7 @@
     "<bgColor indexed=\"64\"/></patternFill></fill></fills>",
     "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>",
     "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/>",
-    "</cellStyleXfs><cellXfs count=\"7\">",
+    "</cellStyleXfs><cellXfs count=\"13\">",
     "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>",
     "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>",
     "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFill=\"1\"/>",
@@ -64,6 +70,18 @@
     "applyFill=\"1\"/>",
     "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>",
     "<xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>",
+    "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" ",
+    "applyNumberFormat=\"1\"/>",
+    "<xf numFmtId=\"4\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" ",
+    "applyNumberFormat=\"1\"/>",
+    "<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" ",
+    "applyNumberFormat=\"1\"/>",
+    "<xf numFmtId=\"4\" fontId=\"1\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" ",
+    "applyFont=\"1\" applyFill=\"1\"/>",
+    "<xf numFmtId=\"165\" fontId=\"1\" fillId=\"3\" borderId=\"0\" xfId=\"0\" ",
+    "applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\"/>",
+    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" ",
+    "applyAlignment=\"1\"><alignment wrapText=\"1\" vertical=\"top\"/></xf>",
     "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/>",
     "</cellStyles></styleSheet>")
 }
