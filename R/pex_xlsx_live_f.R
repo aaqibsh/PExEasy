@@ -118,6 +118,14 @@
   has_n <- !has_t & is.finite(num)
   f <- character(length(o))
   f[has_f] <- paste0("<f>", .pex_docx_text(.pex_xl_file_formula(formula[has_f])), "</f>")
+  # A data table (sh$tables): its first cell holds the table's formula, which
+  # names its range and its input cell; the other cells hold values.
+  for (tb in sh$tables) {
+    k <- which(row == tb$row & col == tb$col)
+    f[k] <- paste0("<f t=\"dataTable\" ref=\"", tb$ref, "\" dt2D=\"0\" dtr=\"0\" r1=\"", tb$r1,
+                   "\"/>")
+    has_f[k] <- TRUE
+  }
   text <- character(length(o))
   text[has_t] <- .pex_xlsx_text(txt[has_t])
   value <- character(length(o))

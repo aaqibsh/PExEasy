@@ -21,8 +21,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   for 13 examples. Stage 2 (29 December): the rest of the cohort engine
   (rates and the exact correction, tunnels, the general population's risk of
   death, utility norms, cycles of several lengths, surv_from_tp()), checked
-  for 14 examples and 14 models made from them. Next, stage 3: the DSA and
-  PSA by Excel's data tables.
+  for 14 examples and 14 models made from them. Stage 3 (29 December): the
+  DSA and PSA re-run by Excel's data tables, with the acceptability curve
+  and the EVPI, checked for six models (LibreOffice computes the tables in a
+  hard recalculation, tools/xlsx_recalc.py). Next, stage 4: system dynamics,
+  small networks and influence diagrams, Markov decision processes.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

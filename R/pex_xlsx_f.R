@@ -43,6 +43,18 @@
 #' subgroups are left out: the live sheets compute its base case, as
 #' [pex_run()] does.
 #'
+#' With `dsa` or `psa` too, the live workbook re-runs them with Excel's data
+#' tables: Live DSA lists each run of the one-way analysis (its parameter,
+#' bound and value, which can be changed) and Live PSA each sample of the PSA
+#' (its values on Live PSA samples), with a cell (`dsa_run`, `psa_run`) that
+#' sets the model to a run and a table of each strategy's costs and QALYs at
+#' every run; a Dirichlet group's other members are rescaled as PExEasy
+#' rescales them. Live PSA also gives each strategy's mean net benefit and
+#' probability of being the most cost-effective, the acceptability curve and
+#' the EVPI from 0 to twice the threshold. The workbook calculates
+#' automatically except its data tables, which Excel recalculates when F9 is
+#' pressed; until then they hold PExEasy's own results.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -117,7 +129,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # The live sheets (D384) compute the model of the analyses, after the
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
-                      sheets$Settings)
+                      sheets$Settings, dsa, psa)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",
@@ -528,6 +540,9 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
          "unique whatever their case.", call. = FALSE)
   }
   live <- any(vapply(sheets, is.environment, TRUE))
+  # Data tables (the live DSA and PSA) recalculate on F9 only, so that typing
+  # stays fast (D384).
+  tables <- any(vapply(sheets, \(sh) is.environment(sh) && length(sh$tables) > 0L, TRUE))
   k <- seq_along(sheets)
   ns <- "http://schemas.openxmlformats.org/"
   rel <- paste0(ns, "officeDocument/2006/relationships/")
@@ -558,7 +573,8 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
                                       .pex_docx_text(defined$ref), "</definedName>", collapse = ""),
              "</definedNames>")
     },
-    if (live) "<calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/>", "</workbook>")
+    if (live) paste0("<calcPr calcId=\"191029\"", if (tables) " calcMode=\"autoNoTable\"",
+                     " fullCalcOnLoad=\"1\"/>"), "</workbook>")
   workbook_rels <- paste0(
     .pex_xml_head, "<Relationships xmlns=\"", ns, "package/2006/relationships\">",
     paste0("<Relationship Id=\"rId", k, "\" Type=\"", rel, "worksheet\" ",

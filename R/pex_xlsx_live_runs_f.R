@@ -1,0 +1,364 @@
+# The live workbook's runs (D384, stage 3): the DSA and PSA re-run by Excel's
+# data tables. A cell on Live DSA (dsa_run) and one on Live PSA (psa_run)
+# pick each parameter's value on Live parameters: its input, its value in
+# that run of PExEasy's one-way analysis (a Dirichlet group's other members
+# rescaled as the engine does), or its value in that sample of PExEasy's PSA.
+# A data table on each sheet runs the model for every run or sample; Excel
+# recalculates the tables on F9 (the workbook calculates automatically except
+# tables), and their cells hold PExEasy's own results until then. Each table
+# starts with run 0, the base case: LibreOffice keeps some of the model's
+# cells at their values when a table's first run changes the run's cell.
+
+# The runs' sheets of a live workbook, when `dsa` (a one-way analysis) or
+# `psa` (a PSA) is given, and each parameter's value in a run on Live
+# parameters.
+.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL) {
+  if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
+  p <- model$parameters
+  P <- nrow(p)
+  # The outputs of the data tables: each strategy's discounted costs and
+  # QALYs on Live results, and their values.
+  res <- paste0(.pex_xl_sheet_name(base$res_sheet), "!$")
+  outputs <- list(cost = paste0(res, "B$", base$res_rows), qaly = paste0(res, "C$", base$res_rows))
+  groups <- .pex_dirichlet_groups(model)
+  group_of <- integer(P)
+  for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
+  psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs)
+  dsa_part <- if (!is.null(dsa)) .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of)
+  # Each parameter's value in a run: the PSA's sample, else the DSA's value
+  # (or, for another member of the run's Dirichlet group, its share of what
+  # the run's parameter leaves), else the input.
+  sh <- base$par_sheet
+  rows <- base$rows
+  input <- paste0("C", rows)
+  # The run's cells, and the DSA run's parameter, value and Dirichlet group,
+  # looked up in each formula (LibreOffice leaves cells outside a data table's
+  # chain at the table's last run, so no cell holds them).
+  if (!is.null(psa_part)) psa_run <- paste0(.pex_xl_sheet_name(psa_part$sheet), "!$B$5")
+  if (!is.null(dsa_part)) {
+    dsa <- function(col) {
+      paste0(.pex_xl_sheet_name(dsa_part$sheet), "!$", col, "$", dsa_part$first, ":$", col, "$",
+             dsa_part$last)
+    }
+    dsa_run <- paste0(.pex_xl_sheet_name(dsa_part$sheet), "!$B$5")
+    at_run <- function(col) paste0("INDEX(", dsa(col), ",MAX(", dsa_run, ",1))")
+    run_row <- at_run("D")
+    run_value <- at_run("C")
+    run_group <- at_run("E")
+    run_input <- paste0("INDEX(", .pex_xl_sheet_name(sh$name), "!$C$", min(rows), ":$C$", max(rows),
+                        ",", run_row, ")")
+  }
+  for (k in seq_len(P)) {
+    f <- input[k]
+    if (!is.null(dsa_part)) {
+      in_dsa <- k %in% dsa_part$rows
+      g <- group_of[k]
+      if (g > 0L && any(group_of[dsa_part$rows] == g)) {
+        members <- groups[[g]]$col
+        total <- paste0("(", paste(input[members], collapse = "+"), ")")
+        shared <- paste0(input[k], "*(MAX(", total, "-", run_value, ",0)/(", total, "-",
+                         run_input, "))")
+        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",IF(", run_group,
+                    "=", g, ",", shared, ",", input[k], ")),", input[k], ")")
+      } else if (in_dsa) {
+        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",", input[k],
+                    "),", input[k], ")")
+      }
+    }
+    if (!is.null(psa_part) && p$name[k] %in% names(psa_part$cols)) {
+      f <- paste0("IF(", psa_run, ">0,INDEX(", psa_part$cols[[p$name[k]]], ",", psa_run, "),", f,
+                  ")")
+    }
+    if (!identical(f, input[k])) {
+      .pex_xl_put(sh, rows[k], 4L, num = p$value[k], formula = f)
+    }
+  }
+  invisible(NULL)
+}
+
+# The one-way analysis's runs and their data table (Live DSA): each run's
+# parameter, bound and value (inputs: PExEasy's limits, which can be changed),
+# the row of the parameter on Live parameters and its Dirichlet group; the
+# cell dsa_run and the names that the parameters' values use; each strategy's
+# costs and QALYs at each run (the data table, PExEasy's results until it is
+# recalculated) and the net benefit of each strategy against the comparator.
+.pex_xl_dsa <- function(model, prep, wb, base, dsa, outputs, group_of) {
+  runs <- dsa$runs
+  key <- paste(runs$parameter, runs$bound, sep = "\r")
+  first <- !duplicated(key)
+  ids <- key[first]
+  R <- length(ids)
+  K <- length(prep$strategies)
+  param <- runs$parameter[first]
+  k_row <- match(param, model$parameters$name)
+  cell <- function(what) {
+    vapply(prep$strategies, function(s) {
+      vapply(ids, function(id) runs[[what]][key == id & runs$strategy == s][1L], 0)
+    }, numeric(R))
+  }
+  cost <- matrix(cell("cost"), R, K)
+  qaly <- matrix(cell("qaly"), R, K)
+  sh <- .pex_xl_new(wb, "Live DSA", paste(
+    "Live: the one-way sensitivity analysis, each parameter at its low and high value, re-run",
+    "by a data table."))
+  .pex_xl_heading(sh, "Live DSA", c(
+    paste("Each run sets one parameter to its low or high value from PExEasy's one-way",
+          "analysis; set dsa_run (below) to a run's number to see the model at that run."),
+    paste("The data table runs the model for every run: in Excel, press F9 to recalculate it",
+          "after a change; until then it shows PExEasy's results.")))
+  bold <- .pex_xl_style[["bold"]]
+  .pex_xl_put(sh, 5L, 1L, txt = "Run (0 for the base case)", style = bold)
+  .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
+  .pex_xl_add_name(wb, "dsa_run", sh$name, 5L, 2L)
+  head <- 7L
+  frow <- head + 1L
+  zrow <- frow + 1L
+  rows <- zrow + seq_len(R)
+  comp <- match(.pex_comparator(model), prep$strategies)
+  others <- setdiff(seq_len(K), comp)
+  # A block per strategy: the runs' numbers, then its costs and QALYs, a data
+  # table of two columns each (LibreOffice computes the first two columns of
+  # a table only).
+  in_cols <- 6L + 3L * (seq_len(K) - 1L)
+  out_cols <- as.vector(rbind(in_cols + 1L, in_cols + 2L))
+  nb_labels <- paste0(prep$strategies[others], ": net benefit against ", prep$strategies[comp])
+  .pex_xl_put(sh, head, 1:5, style = .pex_xl_style[["header"]],
+              txt = c("Parameter", "Bound", "Value", "Row on Live parameters", "Dirichlet group"))
+  .pex_xl_put(sh, head, as.vector(rbind(in_cols, in_cols + 1L, in_cols + 2L)),
+              style = .pex_xl_style[["header"]],
+              txt = as.vector(rbind("Run", paste0(prep$strategies, ": costs"),
+                                    paste0(prep$strategies, ": QALYs"))))
+  nb_cols <- max(out_cols) + seq_along(others)
+  .pex_xl_put(sh, head, nb_cols, txt = nb_labels, style = .pex_xl_style[["header"]])
+  sh$widths <- c(22, 8, 14, 12, 10, rep(c(8, 16, 16), K), rep(16, length(others)))
+  # The row of formulas above the tables: the base case's outputs.
+  .pex_xl_put(sh, frow, in_cols, txt = "Base case", style = .pex_xl_style[["note"]])
+  base_cost <- vapply(seq_len(K), \(s) base$res_totals[s, "cost"], 0)
+  base_qaly <- vapply(seq_len(K), \(s) base$res_totals[s, "qaly"], 0)
+  .pex_xl_put(sh, frow, out_cols, num = as.vector(rbind(base_cost, base_qaly)),
+              formula = as.vector(rbind(outputs$cost, outputs$qaly)),
+              style = rep(.pex_xl_style[c("money", "value")], K))
+  .pex_xl_put(sh, zrow, 1L, txt = "None (the base case)")
+  .pex_xl_put(sh, rows, 1L, txt = param)
+  .pex_xl_put(sh, rows, 2L, txt = runs$bound[first])
+  .pex_xl_put(sh, rows, 3L, num = runs$value[first], style = .pex_xl_style[["input"]])
+  .pex_xl_put(sh, rows, 4L, num = k_row)
+  .pex_xl_put(sh, rows, 5L, num = group_of[k_row])
+  for (s in seq_len(K)) {
+    .pex_xl_put(sh, c(zrow, rows), in_cols[s], num = 0:R)
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s - 1L], num = c(base_cost[s], cost[, s]),
+                style = .pex_xl_style[["money"]])
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s], num = c(base_qaly[s], qaly[, s]),
+                style = .pex_xl_style[["value"]])
+  }
+  L <- function(col) .pex_xlsx_columns(col)
+  for (q in seq_along(others)) {
+    s <- others[q]
+    cs <- L(out_cols[2L * s - 1L])
+    qs <- L(out_cols[2L * s])
+    cc <- L(out_cols[2L * comp - 1L])
+    qc <- L(out_cols[2L * comp])
+    rr <- c(frow, zrow, rows)
+    base_nb <- (base_qaly[s] - base_qaly[comp]) * model$settings$wtp -
+      (base_cost[s] - base_cost[comp])
+    num <- c(base_nb, base_nb,
+             (qaly[, s] - qaly[, comp]) * model$settings$wtp - (cost[, s] - cost[, comp]))
+    .pex_xl_put(sh, rr, nb_cols[q], num = num, style = .pex_xl_style[["money"]],
+                formula = paste0("(", qs, rr, "-", qc, rr, ")*pex_threshold-(", cs, rr, "-", cc, rr,
+                                 ")"))
+  }
+  sh$tables <- lapply(seq_len(K), function(s) {
+    list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
+         ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
+  })
+  list(rows = unique(k_row), sheet = sh$name, first = min(rows), last = max(rows))
+}
+
+# PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA):
+# the cell psa_run; each strategy's costs and QALYs for each sample (the data
+# table, PExEasy's results until it is recalculated), its net benefit at the
+# threshold, the best strategy and the largest net benefit; the means, each
+# strategy's probability of being the most cost-effective and the EVPI at the
+# threshold; the cost-effectiveness acceptability curve and the EVPI over
+# thresholds from 0 to twice the threshold. A parameter is sampled when its
+# samples are not all its input.
+.pex_xl_psa <- function(model, prep, wb, base, psa, outputs) {
+  p <- model$parameters
+  samples <- psa$params
+  n <- nrow(samples)
+  K <- length(prep$strategies)
+  used <- intersect(p$name, colnames(samples))
+  used <- used[vapply(used, function(nm) any(samples[, nm] != p$value[p$name == nm]), TRUE)]
+  ssh <- .pex_xl_new(wb, "Live PSA samples", paste(
+    "Live: PExEasy's PSA samples of the parameters that vary, which Live PSA re-runs."))
+  .pex_xl_heading(ssh, "Live PSA samples", c(
+    "The samples of PExEasy's PSA, one row each, for the parameters that vary in it.",
+    "Live PSA runs the model with each row; a parameter not listed keeps its input."))
+  shead <- 4L
+  srows <- shead + seq_len(n)
+  .pex_xl_put(ssh, shead, seq_len(length(used) + 1L), txt = c("Sample", used),
+              style = .pex_xl_style[["header"]])
+  .pex_xl_put(ssh, srows, 1L, num = seq_len(n))
+  sprefix <- paste0(.pex_xl_sheet_name(ssh$name), "!$")
+  cols <- list()
+  for (j in seq_along(used)) {
+    .pex_xl_put(ssh, srows, j + 1L, num = samples[, used[j]], style = .pex_xl_style[["input"]])
+    L <- .pex_xlsx_columns(j + 1L)
+    cols[[used[j]]] <- paste0(sprefix, L, "$", min(srows), ":$", L, "$", max(srows))
+  }
+  ssh$widths <- c(8, rep(14, length(used)))
+
+  sh <- .pex_xl_new(wb, "Live PSA", paste(
+    "Live: the PSA re-run by a data table over PExEasy's samples, with the acceptability curve",
+    "and the EVPI."))
+  .pex_xl_heading(sh, "Live PSA", c(
+    paste("Each sample of PExEasy's PSA (Live PSA samples); set psa_run (below) to a sample's",
+          "number to see the model with it."),
+    paste("The data table runs the model for every sample: in Excel, press F9 to recalculate it",
+          "after a change; until then it shows PExEasy's results.")))
+  bold <- .pex_xl_style[["bold"]]
+  .pex_xl_put(sh, 5L, 1L, txt = "Sample (0 for the base case)", style = bold)
+  .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
+  .pex_xl_add_name(wb, "psa_run", sh$name, 5L, 2L)
+  wtp <- model$settings$wtp
+  cost <- matrix(psa$cost, n, K)
+  qaly <- matrix(psa$qaly, n, K)
+  nb <- qaly * wtp - cost
+  best <- max.col(nb, ties.method = "first")
+  top <- apply(nb, 1L, max)
+  head <- 8L
+  frow <- head + 1L
+  zrow <- frow + 1L
+  rows <- zrow + seq_len(n)
+  # A block per strategy: the samples' numbers, then its costs and QALYs, a
+  # data table of two columns each (LibreOffice computes the first two
+  # columns of a table only).
+  in_cols <- 1L + 3L * (seq_len(K) - 1L)
+  out_cols <- as.vector(rbind(in_cols + 1L, in_cols + 2L))
+  nb_cols <- max(out_cols) + seq_len(K)
+  best_col <- max(nb_cols) + 1L
+  top_col <- best_col + 1L
+  .pex_xl_put(sh, head, as.vector(rbind(in_cols, in_cols + 1L, in_cols + 2L)),
+              style = .pex_xl_style[["header"]],
+              txt = as.vector(rbind("Sample", paste0(prep$strategies, ": costs"),
+                                    paste0(prep$strategies, ": QALYs"))))
+  .pex_xl_put(sh, head, c(nb_cols, best_col, top_col), style = .pex_xl_style[["header"]],
+              txt = c(paste0(prep$strategies, ": net benefit"), "Most cost-effective (number)",
+                      "Largest net benefit"))
+  sh$widths <- c(rep(c(8, 15, 15), K), rep(15, K + 2L))
+  L <- function(col) .pex_xlsx_columns(col)
+  base_cost <- base$res_totals[, "cost"]
+  base_qaly <- base$res_totals[, "qaly"]
+  .pex_xl_put(sh, frow, in_cols, txt = "Base case", style = .pex_xl_style[["note"]])
+  .pex_xl_put(sh, frow, out_cols, num = as.vector(rbind(base_cost, base_qaly)),
+              formula = as.vector(rbind(outputs$cost, outputs$qaly)),
+              style = rep(.pex_xl_style[c("money", "value")], K))
+  for (s in seq_len(K)) {
+    .pex_xl_put(sh, c(zrow, rows), in_cols[s], num = 0:n)
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s - 1L], num = c(base_cost[s], cost[, s]),
+                style = .pex_xl_style[["money"]])
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s], num = c(base_qaly[s], qaly[, s]),
+                style = .pex_xl_style[["value"]])
+  }
+  rr <- c(frow, zrow, rows)
+  nb_all <- rbind(base_qaly * wtp - base_cost, base_qaly * wtp - base_cost, nb)
+  for (s in seq_len(K)) {
+    .pex_xl_put(sh, rr, nb_cols[s], num = nb_all[, s], style = .pex_xl_style[["money"]],
+                formula = paste0(L(out_cols[2L * s]), rr, "*pex_threshold-", L(out_cols[2L * s - 1L]),
+                                 rr))
+  }
+  nb_range <- paste0("$", L(min(nb_cols)), rr, ":$", L(max(nb_cols)), rr)
+  .pex_xl_put(sh, rr, best_col, num = max.col(nb_all, ties.method = "first"),
+              formula = paste0("MATCH(MAX(", nb_range, "),", nb_range, ",0)"))
+  .pex_xl_put(sh, rr, top_col, num = apply(nb_all, 1L, max), style = .pex_xl_style[["money"]],
+              formula = paste0("MAX(", nb_range, ")"))
+  sh$tables <- lapply(seq_len(K), function(s) {
+    list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
+         ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
+  })
+  col_range <- function(col) paste0("$", L(col), "$", min(rows), ":$", L(col), "$", max(rows))
+  # The summary at the threshold.
+  c0 <- top_col + 2L
+  .pex_xl_put(sh, head, c0 + 0:4, style = .pex_xl_style[["header"]],
+              txt = c("Strategy", "Mean costs", "Mean QALYs", "Mean net benefit",
+                      "Probability of being the most cost-effective"))
+  srow <- head + seq_len(K)
+  .pex_xl_put(sh, srow, c0, txt = prep$strategies)
+  for (s in seq_len(K)) {
+    .pex_xl_put(sh, srow[s], c0 + 1L, num = mean(cost[, s]), style = .pex_xl_style[["money"]],
+                formula = paste0("AVERAGE(", col_range(out_cols[2L * s - 1L]), ")"))
+    .pex_xl_put(sh, srow[s], c0 + 2L, num = mean(qaly[, s]), style = .pex_xl_style[["value"]],
+                formula = paste0("AVERAGE(", col_range(out_cols[2L * s]), ")"))
+    .pex_xl_put(sh, srow[s], c0 + 3L, num = mean(nb[, s]), style = .pex_xl_style[["money"]],
+                formula = paste0("AVERAGE(", col_range(nb_cols[s]), ")"))
+    .pex_xl_put(sh, srow[s], c0 + 4L, num = sum(best == s) / n, style = .pex_xl_style[["prob"]],
+                formula = paste0("COUNTIF(", col_range(best_col), ",", s, ")/", n))
+  }
+  # The acceptability curve and the EVPI over thresholds: 0 to twice the
+  # threshold in steps of a tenth. A strategy is the most cost-effective in a
+  # sample when its net benefit is above those of the strategies before it
+  # and not below those after it, as PExEasy counts the first of equals. The
+  # EVPI is the mean over samples of the largest net benefit less that of
+  # the strategy best on average (a column per threshold, beside the table),
+  # which is 0 exactly when one strategy is best in every sample.
+  mult <- (0:20) / 10
+  lam_num <- if (wtp > 0) wtp * mult else 1e5 * mult
+  er <- max(srow) + 1L
+  g0 <- er + 3L
+  .pex_xl_put(sh, g0, c0, txt = "Over thresholds", style = bold)
+  .pex_xl_put(sh, g0 + 1L, c0 + 0:(2L * K + 2L), style = .pex_xl_style[["header"]],
+              txt = c("Threshold", paste0(prep$strategies, ": probability most cost-effective"),
+                      paste0(prep$strategies, ": mean net benefit"), "Best on average (number)",
+                      "EVPI per person"))
+  grows <- g0 + 1L + seq_along(mult)
+  nb_expr <- function(s, lam) {
+    paste0("(", col_range(out_cols[2L * s]), "*", lam, "-", col_range(out_cols[2L * s - 1L]), ")")
+  }
+  ev_cols <- max(c0 + 2L * K + 3L, top_col + 1L) + seq_along(mult)
+  .pex_xl_put(sh, head, ev_cols, style = .pex_xl_style[["header"]],
+              txt = paste0("Largest net benefit less the best on average's, at threshold ",
+                           seq_along(mult)))
+  evpi <- numeric(length(mult))
+  for (gi in seq_along(mult)) {
+    lam <- paste0("$", L(c0), "$", grows[gi])
+    w <- lam_num[gi]
+    nb_w <- qaly * w - cost
+    best_w <- max.col(nb_w, ties.method = "first")
+    .pex_xl_put(sh, grows[gi], c0, num = w, style = .pex_xl_style[["money"]],
+                formula = if (wtp > 0) paste0("pex_threshold*", .pex_xl_num(mult[gi])))
+    for (s in seq_len(K)) {
+      conds <- vapply(setdiff(seq_len(K), s), function(j) {
+        paste0("(", nb_expr(s, lam), if (j < s) ">" else ">=", nb_expr(j, lam), ")")
+      }, "")
+      f <- if (length(conds)) paste0("SUMPRODUCT(", paste(conds, collapse = "*"), ")/", n) else "1"
+      .pex_xl_put(sh, grows[gi], c0 + s, num = sum(best_w == s) / n, formula = f,
+                  style = .pex_xl_style[["prob"]])
+      .pex_xl_put(sh, grows[gi], c0 + K + s, num = mean(nb_w[, s]), style = .pex_xl_style[["money"]],
+                  formula = paste0("SUMPRODUCT(", nb_expr(s, lam), ")/", n))
+    }
+    means <- paste0("$", L(c0 + K + 1L), "$", grows[gi], ":$", L(c0 + 2L * K), "$", grows[gi])
+    star <- which.max(colMeans(nb_w))
+    .pex_xl_put(sh, grows[gi], c0 + 2L * K + 1L, num = star,
+                formula = paste0("MATCH(MAX(", means, "),", means, ",0)"))
+    star_cell <- paste0("$", L(c0 + 2L * K + 1L), "$", grows[gi])
+    gap <- apply(nb_w, 1L, max) - nb_w[, star]
+    nb_cell <- vapply(seq_len(K), function(s) {
+      paste0(L(out_cols[2L * s]), rows, "*", lam, "-", L(out_cols[2L * s - 1L]), rows)
+    }, character(n))
+    nb_cell <- matrix(nb_cell, n, K)
+    f <- vapply(seq_len(n), function(i) {
+      paste0("MAX(", paste(nb_cell[i, ], collapse = ","), ")-CHOOSE(", star_cell, ",",
+             paste(nb_cell[i, ], collapse = ","), ")")
+    }, "")
+    .pex_xl_put(sh, rows, ev_cols[gi], num = gap, formula = f, style = .pex_xl_style[["money"]])
+    evpi[gi] <- mean(gap)
+    .pex_xl_put(sh, grows[gi], c0 + 2L * K + 2L, num = evpi[gi], style = .pex_xl_style[["money"]],
+                formula = paste0("AVERAGE(", col_range(ev_cols[gi]), ")"))
+  }
+  # The EVPI at the threshold is the curve's at a multiple of 1.
+  .pex_xl_put(sh, er, c0, txt = "EVPI at the threshold, per person", style = bold)
+  at <- which(mult == 1)
+  .pex_xl_put(sh, er, c0 + 3L, num = evpi[at], style = .pex_xl_style[["result_money"]],
+              formula = paste0("$", L(c0 + 2L * K + 2L), "$", grows[at]))
+  list(cols = cols, sheet = sh$name)
+}
