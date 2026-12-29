@@ -5,7 +5,7 @@
 #' Rebuilds the time of each person's event or censoring from a published
 #' Kaplan-Meier curve with the algorithm of Guyot et al. (2012), the usual
 #' way to fit survival curves to a trial whose patient data are not
-#' published. It takes the points read off the curve with a digitizer, the
+#' published. It takes the points read off the curve with a digitiser, the
 #' numbers at risk printed under it and, if published, the total number of
 #' events. The rebuilt data can then be fitted with [pex_fit_survival()] like
 #' patient data from the trial (NICE DSU TSD 14).

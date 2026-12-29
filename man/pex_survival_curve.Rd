@@ -26,7 +26,7 @@ link's scale, \code{os_logit_theta} (\code{os_loglog_theta}, \code{os_probit_the
 
 \item{distribution}{The distribution: \code{"exponential"}, \code{"weibull"},
 \code{"weibull_ph"} (Weibull with proportional hazards), \code{"gompertz"},
-\code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"}, \code{"gengamma"} (generalized
+\code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"}, \code{"gengamma"} (generalised
 gamma), or a spline of log time on the hazard (\code{"spline"}), odds
 (\code{"spline_odds"}) or normal (\code{"spline_normal"}) scale. flexsurv's names
 \code{"exp"}, \code{"weibullPH"}, \code{"llogis"} and \code{"lnorm"} are also accepted.}
@@ -60,7 +60,7 @@ any order, or unnamed and in the order of the parameters, \code{theta} first.}
 on the scale of \code{cov}, one for each parameter, named after them in any
 order, or unnamed and in the order of the parameters, \code{theta} first.}
 
-\item{software}{\code{"flexsurv"}, the default, for flexsurv's parametrization,
+\item{software}{\code{"flexsurv"}, the default, for flexsurv's parametrisation,
 or the software whose estimates the parameters, \code{cov} and \code{se} are,
 converted to flexsurv's (see Details): \code{"survreg"} (also for SAS's PROC
 LIFEREG), \code{"stata_ph"} or \code{"stata_aft"}.}

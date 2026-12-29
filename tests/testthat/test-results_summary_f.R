@@ -168,7 +168,7 @@ test_that("ceac_des and evpi_des take a single threshold, and evpi_des gives one
   expect_identical(nrow(evpi_des(c(0, 10000, 100000), summary_psa())), 3L)
 })
 
-test_that("summary_results_sens summarizes each analysis over its own simulations", {
+test_that("summary_results_sens summarises each analysis over its own simulations", {
   sims <- summary_psa()[[1]]
   values <- function(out, k) {
     s <- as.data.frame(summary_results_sens(out))

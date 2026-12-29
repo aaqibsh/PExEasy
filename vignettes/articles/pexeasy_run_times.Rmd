@@ -77,7 +77,7 @@ four browser workers, with results identical to one run.
 
 The times come from `tools/pex_timings.R` in the source repository, run with
 PExEasy installed (not loaded with `devtools::load_all()`, whose compiled code
-is built without optimization):
+is built without optimisation):
 
 ```
 Rscript tools/pex_timings.R

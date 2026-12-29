@@ -15,7 +15,7 @@
 // acceptability curves at the pointer, downloads the report and the methods,
 // saves the model and opens it again, makes a survival curve from its
 // parameters and adds it, reads points off a Kaplan-Meier figure, traces a
-// curve of another by its color, adds a set of samples from a file and runs
+// curve of another by its colour, adds a set of samples from a file and runs
 // the PSA that draws it, reads a PSA made elsewhere from files, opens a
 // simulation file and downloads the model file and R script that Run
 // simulation gives for it (D146), and makes a link, shown with its note on
@@ -191,7 +191,7 @@ function serve(root) {
   });
 }
 
-// A new browser context, as a new visitor (no cookie, so the welcome dialog
+// A new browser context, as a new visitor (no cookie, so the welcome dialogue
 // shows), with the page's problems recorded. A page error names the page
 // (`name`) and the script and line that raised it. Shinylive reloads a new
 // visitor's first document once its service worker is ready, and Firefox
@@ -264,14 +264,14 @@ async function findApp(page) {
 }
 
 // Opens the page, waits for the app and chooses the expert view in the
-// welcome dialog, after checking its paragraphs if given. Returns the app's
+// welcome dialogue, after checking its paragraphs if given. Returns the app's
 // frame. Opening the page waits only until the browser commits to it, as
 // Shinylive may reload a new visitor's page before it loads.
 async function startApp(page, url, welcome = null) {
   await page.goto(url, { waitUntil: "commit" });
   const frame = await waitUntil("the app to start", () => findApp(page), (f) => f !== null,
                                START_TIMEOUT);
-  await waitUntil("the welcome dialog", () => frame.evaluate(() =>
+  await waitUntil("the welcome dialogue", () => frame.evaluate(() =>
     document.querySelector("#pex-welcome.show") !== null), (shown) => shown);
   if (welcome !== null) {
     await waitUntil("R's paragraphs in the welcome " + show(welcome),
@@ -729,7 +729,7 @@ async function main() {
           const n = (a) => Number(r.getAttribute(a));
           return [n("x"), n("y"), n("x") + n("width") - 1, n("y") + n("height") - 1];
         }), (region) => same(region, traced.region));
-      // A real click on the curve: the page reads the pixels of its color
+      // A real click on the curve: the page reads the pixels of its colour
       // in the region and sends them with the click.
       const zoom = await frame.evaluate(() => {
         const img = document.querySelector(".pex-dg-img");
@@ -756,7 +756,7 @@ async function main() {
       }
       if (!same(got.runs, traced.runs)) {
         const k = got.runs.findIndex((r, i) => !same(r, traced.runs[i]));
-        fail("expected the runs of the curve's color that R drew; column " + k + " of the " +
+        fail("expected the runs of the curve's colour that R drew; column " + k + " of the " +
              "region has " + show(got.runs[k]) + " for " + show(traced.runs[k]));
       }
       await waitUntil("R's prompt " + show(traced.prompt), () => text("dg_prompt"),
@@ -868,23 +868,23 @@ async function main() {
         return "installed the site's simulation engine and ran " +
           (await checkIcers(frame, simulation, START_TIMEOUT)) + "; " + unchanged;
       }
-      await waitUntil("the dialog " + show(simulation.title), () => frame.evaluate(() => {
+      await waitUntil("the dialogue " + show(simulation.title), () => frame.evaluate(() => {
         const title = document.querySelector("#shiny-modal .modal-title");
         return title === null ? "" : title.innerText.trim();
       }), (title) => title === simulation.title);
       // Each file ends with the line end that writeLines() adds.
       const json = await download(page, frame, "dl_json_run", folder);
       if (json.text.trimEnd() !== simulation.json.trimEnd()) {
-        fail("the dialog's model file is not R's file of the simulation");
+        fail("the dialogue's model file is not R's file of the simulation");
       }
       const script = await download(page, frame, "dl_r_run", folder);
       if (script.text.trimEnd() !== simulation.script.trimEnd()) {
-        fail("the dialog's R script is not R's script of the simulation");
+        fail("the dialogue's R script is not R's script of the simulation");
       }
       await frame.click("#shiny-modal .modal-footer button");
-      await waitUntil("the dialog to close", () => frame.evaluate(() =>
+      await waitUntil("the dialogue to close", () => frame.evaluate(() =>
         document.querySelector(".modal-backdrop") === null), (closed) => closed);
-      return show(simulation.name) + ", " + unchanged + "; the dialog's model file (" +
+      return show(simulation.name) + ", " + unchanged + "; the dialogue's model file (" +
         json.text.length + " characters) and R script (" + script.text.length +
         " characters), as R's";
     });

@@ -102,7 +102,7 @@ engine_run_new <- function(arm_list, common_pt_inputs, unique_pt_inputs, input_l
     input_list$ongoing_inputs_lu <- paste0(input_list$uc_lists$ongoing_inputs, "_lastupdate", recycle0 = TRUE)
     run$input_out_v <- c(input_list$input_out, input_list$ongoing_inputs_lu)
 
-    # Initialize ongoing_list_temp for backwards accumulation
+    # Initialise ongoing_list_temp for backwards accumulation
     if (!is.null(input_list$uc_lists$ongoing_inputs)) {
       input_list$ongoing_list_temp <- setNames(
         rep(0, length(input_list$uc_lists$ongoing_inputs)),
@@ -234,7 +234,7 @@ engine_arm_setup <- function(run, a) {
   arm_pt_stream <- pt_stream
 
 
-  # 2 Load all patients for this arm and initialize events ---------------
+  # 2 Load all patients for this arm and initialise events ---------------
   for (i in 1:npats) {
     arm_pt_stream <- nextRNGStream(arm_pt_stream)
     evt_stream <- nextRNGSubStream(arm_pt_stream)
@@ -321,7 +321,7 @@ engine_arm_setup <- function(run, a) {
       }
     }
 
-    # Initialize events for this patient-arm
+    # Initialise events for this patient-arm
     assign(".Random.seed", evt_stream, envir = globalenv())
 
     .set_last_ctx("Error in setup:initiate_evt", sens=input_list$sens,
@@ -352,7 +352,7 @@ engine_arm_setup <- function(run, a) {
                                    "; Sim: ", input_list_arm$simulation,
                                    "; Patient: ", input_list_arm$i,
                                    "; Arm: ", arm,
-                                   "; Initialize Time to Events for Patient-Arm")
+                                   "; Initialise Time to Events for Patient-Arm")
         temp_log_pt <- c(temp_log_pt, dump_info)
         log_add(dump_info)
 
@@ -367,12 +367,12 @@ engine_arm_setup <- function(run, a) {
       }
     }
 
-    # Initialize output list for this patient
+    # Initialise output list for this patient
     input_list_arm$curtime <- 0
 
     # Set up accumulators if using backwards accumulation
     if (input_list$accum_backwards) {
-      # Initialize ongoing_list_temp for backwards accumulation
+      # Initialise ongoing_list_temp for backwards accumulation
       if (!is.null(input_list_arm$uc_lists$ongoing_inputs)) {
         input_list_arm$ongoing_list_temp <- input_list$ongoing_list_temp
       }

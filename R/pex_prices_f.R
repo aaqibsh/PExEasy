@@ -287,7 +287,7 @@ pex_price_index_countries <- function() .pex_price_indices()$countries
 #' `pex_add_unit_costs()` adds them to a model as parameters whose source
 #' says where each came from and how it was brought to the price year.
 #' PExEasy itself ships no unit costs: national lists change every year and
-#' have their own licenses, so the table is yours, its source and license in
+#' have their own licences, so the table is yours, its source and licence in
 #' its columns.
 #'
 #' @param table A data frame, or the path of a CSV file, with the columns
@@ -382,7 +382,7 @@ pex_add_unit_costs <- function(model, table, to_year, items = NULL, names = NULL
          call. = FALSE)
   }
   src <- if (is.null(u$source)) rep("", nrow(u)) else ifelse(is.na(u$source), "", u$source)
-  # The license column, spelled either way.
+  # The licence column, spelled either way.
   lic <- if (!is.null(u$license)) u$license else u$licence
   lic <- if (is.null(lic)) rep("", nrow(u)) else ifelse(is.na(lic), "", lic)
   unit <- if (is.null(u$unit)) rep("", nrow(u)) else ifelse(is.na(u$unit), "", u$unit)
@@ -390,7 +390,7 @@ pex_add_unit_costs <- function(model, table, to_year, items = NULL, names = NULL
     name = names, value = u$value,
     description = paste0(u$item, ifelse(nzchar(unit), paste0(" (", unit, ")"), "")),
     source = paste0(ifelse(nzchar(src), paste0(src, "; "), ""), u$note,
-                    ifelse(nzchar(lic), paste0("; license: ", lic), "")),
+                    ifelse(nzchar(lic), paste0("; licence: ", lic), "")),
     stringsAsFactors = FALSE)
   x <- unclass(model)
   x$parameters <- rbind(x$parameters, .pex_df(rows, "parameters"))

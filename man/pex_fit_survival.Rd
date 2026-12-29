@@ -71,7 +71,7 @@ names beside it.}
 
 \item{distributions}{Distributions to fit: any of \code{"exponential"},
 \code{"weibull"}, \code{"gompertz"}, \code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"} and
-\code{"gengamma"} (all of them by default), the generalized F \code{"genf"}, with
+\code{"gengamma"} (all of them by default), the generalised F \code{"genf"}, with
 four parameters (only when named), the poly-Weibull \code{"polyweibull"}, two
 Weibull hazards added (only when named, without groups, covariates or
 cure; item 209), and spline curves on the hazard,
@@ -122,7 +122,7 @@ hazard on top of it, with or without cure, as flexsurv's \code{bhazard} does
 be combined with the population's survival in the model (its print says
 so). Spline curves take no background hazards.}
 
-\item{standardize}{\code{TRUE} for standardized (marginal) curves (L42): each
+\item{standardize}{\code{TRUE} for standardised (marginal) curves (L42): each
 group's curve is the mean of the curves of every person's covariates in
 \code{data}, as \code{\link[=pex_survival_fit]{pex_survival_fit()}}'s \code{standardize} gives them (one curve per
 different combination of covariates, weighted by its number of people),
@@ -292,7 +292,7 @@ hazards, or one panel of the groups' log cumulative hazards, and returns
 \description{
 Fits the standard parametric survival curves to right-censored times by
 maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-lognormal, gamma and generalized gamma (NICE DSU TSD 14), mixture or
+lognormal, gamma and generalised gamma (NICE DSU TSD 14), mixture or
 non-mixture cure models built on them, or Royston-Parmar spline curves.
 Each fit is a curve as from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, with flexsurv's
 parameters, the
@@ -308,9 +308,9 @@ with those of flexsurv's \code{flexsurvreg()}. With \code{group}, each group oth
 than the first has a coefficient on the curve's location parameter, as
 flexsurv's \code{~ group}: the rate of the exponential, Gompertz and gamma, the
 scale of the Weibull and log-logistic, the \code{meanlog} of the lognormal and
-the \code{mu} of the generalized gamma. This is a hazard ratio for the
+the \code{mu} of the generalised gamma. This is a hazard ratio for the
 Gompertz, a time ratio for the log-logistic, lognormal, gamma and
-generalized gamma, and both for the exponential and Weibull. For separate
+generalised gamma, and both for the exponential and Weibull. For separate
 curves per group, fit each group's rows on their own.
 
 With \code{cure = "mixture"} or \code{cure = "non_mixture"}, each curve is a cure
@@ -358,7 +358,7 @@ have no cure model.
 With \code{on_shape}, the group or covariates also act on each curve's shape
 (E19), as flexsurv's \code{anc}: the shape of the Weibull, Gompertz,
 log-logistic and gamma, the lognormal's \code{sdlog} and the \code{sigma} of the
-generalized gamma and F; the exponential has no shape. The group on the
+generalised gamma and F; the exponential has no shape. The group on the
 shape lets the hazard ratio or time ratio change over time (a dependent
 model without proportional hazards, NICE DSU TSD 14), with coefficients
 named \verb{<name>_<shape>_<group><value>}. \code{fixed} holds estimates at given
@@ -377,7 +377,7 @@ falls: with that distribution, the data fit those groups best with no one
 cured. Such a fit is stopped once a cure fraction falls below 1e-8.
 
 The fits start from simpler ones (the Weibull, Gompertz and gamma from the
-exponential, the generalized gamma from the best of the Weibull, lognormal
+exponential, the generalised gamma from the best of the Weibull, lognormal
 and gamma, which it contains, and a spline from the Weibull, log-logistic
 or lognormal curve, its curve with no knots), so a curve fits at least as
 well as those it contains. A spline curve's likelihood has at most one

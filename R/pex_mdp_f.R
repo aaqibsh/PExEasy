@@ -252,7 +252,7 @@ plot.pex_mdp <- function(x, ...) {
 }
 
 # A policy as a map: a row per state (or what is seen), a tile per cycle in
-# the color of its strategy; NA tiles are left blank.
+# the colour of its strategy; NA tiles are left blank.
 .pex_policy_map <- function(map, strategies, cycle_length) {
   st <- rownames(map)
   n <- ncol(map)

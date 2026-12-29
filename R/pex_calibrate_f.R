@@ -4,7 +4,7 @@
 #'
 #' Looks for the values of one or more parameters at which the model's shares
 #' of the cohort in states at given times best match observed values, the
-#' targets: the values that minimize the weighted sum of squared differences
+#' targets: the values that minimise the weighted sum of squared differences
 #' between the model's shares and the targets, with every other input at its
 #' base-case value.
 #'
@@ -921,7 +921,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
 }
 
 # The distribution function of a truncated distribution before it is cut
-# (D209, D329), as .pex_quantile() parametrizes it.
+# (D209, D329), as .pex_quantile() parametrises it.
 .pex_trunc_cdf <- function(dist, v, se) {
   switch(dist,
          truncnormal = function(x) stats::pnorm(x, v, se),
@@ -1621,7 +1621,7 @@ print.pex_calibration <- function(x, ...) {
 #'   `share` (the target), `weight` (1 when blank), `n` (the people observed
 #'   for a count, else `NA`), `model` (the model's share) and `difference`
 #'   (the model's share minus the target). Without counts, the weighted sum
-#'   of squared differences that [pex_calibrate()] minimizes is
+#'   of squared differences that [pex_calibrate()] minimises is
 #'   `sum(weight * difference^2)`.
 #' @seealso [pex_calibrate()], [pex_plot_calibration()]
 #' @export
@@ -1872,8 +1872,8 @@ pex_plot_calibration <- function(x, show = "targets") {
 }
 
 # The priors and posteriors of a Bayesian calibration's parameters (D207): a
-# panel for each, with the densities of its prior samples (gray) and of its
-# posterior samples (colored) on the same bins, and its posterior mean.
+# panel for each, with the densities of its prior samples (grey) and of its
+# posterior samples (coloured) on the same bins, and its posterior mean.
 .pex_plot_posteriors <- function(cal) {
   p <- cal$parameters
   n_par <- nrow(p)

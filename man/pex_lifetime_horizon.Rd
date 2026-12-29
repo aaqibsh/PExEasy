@@ -16,7 +16,7 @@ pex_lifetime_horizon(
 \item{model}{A Markov or partitioned survival model.}
 
 \item{threshold}{The share alive below which the cohort counts as gone:
-0.01 (1 percent) by default.}
+0.01 (1 per cent) by default.}
 
 \item{max_years}{The longest horizon tried, in years.}
 

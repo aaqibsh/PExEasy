@@ -16,7 +16,7 @@ qcond_norm(rnd, mean, sd, lower_bound, s_obs)
 \item{lower_bound}{The lower bound to be used (current time)}
 
 \item{s_obs}{is the survival observed up to lower_bound time,
-normally defined from time 0 as 1 - pnorm(q = lower_bound, mean, sd) but may be different if parametrization has changed previously}
+normally defined from time 0 as 1 - pnorm(q = lower_bound, mean, sd) but may be different if parametrisation has changed previously}
 }
 \value{
 Estimate(s) from the conditional normal distribution based on given parameters

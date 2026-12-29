@@ -11,7 +11,7 @@ destination: docs
 home:
   title: "PExEasy: health economic models without code"
   description: >
-    Build, check and analyze the decision models that health technology
+    Build, check and analyse the decision models that health technology
     assessment needs, in your browser, free, with every result reproducible
     in R.
   sidebar: FALSE

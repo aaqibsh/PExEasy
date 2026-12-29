@@ -77,7 +77,7 @@
 # and locations of the normal, lognormal and logistic distributions, a
 # Gompertz shape, also of the conditional Gompertz helpers, which PExEasy's
 # copies take of any sign since D114 (calls.md, test question 8), the
-# generalized gamma's mu and Q (flexsurv's), and mvrnorm()'s mu. draw_tte()'s
+# generalised gamma's mu and Q (flexsurv's), and mvrnorm()'s mu. draw_tte()'s
 # depend on its distribution, as do qtimecov()'s (.pex_qtimecov_pars).
 .pex_des_signed_args <- list(
   qnorm = "mean", rnorm = "mean", qcond_norm = "mean", qlogis = "location",
@@ -133,7 +133,7 @@
 })
 # draw_tte()'s arguments that can be negative for each distribution: the
 # coefficients that take any number (on the log scale, a mean, a Gompertz
-# shape, the generalized gamma's Q) and beta_tx where it is subtracted from
+# shape, the generalised gamma's Q) and beta_tx where it is subtracted from
 # the mean (D114).
 .pex_draw_tte_signed <- lapply(.pex_draw_tte_dists, function(d) {
   c(names(d$coef)[vapply(d$coef, \(p) p[[2L]] == "any", TRUE)],
@@ -250,7 +250,7 @@
 
 #' Convert between rates, probabilities and odds
 #'
-#' Standard conversions for health economic models. They are vectorized and
+#' Standard conversions for health economic models. They are vectorised and
 #' are available inside PExEasy formulas.
 #'
 #' * `rate_to_prob()`: \eqn{p = 1 - e^{-r t}}, assuming a constant rate.
@@ -732,7 +732,7 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' \deqn{tp = 1 - S(t + h) / S(t),}
 #' where \eqn{t} (`time`) is the time on the curve's clock at the start of the
 #' cycle and \eqn{h} (`cycle_length`) is the length of the cycle (Briggs et al.
-#' 2006). The functions are vectorized and are available inside PExEasy
+#' 2006). The functions are vectorised and are available inside PExEasy
 #' formulas, where `time` is usually `time` (time since the start of the model)
 #' or `time_in_state` (time since entering the state).
 #'
@@ -763,19 +763,19 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #'   - meanlog) / sdlog)}.
 #' * `tp_gamma()` (`"gamma"`): one minus the gamma distribution function with
 #'   `shape` and `rate`, as [stats::pgamma()].
-#' * `tp_gengamma()` (`"gengamma"`, the generalized gamma of Prentice 1974):
+#' * `tp_gengamma()` (`"gengamma"`, the generalised gamma of Prentice 1974):
 #'   with \eqn{w = (\log t - mu) / sigma}{w = (log(t) - mu) / sigma} and
 #'   \eqn{u = e^{Q w} / Q^2}{u = exp(Q * w) / Q^2}, the upper tail at u of a
 #'   gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 #'   lower tail when Q < 0, and the lognormal with `meanlog = mu` and
 #'   `sdlog = sigma` when Q = 0.
-#' * `tp_genf()` (`"genf"`, the generalized F of Prentice 1975): with
+#' * `tp_genf()` (`"genf"`, the generalised F of Prentice 1975): with
 #'   \eqn{\delta = \sqrt{Q^2 + 2P}}{delta = sqrt(Q^2 + 2 * P)},
 #'   \eqn{s_1 = 2 / (\delta (\delta + Q))}{s1 = 2 / (delta * (delta + Q))}
 #'   and \eqn{s_2 = 2 / (\delta (\delta - Q))}{s2 = 2 / (delta * (delta -
 #'   Q))}, log T is mu plus sigma / delta times the log of an F variable with
 #'   \eqn{2 s_1}{2 * s1} and \eqn{2 s_2}{2 * s2} degrees of freedom; P must
-#'   be above 0. It is the generalized gamma as P falls to 0, and the
+#'   be above 0. It is the generalised gamma as P falls to 0, and the
 #'   log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
 #'   \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
 #' * `tp_weibull_prob()` (item 212): the Weibull of a given `shape` whose
@@ -875,7 +875,7 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' @param scale Scale (above 0).
 #' @param meanlog,sdlog Mean and standard deviation (above 0) of the logarithm
 #'   of the time.
-#' @param mu,sigma,Q Location, scale (above 0) and shape of the generalized
+#' @param mu,sigma,Q Location, scale (above 0) and shape of the generalised
 #'   gamma.
 #' @param gamma Coefficients of a spline curve, `gamma0`, `gamma1` (above 0)
 #'   and one more per internal knot: a vector, or a matrix with one row per
@@ -1060,7 +1060,7 @@ tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
   -expm1(log_s(time + cycle_length) - log_s(time))
 }
 
-# The generalized F of Prentice 1975 in flexsurv's parametrization (item
+# The generalised F of Prentice 1975 in flexsurv's parametrisation (item
 # 141): log T = mu + (sigma / delta) log F, F an F variable with 2 s1 and
 # 2 s2 degrees of freedom, delta = sqrt(Q^2 + 2 P), s1 = 2 / (delta (delta +
 # Q)) and s2 = 2 / (delta (delta - Q)), as in flexsurv's qgenf(). delta - Q
@@ -1075,7 +1075,7 @@ tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
        log_ratio = log(minus) - log(plus))
 }
 
-# Log survival and log density of the generalized F: with r = log(s1 / s2) +
+# Log survival and log density of the generalised F: with r = log(s1 / s2) +
 # delta (log t - mu) / sigma, B = plogis(r) is the beta(s1, s2) variable
 # s1 F / (s1 F + s2) at t, so S = 1 - pbeta(plogis(r), s1, s2), taken as the
 # lower tail of beta(s2, s1) at plogis(-r) where r > 0, and

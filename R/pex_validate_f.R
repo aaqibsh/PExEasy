@@ -761,11 +761,11 @@
 #' calculations: inside `exp()`, as the value of a density or distribution
 #' function or the mean or location of a normal, lognormal, logistic or
 #' uniform distribution, in the coefficients of a spline curve, as a
-#' Gompertz shape, a lognormal's `meanlog`, a generalized gamma's `mu` or `Q`,
+#' Gompertz shape, a lognormal's `meanlog`, a generalised gamma's `mu` or `Q`,
 #' or `waning_hr()`'s `start` or `time_on_tx`; in simulations, also through
 #' items and the reactions that set them, as the mean or location of a
 #' normal, lognormal or logistic distribution, flexsurv's Gompertz shape or
-#' generalized gamma `mu` or `Q`, `mvrnorm()`'s `mu`, a coefficient of
+#' generalised gamma `mu` or `Q`, `mvrnorm()`'s `mu`, a coefficient of
 #' `draw_tte()` that can be negative for its distribution, or `qtimecov()`'s
 #' mean or `meanlog`; not as the shape of the conditional Gompertz
 #' functions, which do not handle a shape of 0 or below). Rows of observed
@@ -978,7 +978,7 @@ pex_checklist <- function(model, checks = NULL) {
 
 # A model given to an exported function, read as pex_model() reads its
 # inputs, so that a model edited in R works like one built with pex_model()
-# (D71). A model that is already normalized comes back identical.
+# (D71). A model that is already normalised comes back identical.
 .pex_read_model <- function(model, fn, analysis = FALSE) {
   .pex_assert_model(model)
   .pex_warn_unknown(model, fn)
@@ -1015,7 +1015,7 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Warns about the elements, settings and columns of a model (or of a model
-# file) that PExEasy does not use: normalizing drops them, so a misspelled
+# file) that PExEasy does not use: normalising drops them, so a misspelled
 # name would otherwise be lost without a word.
 .pex_warn_unknown <- function(x, fn) {
   name_list <- function(prefix, names, known, suffix = "") {

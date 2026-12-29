@@ -26,7 +26,7 @@ pex_two_stage(
 \item{time, event}{The columns of the observed time and event (1, or 0 if
 censored).}
 
-\item{arm}{The column of the randomized arm, with two values.}
+\item{arm}{The column of the randomised arm, with two values.}
 
 \item{experimental}{The value of \code{arm} of the experimental arm.}
 

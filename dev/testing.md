@@ -37,7 +37,7 @@ after the website, its look included, is final (D381).
 | Full browser check in Chrome, Firefox and Safari, against R | | | | yes | |
 | Code review and security review | | | | yes | |
 | People checks: Excel, Word, a phone, a screen reader, HTA values | | | | yes | |
-| Pilot with other modelers | | | | 1.0 only | |
+| Pilot with other modellers | | | | 1.0 only | |
 | R-universe build and DOI | | | | | yes |
 
 A full testing pass can also run at any time the owner asks, for example
@@ -57,7 +57,7 @@ before showing the tool to someone.
 | Full browser check | The website giving different numbers from R, in three browsers | About an hour | Claude |
 | Code and security reviews | Bugs and risks a careful reader can spot | A few hours | Claude |
 | People checks | What only a person can judge: files open, the phone layout, a screen reader | About an hour | The owner and Claude |
-| Pilot | Whether other modelers can build a model and trust it | Days | Other modelers |
+| Pilot | Whether other modellers can build a model and trust it | Days | Other modellers |
 | R-universe build and DOI | That the release installs and can be cited | Minutes | Automatic |
 
 ## What we give up, and how we limit it

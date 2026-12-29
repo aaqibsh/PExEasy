@@ -64,6 +64,6 @@ test_that("pex_unit_costs brings a table to one price year and pex_add_unit_cost
   p <- m$parameters[m$parameters$name == "c_clinic_visit", ]
   expect_equal(p$value, x$value[1])
   expect_match(p$source, "My list; GBR prices of 2015", fixed = TRUE)
-  expect_match(p$source, "license: OGL v3", fixed = TRUE)
+  expect_match(p$source, "licence: OGL v3", fixed = TRUE)
   expect_error(pex_add_unit_costs(m, u, to_year = 2020), "already has")
 })

@@ -9,7 +9,7 @@ draw_categorical(luck, probs)
 \arguments{
 \item{luck}{Numeric between 0 and 1 (inclusive). A uniform random draw.}
 
-\item{probs}{Numeric vector of probabilities. Will be normalized to sum
+\item{probs}{Numeric vector of probabilities. Will be normalised to sum
 to 1 internally. All values must be >= 0.}
 }
 \value{

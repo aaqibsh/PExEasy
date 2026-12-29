@@ -79,8 +79,8 @@ grid's values, cost, QALYs, objective and \code{feasible}), and the settings.
 }
 \description{
 Finds the values of one to three parameters that are choices, such as a
-screening interval, a dose or a price, that maximize a strategy's net
-monetary benefit or QALYs, or minimize its cost, within bounds and,
+screening interval, a dose or a price, that maximise a strategy's net
+monetary benefit or QALYs, or minimise its cost, within bounds and,
 optionally, a budget (item 139). The model runs on a grid of the values
 in one pass of the engine, and the best point of the grid is then refined
 (Brent's method for one variable, L-BFGS-B for more), so a best value

@@ -292,8 +292,8 @@
 
   // The number boxes of Build a model step by step (D124). A box whose text
   // is not a number, such as "10%", has no value in the browser, so Shiny's
-  // own binding would report it as blank, which the dialog reads as 0; this
-  // binding reports the text instead, and the dialog refuses it. Its priority
+  // own binding would report it as blank, which the dialogue reads as 0; this
+  // binding reports the text instead, and the dialogue refuses it. Its priority
   // puts it before Shiny's own.
   var numberBox = new window.Shiny.InputBinding();
   window.jQuery.extend(numberBox, {
@@ -327,8 +327,8 @@
 
   // Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes a change of the model
   // (Cmd on a Mac) when no text is being edited (D38, D143): in a table's
-  // cell, a box or an open dialog the browser keeps its own undo of the
-  // typing, and the model behind a dialog does not change.
+  // cell, a box or an open dialogue the browser keeps its own undo of the
+  // typing, and the model behind a dialogue does not change.
   document.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || !event.key) return;
     var key = event.key.toLowerCase();
@@ -484,7 +484,7 @@
     });
   });
 
-  // "pex-unlock" with a locked file's text; the dialog's Open button or Enter
+  // "pex-unlock" with a locked file's text; the dialogue's Open button or Enter
   // opens it, and the model file's text goes to R (unlocked_json).
   var lockedFile = null;
   window.Shiny.addCustomMessageHandler("pex-unlock", function (text) {

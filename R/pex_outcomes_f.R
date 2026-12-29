@@ -269,7 +269,7 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
 }
 
 # The table of pex_nnt() in the report and the app: the year, the risks in
-# percent, the ARR in percentage points and the NNT or NNH, rounded up.
+# per cent, the ARR in percentage points and the NNT or NNH, rounded up.
 .pex_nnt_table <- function(tab, what) {
   pct <- \(v) paste0(format(round(100 * v, 2), nsmall = 2, trim = TRUE), "%")
   n <- ifelse(is.finite(tab$nnt), format(ceiling(tab$nnt), big.mark = ",", trim = TRUE), "")

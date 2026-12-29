@@ -1,4 +1,4 @@
-# The digitizer of page 6a: a Kaplan-Meier curve read off its figure (D128)
+# The digitiser of page 6a: a Kaplan-Meier curve read off its figure (D128)
 
 dg_clicks <- function() {
   rbind(c(100, 400), c(600, 400), c(100, 400), c(100, 0))
@@ -114,7 +114,7 @@ test_that(".pex_dg_box() refuses points far outside the axes and names the point
   expect_null(err$point)
 })
 
-test_that("the digitizer's server keeps the axes and points and puts them in the box", {
+test_that("the digitiser's server keeps the axes and points and puts them in the box", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")
@@ -196,7 +196,7 @@ test_that("the digitizer's server keeps the axes and points and puts them in the
   })
 })
 
-test_that("the digitizer is in the card Data for published curves, with no file input", {
+test_that("the digitiser is in the card Data for published curves, with no file input", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   html <- as.character(.pex_dg_ui())
@@ -211,7 +211,7 @@ test_that("the digitizer is in the card Data for published curves, with no file 
   pos <- function(x) regexpr(x, fit, fixed = TRUE)
   expect_true(pos('id="fit_file"') < pos('class="pex-digitizer"'))
   expect_true(pos('class="pex-digitizer"') < pos('id="rb_name"'))
-  expect_match(fit, "Read the curve off its figure below, or with a digitizer", fixed = TRUE)
+  expect_match(fit, "Read the curve off its figure below, or with a digitiser", fixed = TRUE)
   expect_true("pexeasy/pex-digitize.js" %in% unlist(.pex_ui()))
   expect_match(paste(.pex_guided_text$fit, collapse = " "), "Read the curve off its figure",
                fixed = TRUE)
@@ -356,7 +356,7 @@ test_that(".pex_dg_trace_note() says what was traced and where it stopped", {
                "Traced the curve from time 6 to 15: no drops, 1 point added (1 already there).")
 })
 
-test_that("the digitizer's server traces a curve from the runs the browser sends", {
+test_that("the digitiser's server traces a curve from the runs the browser sends", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")

@@ -111,7 +111,7 @@ test_that("the budget impact uses the saved cost categories that exist, or all o
   expect_identical(.pex_budget_choice(character(0), "drug"), "drug")
 })
 
-test_that("pex_model normalizes inputs and expands rows for all strategies", {
+test_that("pex_model normalises inputs and expands rows for all strategies", {
   m <- pex_test_two_state()
   expect_s3_class(m, "pex_model")
   expect_equal(m$spec_version, 1L)

@@ -302,8 +302,8 @@ test_that("input validation works correctly", {
   expect_error(beds$remove_resource(1, current_time = "invalid"), "current_time must be a single number")
 })
 
-# Test Default Parameter Behavior
-test_that("default parameter behavior works correctly", {
+# Test Default Parameter Behaviour
+test_that("default parameter behaviour works correctly", {
   beds <- resource_discrete(2)
   
   # Test with variables in environment
@@ -675,13 +675,13 @@ test_that("total_patients_queued is 0 when all acquired directly", {
   expect_equal(beds$total_patients_queued(), 0L)
 })
 
-# F1.9 utilization and n_using
-test_that("utilization is 0 on fresh resource", {
+# F1.9 utilisation and n_using
+test_that("utilisation is 0 on fresh resource", {
   beds <- resource_discrete(5)
   expect_equal(beds$utilization(), 0)
 })
 
-test_that("utilization and n_using correct for partial use", {
+test_that("utilisation and n_using correct for partial use", {
   beds <- resource_discrete(5)
   beds$attempt_block(patient_id = 1L, priority = 1L, start_time = 0)
   beds$attempt_block(patient_id = 2L, priority = 1L, start_time = 1)
@@ -690,7 +690,7 @@ test_that("utilization and n_using correct for partial use", {
   expect_equal(beds$n_using(), 3L)
 })
 
-test_that("utilization is 1.0 when fully occupied", {
+test_that("utilisation is 1.0 when fully occupied", {
   beds <- resource_discrete(3)
   beds$attempt_block(patient_id = 1L, priority = 1L, start_time = 0)
   beds$attempt_block(patient_id = 2L, priority = 1L, start_time = 1)
@@ -698,7 +698,7 @@ test_that("utilization is 1.0 when fully occupied", {
   expect_equal(beds$utilization(), 1.0)
 })
 
-test_that("utilization accounts for batch amounts", {
+test_that("utilisation accounts for batch amounts", {
   beds <- resource_discrete(5)
   beds$attempt_block(patient_id = 1L, priority = 1L, start_time = 0, amount = 3L)
   expect_equal(beds$utilization(), 0.6)
@@ -1096,7 +1096,7 @@ test_that("queued amount is immutable: allow_multiple_queue=FALSE rejects retry"
   expect_equal(beds$queue_size(), 1L)
 })
 
-test_that("queued amount is honored on dequeue: patient acquires with original amount", {
+test_that("queued amount is honoured on dequeue: patient acquires with original amount", {
   beds <- resource_discrete(3)
   beds$attempt_block(patient_id = 1L, priority = 1L, start_time = 0, amount = 3L)
   beds$attempt_block(patient_id = 2L, priority = 1L, start_time = 1, amount = 3L)

@@ -20,7 +20,7 @@ The settings before, invisibly, to restore them with
 Gives the plots drawn afterwards a title and axis ranges of your own (L45),
 as for a figure in a report: the ranges apply to every panel of a plot,
 the title to its first panel. The ranges are in the plot's own units, such
-as probabilities from 0 to 1 on an axis labeled in percent. The app's
+as probabilities from 0 to 1 on an axis labelled in per cent. The app's
 \emph{Downloaded plots} setting does the same for its downloads. Plots that
 draw no axes, such as the model's diagram, keep their own.
 }
@@ -31,5 +31,5 @@ pex_plot_ceac(pex_ceac(psa, seq(0, 50000, 1000)))
 do.call(pex_plot_frame, old)
 }
 \seealso{
-\code{\link[=pex_plot_style]{pex_plot_style()}} for the colors.
+\code{\link[=pex_plot_style]{pex_plot_style()}} for the colours.
 }

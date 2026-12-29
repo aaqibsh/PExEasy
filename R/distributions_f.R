@@ -1,7 +1,7 @@
-# The Gompertz, log-logistic, Weibull (proportional hazards) and generalized
+# The Gompertz, log-logistic, Weibull (proportional hazards) and generalised
 # gamma (Prentice) distributions of the flexsurv package (Christopher Jackson;
 # GPL (>= 2)), written again in base R so that the simulation engine needs no
-# flexsurv (D180). The parametrizations, formulas, checks of the parameters
+# flexsurv (D180). The parametrisations, formulas, checks of the parameters
 # and random numbers are flexsurv 2.4.0's, so a seed gives the same draws.
 # Two corrections: qllogis() with log.p = TRUE, where flexsurv takes the
 # logarithm twice, and rgengamma() with Q of 0 for some draws only, where
@@ -176,8 +176,8 @@ rgengamma <- function(n, mu = 0, sigma = 1, Q) {
   d$out
 }
 
-# The generalized F (item 141), as flexsurv's pgenf(), qgenf() and rgenf():
-# the generalized gamma where P is 0, and otherwise log T = mu + (sigma /
+# The generalised F (item 141), as flexsurv's pgenf(), qgenf() and rgenf():
+# the generalised gamma where P is 0, and otherwise log T = mu + (sigma /
 # delta) log F with F an F variable (.pex_genf_shapes()). qgenf() and
 # rgenf() compute s1 and s2 as flexsurv does, so that a seed gives
 # flexsurv's draws; pgenf() takes PExEasy's survival of the curve, whose s1
@@ -227,7 +227,7 @@ rgenf <- function(n, mu = 0, sigma = 1, Q, P) {
   d <- .pex_dist_prep(list(mu = mu, sigma = sigma, Q = Q, P = P), .pex_genf_ok, n)
   a <- d$args
   x <- numeric(length(a$P))
-  # As flexsurv: the generalized gamma's draws first, then the F's.
+  # As flexsurv: the generalised gamma's draws first, then the F's.
   gg <- a$P == 0
   x[gg] <- rgengamma(sum(gg), a$mu[gg], a$sigma[gg], a$Q[gg])
   f <- !gg

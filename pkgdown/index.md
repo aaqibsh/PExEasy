@@ -5,7 +5,7 @@
 
 <h1 class="pex-hero-title">Health economic models, without code</h1>
 
-<p class="pex-hero-lead">Build, check and analyze the decision models that health technology assessment needs: Markov and partitioned survival models, decision trees and patient-level simulations. Nothing to install, and every result is reproducible in R.</p>
+<p class="pex-hero-lead">Build, check and analyse the decision models that health technology assessment needs: Markov and partitioned survival models, decision trees and patient-level simulations. Nothing to install, and every result is reproducible in R.</p>
 
 <div class="pex-hero-actions">
 <a class="btn btn-primary btn-lg" href="app/index.html">Open PExEasy</a>
@@ -43,13 +43,13 @@
 <div class="pex-step">
 <span class="pex-step-number">2</span>
 <h3>Check</h3>
-<p>The model is checked as you type, with messages that name the table and row. Warnings flag likely mistakes, black-box checks test the model's behavior, and a checklist says what to do next. Every result can be rebuilt in R from a script PExEasy writes.</p>
+<p>The model is checked as you type, with messages that name the table and row. Warnings flag likely mistakes, black-box checks test the model's behaviour, and a checklist says what to do next. Every result can be rebuilt in R from a script PExEasy writes.</p>
 </div>
 </div>
 <div class="col-md-4">
 <div class="pex-step">
 <span class="pex-step-number">3</span>
-<h3>Analyze and report</h3>
+<h3>Analyse and report</h3>
 <p>Run the incremental analysis, one-way, two-way and scenario analyses, the probabilistic analysis and the value of information, then export a report in HTML or Word, the methods with the CHEERS 2022 checklist, an Excel workbook or slides.</p>
 </div>
 </div>
@@ -195,4 +195,4 @@
 <a class="btn btn-primary btn-lg" href="app/index.html">Open PExEasy</a>
 </section>
 
-<p class="pex-fineprint">PExEasy comes with no warranty: its results are only as good as the model and its inputs, so have them checked by someone who knows the methods before they inform a decision. <a href="articles/about.html#report-a-problem">Report a problem</a> · <a href="articles/about.html#cite-pexeasy">Cite PExEasy</a> · <a href="articles/about.html#license">License</a> · <a href="articles/about.html#who-made-pexeasy">Who made PExEasy</a></p>
+<p class="pex-fineprint">PExEasy comes with no warranty: its results are only as good as the model and its inputs, so have them checked by someone who knows the methods before they inform a decision. <a href="articles/about.html#report-a-problem">Report a problem</a> · <a href="articles/about.html#cite-pexeasy">Cite PExEasy</a> · <a href="articles/about.html#licence">Licence</a> · <a href="articles/about.html#who-made-pexeasy">Who made PExEasy</a></p>

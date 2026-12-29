@@ -230,7 +230,7 @@ engine_pt_arm <- function(run) {
       run$arm_stream_before <- arm_stream
       arm_stream <- nextRNGSubStream(arm_stream)
       assign(".Random.seed", arm_stream, envir = globalenv())
-      # Initialize values to prevent errors
+      # Initialise values to prevent errors
       .set_last_ctx("Error in setup:unique_pt_inputs", sens=input_list$sens,
                     simulation=input_list$simulation, patient_id=i, arm=arm, .warden_ctx = .warden_ctx)
 
@@ -304,7 +304,7 @@ engine_pt_arm <- function(run) {
           names(dump_info) <- paste0("Analysis: ", input_list_arm$sens, " ", input_list_arm$sens_name_used,
                                      "; Sim: ", input_list_arm$simulation,
                                      "; Patient: ", input_list_arm$i,
-                                     "; Initialize Time to Events for Patient-Arm")
+                                     "; Initialise Time to Events for Patient-Arm")
           temp_log_pt <- c(temp_log_pt, dump_info)
           log_add(dump_info, input_list$log_sink)
 

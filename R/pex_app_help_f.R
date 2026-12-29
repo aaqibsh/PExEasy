@@ -61,7 +61,7 @@
   "Patient data rebuilt from a published curve" = paste(
     "Most trials publish survival only as a Kaplan-Meier curve. Step 6a",
     "rebuilds the patient data behind one (Guyot et al. 2012) from the points",
-    "read off the curve with a digitizer, the numbers at risk printed under",
+    "read off the curve with a digitiser, the numbers at risk printed under",
     "it and, if published, the total number of events, and fits curves to",
     "them as to a trial's own data."),
   "Spline curve (Royston-Parmar)" = paste(
@@ -198,13 +198,14 @@
 # The sources of the glossary's definitions (D309), shown in the glossary and
 # behind the "i" buttons. Each is a citation and, where there is one, its
 # link; the articles were checked in PubMed.
+# uk-spelling: off (published titles keep their spelling)
 .pex_term_sources <- list(
   briggs = c(paste("Briggs AH, Weinstein MC, Fenwick EAL, et al. Model parameter estimation",
                    "and uncertainty: a report of the ISPOR-SMDM Modeling Good Research",
                    "Practices Task Force-6. Value Health. 2012;15(6):835-842."),
              "https://doi.org/10.1016/j.jval.2012.04.014"),
   drummond = c(paste("Drummond MF, Sculpher MJ, Claxton K, Stoddart GL, Torrance GW.",
-                     "Methods for the economic evaluation of health care programs. 4th",
+                     "Methods for the economic evaluation of health care programmes. 4th",
                      "ed. Oxford: Oxford University Press; 2015."), ""),
   elbasha = c(paste("Elbasha EH, Chhatwal J. Theoretical foundations and practical",
                     "applications of within-cycle correction methods. Med Decis Making.",
@@ -262,6 +263,7 @@
                   "and state transition models for healthcare decision making in oncology:",
                   "where are we now? Value Health. 2020;23(12):1613-1621."),
             "https://doi.org/10.1016/j.jval.2020.08.2094"))
+# uk-spelling: on
 
 # Each glossary term's source; the complement (C) is PExEasy's own notation.
 .pex_glossary_sources <- c(
@@ -540,9 +542,9 @@
       "tp_lognormal(time, cycle_length, 2, 0.9)"),
     c("tp_gamma(time, cycle_length, shape, rate)", "Gamma curve",
       "tp_gamma(time, cycle_length, 2.2, 0.25)"),
-    c("tp_gengamma(time, cycle_length, mu, sigma, Q)", "Generalized gamma curve",
+    c("tp_gengamma(time, cycle_length, mu, sigma, Q)", "Generalised gamma curve",
       "tp_gengamma(time, cycle_length, 2.2, 0.7, 0.6)"),
-    c("tp_genf(time, cycle_length, mu, sigma, Q, P)", "Generalized F curve (P above 0)",
+    c("tp_genf(time, cycle_length, mu, sigma, Q, P)", "Generalised F curve (P above 0)",
       "tp_genf(time, cycle_length, 2.2, 0.7, 0.6, 0.5)"),
     c("tp_weibull_prob(time, cycle_length, p, period, shape)",
       "Weibull of a given shape whose probability over the period is p",
@@ -574,9 +576,9 @@
     c("surv_lognormal(time, meanlog, sdlog)", "Lognormal curve (flexsurv \"lnorm\")",
       "surv_lognormal(time, 0.2, 0.9)"),
     c("surv_gamma(time, shape, rate)", "Gamma curve", "surv_gamma(time, 1.5, 1.2)"),
-    c("surv_gengamma(time, mu, sigma, Q)", "Generalized gamma curve",
+    c("surv_gengamma(time, mu, sigma, Q)", "Generalised gamma curve",
       "surv_gengamma(time, 0.2, 0.7, 0.6)"),
-    c("surv_genf(time, mu, sigma, Q, P)", "Generalized F curve (P above 0)",
+    c("surv_genf(time, mu, sigma, Q, P)", "Generalised F curve (P above 0)",
       "surv_genf(time, 0.2, 0.7, 0.6, 0.5)"),
     c("surv_weibull_prob(time, p, period, shape)",
       "Weibull of a given shape whose probability over the period is p",

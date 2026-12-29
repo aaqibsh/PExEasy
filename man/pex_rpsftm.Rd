@@ -21,7 +21,7 @@ pex_rpsftm(
 \item{time, event}{The columns of the observed time and event (1, or 0 if
 censored).}
 
-\item{arm}{The column of the randomized arm, with two values.}
+\item{arm}{The column of the randomised arm, with two values.}
 
 \item{experimental}{The value of \code{arm} of the experimental arm.}
 
@@ -29,7 +29,7 @@ censored).}
 treatment (0 for control patients who did not switch), at most their time.}
 
 \item{censor_time}{Optional column of each patient's administrative
-censoring time (from randomization to the data cut-off), at least their
+censoring time (from randomisation to the data cut-off), at least their
 time, for recensoring; without it the times are not recensored.}
 
 \item{interval}{The range of \eqn{\psi} searched.}
@@ -49,7 +49,7 @@ Tsiatis, 1991), as NICE DSU Technical Support Document 16 describes it
 treatment. Each patient's survival without the treatment is
 \eqn{U = T_{off} + e^{\psi} T_{on}}{U = T_off + exp(psi) T_on}, from the
 times off and on it; \eqn{\psi} is the value at which U does not differ
-between the randomized arms (the log-rank statistic is 0), found on a grid
+between the randomised arms (the log-rank statistic is 0), found on a grid
 and refined by bisection, and its 95\% interval the values at which the
 statistic is -1.96 and 1.96. With each patient's administrative censoring
 time, the counterfactual times are recensored at

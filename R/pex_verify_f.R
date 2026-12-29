@@ -360,7 +360,7 @@ pex_verify <- function(model, effects = NULL, country = NULL, age = NULL,
           ". The PSA's results then center away from the base case. This is expected of a ",
           "lognormal distribution, whose value is its median, of a skewed triangular or ",
           "beta-PERT one, whose value is its most likely value, of a truncated normal one and ",
-          "of a uniform one not centered on its value; otherwise check the distribution's ",
+          "of a uniform one not centred on its value; otherwise check the distribution's ",
           "inputs."))
       }
     }
@@ -382,7 +382,7 @@ pex_verify <- function(model, effects = NULL, country = NULL, age = NULL,
                       .pex_fmt_cost(s$cost[off]), ", QALYs ", .pex_fmt(mq[off], 3),
                       " against ", .pex_fmt(s$qaly[off], 3), ")")),
         ". Results that depend on the parameters in a nonlinear way, and distributions not ",
-        "centered on the values, move the PSA's means; check the distributions if neither ",
+        "centred on the values, move the PSA's means; check the distributions if neither ",
         "explains it."))
     }
   }

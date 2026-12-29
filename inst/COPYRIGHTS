@@ -1,4 +1,4 @@
-PExEasy: copyright and license notices
+PExEasy: copyright and licence notices
 ======================================
 
 PExEasy's own code and documentation, everything in PExEasy that section 1
@@ -7,7 +7,7 @@ does not list: Copyright (C) 2026 the PExEasy authors.
 PExEasy is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
 Software Foundation, either version 3 of the License, or (at your option)
-any later version. The license is in LICENSE.md in the source repository
+any later version. The licence is in LICENSE.md in the source repository
 and at <https://www.gnu.org/licenses/gpl-3.0.html>.
 
 
@@ -19,7 +19,7 @@ EveNts, version 2.0.6 (commit 85f7344 of
 <https://github.com/jsanchezalv/WARDEN>, 24 July 2026).
 Copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel
 Lemyre and Valerie Aponte Ribero.
-License: GPL (>= 3). <https://CRAN.R-project.org/package=WARDEN>
+Licence: GPL (>= 3). <https://CRAN.R-project.org/package=WARDEN>
 
 PExEasy includes these files from WARDEN:
 
@@ -122,7 +122,7 @@ Changes made to these files for PExEasy (December 2026):
   reference arm's ICER, ICUR and INMB; the summaries refuse an arm that is
   not one of the results' arms, skip the simulations that did not run
   (continue_on_error) wherever they are, and summary_results_sens()
-  summarizes each analysis over its own simulations; extract_psa_result()
+  summarises each analysis over its own simulations; extract_psa_result()
   numbers its rows by the simulations' places; ceac_des() and evpi_des()
   take a single threshold and give the thresholds as given, and
   evpi_des() gives one row per threshold, where WARDEN gave one per
@@ -155,6 +155,10 @@ Changes made to these files for PExEasy (December 2026):
   discrete_resource_import_state_cpp()), for saved runs.
 - The tests load PExEasy instead of WARDEN.
 - Files were renamed or moved as listed above.
+- Comments, help pages, messages and test names are in UK spelling, as
+  PExEasy's are (29 December 2026, D382); names in code, such as
+  adj_val()'s `vectorized` and the status "Simulation finalized", are
+  unchanged.
 
 WARDEN's articles (vignettes) and logos are not included (removed on 24
 December 2026); its articles are on its website,
@@ -181,12 +185,12 @@ by others, so that the app also runs in a web browser:
 - pex_run_psa(): correlated parameters through a Gaussian copula, as in
   the heemod package (GPL (>= 3)).
 - The survival helpers (surv_*(), tp_*()), pex_survival_fit() and
-  pex_fit_survival(): the parametrizations of the flexsurv package
+  pex_fit_survival(): the parametrisations of the flexsurv package
   (Christopher Jackson; GPL (>= 2)), whose fitted models
   pex_survival_fit() reads; with weights, the spline knots at weighted
   quantiles as flexsurvspline()'s quantile_weighted().
 - R/distributions_f.R: the Gompertz, log-logistic, Weibull (proportional
-  hazards) and generalized gamma distribution functions of flexsurv 2.4.0
+  hazards) and generalised gamma distribution functions of flexsurv 2.4.0
   (Christopher Jackson; GPL (>= 2)), written again in base R with its
   formulas, parameter checks and random draws, two slips corrected (D180).
 
@@ -198,7 +202,7 @@ by others, so that the app also runs in a web browser:
   Department of Economic and Social Affairs, Population Division (2024).
   World Population Prospects 2024, complete life tables, medium variant,
   estimates for 2023 (<https://population.un.org/wpp/>). Copyright (C) 2024
-  United Nations, made available under a Creative Commons license
+  United Nations, made available under a Creative Commons licence
   CC BY 3.0 IGO (<http://creativecommons.org/licenses/by/3.0/igo/>).
   Changes: only 2023, countries and areas, men and women; probabilities
   stored as integers (times 1e8); the open age group 100 and over given a
@@ -225,7 +229,7 @@ by others, so that the app also runs in a web browser:
   last updated 16 December 2026 (<https://data.worldbank.org/>): consumer
   price index (FP.CPI.TOTL), GDP deflator (NY.GDP.DEFL.ZS), PPP conversion
   factor for GDP (PA.NUS.PPP) and official exchange rate (PA.NUS.FCRF).
-  Made available under a Creative Commons license CC BY 4.0
+  Made available under a Creative Commons licence CC BY 4.0
   (<https://datacatalog.worldbank.org/public-licenses#cc-by>). Changes:
   economies only (no aggregates), 1990 to 2025, those with any value.
   Built by tools/build_price_indices.R.

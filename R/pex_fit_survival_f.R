@@ -26,7 +26,7 @@
   polyweibull = list(pars = c("shape1", "scale1", "shape2", "scale2"),
                      log_scale = rep(TRUE, 4L), location = "scale1")
 )
-# The curves fitted when no distributions are named: all but the generalized
+# The curves fitted when no distributions are named: all but the generalised
 # F (item 141), which is slow and often fails to converge, as in flexsurv's
 # own examples, and the poly-Weibull, whose two hazards the data often cannot
 # tell apart.
@@ -51,16 +51,16 @@
 
 # The parameter that `on_shape` acts on in each distribution (E19): the shape
 # of the Weibull, Gompertz, log-logistic and gamma, the lognormal's sdlog and
-# the sigma of the generalized gamma and F; the exponential has none.
+# the sigma of the generalised gamma and F; the exponential has none.
 .pex_mle_shape <- c(weibull = "shape", gompertz = "shape", loglogistic = "shape",
                     lognormal = "sdlog", gamma = "shape", gengamma = "sigma", genf = "sigma")
 # How the effects on the shape of the fit that starts another carry over to
 # it, as the starting values of the parameters do (.pex_mle_start()): a
 # Weibull's shape is pi / sqrt(6) over the sdlog of the lognormal that starts
 # from it, a lognormal's sdlog pi / sqrt(3) over the log-logistic's shape, a
-# generalized gamma's sigma 1 over the Weibull's shape, the lognormal's sdlog
-# or 1 over the square root of the gamma's shape, and a generalized F's sigma
-# the generalized gamma's or sqrt(2) over the log-logistic's shape.
+# generalised gamma's sigma 1 over the Weibull's shape, the lognormal's sdlog
+# or 1 over the square root of the gamma's shape, and a generalised F's sigma
+# the generalised gamma's or sqrt(2) over the log-logistic's shape.
 .pex_shape_start_factor <- c("weibull>lognormal" = -1, "lognormal>loglogistic" = -1,
                              "weibull>gengamma" = -1, "lognormal>gengamma" = 1,
                              "gamma>gengamma" = -0.5, "gengamma>genf" = 1,
@@ -140,7 +140,7 @@
 # log(1 + exp(x)) without overflow.
 .pex_log1pexp <- function(x) pmax(x, 0) + log1p(exp(-abs(x)))
 
-# Log density of the generalized gamma (flexsurv's parametrization, Prentice
+# Log density of the generalised gamma (flexsurv's parametrisation, Prentice
 # 1974): with w = (log t - mu) / sigma, x = Q w and k = 1 / Q^2,
 #   log f = -log(sigma t) + C(Q) - k (exp(x) - 1 - x),
 #   C(Q) = log|Q| + k log k - lgamma(k) - k.
@@ -169,7 +169,7 @@
   -log(sigma * t) + C - E
 }
 
-# Log survival of the generalized gamma: an upper gamma tail for Q > 0 and a
+# Log survival of the generalised gamma: an upper gamma tail for Q > 0 and a
 # lower one for Q < 0, as flexsurv and surv_gengamma() compute it. For
 # |Q| < 1e-5, where pgamma() of shape 1 / Q^2 loses digits, a second-order
 # expansion in Q (D75):
@@ -621,7 +621,7 @@
   list(gradient = (8 * (up - down) - up2 + down2) / (12 * h), hessian = H, h = h)
 }
 
-# Minimizes the negative log-likelihood `nll` from `start`: BFGS with the
+# Minimises the negative log-likelihood `nll` from `start`: BFGS with the
 # gradient `gr`, then Newton steps with the gradient and the Hessian
 # `hessian`; without them, central-difference gradients and finite-difference
 # derivatives scaled to each parameter (.pex_num_derivatives()). `parscale`,
@@ -641,11 +641,11 @@
   if (!is.null(parscale)) control$parscale <- parscale
   opt <- tryCatch(stats::optim(start, nll, gr, method = "BFGS", control = control),
                   error = function(e) NULL)
-  if (is.null(opt)) return(fail("the optimizer stopped with an error"))
+  if (is.null(opt)) return(fail("the optimiser stopped with an error"))
   theta <- opt$par
   f <- nll(theta)
   rounding <- 1e-12 * max(1, abs(f))
-  no_maximum <- fail("the log-likelihood has no maximum where the optimizer stopped (it may ",
+  no_maximum <- fail("the log-likelihood has no maximum where the optimiser stopped (it may ",
                      "grow without end, or the data may be too few for this curve)")
   h <- 1e-3 * pmax(1, abs(theta))
   last <- FALSE
@@ -782,7 +782,7 @@
 #'
 #' Fits the standard parametric survival curves to right-censored times by
 #' maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-#' lognormal, gamma and generalized gamma (NICE DSU TSD 14), mixture or
+#' lognormal, gamma and generalised gamma (NICE DSU TSD 14), mixture or
 #' non-mixture cure models built on them, or Royston-Parmar spline curves.
 #' Each fit is a curve as from [pex_survival_fit()], with flexsurv's
 #' parameters, the
@@ -797,9 +797,9 @@
 #' than the first has a coefficient on the curve's location parameter, as
 #' flexsurv's `~ group`: the rate of the exponential, Gompertz and gamma, the
 #' scale of the Weibull and log-logistic, the `meanlog` of the lognormal and
-#' the `mu` of the generalized gamma. This is a hazard ratio for the
+#' the `mu` of the generalised gamma. This is a hazard ratio for the
 #' Gompertz, a time ratio for the log-logistic, lognormal, gamma and
-#' generalized gamma, and both for the exponential and Weibull. For separate
+#' generalised gamma, and both for the exponential and Weibull. For separate
 #' curves per group, fit each group's rows on their own.
 #'
 #' With `cure = "mixture"` or `cure = "non_mixture"`, each curve is a cure
@@ -847,7 +847,7 @@
 #' With `on_shape`, the group or covariates also act on each curve's shape
 #' (E19), as flexsurv's `anc`: the shape of the Weibull, Gompertz,
 #' log-logistic and gamma, the lognormal's `sdlog` and the `sigma` of the
-#' generalized gamma and F; the exponential has no shape. The group on the
+#' generalised gamma and F; the exponential has no shape. The group on the
 #' shape lets the hazard ratio or time ratio change over time (a dependent
 #' model without proportional hazards, NICE DSU TSD 14), with coefficients
 #' named `<name>_<shape>_<group><value>`. `fixed` holds estimates at given
@@ -866,7 +866,7 @@
 #' cured. Such a fit is stopped once a cure fraction falls below 1e-8.
 #'
 #' The fits start from simpler ones (the Weibull, Gompertz and gamma from the
-#' exponential, the generalized gamma from the best of the Weibull, lognormal
+#' exponential, the generalised gamma from the best of the Weibull, lognormal
 #' and gamma, which it contains, and a spline from the Weibull, log-logistic
 #' or lognormal curve, its curve with no knots), so a curve fits at least as
 #' well as those it contains. A spline curve's likelihood has at most one
@@ -892,7 +892,7 @@
 #'   names beside it.
 #' @param distributions Distributions to fit: any of `"exponential"`,
 #'   `"weibull"`, `"gompertz"`, `"loglogistic"`, `"lognormal"`, `"gamma"` and
-#'   `"gengamma"` (all of them by default), the generalized F `"genf"`, with
+#'   `"gengamma"` (all of them by default), the generalised F `"genf"`, with
 #'   four parameters (only when named), the poly-Weibull `"polyweibull"`, two
 #'   Weibull hazards added (only when named, without groups, covariates or
 #'   cure; item 209), and spline curves on the hazard,
@@ -978,7 +978,7 @@
 #'   (Lambert et al., 2007), and each curve is a relative survival curve, to
 #'   be combined with the population's survival in the model (its print says
 #'   so). Spline curves take no background hazards.
-#' @param standardize `TRUE` for standardized (marginal) curves (L42): each
+#' @param standardize `TRUE` for standardised (marginal) curves (L42): each
 #'   group's curve is the mean of the curves of every person's covariates in
 #'   `data`, as [pex_survival_fit()]'s `standardize` gives them (one curve per
 #'   different combination of covariates, weighted by its number of people),
@@ -1383,7 +1383,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   coefs <- if (is.null(levels)) character(0) else paste0(group, levels[-1L])
   n_coef <- length(coefs)
   # Covariates (D300): a column of the design for each number and for each
-  # value but the first of the others, centered for the fit; the estimates go
+  # value but the first of the others, centred for the fit; the estimates go
   # back to the raw columns below.
   # Columns acting on the cure fraction (E16) and on the shape (E19), one
   # design for all of them; `loc_cols`, `cure_cols` and `sh_cols` are the
@@ -1418,7 +1418,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   n_cc <- length(cure_cols)
   n_sc <- length(sh_cols)
   n_sg <- if (group_on_shape) n_coef else 0L
-  # Standardized curves (L42, as D219): each group's curve is the mean of
+  # Standardised curves (L42, as D219): each group's curve is the mean of
   # the curves of every person's covariates.
   if (!isTRUE(standardize) && !isFALSE(standardize)) {
     refuse("'standardize' must be TRUE or FALSE.")
@@ -1428,10 +1428,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
            "everyone.")
   }
   if (standardize && !is.null(at)) {
-    refuse("a standardized curve takes every person's covariates: leave out 'at'.")
+    refuse("a standardised curve takes every person's covariates: leave out 'at'.")
   }
   if (standardize && !is.null(wv)) {
-    refuse("standardized curves take every person once: fit them without 'weights'.")
+    refuse("standardised curves take every person once: fit them without 'weights'.")
   }
   combos <- NULL
   if (standardize) {
@@ -1502,7 +1502,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                ".")
       }
     }
-    # A parameter that centered covariates act on is estimated at their means,
+    # A parameter that centred covariates act on is estimated at their means,
     # so it cannot be held at a value of the raw scale.
     held <- c(if (n_cov > 0L) .pex_mle_dists[[dist]]$location,
               if (n_sc > 0L) .pex_mle_shape[dist], if (n_cc > 0L) "theta")
@@ -1547,7 +1547,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     i_sc <- k + n_coef + n_cov + n_cure + length(i_sg) + seq_len(if (is.na(anc)) 0L else n_sc)
     best <- Inf
     best_low <- integer(0)
-    # The generalized F's best log P so far (item 141).
+    # The generalised F's best log P so far (item 141).
     best_genf <- Inf
     best_log_p <- 0
     pars_of <- function(theta) {
@@ -1604,8 +1604,8 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       q <- pars_of(theta)
       p <- q$p
       eta <- q$eta
-      # Values the optimizer tries far from the maximum can make pgamma() and
-      # others warn; they give an infinite value, which the optimizer avoids.
+      # Values the optimiser tries far from the maximum can make pgamma() and
+      # others warn; they give an infinite value, which the optimiser avoids.
       v <- if (weighted) {
         -sum(w_all * suppressWarnings(person_of(p, eta)))
       } else {
@@ -1620,7 +1620,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       # Where the likelihood keeps rising as a cure fraction falls towards 0,
       # there is no maximum. The groups whose cure fraction is below 0.0001 at
       # the best value decide the fit at the end, so that a trial step past
-      # 0.0001 stops nothing; the fit stops early, to save the optimizer's
+      # 0.0001 stops nothing; the fit stops early, to save the optimiser's
       # crawl, once the best value has a cure fraction below 1e-8, from where
       # it does not come back (D111).
       if (cure != "none" && v < best) {
@@ -1659,7 +1659,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       .pex_mle_start(dist, fits, t_mid, d, gi, n_coef, cure != "none", n_cov, link = link,
                      n_cure_cov = n_cc, n_shape = length(i_sg) + length(i_sc))
     }
-    # Starting values and values held fixed (E24); the optimizer moves the
+    # Starting values and values held fixed (E24); the optimiser moves the
     # others.
     # Only the curves asked for take them, not those fitted to start them.
     names_here <- fit_names_of(dist)
@@ -1710,11 +1710,11 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       }
     }
     fit$free <- free
-    # A generalized F whose likelihood keeps rising as P falls to 0 has no
-    # maximum: it tends to the generalized gamma (item 141).
+    # A generalised F whose likelihood keeps rising as P falls to 0 has no
+    # maximum: it tends to the generalised gamma (item 141).
     if (dist == "genf" && !isTRUE(fit$converged) && best_log_p < log(1e-3)) {
-      fit$note <- paste0("did not converge: its P falls towards 0, where the generalized F is ",
-                         "the generalized gamma, which fits the data as well; use \"gengamma\"")
+      fit$note <- paste0("did not converge: its P falls towards 0, where the generalised F is ",
+                         "the generalised gamma, which fits the data as well; use \"gengamma\"")
     }
     # The log-likelihood of the data alone, at the estimates that also fit the
     # external survival.
@@ -1786,7 +1786,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
 
   cure_spec <- if (cure != "none") list(mixture = cure == "mixture", link = link)
   # The rows of the curves' formulas: one per group, or per group and
-  # combination of covariates for standardized curves, with each row's group
+  # combination of covariates for standardised curves, with each row's group
   # (its columns of the groups' coefficients) and covariates' values.
   n_groups <- if (is.null(levels)) 1L else length(levels)
   m <- if (is.null(combos)) 1L else nrow(combos$x)
@@ -2159,7 +2159,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     # The logistic with the lognormal's standard deviation.
     loglogistic = if (is.null(from)) c(0, mean(lt), rep(0, n_coef_all)) else
       c(log(pi / sqrt(3)) - w[2L], w[1L], coef(2L)),
-    # The generalized gamma is the Weibull at Q = 1, the lognormal at Q = 0 and
+    # The generalised gamma is the Weibull at Q = 1, the lognormal at Q = 0 and
     # the gamma at Q = sigma.
     gengamma = switch(
       if (is.null(from)) "none" else from,
@@ -2167,7 +2167,7 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
       weibull = c(w[2L], -w[1L], 1, coef(2L)),
       lognormal = c(w[1L], w[2L], 0, coef(2L)),
       gamma = c(w[1L] - w[2L], -w[1L] / 2, exp(-w[1L] / 2), -coef(2L))),
-    # The generalized F is the generalized gamma as P falls to 0 (from P =
+    # The generalised F is the generalised gamma as P falls to 0 (from P =
     # 0.01), and the log-logistic with scale exp(mu) and shape sqrt(2) / sigma
     # at Q = 0, P = 1; without either, the log-logistic of the data's spread.
     genf = switch(
@@ -2353,8 +2353,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
                     H[!(H > 0 & is.finite(H))] <- NA
                     H
                   })
-  # Each curve keeps its color and line type whichever curves are drawn: past
-  # eight, the colors repeat with dashed and then dotted lines.
+  # Each curve keeps its colour and line type whichever curves are drawn: past
+  # eight, the colours repeat with dashed and then dotted lines.
   k <- match(distributions, c(names(.pex_mle_dists), .pex_spline_fits))
   smooth <- smooth && type == "hazard"
   labels <- c(if (type != "hazard") "Kaplan-Meier" else if (smooth) "Data (smoothed)" else
@@ -2495,7 +2495,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 
 # The Kaplan-Meier cumulative hazard, -log S, of each group against time, both
 # on log scales, in one panel: steps at the event times where S is above 0,
-# to the group's last time when S stays above 0. A color per group, with a
+# to the group's last time when S stays above 0. A colour per group, with a
 # legend when there are groups.
 .pex_plot_cloglog <- function(dat) {
   G <- max(1L, length(dat$levels))
@@ -3488,7 +3488,7 @@ print.pex_bootstrap <- function(x, ...) {
 #' treatment. Each patient's survival without the treatment is
 #' \eqn{U = T_{off} + e^{\psi} T_{on}}{U = T_off + exp(psi) T_on}, from the
 #' times off and on it; \eqn{\psi} is the value at which U does not differ
-#' between the randomized arms (the log-rank statistic is 0), found on a grid
+#' between the randomised arms (the log-rank statistic is 0), found on a grid
 #' and refined by bisection, and its 95% interval the values at which the
 #' statistic is -1.96 and 1.96. With each patient's administrative censoring
 #' time, the counterfactual times are recensored at
@@ -3500,12 +3500,12 @@ print.pex_bootstrap <- function(x, ...) {
 #' @param data A data frame with a row per patient.
 #' @param time,event The columns of the observed time and event (1, or 0 if
 #'   censored).
-#' @param arm The column of the randomized arm, with two values.
+#' @param arm The column of the randomised arm, with two values.
 #' @param experimental The value of `arm` of the experimental arm.
 #' @param treated_time The column of each patient's time on the experimental
 #'   treatment (0 for control patients who did not switch), at most their time.
 #' @param censor_time Optional column of each patient's administrative
-#'   censoring time (from randomization to the data cut-off), at least their
+#'   censoring time (from randomisation to the data cut-off), at least their
 #'   time, for recensoring; without it the times are not recensored.
 #' @param interval The range of \eqn{\psi} searched.
 #'

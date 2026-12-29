@@ -7,7 +7,7 @@
 random_stream(stream_size = 100, strict = FALSE)
 }
 \arguments{
-\item{stream_size}{Length of the vector of random uniform values to initialize}
+\item{stream_size}{Length of the vector of random uniform values to initialise}
 
 \item{strict}{Logical (default \code{FALSE}). When \code{TRUE}, \code{draw_n()} throws an
 error if the stream is exhausted instead of regenerating with a warning.}
@@ -22,7 +22,7 @@ Creates an environment (similar to R6 class) of random uniform numbers to be dra
 This function creates an environment object that behaves similar to an R6 class
 but offers more speed vs. an R6 class.
 
-The object is always initialized (see example below) to a specific vector of
+The object is always initialised (see example below) to a specific vector of
 random uniform values. The user can then call the object with \code{obj$draw_number(n)},
 where n is an integer, and will return the first n elements of the created
 vector of uniform values. It will automatically remove those indexes from the

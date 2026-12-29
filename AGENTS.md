@@ -6,7 +6,7 @@ assistants alike. Claude reads it through CLAUDE.md. Contributors start with
 
 ## What PExEasy is
 
-PExEasy 1.0.0 (not yet released) builds, checks and analyzes the decision
+PExEasy 1.0.0 (not yet released) builds, checks and analyses the decision
 models that health technology assessment (HTA) needs, in the browser, free,
 with every result reproducible in R. It is an R package whose point-and-click
 app (shiny, bslib) also runs as a static web app (Shinylive and webR) at
@@ -44,6 +44,7 @@ Rscript tools/dev/checks.R                              # before each commit
 Rscript tools/dev/function_index.R                      # after adding or moving functions
 Rscript tools/dev/decisions.R new "Title"               # record a decision
 Rscript tools/dev/news.R "Bullet text (#12)."           # a NEWS.md bullet in its place
+Rscript tools/dev/uk_spelling.R check [files]           # US spellings (UK English, D382)
 Rscript tools/build_pexeasy_web.R docs/app              # the web app
 ```
 
@@ -57,7 +58,8 @@ Kept word for word from the owner's instructions. Where they name a file
 that has moved, read the new place: `.claude/CLAUDE.md` is now this file,
 CLAUDE.md and [dev/STATUS.md](dev/STATUS.md); `progress.md` is
 [dev/progress.md](dev/progress.md); the function locations are
-[dev/function-index.md](dev/function-index.md).
+[dev/function-index.md](dev/function-index.md). "Use US English" is
+replaced by UK English (below, under Spelling; D382).
 
 ### Key commands
 Be careful with segfault errors when running bash or powershell and executing R code, likely caused by either Rcpp or by very long commands (you may want to create temporary scripts instead or similar).
@@ -150,14 +152,22 @@ Write high quality, efficient code as if the code failing could imply human life
   bslib, jsonlite and base R's packages; desktop-only packages are reached
   through `getExportedValue()`, and a test scans for others (D113). One
   source, two builds: every change runs in R and in the browser.
+- **Spelling.** UK English with -ise and -yse (organise, analyse,
+  modelling, colour, centre, licence as a noun), in everything people read,
+  comments and the project's records (the owner, 29 December 2026; D382).
+  Names in code, proper names and the titles of published works keep their
+  spelling. `Rscript tools/dev/uk_spelling.R check` lists US spellings; the
+  checks look at the lines a branch adds.
 - **Never.** Infectious-disease or transmission models; meta-analysis and
   evidence synthesis (a separate project); languages other than English in
   the app.
 - **Safety.** Formulas are sandboxed (a whitelist of calls, no `$` or `[[`);
   saved files and simulation states are read as data, never run as code.
-- **Privacy.** Models stay in the user's browser. Pushed content names the
-  owner only in the credit note "made by Claude, from the ideas of Muhammad
-  Aaqib Shamim"; the contact is support@ipen.page. Never commit secrets or
+- **Privacy.** Models stay in the user's browser. Pushed content does not
+  name the owner; the credit note reads "made by Claude, under the ideas of
+  the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of
+  Pharmacology, All India Institute of Medical Sciences, Jodhpur", as on
+  IPEN.Page (D383); the contact is support@ipen.page. Never commit secrets or
   `.claude/settings.local.json`.
 - **Naming.** Exported functions start with `pex_` (also `run_pexeasy()`,
   `pexeasy_app()` and conversion helpers such as `rescale_prob()`); internal

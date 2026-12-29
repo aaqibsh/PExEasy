@@ -110,7 +110,7 @@ test_that("the samples panel is in the expert view's parameters page", {
                     "smp_note", "smp_remove_set", "smp_remove") %in% ids))
 })
 
-test_that("the view switch and the welcome dialog are buttons, not inputs", {
+test_that("the view switch and the welcome dialogue are buttons, not inputs", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- .pex_ui()

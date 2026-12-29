@@ -19,7 +19,7 @@
 # The methods of the Calibration card; "auto" leaves the choice to
 # pex_calibrate().
 # Numbers typed in one box, separated by spaces or semicolons, as the
-# budget dialog takes them (D206): numeric(0) for a blank box, NA where a
+# budget dialogue takes them (D206): numeric(0) for a blank box, NA where a
 # piece is not a number in decimal notation (a comma is never one).
 .pex_number_list <- function(text) {
   text <- trimws(paste(text, collapse = " "))
@@ -135,7 +135,7 @@
                       entry_values = "ev_strategy", start_values = "start_strategy",
                       node_probabilities = "np_strategy", node_payoffs = "nv_strategy")
   # The inputs of the analysis settings (D83). The discount rate of the
-  # population is shown in percent.
+  # population is shown in per cent.
   analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
                         psa_target_se = "psa_target_se",
                         psa_wtp_max = "wtp_max", th_low = "threshold_low",
@@ -495,7 +495,7 @@
       # A text box drops line breaks and a text area writes them as "\n": each
       # is given the text the browser will report.
       # The changes of the discount rates (D249, D261): numbers separated by
-      # commas, the rates in percent, a missing one blank.
+      # commas, the rates in per cent, a missing one blank.
       later_text <- function(v, scale) {
         v <- v %||% NA_real_
         if (all(is.na(v))) return("")
@@ -650,8 +650,8 @@
     fit_page <- .pex_fit_server(input, output, session, model, set_model, show_model)
 
     # Opening another model asks first if the current one has changes that
-    # are not saved. The question replaces the Start a new model dialog;
-    # without it, the dialog closes here.
+    # are not saved. The question replaces the Start a new model dialogue;
+    # without it, the dialogue closes here.
     replace_model <- function(m, app = NULL) {
       if (!shiny::isolate(unsaved())) {
         shiny::removeModal()
@@ -885,7 +885,7 @@
       change_settings(discount_effects = input$set_disc_effects / 100)
     }, ignoreInit = TRUE)
     # Rates that change after some years (D249), in one or more steps (D261):
-    # numbers separated by commas, an empty box none, the rates in percent.
+    # numbers separated by commas, an empty box none, the rates in per cent.
     after_inputs <- c(set_disc_after = "discount_after",
                       set_disc_costs_after = "discount_costs_after",
                       set_disc_effects_after = "discount_effects_after",
@@ -1245,7 +1245,7 @@
         if (r$pass && !last) shiny::actionButton("ex_next", "Next step", class = "mt-2"),
         if (r$pass && last) shiny::p(class = "mt-2", shiny::strong("Exercise complete.")))
     })
-    # Start a new model: a dialog asks for the type, states, strategies and
+    # Start a new model: a dialogue asks for the type, states, strategies and
     # time settings (D64).
     nm_states_default <- c(markov = "Healthy\nSick\nDead",
                            psm = "Progression-free\nProgressed\nDead",
@@ -1962,7 +1962,7 @@
                         error = function(e) sub("^pex_distribution\\(\\): ", "",
                                                 conditionMessage(e))))
       }
-      # Experts' judgments pooled (D260): lines "name: values" at the
+      # Experts' judgements pooled (D260): lines "name: values" at the
       # percentiles given; the pool's distribution, with the whole elicitation
       # kept for the plot.
       if (from == "elicit") {
@@ -3689,7 +3689,7 @@
                                                     class = "btn-primary")),
         easyClose = TRUE))
     })
-    # The funnel and the uptake fill the dialog's boxes (D268).
+    # The funnel and the uptake fill the dialogue's boxes (D268).
     shiny::observeEvent(input$bs_fill_eligible, {
       num <- \(id) .pex_number_list(input[[id]])
       e <- tryCatch(pex_eligible(num("bs_pop"), num("bs_frac") / 100, years = num("bs_years"),
@@ -4406,7 +4406,7 @@
                         format(signif(cm$calculations$time[t], 6)), " to ",
                         format(signif(.pex_cycle_times(model()$settings)[t + 1L], 6)), ".")))
     })
-    # Find and replace in every formula (D341): the dialog lists what would
+    # Find and replace in every formula (D341): the dialogue lists what would
     # change as the text is typed; Replace changes it in one step that Undo
     # takes back.
     shiny::observeEvent(input$fr_open, {
@@ -4472,7 +4472,7 @@
       shiny::showNotification(paste0("Replaced in ", n, if (n == 1L) " formula." else
                                        " formulas.", " Undo takes it back."), type = "message")
     })
-    # Ready-made pieces (D345): the dialog is made from the model as it is
+    # Ready-made pieces (D345): the dialogue is made from the model as it is
     # when opened; the strategies it asks about must still be the model's.
     pc_strategies <- character(0)
     shiny::observeEvent(input$pc_open, {
@@ -4633,7 +4633,7 @@
         kind,
         ae = {
           if (!identical(m$strategies$name, pc_strategies)) {
-            stop("the strategies have changed: open the dialog again.", call. = FALSE)
+            stop("the strategies have changed: open the dialogue again.", call. = FALSE)
           }
           p <- vapply(seq_along(pc_strategies), \(k) num(paste0("pc_ae_p_", k)), numeric(1))
           pex_add_adverse_event(m, input$pc_ae_event %||% "", stats::setNames(p, pc_strategies),
@@ -4846,7 +4846,7 @@
       text <- strsplit(trimws(text), "[,; ]+")[[1L]]
       rates <- .pex_as_number(text) / 100
       if (!length(rates) || anyNA(rates) || any(rates < 0 | rates >= 1)) {
-        shiny::showNotification(paste("Give the discount rates in percent a year, from 0 to",
+        shiny::showNotification(paste("Give the discount rates in per cent a year, from 0 to",
                                       "below 100, separated by commas, such as 1.5, 0."),
                                 type = "warning")
         return()
@@ -5048,7 +5048,7 @@
                "Choosing each subgroup's best strategy instead of", shiny::strong(e$best_for_all),
                "for everyone is worth", shiny::strong(paste(cur, format(signif(e$evic, 4),
                                                                       big.mark = ","))),
-               "per person at the threshold (the expected value of individualized care).")
+               "per person at the threshold (the expected value of individualised care).")
     })
     output$sg_runs <- shiny::renderTable({
       r <- sg_res()
@@ -5980,7 +5980,7 @@
       m
     }
     # Save model, the Save button of the navigation bar and the web version's
-    # dialog for running a simulation (D146) save the same file, which is
+    # dialogue for running a simulation (D146) save the same file, which is
     # then the model as last saved.
     # The file also keeps the display choices and page 6a's data and choices
     # (D83, D77), and says when it holds patient data; links leave them out.

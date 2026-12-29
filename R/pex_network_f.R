@@ -504,7 +504,7 @@ print.pex_network <- function(x, ...) {
 
 # The joint probability of the nodes `query` with the evidence: `hard`, states
 # of nodes (decisions included), and `soft`, likelihoods of the states of
-# nodes. Returns the array over `query` (in its order, unnormalized) and the
+# nodes. Returns the array over `query` (in its order, unnormalised) and the
 # probability of the evidence, by variable elimination over the nodes that
 # matter (the ancestors of the query and the evidence).
 .pex_net_joint <- function(net, query, hard = character(0), soft = list()) {
@@ -717,7 +717,7 @@ pex_network_cases <- function(net, cases, nodes = NULL) {
 
 #' Solve an influence diagram
 #'
-#' Finds the policy that maximizes the expected net monetary benefit
+#' Finds the policy that maximises the expected net monetary benefit
 #' (willingness to pay x effects - costs) of an influence diagram: for each
 #' decision, the option to choose given what is known when it is made (the
 #' chance nodes observed before it, those its options revealed and the earlier

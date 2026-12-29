@@ -392,8 +392,8 @@ summary_results_sim <- function(out = results[[1]], arm = NULL, wtp = 50000,
 #' @param wtp Willingness to pay to have INMB
 #'
 #' @return A data frame with each sensitivity output per arm, in long
-#'   format: each analysis summarized as by [summary_results_sim()], over
-#'   its own simulations that ran (changed for PExEasy: WARDEN summarizes
+#'   format: each analysis summarised as by [summary_results_sim()], over
+#'   its own simulations that ran (changed for PExEasy: WARDEN summarises
 #'   every analysis over the first analysis's number of simulations); an
 #'   analysis with none that ran is left out.
 #' @export
@@ -579,7 +579,7 @@ extract_psa_result <- function(x, element) {
 #' @param interventions A character vector with the names of the
 #'   interventions to be used for the analysis: arms of the results, or
 #'   `NULL` for all of them
-#' @param sensitivity_used Integer signaling which sensitivity analysis to use
+#' @param sensitivity_used Integer signalling which sensitivity analysis to use
 #'
 #' @return A data frame with the CEAC results: for each threshold (as given)
 #'   and intervention, the share of the simulations that ran in which the
@@ -635,7 +635,7 @@ ceac_des <- function(wtp, results, interventions = NULL, sensitivity_used = 1) {
 #' @param interventions A character vector with the names of the
 #'   interventions to be used for the analysis: arms of the results, or
 #'   `NULL` for all of them
-#' @param sensitivity_used Integer signaling which sensitivity analysis to use
+#' @param sensitivity_used Integer signalling which sensitivity analysis to use
 #'
 #' @return A data frame with the EVPI results: one row for each threshold,
 #'   `wtp` and `evpi`, over the simulations that ran (changed for PExEasy:

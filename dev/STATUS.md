@@ -1,28 +1,33 @@
 # Status
 
-28 December 2026. PExEasy 1.0.0, not yet released. The live site,
+29 December 2026. PExEasy 1.0.0, not yet released. The live site,
 https://pexeasy.ipen.page, runs main; Claude's working branch is
 `claude/magical-faraday-im7csx`.
 
 ## Where things stand
 
-- Phase 1 of D379, this structure (D380), was merged into main on 28
-  December (pull request 3). Main's protection, pull requests only with the
-  check `pkgdown` required, waits on the owner's settings (T29), since
-  GitHub refuses it to Claude; set by the owner on 28 December. Phase 3,
-  the five largest files split (D381), is the second pull request of 28
-  December. Testing waits until the website, its look included, is final;
-  until then changes go live as their pull requests merge (the owner, 28
-  December). Then phase 2: the checks before v1.0.0
-  ([testing.md](testing.md);
-  master list T1 to T7, then the owner's items T11 to T14 and T18, and the
-  pilot T16). Phase 4: the release of v1.0.0, then the development version
+- The structure of D379 (D380) and the five largest files split (D381) are
+  on main (pull requests 3 and 4, 28 December); main takes pull requests
+  only, with the check `pkgdown` required (set by the owner). On 29
+  December: UK spelling everywhere (D382) and the credit note as on
+  IPEN.Page (D383), one pull request.
+- Now: the live Excel model (MASTER item 72), before the testing pass, as
+  the owner chose on 29 December: every model type formulas can express,
+  DSA and PSA by Excel's data tables, simulations by a macro that replays
+  PExEasy's random numbers, checked in LibreOffice here. It goes live in
+  stages, a pull request each.
+- Testing waits until the website, its look included, is final; until then
+  changes go live as their pull requests merge (the owner, 28 December).
+  Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
+  list T1 to T7, then the owner's items T11 to T14 and T18, and the pilot
+  T16). Phase 4: the release of v1.0.0, then the development version
   1.0.0.9000.
 - The last full testing pass was on 22 December 2026 (11.9). Since then,
-  over 330 commits added tests that were written but not run (D157).
+  over 330 commits added tests that were written but not run (D157); the
+  decision tree tests have 4 errors from them (dev/progress.md).
 - A side chat writes the website's story (home page, a "Why PExEasy" page,
-  a launch video) on `claude/side-homepage`, waiting for the owner's approval
-  of its outline. Its branch merges here when done.
+  a launch video) on `claude/side-homepage`, in UK spelling, waiting for the
+  owner's approval of its draft. Its branch merges here when done.
 
 ## The plan
 
@@ -56,5 +61,5 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   walkthroughs; `shiny::testServer()` covers most other flows.
 - The web version: `tools/check_pexeasy_web.R` covers the start, three
   examples, two DSAs, the PSA, report, methods, files, a link, the curve
-  card, the digitizer, samples, a PSA from files, a simulation's files and
+  card, the digitiser, samples, a PSA from files, a simulation's files and
   the About card; the JavaScript files have no unit tests.

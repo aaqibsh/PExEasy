@@ -419,7 +419,7 @@
   a
 }
 
-# The number of cycles of the time horizon, rounded as D64's dialog rounds.
+# The number of cycles of the time horizon, rounded as D64's dialogue rounds.
 .pex_wizard_n_cycles <- function(a) {
   years <- if (identical(a$horizon, "lifetime")) .pex_wizard_max_age - a$age else a$horizon
   round(years / .pex_wizard_cycles[[a$cycle]]$length)

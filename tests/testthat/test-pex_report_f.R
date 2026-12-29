@@ -930,7 +930,7 @@ test_that("a simulation's report shows its survival, results by time horizon and
   expect_false(grepl("after each cycle", html, fixed = TRUE))
 })
 
-test_that("the report summarizes each variable of the patient data", {
+test_that("the report summarises each variable of the patient data", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("ipd_sim")
   m$settings$patients <- 20L

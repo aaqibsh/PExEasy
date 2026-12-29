@@ -58,7 +58,7 @@ saved file or a link. Messages name the section and the row in plain words.
 A model is a list of tables (data frames) and settings, of class
 `pex_model`: the sections and the columns of each, with their defaults, are
 in `.pex_cols` (`pex_model_f.R`). `pex_model()` builds one and
-normalizes every table to those columns, so a column added to a section in
+normalises every table to those columns, so a column added to a section in
 `.pex_cols` reaches every model, file and link at once.
 `pex_validate()` runs the checks of the model's type and returns a table of
 errors and warnings; `pex_run()` checks, prepares (`.pex_prepare()`) and

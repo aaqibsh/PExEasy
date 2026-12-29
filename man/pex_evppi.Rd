@@ -22,7 +22,7 @@ pex_evppi(
 
 \item{parameters}{Names of the parameters, one EVPPI each; or a list
 whose elements are a parameter's name or the names of a group of
-parameters, labeled by the list's names (an unnamed group by its
+parameters, labelled by the list's names (an unnamed group by its
 parameters joined with " + "). By default every parameter with a
 distribution, then every usable group of the model's
 \code{parameter_groups} that the PSA has enough samples for.}
@@ -45,7 +45,7 @@ group's mean net benefit taking the place of the regression's fitted
 values (items 171), or one of three other regressions (item 148):
 \code{"mars"}, multivariate adaptive regression splines (Friedman 1991), with
 hinge functions of the parameters and their pairwise products chosen by
-generalized cross-validation; \code{"bart"}, Bayesian additive regression trees
+generalised cross-validation; \code{"bart"}, Bayesian additive regression trees
 (Chipman, George and McCulloch 2010), the posterior mean of a sum of 50
 trees after 250 draws of burn-in and 500 kept, from the first 3,000
 samples, its draws from \code{seed}; and \code{"inla"}, the INLA-SPDE approach of

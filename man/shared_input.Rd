@@ -7,7 +7,7 @@
 shared_input(expr, constrained = NULL)
 }
 \arguments{
-\item{expr}{A value or expression to initialize the shared input with.
+\item{expr}{A value or expression to initialise the shared input with.
 The expression is evaluated immediately.}
 
 \item{constrained}{Logical. If \code{TRUE}, creates a shared environment-backed
@@ -31,7 +31,7 @@ wrapper pointing to the same shared state.
 internal state). Subsequent modifications on clones do not affect the
 original object or its aliases.}
 \item{$reset()}{Returns a new wrapper whose value is restored to the
-original initialization value. In both modes this creates an independent
+original initialisation value. In both modes this creates an independent
 fresh state.}
 \item{$fork(n)}{Creates \code{n} independent deep clones as a list. Useful for
 generating multiple isolated copies quickly.}

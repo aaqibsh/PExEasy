@@ -208,10 +208,10 @@ async function openApp(context, base, visit, folder, engine) {
   }
 
   try {
-    // A first visit asks for a view; the dialog takes a choice once it has
+    // A first visit asks for a view; the dialogue takes a choice once it has
     // finished appearing. A return visit keeps the view chosen before.
     if (visit === "first visit") {
-      await waitUntil("the welcome dialog", () => frame.evaluate(() => {
+      await waitUntil("the welcome dialogue", () => frame.evaluate(() => {
         const dialog = document.querySelector("#pex-welcome.show .modal-dialog");
         return dialog !== null && getComputedStyle(dialog).transform === "none";
       }), (shown) => shown);
@@ -249,8 +249,8 @@ async function openApp(context, base, visit, folder, engine) {
   } catch (e) {
     report(false, visit + ": " + e.message);
     const shown = await frame.evaluate(() => Array.from(document.querySelectorAll(".modal.show"),
-      (modal) => modal.id || "a dialog without id")).catch(() => ["unreadable"]);
-    note(visit + ": dialogs open, " + (shown.length ? shown.join(", ") : "none"));
+      (modal) => modal.id || "a dialogue without id")).catch(() => ["unreadable"]);
+    note(visit + ": dialogues open, " + (shown.length ? shown.join(", ") : "none"));
     const file = path.join(folder, engine + "-" + visit.replace(/\W+/g, "-") + ".png");
     await page.screenshot({ path: file, fullPage: true }).catch(() => undefined);
     note(visit + ": screenshot " + file);

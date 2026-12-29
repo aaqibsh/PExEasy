@@ -6,12 +6,15 @@
 #    lines at most 102 characters, roxygen lines at most 80. WARDEN's files
 #    keep their own style, and lines that only moved are not checked again.
 # 2. No function defined twice in R/.
-# 3. No e-mail address in added lines but the project's support address,
+# 3. No new e-mail address in added lines but the project's support address,
 #    the commit trailers' noreply addresses, those of DESCRIPTION and the
-#    reserved example domains.
+#    reserved example domains (an address in a line that was rewritten is
+#    not new).
 # 4. NEWS.md bullets on one line each.
 # 5. The function index and the decisions' index up to date.
 # 6. pkgdown::check_pkgdown(), when pkgdown is installed.
+# 7. UK spelling (D382) in the lines added: prose, comments and messages, as
+#    tools/dev/uk_spelling.R reads them.
 # Run from the repository's root; it fails (status 1) when a check fails.
 args <- commandArgs(trailingOnly = TRUE)
 base <- if (length(args)) args[[1L]] else "origin/main"
@@ -93,6 +96,8 @@ email_re <- "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
 desc <- readLines("DESCRIPTION", warn = FALSE)
 allowed <- unique(c("support@ipen.page", "noreply@anthropic.com", "noreply@github.com",
                     unlist(regmatches(desc, gregexpr(email_re, desc)))))
+# An address already in the lines a change rewrote is not new.
+allowed <- c(allowed, unlist(regmatches(removed, gregexpr(email_re, removed))))
 found <- regmatches(texts, gregexpr(email_re, texts))
 for (k in which(lengths(found) > 0L)) {
   others <- setdiff(found[[k]], allowed)
@@ -120,6 +125,18 @@ if (requireNamespace("pkgdown", quietly = TRUE)) {
   if (!is.null(res)) note("pkgdown::check_pkgdown(): ", res)
 } else {
   message("pkgdown is not installed: its check was skipped.")
+}
+
+# 7. UK spelling in the lines added.
+uk <- new.env()
+sys.source("tools/dev/uk_spelling.R", envir = uk)
+for (f in unique(files[!moved])) {
+  if (!file.exists(f)) next
+  hits <- uk$uk_find(f, only = nums[files == f & !moved])
+  for (k in seq_len(nrow(hits))) {
+    note(sprintf("%s:%d: %s is US spelling; UK: %s (D382; a line that must keep it says uk-spelling: skip)",
+                 f, hits$line[k], hits$word[k], hits$uk[k]))
+  }
 }
 
 if (length(problems)) {

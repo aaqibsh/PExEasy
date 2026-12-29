@@ -1036,7 +1036,7 @@ test_that("qtimecov(), adj_val() and next_event_time() are checked and written f
   expect_des_check(named, "Items", "'at' is a reserved name")
 })
 
-test_that("adj_val()'s vectorized is checked and written for WARDEN with a check of its values", {
+test_that("adj_val()'s vectorised is checked and written for WARDEN with a check of its values", {
   e <- .pex_des_rename(quote(adj_val(time, next_event_time(), 1/12, u[floor(at) + 1],
                                      discount_effects, vectorized = TRUE)))
   expect_identical(e$vectorized_f, TRUE)
@@ -1823,7 +1823,7 @@ beds_model <- function(constrained = TRUE, units = "n_beds") {
     outcomes = data.frame(variable = "q", kind = "qaly"))
 }
 
-test_that("a simulation's resources and its constrained setting are normalized and saved", {
+test_that("a simulation's resources and its constrained setting are normalised and saved", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("beds_sim")
   expect_named(m$resources, c("name", "description", "kind", "expression"))

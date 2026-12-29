@@ -927,9 +927,9 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     c("", "Emergency room", "hospital", "c_er"),
     c("", "Relief in ER", "probability", "C"),
     c("", "Relief in ER", "qaly", "u_er * days / 365.25"),
-    c("", "Hospitalization", "probability", "p_admitted"),
-    c("", "Hospitalization", "hospital", "c_admission"),
-    c("", "Hospitalization", "qaly", "u_endures * days / 365.25"))
+    c("", "Hospitalisation", "probability", "p_admitted"),
+    c("", "Hospitalisation", "hospital", "c_admission"),
+    c("", "Hospitalisation", "qaly", "u_endures * days / 365.25"))
   pex_model(
     name = "Migraine: sumatriptan versus caffeine/ergotamine",
     description = paste(
@@ -980,7 +980,7 @@ pex_tree_rollback <- function(model, strategy = NULL) {
       dsa_high = c(rep(NA, 8), 0.647, rep(NA, 6))),
     nodes = data.frame(
       name = c("Attack", "Relief", "No recurrence", "Recurrence", "No relief",
-               "Endures attack", "Emergency room", "Relief in ER", "Hospitalization"),
+               "Endures attack", "Emergency room", "Relief in ER", "Hospitalisation"),
       description = c("A migraine attack, treated with the strategy's drug",
                       "The attack is relieved within 2 hours", "",
                       "The attack comes back and a second dose relieves it",
@@ -1488,7 +1488,7 @@ pex_diagnostic_tree <- function(tests, strategies, prevalence, rule = "all", out
             parameters = parameters, nodes = nodes, node_values = nv)
 }
 
-# The app's dialog for diagnostic test strategies (D290).
+# The app's dialogue for diagnostic test strategies (D290).
 .pex_diagnostic_dialog <- function() {
   shiny::modalDialog(
     title = "Build diagnostic test strategies", size = "l",
@@ -1511,7 +1511,7 @@ pex_diagnostic_tree <- function(tests, strategies, prevalence, rule = "all", out
                             shiny::actionButton("dx_create", "Create", class = "btn-primary")))
 }
 
-# The tree from the dialog's answers.
+# The tree from the dialogue's answers.
 .pex_diagnostic_from_dialog <- function(input) {
   rows <- function(text, n, what) {
     lines <- trimws(strsplit(text %||% "", "\n")[[1L]])

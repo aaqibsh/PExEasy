@@ -56,7 +56,7 @@ Considered and not given a row:
 
 **1. TreeAge Pro Healthcare** (Commercial desktop). Version checked: 2026 R2 (help: What's New).
 
-- License and price: Commercial. Store list prices: annual license US$660 (academic, non-profit, government) or US$760 (commercial); perpetual US$2,050 / US$2,300 plus maintenance US$425 a year; student research US$400; 6-month student coursework US$75.
+- Licence and price: Commercial. Store list prices: annual licence US$660 (academic, non-profit, government) or US$760 (commercial); perpetual US$2,050 / US$2,300 plus maintenance US$425 a year; student research US$400; 6-month student coursework US$75.
 - Platform: Windows and macOS desktop; TPWeb (tpweb.treeage.com) shares models for review in a browser.
 - Interface: Visual tree and Markov editor with wizards; Object Interface (Java, VBA, C++) and Python scripting inside models; Excel links.
 - Model types: Decision trees, Markov cohort models, partitioned survival, patient-level microsimulation, discrete event simulation (no resource constraints), budget impact (with maintenance).
@@ -64,7 +64,7 @@ Considered and not given a row:
 
 **2. Microsoft Excel (with VBA)** (Commercial desktop). Version checked: Microsoft 365 (current documentation).
 
-- License and price: Commercial (Microsoft 365 subscription or Office license); price varies by plan and region.
+- Licence and price: Commercial (Microsoft 365 subscription or Office licence); price varies by plan and region.
 - Platform: Windows and macOS desktop; Excel for the web (VBA macros cannot run there).
 - Interface: Spreadsheet formulas, What-If Analysis (Data Tables, Goal Seek, Scenario Manager), Solver; VBA, Office Scripts and Python in Excel.
 - Model types: General-purpose: any cohort, tree, partitioned survival or patient-level model can be programmed; nothing health-economic is built in.
@@ -72,31 +72,31 @@ Considered and not given a row:
 
 **3. @RISK and DecisionTools Suite (Lumivero, formerly Palisade)** (Excel add-in). Version checked: @RISK 8 (online help v8).
 
-- License and price: Commercial. Shop list prices (annual): @RISK Professional US$2,900, Industrial US$3,500; DecisionTools Suite Professional US$3,680, Industrial US$4,790; student DecisionTools Suite US$115.
+- Licence and price: Commercial. Shop list prices (annual): @RISK Professional US$2,900, Industrial US$3,500; DecisionTools Suite Professional US$3,680, Industrial US$4,790; student DecisionTools Suite US$115.
 - Platform: Windows only (Excel for Windows; not Excel for Mac or the web).
-- Interface: Excel add-in: distribution functions in cells, dialogs and graphs; Excel Developer Kit (XDK); PrecisionTree (in the Suite) draws decision trees.
+- Interface: Excel add-in: distribution functions in cells, dialogues and graphs; Excel Developer Kit (XDK); PrecisionTree (in the Suite) draws decision trees.
 - Model types: Adds Monte Carlo simulation to any Excel model; decision trees through PrecisionTree.
 - Main documentation: <https://help-risk.lumivero.com/v8/en/@RISK/Function/Distribution-Functions.htm>
 
 **4. Oracle Crystal Ball** (Excel add-in). Version checked: 11.1.3 (documentation last published 31 Oct 2025; feature details from the 11.1.2 User's Guide).
 
-- License and price: Commercial; price on request.
+- Licence and price: Commercial; price on request.
 - Platform: Windows (Microsoft Excel add-in).
 - Interface: Excel add-in with assumption/forecast cells, tools (Tornado Chart, Decision Table, Scenario Analysis, Batch Fit, Correlation Matrix, Bootstrap), Developer Kit.
-- Model types: Adds Monte Carlo simulation and optimization (OptQuest) to any Excel model.
+- Model types: Adds Monte Carlo simulation and optimisation (OptQuest) to any Excel model.
 - Main documentation: <https://docs.oracle.com/cd/F54702_01/index.htm>
 
 **5. Simul8 (Minitab)** (General-purpose simulation). Version checked: Simul8 2025 (system requirements updated 4 Feb 2025).
 
-- License and price: Commercial subscription plans (Project, Business, Twin); price on request; education pricing.
+- Licence and price: Commercial subscription plans (Project, Business, Twin); price on request; education pricing.
 - Platform: Windows desktop; Simul8 for the web (Chrome, Edge or Safari; the route for Mac users).
 - Interface: Visual flow-diagram DES builder; Visual Logic scripting; COM automation from VBA or Python; Excel connections.
-- Model types: Discrete event simulation with resources and queues; health-economic outcomes are coded by the modeler.
+- Model types: Discrete event simulation with resources and queues; health-economic outcomes are coded by the modeller.
 - Main documentation: <https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/experiment-builder/>
 
 **6. AnyLogic** (General-purpose simulation). Version checked: 8.9.11 (15 Dec 2026).
 
-- License and price: Commercial (University Researcher, Professional); free Personal Learning Edition for education and self-education.
+- Licence and price: Commercial (University Researcher, Professional); free Personal Learning Edition for education and self-education.
 - Platform: Windows, macOS, Linux; models can be run in AnyLogic Cloud in a browser.
 - Interface: Visual multimethod editor (process flowcharts, statecharts, stock-and-flow) plus Java code.
 - Model types: Discrete event, agent-based and system dynamics models (and combinations).
@@ -104,15 +104,15 @@ Considered and not given a row:
 
 **7. Arena (Rockwell Automation)** (General-purpose simulation). Version checked: 16.20.02 (system requirements page, read via search-engine extract).
 
-- License and price: Commercial; free size-limited student version; academic lab licenses.
+- Licence and price: Commercial; free size-limited student version; academic lab licences.
 - Platform: Windows 10/11 and Windows Server.
-- Interface: Flowchart of building blocks; OptQuest optimization add-on.
+- Interface: Flowchart of building blocks; OptQuest optimisation add-on.
 - Model types: Discrete event simulation with queues and resources; Markov models have been implemented as simulations.
 - Main documentation: <https://www.rockwellautomation.com/en-ca/products/software/arena-simulation/support/system-requirements.html>
 
 **8. Amua** (Free desktop GUI). Version checked: 0.3.6 (GitHub release, Aug 2026).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: Java desktop application (any OS with a Java VM).
 - Interface: Graphical tree and Markov editor with an expression language; export to R, Python, C++ and Java.
 - Model types: Decision trees and Markov models (cohort or individual-level Monte Carlo); DES and multi-method microsimulation listed as planned.
@@ -120,7 +120,7 @@ Considered and not given a row:
 
 **9. OpenMarkov** (Free desktop GUI). Version checked: 0.4.0 (tutorial 0.4.0).
 
-- License and price: Free; open source, but the bundled sensitivity-analysis plug-in is free and not open source; described as a research prototype.
+- Licence and price: Free; open source, but the bundled sensitivity-analysis plug-in is free and not open source; described as a research prototype.
 - Platform: Java 17 desktop application.
 - Interface: Graphical editor for probabilistic graphical models (Bayesian networks, influence diagrams, Markov influence diagrams).
 - Model types: Decision trees/influence diagrams and Markov influence diagrams (cohort state-transition) with cost-effectiveness analysis.
@@ -128,7 +128,7 @@ Considered and not given a row:
 
 **10. SilverDecisions** (Free web GUI). Version checked: 1.2.1 (GitHub tag).
 
-- License and price: Free, open source (LGPL-3); developed at the Warsaw School of Economics (EU Horizon 2020 funding).
+- Licence and price: Free, open source (LGPL-3); developed at the Warsaw School of Economics (EU Horizon 2020 funding).
 - Platform: Runs in a web browser.
 - Interface: Point-and-click decision tree editor with mathjs expressions and code blocks.
 - Model types: Decision trees only, with single- or two-criteria (cost-effectiveness) evaluation.
@@ -136,7 +136,7 @@ Considered and not given a row:
 
 **11. hēRo3 (with the hēRomod engine)** (Commercial web platform). Version checked: Web platform (site 2024); engine heRomod on GitHub (last commit Feb 2026).
 
-- License and price: Commercial cloud service (Avalere Health / Health Economics in R Online, LLC); price on request. Engine R packages heRomod (GPL >= 3) and herosurv (AGPL >= 3) are open source.
+- Licence and price: Commercial cloud service (Avalere Health / Health Economics in R Online, LLC); price on request. Engine R packages heRomod (GPL >= 3) and herosurv (AGPL >= 3) are open source.
 - Platform: Web browser; calculations run in R on an AWS virtual private cloud.
 - Interface: Models created, populated and run in a browser; results displayed or exported.
 - Model types: Markov cohort and partitioned survival models (per Avalere); engine also supports budget-impact inflows.
@@ -144,7 +144,7 @@ Considered and not given a row:
 
 **12. BaseCase (Certara)** (Commercial web platform). Version checked: Fact sheet 2026; Data Studio add-on announced Oct 2019.
 
-- License and price: Commercial software as a service; price on request.
+- Licence and price: Commercial software as a service; price on request.
 - Platform: Web, mobile and desktop apps (iOS, Android, Windows), with offline access.
 - Interface: No-code drag-and-drop builder of interactive value tools; R scripts in the Data Studio add-on.
 - Model types: Interactive value communication tools: budget impact and cost-effectiveness calculators, usually from existing Excel models; Data Studio (2019) adds Markov and DES simulations.
@@ -152,7 +152,7 @@ Considered and not given a row:
 
 **13. heemod (R)** (R package). Version checked: 1.1.1 (CRAN, 2026-12-04).
 
-- License and price: Free, open source (GPL >= 3).
+- Licence and price: Free, open source (GPL >= 3).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R functions; models can also be specified in CSV/Excel tables (run_model_tabular).
 - Model types: Markov cohort models (homogeneous, non-homogeneous, semi-Markov via state time) and partitioned survival models.
@@ -160,7 +160,7 @@ Considered and not given a row:
 
 **14. hesim (R)** (R package). Version checked: 0.5.8 (CRAN, 2026-01-13).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: R (Windows, macOS, Linux); C++ core.
 - Interface: R6 classes and functions.
 - Model types: Cohort discrete-time state transition, N-state partitioned survival, individual-level continuous-time state transition (Markov and semi-Markov).
@@ -168,15 +168,15 @@ Considered and not given a row:
 
 **15. dampack (R)** (R package). Version checked: 1.0.2.1000 (CRAN, 2024-09-30).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R functions.
-- Model types: None: analyses and visualizes outputs of a user's model (ICERs, DSA, PSA, VOI).
+- Model types: None: analyses and visualises outputs of a user's model (ICERs, DSA, PSA, VOI).
 - Main documentation: <https://cran.r-project.org/web/packages/dampack/refman/dampack.html>
 
 **16. BCEA and BCEAweb (R)** (R package and web app). Version checked: BCEA 2.4.83 (CRAN, 2025-11-26); BCEAweb (book chapter).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: R (Windows, macOS, Linux); BCEAweb online or locally.
 - Interface: R functions; BCEAweb point-and-click web interface.
 - Model types: None: post-processes simulations of costs and effects (e.g. MCMC output).
@@ -184,7 +184,7 @@ Considered and not given a row:
 
 **17. voi (R)** (R package). Version checked: 1.0.3 (CRAN, 2024-09-16).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R functions.
 - Model types: None: value-of-information analysis from PSA output or a model function.
@@ -192,7 +192,7 @@ Considered and not given a row:
 
 **18. survHE (R)** (R package). Version checked: 2.0.52 (CRAN, 2026-11-16).
 
-- License and price: Free, open source (GPL >= 3).
+- Licence and price: Free, open source (GPL >= 3).
 - Platform: R (Windows, macOS, Linux); Bayesian modules survHEinla and survHEhmc from R-universe.
 - Interface: R functions.
 - Model types: Survival analysis for health economic models (frequentist and Bayesian), with PSA of curves and export to Excel; simple three-state multi-state model.
@@ -200,7 +200,7 @@ Considered and not given a row:
 
 **19. flexsurv with flexsurvcure (R)** (R package). Version checked: flexsurv 2.4.0 (CRAN, 2026-12-08); flexsurvcure 1.3.3 (CRAN, 2025-02-15).
 
-- License and price: Free, open source (GPL >= 2).
+- Licence and price: Free, open source (GPL >= 2).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R functions.
 - Model types: Parametric survival and multi-state model estimation and prediction (not a CEA model builder).
@@ -208,7 +208,7 @@ Considered and not given a row:
 
 **20. rdecision (R)** (R package). Version checked: 1.3.1 (CRAN, 2026-07-31).
 
-- License and price: Free, open source (GPL-3).
+- Licence and price: Free, open source (GPL-3).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R6 classes (graph-theoretic decision trees and semi-Markov models).
 - Model types: Decision trees and semi-Markov cohort models (with temporary states).
@@ -216,7 +216,7 @@ Considered and not given a row:
 
 **21. WARDEN (R)** (R package). Version checked: 2.0.6 (CRAN, 2026-07-23).
 
-- License and price: Free, open source (GPL >= 3).
+- Licence and price: Free, open source (GPL >= 3).
 - Platform: R (Windows, macOS, Linux); C++ event queue.
 - Interface: R functions with delayed expressions.
 - Model types: Discrete event simulation with or without resource constraints; Markov/semi-Markov and hybrid models in the same framework.
@@ -224,7 +224,7 @@ Considered and not given a row:
 
 **22. simmer (R)** (R package). Version checked: 4.4.7 (CRAN, 2024-09-28).
 
-- License and price: Free, open source (GPL >= 2).
+- Licence and price: Free, open source (GPL >= 2).
 - Platform: R (Windows, macOS, Linux); C++ core.
 - Interface: R trajectory API.
 - Model types: Generic process-oriented DES (resources, queues, priorities); health-economic outcomes coded by the user.
@@ -232,7 +232,7 @@ Considered and not given a row:
 
 **23. SAVI (Sheffield Accelerated Value of Information)** (Free web app). Version checked: 2.2.1 (2025-02-11).
 
-- License and price: Free web app; code under the BSD 3-clause license; R package for local use.
+- Licence and price: Free web app; code under the BSD 3-clause licence; R package for local use.
 - Platform: Web browser (R Shiny).
 - Interface: Upload CSV files of PSA parameters, costs and effects.
 - Model types: None: VOI and PSA summaries from any model's PSA output.
@@ -240,7 +240,7 @@ Considered and not given a row:
 
 **24. DARTH tools (darthtools, darthpack and tutorials)** (R packages and tutorials). Version checked: darthtools 0.4.1 (GitHub); darthpack 0.2.0 (GitHub/Zenodo).
 
-- License and price: Free, open source (darthtools MIT).
+- Licence and price: Free, open source (darthtools MIT).
 - Platform: R (Windows, macOS, Linux).
 - Interface: R functions and a coding framework (darthpack); peer-reviewed tutorials in Medical Decision Making.
 - Model types: Cohort state-transition (time-independent and time-dependent), partitioned survival, microsimulation and DES (tutorials); decision trees through the companion OpenTree package.
@@ -248,10 +248,10 @@ Considered and not given a row:
 
 **25. IPDfromKM (R package and Shiny app)** (R package and web app). Version checked: 0.1.10 (CRAN, 2020-11-11); Shiny app 1.2.3.0 (2022).
 
-- License and price: Free, open source (GPL-2).
+- Licence and price: Free, open source (GPL-2).
 - Platform: R (Windows, macOS, Linux) and a free web app.
 - Interface: R functions; point-and-click Shiny app.
-- Model types: None: digitizes published Kaplan-Meier curves and reconstructs IPD.
+- Model types: None: digitises published Kaplan-Meier curves and reconstructs IPD.
 - Main documentation: <https://cran.r-project.org/web/packages/IPDfromKM/refman/IPDfromKM.html>
 
 ## 3. Feature matrix
@@ -320,7 +320,7 @@ Key: **DT** Decision tree; **Mkv** Markov cohort (state transition) model; **TDe
 | DARTH tools | P | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | Y | ? | Y | ? | ? | ? | ? | Y | ? | Y | Y | ? |
 | IPDfromKM | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | Y | Y | N | N | N | N | N | N |
 
-Key: **PTab** Parameter table with probability distributions; **Nor** Distribution: normal; **Bet** Distribution: beta; **Gam** Distribution: gamma; **LN** Distribution: lognormal; **Uni** Distribution: uniform; **Tri** Distribution: triangular; **PERT** Distribution: PERT (beta-PERT); **Dir** Distribution: Dirichlet; **Trc** Truncated distributions; **Cor** Correlated parameter sampling; **Ext** External sample sets (e.g. MCMC or NMA output); **Look** Lookup tables; **Life** Built-in life tables / background mortality; **UNrm** Age-adjusted utility norms; **SFit** Parametric survival fitting; **Spl** Royston-Parmar spline survival models; **Cure** Cure models; **SAvg** Survival model averaging; **Dig** Kaplan-Meier curve digitization (from an image); **IPD** IPD reconstruction from K-M curves (Guyot-type); **Wane** Treatment-effect waning; **Cal** Calibration (optimization or Bayesian); **Infl** Cost inflation / currency conversion; **HCC** Half-cycle / within-cycle correction options; **Disc** Different discount rates for costs and effects; **DVar** Discount rates that change over time.
+Key: **PTab** Parameter table with probability distributions; **Nor** Distribution: normal; **Bet** Distribution: beta; **Gam** Distribution: gamma; **LN** Distribution: lognormal; **Uni** Distribution: uniform; **Tri** Distribution: triangular; **PERT** Distribution: PERT (beta-PERT); **Dir** Distribution: Dirichlet; **Trc** Truncated distributions; **Cor** Correlated parameter sampling; **Ext** External sample sets (e.g. MCMC or NMA output); **Look** Lookup tables; **Life** Built-in life tables / background mortality; **UNrm** Age-adjusted utility norms; **SFit** Parametric survival fitting; **Spl** Royston-Parmar spline survival models; **Cure** Cure models; **SAvg** Survival model averaging; **Dig** Kaplan-Meier curve digitisation (from an image); **IPD** IPD reconstruction from K-M curves (Guyot-type); **Wane** Treatment-effect waning; **Cal** Calibration (optimisation or Bayesian); **Infl** Cost inflation / currency conversion; **HCC** Half-cycle / within-cycle correction options; **Disc** Different discount rates for costs and effects; **DVar** Discount rates that change over time.
 
 ### C. Analyses
 
@@ -352,7 +352,7 @@ Key: **PTab** Parameter table with probability distributions; **Nor** Distributi
 | DARTH tools | P | ? | ? | ? | ? | ? | P | Y | ? | Y | Y | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | Y |
 | IPDfromKM | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N | N |
 
-Key: **ICER** ICERs with dominance, extended dominance and efficiency frontier; **NMB** Net monetary / net health benefit; **DSA** One-way DSA and tornado diagram; **Thr** Threshold analysis; **2W** Two-way sensitivity analysis; **Scn** Scenario analysis; **PSA** PSA with cost-effectiveness plane; **CEAC** Cost-effectiveness acceptability curve (CEAC); **CEAF** Cost-effectiveness acceptability frontier (CEAF); **ELC** Expected loss curves; **EVPI** EVPI; **EVPPI** EVPPI; **EVSI** EVSI; **ENBS** Expected net benefit of sampling / research prioritization; **LHS** Latin hypercube sampling; **Sub** Subgroup / heterogeneity analysis; **DCEA** Distributional cost-effectiveness analysis (equity); **Sev** NICE severity modifier / QALY shortfall; **Shr** Budget impact with market shares and uptake; **VBP** Value-based pricing / price threshold (headroom); **MCDA** Multi-criteria decision analysis; **Trial** Trial-based CEA (bootstrapping or regression); **Conv** PSA convergence checks; **Verif** Built-in model verification / validation checks.
+Key: **ICER** ICERs with dominance, extended dominance and efficiency frontier; **NMB** Net monetary / net health benefit; **DSA** One-way DSA and tornado diagram; **Thr** Threshold analysis; **2W** Two-way sensitivity analysis; **Scn** Scenario analysis; **PSA** PSA with cost-effectiveness plane; **CEAC** Cost-effectiveness acceptability curve (CEAC); **CEAF** Cost-effectiveness acceptability frontier (CEAF); **ELC** Expected loss curves; **EVPI** EVPI; **EVPPI** EVPPI; **EVSI** EVSI; **ENBS** Expected net benefit of sampling / research prioritisation; **LHS** Latin hypercube sampling; **Sub** Subgroup / heterogeneity analysis; **DCEA** Distributional cost-effectiveness analysis (equity); **Sev** NICE severity modifier / QALY shortfall; **Shr** Budget impact with market shares and uptake; **VBP** Value-based pricing / price threshold (headroom); **MCDA** Multi-criteria decision analysis; **Trial** Trial-based CEA (bootstrapping or regression); **Conv** PSA convergence checks; **Verif** Built-in model verification / validation checks.
 
 ### D. Outputs and reporting
 
@@ -416,7 +416,7 @@ Key: **Plot** Standard plots (trace, tornado, CE plane, CEAC, EVPPI); **Rep** Au
 | DARTH tools | N | Y | P | Y | Y | Y | ? | ? | ? | ? | Y | Y | ? | ? | P |
 | IPDfromKM | Y | Y | Y | Y | Y | Y | ? | ? | Y | P | Y | ? | ? | ? | ? |
 
-Key: **GUI** Graphical no-code interface; **Scr** Scripting / programming interface; **Web** Runs in a web browser; **OS** Runs on Windows, macOS and Linux; **OSS** Open source; **Free** Free of charge (license and price in note); **Shar** Collaboration / cloud sharing; **Undo** Undo, version history or model comparison; **Imp** Import of models or inputs from other tools or files; **XVal** Published cross-validation against other tools; **Docs** Documentation and tutorials; **Tch** Teaching features or materials; **Lang** Interface languages other than English; **Par** Parallel computing; **HTA** Known acceptance by HTA agencies.
+Key: **GUI** Graphical no-code interface; **Scr** Scripting / programming interface; **Web** Runs in a web browser; **OS** Runs on Windows, macOS and Linux; **OSS** Open source; **Free** Free of charge (licence and price in note); **Shar** Collaboration / cloud sharing; **Undo** Undo, version history or model comparison; **Imp** Import of models or inputs from other tools or files; **XVal** Published cross-validation against other tools; **Docs** Documentation and tutorials; **Tch** Teaching features or materials; **Lang** Interface languages other than English; **Par** Parallel computing; **HTA** Known acceptance by HTA agencies.
 
 ### Summary counts
 
@@ -460,15 +460,15 @@ Counts over the 88 features. They show how much was documented and found, not qu
 - TreeAge Pro: the help site is large and was searched by topic. Features not found (CEAF, EVSI, a scenario manager, interface languages) are `Not verified`, not absent; truncation and PowerPoint output are `Partial` because only workarounds were found. Its 2026 releases added survival fitting to K-M tables, Markov calibration, Latin hypercube sampling and correlated inputs, so older reviews understate it.
 - SAVI: the app page lists its outputs; CEAF and EVSI were not mentioned and are `Not verified`.
 - OpenMarkov: the 0.4.0 tutorial covers CEA, PSA, CEAC and EVPI; the deterministic sensitivity-analysis plug-in was not examined in detail.
-- Excel price: Microsoft's product page refused automated access, so the license note gives no figure.
+- Excel price: Microsoft's product page refused automated access, so the licence note gives no figure.
 - Crystal Ball: feature details were read in the 11.1.2 User's Guide (2011); the 11.1.3 documentation index (2025) is current and may add features.
 
 **Where tools differ in how they implement a feature.**
 
 - EVPPI: nested two-loop Monte Carlo (TreeAge); regression metamodels (GAM, Gaussian process, INLA-SPDE, BART, MARS) in voi, BCEA, SAVI and dampack (GAM or polynomial); Strong and Oakley's binning method (Amua); a single-parameter GAM in hēRomod. EVSI: regression, importance sampling and moment matching (voi), a GAM-based Gaussian approximation (dampack).
-- Calibration: optimization in TreeAge (to K-M targets), heemod (Nelder-Mead, BFGS, L-BFGS-B), Excel Solver, AnyLogic (genetic or OptQuest) and the OptQuest add-ons of Simul8, Arena and Crystal Ball; approximate Bayesian computation in Amua; Bayesian calibration with IMIS in darthpack.
+- Calibration: optimisation in TreeAge (to K-M targets), heemod (Nelder-Mead, BFGS, L-BFGS-B), Excel Solver, AnyLogic (genetic or OptQuest) and the OptQuest add-ons of Simul8, Arena and Crystal Ball; approximate Bayesian computation in Amua; Bayesian calibration with IMIS in darthpack.
 - Cycle corrections: half-cycle and within-cycle options (TreeAge), life-table/trapezoid versus beginning/end counting (heemod), trapezoid or Riemann sums (hesim), separate options for populations, costs and QALYs (rdecision), transitions at the beginning, middle or end of a cycle (OpenMarkov), Simpson's 1/3 rule (darthtools).
-- Survival: TreeAge fits distributions (exponential, Weibull, generalized gamma and others) to K-M tables and specifies cure curves as combinations; flexsurv and survHE fit many distributions, splines and (flexsurvcure) cure models; heemod, hesim, hēRo3 and WARDEN use fits made elsewhere. "Model averaging" is user-weighted mixing in heemod and herosurv and structural PSA weights in BCEA; none of the tools was found to compute AIC/BIC-weighted survival averages automatically.
+- Survival: TreeAge fits distributions (exponential, Weibull, generalised gamma and others) to K-M tables and specifies cure curves as combinations; flexsurv and survHE fit many distributions, splines and (flexsurvcure) cure models; heemod, hesim, hēRo3 and WARDEN use fits made elsewhere. "Model averaging" is user-weighted mixing in heemod and herosurv and structural PSA weights in BCEA; none of the tools was found to compute AIC/BIC-weighted survival averages automatically.
 - Background mortality: built-in mortality data was found only in heemod (WHO rates, cached for high-income countries) and the hēRomod engine; elsewhere the user supplies tables (TreeAge, Excel) or expected hazards (flexsurv).
 - ICERs: TreeAge, dampack, BCEA, heemod, Amua, OpenMarkov and SilverDecisions handle dominance or an efficiency frontier; hesim reports pairwise ICERs against a comparator; WARDEN reports ICERs and rdecision's vignettes compute them, but neither documents dominance or a frontier.
 - PSA plots: the Excel add-ins and general simulation tools produce Monte Carlo output and generic scatter plots; a cost-effectiveness plane or CEAC has to be built from it, hence `Partial`.

@@ -157,7 +157,7 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
     bslib::layout_columns(
       col_widths = c(4, 8),
       shiny::div(
-        # The page as the modeler designed it (items 218, 238, 239).
+        # The page as the modeller designed it (items 218, 238, 239).
         shiny::conditionalPanel(
           "output.pr_designed",
           bslib::card(
@@ -227,7 +227,7 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
 }
 
 .pex_present_server <- function(input, output, session, model, set_model, push_grid) {
-  # The page as the modeler designed it (items 218, 238, 239).
+  # The page as the modeller designed it (items 218, 238, 239).
   output$pr_designed <- shiny::reactive(nrow(.pex_present_design(model())) > 0L)
   shiny::outputOptions(output, "pr_designed", suspendWhenHidden = FALSE)
   scenario_on <- shiny::reactiveVal(NULL)

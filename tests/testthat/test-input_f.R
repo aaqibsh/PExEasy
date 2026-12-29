@@ -180,7 +180,7 @@ test_that("Create indicators works correctly",{
 
 
 
-test_that("Pick values vectorized work correctly",{
+test_that("Pick values vectorised work correctly",{
   expect_equal(
     pick_val_v(base = list(2,3,c(2, 3, 4)),
                psa =sapply(1:3,
@@ -612,7 +612,7 @@ test_that("luck_adj adjusts luck correctly", {
   adj <- luck_adj(prevsurv = 0.8, cursurv = 0.6, luck = 0.9, condq = TRUE)
   expect_true(adj > 0 & adj < 1)
   
-  # Test vectorized adjustment
+  # Test vectorised adjustment
   adj_vec <- luck_adj(prevsurv = c(0.8, 0), cursurv = c(0.6, 0.5), luck = c(0.9, 0.8), condq = TRUE)
   expect_equal(length(adj_vec), 2)
   expect_equal(adj_vec[2], 0.8)
@@ -626,11 +626,11 @@ test_that("luck_adj adjusts luck correctly", {
 # Random Streams ----------------------------------------------------------
 
 
-test_that("random_stream initializes correctly", {
+test_that("random_stream initialises correctly", {
   random_stream_instance <- random_stream(10)
   
   expect_type(random_stream_instance, "environment")
-  expect_equal(length(random_stream_instance$stream), 10, info = "The stream should initialize with 10 elements")
+  expect_equal(length(random_stream_instance$stream), 10, info = "The stream should initialise with 10 elements")
 })
 
 test_that("draw_n draws correct number of elements", {
@@ -1320,7 +1320,7 @@ test_that("pick_val_v grouped mode: sens_iterator match updates value correctly"
   expect_equal(result$c, 4)
 })
 
-test_that("pick_val_v binary mode: indicator_psa behavior unchanged by grouped fix", {
+test_that("pick_val_v binary mode: indicator_psa behaviour unchanged by grouped fix", {
   set.seed(1)
   psa1 <- rnorm(1, 0, 0.1)
   psa2 <- rnorm(1, 0, 0.1)

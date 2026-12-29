@@ -26,11 +26,11 @@ This function performs the luck adjustment automatically for the user, returning
 Luck is interpreted in the same fashion as is standard in R (higher luck, higher time to event).
 
 Note that if TTE is predicted using a conditional quantile function (e.g., conditional gompertz, conditional quantile weibull...) \code{prevsurv} and \code{cursurv}
-are the unconditional survival using the "previous" parametrization but at the previous time for \code{presurv} and at the current time for \code{cursurv}.
-For other distributions, \code{presurv} is the survival up to current time using the previous parametrization, and \code{cursurv}
-is the survival up to current time using the current parametrization.
+are the unconditional survival using the "previous" parametrisation but at the previous time for \code{presurv} and at the current time for \code{cursurv}.
+For other distributions, \code{presurv} is the survival up to current time using the previous parametrisation, and \code{cursurv}
+is the survival up to current time using the current parametrisation.
 
-Note that the advantage of the conditional quantile function is that it does not need the new parametrization to update the luck,
+Note that the advantage of the conditional quantile function is that it does not need the new parametrisation to update the luck,
 which makes this approach computationally more efficient.
 This function can also work with vectors, which could allow to update multiple lucks in a single approach, and it can preserve names
 

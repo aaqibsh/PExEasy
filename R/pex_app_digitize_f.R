@@ -1,4 +1,4 @@
-# The digitizer of page 6a: a Kaplan-Meier curve read off its figure (D128).
+# The digitiser of page 6a: a Kaplan-Meier curve read off its figure (D128).
 # The figure stays in the browser (pex-digitize.js), which sends the
 # positions clicked, in the image's pixels; R keeps the axes and the points,
 # works out times and survival, and tells the browser what to draw.
@@ -235,7 +235,7 @@
 }
 
 # The step function of a curve traced from a click, in pixels. `runs` holds,
-# for each column of the region, the rows of the curve's color as
+# for each column of the region, the rows of the curve's colour as
 # c(top, bottom, top, bottom, ...), from the browser; a run covers its rows
 # from `top` to `bottom + 1`. From the click, the trace follows the run at
 # the curve's level column by column, right and then left: a run longer than
@@ -483,7 +483,7 @@
   as.numeric(size)
 }
 
-# The digitizer's logic. Returns the state for tests: the image's size, the
+# The digitiser's logic. Returns the state for tests: the image's size, the
 # axes' clicks, the next of them, the points (pixels), the points before
 # each change (the last 100, for Undo) and the row of a refused point.
 .pex_dg_server <- function(input, output, session) {
@@ -561,7 +561,7 @@
     }
   })
 
-  # A trace from the runs of the curve's color that the browser read in the
+  # A trace from the runs of the curve's colour that the browser read in the
   # region: its points are added, as one change, but those within a pixel
   # of a point there. A drop out of the region's bottom is a drop to
   # survival 0 where the time axis lies at 0, within 2 pixels.

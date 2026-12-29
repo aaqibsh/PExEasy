@@ -1,6 +1,6 @@
-# A model's sections read and normalized: numbers, text, tables, functions -----
+# A model's sections read and normalised: numbers, text, tables, functions -----
 
-# Normalization -------------------------------------------------------------------
+# Normalisation -------------------------------------------------------------------
 
 .pex_text <- function(x) {
   if (length(x) == 0L) return(character(0))

@@ -21,7 +21,7 @@ comparator, at \code{wtp}), \code{"inc_cost"}, \code{"inc_qaly"}, \code{"cost"} 
 
 \item{parameters}{Names of the parameters, one EVPPI each; or a list
 whose elements are a parameter's name or the names of a group of
-parameters, labeled by the list's names (an unnamed group by its
+parameters, labelled by the list's names (an unnamed group by its
 parameters joined with " + "). By default every parameter with a
 distribution, then every usable group of the model's
 \code{parameter_groups} that the PSA has enough samples for.}

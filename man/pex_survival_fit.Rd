@@ -45,7 +45,7 @@ or \code{upper}, the columns of the element \code{cure_fraction}.}
 
 \item{standardize}{A data frame of people, with a column for each covariate
 of the fit, such as the trial's patients: each curve is then the mean of
-their curves (a standardized or marginal curve, as flexsurv's
+their curves (a standardised or marginal curve, as flexsurv's
 \code{standsurv()} gives), for a varied population rather than one set of
 covariate values. Each row of \code{newdata} sets the covariates it names for
 everyone, such as the treatment arm, who keep their other covariates;
@@ -68,7 +68,7 @@ cure model, \code{cure_fraction};
 \item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock}; for
 a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \code{link};
 for a spline, \code{knots}, its knots on log time; \code{relative = TRUE}
-for a fit with background hazards; and, for standardized curves,
+for a fit with background hazards; and, for standardised curves,
 \code{standardized}, the number of people;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
 \code{log_likelihood}, \code{aic}, \code{bic} (with the number of people, as

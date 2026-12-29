@@ -53,7 +53,7 @@ future plan the session has set, such as a cluster of computers
 the model's scenarios (see the \code{scenarios} argument of \code{\link[=pex_model]{pex_model()}}) for
 the PSA of that scenario: exactly the PSA of
 \code{pex_apply_scenario(model, scenario)}. A parameter whose value the
-scenario changes keeps its distribution and standard error, centered on
+scenario changes keeps its distribution and standard error, centred on
 the new value (its mean; its median for lognormal and its mode for
 triangular and PERT distributions); a uniform distribution is drawn from
 its minimum to its maximum, and a parameter of a set of samples from its

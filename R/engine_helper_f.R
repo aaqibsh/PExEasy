@@ -622,7 +622,7 @@ expand_evts_bwd <- function(data, time_points, reset_columns = NULL) {
   
   data[,evt_id := .I]
   
-  # Get the relevant time_points for each evttime and prevtime, vectorized
+  # Get the relevant time_points for each evttime and prevtime, vectorised
   relevant_timepoints <- lapply(1:nrow(data), function(i) {
     time_points[time_points < data$evttime[i] & time_points > data$prevtime[i]]
   })
@@ -693,7 +693,7 @@ expand_evts_fwd <- function(data, time_points, reset_columns = NULL) {
   data[,evt_id := .I]
   
 
-  # Get the relevant time_points for each evttime and nexttime, vectorized
+  # Get the relevant time_points for each evttime and nexttime, vectorised
   # relevant_timepoints <- lapply(1:nrow(data), function(i) {
   #   time_points[time_points > data$evttime[i] & time_points < data$nexttime[i]]
   # })
@@ -890,7 +890,7 @@ compute_outputs_timseq <- function(freq,
                                               "lys_undisc", "qalys_undisc",  "costs_undisc"))
   
   
-  # Organize and create output -----------------------------------------------------------
+  # Organise and create output -----------------------------------------------------------
   
   timed_output <- list()
   
@@ -1070,7 +1070,7 @@ compute_outputs <- function(patdata,input_list) {
     if(!is.null(input_list$uc_lists$cycle_inputs)){as.vector(outer(input_list$uc_lists$cycle_inputs, c("undisc"), paste, sep="_"))}
   )
   
-  #Use the data.table to initialize values
+  #Use the data.table to initialise values
   patdata_dt[, prevtime := data.table::shift(evttime, fill = 0)]
   n_row <- nrow(patdata_dt)
   boundary_start <- c(TRUE, patdata_dt$pat_id[-1L] != patdata_dt$pat_id[-n_row] |
@@ -1205,7 +1205,7 @@ compute_outputs <- function(patdata,input_list) {
                                           "lys","qalys","costs",
                                           "lys_undisc", "qalys_undisc",  "costs_undisc"))
   
-  # Organize and create output -----------------------------------------------------------
+  # Organise and create output -----------------------------------------------------------
   
   final_output <- list()
   
@@ -1289,7 +1289,7 @@ compute_outputs <- function(patdata,input_list) {
   } else if (input_list$ipd==2) {
     #Get names of columns that will be used, 
     other_cols <- c("pat_id", "arm")
-    #Columns that will not be summarized (event related columns, time and total_)
+    #Columns that will not be summarised (event related columns, time and total_)
     cols_to_rm <- colnames(patdata_dt)[grepl("total_",colnames(patdata_dt)) | colnames(patdata_dt) %chin% c("evtname", "evttime", "prevtime")]
     patdata_dt[,number_events:=1]
     #Numeric columns only

@@ -88,7 +88,7 @@
     }
   })
   shiny::observeEvent(input[[paste0(id, "_dblclick")]], zoom(NULL))
-  # The plot in the colors of the setting Plot colors (D306), set for its
+  # The plot in the colours of the setting Plot colours (D306), set for its
   # drawing only, as R's options are shared by every session of the process.
   plain <- draw
   draw <- function() {

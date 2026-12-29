@@ -1820,7 +1820,7 @@ shared_decr <- function(obj, delta = 1) {
 #' The mode is determined either by the explicit argument `constrained`, or
 #' by inheriting the value of a `constrained` variable in the parent frame.
 #'
-#' @param expr A value or expression to initialize the shared input with.
+#' @param expr A value or expression to initialise the shared input with.
 #'   The expression is evaluated immediately.
 #' @param constrained Logical. If `TRUE`, creates a shared environment-backed
 #'   object. If `FALSE`, creates an immutable copy-on-modify object.
@@ -1842,7 +1842,7 @@ shared_decr <- function(obj, delta = 1) {
 #'     internal state). Subsequent modifications on clones do not affect the
 #'     original object or its aliases.}
 #'   \item{$reset()}{Returns a new wrapper whose value is restored to the
-#'     original initialization value. In both modes this creates an independent
+#'     original initialisation value. In both modes this creates an independent
 #'     fresh state.}
 #'   \item{$fork(n)}{Creates `n` independent deep clones as a list. Useful for
 #'     generating multiple isolated copies quickly.}
@@ -2036,7 +2036,7 @@ add_reactevt <- function(.data = NULL, name_evt, input) {
 
 #' Creates an environment (similar to R6 class) of random uniform numbers to be drawn from
 #'
-#' @param stream_size Length of the vector of random uniform values to initialize
+#' @param stream_size Length of the vector of random uniform values to initialise
 #' @param strict Logical (default `FALSE`). When `TRUE`, `draw_n()` throws an
 #'   error if the stream is exhausted instead of regenerating with a warning.
 #'
@@ -2048,7 +2048,7 @@ add_reactevt <- function(.data = NULL, name_evt, input) {
 #' This function creates an environment object that behaves similar to an R6 class
 #' but offers more speed vs. an R6 class.
 #' 
-#' The object is always initialized (see example below) to a specific vector of
+#' The object is always initialised (see example below) to a specific vector of
 #'  random uniform values. The user can then call the object with `obj$draw_number(n)`,
 #'  where n is an integer, and will return the first n elements of the created
 #'  vector of uniform values. It will automatically remove those indexes from the
@@ -2213,7 +2213,7 @@ add_tte <- function(.data=NULL,arm, evts, other_inp = NULL,input){
 #' # Calculate adjusted value without discounting
 #' adj_val(0, 4, by = 1, expression = vec[floor(.time + bs_age)])
 #' adj_val(0, 4, by = 1, expression = .time * 1.1)
-#' #same result since .time * 1.1 can be vectorized w.r.t time
+#' #same result since .time * 1.1 can be vectorised w.r.t time
 #' adj_val(0, 4, by = 1, expression = .time * 1.1, vectorized_f = TRUE)
 #'
 #' # Calculate adjusted value with discounting

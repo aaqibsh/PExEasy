@@ -30,7 +30,7 @@ the same order) and a column per parameter, named by the parameter.}
 by default the column names of \code{cost} (or of \code{effect}).}
 
 \item{wtp}{Willingness-to-pay threshold per QALY, the default of the
-functions that analyze the PSA, as a model's setting.}
+functions that analyse the PSA, as a model's setting.}
 
 \item{comparator}{The strategy the others are compared with, or \code{NA} for
 the first.}
@@ -47,7 +47,7 @@ those draws would then reuse.}
 }
 \value{
 A \code{pex_psa} object (see \code{\link[=pex_run_psa]{pex_run_psa()}}) whose \code{model} is not a
-model but a list of what the functions that analyze a PSA read:
+model but a list of what the functions that analyse a PSA read:
 \code{strategies}, \code{settings} (\code{wtp}, \code{comparator} and \code{currency}),
 \code{parameters} (\code{name}, \code{description} and \code{dist}, \code{"fixed"} for a
 parameter with one value and \code{"samples"} for the others) and

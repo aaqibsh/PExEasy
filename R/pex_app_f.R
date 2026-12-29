@@ -81,7 +81,7 @@ pexeasy_app <- function(model = NULL) {
   "may see the model.")
 
 # The Help page's card About PExEasy: what it is, how data is handled, what
-# the results may be used for, where to report problems, and the license
+# the results may be used for, where to report problems, and the licence
 # notice that GPL 3 asks an interactive program to show. Every link opens in
 # a new tab, the email address's too, so that the app never leaves its page.
 .pex_about_card <- function() {
@@ -103,11 +103,13 @@ pexeasy_app <- function(model = NULL) {
   }
   bslib::card(
     bslib::card_header("About PExEasy"),
-    shiny::p(paste0("PExEasy ", .pex_version(), " builds,"), "checks and analyzes health",
+    shiny::p(paste0("PExEasy ", .pex_version(), " builds,"), "checks and analyses health",
              "economic models without code: the decision models that health technology",
              "assessment needs (Markov models, partitioned survival models, decision trees",
              "and patient-level simulations), free, with every result reproducible in R. It",
-             "was made by Claude, from the ideas of Muhammad Aaqib Shamim."),
+             "was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr.",
+             "Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical",
+             "Sciences, Jodhpur."),
     shiny::h6("Your data"),
     data,
     shiny::h6("Using the results"),
@@ -123,7 +125,7 @@ pexeasy_app <- function(model = NULL) {
              ", which anyone can read: never post patient data, confidential prices or",
              "confidential models there. For anything private, write to",
              link(paste0("mailto:", .pex_contact), .pex_contact), "."),
-    shiny::h6("License"),
+    shiny::h6("Licence"),
     shiny::p("Copyright (C) 2026 the PExEasy authors. PExEasy's simulation engine is adapted",
              "from WARDEN 2.0.6, copyright (C) Javier Sanchez Alvarez, with contributions",
              "from Gabriel Lemyre and Valerie Aponte Ribero. PExEasy is free",
@@ -133,7 +135,7 @@ pexeasy_app <- function(model = NULL) {
              ". It comes with no warranty, to the extent permitted by law."))
 }
 
-# The web version's dialog for running a simulation in R on the user's
+# The web version's dialogue for running a simulation in R on the user's
 # computer (D146), where the site has no simulation engine or it could not be
 # installed (D181): the model file opened in PExEasy, for every result and
 # analysis, or the R script of its base case, both run by PExEasy (D174).
@@ -184,7 +186,7 @@ pexeasy_app <- function(model = NULL) {
 
 # Starter model -------------------------------------------------------------------------
 
-# The templates by decision problem of the Start a new model dialog (D210):
+# The templates by decision problem of the Start a new model dialogue (D210):
 # the starter model or an illustrative example.
 .pex_templates <- c(
   "Chronic disease: a treatment that prevents it (Markov)" = "chronic",
@@ -255,7 +257,7 @@ pexeasy_app <- function(model = NULL) {
   )
 }
 
-# New model from the answers of the Start a new model dialog (D64) ---------------------
+# New model from the answers of the Start a new model dialogue (D64) ---------------------
 
 # The names in a text box, one per line.
 .pex_lines <- function(text) {
@@ -267,7 +269,7 @@ pexeasy_app <- function(model = NULL) {
 # A model with these states, strategies and time settings and nothing else:
 # everyone starts in the first state, the last state is death and, in a
 # Markov model, people stay in their state until transitions are entered.
-# Stops with a message for the dialog when an answer cannot be used.
+# Stops with a message for the dialogue when an answer cannot be used.
 .pex_skeleton_model <- function(name, type, states, strategies, cycle_length,
                                 cycle_unit, horizon) {
   repeated <- .pex_stop_repeated
@@ -309,7 +311,7 @@ pexeasy_app <- function(model = NULL) {
     })
 }
 
-# Stops when a name of the dialog is used more than once.
+# Stops when a name of the dialogue is used more than once.
 .pex_stop_repeated <- function(x, what) {
   d <- x[duplicated(x)]
   if (length(d) > 0L) {
@@ -321,7 +323,7 @@ pexeasy_app <- function(model = NULL) {
 # A decision tree with these nodes and strategies (D119): the first node is
 # where everyone starts and the others are its branches. The last branch has
 # the probability C in every strategy, and the checks point out the others,
-# which have none yet. Stops with a message for the dialog when an answer
+# which have none yet. Stops with a message for the dialogue when an answer
 # cannot be used.
 .pex_skeleton_tree <- function(name, nodes, strategies) {
   if (length(nodes) < 2L) {
@@ -349,7 +351,7 @@ pexeasy_app <- function(model = NULL) {
 # of its reactions (D86): each patient starts with the first event at time 0
 # and the last one, death, at a time to enter, and their simulation ends at
 # death; a utility and a cost, to give formulas, are its outcomes. Stops with
-# a message for the dialog when an answer cannot be used.
+# a message for the dialogue when an answer cannot be used.
 .pex_skeleton_des <- function(name, events, strategies, patients) {
   if (length(events) < 2L) {
     stop("Enter at least two events, one per line: the first happens at the start and the ",

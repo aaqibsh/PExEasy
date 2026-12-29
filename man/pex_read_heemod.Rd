@@ -46,7 +46,7 @@ are for the people of \code{init}.
 
 What cannot be translated is kept as written, so that the model's checks
 point to it, and named in a warning: PSA distributions whose mean differs
-from the base case (PExEasy centers a distribution on the parameter's
+from the base case (PExEasy centres a distribution on the parameter's
 value), binomial and Poisson draws (taken as a beta and a gamma of the
 same mean and standard error), heemod's survival functions, \code{get_who_mr()}
 and text values.

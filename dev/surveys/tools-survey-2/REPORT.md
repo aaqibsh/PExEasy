@@ -1,10 +1,10 @@
-# Features of health economic modeling tools: a bottom-up documentary survey, and where PExEasy stands
+# Features of health economic modelling tools: a bottom-up documentary survey, and where PExEasy stands
 
 26 December 2026.
 
 ## Summary
 
-We surveyed 26 software tools for health economic modeling from their own
+We surveyed 26 software tools for health economic modelling from their own
 documentation, built the list of features they document from the bottom up,
 and then rated PExEasy against that list. Claude agents (an AI system)
 extracted 1,924 features from the tools' manuals, help pages, vignettes,
@@ -12,13 +12,13 @@ release notes and papers, read on 26 December 2026, and merged them into
 476 master features in 14 areas, with every merge, link and exclusion
 logged. No tool documents more than two-fifths of the list: TreeAge Pro
 Healthcare documents 190 of the features in full, Simul8 108, Amua 98, @RISK
-with the DecisionTools Suite 95 and AnyLogic 93, and most tools specialize
+with the DecisionTools Suite 95 and AnyLogic 93, and most tools specialise
 in a few areas. PExEasy, rated against the same list by the same rules, has
 259 of the features in full and 106 in part, but it was rated from its own
 code and documentation by its developer, while the other tools were rated
 from their documentation alone, so its count is not directly comparable
 with theirs. Its clearest gaps are the editing and decision-analysis
-features of the decision-tree tools, optimization, the features of
+features of the decision-tree tools, optimisation, the features of
 general-purpose simulation platforms, plots of the distribution of
 simulated outcomes, and the support and training of commercial vendors. A
 re-check of a random sample of the extracted features against their sources
@@ -35,19 +35,19 @@ are counted as present.
 
 ## 1. Background and aim
 
-Software for health economic and decision-analytic modeling ranges from
+Software for health economic and decision-analytic modelling ranges from
 commercial desktop programs and spreadsheet add-ins to general simulation
 platforms, free graphical tools, web platforms and R packages. Comparisons of
 such tools usually start from a list of features chosen by the authors, which
-favors the features of the tool they know best. A first survey of 25 tools
+favours the features of the tool they know best. A first survey of 25 tools
 for PExEasy (25 December 2026) did so, starting from PExEasy's own feature
 list, so that a feature that another tool has and PExEasy lacks could not
 appear.
 
 This survey reverses the order. Its aim is to describe which features health
-economic modeling tools document, building the list of features from the
+economic modelling tools document, building the list of features from the
 tools' own documentation, and to place PExEasy among them, with every
-judgment traceable to a source.
+judgement traceable to a source.
 
 ## 2. Methods
 
@@ -77,7 +77,7 @@ missed, ranked them by use and inventoried the top four. Tools were excluded
 by design when they were evidence synthesis or network meta-analysis tools
 (a separate project), infectious-disease transmission tools (outside
 PExEasy's scope), or general-purpose software without dedicated health
-economic modeling features. The decisions, with their reasons, are in
+economic modelling features. The decisions, with their reasons, are in
 `tool-selection.md`: DICE simulation was added; Python, MATLAB and Shiny were
 assessed and excluded; Excel was kept as pre-specified, as the reference
 platform for HTA models.
@@ -87,7 +87,7 @@ platform for HTA models.
 Six Claude research agents (an AI system, Anthropic), working in parallel,
 each inventoried a group of tools from the same written brief
 (`agent-brief.md`, kept verbatim). The sources were each tool's official
-documentation (manuals, help centers, reference indexes and function help,
+documentation (manuals, help centres, reference indexes and function help,
 vignettes, release notes, official feature pages) and peer-reviewed papers
 about the tool, read on 26 December 2026; pages had to be opened (a search
 snippet is not a source). The agents started from the source pages of the
@@ -98,7 +98,7 @@ one-sentence description, an area, how it is provided (built-in interface,
 built-in function or code, add-on or companion, user must program), its
 status (documented, partial, or marketing only) and the source page with a
 quote or paraphrase of at most 30 words. For each tool they recorded its
-version, maintainer, kind, license and price, platforms, the limits its
+version, maintainer, kind, licence and price, platforms, the limits its
 documentation states, and claims they could not confirm ("to test"), each
 with a check a person could carry out. Memory was not a source; silence was
 not taken as absence; there was no rating or comparison at this step. The
@@ -112,9 +112,9 @@ agents' areas. Because about 3,000 features are more than one agent can read
 at once, consolidation was done in two stages (protocol deviation 1). In the
 first, six agents each consolidated one group into candidate master features
 (`consolidate-brief.md`): features describing the same capability in
-different words were merged; capabilities a modeler would look for
+different words were merged; capabilities a modeller would look for
 separately were kept apart; a capability documented by one tool only was
-kept if relevant to modeling; general software capabilities and duplicates
+kept if relevant to modelling; general software capabilities and duplicates
 within a tool were left out with a reason; features whose only source was
 neither the tool's documentation nor a peer-reviewed paper about it were left
 out. In the second, one agent joined the six groups, merged duplicates across
@@ -124,7 +124,7 @@ documentation to the master features it concerns, as absent or restricted.
 A tool feature that bundles several capabilities was mapped to its main one;
 after the join, agents listed the other master features that its own text
 names (`bundle-brief.md`, protocol deviation 3), and each such link counts
-toward its tool's marks like a mapping. Every decision is in the logs:
+towards its tool's marks like a mapping. Every decision is in the logs:
 `merge-log.csv` (each tool feature and the master feature it went to, with
 the links of bundled features marked "also"), `exclusions.csv` (each tool feature left out,
 with its reason) and the agents' working files in `work/`.
@@ -174,7 +174,7 @@ hand in `to-test.md`.
    group, was restored before the join (`work/adjustments.csv`).
 5. The protocol's rule that programming or an add-on makes a mark Partial,
    which the script had not applied, applied before any rating, with an
-   agent's judgment of whether each add-on is part of the tool as surveyed;
+   agent's judgement of whether each add-on is part of the tool as surveyed;
    PExEasy's rating split among four agents.
 6. Three checks of the results, added after the results and changing no
    mark (`checks-brief.md`): a re-check of a random sample of the tools'
@@ -199,7 +199,7 @@ hand and the comparison page's data.
 Twenty-nine tools were assessed: the 25 pre-specified and four found by the
 search for tools the first survey missed. DICE simulation was included;
 Python, MATLAB and Shiny were excluded as general-purpose software without
-dedicated health economic modeling features (`tool-selection.md`; their
+dedicated health economic modelling features (`tool-selection.md`; their
 inventories are kept in `inventories/excluded/`). The 26 included tools gave
 1,924 features, of which 1,816 were documented,
 47 partial and 61 claimed only on marketing
@@ -251,7 +251,7 @@ spreadsheet's dynamic arrays, a document inspector or macro security), 16
 duplicates within a tool, 8 whose only source was not eligible (a Dutch HTA
 body's list of accepted R packages, examples in a NICE DSU technical support
 document, course materials) and 3 that were not capabilities (such as a
-study's judgment of a tool's ease of use); each is in `exclusions.csv` with
+study's judgement of a tool's ease of use); each is in `exclusions.csv` with
 its reason. One feature left out by one group was restored when the source
 rule was settled (protocol deviation 4).
 
@@ -266,11 +266,11 @@ nothing on the list (such as a file size).
 | A. Decision trees and decision analysis | 29 | Decision trees, influence diagrams and other decision networks are built and solved, with results such as roll-back values, optimal policies, risk profiles and multi-criteria choices. |
 | B. Cohort state-transition and partitioned survival models | 21 | Cohort Markov (state-transition) and partitioned survival models are set up through their states, transition probabilities, cycles, dependence on time, state values and within-cycle correction. |
 | C. Individual-level, discrete event and hybrid simulation | 43 | Individuals or entities are simulated by microsimulation, discrete event simulation or agent-based, system dynamics and hybrid methods, with sampled event times, patient characteristics, arrivals, resources and queues. |
-| D. Inputs, parameters and data | 19 | Model inputs are defined, computed and organized as named parameters, formulas, functions and lookup or life tables, or imported from files, spreadsheets and databases. |
-| E. Survival analysis and distribution fitting | 78 | Survival and other probability distributions are fitted to data and checked, survival is summarized, patient data are reconstructed from published curves, and survival curves become model inputs. |
-| F. Calibration, optimization and statistical analysis | 12 | Unknown parameters are calibrated to targets, decisions are optimized over a model, and data are analyzed with statistical methods inside the tool. |
+| D. Inputs, parameters and data | 19 | Model inputs are defined, computed and organised as named parameters, formulas, functions and lookup or life tables, or imported from files, spreadsheets and databases. |
+| E. Survival analysis and distribution fitting | 78 | Survival and other probability distributions are fitted to data and checked, survival is summarised, patient data are reconstructed from published curves, and survival curves become model inputs. |
+| F. Calibration, optimisation and statistical analysis | 12 | Unknown parameters are calibrated to targets, decisions are optimised over a model, and data are analysed with statistical methods inside the tool. |
 | G. Deterministic sensitivity and scenario analysis | 19 | Inputs or assumptions are varied deterministically in one-way, two-way and multi-way analyses, tornado and spider diagrams, threshold analyses, scenarios and structural sensitivity analyses. |
-| H. Probability distributions and probabilistic analysis | 53 | In probabilistic sensitivity analysis, uncertain inputs are drawn from distributions, with control of correlation, sampling, random numbers and the number of runs, and the results are summarized in tables and plots. |
+| H. Probability distributions and probabilistic analysis | 53 | In probabilistic sensitivity analysis, uncertain inputs are drawn from distributions, with control of correlation, sampling, random numbers and the number of runs, and the results are summarised in tables and plots. |
 | I. Value of information | 29 | The expected value of perfect, partial perfect and sample information is estimated by various methods, with the expected net benefit of sampling and value of information for populations and subgroups. |
 | J. Outcomes and economic evaluation results | 26 | Outcomes are counted and discounted, and strategies are compared by incremental analysis, net benefit at a willingness to pay, budget impact, subgroups and other types of evaluation. |
 | K. Model outputs, reports and export | 34 | Outputs besides the main results, such as traces, results over time, by state or by patient and simulation statistics, are presented in charts, reports and model documentation, and models and results are exported or shared. |
@@ -282,7 +282,7 @@ nothing on the list (such as a file size).
 Most master features are documented by few tools: before the links of
 bundled features were added, 154 of the 476 (32%) came from one tool
 only and the median was two tools; the most widely documented were a free
-and open-source license (17 tools), probabilistic sensitivity analysis (16),
+and open-source licence (17 tools), probabilistic sensitivity analysis (16),
 tutorials and worked examples (15), a library of probability distributions
 (14) and one-way sensitivity analysis (13).
 
@@ -350,7 +350,7 @@ every area. The general-purpose simulation platforms (Simul8, AnyLogic,
 Arena) document many features of interface, computing and individual-level
 simulation and few of survival analysis or value of information; the Excel
 add-ins (@RISK, Crystal Ball) document distributions, sensitivity analysis
-and optimization; the R packages each cover their own field, such as
+and optimisation; the R packages each cover their own field, such as
 flexsurv 44 of the 78 survival features, survHE 29 and voi 21 of the 29
 value-of-information features. The table of Yes marks per tool and area is
 in `results.md`.
@@ -370,7 +370,7 @@ and every mark names the function, app page or file that supports it
 | C. Individual-level, discrete event and hybrid simulation | 43 | 25 | 8 | 9 | 1 |
 | D. Inputs, parameters and data | 19 | 8 | 8 | 3 | 0 |
 | E. Survival analysis and distribution fitting | 78 | 41 | 19 | 18 | 0 |
-| F. Calibration, optimization and statistical analysis | 12 | 3 | 2 | 7 | 0 |
+| F. Calibration, optimisation and statistical analysis | 12 | 3 | 2 | 7 | 0 |
 | G. Deterministic sensitivity and scenario analysis | 19 | 11 | 7 | 1 | 0 |
 | H. Probability distributions and probabilistic analysis | 53 | 34 | 11 | 8 | 0 |
 | I. Value of information | 29 | 15 | 2 | 12 | 0 |
@@ -383,7 +383,7 @@ and every mark names the function, app page or file that supports it
 Its strongest areas are cohort and partitioned survival models (17 of 21),
 outcomes and economic evaluation results (22 of 26), probabilistic analysis
 (34 of 53) and survival analysis (41 of 78). Its weakest are decision trees
-and decision analysis (7 of 29), calibration, optimization and statistics
+and decision analysis (7 of 29), calibration, optimisation and statistics
 (3 of 12), value of information methods (15 of 29) and licensing, support
 and learning (12 of 27).
 
@@ -392,10 +392,10 @@ only in part (the full list, with the tools, is in `results.md`) fall into
 six groups:
 
 - **Commercial products' services** that a free, open-source tool does not
-  have: paid licenses, editions, academic, network and trial licenses,
+  have: paid licences, editions, academic, network and trial licences,
   vendor support and training courses (N02 to N08, N20). These are not
   capability gaps.
-- **Analysis and output features** of the broad modeling tools: plots of
+- **Analysis and output features** of the broad modelling tools: plots of
   the distribution of simulated outcomes (9 tools), documented run times
   (10), lookup tables with interpolation (7), density and quantile
   functions in formulas (7), user-defined outputs (7), links to spreadsheet
@@ -410,9 +410,9 @@ six groups:
   stepping through a run (5), capacity schedules (4), reusable component
   libraries (5), animation, hierarchical submodels and combined discrete
   and continuous simulation (2 or 3 each).
-- **Optimization and general statistics** of the Excel add-ins:
-  constrained optimization (4), optimization of uncertain outputs,
-  multi-objective optimization and forecasting (2 or 3 each).
+- **Optimisation and general statistics** of the Excel add-ins:
+  constrained optimisation (4), optimisation of uncertain outputs,
+  multi-objective optimisation and forecasting (2 or 3 each).
 - **Learning and community**: papers describing the tool (8), video
   tutorials (5), a companion book (5) and a user community (4).
 
@@ -422,7 +422,7 @@ sampling, a check of the number of simulated individuals, extended
 cost-effectiveness analysis and model review checklists) and others that one
 tool shares, such as budget impact analysis (BaseCase), the expected net
 benefit of sampling and optimal sample size (voi), a model-building wizard
-(TreeAge), offline use and use on phones (BaseCase) and digitizing survival
+(TreeAge), offline use and use on phones (BaseCase) and digitising survival
 curves from images (IPDfromKM).
 
 ### 3.6 Checks of the results
@@ -509,7 +509,7 @@ the matrix shows where each tool is strong, and where PExEasy is: in cohort
 and partitioned survival models, survival analysis, probabilistic analysis
 and value of information, and in results and reporting for HTA. It is
 weaker in the editing of decision trees, in what general-purpose simulation
-platforms and Excel add-ins add (optimization, animation, resource
+platforms and Excel add-ins add (optimisation, animation, resource
 schedules), and in what a commercial vendor provides (support, training,
 editions).
 
@@ -520,7 +520,7 @@ simulated outcomes, lookup tables with interpolation, multi-way grids, a
 spider diagram, survival predictions for covariate profiles, user-defined
 functions in formulas, runs set by a target precision) and the documented
 run times and a paper describing the tool are within its aims; the
-commercial services are not, and optimization and forecasting belong to
+commercial services are not, and optimisation and forecasting belong to
 general tools.
 
 The checks (section 3.6) suggest that the marks given are mostly right (3%
@@ -532,7 +532,7 @@ about what the other tools' documentation was found to leave out.
 
 ## 5. Limitations
 
-- Documentation is not behavior: a documented feature may work otherwise,
+- Documentation is not behaviour: a documented feature may work otherwise,
   and some features are undocumented. No tool was installed or run except
   PExEasy.
 - Extraction, consolidation and rating were done by an AI system. Errors of
@@ -549,7 +549,7 @@ about what the other tools' documentation was found to leave out.
   per tool in the inventories and in `to-test.md`.
 - A snapshot: documentation changes; each inventory records the version and
   the date read (26 December 2026).
-- Granularity and merging involve judgment; the merge log makes each
+- Granularity and merging involve judgement; the merge log makes each
   decision visible.
 - PExEasy's marks are self-assessments by its developer.
 - General-purpose tools (Excel, the simulation platforms) can do much more
@@ -571,8 +571,8 @@ about what the other tools' documentation was found to leave out.
 - A feature that no surveyed tool documents cannot be on the list, so the
   survey cannot show what only PExEasy has.
 - Merging, linking bundled features and judging add-ons involved the
-  agents' judgment; their logs record every decision and
-  `work/agent-reports.md` lists the judgments they found hardest. Deviations 3 to 5 were decided after
+  agents' judgement; their logs record every decision and
+  `work/agent-reports.md` lists the judgements they found hardest. Deviations 3 to 5 were decided after
   some agents had reported, all before any rating.
 
 ## 6. Files
@@ -593,7 +593,7 @@ about what the other tools' documentation was found to leave out.
 | `results.md` | The results tables, generated from the matrix |
 | `work/verification.csv` | The re-checked sample |
 | `work/sample-*.csv`, `work/check-*.csv` | The random samples of the checks of section 3.6 and their results |
-| `work/also-covers-*.csv`, `work/addons-*.csv` | The links of bundled features and the add-on judgments |
+| `work/also-covers-*.csv`, `work/addons-*.csv` | The links of bundled features and the add-on judgements |
 | `work/adjustments.csv` | The one change made to an agent's file, with its reason |
 | `work/agent-reports.md`, `work/agent-scripts/` | The agents' final reports, condensed, and their scripts |
 | `page/` | The data of the comparison page |

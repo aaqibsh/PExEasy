@@ -69,7 +69,7 @@ curve at chosen times, with confidence intervals.
 \details{
 The profiles are those of the fit's formulas: each group of
 \code{\link[=pex_fit_survival]{pex_fit_survival()}} at the covariates' values \code{at}, each row of the
-\code{newdata} of \code{\link[=pex_survival_fit]{pex_survival_fit()}}, or a standardized curve. For other
+\code{newdata} of \code{\link[=pex_survival_fit]{pex_survival_fit()}}, or a standardised curve. For other
 values of the covariates, fit again with them in \code{at} or \code{newdata}. The
 estimate evaluates the curve's formula at the fitted parameters; the
 interval gives the quantiles of the formula over \code{n_sim} draws of the
@@ -82,7 +82,7 @@ hazards draw by draw, so its interval keeps the correlation of the two
 constant, and with an accelerated failure time curve it changes over time.
 The contrasts \code{"difference"} and \code{"ratio"} compare each profile's survival
 with the reference's draw by draw in the same way, as do
-\code{"rmst_difference"} with the restricted means; for a standardized curve
+\code{"rmst_difference"} with the restricted means; for a standardised curve
 they are the contrasts of marginal survival (item 170). \code{"rmst"} is the
 restricted mean survival up to each time, the area under the curve, and
 \code{"quantile"} the time by which a share \code{probs} of the people have had the

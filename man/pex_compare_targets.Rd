@@ -15,7 +15,7 @@ A data frame with a row per target: \code{strategy}, \code{state}, \code{time},
 \code{share} (the target), \code{weight} (1 when blank), \code{n} (the people observed
 for a count, else \code{NA}), \code{model} (the model's share) and \code{difference}
 (the model's share minus the target). Without counts, the weighted sum
-of squared differences that \code{\link[=pex_calibrate]{pex_calibrate()}} minimizes is
+of squared differences that \code{\link[=pex_calibrate]{pex_calibrate()}} minimises is
 \code{sum(weight * difference^2)}.
 }
 \description{

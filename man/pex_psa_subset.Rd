@@ -40,7 +40,7 @@ a numeric vector, a value per sample.
 \description{
 \code{pex_psa_subset()} keeps some samples of a PSA (item 178): those where an
 input or an output meets a condition, such as the samples in which a
-relative risk is above 0.6, to analyze the results of that part, or the
+relative risk is above 0.6, to analyse the results of that part, or the
 first samples, to try a slow analysis (an EVPPI of a large group, an EVSI)
 on fewer of them. Every PSA analysis takes the result. \code{pex_psa_values()}
 gives the samples of an output of a strategy, or of its difference from

@@ -51,7 +51,7 @@ test_that("pex_fit_survival agrees with flexsurv for every distribution, with an
   }
 })
 
-test_that("the generalized gamma fits at least as well as the curves nested in it", {
+test_that("the generalised gamma fits at least as well as the curves nested in it", {
   fits <- pex_fit_survival(survival::veteran, "time", "status", "os", group = "trt",
                            unit = "days")
   ll <- vapply(fits, \(x) x$statistics$log_likelihood, 0)
@@ -59,7 +59,7 @@ test_that("the generalized gamma fits at least as well as the curves nested in i
   for (d in c("weibull", "gompertz", "gamma")) expect_gte(ll[[d]], ll[["exponential"]] - 1e-9)
   expect_equal(fits$weibull$formulas$survival[2],
                "surv_weibull(time * 365.25, os_shape, os_scale * exp(os_trt2))")
-  # Lognormal data: the generalized gamma's Q ends near 0.
+  # Lognormal data: the generalised gamma's Q ends near 0.
   set.seed(1)
   t <- rlnorm(500, 1, 0.8)
   censor <- runif(500, 0, 15)
@@ -88,7 +88,7 @@ test_that("the numerical Hessian keeps 7 digits of a likelihood with rounding er
   expect_lt(max(abs(d$gradient)), 1e-6)
 })
 
-test_that("the generalized gamma's density and survival are exact near Q = 0", {
+test_that("the generalised gamma's density and survival are exact near Q = 0", {
   t <- c(0.05, 0.5, 2.7, 8, 40)
   for (Q in c(-1.2, -0.3, -1e-3, -1e-4, 1e-4, 1e-3, 0.3, 1.5)) {
     expect_lt(max(abs(.pex_gengamma_logf(t, 1, 0.7, Q) -
@@ -1028,7 +1028,7 @@ test_that("pex_rpsftm recovers the effect of a treatment the control arm switche
                tolerance = 1e-8)
 })
 
-test_that("pex_fit_survival standardizes curves over the people's covariates (L42)", {
+test_that("pex_fit_survival standardises curves over the people's covariates (L42)", {
   set.seed(2)
   n <- 400
   d <- data.frame(arm = rep(c("A", "B"), each = n / 2),
@@ -1105,7 +1105,7 @@ test_that("weights and delayed entry give flexsurv's likelihood (item 122)", {
                "at least 0")
 })
 
-test_that("the generalized F is fitted as flexsurv fits it (item 141)", {
+test_that("the generalised F is fitted as flexsurv fits it (item 141)", {
   skip_if_not_installed("flexsurv")
   set.seed(5)
   x <- flexsurv::rgenf(600, 1.2, 0.6, 0.4, 1.5)
@@ -1120,7 +1120,7 @@ test_that("the generalized F is fitted as flexsurv fits it (item 141)", {
   expect_false("genf" %in% names(pex_fit_survival(d, "time", "event", "os")))
   bc <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
                          distributions = "genf")
-  expect_match(attr(bc, "table")$note, "generalized gamma")
+  expect_match(attr(bc, "table")$note, "generalised gamma")
 })
 
 test_that("on_shape puts the group or covariates on the shape as flexsurv's anc (E19)", {

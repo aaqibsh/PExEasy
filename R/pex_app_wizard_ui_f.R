@@ -461,9 +461,9 @@
   }, error = function(e) list(error = conditionMessage(e)))
 }
 
-# The dialog ---------------------------------------------------------------------
+# The dialogue ---------------------------------------------------------------------
 
-# The answers of the dialog, read through `get(id)`: boxes left blank are left
+# The answers of the dialogue, read through `get(id)`: boxes left blank are left
 # out of the tables, and a box whose text is not a number gives NaN.
 .pex_wizard_answers <- function(get) {
   number <- function(x) {
@@ -1072,7 +1072,7 @@
     })
 }
 
-# The dialog, its boxes holding the answers that `get(id)` gives, if any.
+# The dialogue, its boxes holding the answers that `get(id)` gives, if any.
 # `engine` is the website's simulation engine (.pex_web_engine_info()), if it
 # has one (D181).
 .pex_wizard_ui <- function(get = function(id) NULL, engine = NULL) {
@@ -1388,7 +1388,7 @@
                               shiny::actionButton("wz_create", "Create", class = "btn-primary"))))
 }
 
-# The dialog's server part. It returns its step, its message and its review
+# The dialogue's server part. It returns its step, its message and its review
 # for the tests. `engine`, on the website, gives its simulation engine
 # (`info()`, .pex_web_engine_info()'s) and installs it (`ready()`, TRUE once
 # installed; D181).

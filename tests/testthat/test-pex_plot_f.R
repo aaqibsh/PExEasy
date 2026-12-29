@@ -279,7 +279,7 @@ test_that("pex_plot_evppi draws one bar per parameter", {
   expect_error(pex_plot_evppi(data.frame(parameter = "a", evppi = 1)), "pex_evppi")
 })
 
-test_that("pex_plot_evppi shows groups of parameters in their own color", {
+test_that("pex_plot_evppi shows groups of parameters in their own colour", {
   psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
   ev <- pex_evppi(psa, parameters = list("rr_comb", Costs = c("c_med_A", "c_med_B")))
   grouped <- pex_drawn_text(function() pex_plot_evppi(ev))
@@ -981,7 +981,7 @@ test_that("the budget impact and the repeated runs are read at their years and g
                                          .pex_readout_value(s$mean[1], "qaly"), "; SD "))
 })
 
-test_that("pex_plot_style sets the colors of the plots (D306)", {
+test_that("pex_plot_style sets the colours of the plots (D306)", {
   old <- pex_plot_style("colorblind")
   on.exit(pex_plot_style(old), add = TRUE)
   expect_identical(.pex_palette(), .pex_palettes$colorblind)

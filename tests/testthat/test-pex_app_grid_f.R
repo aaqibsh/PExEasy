@@ -1075,7 +1075,7 @@ test_that("renaming a node follows it into its branches and values, and deleting
   out <- .pex_grid_set(m, "nodes", rows, ids = grid_ids(g))
   expect_null(out$error)
   m2 <- out$model
-  expect_equal(m2$nodes$parent[m2$nodes$name %in% c("Relief in ER", "Hospitalization")],
+  expect_equal(m2$nodes$parent[m2$nodes$name %in% c("Relief in ER", "Hospitalisation")],
                c("ER visit", "ER visit"))
   expect_false("Emergency room" %in% m2$node_values$node)
   expect_equal(sum(m2$node_values$node == "ER visit"), sum(m$node_values$node == "Emergency room"))

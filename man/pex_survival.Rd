@@ -115,7 +115,7 @@ more; a time within 1e-9 below 0, a rounding step, counts as 0).}
 \item{meanlog, sdlog}{Mean and standard deviation (above 0) of the logarithm
 of the time.}
 
-\item{mu, sigma, Q}{Location, scale (above 0) and shape of the generalized
+\item{mu, sigma, Q}{Location, scale (above 0) and shape of the generalised
 gamma.}
 
 \item{gamma}{Coefficients of a spline curve, \code{gamma0}, \code{gamma1} (above 0)
@@ -149,7 +149,7 @@ among those who have not had it, from a parametric survival curve
 \deqn{tp = 1 - S(t + h) / S(t),}
 where \eqn{t} (\code{time}) is the time on the curve's clock at the start of the
 cycle and \eqn{h} (\code{cycle_length}) is the length of the cycle (Briggs et al.
-2006). The functions are vectorized and are available inside PExEasy
+2006). The functions are vectorised and are available inside PExEasy
 formulas, where \code{time} is usually \code{time} (time since the start of the model)
 or \code{time_in_state} (time since entering the state).
 }
@@ -181,19 +181,19 @@ shape 0 it is the exponential.
   - meanlog) / sdlog)}.
 \item \code{tp_gamma()} (\code{"gamma"}): one minus the gamma distribution function with
 \code{shape} and \code{rate}, as \code{\link[stats:GammaDist]{stats::pgamma()}}.
-\item \code{tp_gengamma()} (\code{"gengamma"}, the generalized gamma of Prentice 1974):
+\item \code{tp_gengamma()} (\code{"gengamma"}, the generalised gamma of Prentice 1974):
 with \eqn{w = (\log t - mu) / sigma}{w = (log(t) - mu) / sigma} and
 \eqn{u = e^{Q w} / Q^2}{u = exp(Q * w) / Q^2}, the upper tail at u of a
 gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 lower tail when Q < 0, and the lognormal with \code{meanlog = mu} and
 \code{sdlog = sigma} when Q = 0.
-\item \code{tp_genf()} (\code{"genf"}, the generalized F of Prentice 1975): with
+\item \code{tp_genf()} (\code{"genf"}, the generalised F of Prentice 1975): with
 \eqn{\delta = \sqrt{Q^2 + 2P}}{delta = sqrt(Q^2 + 2 * P)},
 \eqn{s_1 = 2 / (\delta (\delta + Q))}{s1 = 2 / (delta * (delta + Q))}
 and \eqn{s_2 = 2 / (\delta (\delta - Q))}{s2 = 2 / (delta * (delta -
   Q))}, log T is mu plus sigma / delta times the log of an F variable with
 \eqn{2 s_1}{2 * s1} and \eqn{2 s_2}{2 * s2} degrees of freedom; P must
-be above 0. It is the generalized gamma as P falls to 0, and the
+be above 0. It is the generalised gamma as P falls to 0, and the
 log-logistic with scale \eqn{e^{mu}}{exp(mu)} and shape
 \eqn{\sqrt 2 / sigma}{sqrt(2) / sigma} at Q = 0, P = 1.
 \item \code{tp_weibull_prob()} (item 212): the Weibull of a given \code{shape} whose

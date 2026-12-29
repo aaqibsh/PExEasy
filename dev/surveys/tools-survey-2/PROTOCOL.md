@@ -145,7 +145,7 @@ read in that sense.
    others although its documentation names them; this would bias the
    comparison against the tools surveyed. After the join, agents list, for
    each mapped tool feature, the other master features its own text names
-   (`bundle-brief.md`); each such link counts toward its tool's marks like
+   (`bundle-brief.md`); each such link counts towards its tool's marks like
    a mapping and is shown as such in the merge log.
 4. 26 December 2026, after the six group agents reported and before the
    groups were joined. The group agents read "a peer-reviewed paper about

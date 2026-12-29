@@ -7,7 +7,7 @@
 pex_plot_style(palette = "default")
 }
 \arguments{
-\item{palette}{\code{"default"}, \code{"colorblind"}, \code{"grey"}, or two or more colors
+\item{palette}{\code{"default"}, \code{"colorblind"}, \code{"grey"}, or two or more colours
 (names or hex codes).}
 }
 \value{

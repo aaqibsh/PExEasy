@@ -5,7 +5,7 @@
 # loads this file too.
 
 # flexsurv's distributions and the survival helpers with their
-# parametrization.
+# parametrisation.
 .pex_fit_helpers <- c(exp = "exponential", weibull = "weibull", weibull.quiet = "weibull",
                       weibullPH = "weibull_ph", gompertz = "gompertz", llogis = "loglogistic",
                       lnorm = "lognormal", gamma = "gamma", gengamma = "gengamma",
@@ -14,7 +14,7 @@
 .pex_fit_labels <- c(exponential = "exponential", weibull = "Weibull",
                      weibull_ph = "Weibull, proportional hazards", gompertz = "Gompertz",
                      loglogistic = "log-logistic", lognormal = "lognormal", gamma = "gamma",
-                     gengamma = "generalized gamma", genf = "generalized F",
+                     gengamma = "generalised gamma", genf = "generalised F",
                      polyweibull = "poly-Weibull",
                      spline = "spline, hazard scale",
                      spline_odds = "spline, odds scale", spline_normal = "spline, normal scale")
@@ -23,7 +23,7 @@
                           stata_ph = "Stata's streg, proportional hazards metric",
                           stata_aft = "Stata's streg, accelerated failure time metric")
 
-# Other software's parametrizations of a curve (D204): for each software and
+# Other software's parametrisations of a curve (D204): for each software and
 # distribution, the curve's helper, the software's estimates as it reports
 # them and its covariance matrix holds them, the survival in their terms, and
 # for each of the helper's parameters, on flexsurv's scale (the log of a
@@ -59,7 +59,7 @@
       lognormal = spec("lognormal", c("cons", "ln_sig"), 1:2, c(1, 1),
                        "S(t) = 1 - Phi((log(t) - cons) / exp(ln_sig))"),
       gengamma = spec("gengamma", c("cons", "ln_sig", "kappa"), 1:3, c(1, 1, 1),
-                      paste("Stata's generalized gamma: flexsurv's with mu = cons,",
+                      paste("Stata's generalised gamma: flexsurv's with mu = cons,",
                             "sigma = exp(ln_sig) and Q = kappa")))
   )
 })
@@ -202,7 +202,7 @@
 #'   or `upper`, the columns of the element `cure_fraction`.
 #' @param standardize A data frame of people, with a column for each covariate
 #'   of the fit, such as the trial's patients: each curve is then the mean of
-#'   their curves (a standardized or marginal curve, as flexsurv's
+#'   their curves (a standardised or marginal curve, as flexsurv's
 #'   `standsurv()` gives), for a varied population rather than one set of
 #'   covariate values. Each row of `newdata` sets the covariates it names for
 #'   everyone, such as the treatment arm, who keep their other covariates;
@@ -223,7 +223,7 @@
 #'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`; for
 #'     a cure model also `cure` (`"mixture"` or `"non_mixture"`) and `link`;
 #'     for a spline, `knots`, its knots on log time; `relative = TRUE`
-#'     for a fit with background hazards; and, for standardized curves,
+#'     for a fit with background hazards; and, for standardised curves,
 #'     `standardized`, the number of people;
 #'   * `statistics`: the number of people `n`, the `events`, the
 #'     `log_likelihood`, `aic`, `bic` (with the number of people, as
@@ -278,7 +278,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 
   dl <- fit$dlist
   if (!is.list(dl) || !is.character(dl$name) || length(dl$name) != 1L || !is.character(dl$pars)) {
-    refuse("PExEasy does not recognize this fit. It reads ", .pex_fit_supported, ".")
+    refuse("PExEasy does not recognise this fit. It reads ", .pex_fit_supported, ".")
   }
   pars <- dl$pars
   knots <- NULL
@@ -286,7 +286,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (inherits(fit, "flexsurvcure")) {
     links <- names(.pex_cure_links)
     if (!is.character(fit$link) || length(fit$link) != 1L || !fit$link %in% links) {
-      refuse("PExEasy does not recognize the link of this cure model: it reads the links ",
+      refuse("PExEasy does not recognise the link of this cure model: it reads the links ",
              "\"logistic\", \"loglog\", \"probit\" and \"identity\".")
     }
     # flexsurvcure keeps `mixture` as given and reads it with if(), so a
@@ -294,7 +294,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     mixture <- fit$mixture
     if (!(is.logical(mixture) || is.numeric(mixture)) || length(mixture) != 1L ||
         is.na(mixture)) {
-      refuse("PExEasy does not recognize whether this cure model is a mixture model.")
+      refuse("PExEasy does not recognise whether this cure model is a mixture model.")
     }
     if (!identical(dl$location, "theta")) {
       refuse("the fit's location parameter is not theta, the cure fraction, as in the cure ",
@@ -318,7 +318,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     if (!is.character(aux$scale) || length(aux$scale) != 1L || !aux$scale %in% names(scales) ||
         !is.numeric(knots) || length(knots) < 2L || !all(is.finite(knots)) ||
         any(diff(knots) <= 0) || !identical(pars, paste0("gamma", seq_along(knots) - 1L))) {
-      refuse("PExEasy does not recognize the scale, knots or coefficients of this spline fit.")
+      refuse("PExEasy does not recognise the scale, knots or coefficients of this spline fit.")
     }
     helper <- scales[[aux$scale]]
   } else if (is.null(cure)) {
@@ -371,13 +371,13 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   n_par <- length(pars)
   if (!is.matrix(res) || !"est" %in% colnames(res) || nrow(res) < n_par ||
       !identical(rownames(res)[seq_len(n_par)], pars)) {
-    refuse("PExEasy does not recognize the estimates of this fit.")
+    refuse("PExEasy does not recognise the estimates of this fit.")
   }
   est <- unname(res[, "est"])
   n_est <- length(est)
   opt <- as.integer(fit$optpars)
   if (!identical(sort(c(opt, as.integer(fit$fixedpars))), seq_len(n_est))) {
-    refuse("PExEasy does not recognize which estimates of this fit are fixed.")
+    refuse("PExEasy does not recognise which estimates of this fit are fixed.")
   }
   v <- fit$cov
   if (length(opt) > 0L && (!is.matrix(v) || !identical(dim(v), rep(length(opt), 2L)) ||
@@ -395,7 +395,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
                        aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N),
                        bic_events = -2 * fit$loglik + fit$npars * log(fit$events))
   }
-  # A standardized curve (D219) has a curve for each combination of the
+  # A standardised curve (D219) has a curve for each combination of the
   # covariates of its people, which are then averaged.
   std <- if (!is.null(standardize)) .pex_standard_patterns(fit, newdata, standardize, fn)
   patterns <- .pex_fit_patterns(fit, if (is.null(std)) newdata else std$people, coefs,
@@ -522,7 +522,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #'   `os_theta` with the identity link).
 #' @param distribution The distribution: `"exponential"`, `"weibull"`,
 #'   `"weibull_ph"` (Weibull with proportional hazards), `"gompertz"`,
-#'   `"loglogistic"`, `"lognormal"`, `"gamma"`, `"gengamma"` (generalized
+#'   `"loglogistic"`, `"lognormal"`, `"gamma"`, `"gengamma"` (generalised
 #'   gamma), or a spline of log time on the hazard (`"spline"`), odds
 #'   (`"spline_odds"`) or normal (`"spline_normal"`) scale. flexsurv's names
 #'   `"exp"`, `"weibullPH"`, `"llogis"` and `"lnorm"` are also accepted.
@@ -545,7 +545,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' @param se `NULL`, or, without `cov`, the standard errors of the estimates
 #'   on the scale of `cov`, one for each parameter, named after them in any
 #'   order, or unnamed and in the order of the parameters, `theta` first.
-#' @param software `"flexsurv"`, the default, for flexsurv's parametrization,
+#' @param software `"flexsurv"`, the default, for flexsurv's parametrisation,
 #'   or the software whose estimates the parameters, `cov` and `se` are,
 #'   converted to flexsurv's (see Details): `"survreg"` (also for SAS's PROC
 #'   LIFEREG), `"stata_ph"` or `"stata_aft"`.
@@ -628,7 +628,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
              " curve here: its curves are ", .pex_and(.pex_q(names(soft))), ".")
     }
     if (cure != "none") {
-      refuse("a cure model is given in flexsurvcure's parametrization, with software = ",
+      refuse("a cure model is given in flexsurvcure's parametrisation, with software = ",
              "\"flexsurv\".")
     }
     soft <- soft[[family]]
@@ -802,7 +802,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     j <- match(TRUE, !is.finite(values) | (log_scale & values <= 0))
     if (!is.na(j)) {
       refuse("the estimates give the curve a ", pars[j], " of ", format(values[j]),
-             " in flexsurv's parametrization: check them.")
+             " in flexsurv's parametrisation: check them.")
     }
   }
 
@@ -894,22 +894,22 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
 # fit's statistics (or NULL) and, for a cure model whose first parameter is
 # the cure fraction theta, `cure`: whether it is a mixture model and its link
 # (D110).
-# No curve in a standardized curve's sum is written in fewer than 25
+# No curve in a standardised curve's sum is written in fewer than 25
 # characters, so more combinations of covariates than this cannot fit in a
 # formula.
 .pex_max_standard_patterns <- .pex_max_formula_chars %/% 25L
 
-# Refuses a standardized curve whose `k` combinations of covariates (for row
+# Refuses a standardised curve whose `k` combinations of covariates (for row
 # `row` of `rows` of newdata) make formulas too long for a model.
 .pex_standard_refuse <- function(fn, k, row, rows) {
   stop(fn, "(): 'standardize' gives ", k, " different combinations of the covariates",
-       if (rows > 1L) paste0(" for row ", row, " of 'newdata'"), ": a standardized curve ",
+       if (rows > 1L) paste0(" for row ", row, " of 'newdata'"), ": a standardised curve ",
        "adds up a curve for each, and its formulas would be longer than the ",
        .pex_max_formula_chars, " characters a formula may have. Round or group continuous ",
        "covariates, such as age in bands of 10 years.", call. = FALSE)
 }
 
-# The people of `standardize` for each curve of a standardized fit (D219):
+# The people of `standardize` for each curve of a standardised fit (D219):
 # each row of `newdata` (one curve without it) sets the covariates it names
 # for everyone, who keep their other covariates. Returns `people`, the
 # different combinations of the covariates of each curve stacked, their
@@ -956,7 +956,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
        group = rep(seq_along(pieces), sizes), labels = labels, n = nrow(standardize))
 }
 
-# The standardized curves (D219) from `out`, which has a curve for each
+# The standardised curves (D219) from `out`, which has a curve for each
 # combination of covariates of `std`: each curve's survival is the mean of
 # its combinations' survivals weighted by their numbers of people, its
 # probability 1 - S(t + h) / S(t) of that mean, and a cure model's cure
@@ -1191,7 +1191,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
 # `theta` holds each row's cure fraction and `sd` its standard deviation in
 # the PSA (0 if fixed). A cure fraction below 0 or above 1 gives a curve that
 # is not a survival curve; one of exactly 0 or 1 that the PSA draws is where
-# flexsurvcure's optimizer stops at a bound; and a cure fraction inside 0 to 1
+# flexsurvcure's optimiser stops at a bound; and a cure fraction inside 0 to 1
 # whose draws fall outside it in more than 0.1% of samples, pex_validate()'s
 # threshold for values below 0, gives such curves in those samples.
 .pex_warn_identity_cure <- function(theta, sd, fn) {
@@ -1258,7 +1258,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   }
   terms <- stats::delete.response(fit$covdata$terms)
   if (length(coefs) > 0L && (!inherits(terms, "terms") || !is.list(fit$all.formulae))) {
-    refuse("PExEasy does not recognize the covariates of this fit.")
+    refuse("PExEasy does not recognise the covariates of this fit.")
   }
   # The columns of `formulas` that hold formulas: a column of labels cannot
   # take their names, in any fit, so that a cure model's cure fraction is
@@ -1346,7 +1346,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   same_mx <- vapply(fit$dlist$pars, \(p) identical(which(owner == p), as.integer(fit$mx[[p]])),
                     logical(1))
   if (!identical(colnames(design), coefs) || nrow(design) != nrow(newdata) || !all(same_mx)) {
-    refuse("PExEasy does not recognize the covariates of this fit.")
+    refuse("PExEasy does not recognise the covariates of this fit.")
   }
   bad <- which(rowSums(!is.finite(design)) > 0L)
   if (length(bad) > 0L) {
@@ -1389,7 +1389,7 @@ print.pex_survival_fit <- function(x, ...) {
     cat("Relative survival: combine the curve with the population's survival.\n")
   }
   if (!is.null(cv$standardized)) {
-    cat("Standardized: each curve is the mean of the curves of ",
+    cat("Standardised: each curve is the mean of the curves of ",
         prettyNum(cv$standardized, big.mark = ","), " people\n", sep = "")
   }
   # An average of curves (D253): its weights.

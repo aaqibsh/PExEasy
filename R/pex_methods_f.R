@@ -258,7 +258,7 @@ print.pex_cheers <- function(x, ...) {
       paste("calibrated to", nrow(model$calibration_targets), "targets")
     },
     if (nrow(model$observed) > 0L) "results compared with observed values",
-    "give how the data were analyzed and how the model was validated")
+    "give how the data were analysed and how the model was validated")
   random <- sum(p$dist != "fixed")
   ranged <- sum(is.finite(p$dsa_low) | is.finite(p$dsa_high))
   uncertainty <- c(
@@ -280,7 +280,7 @@ print.pex_cheers <- function(x, ...) {
   items <- list(
     list("Title", "Title", "authors",
          paste0("Name the study an economic evaluation of ", .pex_and(strategies), ".")),
-    list("Abstract", "Abstract", "authors", "Summarize the context, methods and results."),
+    list("Abstract", "Abstract", "authors", "Summarise the context, methods and results."),
     list("Introduction", "Background and objectives", "authors",
          if (nzchar(model$description)) {
            paste0("The model's description: ", model$description)
@@ -324,16 +324,16 @@ print.pex_cheers <- function(x, ...) {
                 "the whole model and can be shared. Give why this structure was used.")),
     list("Methods", "Analytics and assumptions", "partly",
          paste0(cap(paste(analytics, collapse = "; ")), ".")),
-    list("Methods", "Characterizing heterogeneity",
+    list("Methods", "Characterising heterogeneity",
          if (nrow(model$subgroups) > 0L) "model" else "authors",
          if (nrow(model$subgroups) > 0L) {
            paste0("Subgroups: ", .pex_and(model$subgroups$subgroup), ".")
          } else {
            "The model has no subgroups."
          }),
-    list("Methods", "Characterizing distributional effects", "authors",
+    list("Methods", "Characterising distributional effects", "authors",
          "Give how effects are distributed across people, if studied."),
-    list("Methods", "Characterizing uncertainty", "model",
+    list("Methods", "Characterising uncertainty", "model",
          paste0(cap(paste(uncertainty, collapse = "; ")), ".")),
     list("Methods", "Approach to engagement with patients and others affected by the study",
          "authors", "Give how patients, the public or others took part, if they did."),
@@ -367,7 +367,7 @@ print.pex_cheers <- function(x, ...) {
     list("Results", "Effect of engagement with patients and others affected by the study",
          "authors", "Give what their taking part changed, if they did."),
     list("Discussion",
-         "Study findings, limitations, generalizability, and current knowledge", "authors",
+         "Study findings, limitations, generalisability, and current knowledge", "authors",
          "Give the findings, limitations and their meaning for patients and policy."),
     list("Other relevant information", "Source of funding", "authors",
          "Give the funding and the funder's role."),
@@ -1691,7 +1691,7 @@ li { margin: 0.2em 0; }"
                  paste0("The values of the ", n_par, " parameters "), names_code,
                if (n_par == 1L) " was" else " were", " calibrated to ", n_tg, " target",
                if (n_tg != 1L) "s", ", each the share of one strategy's cohort in one health ",
-               "state at a time (Vanni et al., 2011): the values that minimized the ",
+               "state at a time (Vanni et al., 2011): the values that minimised the ",
                if (weighted) "weighted ", "sum of squared differences between the model's shares ",
                "and the targets, every other input at its base-case value:"),
     .pex_doc_eq(paste0("\\mathrm{SS}(\\theta) = \\sum_{i=1}^{n} ", if (weighted) "w_i\\, ",
@@ -1923,7 +1923,7 @@ li { margin: 0.2em 0; }"
                           if (des) "simulation" else "model", " was run at ", nrow(th$curve),
                           " evenly spaced values, every other input at its base-case value",
                           if (des) paste(" and every run with", same), ", and each change of ",
-                          "sign between neighboring values was located by root finding (",
+                          "sign between neighbouring values was located by root finding (",
                           code("uniroot()"), " in R)", if (des) " to a millionth of the range",
                           ".")
              }))
@@ -1945,7 +1945,7 @@ li { margin: 0.2em 0; }"
                           if (des) paste(" and each value a run of the simulation with", same),
                           ". At each value, the optimal strategy was the one with the highest ",
                           "net monetary benefit at ", money(ow$wtp), " per QALY (ties went to ",
-                          "the strategy listed first); where it differed between neighboring ",
+                          "the strategy listed first); where it differed between neighbouring ",
                           "values, the value at which the two strategies' net benefits were ",
                           "equal was located by root finding (", code("uniroot()"), " in R)",
                           if (des) " to a millionth of the range", ".")
@@ -2530,8 +2530,8 @@ li { margin: 0.2em 0; }"
           list(math("\\hat g_j", "<i>g&#770;</i><sub><i>j</i></sub>"), " = the fitted ",
                "incremental net monetary benefit of strategy ", j, ", with ",
                math("\\hat g_0 = 0", "<i>g&#770;</i><sub>0</sub> = 0"), " for the comparator")),
-    list(.pex_doc_p("The regression was a penalized cubic regression spline with 10 knots, or ",
-                    "a straight line, whichever had the lower generalized cross-validation ",
+    list(.pex_doc_p("The regression was a penalised cubic regression spline with 10 knots, or ",
+                    "a straight line, whichever had the lower generalised cross-validation ",
                     "score with a factor of 1.4 on the degrees of freedom (as ",
                     code("mgcv::gam()"), " with ", code("bs = \"cr\""), " and ",
                     code("gamma = 1.4"), ")",
@@ -2802,9 +2802,9 @@ li { margin: 0.2em 0; }"
     check.names = FALSE)
   # Studies whose ENBS was smoothed over the sizes (D213), and how.
   smoothed <- vapply(enbs, \(e) !is.null(attr(e, "smooth")), logical(1))
-  smooth_text <- list(paste0("by a penalized cubic regression spline of the ENBS on the ",
+  smooth_text <- list(paste0("by a penalised cubic regression spline of the ENBS on the ",
                              "logarithm of the size, with at most six knots at evenly spaced ",
-                             "sizes and its penalty chosen by generalized cross-validation, ",
+                             "sizes and its penalty chosen by generalised cross-validation, ",
                              "as "),
                       .pex_doc_code("voi::enbs(smooth = TRUE)"),
                       " smooths it (with a thin plate spline of the size there)")
@@ -2919,7 +2919,7 @@ li { margin: 0.2em 0; }"
   drawn <- .pex_samples_changes(psa$model, ch[ch$scenario == psa$scenario, , drop = FALSE])
   c(list(.pex_doc_p("The probabilistic sensitivity analysis was of a scenario, ", psa$scenario,
                     ": the base case with the changes below. A parameter whose value the ",
-                    "scenario changed kept its distribution and standard error, centered on ",
+                    "scenario changed kept its distribution and standard error, centred on ",
                     "its value in the scenario (its mean; its median for lognormal and its ",
                     "mode for triangular and PERT distributions)."),
          .pex_doc_table(data.frame(Change = rows$input, Value = rows$value),
@@ -3178,6 +3178,7 @@ li { margin: 0.2em 0; }"
                                     dcea = NULL, prices = list()) {
   url <- .pex_doc_url
   b <- .pex_budget(model)
+  # uk-spelling: off (published titles keep their spelling)
   refs <- list(
     ades = list(paste("Ades AE, Lu G, Claxton K. Expected value of sample information",
                       "calculations in medical decision modeling. Med Decis Making.",
@@ -3273,6 +3274,7 @@ li { margin: 0.2em 0; }"
                        "models are used in cost-effectiveness analysis. Med Decis Making.",
                        "2003;23(5):379-396. "),
                  url("https://doi.org/10.1177/0272989X03256883")))
+  # uk-spelling: on
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
   des <- model$type == "des"

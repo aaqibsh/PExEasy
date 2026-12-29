@@ -7,7 +7,7 @@
 #' England's population by deprivation fifth, for a distributional analysis
 #'
 #' The five groups of England's population by the Index of Multiple
-#' Deprivation (IMD) of the neighborhoods they live in, from the most to the
+#' Deprivation (IMD) of the neighbourhoods they live in, from the most to the
 #' least deprived fifth, as [pex_dcea()] takes them: about 11.2 million people
 #' each (a fifth of England's 56.0 million in mid-2018); their
 #' quality-adjusted life expectancy at birth in 2017-18 (Love-Koh et al.
