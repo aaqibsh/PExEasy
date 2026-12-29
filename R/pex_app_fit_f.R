@@ -652,7 +652,7 @@
                                 c("Since entering the state (semi-Markov)" = "reset",
                                   "Since the start (Markov)" = "forward"), inline = TRUE),
             shiny::div(class = "pex-inline",
-                       shiny::actionButton("ms_run", "Fit the moves", class = "mt-2"),
+                       shiny::actionButton("msfit_run", "Fit the moves", class = "mt-2"),
                        shiny::actionButton("ms_open", "Open as the model", class = "mt-2"),
                        shiny::downloadButton("ms_download", "Save the model (.json)",
                                              class = "mt-2")),
@@ -1152,7 +1152,7 @@
 
   # Multi-state data of any structure (item 138).
   ms <- shiny::reactiveVal(NULL)
-  shiny::observeEvent(input$ms_run, {
+  shiny::observeEvent(input$msfit_run, {
     x <- file_data()
     ids <- c(input$ms_from, input$ms_to, input$ms_start, input$ms_stop, input$ms_status)
     if (is.null(x) || length(ids) < 5L || any(!nzchar(ids))) {

@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* The app's PSA page shows its summary table again: the one-page summary plot used the table's name and was drawn in its place, often as the error figure margins too large; the Prices card on the PSA page and the Present page each show their own text and plot again, and the microsimulation's Run button on the results page no longer also starts Fit the moves on the fit page (they shared a name).
 * The About card, the About article and the README now say that PExEasy was made by Claude under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur, as IPEN.Page does (D383).
 * PExEasy now writes UK English, with -ise (organise, analyse, modelling, colour, licence), in the app, its help and messages, the reports, the methods text and the website; the names of functions, arguments and columns are unchanged (D382).
 * Simulations can change inputs at set times while they run, as an option: the part Changes at set times (under Items in the app, `timed_changes` in R) sets a parameter or an item to a formula's value from a time on, for every patient still in the simulation; a change at time 0 is the same as editing the input, and a model without changes runs as before (item 258).

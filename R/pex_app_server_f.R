@@ -390,7 +390,7 @@
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L),
                        cc_param = utils::head(p, 1L), dc_param = utils::head(p, 1L),
-                       pr_param = utils::head(p, 1L), hr_param = utils::head(p, 1L),
+                       price_param = utils::head(p, 1L), hr_param = utils::head(p, 1L),
                        pt_param = utils::head(p, 1L))
       for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
       shiny::updateSelectizeInput(session, "mw_params", choices = p,
@@ -5562,7 +5562,7 @@
       }
       pex_plot_psa_distribution(p, kind, iv)
     })
-    .pex_readout_plot(input, output, "psa_summary", function() {
+    .pex_readout_plot(input, output, "psa_onepage", function() {
       p <- psa()
       iv <- input$psa_intervention
       shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies &&
@@ -5576,21 +5576,21 @@
     # by a new PSA.
     price_res <- shiny::reactiveVal(NULL)
     shiny::observeEvent(psa_res(), price_res(NULL), ignoreNULL = FALSE)
-    shiny::observeEvent(input$pr_run, {
+    shiny::observeEvent(input$price_run, {
       p <- psa()
-      parts <- trimws(strsplit(input$pr_wtp %||% "", ",", fixed = TRUE)[[1L]])
+      parts <- trimws(strsplit(input$price_wtp %||% "", ",", fixed = TRUE)[[1L]])
       wtp <- if (all(!nzchar(parts))) NULL else .pex_as_number(parts[nzchar(parts)])
-      price_res(tryCatch(pex_price_curve(p, input$pr_param, wtp = wtp),
+      price_res(tryCatch(pex_price_curve(p, input$price_param, wtp = wtp),
                          error = function(e) sub("^pex_price_curve\\(\\): ", "",
                                                  conditionMessage(e))))
     })
-    output$pr_text <- shiny::renderUI({
+    output$price_text <- shiny::renderUI({
       x <- price_res()
       if (is.null(x)) return(NULL)
       if (is.character(x)) return(shiny::p(class = "text-danger", x))
       shiny::tags$pre(paste(utils::capture.output(print(x)), collapse = "\n"))
     })
-    .pex_readout_plot(input, output, "pr_plot", function() {
+    .pex_readout_plot(input, output, "price_plot", function() {
       x <- price_res()
       shiny::validate(shiny::need(inherits(x, "pex_price_curve"),
                                   "Choose the price and press Show the prices."))
