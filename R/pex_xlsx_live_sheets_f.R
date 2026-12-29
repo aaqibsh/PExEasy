@@ -107,6 +107,9 @@
     .pex_xl_tables(model, prep, wb, base)
     .pex_xl_calculations(model, prep, wb, base)
     code <- .pex_xl_sim(model, prep, wb, base)
+    # A PSA's samples each have their own random numbers: Live PSA holds
+    # PExEasy's results of each sample, with formulas over them.
+    .pex_xl_runs(model, prep, wb, base, psa = psa, fixed = TRUE)
     return(list(sheets = wb$sheets, names = wb$names, about = wb$about,
                 vba = list(PExEasySim = code)))
   }

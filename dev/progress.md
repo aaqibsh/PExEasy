@@ -166,6 +166,12 @@ Stage 6d, fourth part: changes at set times.
 - Result (29 December 2026): ssd_sim with changes at set times, and the same counted backward, match PExEasy patient by patient in LibreOffice (5.0e-15 each). test-pex_xlsx_sim_f.R 67 passed.
 - Next: the PSA of a simulation; resources and linked patients last or never.
 
+Stage 6d, fifth part: the PSA of a simulation.
+- Plan: each PSA sample of a simulation has its own random numbers, which the workbook does not record, so Live PSA holds the samples' costs and QALYs as PExEasy's PSA gave them (the parameters stay on PSA samples), with the net benefits, the summary, the acceptability curve and the EVPI as the cohort's formulas over them, and the base case's row reading the Simulation sheet's means; no data table and no psa_run. Check: ssd_sim with a PSA of 6 samples (ssd_sim_runs), and the cohort's runs cases again, as the writer is shared.
+- Built: .pex_xl_runs() and .pex_xl_psa() take `fixed`; the Simulation sheet records its mean rows as the results' rows; the live workbook of a simulation writes Live PSA when a PSA is given. pex_write_xlsx()'s help no longer lists random streams, patient data, arrival times and outcomes per cycle or backward as refused.
+- Result (29 December 2026): ssd_sim_runs, 345 formula cells, none differs, and each patient's totals match (5.0e-15). test-pex_xlsx_sim_f.R 72 passed, test-pex_xlsx_live_sheets_f.R 21. The cohort's runs cases again (hiv, tkr, cancer_psm, migraine_tree, hiv_rates_floor, sick_sicker_time), as the writer is shared: every formula cell equal (worst relative difference 1.2e-11), totals 3.3e-15 or less.
+- Next: none in stage 6d. Resources and linked patients stay refused (last or never).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

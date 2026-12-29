@@ -525,9 +525,10 @@ sim_patients_at_most <- list(scotcvd_sim = 150L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
                                                         parameter = "p_HS1", value = 0.25))
-# Models written with their DSA and a PSA of `n` samples: name_runs.
+# Models written with their DSA (none for a simulation, whose Live PSA holds
+# each sample's results) and a PSA of `n` samples: name_runs.
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
-             sick_sicker_time = 5L)
+             sick_sicker_time = 5L, ssd_sim = 6L)
 
 # A copy of a workbook with the value of a cell of a sheet of values changed.
 set_value <- function(file, sheet, ref, value) {
@@ -615,7 +616,7 @@ check <- function(ex) {
     if (is_net) {
       writeBin(.pex_net_xlsx(m, TRUE, evidence = net_extra[[ex]]$evidence), orig)
     } else if (grepl("_runs$", ex)) {
-      orig <- pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
+      orig <- pex_write_xlsx(m, orig, dsa = if (!is_sim) pex_run_dsa(m),
                              psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11),
                              live = TRUE)
     } else if (grepl("_mdp$", ex)) {

@@ -262,3 +262,17 @@ test_that("changes at set times reach the macro", {
                     "        Case 1: PexChangeAt = 0.0", "        Case 2: PexChangeKind = 1")
                   %in% code))
 })
+
+test_that("a simulation's PSA reaches Live PSA as each sample's results", {
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 3L
+  ps <- pex_run_psa(m, n_sim = 3, seed = 11)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), psa = ps)
+  sh <- x$sheets[["Live PSA"]]
+  d <- do.call(rbind, lapply(sh$parts, as.data.frame))
+  expect_length(sh$tables, 0L)
+  expect_false("psa_run" %in% x$names$name)
+  expect_identical(d$num[d$row == 10L & d$col == 5L], unname(ps$cost[1L, 2L]))
+  expect_true(all(startsWith(d$formula[d$row == 9L & d$col %in% c(2L, 3L)], "'Simulation'!$")))
+  expect_true("COUNTIF($I$10:$I$12,1)/3" %in% d$formula)
+})
