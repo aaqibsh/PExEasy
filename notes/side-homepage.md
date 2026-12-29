@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video is to be made now, as a hard-selling promotion, in a wide and a portrait shape, without music. Still open: the video itself ("Launch video") and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). Still open: the owner's view of the video, a place for it on the homepage once the owner has seen it, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
@@ -385,25 +385,77 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 10. When another tool is the better choice.
 11. Try it.
 
-## Launch video: script and storyboard (for the owner's approval; not yet made)
+## Launch video (made 29 Dec; the owner's private artifact)
 
-**Working title:** The hard part should be the health economics. **Length:** about 75 seconds, seven scenes. **Shape:** wide (16:9), for the website. **How it tells:** the words on screen carry the whole story, so it works with the sound off; a calm score under it; a spoken voice is optional (see the questions below). **Look:** the site's own colours and typeface; PExEasy's real screens wherever the product is shown (the pictures in `pkgdown/assets/img`, from `tools/pex_site_shots.js`); other kinds of tool are drawn as plain shapes (a grid of cells, lines of code, a window with a key), never as a real product's screen or logo; no people are drawn.
+**What it is.** A silent promotion of 90 seconds in 17 short scenes, in two shapes inside one video: wide (16:9, 1920 by 1080) and vertical (9:16, 1080 by 1920), with the same words in the same order. It has no music and no sound at all (the owner: "no music ever"; a spoken voice stays an optional add-on), so the words on screen carry the whole story. It was made with the Motion artifact type and is the owner's private artifact `84483190-6a69-4161-b3b4-fbaeb3709ae2`, "PExEasy launch video" (link in the chat). **Nothing of it is in the repository.** The homepage gets the video only after the owner has seen it; that needs a video file saved from the artifact's page (its Export button) and a place the site can serve it from, which is the owner's and the main chat's step.
 
-| # | Time | What you see | Words on screen | Voice (optional) |
+### The script as made
+
+| # | From | Scene | What you see | Words on screen |
 |---|---|---|---|---|
-| 1 | 0:00 to 0:08 | A new treatment arrives beside the old one. A bar of health gained grows; a price tag turns over and is higher. | "A new treatment works better. It costs more." then "Is it worth it?" | A new treatment works better than the old one, and costs more. Is it worth paying for? |
-| 2 | 0:08 to 0:18 | The question becomes a model: three health states and the arrows between them are drawn; costs and health add up along a time line; a cloud of points shows the uncertainty. | "Health systems answer with a model." then "What each choice costs. How much health it gains. How sure we can be." | Health systems answer with a model: what each choice costs, how much health it gains, and how sure we can be. |
-| 3 | 0:18 to 0:32 | Three panels arrive in turn. A grid of cells grows into many sheets with arrows between them. A page of code scrolls. A program window has a key hanging on it. | "Spreadsheets: familiar. Hard to follow as a model grows." then "Code: powerful. Only for people who program." then "Licensed programs: point and click. A paid licence for everyone who builds." | Until now there were three ways to build one. Spreadsheets are familiar, and get hard to follow as a model grows. Code is powerful, for those who program. Licensed programs need no code, but a paid licence for everyone who builds. |
-| 4 | 0:32 to 0:42 | Three signs stand before the model: the clinic, the evidence, the methods. Between them and the model is a wall made of code. The wall fades. | "Knowing the disease and the evidence should be enough." then "PExEasy takes away the programming, not the thinking." | The people who know the disease, the evidence and the methods should not have to be programmers. PExEasy takes away the programming, not the thinking. |
-| 5 | 0:42 to 0:58 | PExEasy's real screens, one flowing into the next: the step-by-step builder asks a question; the model's diagram draws itself; a check appears in plain words; the results arrive (the cost-effectiveness plane, the acceptability curve, the value of information); the R script and the report slide out. | "Answer plain questions." then "The model draws itself." then "Checked as you type." then "From the base case to the value of further research." then "The R code behind every number." | You answer plain questions, and the model draws itself, checked as you type. Run the analyses, from the base case to the value of further research. And keep the R code behind every number. |
-| 6 | 0:58 to 1:08 | Four signs, one for each kind of model, and a fifth joins them: the value of sample information. A counter runs through 26 tools and stops at none. Then the number 7,354. Then four short words. | "Four kinds of model and the value of sample information, in one tool." then "None of the 26 other tools we surveyed has all five." then "7,354 results agree with 11 established R packages." then "Free. Open source. In your browser." Small, at the bottom: "Survey of public documentation, December 2026. Details at pexeasy.ipen.page" | Four kinds of model and the value of sample information, in one tool: none of the 26 others we surveyed has all five. Its results agree with eleven established R packages. And it is free and open source, in your browser. |
-| 7 | 1:08 to 1:15 | The end card, held for a good three seconds. | "The hard part should be the health economics, not the code." then "PExEasy" and "pexeasy.ipen.page" | PExEasy. The hard part should be the health economics, not the code. |
+| 1 | 0:00 | The claim | The app with a finished probabilistic analysis; the view goes close on the cost-effectiveness plane and the acceptability curves | "The strongest health economic modelling software." Small: "By features: our comparison of 27 tools, December 2026." |
+| 2 | 0:06 | The name | The name, huge, underlined by hand in orange | "PExEasy" then "And it is free." |
+| 3 | 0:09 | Plain questions | The step-by-step builder: a name is typed, Next is pressed, a disease shape is chosen, and the states it fills in are ringed | "No code." then "Just answer plain questions." |
+| 4 | 0:16 | Yearly numbers | Step 4's table of yearly moves between states; numbers are typed in | "Fill in what the studies report." |
+| 5 | 0:20 | Built and checked | Step 8 says what the model implies; "None of the checks found anything unusual." is underlined; Create is pressed; the state diagram appears | "It builds the model." then "And checks it." |
+| 6 | 0:26 | The answer | The base-case table and the card "What the results say"; "an ICER of GBP 16,379 per QALY gained." and "cost-effective" are underlined | "The answer," then "in plain words." |
+| 7 | 0:31 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted | "What drives the result?" then "One click." |
+| 8 | 0:36 | Value of research | The cost-effectiveness plane, the acceptability curves, then the value of information with "GBP 153.49 per person." underlined | "Uncertainty." then "And the value of more research." |
+| 9 | 0:41 | The R script | Download R script is pressed; the first 18 lines of the script the app wrote for this model appear | "And the R code behind every number." |
+| 10 | 0:46 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
+| 11 | 0:52 | 365 of 476 | Two bars grow on a track of 476: PExEasy 365, "The next tool" 194 | "Of 476 features:" Small: "Features in full or in part. PExEasy rated by its developers, other tools from their public documentation." |
+| 12 | 1:00 | Eight of its own | A huge 8; eight orange discs are ticked one by one | "8 things none of the other 26 tools has built in." Small: "Severity weighting, treatment-switching adjustment, distributional analysis and five more." |
+| 13 | 1:05 | Checked | The figure counts up to 7,354 beside a field of 7,354 dots | "7,354 results agree with 11 established R packages." Small: "Every one is listed." |
+| 14 | 1:10 | Free and open | Three lines arrive beside the app | "Free." "Open source." "Nothing to install." |
+| 15 | 1:15 | Stays with you | The app on the screen of a drawn laptop | "Your model never leaves your computer." Small: "R runs inside the web page." |
+| 16 | 1:20 | The hard part | Type only; lines of code dim while survival curves light up | "The hard part should be the health economics, not the code." |
+| 17 | 1:25 | Open PExEasy | The end card, held to 1:30 | "PExEasy", "The strongest health economic modelling software." and the button "Open pexeasy.ipen.page" |
 
-Every sentence in it is on the website with its source: the three catches (the Why page, "Three ways to build a model"), all five in none of the 26 and its date (the survey), 7,354 results and 11 packages (the validation article), free, open source and in the browser (the About page). The voice has about 150 words, a minute at a calm pace.
+### Where each claim is on the website
 
-What the tool that makes the video says about itself (read on 29 Dec): it writes the video as code that draws each frame; a finished video plays on its own page and can be saved as a video file; a spoken voice can be added, with captions, but "exported videos may not include the voice"; it will not draw another company's product or logo, and it uses the product's real screens where a product is shown.
+- The strength line and its basis: the homepage's hero and `#pieces` ("Why we say so"); the wording is the owner's (see "The owner's answers of 29 Dec (second message)").
+- 27 tools, 476 features, 365 for PExEasy, 194 for the next tool, the eight that none of the 26 has built in, "in full or in part", who rated what: the homepage's `#pieces` with its small print, and the Why page's `#measured`. The video's small print is shorter than the homepage's: it does not say that the survey was carried out by an AI system, or that a spreadsheet or code can be programmed to do the eight. Both are one click away on the site.
+- 7,354 results and 11 packages, "every one is listed": the homepage's `#proof` and the validation article.
+- Free, open source, nothing to install, the model never leaves the computer, R runs inside the web page: the hero's lines and the About page.
+- The headline: the homepage's hero.
 
-Questions for the owner are in "Questions for the owner" (the voice, the shape, the last line). After approval: the video is made with the Motion artifact type, shown to the owner, and only then does the homepage get a link to it.
+The model in the screens is made up for the video: "New treatment vs current care", built on 29 Dec in the live app's step-by-step builder (states Mild, Moderate, Severe, Dead; Current care 27,987 and 5.984 QALYs; New treatment 45,155 and 7.032 QALYs; an ICER of GBP 16,379 per QALY gained; 88% of the samples below GBP 20,000; EVPI GBP 153.49 per person). Its numbers stand for no real treatment.
+
+### The pictures
+
+22 pictures of the live app (pexeasy.ipen.page, 29 Dec), taken here in a headless browser by scratch scripts and uploaded to the artifact. `tools/pex_site_shots.js` was read, not changed, and the pictures are not in the repository. They show the app as it is today: US spelling, and "PExEasy 1.0.0" in the script's second line. There is no logo file, so the name is set in type. The video shows no other tool's screen, name or logo, no people and no credit line.
+
+### Calls taken while making it (the owner asked to hear them afterwards)
+
+1. **Length:** 90 seconds, 17 short scenes (the first script had 75 seconds and seven scenes; the strong version adds the proof cards).
+2. **Silent:** no music (the owner's rule), no sound effects, no voice. A voice can be added later; nothing waits for it.
+3. **Two shapes in one video:** wide is the video's own shape, vertical the second. In the vertical shape the yearly table, the result sentence and the tornado are shown whole and then large, and the four model pictures come two at a time.
+4. **Real screens, made-up example:** the app's own screens from the live site, with a model invented for the video.
+5. **The name in type:** no logo mark and no credit line.
+6. **Look:** PExEasy's blues with orange accents on lit blue grounds, soft shapes of the tool's own charts behind the screens; typeface Archivo, heavy, and DM Mono for the code.
+7. **Order:** the claim opens the video, then the name and "And it is free.", a demonstration in seven scenes, the four kinds of model, three proof cards, the offer, the headline as the closing thought, and the end card with the claim again and the address.
+8. **Small print:** a basis line under the two strongest claims (the opening card and the count); the eight are named by three examples "and five more", because all eight are too many words for the time.
+9. **"The next tool":** the second-highest tool is never named (categories only).
+10. **Value of research:** the scene shows the expected value of perfect information, one number that reads at a glance, and not the value of sample information.
+11. **Marks:** orange rings, hand-drawn underlines and one highlighter band point at the one thing to read on each screen.
+12. **Left out on purpose:** the comparison of the three kinds of tool from the first script, and PExEasy's limits. A promotion of 90 seconds sells what the tool does and gives the numbers; the comparison and the limits stay on the homepage and the Why page.
+13. **How scenes follow each other:** one slide-in (into the demonstration) and three soft fades (into the proof, the offer and the end card); the rest are cuts.
+
+### How it was checked here
+
+The video tool's own still maker drew check frames here, scene by scene after each batch and the whole video after the last change, in both shapes; every scene was looked at in both shapes at several moments, and the frames where something small could go wrong (underlines, line breaks, the code, the counts) at full or half size.
+
+- The tool's own checks report nothing after the final lengths: no scene too fast to read, no uneven layout. Earlier lines were mended (lengths of scenes 12 and 15) or judged false alarms (a canvas backdrop that the check does not count).
+- One warning stays in the wide check: scenes 14 and 17 "cut in when the film plays, for now", because the check machine was too slow to prepare their fades while the video loaded (with fewer fades the warning goes). The tool says that a saved video file still shows them.
+- The typeface Archivo is fetched from Google Fonts when the video opens; the check frames showed the stand-in (Inter Display), so every line was left room for either.
+- The video's numbers were read again on 29 Dec: 27 tools, 476 features, 365 and 194 recounted from `matrix.csv`; the lines on the eight, on 7,354 and 11 packages, and the hero's lines read on the homepage.
+- Not checked: the video on the owner's own screen and phone, and a saved video file. A check frame made here is not proof of what a viewer sees.
+
+### To change it later
+
+Each scene is one module in the artifact (`modules/scene-<id>.js`), the scene list with the lengths is `modules/scenes.json`, and the two layouts are `modules/shared.js` (wide) and `modules/shared-2-ratios.js` (vertical). The owner can retype a line on the artifact's own page; anything else goes through a chat that has the artifact tools.
+
+The first script (seven scenes, 75 seconds, a calm score, softer claims) was replaced after the owner's third message. It is in this file's history, commit `95729c0`.
 
 ## To update after the testing pass (and after the live Excel model)
 
@@ -433,7 +485,7 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | List prices | `why.Rmd`, licensed programs | US$660 and US$760 a year; US$2,900 to US$4,790 a year; read on 25 December 2026 | Before the release, and once a year | The vendors' own pages (`notes/tools-comparison.md` has what was read) |
 | Live spreadsheet model, on the Why page | `why.Rmd`: "From spreadsheets" in `#from`, the row "Files for HTA bodies", the answer "Will my HTA body accept it?", the first limit | "Not yet" | The main chat builds and checks it | Reword all four |
 | About page's licence heading | The homepage's fine print links to `articles/about.html#license` | US spelling | The spelling sweep renames the heading | The new id |
-| The video | Its numbers and scenes | Script and storyboard written, not made | The owner approves; any number above changes | The same sources |
+| The video | The owner's private artifact ("Launch video", above): 27 tools, 476, 365, 194, 8 of the 26, 7,354 and 11, "December 2026"; the app's screens | Made on 29 Dec; screens in US spelling, with "PExEasy 1.0.0" in the script | The survey or the cross-check is rerun; the spelling sweep is live; the app's look changes; the live spreadsheet model is built (a scene could show it) | The same sources as the homepage; new pictures from the live site; the words are in the artifact's scene modules |
 
 ## What changed
 
@@ -463,5 +515,7 @@ Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences 
 - `vignettes/articles/why.Rmd` (new)
 - `notes/side-homepage.md` (this file)
 - `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
+
+The launch video added nothing to the repository but its section in this file (29 Dec, night): the video and its pictures are in the owner's private artifact.
 
 Nothing else was touched: no file in `R/`, `src/`, `tests/`, `.github/`, `.claude/`, and not `DECISIONS.md`, `NEWS.md`, `notes/progress.md`, `README.md` or the other articles. For the merge: both notes files move with the others (on main `notes/` is `dev/`); the Why page links to the survey's report at its place on main (`dev/surveys/tools-survey-2/REPORT.md`).
