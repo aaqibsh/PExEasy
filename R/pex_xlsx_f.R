@@ -72,9 +72,13 @@
 #' totals, PExEasy's until the macro runs. With the inputs as written the
 #' macro gives PExEasy's results; when an input changes a draw's parameters,
 #' it makes the draw from the number's place in its distribution, as R does
-#' for most draws. Simulations with resources, random streams, patient data,
-#' arrival times, outcomes counted per cycle or backward, or draws the macro
-#' does not make are refused with a message (D384, stage 6).
+#' for most draws. Simulations with resources or linked patients, or draws
+#' the macro does not make, are refused with a message (D384, stage 6). With
+#' `psa`, Live PSA holds each sample's costs and QALYs as PExEasy's PSA gave
+#' them, as the workbook does not run a simulation's samples again (each has
+#' its own random numbers), with the mean net benefits, the probabilities of
+#' being the most cost-effective, the acceptability curve and the EVPI as
+#' formulas that follow the threshold.
 #'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel

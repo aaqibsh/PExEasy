@@ -1579,6 +1579,11 @@
     .pex_xl_put(sim, mrows, 1L + j, num = m,
                 style = if (j %in% c(1L, 4L)) st[["money"]] else st[["value"]])
   }
+  # Live PSA's base case reads the means (stage 6d).
+  base$res_sheet <- sim$name
+  base$res_rows <- mrows
+  base$res_totals <- cbind(cost = vapply(strategies, \(s) mean(pt$cost[pt$strategy == s]), 1),
+                           qaly = vapply(strategies, \(s) mean(pt$qaly[pt$strategy == s]), 1))
   # Each strategy against the comparator, as formulas of the means.
   comp <- model$settings$comparator
   ci <- match(comp, strategies)

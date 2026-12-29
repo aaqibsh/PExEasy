@@ -11,9 +11,21 @@
 
 # The runs' sheets of a live workbook, when `dsa` (a one-way analysis) or
 # `psa` (a PSA) is given, and each parameter's value in a run on Live
-# parameters.
-.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL) {
+# parameters. `fixed` (a simulation, whose samples each have their own random
+# numbers, which the workbook does not replay): Live PSA holds PExEasy's
+# results of each sample, with the summary, acceptability curve and EVPI as
+# formulas; nothing is re-run.
+.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE) {
   if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
+  if (fixed) {
+    if (!is.null(psa)) {
+      res <- paste0(.pex_xl_sheet_name(base$res_sheet), "!$")
+      .pex_xl_psa(model, prep, wb, base, psa, list(cost = paste0(res, "B$", base$res_rows),
+                                                   qaly = paste0(res, "C$", base$res_rows)),
+                  fixed = TRUE)
+    }
+    return(invisible(NULL))
+  }
   p <- model$parameters
   P <- nrow(p)
   # The outputs of the data tables: each strategy's discounted costs and
@@ -182,44 +194,58 @@
 # threshold; the cost-effectiveness acceptability curve and the EVPI over
 # thresholds from 0 to twice the threshold. A parameter is sampled when its
 # samples are not all its input.
-.pex_xl_psa <- function(model, prep, wb, base, psa, outputs) {
+.pex_xl_psa <- function(model, prep, wb, base, psa, outputs, fixed = FALSE) {
   p <- model$parameters
   samples <- psa$params
   n <- nrow(samples)
   K <- length(prep$strategies)
-  used <- intersect(p$name, colnames(samples))
-  used <- used[vapply(used, function(nm) any(samples[, nm] != p$value[p$name == nm]), TRUE)]
-  ssh <- .pex_xl_new(wb, "Live PSA samples", paste(
-    "Live: PExEasy's PSA samples of the parameters that vary, which Live PSA re-runs."))
-  .pex_xl_heading(ssh, "Live PSA samples", c(
-    "The samples of PExEasy's PSA, one row each, for the parameters that vary in it.",
-    "Live PSA runs the model with each row; a parameter not listed keeps its input."))
-  shead <- 4L
-  srows <- shead + seq_len(n)
-  .pex_xl_put(ssh, shead, seq_len(length(used) + 1L), txt = c("Sample", used),
-              style = .pex_xl_style[["header"]])
-  .pex_xl_put(ssh, srows, 1L, num = seq_len(n))
-  sprefix <- paste0(.pex_xl_sheet_name(ssh$name), "!$")
   cols <- list()
-  for (j in seq_along(used)) {
-    .pex_xl_put(ssh, srows, j + 1L, num = samples[, used[j]], style = .pex_xl_style[["input"]])
-    L <- .pex_xlsx_columns(j + 1L)
-    cols[[used[j]]] <- paste0(sprefix, L, "$", min(srows), ":$", L, "$", max(srows))
+  if (!fixed) {
+    used <- intersect(p$name, colnames(samples))
+    used <- used[vapply(used, function(nm) any(samples[, nm] != p$value[p$name == nm]), TRUE)]
+    ssh <- .pex_xl_new(wb, "Live PSA samples", paste(
+      "Live: PExEasy's PSA samples of the parameters that vary, which Live PSA re-runs."))
+    .pex_xl_heading(ssh, "Live PSA samples", c(
+      "The samples of PExEasy's PSA, one row each, for the parameters that vary in it.",
+      "Live PSA runs the model with each row; a parameter not listed keeps its input."))
+    shead <- 4L
+    srows <- shead + seq_len(n)
+    .pex_xl_put(ssh, shead, seq_len(length(used) + 1L), txt = c("Sample", used),
+                style = .pex_xl_style[["header"]])
+    .pex_xl_put(ssh, srows, 1L, num = seq_len(n))
+    sprefix <- paste0(.pex_xl_sheet_name(ssh$name), "!$")
+    for (j in seq_along(used)) {
+      .pex_xl_put(ssh, srows, j + 1L, num = samples[, used[j]], style = .pex_xl_style[["input"]])
+      L <- .pex_xlsx_columns(j + 1L)
+      cols[[used[j]]] <- paste0(sprefix, L, "$", min(srows), ":$", L, "$", max(srows))
+    }
+    ssh$widths <- c(8, rep(14, length(used)))
   }
-  ssh$widths <- c(8, rep(14, length(used)))
 
-  sh <- .pex_xl_new(wb, "Live PSA", paste(
-    "Live: the PSA re-run by a data table over PExEasy's samples, with the acceptability curve",
-    "and the EVPI."))
-  .pex_xl_heading(sh, "Live PSA", c(
-    paste("Each sample of PExEasy's PSA (Live PSA samples); set psa_run (below) to a sample's",
-          "number to see the model with it."),
-    paste("The data table runs the model for every sample: in Excel, press F9 to recalculate it",
-          "after a change; until then it shows PExEasy's results.")))
   bold <- .pex_xl_style[["bold"]]
-  .pex_xl_put(sh, 5L, 1L, txt = "Sample (0 for the base case)", style = bold)
-  .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
-  .pex_xl_add_name(wb, "psa_run", sh$name, 5L, 2L)
+  if (fixed) {
+    sh <- .pex_xl_new(wb, "Live PSA", paste(
+      "Live: PExEasy's PSA of the simulation, each sample's results with the acceptability curve",
+      "and the EVPI at the threshold."))
+    .pex_xl_heading(sh, "Live PSA", c(
+      paste("Each sample's costs and QALYs as PExEasy's PSA gave them (the sheet PSA samples",
+            "has their parameters); the workbook does not run a simulation's samples again, as",
+            "each has its own random numbers."),
+      paste("The net benefits, the acceptability curve and the EVPI follow the threshold in",
+            "Settings, and the base case's row the macro's results on the sheet Simulation.")))
+  } else {
+    sh <- .pex_xl_new(wb, "Live PSA", paste(
+      "Live: the PSA re-run by a data table over PExEasy's samples, with the acceptability curve",
+      "and the EVPI."))
+    .pex_xl_heading(sh, "Live PSA", c(
+      paste("Each sample of PExEasy's PSA (Live PSA samples); set psa_run (below) to a sample's",
+            "number to see the model with it."),
+      paste("The data table runs the model for every sample: in Excel, press F9 to recalculate it",
+            "after a change; until then it shows PExEasy's results.")))
+    .pex_xl_put(sh, 5L, 1L, txt = "Sample (0 for the base case)", style = bold)
+    .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
+    .pex_xl_add_name(wb, "psa_run", sh$name, 5L, 2L)
+  }
   wtp <- model$settings$wtp
   cost <- matrix(psa$cost, n, K)
   qaly <- matrix(psa$qaly, n, K)
@@ -228,8 +254,10 @@
   top <- apply(nb, 1L, max)
   head <- 8L
   frow <- head + 1L
-  zrow <- frow + 1L
-  rows <- zrow + seq_len(n)
+  # Run 0, the base case, is the data table's first row; a fixed PSA has no
+  # table.
+  zrow <- if (fixed) integer() else frow + 1L
+  rows <- frow + length(zrow) + seq_len(n)
   # A block per strategy: the samples' numbers, then its costs and QALYs, a
   # data table of two columns each (LibreOffice computes the first two
   # columns of a table only).
@@ -254,14 +282,15 @@
               formula = as.vector(rbind(outputs$cost, outputs$qaly)),
               style = rep(.pex_xl_style[c("money", "value")], K))
   for (s in seq_len(K)) {
-    .pex_xl_put(sh, c(zrow, rows), in_cols[s], num = 0:n)
-    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s - 1L], num = c(base_cost[s], cost[, s]),
-                style = .pex_xl_style[["money"]])
-    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s], num = c(base_qaly[s], qaly[, s]),
-                style = .pex_xl_style[["value"]])
+    .pex_xl_put(sh, c(zrow, rows), in_cols[s], num = c(if (!fixed) 0, seq_len(n)))
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s - 1L],
+                num = c(if (!fixed) base_cost[s], cost[, s]), style = .pex_xl_style[["money"]])
+    .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s],
+                num = c(if (!fixed) base_qaly[s], qaly[, s]), style = .pex_xl_style[["value"]])
   }
   rr <- c(frow, zrow, rows)
-  nb_all <- rbind(base_qaly * wtp - base_cost, base_qaly * wtp - base_cost, nb)
+  base_nb <- base_qaly * wtp - base_cost
+  nb_all <- rbind(base_nb, if (!fixed) base_nb, nb)
   for (s in seq_len(K)) {
     .pex_xl_put(sh, rr, nb_cols[s], num = nb_all[, s], style = .pex_xl_style[["money"]],
                 formula = paste0(L(out_cols[2L * s]), rr, "*pex_threshold-", L(out_cols[2L * s - 1L]),
@@ -272,10 +301,12 @@
               formula = paste0("MATCH(MAX(", nb_range, "),", nb_range, ",0)"))
   .pex_xl_put(sh, rr, top_col, num = apply(nb_all, 1L, max), style = .pex_xl_style[["money"]],
               formula = paste0("MAX(", nb_range, ")"))
-  sh$tables <- lapply(seq_len(K), function(s) {
-    list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
-         ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
-  })
+  if (!fixed) {
+    sh$tables <- lapply(seq_len(K), function(s) {
+      list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
+           ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
+    })
+  }
   col_range <- function(col) paste0("$", L(col), "$", min(rows), ":$", L(col), "$", max(rows))
   # The summary at the threshold.
   c0 <- top_col + 2L
