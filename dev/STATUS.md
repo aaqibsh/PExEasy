@@ -11,9 +11,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   only, with the check `pkgdown` required (set by the owner). On 29
   December: UK spelling everywhere (D382) and the credit note as on
   IPEN.Page (D383), one pull request.
-- Now: the live Excel model (MASTER item 72), before the testing pass, as
-  the owner chose on 29 December: every model type formulas can express,
-  DSA and PSA by Excel's data tables, simulations by a macro that replays
+- Done on 29 December: the live Excel model (MASTER item 72), before the
+  testing pass, as the owner chose on 29 December: every model type
+  formulas can express, DSA and PSA by Excel's data tables, simulations by
+  a macro that replays
   PExEasy's random numbers, checked in LibreOffice here. It goes live in
   stages, a pull request each. Stage 1 (29 December): `pex_write_xlsx(live =
   TRUE)` and the app's button write Markov, partitioned survival and decision
@@ -79,8 +80,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
 - Nothing waits on the owner's choice. After the testing pass: items 86 and
-  88. After the release: 143, 150 to 153, 253, 257, 261; a live Excel model
-  (72) is built last. GitHub Issues collect others' bugs and ideas; an item
+  88. After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues
+  collect others' bugs and ideas; an item
   gets an issue only if others could help (D379 9C).
 - Never: infectious-disease or transmission models; meta-analysis and
   evidence synthesis (a separate project); other languages (74); templates
@@ -96,11 +97,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`.
 - Mori for the parallel engine was evaluated and not used (D332).
 - Found while building stage 4c, for the testing pass ([progress.md](progress.md)):
-  a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error;
-  `pex_sd_run()`'s summary writes the total of the cost outcomes over the
-  column of an outcome named cost. (The side chat's "figure margins too
-  large" in the PSA table was two outputs with one name, fixed on 29
-  December with two other such pairs.)
+  a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error.
+  (The summary's clash with an outcome named cost, and the side chat's
+  "figure margins too large" in the PSA table, two outputs with one name,
+  were fixed on 29 December.)
 - To do: definitions behind the "i" buttons (after v1); the old plan's 5.4,
   postponed (D143; [archive/plan-2026.md](archive/plan-2026.md)).
 

@@ -31,7 +31,11 @@
 #' - `outcomes`: `name`, `kind` (`"cost"` or `"effect"`) and `rate` (a formula
 #'   per year, such as a cost per person times a stock), integrated over the
 #'   horizon and discounted continuously; a rate that reads stratified values
-#'   is summed over their dimensions.
+#'   is summed over their dimensions. An outcome named `cost` or `effect` must
+#'   be the only one of its kind, as [pex_sd_run()]'s summary gives each
+#'   kind's total under those names, and the names of the summary's other
+#'   columns (`strategy`, `nmb`, the comparison's, and names ending in
+#'   `_undisc`) are refused.
 #' - `strategies`: `strategy`, `parameter`, `value`: each strategy's values of
 #'   some parameters, the others at their base values.
 #'
@@ -147,6 +151,20 @@ pex_sd_model <- function(stocks, flows = NULL, variables = NULL, parameters = NU
     }
   }
   if (any(!oc$kind %in% c("cost", "effect"))) fail("an outcome's kind is cost or effect.")
+  # pex_sd_run()'s summary has columns of its own: each outcome's, the
+  # outcome's undiscounted (_undisc), the totals cost and effect of each kind,
+  # the comparison and the net benefit.
+  for (k in c("cost", "effect")) {
+    if (k %in% oc$name && (oc$kind[oc$name == k] != k || sum(oc$kind == k) > 1L)) {
+      fail("outcome ", .pex_q(k), " must be the only ", k, " outcome, as the summary's ", k,
+           " is the total of the ", k, " outcomes; rename it.")
+    }
+  }
+  bad <- oc$name[oc$name %in% c("strategy", "nmb", "status", "compared_to", "inc_cost",
+                                "inc_effect", "icer", "note") | endsWith(oc$name, "_undisc")]
+  if (length(bad)) {
+    fail("outcome ", .pex_q(bad[1L]), " takes the name of a column of the summary; rename it.")
+  }
   tables_obj <- list()
   for (t in unique(tb$name)) {
     rows <- tb$name == t

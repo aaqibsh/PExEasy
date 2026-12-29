@@ -465,6 +465,8 @@ sd_extra <- list(sd_variant = pex_sd_model(
       "(0.9 + 0.2 * min(undiagnosed) / max(undiagnosed, 1))")
     oc <- rbind(m$outcomes, data.frame(name = "peak_cost", kind = "cost",
                                        rate = "0.01 * max(min(treated), 2000 * dx_rate)"))
+    # With two cost outcomes, none is named cost, the summary's total.
+    oc$name[oc$name == "cost"] <- "care_cost"
     pex_sd_model(stocks = m$stocks, flows = fl, variables = m$variables, parameters = m$parameters,
                  dimensions = m$dimensions, outcomes = oc, strategies = m$strategies,
                  horizon = 6, dt = 0.25, name = "Levels")

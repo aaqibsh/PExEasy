@@ -65,7 +65,11 @@ dimensions as the same for each of the others.
 \item \code{outcomes}: \code{name}, \code{kind} (\code{"cost"} or \code{"effect"}) and \code{rate} (a formula
 per year, such as a cost per person times a stock), integrated over the
 horizon and discounted continuously; a rate that reads stratified values
-is summed over their dimensions.
+is summed over their dimensions. An outcome named \code{cost} or \code{effect} must
+be the only one of its kind, as \code{\link[=pex_sd_run]{pex_sd_run()}}'s summary gives each
+kind's total under those names, and the names of the summary's other
+columns (\code{strategy}, \code{nmb}, the comparison's, and names ending in
+\verb{_undisc}) are refused.
 \item \code{strategies}: \code{strategy}, \code{parameter}, \code{value}: each strategy's values of
 some parameters, the others at their base values.
 }
