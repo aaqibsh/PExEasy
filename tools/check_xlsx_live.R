@@ -1,11 +1,12 @@
 # The check of the live Excel workbooks (D384): each example that the live
-# sheets write is written with pex_write_xlsx(live = TRUE); a copy without the
-# cached values of its formula cells is recalculated by LibreOffice; every
-# formula cell's value is compared with the cached value (PExEasy's), and each
-# strategy's totals on Live results with pex_run(). Models the live sheets do
-# not write yet are listed with the reason.
+# sheets write, and models made from them that use what the examples do not
+# (live_models() below), is written with pex_write_xlsx(live = TRUE); a copy
+# without the cached values of its formula cells is recalculated by
+# LibreOffice; every formula cell's value is compared with the cached value
+# (PExEasy's), and each strategy's totals on Live results with pex_run().
+# Models the live sheets do not write yet are listed with the reason.
 #
-#   Rscript tools/check_xlsx_live.R [example ...]
+#   Rscript tools/check_xlsx_live.R [name ...]
 #
 # Needs LibreOffice (soffice) on the PATH. Run from the repository's root.
 
@@ -86,8 +87,96 @@ strip_values <- function(file, to) {
   utils::zip(to, c("[Content_Types].xml", setdiff(files, "[Content_Types].xml")), flags = "-q -X")
 }
 
+# Models made from the examples, for what the examples do not use: transitions
+# given as rates (with the general population's risk of death, the exact time
+# in each state, cycles of several lengths), that risk and the population's
+# utilities by age (D225, D226), curves built cycle by cycle (D129), and
+# tunnels with them.
+live_models <- function() {
+  with_table <- function(m, name, x, y) {
+    m <- unclass(m)
+    add <- m$tables[0, , drop = FALSE]
+    add[seq_along(x), ] <- NA
+    add$name <- name
+    add$x <- x
+    add$y <- y
+    m$tables <- rbind(m$tables, add)
+    .pex_as_model(m)
+  }
+  set <- function(m, ...) {
+    m <- unclass(m)
+    for (nm in names(list(...))) m$settings[[nm]] <- list(...)[[nm]]
+    .pex_as_model(m)
+  }
+  floor <- function(m, age = "50") {
+    set(with_table(m, "gp", c(0, 40, 60, 80, 90), c(0.001, 0.004, 0.015, 0.08, 0.2)),
+        mortality_table = "gp", start_age = age)
+  }
+  norms <- function(m, age = "50") {
+    set(with_table(m, "un", c(0, 45, 55, 65, 75), c(0.95, 0.9, 0.86, 0.8, 0.74)),
+        utility_norms = "un", start_age = age)
+  }
+  rates <- function(m) {
+    m <- unclass(m)
+    tr <- m$transitions
+    tr$expression[tr$from == tr$to] <- "C"
+    m$transitions <- tr
+    m$settings$transitions <- "rates"
+    .pex_as_model(m)
+  }
+  varying <- function(m, after, len) set(m, cycle_after = after, cycle_length_after = len)
+  hiv <- pex_example("hiv")
+  hiv_rates <- rates(hiv)
+  # A rate that changes with the time.
+  hiv_rates_td <- unclass(hiv_rates)
+  k <- which(hiv_rates_td$transitions$expression == "p_AD")[1L]
+  hiv_rates_td$transitions$expression[k] <- "p_AD * (1 + 0.05 * time)"
+  hiv_rates_td <- .pex_as_model(hiv_rates_td)
+  built <- pex_model(
+    name = "Curves", type = "psm",
+    settings = pex_settings(cycle_length = 0.25, n_cycles = 40),
+    states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("a", "b", "c", "d", "hr"),
+                            value = c(1.3, 4, 1.1, 12, 0.6)),
+    curves = data.frame(strategy = c("A", NA, "B"), state = c("PF", "PD", "PF"),
+                        expression = c("surv_from_tp(tp_weibull(time, cycle_length, a, b))",
+                                       "surv_from_tp(p = tp_weibull(time, cycle_length, c, d))",
+                                       "surv_from_tp(apply_hr(tp_weibull(time, cycle_length, a, b), hr))")),
+    state_values = data.frame(state = c("PF", "PF", "PD", "PD"),
+                              value = c("utility", "cost", "utility", "cost"),
+                              expression = c("0.8", "1000", "0.5", "3000")))
+  # Tunnels whose transitions change with both the cycle and the time in the
+  # state, through a calculation that changes with both.
+  sst <- pex_example("sick_sicker_time")
+  sst_td <- unclass(sst)
+  cl <- sst_td$calculations
+  cl$expression[cl$name == "p_S1D"] <- "rate_to_prob(r_HD * hr_S1 * (1 + 0.02 * time))"
+  cl$expression[cl$name == "r_S1S2_cycle"] <- paste0("(", cl$expression[cl$name == "r_S1S2_cycle"],
+                                                     ") * (1 + 0.01 * time)")
+  sst_td$calculations <- cl
+  sst_td <- set(.pex_as_model(sst_td), n_cycles = 30L)
+  list(
+    hiv_rates = hiv_rates,
+    hiv_rates_td = hiv_rates_td,
+    hiv_rates_floor = floor(hiv_rates_td, "75"),
+    hiv_rates_exact = set(hiv_rates_td, correction = "exact"),
+    hiv_rates_varying = varying(hiv_rates, 5, 0.5),
+    hiv_varying = varying(hiv, 5, 2),
+    hiv_floor_norms = norms(floor(hiv, "70"), "70"),
+    sick_sicker_floor = floor(pex_example("sick_sicker"), "60"),
+    cancer_psm_floor = floor(pex_example("cancer_psm"), "85"),
+    cancer_psm_norms_varying = varying(norms(pex_example("cancer_psm"), "60"), 5, 1),
+    built_curves = built,
+    built_curves_floor = floor(built, "85"),
+    sick_sicker_time_floor = set(floor(sst, "30"), n_cycles = 40L),
+    sick_sicker_time_td = sst_td
+  )
+}
+extra <- live_models()
+
 check <- function(ex) {
-  m <- pex_example(ex)
+  m <- if (ex %in% names(extra)) extra[[ex]] else pex_example(ex)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
     pex_write_xlsx(m, orig, live = TRUE)
@@ -133,8 +222,8 @@ check <- function(ex) {
 
 examples <- commandArgs(TRUE)
 if (!length(examples)) {
-  examples <- Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
-                     eval(formals(pex_example)$name))
+  examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
+                       eval(formals(pex_example)$name)), names(extra))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

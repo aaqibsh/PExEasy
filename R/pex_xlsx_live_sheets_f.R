@@ -11,8 +11,8 @@
 
 .pex_xl_live_name <- "Live"
 
-# What stage 1 of the live workbook (D384) does not write yet: a message
-# naming the first such feature of `model`, or NULL.
+# What the live workbook (D384) does not write yet: a message naming the
+# first such feature of `model`, or NULL.
 .pex_xl_unsupported <- function(model, prep) {
   type <- model$type
   if (!type %in% c("markov", "psm", "decision_tree")) {
@@ -27,24 +27,20 @@
                   "), which a live workbook would show; write it without live = TRUE"))
   }
   if (type == "decision_tree") return(NULL)
-  if (type == "psm") {
-    built <- unlist(lapply(prep$strat, function(st) {
-      lapply(st$curves, \(cl) length(cl$products) > 0L)
-    }))
-    if (any(built)) {
-      return("survival curves built cycle by cycle (surv_from_tp()) are not written yet")
+  for (tb in c(prep$floor$table, prep$norms$table)) {
+    if (!is.null(prep$tables[[tb]]$parts)) {
+      return(paste0("the table ", .pex_q(tb), " of the general population has a second key, ",
+                    "which a live workbook does not take for it"))
     }
   }
-  if (isTRUE(prep$rates)) return("transitions given as yearly rates are not written yet")
-  if (any(prep$L > 1L)) return("states that track the time spent in them are not written yet")
-  if (!is.null(prep$floor)) {
-    return("the general population's risk of death as the lowest is not written yet")
+  if (!is.null(prep$floor) && !all(is.finite(prep$floor$rate))) {
+    return(paste("the general population's table of the risk of death has a probability of 1,",
+                 "whose yearly rate a spreadsheet cannot hold"))
   }
-  if (!is.null(prep$norms)) return("utilities that fall with age are not written yet")
-  if (isTRUE(prep$varying)) return("cycles of several lengths are not written yet")
-  if (identical(prep$correction, "exact")) return("the exact time in each state is not written yet")
   NULL
 }
+
+# Live tables ------------------------------------------------------------------------------
 
 # A workbook being built: its live sheets, its names, and the function that
 # gives PExEasy's names their Excel names.
@@ -102,7 +98,9 @@
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
   wb <- .pex_xl_book(taken)
   base <- .pex_xl_parameters(model, prep, wb, settings)
+  base$age0 <- .pex_xl_age0(prep, base)
   .pex_xl_tables(model, prep, wb, base)
+  .pex_xl_age(model, prep, wb, base)
   if (model$type == "decision_tree") .pex_xl_tree(model, prep, wb, base) else
     .pex_xl_markov(model, prep, wb, base)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
@@ -224,20 +222,57 @@
   base$tables <- list()
   base$pex_rate_c <- rate_c
   base$pex_rate_e <- rate_e
+  base$par_sheet <- sh
+  base$par_row <- r
   base
+}
+
+# The cohort's age at the start (D225, D226), when the general population's
+# risk of death or utilities need it: the base case's value, at or above the
+# first age of their tables, as the engine requires.
+.pex_xl_age0 <- function(prep, base) {
+  if (is.null(prep$floor) && is.null(prep$norms)) return(NULL)
+  age0 <- .pex_eval(prep$age, base$env, 1L, .pex_age_where)
+  for (tb in list(prep$floor, prep$norms)) {
+    if (!is.null(tb) && !(is.finite(age0) && age0 >= tb$x[1L])) {
+      stop("pex_write_xlsx(live = TRUE): ", .pex_age_where, " is ", format(age0, digits = 6),
+           ", below the first age of the table ", .pex_q(tb$table), " (", format(tb$x[1L]),
+           ").", call. = FALSE)
+    }
+  }
+  age0
+}
+
+# The age at the start under the settings of Live parameters, as the name
+# pex_age0: the formula of the setting start_age.
+.pex_xl_age <- function(model, prep, wb, base) {
+  if (is.null(base$age0)) return(invisible(NULL))
+  sh <- base$par_sheet
+  r <- base$par_row
+  .pex_xl_put(sh, r, 1L, txt = "Age at the start (years)")
+  .pex_xl_put(sh, r, 2L, txt = "pex_age0")
+  .pex_xl_put(sh, r, 5L, num = base$age0, style = .pex_xl_style[["result"]],
+              formula = .pex_xl_translate(prep$age, .pex_xl_ctx(base), .pex_age_where))
+  .pex_xl_put(sh, r, 7L, txt = paste("Settings: start_age =", model$settings$start_age))
+  .pex_xl_add_name(wb, "pex_age0", sh$name, r, 5L)
+  base$par_row <- r + 1L
+  invisible(NULL)
 }
 
 # Live tables ------------------------------------------------------------------------------
 
 # Each table's keys and values, linked to the tables sheet, as named ranges;
 # a table with a second key has ranges for each of its values, in increasing
-# order, and a range of those values.
+# order, and a range of those values. The general population's table of the
+# risk of death (D225) has its yearly rates and its cumulative hazard at each
+# key; its table of utilities (D226) the integral of the utilities from its
+# first key, and the utility at the age at the start (`pex_u0`).
 .pex_xl_tables <- function(model, prep, wb, base) {
   tb <- model$tables
   if (length(prep$tables) == 0L) return(invisible(NULL))
   sh <- .pex_xl_new(wb, "Live tables",
                     "Live: each table's keys and values, linked to the tables sheet.")
-  sh$widths <- c(22, 14, 14, 14)
+  sh$widths <- c(22, 14, 14, 16, 18)
   r <- .pex_xl_heading(sh, "Live tables", c(
     "Each table's keys and values, linked to the tables sheet.",
     paste("lookup() takes the value of the largest key not above the value looked up;",
@@ -245,18 +280,19 @@
   x_col <- .pex_xl_col_of(tb, "x")
   y_col <- .pex_xl_col_of(tb, "y")
   by_col <- .pex_xl_col_of(tb, "by")
+  bold <- .pex_xl_style[["bold"]]
   out <- list()
   for (nm in names(prep$tables)) {
     t <- prep$tables[[nm]]
     rows_in <- which(tb$name == nm)
     xl <- wb$namer(nm)
     r <- r + 1L
-    .pex_xl_put(sh, r, 1L, txt = paste("Table", nm), style = .pex_xl_style[["bold"]])
+    .pex_xl_put(sh, r, 1L, txt = paste("Table", nm), style = bold)
     r <- r + 1L
     groups <- if (is.null(t$parts)) list(list(t = t, by = NA_real_)) else
       lapply(seq_along(t$parts), function(g) list(t = t$parts[[g]], by = t$by[g]))
     .pex_xl_put(sh, r, 1:3, txt = c(if (is.null(t$parts)) "" else "Second key", "Key", "Value"),
-                style = .pex_xl_style[["bold"]])
+                style = bold)
     ranges <- list()
     by_cells <- integer()
     for (g in seq_along(groups)) {
@@ -278,7 +314,7 @@
       values <- wb$namer(paste0(xl, suffix, "_values"))
       .pex_xl_add_name(wb, keys, sh$name, rr[1L], 2L, rr[length(rr)], 2L)
       .pex_xl_add_name(wb, values, sh$name, rr[1L], 3L, rr[length(rr)], 3L)
-      ranges[[g]] <- list(keys = keys, values = values, n = length(rr))
+      ranges[[g]] <- list(keys = keys, values = values, n = length(rr), rows = rr)
       r <- max(rr)
     }
     if (is.null(t$parts)) {
@@ -288,11 +324,51 @@
       # MATCH(): the groups' first rows are not next to each other.
       first <- by_cells[1L]
       cells <- first + seq_along(t$by) - 1L
-      .pex_xl_put(sh, first - 1L, 4L, txt = "Second keys", style = .pex_xl_style[["bold"]])
+      .pex_xl_put(sh, first - 1L, 4L, txt = "Second keys", style = bold)
       .pex_xl_put(sh, cells, 4L, num = t$by, formula = paste0("A", by_cells))
       by_name <- wb$namer(paste0(xl, "_second_keys"))
       .pex_xl_add_name(wb, by_name, sh$name, first, 4L, cells[length(cells)], 4L)
       out[[nm]] <- list(by = by_name, groups = ranges)
+    }
+    g1 <- ranges[[1L]]
+    rr <- g1$rows
+    # The general population's risk of death (D225): each key's yearly rate,
+    # a constant hazard until the next key, and the cumulative hazard there.
+    if (!is.null(prep$floor) && identical(nm, prep$floor$table)) {
+      fl <- prep$floor
+      head_row <- rr[1L] - 1L
+      .pex_xl_put(sh, head_row, 4:5, txt = c("Yearly rate", "Cumulative hazard at the key"),
+                  style = .pex_xl_style[["header"]])
+      .pex_xl_put(sh, rr, 4L, num = fl$rate, formula = paste0("-LN(1-C", rr, ")"),
+                  style = .pex_xl_style[["prob"]])
+      .pex_xl_put(sh, rr, 5L, num = fl$cum, style = .pex_xl_style[["prob"]],
+                  formula = c(NA_character_, paste0("E", rr[-length(rr)], "+D", rr[-length(rr)],
+                                                    "*(B", rr[-1L], "-B", rr[-length(rr)], ")")))
+      out[[nm]]$rates <- wb$namer(paste0(xl, "_rates"))
+      out[[nm]]$cumhaz <- wb$namer(paste0(xl, "_cumhaz"))
+      .pex_xl_add_name(wb, out[[nm]]$rates, sh$name, rr[1L], 4L, rr[length(rr)], 4L)
+      .pex_xl_add_name(wb, out[[nm]]$cumhaz, sh$name, rr[1L], 5L, rr[length(rr)], 5L)
+    }
+    # The general population's utilities (D226): their integral from the
+    # first key, and the utility at the age at the start.
+    if (!is.null(prep$norms) && identical(nm, prep$norms$table)) {
+      nr <- prep$norms
+      col <- if (!is.null(prep$floor) && identical(nm, prep$floor$table)) 6L else 4L
+      L <- .pex_xlsx_columns(col)
+      .pex_xl_put(sh, rr[1L] - 1L, col, txt = "Integral from the first key",
+                  style = .pex_xl_style[["header"]])
+      .pex_xl_put(sh, rr, col, num = nr$cum, style = .pex_xl_style[["value"]],
+                  formula = c(NA_character_, paste0(L, rr[-length(rr)], "+C", rr[-length(rr)],
+                                                    "*(B", rr[-1L], "-B", rr[-length(rr)], ")")))
+      out[[nm]]$integral <- wb$namer(paste0(xl, "_integral"))
+      .pex_xl_add_name(wb, out[[nm]]$integral, sh$name, rr[1L], col, rr[length(rr)], col)
+      r <- r + 1L
+      .pex_xl_put(sh, r, 1L, txt = "Utility at the age at the start")
+      u0 <- nr$y[findInterval(base$age0, nr$x)]
+      .pex_xl_put(sh, r, 3L, num = u0, style = .pex_xl_style[["result_value"]],
+                  formula = paste0("INDEX(", g1$values, ",MATCH(pex_age0,", g1$keys, ",1))"))
+      .pex_xl_add_name(wb, "pex_u0", sh$name, r, 3L)
+      base$u0 <- u0
     }
   }
   base$tables <- out
@@ -302,17 +378,21 @@
 # Translation contexts --------------------------------------------------------------------
 
 # The context of formulas evaluated once (`cycles` NULL), or on a row of each
-# cycle: `cycles` gives the reference of cycle, time and each calculation that
-# changes with the time, with "{c}" for the row of the cycle on Live cycles.
-.pex_xl_ctx <- function(base, calc_xl = character(), cycles = NULL) {
+# cycle: `cycles` gives the reference of cycle, time (and cycle_length, when
+# cycles change length) and each calculation that changes with the time, with
+# "{c}" for the row of the cycle on Live cycles. `over` gives references that
+# come first: a tunnel's time in the state and the calculations that change
+# with it.
+.pex_xl_ctx <- function(base, calc_xl = character(), cycles = NULL, over = NULL) {
   list(
     ref = function(nm) {
+      if (nm %in% names(over)) return(over[[nm]])
       if (nm %in% names(base$xl)) return(base$xl[[nm]])
       if (nm %in% names(calc_xl)) return(calc_xl[[nm]])
+      if (!is.null(cycles) && nm %in% names(cycles)) return(cycles[[nm]])
       if (nm == "cycle_length") return("cycle_length")
       if (nm == "cycle_in_state") return("1")
       if (nm == "time_in_state") return("0")
-      if (!is.null(cycles) && nm %in% names(cycles)) return(cycles[[nm]])
       NULL
     },
     table = function(nm) base$tables[[nm]]
@@ -373,51 +453,83 @@
   invisible(NULL)
 }
 
-# Live cycles: each cycle's number, time, discount time and factors, the
-# weights of the within-cycle correction (Simpson's rule) and the calculations
-# that change with the time. Its rows start at `base$cyc_first` for cycle 1.
+# Live cycles: each cycle's number, time, length (when cycles change length),
+# discount time and factors, the weights of Simpson's rule, the general
+# population's risk of death and utilities when the model uses them, and the
+# calculations that change with the time. Its rows start at `base$cyc_first`
+# for cycle 1; a row for cycle 0 above them holds the age, cumulative hazard
+# and integral at the start, when the model has them.
 .pex_xl_cycles <- function(model, prep, wb, base) {
   sh <- .pex_xl_new(wb, "Live cycles", paste(
     "Live: each cycle's time and discount factors, and the calculations that change with",
     "the cycle."))
   N <- prep$N
   h <- prep$h
+  varying <- isTRUE(prep$varying)
+  floored <- !is.null(prep$floor)
+  normed <- !is.null(prep$norms)
   r <- .pex_xl_heading(sh, "Live cycles", c(
     "Each cycle's time, discount factors and the calculations that change with the cycle.",
     paste("A cycle's time is the time at its start; a discount factor is (1 + rate) to the",
           "power of minus the discount time.")))
   head <- r + 1L
-  first <- head + 1L
+  zero <- floored || normed
+  row0 <- head + 1L
+  first <- head + 1L + zero
   rows <- first + seq_len(N) - 1L
+  all_rows <- c(if (zero) row0, rows)
   base$cyc_first <- first
   base$cyc_sheet <- sh$name
   simpson <- identical(prep$correction, "simpson")
   calc <- model$calculations
   td <- which(prep$calc_td)
-  cols <- c("Cycle", "Time", "Discount time", "Discount factor (costs)",
-            "Discount factor (effects)", if (simpson) c("Weight at the start", "Weight at the end"),
-            calc$name[td])
-  .pex_xl_put(sh, head, seq_along(cols), txt = cols, style = .pex_xl_style[["header"]])
-  sh$widths <- c(8, 12, 14, 16, 16, if (simpson) c(12, 12), rep(16, length(td)))
+  labels <- c("Cycle", "Time", if (varying) "Cycle length", "Discount time",
+              "Discount factor (costs)", "Discount factor (effects)",
+              if (simpson) c("Weight at the start", "Weight at the end"),
+              if (zero) "Age at the end of the cycle",
+              if (floored) c("Cumulative hazard of death (general population)",
+                             "Probability of death (general population)"),
+              if (normed) c("Integral of the population's utility", "Utility factor"),
+              calc$name[td])
+  cols <- stats::setNames(seq_along(labels), labels)
+  L <- function(label) .pex_xlsx_columns(cols[[label]])
+  .pex_xl_put(sh, head, cols, txt = labels, style = .pex_xl_style[["header"]])
+  sh$widths <- rep(14, length(labels))
   cyc <- seq_len(N)
-  time <- (cyc - 1) * h
-  .pex_xl_put(sh, rows, 1L, num = cyc)
-  .pex_xl_put(sh, rows, 2L, num = time, formula = paste0("(A", rows, "-1)*cycle_length"))
+  time <- if (varying) prep$times[cyc] else (cyc - 1) * h
+  hs <- if (varying) prep$hs else rep(h, N)
+  .pex_xl_put(sh, rows, cols[["Cycle"]], num = cyc)
+  if (zero) .pex_xl_put(sh, row0, cols[["Cycle"]], num = 0)
+  # With cycles of several lengths, the times and lengths are fixed when the
+  # workbook is written, as the rows are.
+  if (varying) {
+    .pex_xl_put(sh, rows, cols[["Time"]], num = time)
+    .pex_xl_put(sh, rows, cols[["Cycle length"]], num = hs)
+  } else {
+    .pex_xl_put(sh, rows, cols[["Time"]], num = time,
+                formula = paste0("(A", rows, "-1)*cycle_length"))
+  }
+  h_ref <- if (varying) paste0(L("Cycle length"), rows) else rep("cycle_length", N)
   # The discount time (D09): the cycle's start, middle or end, or that of the
   # year it starts in.
   s <- model$settings
   at <- c(start = 0, middle = 0.5, end = 1)[[s$discount_timing]]
-  by_year <- .pex_discount_by_year(s)
-  dt_formula <- if (by_year) {
+  B <- paste0("B", rows)
+  dt_formula <- if (varying) {
+    if (identical(s$discount_steps, "year")) {
+      paste0("INT(", B, "+1E-9)", if (at != 0) paste0("+", at))
+    } else if (at == 0) B else paste0(B, "+", at, "*", h_ref)
+  } else if (.pex_discount_by_year(s)) {
     paste0("INT((A", rows, "-1)*cycle_length+1E-9)", if (at != 0) paste0("+", at))
   } else if (at == 0) {
     paste0("(A", rows, "-1)*cycle_length")
   } else {
     paste0("(A", rows, "-1+", at, ")*cycle_length")
   }
-  .pex_xl_put(sh, rows, 3L, num = prep$disc_times, formula = dt_formula)
+  dt_col <- L("Discount time")
+  .pex_xl_put(sh, rows, cols[["Discount time"]], num = prep$disc_times, formula = dt_formula)
   df_formula <- function(rate_name, after_rates) {
-    if (all(is.na(prep$disc_after))) return(paste0("(1+", rate_name, ")^(-C", rows, ")"))
+    if (all(is.na(prep$disc_after))) return(paste0("(1+", rate_name, ")^(-", dt_col, rows, ")"))
     rates <- c(rate_name, vapply(rep_len(after_rates, length(prep$disc_after)), function(v) {
       if (is.na(v)) NA_character_ else .pex_xl_num(v)
     }, ""))
@@ -425,43 +537,91 @@
     starts <- c(0, prep$disc_after)
     ends <- c(prep$disc_after, Inf)
     terms <- vapply(seq_along(rates), function(k) {
-      span <- if (is.finite(ends[k])) paste0("MIN(C{r},", .pex_xl_num(ends[k]), ")") else "C{r}"
+      span <- if (is.finite(ends[k])) paste0("MIN(", dt_col, "{r},", .pex_xl_num(ends[k]), ")")
+              else paste0(dt_col, "{r}")
       paste0("(1+", rates[k], ")^(-MAX(", span, "-", .pex_xl_num(starts[k]), ",0))")
     }, "")
-    vapply(rows, function(r) gsub("{r}", r, paste(terms, collapse = "*"), fixed = TRUE), "")
+    vapply(as.character(rows), function(r) gsub("{r}", r, paste(terms, collapse = "*"),
+                                                fixed = TRUE), "", USE.NAMES = FALSE)
   }
-  rate_c <- get("pex_rate_c", envir = base)
-  rate_e <- get("pex_rate_e", envir = base)
-  df_c <- .pex_discount_factors(rate_c, prep$disc_times, prep$disc_after, prep$r_c_after)
-  df_e <- .pex_discount_factors(rate_e, prep$disc_times, prep$disc_after, prep$r_e_after)
-  .pex_xl_put(sh, rows, 4L, num = df_c, formula = df_formula("pex_disc_costs", prep$r_c_after),
-              style = .pex_xl_style[["prob"]])
-  .pex_xl_put(sh, rows, 5L, num = df_e, formula = df_formula("pex_disc_effects", prep$r_e_after),
-              style = .pex_xl_style[["prob"]])
+  df_c <- .pex_discount_factors(base$pex_rate_c, prep$disc_times, prep$disc_after, prep$r_c_after)
+  df_e <- .pex_discount_factors(base$pex_rate_e, prep$disc_times, prep$disc_after, prep$r_e_after)
+  .pex_xl_put(sh, rows, cols[["Discount factor (costs)"]], num = df_c,
+              style = .pex_xl_style[["prob"]], formula = df_formula("pex_disc_costs", prep$r_c_after))
+  .pex_xl_put(sh, rows, cols[["Discount factor (effects)"]], num = df_e,
+              style = .pex_xl_style[["prob"]],
+              formula = df_formula("pex_disc_effects", prep$r_e_after))
   base$df_c <- df_c
   base$df_e <- df_e
-  col <- 6L
   if (simpson) {
     w <- .pex_cycle_weights("simpson", N)
-    .pex_xl_put(sh, rows, 6L, num = w[, 1L])
-    .pex_xl_put(sh, rows, 7L, num = w[, 2L])
-    base$w_cols <- c(6L, 7L)
-    col <- 8L
+    .pex_xl_put(sh, rows, cols[["Weight at the start"]], num = w[, 1L])
+    .pex_xl_put(sh, rows, cols[["Weight at the end"]], num = w[, 2L])
+  }
+  # The general population's risk of death and utilities (D225, D226): the
+  # age at each cycle's end, the table's cumulative hazard there and the
+  # probability of death in the cycle; the integral of the utilities and each
+  # cycle's factor on the QALYs.
+  if (zero) {
+    bounds <- if (varying) prep$times else (0:N) * h
+    age <- base$age0 + bounds
+    age_col <- L("Age at the end of the cycle")
+    .pex_xl_put(sh, all_rows, cols[["Age at the end of the cycle"]], num = age,
+                style = .pex_xl_style[["value"]],
+                formula = if (varying) {
+                  c("pex_age0", paste0("pex_age0+", vapply(bounds[-1L], .pex_xl_num, "")))
+                } else paste0("pex_age0+A", all_rows, "*cycle_length"))
+  }
+  if (floored) {
+    fl <- prep$floor
+    tr <- base$tables[[fl$table]]
+    a <- paste0(age_col, all_rows)
+    k <- paste0("MATCH(", a, ",", tr$keys, ",1)")
+    H <- fl$cum[findInterval(age, fl$x)] +
+      ifelse(age - fl$x[findInterval(age, fl$x)] > 0,
+             fl$rate[findInterval(age, fl$x)] * (age - fl$x[findInterval(age, fl$x)]), 0)
+    hz <- L("Cumulative hazard of death (general population)")
+    .pex_xl_put(sh, all_rows, cols[["Cumulative hazard of death (general population)"]], num = H,
+                style = .pex_xl_style[["prob"]],
+                formula = paste0("INDEX(", tr$cumhaz, ",", k, ")+IF(", a, "-INDEX(", tr$keys, ",", k,
+                                 ")>0,INDEX(", tr$rates, ",", k, ")*(", a, "-INDEX(", tr$keys, ",",
+                                 k, ")),0)"))
+    g <- -expm1(H[-(N + 1L)] - H[-1L])
+    .pex_xl_put(sh, rows, cols[["Probability of death (general population)"]], num = g,
+                style = .pex_xl_style[["prob"]],
+                formula = paste0("1-EXP(", hz, rows - 1L, "-", hz, rows, ")"))
+    base$g <- g
+    base$g_col <- L("Probability of death (general population)")
+  }
+  if (normed) {
+    nr <- prep$norms
+    tr <- base$tables[[nr$table]]
+    a <- paste0(age_col, all_rows)
+    k <- paste0("MATCH(", a, ",", tr$keys, ",1)")
+    kk <- findInterval(age, nr$x)
+    U <- nr$cum[kk] + nr$y[kk] * (age - nr$x[kk])
+    ic <- L("Integral of the population's utility")
+    .pex_xl_put(sh, all_rows, cols[["Integral of the population's utility"]], num = U,
+                style = .pex_xl_style[["value"]],
+                formula = paste0("INDEX(", tr$integral, ",", k, ")+INDEX(", tr$values, ",", k,
+                                 ")*(", a, "-INDEX(", tr$keys, ",", k, "))"))
+    u_fac <- (U[-1L] - U[-(N + 1L)]) / (hs * base$u0)
+    .pex_xl_put(sh, rows, cols[["Utility factor"]], num = u_fac, style = .pex_xl_style[["value"]],
+                formula = paste0("(", ic, rows, "-", ic, rows - 1L, ")/(", h_ref, "*pex_u0)"))
+    base$u_fac <- u_fac
+    base$ufac_col <- L("Utility factor")
   }
   # The calculations that change with the time, evaluated as the engine does
   # for a block of cycles, and their references on the cycles' rows.
   cenv <- new.env(parent = base$env)
   assign("cycle", as.double(cyc), envir = cenv)
   assign("time", time, envir = cenv)
-  td_cols <- stats::setNames(col + seq_along(td) - 1L, calc$name[td])
+  if (varying) assign("cycle_length", hs, envir = cenv)
   prefix <- .pex_xl_sheet_name(sh$name)
-  refs <- c(cycle = paste0(prefix, "!$A{c}"), time = paste0(prefix, "!$B{c}"))
-  for (nm in names(td_cols)) {
-    refs[[nm]] <- paste0(prefix, "!$", .pex_xlsx_columns(td_cols[[nm]]), "{c}")
-  }
-  local_refs <- sub(paste0("^", gsub("([][{}()+*.^$|?\\\\])", "\\\\\\1", prefix), "!"), "",
-                    refs)
-  names(local_refs) <- names(refs)
+  local_refs <- c(cycle = "$A{c}", time = "$B{c}",
+                  if (varying) c(cycle_length = paste0("$", L("Cycle length"), "{c}")))
+  for (nm in calc$name[td]) local_refs[[nm]] <- paste0("$", L(nm), "{c}")
+  refs <- stats::setNames(paste0(prefix, "!", local_refs), names(local_refs))
   ctx_here <- .pex_xl_ctx(base, base$calc_xl, local_refs)
   for (k in prep$calc_order) {
     if (!prep$calc_td[k]) next
@@ -469,589 +629,62 @@
     v <- .pex_eval(prep$calc_expr[[k]], cenv, N, prep$calc_where[k], n_runs = 1L)
     assign(nm, v, envir = cenv)
     f <- .pex_xl_translate(prep$calc_expr[[k]], ctx_here, prep$calc_where[k], rows)
-    .pex_xl_put(sh, rows, td_cols[[nm]], num = v, formula = f)
+    .pex_xl_put(sh, rows, cols[[nm]], num = v, formula = f)
     if (!is.null(base$calc_sheet)) {
       .pex_xl_put(base$calc_sheet, base$calc_rows[[nm]], 4L, txt = paste0("=", f[1L]))
       .pex_xl_put(base$calc_sheet, base$calc_rows[[nm]], 3L,
-                  txt = paste0("each cycle: Live cycles, column ", .pex_xlsx_columns(td_cols[[nm]])),
+                  txt = paste0("each cycle: Live cycles, column ", L(nm)),
                   style = .pex_xl_style[["note"]])
     }
+  }
+  # With tunnels (D54): the calculations that change with both the cycle and
+  # the time in a state, a column per cycle in the state, and the values of
+  # all those that change with the time in a state, for the tunnels' formulas.
+  if (any(prep$L > 1L) && prep$type != "psm") {
+    Lmax <- max(prep$L)
+    tenv <- new.env(parent = cenv)
+    cis <- rep(seq_len(Lmax), each = N)
+    assign("cycle_in_state", as.double(cis), envir = tenv)
+    assign("time_in_state", (cis - 1) * h, envir = tenv)
+    tdsd <- calc$name[prep$calc_td & prep$calc_sd]
+    first <- length(labels) + 1L
+    grid <- stats::setNames(lapply(seq_along(tdsd), function(n) {
+      first + (n - 1L) * Lmax + seq_len(Lmax) - 1L
+    }), tdsd)
+    at_k <- function(kk, local = TRUE) {
+      stats::setNames(vapply(tdsd, function(nm) {
+        paste0(if (!local) paste0(prefix, "!"), "$", .pex_xlsx_columns(grid[[nm]][kk]), "{c}")
+      }, ""), tdsd)
+    }
+    for (k in prep$calc_order) {
+      if (!prep$calc_sd[k]) next
+      nm <- calc$name[k]
+      v <- .pex_eval(prep$calc_expr[[k]], tenv, N * Lmax, prep$calc_where[k], n_runs = 1L)
+      assign(nm, v, envir = tenv)
+      if (!prep$calc_td[k]) next
+      vm <- matrix(v, N, Lmax)
+      .pex_xl_put(sh, head, grid[[nm]], txt = paste0(nm, " (cycle ", seq_len(Lmax), " in the state)"),
+                  style = .pex_xl_style[["header"]])
+      for (kk in seq_len(Lmax)) {
+        ctx_k <- .pex_xl_ctx(base, base$calc_xl, local_refs, over = c(base$tis_refs(kk), at_k(kk)))
+        .pex_xl_put(sh, rows, grid[[nm]][kk], num = vm[, kk],
+                    formula = .pex_xl_translate(prep$calc_expr[[k]], ctx_k, prep$calc_where[k], rows))
+      }
+    }
+    sh$widths <- c(sh$widths, rep(14, length(tdsd) * Lmax))
+    base$tdsd_env <- tenv
+    base$tdsd_refs <- function(kk) at_k(kk, local = FALSE)
   }
   base$cenv <- cenv
   base$cyc_refs <- refs
   base$cyc_rows <- rows
+  base$cyc_cols <- vapply(names(cols), L, "")
+  base$h_ref <- if (varying) paste0(prefix, "!$", L("Cycle length"), rows) else
+    rep("cycle_length", N)
+  base$hs <- hs
   invisible(NULL)
 }
 
-# Markov models ---------------------------------------------------------------------------
-
-.pex_xl_markov <- function(model, prep, wb, base) {
-  .pex_xl_calculations(model, prep, wb, base)
-  .pex_xl_cycles(model, prep, wb, base)
-  if (model$type == "psm") .pex_xl_boundaries(model, prep, wb, base)
-  out <- lapply(seq_len(prep$K), function(s) .pex_xl_markov_strategy(model, prep, wb, base, s))
-  .pex_xl_results(model, prep, wb, base, out)
-}
-
-# A sum of terms as a formula: "0" when there are none.
-.pex_xl_sum <- function(terms) if (length(terms)) paste(terms, collapse = "+") else "0"
-
-# The sheet of strategy `s` of a Markov model: its results, its transitions
-# and values that stay the same every cycle, and a row per cycle with the
-# trace (the shares at the cycle's end), the people counted in each state, the
-# transitions and values that change with the cycle, and the cycle's values,
-# undiscounted and discounted. Gives where its totals are and their values.
-.pex_xl_markov_strategy <- function(model, prep, wb, base, s) {
-  st <- prep$strat[[s]]
-  S <- prep$S
-  N <- prep$N
-  states <- prep$states
-  cats <- prep$cats
-  outs <- prep$outs
-  n_cat <- length(cats)
-  n_out <- length(outs)
-  sh <- .pex_xl_new(wb, paste(.pex_xl_live_name, st$name), paste0(
-    "Live: strategy ", .pex_q(st$name), ": its ", if (prep$type == "psm") "survival curves" else
-      "transitions", ", values, the cohort's trace and each cycle's values."))
-  bold <- .pex_xl_style[["bold"]]
-  note <- .pex_xl_style[["note"]]
-  prob <- .pex_xl_style[["prob"]]
-  # A value's format: money for the cost categories (kinds 2 to 1 + their
-  # number, after utility or QALYs), 4 decimals for the others.
-  kind_style <- function(k) .pex_xl_style[[if (k >= 2L && k <= 1L + n_cat) "money" else "value"]]
-  label_style <- function(label) {
-    .pex_xl_style[[if (label == "Costs" || startsWith(label, "Cost ")) "money" else "value"]]
-  }
-  result_style <- function(label) {
-    .pex_xl_style[[if (label == "Costs" || startsWith(label, "Cost ")) "result_money" else
-      "result_value"]]
-  }
-  .pex_xl_heading(sh, paste("Strategy:", st$name), c(
-    paste("The cohort's trace and each cycle's values, computed from Live parameters,",
-          "Live calculations and Live cycles as PExEasy computes them."),
-    paste("Transitions and values that change with the cycle have a column in the table of",
-          "cycles; the others are in the blocks above it.")))
-  ctx1 <- .pex_xl_ctx(base, base$calc_xl)
-  ctxc <- .pex_xl_ctx(base, base$calc_xl, base$cyc_refs)
-  crow <- base$cyc_rows
-  cyc_col <- function(col) paste0(.pex_xl_sheet_name(base$cyc_sheet), "!$", col, crow)
-  dfc_ref <- cyc_col("D")
-  dfe_ref <- cyc_col("E")
-  eval1 <- function(cl) .pex_eval(cl$expr, base$env, 1L, cl$where)
-  evalN <- function(cl) .pex_eval(cl$expr, base$cenv, N, cl$where, n_runs = 1L)
-  # A partitioned survival model takes the cohort's shares from its curves,
-  # one per alive state, at each cycle's end (boundary).
-  psm <- prep$type == "psm"
-  alive_states <- which(!prep$dead)
-  dead_state <- which(prep$dead)
-  J <- length(alive_states)
-
-  # The layout: results, transitions (or curves), values, then the cycles.
-  res_labels <- c("Costs", "QALYs", "Life years", paste("Cost", cats), outs)
-  r_res <- 5L
-  res_rows <- r_res + seq_along(res_labels)
-  r_tr <- max(res_rows) + 2L
-  tr_rows <- r_tr + 1L + seq_len(S)
-  kinds <- c("utility", cats, outs)
-  kind_labels <- c("Utility", paste("Cost", cats), outs)
-  r_val <- max(tr_rows) + 2L
-  val_rows <- r_val + 1L + seq_along(kinds)
-  r_next <- max(val_rows) + 2L
-  ev_kinds <- c("qaly", cats, outs)
-  if (st$has_entry) {
-    r_ent <- r_next
-    ent_rows <- r_ent + 1L + seq_along(ev_kinds)
-    r_next <- max(ent_rows) + 2L
-  }
-  if (st$has_bv) {
-    r_bv <- r_next
-    bv_rows <- r_bv + 1L + seq_along(ev_kinds)
-    r_next <- max(bv_rows) + 2L
-  }
-  r_cyc <- r_next
-  r0 <- r_cyc + 2L
-  rows <- r0 + seq_len(N)
-  sh$widths <- c(24, rep(14, max(S + 2L, 3L)))
-
-  Ps <- matrix(0, S, S)
-  defined <- matrix(FALSE, S, S)
-  td_cells <- list()
-  matrix_ref <- function(i, j) .pex_xl_ref(tr_rows[i], 1L + j, absolute = TRUE)
-  if (psm) {
-    .pex_xl_put(sh, r_tr, 1L, txt = paste("Survival curves: the share of the cohort in each alive",
-                                          "state or a later one, at the end of each cycle"),
-                style = bold)
-    .pex_xl_put(sh, r_tr + 1L, 1:2, txt = c("Curve of", "Formula in PExEasy"), style = bold)
-    cv <- model$curves
-    .pex_xl_put(sh, tr_rows[seq_len(J)], 1L, txt = states[alive_states])
-    .pex_xl_put(sh, tr_rows[seq_len(J)], 2L,
-                txt = cv$expression[match(paste(st$name, states[alive_states]),
-                                          paste(cv$strategy, cv$state))])
-  } else {
-    # Transitions: each row of the matrix, its static cells as formulas, its
-    # complement and its check; a row that changes with the cycle has its
-    # cells that change, and its complement, in columns of the cycles' table.
-    .pex_xl_put(sh, r_tr, 1L, txt = "Transitions in a cycle (rows: from; columns: to)",
-                style = bold)
-    .pex_xl_put(sh, r_tr + 1L, seq_len(S + 2L), txt = c("From", states, "Check"), style = bold)
-    .pex_xl_put(sh, tr_rows, 1L, txt = states)
-    for (cl in st$cells) {
-      defined[cl$i, cl$j] <- TRUE
-      if (cl$comp) next
-      if (cl$td) {
-        td_cells[[length(td_cells) + 1L]] <- cl
-      } else {
-        Ps[cl$i, cl$j] <- eval1(cl)
-        .pex_xl_put(sh, tr_rows[cl$i], 1L + cl$j, num = Ps[cl$i, cl$j], style = prob,
-                    formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
-      }
-    }
-    for (i in seq_len(S)) {
-      for (j in which(!defined[i, ])) .pex_xl_put(sh, tr_rows[i], 1L + j, num = 0, style = prob)
-      comp_j <- st$comp_col[i]
-      if (st$row_td[i]) {
-        for (j in which(defined[i, ])) {
-          if (any(vapply(td_cells, \(cl) cl$i == i && cl$j == j, TRUE)) || identical(comp_j, j)) {
-            .pex_xl_put(sh, tr_rows[i], 1L + j, txt = if (identical(comp_j, j)) "each cycle (C)"
-                        else "each cycle", style = note)
-          }
-        }
-        .pex_xl_put(sh, tr_rows[i], S + 2L, txt = "each cycle", style = note)
-        next
-      }
-      if (!is.na(comp_j)) {
-        others <- setdiff(which(defined[i, ]), comp_j)
-        Ps[i, comp_j] <- max(1 - sum(Ps[i, -comp_j]), 0)
-        .pex_xl_put(sh, tr_rows[i], 1L + comp_j, num = Ps[i, comp_j], style = prob,
-                    formula = paste0("MAX(1-(",
-                                     .pex_xl_sum(vapply(others, \(j) matrix_ref(i, j), "")), "),0)"))
-      }
-      cells <- vapply(which(defined[i, ]), \(j) matrix_ref(i, j), "")
-      ok <- min(Ps[i, ]) >= -.pex_tol_cell && max(Ps[i, ]) <= 1 + .pex_tol_cell &&
-        abs(sum(Ps[i, ]) - 1) <= .pex_tol_row
-      .pex_xl_put(sh, tr_rows[i], S + 2L, txt = if (ok) "OK" else "Check this row",
-                  formula = .pex_xl_row_check(cells, "\"OK\"", "\"Check this row\""))
-    }
-  }
-
-  # Values of each state that stay the same every cycle.
-  .pex_xl_put(sh, r_val, 1L, txt = paste("Values of a person in each state for a cycle",
-                                         "(utilities per year; costs as their unit says)"),
-              style = bold)
-  .pex_xl_put(sh, r_val + 1L, seq_len(S + 1L), txt = c("Value", states), style = bold)
-  .pex_xl_put(sh, val_rows, 1L, txt = kind_labels)
-  value_block <- function(cells_by_kind, block_rows) {
-    V <- lapply(cells_by_kind, function(cells) {
-      v <- list(static = rep(NA_real_, S), td = vector("list", S), cell = vector("list", S))
-      for (cl in cells) {
-        if (cl$td) {
-          v$td[[cl$j]] <- evalN(cl)
-          v$cell[[cl$j]] <- cl
-        } else {
-          v$static[cl$j] <- eval1(cl)
-        }
-      }
-      v
-    })
-    for (k in seq_along(cells_by_kind)) {
-      for (cl in cells_by_kind[[k]]) {
-        if (cl$td) {
-          .pex_xl_put(sh, block_rows[k], 1L + cl$j, txt = "each cycle", style = note)
-        } else {
-          .pex_xl_put(sh, block_rows[k], 1L + cl$j, num = V[[k]]$static[cl$j], style = kind_style(k),
-                      formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
-        }
-      }
-    }
-    V
-  }
-  sv <- value_block(st$sv, val_rows)
-  ev <- if (st$has_entry) {
-    .pex_xl_put(sh, r_ent, 1L, txt = "Values of a person on entering each state", style = bold)
-    .pex_xl_put(sh, r_ent + 1L, seq_len(S + 1L), txt = c("Value", states), style = bold)
-    .pex_xl_put(sh, ent_rows, 1L, txt = c("QALYs", paste("Cost", cats), outs))
-    value_block(st$ev, ent_rows)
-  }
-  bv <- if (st$has_bv) {
-    .pex_xl_put(sh, r_bv, 1L, txt = paste("Values of a person in each state at the start,",
-                                          "counted once, undiscounted"), style = bold)
-    .pex_xl_put(sh, r_bv + 1L, seq_len(S + 1L), txt = c("Value", states), style = bold)
-    .pex_xl_put(sh, bv_rows, 1L, txt = c("QALYs", paste("Cost", cats), outs))
-    value_block(st$bv, bv_rows)
-  }
-
-  # The table of cycles: its columns.
-  next_col <- 3L
-  take <- function(n) {
-    out <- next_col + seq_len(n) - 1L
-    next_col <<- next_col + n
-    out
-  }
-  curve_cols <- take(if (psm) J else 0L)
-  clamp_cols <- take(if (psm) J else 0L)
-  lim_cols <- take(if (psm) J else 0L)
-  curve_check_col <- take(if (psm) 1L else 0L)
-  trace_cols <- take(S)
-  occ_cols <- take(S)
-  entry_states <- if (st$has_entry) {
-    which(vapply(seq_len(S), function(j) {
-      any(vapply(st$ev, function(cells) any(vapply(cells, \(cl) cl$j == j, TRUE)), TRUE))
-    }, TRUE))
-  } else integer()
-  # A partitioned survival model's arrivals are its new deaths (values on
-  # entry are only for death).
-  if (psm) entry_states <- intersect(entry_states, dead_state)
-  arr_cols <- stats::setNames(take(length(entry_states)), entry_states)
-  td_tr_cols <- take(length(td_cells))
-  comp_rows <- which(st$row_td & !is.na(st$comp_col))
-  comp_cols <- stats::setNames(take(length(comp_rows)), comp_rows)
-  check_col <- if (any(st$row_td)) take(1L) else integer()
-  td_values <- list()
-  for (k in seq_along(kinds)) for (j in seq_len(S)) {
-    if (!is.null(sv[[k]]$cell[[j]])) {
-      td_values[[length(td_values) + 1L]] <- list(set = "sv", k = k, j = j)
-    }
-  }
-  if (st$has_entry) for (k in seq_along(ev_kinds)) for (j in seq_len(S)) {
-    if (!is.null(ev[[k]]$cell[[j]])) {
-      td_values[[length(td_values) + 1L]] <- list(set = "ev", k = k, j = j)
-    }
-  }
-  tdv_cols <- take(length(td_values))
-  out_labels <- c("QALYs", "Life years", paste("Cost", cats), outs, "Costs")
-  und_cols <- stats::setNames(take(length(out_labels)), out_labels)
-  dis_cols <- stats::setNames(take(length(out_labels)), out_labels)
-  header <- c("Cycle", "Time",
-              if (psm) c(paste("Curve of", states[alive_states]),
-                         paste("Curve of", states[alive_states], "(0 to 1)"),
-                         paste("Alive in", states[alive_states], "or later"), "Curves to check"),
-              paste("In", states), paste("Counted in", states),
-              paste("Entering", states[entry_states]),
-              vapply(td_cells, \(cl) paste(states[cl$i], "to", states[cl$j]), ""),
-              paste(states[comp_rows], "to", states[st$comp_col[comp_rows]], "(C)"),
-              if (length(check_col)) "Rows to check",
-              vapply(td_values, function(x) {
-                lab <- if (x$set == "sv") kind_labels[x$k] else
-                  c("QALYs", paste("Cost", cats), outs)[x$k]
-                paste0(lab, if (x$set == "ev") " on entering " else " in ", states[x$j])
-              }, ""),
-              out_labels, paste(out_labels, "(discounted)"))
-  .pex_xl_put(sh, r_cyc, 1L, style = bold,
-              txt = "Each cycle (the trace is the cohort's shares at the end of the cycle)")
-  .pex_xl_put(sh, r_cyc + 1L, seq_along(header), txt = header, style = .pex_xl_style[["header"]])
-  sh$widths <- c(24, rep(14, length(header) - 1L))
-  .pex_xl_put(sh, r0, 1L, num = 0)
-  .pex_xl_put(sh, rows, 1L, num = seq_len(N))
-  .pex_xl_put(sh, rows, 2L, num = (seq_len(N) - 1) * prep$h, formula = cyc_col("B"))
-  col_ref <- function(col, rr) paste0("$", .pex_xlsx_columns(col), rr)
-
-  # Transitions that change with the cycle, and the complements of their rows.
-  Ptd <- lapply(td_cells, evalN)
-  for (q in seq_along(td_cells)) {
-    cl <- td_cells[[q]]
-    .pex_xl_put(sh, rows, td_tr_cols[q], num = Ptd[[q]], style = prob,
-                formula = .pex_xl_translate(cl$expr, ctxc, cl$where, crow))
-  }
-  # Each cycle's matrix as R values: P[[t]], from the static cells, the cells
-  # that change and the complements.
-  Pt <- lapply(seq_len(N), function(t) {
-    m <- Ps
-    for (q in seq_along(td_cells)) m[td_cells[[q]]$i, td_cells[[q]]$j] <- Ptd[[q]][t]
-    for (i in comp_rows) {
-      cj <- st$comp_col[i]
-      m[i, cj] <- 0
-      m[i, cj] <- max(1 - sum(m[i, ]), 0)
-    }
-    m
-  })
-  # The reference of transition i -> j on the cycles' rows `rr`, NULL if none.
-  p_ref <- function(i, j) {
-    if (!defined[i, j]) return(NULL)
-    q <- which(vapply(td_cells, \(cl) cl$i == i && cl$j == j, TRUE))
-    if (length(q)) return(col_ref(td_tr_cols[q], rows))
-    if (st$row_td[i] && identical(st$comp_col[i], j)) {
-      return(col_ref(comp_cols[[as.character(i)]], rows))
-    }
-    rep(matrix_ref(i, j), N)
-  }
-  for (i in comp_rows) {
-    cj <- st$comp_col[i]
-    others <- setdiff(which(defined[i, ]), cj)
-    refs <- lapply(others, \(j) p_ref(i, j))
-    f <- vapply(seq_len(N), function(t) {
-      paste0("MAX(1-(", .pex_xl_sum(vapply(refs, `[`, "", t)), "),0)")
-    }, "")
-    .pex_xl_put(sh, rows, comp_cols[[as.character(i)]], style = prob,
-                num = vapply(Pt, \(m) m[i, cj], 0), formula = f)
-  }
-  if (length(check_col)) {
-    td_rows <- which(st$row_td)
-    f <- vapply(seq_len(N), function(t) {
-      .pex_xl_sum(vapply(td_rows, function(i) {
-        cells <- unlist(lapply(which(defined[i, ]), \(j) p_ref(i, j)[t]))
-        .pex_xl_row_check(cells, "0", "1")
-      }, ""))
-    }, "")
-    bad <- vapply(Pt, function(m) {
-      sum(vapply(td_rows, function(i) {
-        !(min(m[i, ]) >= -.pex_tol_cell && max(m[i, ]) <= 1 + .pex_tol_cell &&
-            abs(sum(m[i, ]) - 1) <= .pex_tol_row)
-      }, TRUE))
-    }, 0)
-    .pex_xl_put(sh, rows, check_col, num = bad, formula = f)
-  }
-
-  # The trace: the starting shares, then each cycle's shares from the last;
-  # or, in a partitioned survival model, the shares from the curves.
-  prev_ref <- function(j) paste0(.pex_xlsx_columns(trace_cols[j]), rows - 1L)
-  here_ref <- function(j) paste0(.pex_xlsx_columns(trace_cols[j]), rows)
-  if (psm) {
-    trace <- .pex_xl_psm_trace(prep, st, base, sh, r0, rows, curve_cols, clamp_cols, lim_cols,
-                               curve_check_col, trace_cols, alive_states, dead_state)
-    m0 <- trace[1L, ]
-    bad <- attr(trace, "bad")
-  } else {
-    m0 <- .pex_xl_start(model, prep, st, base, sh, r0, trace_cols, ctx1)
-    trace <- matrix(0, N + 1L, S)
-    trace[1L, ] <- m0
-    for (t in seq_len(N)) {
-      m <- 0 * m0
-      for (i in seq_len(S)) m <- m + trace[t, i] * Pt[[t]][i, ]
-      trace[t + 1L, ] <- m
-    }
-    for (j in seq_len(S)) {
-      from <- which(defined[, j])
-      terms <- lapply(from, function(i) paste0(prev_ref(i), "*", p_ref(i, j)))
-      f <- if (length(terms)) do.call(paste, c(terms, sep = "+")) else rep("0", N)
-      .pex_xl_put(sh, rows, trace_cols[j], num = trace[-1L, j], formula = f, style = prob)
-    }
-  }
-  # The people counted in each state in each cycle (the within-cycle correction).
-  before <- trace[-(N + 1L), , drop = FALSE]
-  after <- trace[-1L, , drop = FALSE]
-  w <- .pex_cycle_weights(prep$correction, N)
-  occ <- switch(prep$correction, start = before, end = after,
-                trapezoid = (before + after) * 0.5, before * w[, 1L] + after * w[, 2L])
-  for (j in seq_len(S)) {
-    f <- switch(prep$correction,
-                start = prev_ref(j), end = here_ref(j),
-                trapezoid = paste0("(", prev_ref(j), "+", here_ref(j), ")*0.5"),
-                paste0(prev_ref(j), "*", cyc_col(.pex_xlsx_columns(base$w_cols[1L])), "+",
-                       here_ref(j), "*", cyc_col(.pex_xlsx_columns(base$w_cols[2L]))))
-    .pex_xl_put(sh, rows, occ_cols[j], num = occ[, j], formula = f, style = prob)
-  }
-  occ_ref <- function(j) paste0("$", .pex_xlsx_columns(occ_cols[j]), rows)
-  # Arrivals: everyone in a state at the cycle's end but those who stayed.
-  arr <- matrix(0, N, S)
-  for (j in entry_states) {
-    if (psm) {
-      arr[, j] <- trace[-1L, j] - trace[-(N + 1L), j]
-      f <- paste0(here_ref(j), "-", prev_ref(j))
-      .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f, style = prob)
-      next
-    }
-    pjj <- vapply(Pt, \(m) m[j, j], 0)
-    arr[, j] <- trace[-1L, j] - trace[-(N + 1L), j] * pjj
-    stay <- p_ref(j, j)
-    f <- if (is.null(stay)) here_ref(j) else paste0(here_ref(j), "-", prev_ref(j), "*", stay)
-    .pex_xl_put(sh, rows, arr_cols[[as.character(j)]], num = arr[, j], formula = f, style = prob)
-  }
-  arr_ref <- function(j) paste0("$", .pex_xlsx_columns(arr_cols[[as.character(j)]]), rows)
-
-  # Values that change with the cycle.
-  for (q in seq_along(td_values)) {
-    x <- td_values[[q]]
-    set <- if (x$set == "sv") sv else ev
-    cl <- set[[x$k]]$cell[[x$j]]
-    .pex_xl_put(sh, rows, tdv_cols[q], num = set[[x$k]]$td[[x$j]], style = kind_style(x$k),
-                formula = .pex_xl_translate(cl$expr, ctxc, cl$where, crow))
-  }
-  # The value of kind k of state j on the cycles' rows, as references and as
-  # numbers, NULL if it has none; `set` is "sv" or "ev".
-  v_ref <- function(V, set, k, j, block_rows) {
-    if (!is.null(V[[k]]$cell[[j]])) {
-      q <- which(vapply(td_values, \(x) x$set == set && x$k == k && x$j == j, TRUE))
-      return(list(ref = col_ref(tdv_cols[q], rows), num = V[[k]]$td[[j]]))
-    }
-    if (is.na(V[[k]]$static[j])) return(NULL)
-    list(ref = rep(.pex_xl_ref(block_rows[k], 1L + j, absolute = TRUE), N),
-         num = rep(V[[k]]$static[j], N))
-  }
-  # A cycle's value of kind k: the people counted times the state values,
-  # times the length of the cycle where `per_year`, plus arrivals times the
-  # values on entry (kind `ek` of the entry values).
-  value_of <- function(k, per_year, ek) {
-    terms <- list()
-    num <- 0
-    for (j in seq_len(S)) {
-      v <- v_ref(sv, "sv", k, j, val_rows)
-      if (is.null(v)) next
-      terms[[length(terms) + 1L]] <- paste0(occ_ref(j), "*", v$ref)
-      num <- num + occ[, j] * v$num
-    }
-    used <- length(terms) > 0L
-    f <- if (used) do.call(paste, c(terms, sep = "+")) else rep("0", N)
-    if (used && per_year) {
-      f <- paste0("(", f, ")*cycle_length")
-      num <- num * prep$h
-    }
-    if (!used) num <- rep(0, N)
-    if (st$has_entry) {
-      for (j in entry_states) {
-        v <- v_ref(ev, "ev", ek, j, ent_rows)
-        if (is.null(v)) next
-        f <- paste0(f, "+", arr_ref(j), "*", v$ref)
-        num <- num + arr[, j] * v$num
-      }
-    }
-    list(f = f, num = num)
-  }
-  # Each column of values: its cached numbers per cycle, with the start in
-  # the row of cycle 0 (undiscounted and discounted alike).
-  und <- dis <- stats::setNames(rep(list(rep(0, N)), length(out_labels)), out_labels)
-  start <- stats::setNames(rep(0, length(out_labels)), out_labels)
-  put_value <- function(label, x, disc, df_ref, df) {
-    .pex_xl_put(sh, rows, und_cols[[label]], num = x$num, formula = x$f, style = label_style(label))
-    u <- paste0("$", .pex_xlsx_columns(und_cols[[label]]), rows)
-    und[[label]] <<- x$num
-    dis[[label]] <<- if (disc) x$num * df else x$num
-    .pex_xl_put(sh, rows, dis_cols[[label]], num = dis[[label]], style = label_style(label),
-                formula = if (disc) paste0(u, "*", df_ref) else u)
-  }
-  put_value("QALYs", value_of(1L, TRUE, 1L), TRUE, dfe_ref, base$df_e)
-  alive <- which(!prep$dead)
-  ly <- list(f = if (length(alive)) paste0("(", do.call(paste, c(lapply(alive, occ_ref), sep = "+")),
-                                           ")*cycle_length") else rep("0", N),
-             num = if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * prep$h else rep(0, N))
-  put_value("Life years", ly, TRUE, dfe_ref, base$df_e)
-  cat_labels <- paste("Cost", cats)
-  for (c in seq_len(n_cat)) {
-    put_value(cat_labels[c], value_of(1L + c, prep$cat_year[c], 1L + c), TRUE, dfc_ref, base$df_c)
-  }
-  for (o in seq_len(n_out)) {
-    put_value(outs[o], value_of(1L + n_cat + o, prep$out_year[o], 1L + n_cat + o),
-              prep$out_disc[o], dfe_ref, base$df_e)
-  }
-  # Values at the start (D98), counted once in the row of cycle 0.
-  if (st$has_bv) {
-    for (k in seq_along(ev_kinds)) {
-      terms <- character()
-      v0 <- 0
-      for (j in seq_len(S)) {
-        if (is.na(bv[[k]]$static[j])) next
-        terms <- c(terms, paste0(.pex_xlsx_columns(trace_cols[j]), r0, "*",
-                                 .pex_xl_ref(bv_rows[k], 1L + j, absolute = TRUE)))
-        v0 <- v0 + m0[j] * bv[[k]]$static[j]
-      }
-      if (!length(terms)) next
-      label <- out_labels[k + (k > 1L)]
-      start[[label]] <- v0
-      .pex_xl_put(sh, r0, und_cols[[label]], num = v0, formula = .pex_xl_sum(terms),
-                  style = label_style(label))
-      .pex_xl_put(sh, r0, dis_cols[[label]], num = v0, style = label_style(label),
-                  formula = paste0(.pex_xlsx_columns(und_cols[[label]]), r0))
-    }
-  }
-  # Costs: the categories that the perspective counts (D278).
-  counted <- which(prep$cat_w > 0)
-  und$Costs <- Reduce(`+`, und[cat_labels[counted]], rep(0, N))
-  dis$Costs <- Reduce(`+`, dis[cat_labels[counted]], rep(0, N))
-  start[["Costs"]] <- sum(start[cat_labels[counted]])
-  for (d in list(list(cols = und_cols, num = und$Costs), list(cols = dis_cols, num = dis$Costs))) {
-    refs <- lapply(counted, \(c) paste0("$", .pex_xlsx_columns(d$cols[[cat_labels[c]]]), rows))
-    f <- if (length(refs)) do.call(paste, c(refs, sep = "+")) else rep("0", N)
-    .pex_xl_put(sh, rows, d$cols[["Costs"]], num = d$num, formula = f,
-                style = .pex_xl_style[["money"]])
-  }
-  if (start[["Costs"]] != 0 || st$has_bv) {
-    refs <- paste0(.pex_xlsx_columns(vapply(cat_labels[counted], \(l) und_cols[[l]], 0L)), r0)
-    .pex_xl_put(sh, r0, und_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs),
-                style = .pex_xl_style[["money"]])
-    refs <- paste0(.pex_xlsx_columns(vapply(cat_labels[counted], \(l) dis_cols[[l]], 0L)), r0)
-    .pex_xl_put(sh, r0, dis_cols[["Costs"]], num = start[["Costs"]], formula = .pex_xl_sum(refs),
-                style = .pex_xl_style[["money"]])
-  }
-
-  # Totals: each column summed over the start and the cycles; the costs, the
-  # categories that the perspective counts.
-  col_sum <- function(col) paste0("SUM(", .pex_xlsx_columns(col), r0, ":", .pex_xlsx_columns(col),
-                                  max(rows), ")")
-  .pex_xl_put(sh, r_res, 1:3, txt = c("Results", "Discounted", "Undiscounted"), style = bold)
-  .pex_xl_put(sh, res_rows, 1L, txt = res_labels)
-  tot <- matrix(NA_real_, length(res_labels), 2L, dimnames = list(res_labels, NULL))
-  for (k in seq_along(res_labels)[-1L]) {
-    lab <- res_labels[k]
-    tot[k, ] <- c(start[[lab]] + sum(dis[[lab]]), start[[lab]] + sum(und[[lab]]))
-    .pex_xl_put(sh, res_rows[k], 2L, num = tot[k, 1L], formula = col_sum(dis_cols[[lab]]),
-                style = result_style(lab))
-    .pex_xl_put(sh, res_rows[k], 3L, num = tot[k, 2L], formula = col_sum(und_cols[[lab]]),
-                style = result_style(lab))
-  }
-  cat_rows <- res_rows[3L + counted]
-  tot[1L, ] <- c(sum(tot[3L + counted, 1L]), sum(tot[3L + counted, 2L]))
-  .pex_xl_put(sh, res_rows[1L], 2:3, num = tot[1L, ],
-              formula = c(.pex_xl_sum(paste0("B", cat_rows)), .pex_xl_sum(paste0("C", cat_rows))),
-              style = .pex_xl_style[["result_money"]])
-  static_bad <- if (psm) 0 else sum(vapply(which(!st$row_td), function(i) {
-    !(min(Ps[i, ]) >= -.pex_tol_cell && max(Ps[i, ]) <= 1 + .pex_tol_cell &&
-        abs(sum(Ps[i, ]) - 1) <= .pex_tol_row)
-  }, TRUE))
-  list(sheet = sh$name, rows = stats::setNames(res_rows, res_labels), totals = tot,
-       bad = static_bad + if (length(check_col) || psm) sum(bad) else 0,
-       check = if (psm) {
-         paste0("SUM(", .pex_xl_sheet_name(sh$name), "!", .pex_xlsx_columns(curve_check_col), r0, ":",
-                .pex_xlsx_columns(curve_check_col), max(rows), ")")
-       } else if (length(check_col)) {
-         paste0("SUM(", .pex_xl_sheet_name(sh$name), "!", .pex_xlsx_columns(check_col), min(rows),
-                ":", .pex_xlsx_columns(check_col), max(rows), ")")
-       },
-       check_static = if (!psm) {
-         paste0("COUNTIF(", .pex_xl_sheet_name(sh$name), "!", .pex_xlsx_columns(S + 2L),
-                min(tr_rows), ":", .pex_xlsx_columns(S + 2L), max(tr_rows), ",\"Check this row\")")
-       },
-       trace = trace, und = und, dis = dis, start = start)
-}
-
-# The formula of a check of a row of probabilities (cells, as references):
-# none below 0 or above 1 beyond the tolerances, adding up to 1; `ok` and
-# `bad` are the results (as formulas).
-.pex_xl_row_check <- function(cells, ok, bad) {
-  x <- paste(cells, collapse = ",")
-  paste0("IF(AND(MIN(", x, ")>=-1E-9,MAX(", x, ")<=1+1E-9,ABS(SUM(", x, ")-1)<=1E-6),", ok, ",",
-         bad, ")")
-}
-
-# The starting shares of a strategy in the row of cycle 0: the states sheet's,
-# or the strategy's own (D97), formulas of the parameters with a complement.
-.pex_xl_start <- function(model, prep, st, base, sh, r0, trace_cols, ctx1) {
-  S <- prep$S
-  if (is.null(st$start)) {
-    init_col <- .pex_xl_col_of(model$states, "initial")
-    m0 <- prep$init
-    .pex_xl_put(sh, r0, trace_cols, num = m0, style = .pex_xl_style[["prob"]],
-                formula = .pex_xl_ref(seq_len(S) + 1L, init_col, "states", absolute = TRUE))
-    return(m0)
-  }
-  m0 <- numeric(S)
-  for (cl in st$start$cells) {
-    m0[cl$j] <- .pex_eval(cl$expr, base$env, 1L, cl$where)
-    .pex_xl_put(sh, r0, trace_cols[cl$j], num = m0[cl$j], style = .pex_xl_style[["prob"]],
-                formula = .pex_xl_translate(cl$expr, ctx1, cl$where))
-  }
-  given <- vapply(st$start$cells, `[[`, 0L, "j")
-  for (j in setdiff(seq_len(S), c(given, st$start$comp))) {
-    .pex_xl_put(sh, r0, trace_cols[j], num = 0, style = .pex_xl_style[["prob"]])
-  }
-  cj <- st$start$comp
-  if (!is.na(cj)) {
-    m0[cj] <- max(1 - sum(m0), 0)
-    .pex_xl_put(sh, r0, trace_cols[cj], num = m0[cj], style = .pex_xl_style[["prob"]],
-                formula = paste0("MAX(1-(",
-                                 .pex_xl_sum(paste0(.pex_xlsx_columns(trace_cols[given]), r0)),
-                                 "),0)"))
-  }
-  m0
-}
 
 # Live results ------------------------------------------------------------------------------
 
@@ -1126,128 +759,18 @@
     r <- r + 2L
   }
   .pex_xl_put(sh, r, 1L, txt = "Checks", style = bold)
-  checks <- unlist(lapply(out, function(o) c(o$check_static, o$check)))
-  .pex_xl_put(sh, r + 1L, 1L, txt = "Rows of transitions to check")
+  checks <- unlist(lapply(out, `[[`, "checks"))
+  .pex_xl_put(sh, r + 1L, 1L, txt = "Problems found by the checks")
   bad <- sum(vapply(out, `[[`, 0, "bad"))
   .pex_xl_put(sh, r + 1L, 2L, num = bad, formula = .pex_xl_sum(checks))
-  .pex_xl_put(sh, r + 2L, 1L, txt = if (bad == 0) "All rows of transitions add up to 1" else
-    paste("Some rows of transitions are not probabilities that add up to 1:",
-          "see Check and Rows to check on the strategies' sheets"),
-              formula = paste0("IF(B", r + 1L, "=0,\"All rows of transitions add up to 1\",",
-                               "\"Some rows of transitions are not probabilities that add up to 1:",
-                               " see Check and Rows to check on the strategies' sheets\")"))
+  ok <- if (prep$type == "psm") "None: the curves are between 0 and 1 and do not go up" else
+    if (isTRUE(prep$rates)) "None: no rate is below 0" else
+      "None: every row of transitions adds up to 1"
+  .pex_xl_put(sh, r + 2L, 1L, txt = if (bad == 0) ok else
+    "See Check and the columns to check on the strategies' sheets",
+              formula = paste0("IF(B", r + 1L, "=0,\"", ok, "\",",
+                               "\"See Check and the columns to check on the strategies' sheets\")"))
   invisible(NULL)
-}
-
-# Partitioned survival models ---------------------------------------------------------------
-
-# Live boundaries: the curves of a partitioned survival model are evaluated
-# at the end of each cycle, with `cycle` the number of cycles completed (0 to
-# the number of cycles) and `time` its time; so are the calculations that
-# change with the time, again, for the curves.
-.pex_xl_boundaries <- function(model, prep, wb, base) {
-  sh <- .pex_xl_new(wb, "Live boundaries", paste(
-    "Live: the end of each cycle, where the survival curves are evaluated, and the",
-    "calculations that change with the time there."))
-  N <- prep$N
-  r <- .pex_xl_heading(sh, "Live boundaries", c(
-    paste("The survival curves are evaluated at the end of each cycle: cycle is the number of",
-          "cycles completed and time its time in years."),
-    "The calculations that change with the time are evaluated here again for the curves."))
-  head <- r + 1L
-  rows <- head + 1L + 0:N
-  calc <- model$calculations
-  td <- which(prep$calc_td)
-  .pex_xl_put(sh, head, seq_len(2L + length(td)),
-              txt = c("Cycles completed", "Time", calc$name[td]), style = .pex_xl_style[["bold"]])
-  sh$widths <- c(16, 12, rep(16, length(td)))
-  e <- 0:N
-  .pex_xl_put(sh, rows, 1L, num = e)
-  .pex_xl_put(sh, rows, 2L, num = e * prep$h, formula = paste0("A", rows, "*cycle_length"))
-  benv <- new.env(parent = base$env)
-  assign("cycle", as.double(e), envir = benv)
-  assign("time", e * prep$h, envir = benv)
-  cols <- stats::setNames(2L + seq_along(td), calc$name[td])
-  prefix <- paste0(.pex_xl_sheet_name(sh$name), "!")
-  refs <- c(cycle = paste0(prefix, "$A{c}"), time = paste0(prefix, "$B{c}"))
-  local <- c(cycle = "$A{c}", time = "$B{c}")
-  for (nm in names(cols)) {
-    refs[[nm]] <- paste0(prefix, "$", .pex_xlsx_columns(cols[[nm]]), "{c}")
-    local[[nm]] <- paste0("$", .pex_xlsx_columns(cols[[nm]]), "{c}")
-  }
-  ctx_here <- .pex_xl_ctx(base, base$calc_xl, local)
-  for (k in prep$calc_order) {
-    if (!prep$calc_td[k]) next
-    nm <- calc$name[k]
-    v <- .pex_eval(prep$calc_expr[[k]], benv, N + 1L, prep$calc_where[k], n_runs = 1L)
-    assign(nm, v, envir = benv)
-    .pex_xl_put(sh, rows, cols[[nm]], num = v,
-                formula = .pex_xl_translate(prep$calc_expr[[k]], ctx_here, prep$calc_where[k], rows))
-  }
-  base$benv <- benv
-  base$bnd_refs <- refs
-  base$bnd_rows <- rows
-  invisible(NULL)
-}
-
-# A partitioned survival model's trace (boundaries 0 to N, a row each): each
-# curve as its formula gives it, held between 0 and 1, lowered to the lowest
-# later curve, and the shares: the first alive state its curve, each later
-# one its curve minus the one before, the dead state 1 minus the last. A
-# column counts the curves to check: outside 0 to 1, or going up. Gives the
-# trace, with the counts as its attribute "bad".
-.pex_xl_psm_trace <- function(prep, st, base, sh, r0, rows, curve_cols, clamp_cols, lim_cols,
-                              check_col, trace_cols, alive_states, dead_state) {
-  N <- prep$N
-  J <- length(alive_states)
-  all_rows <- c(r0, rows)
-  ctx <- .pex_xl_ctx(base, base$calc_xl, base$bnd_refs)
-  cell <- function(cols, q, rr) paste0(.pex_xlsx_columns(cols[q]), rr)
-  C <- matrix(0, N + 1L, J)
-  for (q in seq_len(J)) {
-    cl <- st$curves[[q]]
-    C[, q] <- .pex_eval(cl$expr, base$benv, N + 1L, cl$where, n_runs = 1L)
-    .pex_xl_put(sh, all_rows, curve_cols[q], num = C[, q], style = .pex_xl_style[["prob"]],
-                formula = .pex_xl_translate(cl$expr, ctx, cl$where, base$bnd_rows))
-  }
-  Cc <- pmin(pmax(C, 0), 1)
-  lim <- Cc
-  for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(Cc[, q], lim[, q + 1L])
-  for (q in seq_len(J)) {
-    .pex_xl_put(sh, all_rows, clamp_cols[q], num = Cc[, q], style = .pex_xl_style[["prob"]],
-                formula = paste0("MIN(MAX(", cell(curve_cols, q, all_rows), ",0),1)"))
-    .pex_xl_put(sh, all_rows, lim_cols[q], num = lim[, q], style = .pex_xl_style[["prob"]],
-                formula = if (q == J) cell(clamp_cols, q, all_rows) else
-                  paste0("MIN(", cell(clamp_cols, q, all_rows), ",",
-                         cell(lim_cols, q + 1L, all_rows), ")"))
-  }
-  trace <- matrix(0, N + 1L, prep$S)
-  trace[, alive_states[1L]] <- lim[, 1L]
-  for (q in seq_len(J)[-1L]) trace[, alive_states[q]] <- lim[, q] - lim[, q - 1L]
-  for (d in dead_state) trace[, d] <- 1 - lim[, J]
-  for (q in seq_len(J)) {
-    .pex_xl_put(sh, all_rows, trace_cols[alive_states[q]], num = trace[, alive_states[q]],
-                style = .pex_xl_style[["prob"]],
-                formula = if (q == 1L) cell(lim_cols, 1L, all_rows) else
-                  paste0(cell(lim_cols, q, all_rows), "-", cell(lim_cols, q - 1L, all_rows)))
-  }
-  for (d in dead_state) {
-    .pex_xl_put(sh, all_rows, trace_cols[d], num = trace[, d], style = .pex_xl_style[["prob"]],
-                formula = paste0("1-", cell(lim_cols, J, all_rows)))
-  }
-  bad <- rowSums(C < -.pex_tol_cell | C > 1 + .pex_tol_cell) +
-    rowSums(rbind(FALSE, C[-1L, , drop = FALSE] > Cc[-(N + 1L), , drop = FALSE] + .pex_tol_cell))
-  f <- vapply(seq_along(all_rows), function(k) {
-    .pex_xl_sum(vapply(seq_len(J), function(q) {
-      x <- cell(curve_cols, q, all_rows[k])
-      cond <- paste0(x, "<-1E-9,", x, ">1+1E-9")
-      if (k > 1L) cond <- paste0(cond, ",", x, ">", cell(clamp_cols, q, all_rows[k - 1L]), "+1E-9")
-      paste0("IF(OR(", cond, "),1,0)")
-    }, ""))
-  }, "")
-  .pex_xl_put(sh, all_rows, check_col, num = bad, formula = f)
-  attr(trace, "bad") <- bad
-  trace
 }
 
 # Decision trees ------------------------------------------------------------------------------

@@ -5,8 +5,18 @@ live_cells <- function(sh) {
 }
 
 test_that("the live sheets hold the engine's totals for each type of model (D384)", {
-  for (ex in c("hiv", "cancer_psm", "migraine_tree")) {
-    m <- pex_example(ex)
+  # Transitions as rates, with the exact time in each state and the general
+  # population's risk of death.
+  rates <- unclass(pex_example("hiv"))
+  rates$transitions$expression[rates$transitions$from == rates$transitions$to] <- "C"
+  rates$tables <- rbind(rates$tables, data.frame(name = "gp", x = c(0, 60, 80),
+                                                 y = c(0.001, 0.02, 0.1), by = NA))
+  rates$settings[c("transitions", "correction", "mortality_table", "start_age")] <-
+    list("rates", "exact", "gp", "70")
+  models <- list(hiv = pex_example("hiv"), cancer_psm = pex_example("cancer_psm"),
+                 migraine_tree = pex_example("migraine_tree"),
+                 sick_sicker_time = pex_example("sick_sicker_time"), rates = .pex_as_model(rates))
+  for (m in models) {
     res <- pex_run(m)
     sheets <- .pex_xlsx_sheets(m, res, NULL, NULL, NULL, NULL)
     x <- .pex_xlsx_live(m, names(sheets), sheets$Settings)
@@ -25,8 +35,8 @@ test_that("a live workbook keeps its inputs for pex_read_xlsx() and refuses what
   file <- tempfile(fileext = ".xlsx")
   pex_write_xlsx(pex_example("hiv"), file, live = TRUE)
   expect_equal(pex_run(pex_read_xlsx(file))$summary$cost, pex_run(pex_example("hiv"))$summary$cost)
-  expect_error(pex_write_xlsx(pex_example("sick_sicker_time"), file, live = TRUE),
-               "states that track the time spent in them are not written yet")
+  expect_error(pex_write_xlsx(pex_example("markov_sim"), file, live = TRUE),
+               "is not written yet")
   m <- pex_example("hiv")
   m$parameters$confidential[1L] <- TRUE
   expect_error(pex_write_xlsx(m, file, live = TRUE), "confidential values")

@@ -197,7 +197,8 @@
 }
 
 # The names of the workbook that the live sheets give their own cells.
-.pex_xl_own_names <- c("cycle_length", "pex_disc_costs", "pex_disc_effects", "pex_threshold")
+.pex_xl_own_names <- c("cycle_length", "pex_disc_costs", "pex_disc_effects", "pex_threshold",
+                       "pex_age0", "pex_u0")
 
 # Numbers in formulas ---------------------------------------------------------------------
 

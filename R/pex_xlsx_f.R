@@ -22,21 +22,26 @@
 #' formulas that compute the base case as PExEasy does (D384): Live
 #' parameters (each parameter's value used, linked to its input on the
 #' parameters sheet), Live calculations, Live tables, Live cycles (each
-#' cycle's time and discount factors), a sheet per strategy (its transitions
-#' or survival curves, its values, the cohort's trace and each cycle's values,
-#' or a decision tree node by node) and Live results. Change an input on the
+#' cycle's time and discount factors, the general population's risk of death
+#' and utilities by age), a sheet per strategy (its transitions or survival
+#' curves, its values, the cohort's trace and each cycle's values, or a
+#' decision tree node by node) and Live results. Change an input on the
 #' parameters, tables or states sheet, a discount rate or the threshold in
 #' Settings, and the live sheets follow; the formulas of the model are fixed
 #' when the workbook is written. Each formula cell also holds PExEasy's value,
 #' and the workbook is recalculated when it opens. The formulas use Excel 2010's
 #' functions, which LibreOffice also has. This version writes Markov models,
-#' partitioned survival models and decision trees, and refuses, with a message
-#' that names it, what it does not write yet (states that track the time spent
-#' in them, transitions as rates, the general population's floor, utility
-#' norms, cycles of several lengths, curves built cycle by cycle and a few
-#' functions); a model with confidential values is refused, as its workbook
-#' would show them. A model's subgroups are left out: the live sheets compute
-#' its base case, as [pex_run()] does.
+#' with transitions as probabilities or yearly rates (a sheet of matrices per
+#' strategy computes the matrix exponential as PExEasy does, and the exact time
+#' in each state), states that track the time spent in them (their people by
+#' cycle in the state, and Live time in state), the general population's risk
+#' of death as the lowest and utilities that fall with age, and cycles of
+#' several lengths; partitioned survival models, with curves built cycle by
+#' cycle; and decision trees. It refuses, with a message that names it, what it
+#' does not write yet (other types of model and a few functions); a model with
+#' confidential values is refused, as its workbook would show them. A model's
+#' subgroups are left out: the live sheets compute its base case, as
+#' [pex_run()] does.
 #'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
