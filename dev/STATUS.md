@@ -42,7 +42,13 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   in LibreOffice and with olevba (Excel itself is for the testing pass);
   6 (29 December) simulations by a macro that replays PExEasy's random
   numbers, eight examples matching PExEasy patient by patient in LibreOffice;
-  next stage 6d, the simulation features the macro does not run yet.
+  6d, first part (29 December): outcomes counted per cycle or backward,
+  random streams, WARDEN's conditional Gompertz draws, qpois(), rnbinom()
+  and Poisson-gamma event times, matrices and sample() with probabilities
+  (by R's own algorithm), and patient data (patients in order), with the
+  streams, breast cancer, recurrent events, sick-sicker microsimulation,
+  Markov-in-simulation, colon cycles and patient data examples matching; next
+  the rest of 6d (qtimecov() and adj_val(), linked patients, other draws).
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

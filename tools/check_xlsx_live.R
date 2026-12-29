@@ -301,6 +301,31 @@ live_models <- function() {
                   "log.p = TRUE))"))
   hiv_nbeta$state_values <- sv
   hiv_nbeta <- .pex_as_model(hiv_nbeta)
+  # Stage 6d: a simulation with a cost counted per cycle (every half year, at
+  # most 8 cycles, a different amount in each strategy).
+  ssd_sim_cycles <- unclass(pex_example("ssd_sim"))
+  add <- ssd_sim_cycles$items[rep(1L, 3L), ]
+  add$name <- c("c_monitor", "c_monitor_cycle_l", "c_monitor_max_cycles")
+  add$level <- "patient_strategy"
+  add$expression <- c("if (strategy == \"int\") 120 else 80", "0.5", "8")
+  add$output <- FALSE
+  ssd_sim_cycles$items <- rbind(ssd_sim_cycles$items, add)
+  oc <- ssd_sim_cycles$outcomes[1L, ]
+  oc$variable <- "c_monitor"
+  oc$kind <- "cost"
+  oc$accrual <- "cycle"
+  ssd_sim_cycles$outcomes <- rbind(ssd_sim_cycles$outcomes, oc)
+  ssd_sim_cycles <- .pex_as_model(ssd_sim_cycles)
+  # Stage 6d: outcomes counted backward (WARDEN fills each ongoing value back
+  # from the next event that set it).
+  thr_sim_backward <- pex_example("thr_sim")
+  thr_sim_backward$settings$accumulate <- "backward"
+  # Stage 6d: random streams of one number, which draw_n() makes again in the
+  # reactions once they run out.
+  ebc_sim_regen <- unclass(pex_example("ebc_sim"))
+  ebc_sim_regen$items$expression[grepl("^random_stream\\(", ebc_sim_regen$items$expression)] <-
+    "random_stream(1)"
+  ebc_sim_regen <- .pex_as_model(ebc_sim_regen)
   psm_more <- pex_model(
     name = "More curves", type = "psm",
     settings = pex_settings(cycle_length = 0.25, n_cycles = 60),
@@ -346,7 +371,10 @@ live_models <- function() {
     tree_front_budget = with_budget(front, 4L),
     hiv_more = hiv_more,
     psm_more = psm_more,
-    hiv_nbeta = hiv_nbeta
+    hiv_nbeta = hiv_nbeta,
+    ssd_sim_cycles = ssd_sim_cycles,
+    thr_sim_backward = thr_sim_backward,
+    ebc_sim_regen = ebc_sim_regen
   )
 }
 extra <- live_models()
@@ -433,7 +461,9 @@ dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # workbook has an input changed before its macro runs: name_changed, compared
 # with PExEasy's run of the model with that input.
 sim_patients <- 1000L
-sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6))
+sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
+                    sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
+                                                        parameter = "p_HS1", value = 0.25))
 # Models written with their DSA and a PSA of `n` samples: name_runs.
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
              sick_sicker_time = 5L)

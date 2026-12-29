@@ -35,6 +35,7 @@
   } else {
     ""
   }
+  if (fname == "random_stream") return(as.call(c(list(quote(.pex_sim_stream)), as.list(e)[-1L])))
   if (!fname %in% c(.pex_des_random_funs, names(.pex_des_seeded))) return(e)
   args <- .pex_sim_formals(fname)
   named <- setdiff(names(args), "...")
@@ -48,16 +49,47 @@
   })
   names(values) <- named
   if ("..." %in% names(args)) values <- c(values, list(quote(...)))
+  logged <- as.call(c(list(as.name("list")), values))
+  # sample() and sample.int() with probabilities draw one uniform for each
+  # value (R's ProbSampleReplace() and ProbSampleNoReplace()), which the
+  # recording gets by drawing them again from the state before the draw.
+  if (fname %in% c("sample", "sample.int")) {
+    logged <- bquote(c(.(logged), list(.u = if (!is.null(prob)) {
+      if (is.null(.before)) stop("the random numbers' state before a draw is missing", call. = FALSE)
+      .after <- get(".Random.seed", envir = globalenv())
+      assign(".Random.seed", .before, envir = globalenv())
+      .u <- stats::runif(length(.value))
+      assign(".Random.seed", .after, envir = globalenv())
+      .u
+    })))
+  }
   body <- bquote({
     if (identical(.pex_sim_state$rec$mode, "replay")) {
       .(as.call(c(list(as.name("list")), values)))
       return(.pex_sim_draw(.(fname), NULL, parent.frame()))
     }
+    .before <- get0(".Random.seed", envir = globalenv())
     .value <- .(as.call(c(list(fn), pass)))
-    .pex_sim_draw(.(fname), .(as.call(c(list(as.name("list")), values))), parent.frame(),
-                  .value)
+    .pex_sim_draw(.(fname), .(logged), parent.frame(), .value)
   })
   as.call(c(list(call("(", call("function", as.pairlist(args), body))), as.list(e)[-1L]))
+}
+
+# WARDEN's random_stream() with its numbers recorded (or replayed) where it is
+# made, and again where draw_n() makes it again once they run out (with the
+# patient and strategy of the formula that called draw_n()).
+.pex_sim_stream <- function(stream_size = 100, strict = FALSE) {
+  where <- parent.frame()
+  replay <- identical(.pex_sim_state$rec$mode, "replay")
+  s <- get("random_stream", envir = .pex_warden(), mode = "function")(stream_size, strict)
+  s$stream <- if (replay) .pex_sim_draw("random_stream", NULL, where) else
+    .pex_sim_draw("random_stream", list(stream_size = stream_size), where, s$stream)
+  s$generate_stream <- function(size = s$stream_size) {
+    at <- parent.frame(2L)
+    s$stream <- if (replay) .pex_sim_draw("random_stream", NULL, at) else
+      .pex_sim_draw("random_stream", list(stream_size = size), at, stats::runif(size))
+  }
+  s
 }
 
 # A draw made through the recording or the replay, with its run, patient and
@@ -111,6 +143,8 @@
 .pex_sim_kinds <- list(
   runif = "u", rnorm = "z", rlnorm = "z", rexp = "h", rweibull = "h", rweibullPH = "h",
   rgompertz = "h", rllogis = "h", rlogis = "l", rbinom = "u", rpois = "u", rgamma = "g",
+  random_stream = "u", rcond_gompertz = "h", rnbinom = "u", `draw_tte poisgamma` = "r",
+  `sample.int prob` = "u",
   rbeta = "g", sample.int = "u", `draw_tte exp` = "h", `draw_tte weibull` = "h",
   `draw_tte weibullPH` = "h", `draw_tte llogis` = "h", `draw_tte gompertz` = "h",
   `draw_tte lnorm` = "z", `draw_tte norm` = "z", `draw_tte gamma` = "g", `draw_tte beta` = "g")
@@ -121,18 +155,26 @@
 .pex_sim_params <- function(fname, a) {
   bt <- function(default) if (is.null(a$beta_tx)) default else a$beta_tx
   out <- switch(fname,
-    runif = list(a$min, a$max), rnorm = list(a$mean, a$sd), rlnorm = list(a$meanlog, a$sdlog),
+    runif = list(a$min, a$max), random_stream = list(0, 1), rnorm = list(a$mean, a$sd),
+    rlnorm = list(a$meanlog, a$sdlog),
     rexp = list(a$rate), rweibull = list(a$shape, a$scale), rweibullPH = list(a$shape, a$scale),
     rgompertz = list(a$shape, a$rate), rllogis = list(a$shape, a$scale),
+    # WARDEN's Gompertz draw after a lower bound: a Gompertz draw by inversion
+    # with the rate times exp(shape * lower bound).
+    rcond_gompertz = list(a$shape, a$rate * exp(a$shape * a$lower_bound)),
     rlogis = list(a$location, a$scale), rbinom = list(a$size, a$prob), rpois = list(a$lambda),
+    rnbinom = list(a$size, if (is.null(a$mu)) a$prob else a$size / (a$size + a$mu)),
     rgamma = list(a$shape, 1 / a$scale),
     rbeta = list(a$shape1, a$shape2), sample.int = list(a$n, a$size, as.numeric(a$replace)),
+    `sample.int prob` = list(a$n, a$size %||% a$n, as.numeric(isTRUE(a$replace))),
     draw_tte = switch(a$dist,
       exp = list(exp(a$coef1 + log(bt(1)))),
       weibull = , weibullPH = , llogis = list(exp(a$coef1), exp(a$coef2 + log(bt(1)))),
       gompertz = list(a$coef1, exp(a$coef2 + log(bt(1)))),
       lnorm = list(a$coef1 - log(bt(1)), exp(a$coef2)), norm = list(a$coef1 - bt(0), a$coef2),
       gamma = list(exp(a$coef1), exp(a$coef2 + log(bt(1)))),
+      # Event times of a Poisson-gamma process, replayed as recorded.
+      poisgamma = list(a$coef1, a$coef2, a$obs_time %||% 1),
       beta = list(a$coef1, a$coef2)))
   name <- if (fname == "draw_tte") paste("draw_tte", a$dist) else fname
   list(name = name, kind = if (name %in% names(.pex_sim_kinds)) .pex_sim_kinds[[name]], p = out)
@@ -146,16 +188,19 @@
   p2 <- if (length(p) > 1L) p[[2L]]
   switch(base,
     runif = ifelse(p2 > p1, (x - p1) / (p2 - p1), 0.5),
+    random_stream = x,
     rnorm = , norm = ifelse(p2 > 0, (x - p1) / p2, 0),
     rlnorm = , lnorm = ifelse(p2 > 0, (log(x) - p1) / p2, 0),
     rexp = , exp = x * p1,
     rweibull = , weibull = (x / p2)^p1,
     rweibullPH = , weibullPH = p2 * x^p1,
-    rgompertz = , gompertz = ifelse(p1 == 0, p2 * x, p2 / p1 * expm1(p1 * x)),
+    rgompertz = , gompertz = , rcond_gompertz = ifelse(p1 == 0, p2 * x, p2 / p1 * expm1(p1 * x)),
     rllogis = , llogis = log1p((x / p2)^p1),
     rlogis = (x - p1) / p2,
     rbinom = (stats::pbinom(x - 1, p1, p2) + stats::pbinom(x, p1, p2)) / 2,
     rpois = (stats::ppois(x - 1, p1) + stats::ppois(x, p1)) / 2,
+    rnbinom = (stats::pnbinom(x - 1, p1, p2) + stats::pnbinom(x, p1, p2)) / 2,
+    poisgamma = rep(NA_real_, length(x)),
     rgamma = , gamma = stats::pgamma(x, p1, p2),
     rbeta = , beta = stats::pbeta(x, p1, p2))
 }
@@ -164,7 +209,9 @@
 # replacement takes, for each value, a place among those left (as a partial
 # Fisher-Yates shuffle), and the uniform is the middle of that place's share.
 .pex_sim_sample_u <- function(n, size, replace, value) {
-  if (replace || size < 2L) return((value - 0.5) / n)
+  # With replacement, and R's draw by hashing of a few values from more than
+  # 1e7, each value is one uniform's place.
+  if (replace || size < 2L || (n > 1e7 && size <= n / 2)) return((value - 0.5) / n)
   left <- seq_len(n) - 1L
   at <- left
   m <- n
@@ -185,13 +232,26 @@
 # in the items of the run and of patients), number in its patient and
 # strategy, function, count, parameters, value, standard value and kind.
 .pex_sim_rows <- function(draws) {
-  n_rows <- sum(vapply(draws, \(d) length(d$value), 1L))
-  na_int <- rep(NA_integer_, n_rows)
-  na_txt <- rep(NA_character_, n_rows)
-  na_num <- rep(NA_real_, n_rows)
-  out <- data.frame(patient = na_int, strategy = na_txt, draw = na_int, fn = na_txt,
-                    count = na_int, p1 = na_num, p2 = na_num, p3 = na_num, value = na_num,
-                    standard = na_num, kind = na_txt, stringsAsFactors = FALSE)
+  # A draw of event times (draw_tte()'s "poisgamma") gives a list of one
+  # patient's times, and a row of no values where there are none.
+  times <- function(d) identical(d$fname, "draw_tte") && identical(d$args$dist, "poisgamma")
+  for (j in seq_along(draws)) {
+    if (times(draws[[j]])) {
+      v <- draws[[j]]$value
+      if (!is.list(v) || length(v) != 1L) {
+        stop("pex_write_xlsx(live = TRUE): the simulation draws event times of a Poisson-gamma ",
+             "process for more than one at once, which the workbook's macro does not make yet.",
+             call. = FALSE)
+      }
+      draws[[j]]$value <- as.numeric(v[[1L]])
+    }
+  }
+  n_rows <- sum(vapply(draws, \(d) max(length(d$value), as.integer(times(d))), 1L))
+  # Plain vectors, filled in place (a data frame's columns would be copied at
+  # each assignment).
+  patient <- draw <- count <- rep(NA_integer_, n_rows)
+  strategy <- fn <- kind <- rep(NA_character_, n_rows)
+  p1 <- p2 <- p3 <- value <- standard <- rep(NA_real_, n_rows)
   r <- 0L
   group <- ""
   k <- 0L
@@ -199,16 +259,17 @@
     # sample() can draw text, whose places below are the values kept.
     x <- if (is.character(d$value)) rep(NA_real_, length(d$value)) else as.numeric(d$value)
     m <- length(x)
+    none <- m == 0L && times(d)
+    if (none) {
+      x <- NA_real_
+      m <- 1L
+    }
     if (m == 0L) next
     key <- paste(d$key$patient, d$key$strategy)
     k <- if (identical(key, group)) k + 1L else 1L
     group <- key
     a <- d$args
     if (d$fname == "sample") {
-      if (!is.null(a$prob)) {
-        stop("pex_write_xlsx(live = TRUE): the simulation draws with sample() and ",
-             "probabilities, which the workbook's macro does not make yet.", call. = FALSE)
-      }
       one <- length(a$x) == 1L && is.numeric(a$x) && a$x >= 1
       n <- if (one) floor(a$x) else length(a$x)
       if (!one) {
@@ -219,7 +280,18 @@
         x <- match(d$value, a$x)
       }
       d$fname <- "sample.int"
-      a <- list(n = n, size = a$size %||% n, replace = isTRUE(a$replace))
+      a <- list(n = n, size = a$size %||% n, replace = isTRUE(a$replace), prob = a$prob, .u = a$.u)
+    }
+    # With probabilities: the uniforms R drew, from which the macro draws as
+    # R does (R's own algorithm), with the probabilities of the moment.
+    if (d$fname == "sample.int" && !is.null(a$prob)) {
+      pr <- as.numeric(a$prob) / sum(a$prob[a$prob > 0])
+      if (isTRUE(a$replace) && sum(a$n * pr > 0.1) > 200) {
+        stop("pex_write_xlsx(live = TRUE): the simulation draws with sample() from more than 200 ",
+             "values with probabilities and replacement (Walker's method), which the workbook's ",
+             "macro does not make yet.", call. = FALSE)
+      }
+      d$fname <- "sample.int prob"
     }
     pp <- .pex_sim_params(d$fname, a)
     if (is.null(pp$kind)) {
@@ -227,24 +299,30 @@
            "workbook's macro does not make yet.", call. = FALSE)
     }
     p <- lapply(pp$p, \(v) rep_len(as.numeric(v), m))
-    std <- if (pp$name == "sample.int") {
+    std <- if (pp$name == "sample.int prob") {
+      a$.u
+    } else if (pp$name == "sample.int") {
       .pex_sim_sample_u(p[[1L]][1L], m, isTRUE(p[[3L]][1L] == 1), x)
     } else {
       .pex_sim_standard(pp$name, x, p)
     }
     rows <- r + seq_len(m)
-    out$patient[rows] <- d$key$patient
-    out$strategy[rows] <- d$key$strategy
-    out$draw[rows] <- k
-    out$fn[rows] <- pp$name
-    out$count[rows] <- m
-    for (j in seq_along(p)) out[[paste0("p", j)]][rows] <- p[[j]]
-    out$value[rows] <- x
-    out$standard[rows] <- std
-    out$kind[rows] <- pp$kind
+    patient[rows] <- d$key$patient
+    strategy[rows] <- d$key$strategy
+    draw[rows] <- k
+    fn[rows] <- pp$name
+    count[rows] <- if (none) 0L else m
+    p1[rows] <- p[[1L]]
+    if (length(p) > 1L) p2[rows] <- p[[2L]]
+    if (length(p) > 2L) p3[rows] <- p[[3L]]
+    value[rows] <- x
+    standard[rows] <- std
+    kind[rows] <- pp$kind
     r <- r + m
   }
-  out
+  data.frame(patient = patient, strategy = strategy, draw = draw, fn = fn, count = count,
+             p1 = p1, p2 = p2, p3 = p3, value = value, standard = standard, kind = kind,
+             stringsAsFactors = FALSE)
 }
 
 # The macro's code made from the model's formulas --------------------------------------
@@ -288,6 +366,7 @@
     qllogis = list(fun(alist(p = , shape = 1, scale = 1)), "PexQllogis"),
     pweibullPH = list(fun(alist(q = , shape = , scale = 1)), "PexPweibull"),
     qweibullPH = list(fun(alist(p = , shape = , scale = 1)), "PexQweibull"),
+    qpois = list(fun(alist(p = , lambda = )), "PexQpoisR"),
     prob_to_rate = list(function(prob, time = 1) NULL, "PexProbToRate"),
     rate_to_prob = list(function(rate, time = 1) NULL, "PexRateToProb"),
     rescale_prob = list(function(prob, from = 1, to = 1) NULL, "PexRescaleProb"),
@@ -322,6 +401,7 @@
   rllogis = list(function(n, shape = 1, scale = 1) NULL, c("shape", "scale")),
   rlogis = list(function(n, location = 0, scale = 1) NULL, c("location", "scale")),
   rbinom = list(function(n, size, prob) NULL, c("size", "prob")),
+  rnbinom = list(function(n, size, prob = NULL, mu = NULL) NULL, c("size", "prob")),
   rpois = list(function(n, lambda) NULL, "lambda"),
   rgamma = list(function(n, shape, rate = 1, scale = 1 / rate) NULL, c("shape", "scale")),
   rbeta = list(function(n, shape1, shape2, ncp = 0) NULL, c("shape1", "shape2")))
@@ -364,6 +444,7 @@
     a <- sub(args[[1L]])
     b <- sub(args[[2L]])
     pre <- c(a$pre, b$pre)
+    if (a$shape == "m" || b$shape == "m") stop("arithmetic on a matrix has no macro translation yet")
     if (a$shape == "v" || b$shape == "v") {
       return(out(paste0("PexArith(\"", f, "\", ", a$val, ", ", b$val, ")"), "v", pre))
     }
@@ -381,6 +462,7 @@
   }
   if (f %in% c("-", "+", "!") && length(args) == 1L) {
     a <- sub(args[[1L]])
+    if (a$shape == "m") stop("arithmetic on a matrix has no macro translation yet")
     if (a$shape == "v") return(out(paste0("PexMap(\"", f, "\", ", a$val, ")"), "v", a$pre))
     val <- switch(f, `-` = paste0("(-", a$val, ")"), `+` = a$val,
                   `!` = paste0("(-(", a$val, " = 0))"))
@@ -406,7 +488,12 @@
                  c(test$pre, yes$pre, no$pre)))
     }
     t <- .pex_vb_tmp(cx)
-    shape <- if (yes$shape == "v" || no$shape == "v") "v" else "s"
+    if (yes$shape == "m" || no$shape == "m") {
+      if (yes$shape != no$shape || f == "ifelse") {
+        stop("an if that gives a matrix on one branch only has no macro translation yet")
+      }
+    }
+    shape <- if (yes$shape == "m") "m" else if (yes$shape == "v" || no$shape == "v") "v" else "s"
     pre <- c(test$pre,
              if (f == "ifelse") c(paste0(t, " = ", test$val), paste0("If IsNull(", t, ") Then"),
                                   ind(paste0(t, " = Null")),
@@ -417,11 +504,74 @@
     return(out(t, shape, pre))
   }
   if (f %in% names(cx$dist)) return(.pex_vb_call(f, e, cx))
-  if (f %in% c(names(.pex_vb_draw_specs), "draw_tte", "sample.int", "sample")) {
+  # A value of the patient data: the variable's column, the patient's row.
+  if (f == "patient_value") {
+    k <- match(args[[1L]], cx$patient_vars)
+    if (length(args) != 1L || is.na(k)) {
+      stop("patient_value() takes the name of a variable of the patient data")
+    }
+    return(out(paste0("PexPatientValue(", k, ")")))
+  }
+  # A random stream's next number (a draw, so in R's order) and last number.
+  if (f %in% c("draw_n", "random_n")) {
+    nm <- as.character(args[[1L]])
+    t <- .pex_vb_tmp(cx)
+    return(out(t, "s", paste0(t, " = ", if (f == "draw_n") {
+      paste0("PexStreamDraw(", cx$streams[[nm]], ")")
+    } else {
+      paste0("PexStreamLast(", cx$streams[[nm]], ", ", .pex_vb_str(nm), ")")
+    })))
+  }
+  if (f %in% c(names(.pex_vb_draw_specs), "draw_tte", "sample.int", "sample", "rcond_gompertz")) {
     return(.pex_vb_draw(f, e, cx))
+  }
+  # A draw the macro does not make, which the base case did not make either
+  # (else the workbook is refused): a stop where an input makes it reach one.
+  if (f %in% c(.pex_des_random_funs, names(.pex_des_seeded))) {
+    return(out("Empty", "s", paste0("PexStop \"", f, "() is a draw the macro does not make; ",
+                                    "write the workbook again from PExEasy\"")))
+  }
+  # Matrices: two-dimensional arrays (shape "m"); a vector times a matrix, or
+  # a matrix row or column, is a vector, and a vector times a vector one value.
+  if (f == "matrix") {
+    m <- as.list(match.call(function(data = NA, nrow, ncol, byrow = FALSE, dimnames = NULL) NULL,
+                            e))[-1L]
+    if (!is.null(m$dimnames)) stop("matrix() with dimnames has no macro translation yet")
+    p <- lapply(list(m$data %||% NA, m$nrow, m$ncol, m$byrow %||% FALSE),
+                \(x) if (is.null(x)) out("Empty") else sub(x))
+    if (any(vapply(p, \(x) x$shape == "m", TRUE))) {
+      stop("matrix() of a matrix has no macro translation yet")
+    }
+    return(out(paste0("PexMatrix(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "m",
+               unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
+  }
+  if (f == "[" && length(args) == 3L) {
+    x <- sub(args[[1L]])
+    if (x$shape != "m") stop("x[i, j] of a value that is not a matrix has no macro translation")
+    ij <- lapply(args[2:3], \(a) if (identical(a, quote(expr = ))) out("Empty", "v") else sub(a))
+    if (any(vapply(ij, \(a) a$shape == "m", TRUE))) {
+      stop("x[i, j] by a matrix has no macro translation")
+    }
+    shapes <- vapply(ij, `[[`, "", "shape")
+    return(out(paste0("PexAt2(", x$val, ", ", ij[[1L]]$val, ", ", ij[[2L]]$val, ")"),
+               if (all(shapes == "s")) "s" else if (any(shapes == "s")) "v" else "m",
+               c(x$pre, ij[[1L]]$pre, ij[[2L]]$pre)))
+  }
+  if (f == "%*%") {
+    a <- sub(args[[1L]])
+    b <- sub(args[[2L]])
+    # One number is a vector of one value.
+    sa <- if (a$shape == "m") "m" else "v"
+    sb <- if (b$shape == "m") "m" else "v"
+    shape <- if (sa == "m" && sb == "m") "m" else if (sa == "v" && sb == "v") "s" else "v"
+    return(out(paste0("PexMatMul(", a$val, ", ", b$val, ", ", .pex_vb_str(sa), ", ",
+                      .pex_vb_str(sb), ")"), shape, c(a$pre, b$pre)))
   }
   # Calls whose arguments are translated in order.
   parts <- lapply(args, sub)
+  if (any(vapply(parts, \(p) p$shape == "m", TRUE)) && !f %in% c("t", "nrow", "ncol")) {
+    stop(f, "() of a matrix has no macro translation yet")
+  }
   pre <- unlist(lapply(parts, `[[`, "pre"), use.names = FALSE)
   vals <- vapply(parts, `[[`, "", "val")
   any_v <- any(vapply(parts, \(p) p$shape == "v", TRUE))
@@ -464,6 +614,20 @@
     c = return(out(paste0("PexC(", array_of(vals), ")"),
                    if (length(parts) > 1L || any_v) "v" else "s", pre)),
     length = return(out(paste0("PexLengthOf(", vals[1L], ")"), "s", pre)),
+    unlist = return(parts[[1L]]),
+    paste = , paste0 = {
+      nms <- names(args) %||% rep("", length(args))
+      if (any(nms == "collapse") || any(!nms %in% c("", "sep")) || any_v) {
+        stop(f, "() of several values, or with collapse, has no macro translation yet")
+      }
+      sep <- if (f == "paste0") "\"\"" else if (any(nms == "sep")) vals[nms == "sep"] else "\" \""
+      return(out(paste0("PexPaste(", array_of(vals[nms == ""]), ", ", sep, ")"), "s", pre))
+    },
+    t = , nrow = , ncol = {
+      if (length(parts) != 1L || parts[[1L]]$shape != "m") stop(f, "() takes a matrix in the macro")
+      return(out(paste0(c(t = "PexTranspose(", nrow = "PexNRow(", ncol = "PexNCol(")[[f]], vals[1L],
+                        ")"), if (f == "t") "m" else "s", pre))
+    },
     sum = , prod = , max = , min = , mean = {
       if (!is.null(names(args)) && any(nzchar(names(args)))) {
         stop(f, "() with named arguments (such as na.rm) has no macro translation yet")
@@ -528,7 +692,7 @@
     }
     sub(v)
   })
-  if (any(vapply(parts, \(p) p$shape == "v", TRUE))) {
+  if (any(vapply(parts, \(p) p$shape != "s", TRUE))) {
     stop(f, "() of several values has no macro translation yet")
   }
   vals <- vapply(parts, `[[`, "", "val")
@@ -554,6 +718,9 @@
   if (nm %in% names(cx$var)) {
     return(out(cx$var[[nm]], if (nm %in% names(cx$shape)) cx$shape[[nm]] else "s"))
   }
+  # An event's name, which the start's rows read as the time scheduled so far
+  # (infinite before its row).
+  if (nm %in% names(cx$events)) return(out(paste0("gEvTime(", cx$events[[nm]], ")")))
   if (nm %in% names(builtin)) return(out(builtin[[nm]]))
   stop("the name ", .pex_q(nm), " has no value in the macro")
 }
@@ -575,11 +742,30 @@
     def <- if (f == "sample") function(x, size, replace = FALSE, prob = NULL) NULL else
       function(n, size, replace = FALSE, prob = NULL) NULL
     m <- as.list(match.call(def, e))[-1L]
-    if (!is.null(m$prob)) stop(f, "() with probabilities has no macro translation yet")
     x <- sub(m[[1L]])
     size <- if (is.null(m$size)) list(pre = character(), val = "Empty") else sub(m$size)
     repl <- sub(m$replace %||% FALSE)
     pre <- c(x$pre, size$pre, repl$pre)
+    if (any(vapply(list(x, size, repl), \(a) identical(a$shape, "m"), TRUE))) {
+      stop(f, "() of a matrix has no macro translation yet")
+    }
+    # With probabilities: R's algorithm, from the uniforms PExEasy's run drew.
+    if (!is.null(m$prob)) {
+      pr <- sub(m$prob)
+      if (pr$shape == "m") stop(f, "() with a matrix of probabilities has no macro translation yet")
+      pre <- c(pre, pr$pre)
+      one <- if (size$val == "Empty") NULL else size$val
+      draw <- function(n) paste0("PexSampleProb(", n, ", ", one %||% n, ", ", repl$val, ", ",
+                                 pr$val, ")")
+      pre <- c(pre, if (f == "sample") {
+        c(paste0("If PexLength(", x$val, ") = 1 Then"), paste0("    ", t, " = ", draw(x$val)),
+          "Else", paste0("    ", t, " = PexAt(", x$val, ", ",
+                         draw(paste0("PexLength(", x$val, ")")), ")"), "End If")
+      } else {
+        paste0(t, " = ", draw(x$val))
+      })
+      return(list(pre = pre, val = t, shape = if (identical(m$size, 1)) "s" else "v"))
+    }
     if (f == "sample") {
       pre <- c(pre, paste0("If PexLength(", x$val, ") = 1 Then"),
                paste0("    ", t, " = PexSampleInt(", x$val, ", ",
@@ -594,11 +780,41 @@
     }
     return(list(pre = pre, val = t, shape = "v"))
   }
+  if (f == "rcond_gompertz") {
+    # Its seed first, then n, shape, rate and the lower bound, as R evaluates them.
+    m <- defaults(function(n = 1, shape, rate, lower_bound = 0, seed = NULL) NULL,
+                  as.list(match.call(function(n = 1, shape, rate, lower_bound = 0, seed = NULL) NULL,
+                                     e))[-1L])
+    seed <- if (!is.null(m$seed)) sub(m$seed)
+    p <- lapply(m[c("n", "shape", "rate", "lower_bound")], sub)
+    if (any(vapply(p[-1L], \(x) x$shape == "v", TRUE))) {
+      stop("rcond_gompertz() with several shapes, rates or lower bounds has no macro translation yet")
+    }
+    pre <- c(seed$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
+             sprintf("%s = PexDraw(\"rcond_gompertz\", \"h\", %s, %s, (%s * PexExp(%s * %s)), 0.0)",
+                     t, p$n$val, p$shape$val, p$rate$val, p$shape$val, p$lower_bound$val))
+    return(list(pre = pre, val = t, shape = if (identical(m$n, 1)) "s" else "v"))
+  }
   if (f == "draw_tte") {
     def <- function(n_chosen, dist, coef1 = NULL, coef2 = NULL, coef3 = NULL, beta_tx = NULL,
-                    seed = NULL) NULL
+                    seed = NULL, ...) NULL
     m <- as.list(match.call(def, e))[-1L]
     dist <- m$dist
+    if (identical(dist, "poisgamma")) {
+      if (!identical(m$n_chosen, 1)) {
+        stop("draw_tte() of the event times of more than one has no macro translation yet")
+      }
+      if (any(c("t_reps", "return_ind_rate", "return_df") %in% names(m))) {
+        stop("draw_tte(\"poisgamma\") with t_reps, return_ind_rate or return_df has no macro ",
+             "translation yet")
+      }
+      seed <- if (!is.null(m$seed)) sub(m$seed)
+      p <- lapply(list(m$coef1, m$coef2, m$obs_time %||% 1), sub)
+      pre <- c(seed$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
+               sprintf("%s = PexDrawTimes(\"draw_tte poisgamma\", %s, %s, %s)", t, p[[1L]]$val,
+                       p[[2L]]$val, p[[3L]]$val))
+      return(list(pre = pre, val = t, shape = "v"))
+    }
     kinds <- c(exp = "h", weibull = "h", weibullPH = "h", llogis = "h", gompertz = "h",
                lnorm = "z", norm = "z", gamma = "g", beta = "g")
     if (!is.character(dist) || !dist %in% names(kinds)) {
@@ -628,7 +844,16 @@
   m <- defaults(spec[[1L]], as.list(match.call(spec[[1L]], e))[-1L])
   if (f == "rbeta" && !identical(m$ncp, 0)) stop("rbeta() with ncp has no macro translation yet")
   n <- sub(m$n)
-  if (f == "rgamma") {
+  if (f == "rnbinom") {
+    size <- sub(m$size)
+    if (is.null(m$mu)) {
+      p <- list(size, sub(m$prob))
+    } else {
+      mu <- sub(m$mu)
+      p <- list(size, list(pre = mu$pre, val = paste0("PexDiv(", size$val, ", (", size$val, " + ",
+                                                       mu$val, "))")))
+    }
+  } else if (f == "rgamma") {
     shape <- sub(m$shape)
     if (is.null(as.list(match.call(spec[[1L]], e))$scale)) {
       rate <- sub(m$rate)
@@ -680,6 +905,10 @@
   cx$strategies <- strategies
   cx$dist <- .pex_vb_dist()
   cx$shape <- stats::setNames(rep("s", nrow(it)), it$name)
+  # Random streams: numbers the macro keeps by stream (PexStreamNew).
+  streams <- .pex_des_streams(it)
+  cx$streams <- stats::setNames(seq_along(streams), streams)
+  cx$patient_vars <- layout$patient_data$vars
   cx$n_tmp <- 0L
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
@@ -695,10 +924,14 @@
   sets <- which(rx$action == "set")
   for (pass in 1:5) {
     before <- cx$shape
-    for (k in seq_len(nrow(it))) {
+    for (k in setdiff(seq_len(nrow(it)), match(streams, it$name))) {
       exprs <- c(list(comp$item_expr[[k]]), comp$react_expr[sets[rx$target[sets] == it$name[k]]])
       shapes <- vapply(exprs, \(e) tr(e, where_item(k))$shape, "")
-      cx$shape[[it$name[k]]] <- if (any(shapes == "v")) "v" else "s"
+      if (any(shapes == "m") && !all(shapes == "m")) {
+        stop("pex_write_xlsx(live = TRUE): ", where_item(k), ": a value that is a matrix in one ",
+             "formula and not in another has no macro translation yet.", call. = FALSE)
+      }
+      cx$shape[[it$name[k]]] <- if (any(shapes == "m")) "m" else if (any(shapes == "v")) "v" else "s"
     }
     if (identical(before, cx$shape)) break
   }
@@ -718,6 +951,12 @@
   }
   items_of <- function(level) {
     unlist(lapply(which(it$level == level), function(k) {
+      if (it$name[k] %in% streams) {
+        n <- tr(comp$item_expr[[k]][[2L]], where_item(k))
+        return(c(comment(paste(it$name[k], "=", it$expression[k])), n$pre,
+                 paste0("PexStreamNew ", cx$streams[[it$name[k]]], ", ", n$val),
+                 paste0(cx$var[[it$name[k]]], " = ", .pex_vb_num(cx$streams[[it$name[k]]]))))
+      }
       r <- tr(comp$item_expr[[k]], where_item(k))
       c(comment(paste(it$name[k], "=", it$expression[k])), r$pre,
         paste0(cx$var[[it$name[k]]], " = ", r$val))
@@ -741,12 +980,20 @@
           stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": the macro sets only items.",
                call. = FALSE)
         }
-        value(paste0(cx$var[[target]], " = "))
+        # Counted backward, a reaction that sets an ongoing outcome marks it, as
+        # WARDEN's write flags do.
+        ko <- match(target, oc$variable)
+        c(value(paste0(cx$var[[target]], " = ")),
+          if (backward && !is.na(ko) && oc$accrual[ko] == "ongoing" && !at_start) {
+            paste0("gWrote(", ko, ") = True")
+          })
       },
       schedule = value(paste0(if (at_start) "PexStartTime " else "PexSchedule ", event_of(),
                               ", ")),
       change_time = value(paste0("PexChangeTime ", event_of(), ", ")),
       remove = paste0("PexRemove ", event_of()),
+      set_random_n = value(paste0("PexStreamSetLast ", cx$streams[[target]], ", ",
+                                  .pex_vb_str(target), ", ")),
       end = "gEnd = True",
       stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": the action ", .pex_q(act),
            " has no macro translation yet.", call. = FALSE))
@@ -769,6 +1016,7 @@
       "End Function", "")
   }
   kept <- it$name[it$output]
+  backward <- identical(model$settings$accumulate, "backward")
   oc_items <- setdiff(oc$variable, it$name)
   if (length(oc_items) > 0L) {
     stop("pex_write_xlsx(live = TRUE): the outcome ", .pex_q(oc_items[1L]), " is not an item, ",
@@ -789,12 +1037,12 @@
     paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / 1) - 1"))
   n_out <- nrow(oc)
   info <- c(paste0("ReDim gOutKind(1 To ", n_out + 1L, ")"),
-            paste0("ReDim gOutInstant(1 To ", n_out + 1L, ")"),
+            paste0("ReDim gOutAccrual(1 To ", n_out + 1L, ")"),
             paste0("ReDim gOutWeight(1 To ", n_out + 1L, ")"),
             if (n_out > 0L) paste0(
               "gOutKind(", seq_len(n_out), ") = ", c(cost = 1L, qaly = 2L, other = 3L)[oc$kind],
-              ": gOutInstant(", seq_len(n_out), ") = ",
-              ifelse(oc$accrual == "instant", "True", "False"), ": gOutWeight(", seq_len(n_out),
+              ": gOutAccrual(", seq_len(n_out), ") = ",
+              c(ongoing = 0L, instant = 1L, cycle = 2L)[oc$accrual], ": gOutWeight(", seq_len(n_out),
               ") = ", vapply(weights, .pex_vb_num, "")))
   n_it <- nrow(it)
   decl <- c(
@@ -803,6 +1051,15 @@
     paste0("Private Const PEX_N_EVENTS As Long = ", length(events)),
     paste0("Private Const PEX_N_OUTCOMES As Long = ", n_out),
     paste0("Private Const PEX_N_KEPT As Long = ", length(kept)),
+    paste0("Private Const PEX_N_STREAMS As Long = ", length(streams)),
+    paste0("Private Const PEX_N_PD_VARS As Long = ", length(layout$patient_data$vars)),
+    paste0("Private Const PEX_N_PD_ROWS As Long = ", layout$patient_data$rows),
+    paste0("Private Const PEX_PD_SHEET As String = ",
+           .pex_vb_str(layout$patient_data$sheet %||% "")),
+    paste0("Private Const PEX_PD_RANGE As String = ",
+           .pex_vb_str(layout$patient_data$range %||% "")),
+    paste0("Private Const PEX_BACKWARD As Boolean = ",
+           if (identical(model$settings$accumulate, "backward")) "True" else "False"),
     paste0("Private Const PEX_N_DRAWS As Long = ", layout$n_draws),
     paste0("Private Const PEX_DRAW_SHEET As String = ", .pex_vb_str(layout$draw_sheet)),
     paste0("Private Const PEX_DRAW_ROW As Long = ", layout$draw_row),
@@ -842,9 +1099,22 @@
               if (any(oc$accrual == "instant")) {
                 paste0(cx$var[oc$variable[oc$accrual == "instant"]], " = 0.0")
               }),
-    procedure("Private Sub PexOutcomes(ByVal j As Long)",
-              if (n_out > 0L) paste0("gRowVal(", seq_len(n_out), ", j) = PexNumber(",
-                                     cx$var[oc$variable], ", ", .pex_vb_str(oc$variable), ")")),
+    procedure("Private Sub PexOutcomes(ByVal j As Long)", c(
+      if (n_out > 0L) paste0("gRowVal(", seq_len(n_out), ", j) = PexNumber(",
+                             cx$var[oc$variable], ", ", .pex_vb_str(oc$variable), ")"),
+      # An outcome counted per cycle: its cycles' length, start and most, its
+      # items' or their defaults (1, 0 and no limit).
+      unlist(lapply(which(oc$accrual == "cycle"), function(k) {
+        part <- function(ending, default) {
+          nm <- paste0(oc$variable[k], ending)
+          if (nm %in% it$name) cx$var[[nm]] else default
+        }
+        c(paste0("gRowCl(", k, ", j) = PexNumber(", part("_cycle_l", "1.0"), ", ",
+                 .pex_vb_str(paste0(oc$variable[k], "_cycle_l")), ")"),
+          paste0("gRowCs(", k, ", j) = PexNumber(", part("_cycle_starttime", "0.0"), ", ",
+                 .pex_vb_str(paste0(oc$variable[k], "_cycle_starttime")), ")"),
+          paste0("gRowCm(", k, ", j) = ", part("_max_cycles", "Null")))
+      })))),
     save("PexSaveRun", "gSaveRun"), restore("PexRestoreRun", "gSaveRun"),
     save("PexSavePatient", "gSavePatient"), restore("PexRestorePatient", "gSavePatient"),
     c("Private Function PexKept(ByVal k As Long) As Variant",
@@ -874,27 +1144,27 @@
     resources = NROW(model$resources) > 0L, `arrival times` = !is.na(s$arrival %||% NA),
     `changes at set times` = NROW(model$timed_changes) > 0L,
     `linked patients` = !is.na(s$group_item %||% NA),
-    `patient data` = NROW(model$patient_data) > 0L, tables = NROW(model$tables) > 0L,
-    `outcomes counted backward` = identical(s$accumulate, "backward"),
+    `patients drawn from the patient data` = NROW(model$patient_data) > 0L &&
+      !identical(s$patient_rows %||% "in_order", "in_order"),
+    tables = NROW(model$tables) > 0L,
     `a clock other than years` = !identical(s$time_unit %||% "years", "years"),
-    `outcomes counted per cycle` = any(oc$accrual == "cycle"),
-    `random streams` = any(grepl("random_stream", model$items$expression, fixed = TRUE)),
-    `reactions other than set, schedule, change time, remove and end` =
-      any(!rx$action %in% c("set", "schedule", "change_time", "remove", "end")))
+    `reactions other than set, set_random_n, schedule, change time, remove and end` =
+      any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove", "end")))
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",
                   "macro does not run yet"))
   }
-  # Draws the macro does not make yet.
-  made <- c(names(.pex_vb_draw_specs), "draw_tte", "sample.int", "sample")
+  # Functions of time the macro does not compute yet. (A draw it does not make
+  # is refused when the base case makes it, and stops the macro if an input
+  # makes it reach one.)
   texts <- c(model$items$expression, rx$expression, rx$condition)
   used <- unique(unlist(lapply(texts[!is.na(texts) & nzchar(texts)], function(x) {
     tryCatch(all.names(str2lang(x)), error = function(e) character())
   })))
-  other <- setdiff(intersect(used, c(.pex_des_random_funs, names(.pex_des_seeded))), made)
-  if (length(other) > 0L) {
-    return(paste0("the simulation draws with ", other[1L], "(), which the workbook's macro does ",
-                  "not make yet"))
+  timed <- intersect(used, c("qtimecov", "adj_val"))
+  if (length(timed) > 0L) {
+    return(paste0("the simulation uses ", timed[1L], "(), which the workbook's macro does not ",
+                  "compute yet"))
   }
   NULL
 }
@@ -939,6 +1209,32 @@
     .pex_xl_put(sh, rows, 9L, num = draws$value)
     .pex_xl_put(sh, rows, 10L, num = draws$standard)
     .pex_xl_put(sh, rows, 11L, txt = draws$kind)
+  }
+  # The patient data, a row for each patient in order and a column for each
+  # variable, which patient_value() reads.
+  pd <- model$patient_data
+  pd_vars <- unique(pd$variable)
+  pd_layout <- list(vars = pd_vars, rows = 0L)
+  if (length(pd_vars) > 0L) {
+    pds <- .pex_xl_new(wb, "Patient data", paste(
+      "Live: the patients' values, which patient_value() reads, a row for each patient in",
+      "order."))
+    pds$widths <- c(10, rep(14, length(pd_vars)))
+    r <- .pex_xl_heading(pds, "Patient data", c(
+      "Each patient's value of each variable of the patient data, which the macro reads.",
+      "Patient i of the simulation takes row i."))
+    .pex_xl_put(pds, r + 1L, seq_len(1L + length(pd_vars)), style = st[["header"]],
+                txt = c("Patient", pd_vars))
+    ids <- sort(unique(pd$patient))
+    prow <- r + 1L + seq_along(ids)
+    .pex_xl_put(pds, prow, 1L, num = ids)
+    for (j in seq_along(pd_vars)) {
+      d <- pd[pd$variable == pd_vars[j], ]
+      .pex_xl_put(pds, prow, 1L + j, num = d$value[match(ids, d$patient)])
+    }
+    pd_layout <- list(vars = pd_vars, rows = length(ids), sheet = pds$name,
+                      range = paste0("B", prow[1L], ":", .pex_xlsx_columns(1L + length(pd_vars)),
+                                     prow[length(prow)]))
   }
   # Simulation: the means, compared, and each patient's results.
   strategies <- model$strategies$name
@@ -1025,7 +1321,8 @@
                         \(nm) cell(base$calc_sheet$name, base$calc_rows[[nm]], 3L)),
     rate_c = name_cell("pex_disc_costs"), rate_e = name_cell("pex_disc_effects"),
     n_draws = n_draws, draw_sheet = sh$name, draw_row = draw_row, sim_sheet = sim$name,
-    status_row = status_row, mean_row = mean_row, patient_row = patient_row)
+    status_row = status_row, mean_row = mean_row, patient_row = patient_row,
+    patient_data = pd_layout)
   code <- .pex_vb_model(model, layout)
   c("Option Explicit", "", strsplit(.pex_vba_sim_head, "\n")[[1L]][-1L], "", code$decl,
     strsplit(.pex_vba_sim_engine, "\n")[[1L]][-1L], "", code$procs)

@@ -31,7 +31,18 @@ Private gRowTime() As Double
 Private gRowVal() As Double
 Private gNRows As Long
 Private gOutKind() As Long
-Private gOutInstant() As Boolean
+Private gOutAccrual() As Long
+Private gRowCl() As Double
+Private gRowCs() As Double
+Private gRowCm() As Variant
+Private gRowSet() As Boolean
+Private gWrote() As Boolean
+Private gStreamNum() As Double
+Private gStreamSize() As Long
+Private gStreamAt() As Long
+Private gStreamLast() As Variant
+Private gStreamCap As Long
+Private gPD As Variant
 Private gOutWeight() As Double
 Private gDrc As Double
 Private gDrq As Double
@@ -69,6 +80,17 @@ Public Sub PEX_RunSimulation()
     ReDim gEvOn(1 To PEX_N_EVENTS)
     ReDim gRowTime(1 To 64)
     ReDim gRowVal(1 To PEX_N_OUTCOMES + 1, 1 To 64)
+    ReDim gRowCl(1 To PEX_N_OUTCOMES + 1, 1 To 64)
+    ReDim gRowCs(1 To PEX_N_OUTCOMES + 1, 1 To 64)
+    ReDim gRowCm(1 To PEX_N_OUTCOMES + 1, 1 To 64)
+    ReDim gRowSet(1 To PEX_N_OUTCOMES + 1, 1 To 64)
+    ReDim gWrote(1 To PEX_N_OUTCOMES + 1)
+    ReDim gStreamNum(1 To PEX_N_STREAMS + 1, 1 To 1)
+    ReDim gStreamSize(1 To PEX_N_STREAMS + 1)
+    ReDim gStreamAt(1 To PEX_N_STREAMS + 1)
+    ReDim gStreamLast(1 To PEX_N_STREAMS + 1)
+    gStreamCap = 1
+    PexLoadPatientData
     gPatient = 0
     gStrategy = 0
     PexGroup 0, 0
@@ -154,14 +176,24 @@ Private Sub PexRunStrategy()
         gTime = t
         gEnd = False
         PexResetInstant
+        For k = 1 To PEX_N_OUTCOMES
+            gWrote(k) = False
+        Next k
         PexReact ev
         gNRows = gNRows + 1
         If gNRows > UBound(gRowTime) Then
             ReDim Preserve gRowTime(1 To 2 * gNRows)
             ReDim Preserve gRowVal(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+            ReDim Preserve gRowCl(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+            ReDim Preserve gRowCs(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+            ReDim Preserve gRowCm(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+            ReDim Preserve gRowSet(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
         End If
         gRowTime(gNRows) = gTime
         PexOutcomes gNRows
+        For k = 1 To PEX_N_OUTCOMES
+            gRowSet(k, gNRows) = gWrote(k)
+        Next k
         If gEnd Then Exit Do
     Loop
     PexTotals
@@ -188,6 +220,9 @@ End Function
 ' costs, QALYs, life years, then the same undiscounted), from the values of
 ' the outcomes after each event: ongoing values count from the event to the
 ' next (the last event counts for no time), instant values at the event.
+' Counted backward (PEX_BACKWARD), each event counts from the event before it
+' (from 0 for the first), with each ongoing value that of the next event that
+' set it (or the last event's), as WARDEN fills it back.
 Private Sub PexTotals()
     Dim j As Long, k As Long, t0 As Double, t1 As Double, v As Double
     Dim d As Double, u As Double, rate As Double, lr As Double, lc As Double, lq As Double
@@ -196,9 +231,23 @@ Private Sub PexTotals()
     Next k
     lc = PexLog1p(gDrc)
     lq = PexLog1p(gDrq)
+    If PEX_BACKWARD Then
+        For k = 1 To PEX_N_OUTCOMES
+            If gOutAccrual(k) = 0 Then
+                For j = gNRows - 1 To 1 Step -1
+                    If Not gRowSet(k, j) Then gRowVal(k, j) = gRowVal(k, j + 1)
+                Next j
+            End If
+        Next k
+    End If
     For j = 1 To gNRows
-        t0 = gRowTime(j)
-        If j < gNRows Then t1 = gRowTime(j + 1) Else t1 = t0
+        If PEX_BACKWARD Then
+            If j = 1 Then t0 = 0 Else t0 = gRowTime(j - 1)
+            t1 = gRowTime(j)
+        Else
+            t0 = gRowTime(j)
+            If j < gNRows Then t1 = gRowTime(j + 1) Else t1 = t0
+        End If
         For k = 1 To PEX_N_OUTCOMES
             v = gRowVal(k, j)
             If gOutKind(k) = 1 Then
@@ -208,9 +257,12 @@ Private Sub PexTotals()
                 rate = gDrq
                 lr = lq
             End If
-            If gOutInstant(k) Then
-                d = v * (1 + rate) ^ (-t0)
+            If gOutAccrual(k) = 1 Then
+                If PEX_BACKWARD Then d = v * (1 + rate) ^ (-t1) Else d = v * (1 + rate) ^ (-t0)
                 u = v
+            ElseIf gOutAccrual(k) = 2 Then
+                d = PexCycles(rate, t0, t1, v, gRowCl(k, j), gRowCs(k, j), gRowCm(k, j))
+                u = PexCycles(0, t0, t1, v, gRowCl(k, j), gRowCs(k, j), gRowCm(k, j))
             Else
                 d = PexOngoing(rate, lr, t0, t1, v)
                 u = v * (t1 - t0)
@@ -235,6 +287,37 @@ Private Function PexOngoing(ByVal rate As Double, ByVal lr As Double, ByVal t0 A
         PexOngoing = v * (t1 - t0)
     Else
         PexOngoing = (v / (-lr)) * (Exp(-lr * t1) - Exp(-lr * t0))
+    End If
+End Function
+
+' WARDEN's discounting of a value counted once per cycle of length clen from
+' start, at most most cycles (Null: no limit), from t0 to t1.
+Private Function PexCycles(ByVal rate As Double, ByVal t0 As Double, ByVal t1 As Double, _
+        ByVal v As Double, ByVal clen As Double, ByVal start As Double, _
+        ByVal most As Variant) As Double
+    Dim total As Double, before As Double, n As Double, x As Double, s As Double
+    Dim d As Double, eff As Double
+    total = -Int(-((t1 - start) / clen))
+    before = -Int(-((t0 - start) / clen))
+    If total < 0 Then total = 0
+    If before < 0 Then before = 0
+    n = total - before
+    x = t1 - start
+    If t0 = t1 And x - clen * Fix(x / clen) = 0 Then n = n + 1
+    eff = n
+    If Not IsNull(most) Then
+        If most < PEX_INF Then
+            x = most - before
+            If x < 0 Then x = 0
+            If x < eff Then eff = x
+        End If
+    End If
+    If rate = 0 Then
+        PexCycles = v * eff
+    Else
+        s = (1 + rate) ^ clen - 1
+        If t0 = 0 Then d = -1 Else d = t0 / clen - 1
+        PexCycles = v * (1 - (1 + s) ^ (-eff)) / (s * (1 + s) ^ d)
     End If
 End Function
 
@@ -289,6 +372,98 @@ Private Function PexNextEventTime() As Double
     If ev = 0 Then PexStop "next_event_time(): no event is pending"
     PexNextEventTime = gEvTime(ev)
 End Function
+
+' The patient data ------------------------------------------------------------
+
+' The sheet Patient data in memory: a row for each patient, a column for each
+' variable (as an array even for one cell).
+Private Sub PexLoadPatientData()
+    Dim one(1 To 1, 1 To 1) As Variant
+    If PEX_N_PD_VARS = 0 Then Exit Sub
+    If PEX_N_PD_ROWS * PEX_N_PD_VARS = 1 Then
+        one(1, 1) = Worksheets(PEX_PD_SHEET).Range(PEX_PD_RANGE).Value
+        gPD = one
+    Else
+        gPD = Worksheets(PEX_PD_SHEET).Range(PEX_PD_RANGE).Value
+    End If
+End Sub
+
+' patient_value(): the patient's value of variable k (an empty cell is NA).
+Private Function PexPatientValue(ByVal k As Long) As Variant
+    If gPatient < 1 Or gPatient > PEX_N_PD_ROWS Then
+        PexStop "patient_value(): the patient data has no row for patient " & gPatient
+    End If
+    If IsEmpty(gPD(gPatient, k)) Then
+        PexPatientValue = Null
+    Else
+        PexPatientValue = gPD(gPatient, k)
+    End If
+End Function
+
+' Random streams (WARDEN's random_stream()) ------------------------------------
+
+' Stream k made for the patient (or the patient in a strategy): n uniforms,
+' drawn in turn by draw_n() and remembered by random_n(). A stream made once
+' for a patient is one stream for all the strategies, each drawing on from
+' where the one before stopped, as in PExEasy's engine.
+Private Sub PexStreamNew(ByVal k As Long, ByVal n As Variant)
+    Dim cnt As Long
+    cnt = PexCount(n, "random_stream")
+    PexStreamFill k, PexDraw("random_stream", "u", cnt, 0.0, 1.0, 0.0), cnt
+    gStreamLast(k) = Empty
+End Sub
+
+Private Sub PexStreamFill(ByVal k As Long, ByVal x As Variant, ByVal cnt As Long)
+    Dim j As Long
+    If cnt > gStreamCap Then
+        gStreamCap = cnt
+        ReDim Preserve gStreamNum(1 To PEX_N_STREAMS + 1, 1 To gStreamCap)
+    End If
+    If cnt = 1 Then
+        gStreamNum(k, 1) = CDbl(x)
+    Else
+        For j = 1 To cnt
+            gStreamNum(k, j) = CDbl(x(LBound(x) + j - 1))
+        Next j
+    End If
+    gStreamSize(k) = cnt
+    gStreamAt(k) = 0
+End Sub
+
+' draw_n(): the stream's next number; once its numbers have run out, WARDEN
+' makes the stream again, of the one number asked for.
+Private Function PexStreamDraw(ByVal k As Long) As Double
+    If gStreamAt(k) >= gStreamSize(k) Then
+        PexStreamFill k, PexDraw("random_stream", "u", 1, 0.0, 1.0, 0.0), 1
+    End If
+    gStreamAt(k) = gStreamAt(k) + 1
+    gStreamLast(k) = gStreamNum(k, gStreamAt(k))
+    PexStreamDraw = gStreamLast(k)
+End Function
+
+' random_n(): the stream's last number drawn, or set by set_random_n.
+Private Function PexStreamLast(ByVal k As Long, ByVal nm As String) As Double
+    If IsEmpty(gStreamLast(k)) Then
+        PexStop "random_n(" & nm & "): no number has been drawn from the random stream '" & _
+            nm & "' for the patient yet; draw_n(" & nm & ") draws one"
+    End If
+    PexStreamLast = gStreamLast(k)
+End Function
+
+Private Sub PexStreamSetLast(ByVal k As Long, ByVal nm As String, ByVal v As Variant)
+    If IsArray(v) Then
+        If PexLength(v) = 1 Then v = v(LBound(v))
+    End If
+    If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+        PexStop "the last number drawn from the random stream '" & nm & _
+            "' must be one number from 0 to 1, not " & PexText(v)
+    End If
+    If v < 0 Or v > 1 Then
+        PexStop "the last number drawn from the random stream '" & nm & _
+            "' must be one number from 0 to 1, not " & PexText(v)
+    End If
+    gStreamLast(k) = CDbl(v)
+End Sub
 
 ' The recorded random numbers -------------------------------------------------
 
@@ -394,6 +569,20 @@ Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         Next k
         gRow = gRow + cnt
         gReplayed = gReplayed + cnt
+    ElseIf Not r And nn > 10000000 And cnt <= nn / 2 Then
+        ' R's draw by hashing: each value a uniform's place, again where it is
+        ' one already drawn.
+        For k = 1 To cnt
+            Do
+                u = PexNextStandard("u")
+                j = Int(u * nn)
+                If j >= nn Then j = nn - 1
+                out(k) = CDbl(j + 1)
+                For m = 1 To k - 1
+                    If out(m) = out(k) Then Exit For
+                Next m
+            Loop While m < k
+        Next k
     Else
         If Not r Then
             ReDim x(0 To nn - 1)
@@ -416,6 +605,328 @@ Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         Next k
     End If
     If cnt = 1 Then PexSampleInt = out(1) Else PexSampleInt = out
+End Function
+
+' sample.int() with probabilities, as R draws it: the probabilities over
+' their sum, put in decreasing order by R's heapsort (revsort()), then each
+' value from one uniform (R's ProbSampleReplace() and ProbSampleNoReplace()).
+' The uniforms are those PExEasy's run drew while n, size and replace are its
+' own, so that changed probabilities draw as R would.
+Private Function PexSampleProb(ByVal n As Variant, ByVal size As Variant, _
+        ByVal repl As Variant, ByVal prob As Variant) As Variant
+    Dim nn As Long, cnt As Long, r As Boolean, same As Boolean, k As Long, j As Long
+    Dim i As Long, n1 As Long, npos As Long, nc As Long, total As Double, mass As Double
+    Dim tot As Double, u As Double, v As Variant, p() As Double, perm() As Long, out() As Variant
+    nn = PexCount(n, "sample.int")
+    cnt = PexCount(size, "sample.int")
+    r = PexIsTrue(repl)
+    If PexLength(prob) <> nn Then PexStop "sample.int(): incorrect number of probabilities"
+    If Not r And cnt > nn Then
+        PexStop "sample.int(): cannot take a sample larger than the population when " & _
+            "replace = FALSE"
+    End If
+    If cnt = 0 Then
+        PexSampleProb = PexNone()
+        Exit Function
+    End If
+    ReDim p(1 To nn)
+    ReDim perm(1 To nn)
+    tot = 0
+    npos = 0
+    For i = 1 To nn
+        v = PexNth(prob, i)
+        If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+            PexStop "sample.int(): NA in probability vector"
+        End If
+        p(i) = CDbl(v)
+        If p(i) < 0 Then PexStop "sample.int(): a negative probability"
+        If p(i) > 0 Then
+            npos = npos + 1
+            tot = tot + p(i)
+        End If
+    Next i
+    If npos = 0 Or (Not r And cnt > npos) Then PexStop "sample.int(): too few positive probabilities"
+    For i = 1 To nn
+        p(i) = p(i) / tot
+        perm(i) = i
+    Next i
+    If r Then
+        nc = 0
+        For i = 1 To nn
+            If nn * p(i) > 0.1 Then nc = nc + 1
+        Next i
+        If nc > 200 Then
+            PexStop "sample.int(): with replacement from more than 200 likely values R uses " & _
+                "Walker's method, which the macro does not run yet"
+        End If
+    End If
+    PexRevSort p, perm, nn
+    same = PexRecorded("sample.int prob", cnt)
+    If same Then
+        same = PexSame(gD(gRow, 6), nn) And PexSame(gD(gRow, 7), cnt) And _
+            PexSame(gD(gRow, 8), -CDbl(r))
+    End If
+    ReDim out(1 To cnt)
+    If r Then
+        For i = 2 To nn
+            p(i) = p(i) + p(i - 1)
+        Next i
+        For k = 1 To cnt
+            u = PexProbUniform(same, k)
+            For j = 1 To nn - 1
+                If u <= p(j) Then Exit For
+            Next j
+            out(k) = CDbl(perm(j))
+        Next k
+    Else
+        total = 1
+        n1 = nn - 1
+        For k = 1 To cnt
+            u = total * PexProbUniform(same, k)
+            mass = 0
+            For j = 1 To n1
+                mass = mass + p(j)
+                If u <= mass Then Exit For
+            Next j
+            out(k) = CDbl(perm(j))
+            total = total - p(j)
+            For i = j To n1
+                p(i) = p(i + 1)
+                perm(i) = perm(i + 1)
+            Next i
+            n1 = n1 - 1
+        Next k
+    End If
+    If same Then gRow = gRow + cnt
+    If cnt = 1 Then PexSampleProb = out(1) Else PexSampleProb = out
+End Function
+
+Private Function PexProbUniform(ByVal same As Boolean, ByVal k As Long) As Double
+    If same Then
+        PexProbUniform = CDbl(gD(gRow + k - 1, 10))
+        gReplayed = gReplayed + 1
+    Else
+        PexProbUniform = PexNextStandard("u")
+    End If
+End Function
+
+' R's revsort(): a() into decreasing order by heapsort, ib() alongside.
+Private Sub PexRevSort(a() As Double, ib() As Long, ByVal n As Long)
+    Dim l As Long, j As Long, ir As Long, i As Long, ii As Long, ra As Double
+    If n <= 1 Then Exit Sub
+    l = n \ 2 + 1
+    ir = n
+    Do
+        If l > 1 Then
+            l = l - 1
+            ra = a(l)
+            ii = ib(l)
+        Else
+            ra = a(ir)
+            ii = ib(ir)
+            a(ir) = a(1)
+            ib(ir) = ib(1)
+            ir = ir - 1
+            If ir = 1 Then
+                a(1) = ra
+                ib(1) = ii
+                Exit Sub
+            End If
+        End If
+        i = l
+        j = l * 2
+        Do While j <= ir
+            If j < ir Then
+                If a(j) > a(j + 1) Then j = j + 1
+            End If
+            If ra > a(j) Then
+                a(i) = a(j)
+                ib(i) = ib(j)
+                i = j
+                j = j + i
+            Else
+                j = ir + 1
+            End If
+        Loop
+        a(i) = ra
+        ib(i) = ii
+    Loop
+End Sub
+
+' Matrices --------------------------------------------------------------------
+
+' matrix(): a two-dimensional array from 1, filled by column (or by row) with
+' the values recycled; a missing number of rows or columns from the values'.
+Private Function PexMatrix(ByVal x As Variant, ByVal nr As Variant, ByVal nc As Variant, _
+        ByVal byrow As Variant) As Variant
+    Dim n As Long, r As Long, c As Long, i As Long, j As Long, k As Long, out() As Variant
+    n = PexLength(x)
+    If n = 0 Then PexStop "matrix(): no values"
+    If IsEmpty(nr) And IsEmpty(nc) Then
+        r = n
+        c = 1
+    ElseIf IsEmpty(nc) Then
+        r = PexCount(nr, "matrix")
+        If r > 0 Then c = -Int(-(n / r))
+    ElseIf IsEmpty(nr) Then
+        c = PexCount(nc, "matrix")
+        If c > 0 Then r = -Int(-(n / c))
+    Else
+        r = PexCount(nr, "matrix")
+        c = PexCount(nc, "matrix")
+    End If
+    If r < 1 Or c < 1 Then PexStop "matrix(): the macro makes matrices of a row and a column or more"
+    ReDim out(1 To r, 1 To c)
+    k = 1
+    If PexIsTrue(byrow) Then
+        For i = 1 To r
+            For j = 1 To c
+                out(i, j) = PexNth(x, k)
+                k = k + 1
+            Next j
+        Next i
+    Else
+        For j = 1 To c
+            For i = 1 To r
+                out(i, j) = PexNth(x, k)
+                k = k + 1
+            Next i
+        Next j
+    End If
+    PexMatrix = out
+End Function
+
+' x[i, j], an index missing (Empty) for all; one row or column is a vector, and
+' one cell its value, as R drops them.
+Private Function PexAt2(ByVal x As Variant, ByVal i As Variant, ByVal j As Variant) As Variant
+    Dim ri() As Long, ci() As Long, nr As Long, nc As Long, a As Long, b As Long
+    Dim out() As Variant
+    PexIndexList i, UBound(x, 1), ri, nr
+    PexIndexList j, UBound(x, 2), ci, nc
+    If nr = 1 And nc = 1 Then
+        PexAt2 = x(ri(1), ci(1))
+    ElseIf nr = 1 Or nc = 1 Then
+        ReDim out(1 To nr * nc)
+        For a = 1 To nr
+            For b = 1 To nc
+                out(a + b - 1) = x(ri(a), ci(b))
+            Next b
+        Next a
+        PexAt2 = out
+    Else
+        ReDim out(1 To nr, 1 To nc)
+        For a = 1 To nr
+            For b = 1 To nc
+                out(a, b) = x(ri(a), ci(b))
+            Next b
+        Next a
+        PexAt2 = out
+    End If
+End Function
+
+Private Sub PexIndexList(ByVal i As Variant, ByVal n As Long, idx() As Long, cnt As Long)
+    Dim k As Long, v As Variant
+    If IsEmpty(i) Then
+        cnt = n
+        ReDim idx(1 To n)
+        For k = 1 To n
+            idx(k) = k
+        Next k
+        Exit Sub
+    End If
+    cnt = PexLength(i)
+    If cnt = 0 Then PexStop "x[i, j]: no index"
+    ReDim idx(1 To cnt)
+    For k = 1 To cnt
+        v = PexNth(i, k)
+        If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+            PexStop "x[i, j]: an index must be a number, not " & PexText(v)
+        End If
+        If v < 1 Or v >= n + 1 Then
+            PexStop "x[i, j]: the index " & PexText(v) & " is outside the matrix (the macro " & _
+                "takes indices from 1 to " & n & ")"
+        End If
+        idx(k) = Fix(v)
+    Next k
+End Sub
+
+' a %*% b, the shapes as the translation knows them ("v" a vector, "m" a
+' matrix): a vector by a vector is one value, a vector by a matrix (as a row)
+' or a matrix by a vector (as a column) a vector, two matrices a matrix.
+Private Function PexMatMul(ByVal a As Variant, ByVal b As Variant, ByVal sa As String, _
+        ByVal sb As String) As Variant
+    Dim m As Long, n As Long, q As Long, i As Long, j As Long, l As Long, s As Double
+    Dim out() As Variant
+    If sa = "v" And sb = "v" Then
+        n = PexLength(a)
+        If PexLength(b) <> n Then PexStop "%*%: non-conformable arguments"
+        s = 0
+        For l = 1 To n
+            s = s + CDbl(PexNth(a, l)) * CDbl(PexNth(b, l))
+        Next l
+        PexMatMul = s
+    ElseIf sa = "v" Then
+        n = PexLength(a)
+        If UBound(b, 1) <> n Then PexStop "%*%: non-conformable arguments"
+        q = UBound(b, 2)
+        ReDim out(1 To q)
+        For j = 1 To q
+            s = 0
+            For l = 1 To n
+                s = s + CDbl(PexNth(a, l)) * CDbl(b(l, j))
+            Next l
+            out(j) = s
+        Next j
+        If q = 1 Then PexMatMul = out(1) Else PexMatMul = out
+    ElseIf sb = "v" Then
+        m = UBound(a, 1)
+        n = UBound(a, 2)
+        If PexLength(b) <> n Then PexStop "%*%: non-conformable arguments"
+        ReDim out(1 To m)
+        For i = 1 To m
+            s = 0
+            For l = 1 To n
+                s = s + CDbl(a(i, l)) * CDbl(PexNth(b, l))
+            Next l
+            out(i) = s
+        Next i
+        If m = 1 Then PexMatMul = out(1) Else PexMatMul = out
+    Else
+        m = UBound(a, 1)
+        n = UBound(a, 2)
+        If UBound(b, 1) <> n Then PexStop "%*%: non-conformable arguments"
+        q = UBound(b, 2)
+        ReDim out(1 To m, 1 To q)
+        For i = 1 To m
+            For j = 1 To q
+                s = 0
+                For l = 1 To n
+                    s = s + CDbl(a(i, l)) * CDbl(b(l, j))
+                Next l
+                out(i, j) = s
+            Next j
+        Next i
+        PexMatMul = out
+    End If
+End Function
+
+Private Function PexTranspose(ByVal x As Variant) As Variant
+    Dim i As Long, j As Long, out() As Variant
+    ReDim out(1 To UBound(x, 2), 1 To UBound(x, 1))
+    For i = 1 To UBound(x, 1)
+        For j = 1 To UBound(x, 2)
+            out(j, i) = x(i, j)
+        Next j
+    Next i
+    PexTranspose = out
+End Function
+
+Private Function PexNRow(ByVal x As Variant) As Double
+    PexNRow = UBound(x, 1)
+End Function
+
+Private Function PexNCol(ByVal x As Variant) As Double
+    PexNCol = UBound(x, 2)
 End Function
 
 ' Whether the next recorded draw of the group is a draw of cnt values by fn.
@@ -486,7 +997,7 @@ End Function
 Private Function PexValue(ByVal fn As String, ByVal s As Double, ByVal p1 As Double, _
         ByVal p2 As Double) As Double
     Select Case fn
-        Case "runif"
+        Case "runif", "random_stream"
             PexValue = p1 + (p2 - p1) * s
         Case "rnorm", "draw_tte norm", "rlogis"
             PexValue = p1 + p2 * s
@@ -498,7 +1009,7 @@ Private Function PexValue(ByVal fn As String, ByVal s As Double, ByVal p1 As Dou
             PexValue = p2 * s ^ (1 / p1)
         Case "rweibullPH", "draw_tte weibullPH"
             PexValue = (s / p2) ^ (1 / p1)
-        Case "rgompertz", "draw_tte gompertz"
+        Case "rgompertz", "draw_tte gompertz", "rcond_gompertz"
             If p1 = 0 Then
                 PexValue = s / p2
             ElseIf p1 * s / p2 <= -1 Then
@@ -512,6 +1023,8 @@ Private Function PexValue(ByVal fn As String, ByVal s As Double, ByVal p1 As Dou
             PexValue = PexQBinom(s, p1, p2)
         Case "rpois"
             PexValue = PexQPois(s, p1)
+        Case "rnbinom"
+            PexValue = PexQNBinom(s, p1, p2)
         Case Else
             PexStop fn & "(): an input changed its parameters, and the macro makes this draw " & _
                 "only with PExEasy's; write the workbook again from PExEasy"
@@ -568,6 +1081,89 @@ Private Function PexQPois(ByVal u As Double, ByVal lambda As Double) As Double
         If f = 0 Then Exit Do
     Loop
     PexQPois = x
+End Function
+
+' The count whose step of the negative binomial distribution function holds u.
+Private Function PexQNBinom(ByVal u As Double, ByVal size As Double, ByVal prob As Double) As Double
+    Dim x As Double, f As Double, cdf As Double
+    If prob <= 0 Or prob > 1 Or size < 0 Then PexStop "rnbinom(): size or prob out of range"
+    If prob = 1 Or size = 0 Then
+        PexQNBinom = 0
+        Exit Function
+    End If
+    f = Exp(size * Log(prob))
+    If f = 0 Then PexStop "rnbinom(): the macro redraws counts whose chance of 0 is above 1e-300"
+    x = 0
+    cdf = f
+    Do While cdf < u
+        x = x + 1
+        f = f * (x - 1 + size) / x * (1 - prob)
+        cdf = cdf + f
+        If f = 0 Then Exit Do
+    Loop
+    PexQNBinom = x
+End Function
+
+' A draw of event times (draw_tte()'s "poisgamma"): the times recorded, while
+' its rate, theta and time observed are those of PExEasy's run; it has no
+' standard values, so a change of them stops the macro.
+Private Function PexDrawTimes(ByVal fn As String, ByVal a1 As Variant, ByVal a2 As Variant, _
+        ByVal a3 As Variant) As Variant
+    Dim cnt As Long, k As Long, out() As Variant
+    If gRow > gRowEnd Then
+        PexStop fn & "(): the macro makes these event times only as PExEasy drew them; " & _
+            "write the workbook again from PExEasy"
+    End If
+    If CStr(gD(gRow, 4)) <> fn Or Not (PexSame(gD(gRow, 6), PexNth(a1, 1)) And _
+            PexSame(gD(gRow, 7), PexNth(a2, 1)) And PexSame(gD(gRow, 8), PexNth(a3, 1))) Then
+        PexStop fn & "(): an input changed its parameters, and the macro makes these event " & _
+            "times only as PExEasy drew them; write the workbook again from PExEasy"
+    End If
+    cnt = CLng(gD(gRow, 5))
+    If cnt = 0 Then
+        gRow = gRow + 1
+        PexDrawTimes = PexNone()
+        Exit Function
+    End If
+    ReDim out(1 To cnt)
+    For k = 1 To cnt
+        out(k) = CDbl(gD(gRow + k - 1, 9))
+    Next k
+    gRow = gRow + cnt
+    gReplayed = gReplayed + cnt
+    PexDrawTimes = out
+End Function
+
+' qpois(): R's search for the smallest count whose distribution function
+' reaches p, after R's fuzz of 8 epsilons. Another tail, or the log scale,
+' comes back to the lower tail first.
+Private Function PexQpoisR(ByVal p As Double, ByVal lambda As Double, ByVal lower As Long, _
+        ByVal logp As Long) As Double
+    Dim x As Double, f As Double, cdf As Double
+    If lambda < 0 Then PexStop "qpois(): a mean below 0"
+    If logp <> 0 Then p = Exp(p)
+    If lower = 0 Then p = 1 - p
+    If p < 0 Or p > 1 Then PexStop "qpois(): a probability outside 0 to 1"
+    If lambda = 0 Or p = 0 Then
+        PexQpoisR = 0
+        Exit Function
+    End If
+    If p = 1 Then
+        PexQpoisR = PEX_INF
+        Exit Function
+    End If
+    If lambda > 700 Then PexStop "qpois(): the macro computes it for a mean up to 700"
+    p = p * (1 - 8 * 2.22044604925031E-16)
+    x = 0
+    f = Exp(-lambda)
+    cdf = f
+    Do While cdf < p
+        x = x + 1
+        f = f * lambda / x
+        cdf = cdf + f
+        If f = 0 Then Exit Do
+    Loop
+    PexQpoisR = x
 End Function
 
 ' Values of formulas -----------------------------------------------------------
@@ -1830,6 +2426,26 @@ Private Function PexIn(ByVal x As Variant, ByVal table As Variant) As Variant
         out(k) = found
     Next k
     If n = 1 Then PexIn = out(1) Else PexIn = out
+End Function
+
+' paste() and paste0() of single values, a number written as R writes it
+' (whole numbers below 1e15 without decimals, others to 15 digits).
+Private Function PexPaste(ByVal parts As Variant, ByVal sep As String) As String
+    Dim k As Long, s As String, v As Variant
+    For k = LBound(parts) To UBound(parts)
+        If k > LBound(parts) Then s = s & sep
+        v = parts(k)
+        If IsNull(v) Then
+            s = s & "NA"
+        ElseIf VarType(v) = vbString Then
+            s = s & v
+        ElseIf v = Int(v) And Abs(v) < 1E+15 Then
+            s = s & Format(v, "0")
+        Else
+            s = s & Trim(Str(v))
+        End If
+    Next k
+    PexPaste = s
 End Function
 
 Private Function PexAsNumber(ByVal x As Variant) As Variant
