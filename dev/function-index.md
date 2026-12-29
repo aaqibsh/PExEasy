@@ -1624,4 +1624,4 @@
 - `.pex_xl_boundaries()` [L1117–1160]: Live boundaries: the curves of a partitioned survival model are evaluated at the end of each cycle, with `cycle` the number of cycles completed (0 to the number of cycles) and `time` its time
 - `.pex_xl_psm_trace()` [L1168–1219]: A partitioned survival model's trace (boundaries 0 to N, a row each): each curve as its formula gives it, held between 0 and 1, lowered to the lowest later curve, and the shares: the first alive st..
 - `.pex_xl_tree()` [L1223–1227]: Not described yet
-- `.pex_xl_tree_strategy()` [L1234–1387]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..
+- `.pex_xl_tree_strategy()` [L1234–1385]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..

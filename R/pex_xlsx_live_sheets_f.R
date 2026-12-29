@@ -1259,10 +1259,8 @@
   row_of <- integer(n)
   row_of[order] <- r_tab + 1L + seq_along(order)
   value_labels <- c(paste("Cost", cats), "QALYs", "Life years", outs)
-  vcols <- 7L + seq_along(prep$kinds) - 1L
-  header <- c("Node", "Path", "Kind", "Probability", "Reaches it", "Check", "", value_labels)
-  header <- header[-7L]
-  vcols <- vcols - 1L
+  header <- c("Node", "Path", "Kind", "Probability", "Reaches it", "Check", value_labels)
+  vcols <- 6L + seq_along(prep$kinds)
   .pex_xl_put(sh, r_tab, 1L, txt = "The tree, node by node", style = bold)
   .pex_xl_put(sh, r_tab + 1L, seq_along(header), txt = header, style = bold)
   sh$widths <- c(28, 40, 10, 14, 14, 16, rep(14, length(value_labels)))
