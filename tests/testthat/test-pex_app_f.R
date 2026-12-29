@@ -8,6 +8,22 @@ test_that("pexeasy_app builds a shiny app object", {
   expect_s3_class(app, "shiny.appobj")
 })
 
+test_that("the page gives each element its own id and the server makes each output once", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(htmltools::renderTags(.pex_ui())$html)
+  ids <- regmatches(html, gregexpr('\\sid="[^"]+"', html))[[1L]]
+  expect_identical(unique(ids[duplicated(ids)]), character(0))
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$", full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  src <- unlist(lapply(files, readLines))
+  made <- c(sub(".*output\\$([A-Za-z0-9_.]+)\\s*<-.*", "\\1",
+                grep("output\\$[A-Za-z0-9_.]+\\s*<-", src, value = TRUE)),
+            sub('.*\\.pex_readout_plot\\(input, output, "([^"]+)".*', "\\1",
+                grep('\\.pex_readout_plot\\(input, output, "', src, value = TRUE)))
+  expect_identical(unique(made[duplicated(made)]), character(0))
+})
+
 test_that("the incremental analysis card shows the efficiency frontier", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

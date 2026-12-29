@@ -98,8 +98,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - Found while building stage 4c, for the testing pass ([progress.md](progress.md)):
   a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error;
   `pex_sd_run()`'s summary writes the total of the cost outcomes over the
-  column of an outcome named cost; the side chat saw "figure margins too
-  large" in the PSA table of a model built step by step.
+  column of an outcome named cost. (The side chat's "figure margins too
+  large" in the PSA table was two outputs with one name, fixed on 29
+  December with two other such pairs.)
 - To do: definitions behind the "i" buttons (after v1); the old plan's 5.4,
   postponed (D143; [archive/plan-2026.md](archive/plan-2026.md)).
 
