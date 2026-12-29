@@ -1072,7 +1072,8 @@
     tun_checks, rt$check)
   list(sheet = sh$name, rows = stats::setNames(res_rows, res_labels), totals = tot,
        bad = static_bad + sum(td_bad) + tun_bad + (rt$bad %||% 0) + if (psm) sum(curve_bad) else 0,
-       checks = checks, trace = trace, und = und, dis = dis, start = start)
+       checks = checks, trace = trace, und = und, dis = dis, start = start,
+       r0 = r0, cycle_rows = rows, und_cols = und_cols, trace_cols = trace_cols)
 }
 
 # The starting shares of a strategy in the row of cycle 0: the states sheet's,

@@ -24,8 +24,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   for 14 examples and 14 models made from them. Stage 3 (29 December): the
   DSA and PSA re-run by Excel's data tables, with the acceptability curve
   and the EVPI, checked for six models (LibreOffice computes the tables in a
-  hard recalculation, tools/xlsx_recalc.py). Next, stage 4: system dynamics,
-  small networks and influence diagrams, Markov decision processes.
+  hard recalculation, tools/xlsx_recalc.py). Stage 4 in parts: 4a (29
+  December) the budget impact live (Live budget), with trees in front of
+  Markov models and treatment sequences checked; next 4b, severity weights
+  and the distributional analysis, then system dynamics, networks and
+  influence diagrams, Markov decision processes.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

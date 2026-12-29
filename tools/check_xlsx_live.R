@@ -42,6 +42,13 @@ read_cells <- function(file) {
   on.exit(unlink(dir, recursive = TRUE))
   read <- function(p) paste(readLines(file.path(dir, p), warn = FALSE, encoding = "UTF-8"),
                             collapse = "")
+  unescape <- function(x) {
+    for (e in list(c("&lt;", "<"), c("&gt;", ">"), c("&quot;", "\""), c("&apos;", "'"),
+                   c("&amp;", "&"))) {
+      x <- gsub(e[1L], e[2L], x, fixed = TRUE)
+    }
+    x
+  }
   wb <- read("xl/workbook.xml")
   tags <- regmatches(wb, gregexpr("<sheet [^>]*>", wb))[[1L]]
   name <- sub('.*name="([^"]*)".*', "\\1", tags)
@@ -65,8 +72,8 @@ read_cells <- function(file) {
     if (!length(cells)) return(NULL)
     type <- ifelse(grepl(' t="[a-zA-Z]+"', cells), sub('.*? t="([a-zA-Z]+)".*', "\\1", cells), "n")
     v <- ifelse(grepl("<v>", cells), sub(".*?<v>(.*?)</v>.*", "\\1", cells), NA_character_)
-    txt <- ifelse(type %in% c("str", "e"), v, NA_character_)
-    txt[type == "s"] <- shared[as.integer(v[type == "s"]) + 1L]
+    txt <- ifelse(type %in% c("str", "e"), unescape(v), NA_character_)
+    txt[type == "s"] <- unescape(shared[as.integer(v[type == "s"]) + 1L])
     ref <- sub('.*? r="([A-Z]+[0-9]+)".*', "\\1", cells)
     data.frame(sheet = name[k], ref = ref,
                formula = grepl("<f[ >]", cells) | ref %in% in_table,
@@ -194,6 +201,52 @@ live_models <- function() {
                                                      ") * (1 + 0.01 * time)")
   sst_td$calculations <- cl
   sst_td <- set(.pex_as_model(sst_td), n_cycles = 30L)
+  # A decision tree in front of a Markov model, and treatment sequences: both
+  # make one Markov model.
+  ss <- pex_example("sick_sicker")
+  tree <- pex_model(
+    type = "decision_tree", name = "Front tree", strategies = ss$strategies[, c("name", "description")],
+    cost_categories = data.frame(name = c("cost", "test"), description = c("Costs", "Tests")),
+    parameters = data.frame(name = c("p_treat", "p_resp", "c_test", "c_trt"),
+                            value = c(0.7, 0.6, 100, 2000), dist = "fixed", description = ""),
+    nodes = data.frame(name = c("Diagnosis", "Treated", "Responds", "No response", "Untreated"),
+                       description = "",
+                       parent = c("", "Diagnosis", "Treated", "Treated", "Diagnosis")),
+    node_values = data.frame(
+      strategy = "",
+      node = c("Treated", "Responds", "No response", "Untreated", "Diagnosis", "Treated",
+               "Treated"),
+      value = c("probability", "probability", "probability", "probability", "test", "cost",
+                "qaly"),
+      expression = c("p_treat", "p_resp", "C", "C", "c_test", "c_trt", "-0.01")))
+  front <- pex_tree_front(ss, tree, c(Responds = "Healthy", `No response` = "Sick",
+                                      Untreated = "Sicker"))
+  tx <- data.frame(treatment = c("A", "B", "C"), time_on_treatment = c(2, 1.5, 1),
+                   cost = c(12000, 8000, 5000), utility = c(0.75, 0.72, 0.7))
+  sequences <- pex_sequence_model(tx, c("A > B > C", "B > A > C"), death = 0.02,
+                                  death_after = 0.1, cost_after = 3000, utility_after = 0.6)
+  # Budget tables: the new strategy takes a growing share from the first.
+  with_budget <- function(m, years = 5L) {
+    st <- m$strategies$name
+    current <- stats::setNames(c(1, rep(0, length(st) - 1L)), st)
+    pex_set_budget(m, eligible = 100 * seq_len(years), current = current,
+                   uptake = seq_len(years) / (years + 1), strategy = st[length(st)])
+  }
+  hiv_priced <- unclass(hiv)
+  hiv_priced$price_changes <- data.frame(strategy = c("Combination", "Combination", "Monotherapy"),
+                                         category = c("drug", "drug", "medical"),
+                                         year = c(5, 3, 2), multiplier = c(0.25, 0.5, 1.1))
+  hiv_priced <- .pex_as_model(hiv_priced)
+  hiv_priced <- pex_set_budget(hiv_priced, eligible = c(2000, 500, 500),
+                               current = c(Monotherapy = 1, Combination = 0),
+                               new = rbind(c(Monotherapy = 0.6, Combination = 0.4), c(0.4, 0.6),
+                                           c(0.2, 0.8)), scenario = "More people")
+  hiv_prevalent <- unclass(hiv)
+  hiv_prevalent$budget_prevalent <- data.frame(strategy = c("Monotherapy", "Combination"),
+                                               state = c("CD4 below 200", "AIDS"),
+                                               current = c(300, 0),
+                                               new = c(200, 100))
+  hiv_prevalent <- .pex_as_model(hiv_prevalent)
   list(
     hiv_rates = hiv_rates,
     hiv_rates_td = hiv_rates_td,
@@ -208,7 +261,16 @@ live_models <- function() {
     built_curves = built,
     built_curves_floor = floor(built, "85"),
     sick_sicker_time_floor = set(floor(sst, "30"), n_cycles = 40L),
-    sick_sicker_time_td = sst_td
+    sick_sicker_time_td = sst_td,
+    tree_front = front,
+    sequences = sequences,
+    hiv_budget_priced = hiv_priced,
+    hiv_budget_prevalent = hiv_prevalent,
+    cancer_psm_budget = with_budget(pex_example("cancer_psm")),
+    migraine_tree_budget = with_budget(pex_example("migraine_tree")),
+    sick_sicker_time_budget = with_budget(sst),
+    hiv_varying_budget = varying(hiv, 2, 1.5),
+    tree_front_budget = with_budget(front, 4L)
   )
 }
 extra <- live_models()
@@ -250,9 +312,8 @@ check <- function(ex) {
   bad_txt <- !num & !is.na(a$txt) & (is.na(b$txt) | a$txt != b$txt)
   worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
   # Each strategy's totals on Live results against pex_run().
-  lr <- b[b$sheet == "Live results", ]
-  all_lr <- read_cells(lo_file)
-  all_lr <- all_lr[all_lr$sheet == "Live results", ]
+  lo_all <- read_cells(lo_file)
+  all_lr <- lo_all[lo_all$sheet == "Live results", ]
   row <- as.integer(sub("^[A-Z]+", "", all_lr$ref))
   col <- sub("[0-9]+$", "", all_lr$ref)
   s <- pex_run(m)$summary
@@ -262,6 +323,20 @@ check <- function(ex) {
     got <- vapply(c("B", "C", "D", "E", "F", "G"), function(cl) all_lr$num[row == r & col == cl], 0)
     want <- c(s$cost[k], s$qaly[k], s$ly[k], s$cost_undisc[k], s$qaly_undisc[k], s$ly_undisc[k])
     worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12), na.rm = TRUE)
+  }
+  # The budget impact on Live budget (its first table) against pex_budget_impact().
+  lb <- lo_all[lo_all$sheet == "Live budget", ]
+  if (nrow(lb)) {
+    all_c <- m$cost_categories$name
+    chosen <- .pex_budget_choice(m$analysis_settings$budget_categories, all_c)
+    bia <- pex_budget_impact(pex_run(m), categories = if (length(chosen) < length(all_c)) chosen)
+    brow <- as.integer(sub("^[A-Z]+", "", lb$ref))
+    bcol <- sub("[0-9]+$", "", lb$ref)
+    for (y in seq_len(nrow(bia$years))) {
+      got <- vapply(c("B", "C", "D", "E"), function(cl) lb$num[brow == 6L + y & bcol == cl], 0)
+      want <- unlist(bia$years[y, c("cost_current", "cost_new", "impact", "cumulative_impact")])
+      worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1), na.rm = TRUE)
+    }
   }
   ok <- !any(bad_num | bad_txt) && worst_total <= tol_rel
   data.frame(example = ex, result = if (ok) "passed" else "FAILED",

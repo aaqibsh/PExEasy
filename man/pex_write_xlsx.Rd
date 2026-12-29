@@ -103,6 +103,15 @@ the EVPI from 0 to twice the threshold. The workbook calculates
 automatically except its data tables, which Excel recalculates when F9 is
 pressed; until then they hold PExEasy's own results.
 
+A model with a budget table also gets Live budget: the budget impact of
+\code{\link[=pex_budget_impact]{pex_budget_impact()}}, from the people on the budget sheet (rows added in
+Excel count) and the price changes on their sheet, with each strategy's
+costs, QALYs and life years per person in each year after starting it,
+the costs in each year by strategy and category, the life years, QALYs and
+people in each state, and each scenario of the budget table. The people
+already in a state at the start are counted as PExEasy's numbers, fixed
+when the workbook is written.
+
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
 The file is written in base R. A table with more rows or columns than a

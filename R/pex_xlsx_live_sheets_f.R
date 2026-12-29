@@ -103,6 +103,7 @@
   .pex_xl_age(model, prep, wb, base)
   if (model$type == "decision_tree") .pex_xl_tree(model, prep, wb, base) else
     .pex_xl_markov(model, prep, wb, base)
+  .pex_xl_budget(model, prep, wb, base)
   .pex_xl_runs(model, prep, wb, base, dsa, psa)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }
@@ -696,6 +697,7 @@
 # Each strategy's totals, the comparison with the comparator at the threshold,
 # and the checks of the transitions.
 .pex_xl_results <- function(model, prep, wb, base, out) {
+  base$strategy_out <- out
   sh <- .pex_xl_new(wb, "Live results", paste(
     "Live: each strategy's results and the comparison with the comparator, from the",
     "strategies' live sheets, and the checks of the transitions."))
