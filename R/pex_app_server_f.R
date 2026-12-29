@@ -6267,7 +6267,9 @@
           if (is.null(res)) stop("The model has errors; fix them to write the live workbook.",
                                  call. = FALSE)
           writeBin(.pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
-                                      psa = fresh(psa_res()), live = TRUE), file)
+                                      psa = fresh(psa_res()),
+                                      extra = list(dcea = fresh(dcea_res())), live = TRUE),
+                   file)
         }, error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
           writeBin(.pex_xlsx(list(About = data.frame(

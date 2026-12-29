@@ -112,6 +112,14 @@ people in each state, and each scenario of the budget table. The people
 already in a state at the start are counted as PExEasy's numbers, fixed
 when the workbook is written.
 
+A model whose analysis setting \code{general_qalys} is set gets Live severity:
+\code{\link[=pex_severity]{pex_severity()}}'s QALY shortfall, weight (NICE's weights, which can be
+changed) and weighted incremental QALYs, ICERs and net benefits. With
+\code{dcea} (from \code{\link[=pex_dcea]{pex_dcea()}} without subgroups), Live DCEA shares each
+strategy's net health benefit among the groups, whose numbers can be
+changed, and gives the inequality before and after; the aversion at which
+the welfare change turns sign is PExEasy's number.
+
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
 The file is written in base R. A table with more rows or columns than a

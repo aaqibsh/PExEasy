@@ -71,6 +71,12 @@ Stage 4a: the budget impact live; a tree in front of a Markov model and treatmen
 - Result (29 December 2026): `tools/check_xlsx_live.R` passes for all 43 (the 14 examples; the 14 stage 2 models; a tree in front of a Markov model and treatment sequences; seven models with budgets, whose Live budget totals also match `pex_budget_impact()`; the six with a DSA and a PSA). A budget scenario's numbers match `pex_budget_impact()$scenarios` (4.9e-15). Tests run once: test-pex_xlsx_live_budget_f.R (new) 6 passed; test-pex_xlsx_live_runs_f.R 5, test-pex_xlsx_live_f.R 20, test-pex_xlsx_live_sheets_f.R 21, test-pex_xlsx_f.R 33.
 - Stage 4b next: severity weights and the distributional analysis.
 
+Stage 4b: severity weights and the distributional analysis live.
+- Specification and plan. Live severity (R/pex_xlsx_live_equity_f.R) for a model with general_qalys: shortfalls, the weight (NICE's, inputs), weighted incremental QALYs, ICERs and net benefits, as pex_severity() with its defaults. Live DCEA for pex_write_xlsx(dcea =) and the app's live download: inputs (patients, threshold, aversions, groups), each strategy's gains, losses and net health benefit by group, health after, the inequality measures before and after (mean, gap, slope index, Atkinson and Kolm indices and their equally distributed health), the welfare changes and the quadrant; the aversion at which the welfare change turns sign as PExEasy's number. The check writes four models with a DCEA (name_dcea).
+- Plan review against D384: formulas where they can express it; a search stays a number, said so.
+- Result (29 December 2026): `tools/check_xlsx_live.R` passes for cancer_severity (Live severity) and four models with a DCEA (hiv, cancer_severity, migraine_tree, tkr; the largest relative difference, 5e-9, in the change of the slope index of inequality, a difference of numbers near 10, absolute 2e-15). Tests run once: test-pex_xlsx_live_equity_f.R (new) 4 passed.
+- Stage 4c next: system dynamics.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
