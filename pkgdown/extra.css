@@ -30,8 +30,8 @@
 /* The home page spans the width of the page, without pkgdown's sidebar
    (home: sidebar: FALSE leaves its column empty) or its page header. */
 .template-home .row > main { max-width: 100%; width: 100%; flex: 0 0 100%; hyphens: manual; }
-.pex-eyebrow, .pex-hero-title, .pex-hero-lead, .pex-section-title, .pex-cta h2,
-.pex-strength, .pex-lede, .pex-claim p, .pex-who-card h3 { text-wrap: balance; }
+.pex-eyebrow, .pex-hero-title, .pex-hero-lead, .pex-hero-strength, .pex-section-title,
+.pex-cta h2, .pex-strength, .pex-lede, .pex-claim p, .pex-who-card h3 { text-wrap: balance; }
 .template-home .row > aside { display: none; }
 .template-home .page-header { border: none; min-height: 0; margin: 0; padding: 0; }
 
@@ -67,6 +67,15 @@
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
+/* The strength line under the hero's buttons; its evidence is one click away. */
+.pex-hero-strength {
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--pex-ink);
+  margin: 0 0 1rem;
+}
+.pex-hero-strength a { display: inline-block; font-size: 0.95rem; font-weight: 600; white-space: nowrap; margin-left: 0.35rem; }
 .pex-hero-points { font-size: 0.95rem; font-weight: 600; color: var(--pex-ink); margin: 0 0 0.6rem; }
 .pex-hero-note { font-size: 0.9rem; color: var(--pex-muted); margin: 0; }
 .pex-hero-note i { color: var(--pex-blue); margin-right: 0.3rem; }

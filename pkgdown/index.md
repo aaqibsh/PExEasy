@@ -12,6 +12,8 @@
 <a class="btn btn-outline-primary btn-lg" href="articles/why.html">Why PExEasy</a>
 </div>
 
+<p class="pex-hero-strength">The strongest health economic modelling software. <a href="#pieces">Why we say so</a></p>
+
 <p class="pex-hero-points">Free and open source · Nothing to install · Works offline after the first visit · <a href="articles/examples.html">Browse the examples</a></p>
 
 <p class="pex-hero-note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Your model never leaves your computer: R runs inside the web page.</p>

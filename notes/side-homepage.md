@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). Still open: two small questions to the owner on the homepage, the launch video's script and storyboard for the owner's approval ("Launch video"), and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video is to be made now, as a hard-selling promotion, in a wide and a portrait shape, without music. Still open: the video itself ("Launch video") and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
@@ -27,6 +27,17 @@ The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat re
 5. Ask every doubt first, as before.
 
 What the check of the references changed in the copy (the cards of section 3): "errors are easy to make and hard to find" went (no source measures it for spreadsheet models); the spreadsheet card now quotes the strongest published sentence instead; "a large jump for most modellers" became "for many modellers" (the source's word); "files that usually open only in the same program" became "others need the program or the vendor's own sharing service" (four of the six licensed tools in our survey document a way to share with people who have no licence).
+
+## The owner's answers of 29 Dec (third message)
+
+After reading the built pages and the first script of the video:
+
+1. Section 5's heading stays as built: "Nowhere else together." with the small line above it.
+2. The strength line also stands at the top of the homepage, under the buttons (answer 2B). Built: `.pex-hero-strength` in the hero, with the link "Why we say so" to `#pieces`, so that the claim keeps its evidence one click away.
+3. The video has no music, ever. Narration is optional, an add-on to the words on screen, spoken by an automated voice; the owner does not speak it. The words on screen must carry the whole story.
+4. The shape: "Why not portrait mode, let's discuss this, or plan both." Both are planned: a wide one for the website and video sites and a portrait one for phone feeds.
+5. The strength line is in the video (answer 5B), and more than that: the video is "the only promotional material which many may see", it decides whether people open the website, and it "has to have a very strong statement, very strong convincing things". "No compromise on the bold and strong statement." Small print for the details is allowed; people can check the documents later.
+6. "Preferably, you continue building and list calls for me later": the video is made without a further round of approval, and the calls taken are listed for the owner afterwards.
 
 ## Built on the branch (29 Dec)
 
@@ -339,7 +350,7 @@ Link under the band: Everything PExEasy does (features page).
 
 Answered on 29 Dec (see "The owner's answers of 29 Dec"): the headline (1), the strength line (3, the owner's own wording), spreadsheets (1), the eight on the homepage (1), CHEERS 2022 by name in the two places for experts (1).
 
-Asked after that, in the chat:
+Asked after that, in the chat, and answered in the owner's third message of 29 Dec (above): 1 as built, 2 also in the hero, 3 no music and an optional automated voice, 4 both shapes, 5 the strength line in the video.
 
 1. **Section 5's heading, now without its first sentence.** (1) "Nowhere else together." with a small label above it that says what is together (as built; recommended). (2) The heading with no label. (3) One full sentence: "Four kinds of model and the value of sample information: nowhere else together."
 2. **Where the strength line appears.** (1) Once, above the survey's numbers (as built; recommended). (2) Also in the hero, under the buttons. (3) Also as the video's last line.
