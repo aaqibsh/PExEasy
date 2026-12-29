@@ -49,6 +49,14 @@ Private gStreamCap As Long
 Private gPD As Variant
 Private gOutWeight() As Double
 Private gDrc As Double
+' The clock's units per year (12 for months): ongoing QALYs and life years are
+' divided by it, as the engine gives its results in years.
+Private gClock As Double
+' The rows of the patient data the patients take when they are drawn from it
+' (Empty: patient i takes row i).
+Private gPdRows As Variant
+' The patient's arrival time, when patients arrive over time (D330).
+Private gArrival As Double
 Private gDrq As Double
 Private gTot(1 To 6) As Double
 Private gD As Variant
@@ -95,6 +103,8 @@ Public Sub PEX_RunSimulation()
     ReDim gStreamLast(1 To PEX_N_STREAMS + 1)
     gStreamCap = 1
     PexLoadPatientData
+    gPdRows = Empty
+    gArrival = 0
     gPatient = 0
     gStrategy = 0
     PexGroup 0, 0
@@ -275,6 +285,10 @@ Private Sub PexTotals()
                 gTot(1) = gTot(1) + gOutWeight(k) * d
                 gTot(4) = gTot(4) + gOutWeight(k) * u
             ElseIf gOutKind(k) = 2 Then
+                If gOutAccrual(k) = 0 Then
+                    d = d / gClock
+                    u = u / gClock
+                End If
                 gTot(2) = gTot(2) + d
                 gTot(5) = gTot(5) + u
             End If
@@ -282,6 +296,8 @@ Private Sub PexTotals()
         gTot(3) = gTot(3) + PexOngoing(gDrq, lq, t0, t1, 1)
         gTot(6) = gTot(6) + (t1 - t0)
     Next j
+    gTot(3) = gTot(3) / gClock
+    gTot(6) = gTot(6) / gClock
 End Sub
 
 ' WARDEN's continuous discounting of a value counted from t0 to t1.
@@ -341,6 +357,26 @@ End Sub
 Private Sub PexRemove(ByVal ev As Long)
     gEvOn(ev) = False
 End Sub
+
+' A patient's arrival time (D330): one number of years, 0 or more.
+Private Function PexArrival(ByVal t As Variant) As Double
+    If IsArray(t) Or IsNull(t) Or IsEmpty(t) Or VarType(t) = vbString Or _
+            VarType(t) = vbBoolean Then
+        PexStop "the arrival time of a patient must be one number of years, 0 or more, not " & _
+            PexText(t)
+    End If
+    If t < 0 Or t >= PEX_INF Then
+        PexStop "the arrival time of a patient must be one number of years, 0 or more, not " & _
+            PexText(t)
+    End If
+    PexArrival = CDbl(t)
+End Function
+
+' A time a reaction gives event ev, since the patient's arrival, on the
+' analysis's clock (D330).
+Private Function PexOnClock(ByVal t As Variant, ByVal ev As Long) As Double
+    PexOnClock = gArrival + PexTimeOf(t, ev)
+End Function
 
 ' A time the start gives an event (the last such row gives it).
 Private Sub PexStartTime(ByVal ev As Long, ByVal t As Variant)
@@ -627,16 +663,30 @@ Private Sub PexLoadPatientData()
     End If
 End Sub
 
-' patient_value(): the patient's value of variable k (an empty cell is NA).
+' patient_value(): the patient's value of variable k (an empty cell is NA),
+' from the patient's row: drawn, or the patient's own number.
 Private Function PexPatientValue(ByVal k As Long) As Variant
-    If gPatient < 1 Or gPatient > PEX_N_PD_ROWS Then
+    Dim r As Long
+    If IsEmpty(gPdRows) Then r = gPatient Else r = CLng(PexNth(gPdRows, gPatient))
+    If r < 1 Or r > PEX_N_PD_ROWS Then
         PexStop "patient_value(): the patient data has no row for patient " & gPatient
     End If
-    If IsEmpty(gPD(gPatient, k)) Then
+    If IsEmpty(gPD(r, k)) Then
         PexPatientValue = Null
     Else
-        PexPatientValue = gPD(gPatient, k)
+        PexPatientValue = gPD(r, k)
     End If
+End Function
+
+' Variable k of the patient data, a value for each row (the weights of the
+' patients' rows when they are drawn).
+Private Function PexPdColumn(ByVal k As Long) As Variant
+    Dim r As Long, res() As Variant
+    ReDim res(1 To PEX_N_PD_ROWS)
+    For r = 1 To PEX_N_PD_ROWS
+        If IsEmpty(gPD(r, k)) Then res(r) = Null Else res(r) = gPD(r, k)
+    Next r
+    PexPdColumn = res
 End Function
 
 ' Random streams (WARDEN's random_stream()) ------------------------------------
@@ -856,6 +906,7 @@ Private Function PexSampleProb(ByVal n As Variant, ByVal size As Variant, _
     Dim nn As Long, cnt As Long, r As Boolean, same As Boolean, k As Long, j As Long
     Dim i As Long, n1 As Long, npos As Long, nc As Long, total As Double, mass As Double
     Dim tot As Double, u As Double, v As Variant, p() As Double, perm() As Long, out() As Variant
+    Dim walker As Boolean
     nn = PexCount(n, "sample.int")
     cnt = PexCount(size, "sample.int")
     r = PexIsTrue(repl)
@@ -894,19 +945,18 @@ Private Function PexSampleProb(ByVal n As Variant, ByVal size As Variant, _
         For i = 1 To nn
             If nn * p(i) > 0.1 Then nc = nc + 1
         Next i
-        If nc > 200 Then
-            PexStop "sample.int(): with replacement from more than 200 likely values R uses " & _
-                "Walker's method, which the macro does not run yet"
-        End If
+        walker = nc > 200
     End If
-    PexRevSort p, perm, nn
+    If Not walker Then PexRevSort p, perm, nn
     same = PexRecorded("sample.int prob", cnt)
     If same Then
         same = PexSame(gD(gRow, 6), nn) And PexSame(gD(gRow, 7), cnt) And _
             PexSame(gD(gRow, 8), -CDbl(r))
     End If
     ReDim out(1 To cnt)
-    If r Then
+    If walker Then
+        PexWalker p, nn, cnt, same, out
+    ElseIf r Then
         For i = 2 To nn
             p(i) = p(i) + p(i - 1)
         Next i
@@ -940,9 +990,63 @@ Private Function PexSampleProb(ByVal n As Variant, ByVal size As Variant, _
     If cnt = 1 Then PexSampleProb = out(1) Else PexSampleProb = out
 End Function
 
+' R's walker_ProbSampleReplace(): Walker's alias method (Ripley 1987,
+' algorithm 3.13B), which R uses to draw with replacement from more than 200
+' likely values, with indexes counted from 0 as in R's C code.
+Private Sub PexWalker(p() As Double, ByVal nn As Long, ByVal cnt As Long, _
+        ByVal same As Boolean, out() As Variant)
+    Dim q() As Double, hl() As Long, a() As Long, h As Long, l As Long
+    Dim i As Long, j As Long, k As Long, u As Double
+    ReDim q(0 To nn - 1)
+    ReDim hl(0 To nn - 1)
+    ReDim a(0 To nn - 1)
+    h = -1
+    l = nn
+    For i = 0 To nn - 1
+        q(i) = p(i + 1) * nn
+        If q(i) < 1 Then
+            h = h + 1
+            hl(h) = i
+        Else
+            l = l - 1
+            hl(l) = i
+        End If
+    Next i
+    If h >= 0 And l < nn Then
+        For k = 0 To nn - 2
+            i = hl(k)
+            j = hl(l)
+            a(i) = j
+            q(j) = q(j) + (q(i) - 1)
+            If q(j) < 1 Then l = l + 1
+            If l >= nn Then Exit For
+        Next k
+    End If
+    For i = 0 To nn - 1
+        q(i) = q(i) + i
+    Next i
+    ' Each value's place k + u in 0 to n: recorded as R drew it (kind w), else
+    ' a uniform times n.
+    For k = 1 To cnt
+        If same Then
+            u = CDbl(gD(gRow + k - 1, 10))
+            If CStr(gD(gRow + k - 1, 11)) <> "w" Then u = u * nn
+            gReplayed = gReplayed + 1
+        Else
+            u = PexNextStandard("u") * nn
+        End If
+        j = Int(u)
+        If j > nn - 1 Then j = nn - 1
+        If u < q(j) Then out(k) = CDbl(j + 1) Else out(k) = CDbl(a(j) + 1)
+    Next k
+End Sub
+
 Private Function PexProbUniform(ByVal same As Boolean, ByVal k As Long) As Double
     If same Then
         PexProbUniform = CDbl(gD(gRow + k - 1, 10))
+        If CStr(gD(gRow + k - 1, 11)) = "w" Then
+            PexProbUniform = PexProbUniform / CDbl(gD(gRow + k - 1, 6))
+        End If
         gReplayed = gReplayed + 1
     Else
         PexProbUniform = PexNextStandard("u")
@@ -1206,6 +1310,8 @@ Private Function PexNextStandard(ByVal kind As String) As Double
         k0 = CStr(gD(gRow, 11))
         If k0 = kind Then
             PexNextStandard = CDbl(gD(gRow, 10))
+        ElseIf k0 = "w" Then
+            PexNextStandard = PexFromUniform(kind, CDbl(gD(gRow, 10)) / CDbl(gD(gRow, 6)))
         Else
             PexNextStandard = PexFromUniform(kind, PexToUniform(k0, CDbl(gD(gRow, 10))))
         End If

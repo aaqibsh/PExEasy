@@ -151,11 +151,24 @@ Stage 6d, second part: formulas of time and the Scottish CVD model.
 - For the testing pass: R's last digit depends on the machine (glibc's FMA versions of log1p(), exp() and log() where the processor has FMA; Excel's and Windows' own libraries), so a formula with a jump at a value a time reaches exactly (a knot met by a step of adj_val(), a test such as time < 5) can, rarely, take the other side in Excel; run scotcvd_sim's .xlsm in Excel and compare. expm1() is still an approximation in the macro (it serves the Gompertz distribution's functions and qtimecov()); port glibc's if a case needs it.
 - Next: patients drawn from the patient data, linked patients, the PSA; resources last or never.
 
+Stage 6d, third part: clocks, drawn patients, tables and arrival times.
+- Plan: a clock in months, weeks or days (the engine's discount rates per unit and its results in years); patients drawn from the patient data (the draw of replicate_profiles() recorded and replayed, patient_value() on the drawn row); then the features no example uses that the macro can run one patient at a time: tables and arrival times. Checks: variants of ssd_sim, cancer_sim, ipd_sim and cycles_sim.
+- Built: gClock in the macro (rates per unit, ongoing QALYs and life years divided by it); the patients' rows drawn after the run's items (PexSampleInt or PexSampleProb with the weights' column), PexPatientValue on row gPdRows(patient); Walker's alias method in PexSampleProb; the sheet Live tables in a simulation's workbook; arrival times (gArrival, PexArrival, PexOnClock, the clock shifts of formulas, the start's events moved at its end, cycle starts on the analysis's clock).
+- Found: R draws with replacement from more than 200 likely values by Walker's method, and under its default sampling each value takes an index from R_unif_index() and a second uniform, not one uniform; the recording now draws each value's place again as R does (checked against sample.int() on 6,000 draws). A simulation's workbook had no Live tables sheet, so a calculation's lookup named no range. The arrival's translation must run inside its procedure, which declares its temporaries.
+- Result (29 December 2026): ssd_sim in months (6.6e-15) and cancer_sim in weeks (5.3e-15); ipd_sim with its patients drawn with replacement, weighted by age (Walker's method), and without (4.9e-15 each); ssd_sim with a calculation that reads a table (4.9e-15); ssd_sim with a random arrival (5.0e-15) and cycles_sim with arrivals in turn (2.8e-13, as cycles_sim) match PExEasy patient by patient in LibreOffice. test-pex_xlsx_sim_f.R 65 passed (one test changed, below).
+- For the testing pass: with arrival times, next_event_time reads the analysis's clock in the engine's translation (it becomes next_event()$time, which .pex_des_since_arrival() leaves), where D330 gives formulas the patient's own clock; decide which is right and make the engine and the macro agree.
+- Next: changes at set times (the calculations computed again in the macro), the PSA of a simulation; resources and linked patients last or never.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 6d, third part (29 December 2026, D384; the decision's stage 6d
+changes the expected result): tests/testthat/test-pex_xlsx_sim_f.R, "patient data and paste()
+reach the macro": patients drawn from the patient data were refused; the macro draws them now,
+so the test expects no refusal and the macro's line that draws the patients' rows.
 
 The live Excel model, stage 6d (29 December 2026, D384; the decision's stage 6d changes the
 expected result): tests/testthat/test-pex_xlsx_sim_f.R, "formulas become macro code that keeps

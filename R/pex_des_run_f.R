@@ -304,10 +304,18 @@
   weights <- if (!is.na(prep$patient_weight)) {
     call("[[", as.name("patient_data"), prep$patient_weight)
   }
+  n <- length(prep$patient_data[[1L]])
+  replace <- prep$patient_rows == "with_replacement"
+  rows <- bquote(replicate_profiles(data.frame(row = seq_len(.(n))), .(prep$patients),
+                                    probabilities = .(weights), replacement = .(replace)))
+  # A live workbook's recording logs the draw that replicate_profiles() makes,
+  # sample.int() with the same arguments and random numbers (D384).
+  if (!is.null(.pex_sim_state$rec)) {
+    rows <- .pex_draws_logged(bquote(sample.int(.(n), .(prep$patients), prob = .(weights),
+                                                replace = .(replace))))
+  }
   list(bquote(patient_data <- local({
-    rows <- replicate_profiles(data.frame(row = seq_len(.(length(prep$patient_data[[1L]])))),
-                               .(prep$patients), probabilities = .(weights),
-                               replacement = .(prep$patient_rows == "with_replacement"))
+    rows <- .(rows)
     lapply(patient_data, \(v) v[rows])
   })))
 }

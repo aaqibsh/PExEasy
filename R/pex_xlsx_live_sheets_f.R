@@ -102,8 +102,9 @@
   wb <- .pex_xl_book(taken)
   base <- .pex_xl_parameters(model, prep, wb, settings)
   # A simulation runs by a macro that replays PExEasy's random numbers (stage
-  # 6), from its parameters and calculations.
+  # 6), from its parameters and calculations (which read the tables).
   if (model$type == "des") {
+    .pex_xl_tables(model, prep, wb, base)
     .pex_xl_calculations(model, prep, wb, base)
     code <- .pex_xl_sim(model, prep, wb, base)
     return(list(sheets = wb$sheets, names = wb$names, about = wb$about,

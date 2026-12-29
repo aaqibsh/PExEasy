@@ -51,8 +51,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   (pull request 16); 6d, second part (29 December): qtimecov() and adj_val()
   stepping through time, rbeta_mse() and rgamma_mse(), rows of covariates,
   distribution functions of vectors, findInterval() and glibc's log1p() in
-  the macro, with the avoiding-cycles and Scottish CVD examples matching;
-  next patients drawn from the patient data, linked patients, the PSA.
+  the macro, with the avoiding-cycles and Scottish CVD examples matching
+  (pull request 17); 6d, third part (29 December): clocks in months, weeks
+  or days, patients drawn from the patient data (Walker's method as R
+  draws it), tables read by the calculations and patients who arrive over
+  time; next changes at set times and the PSA of a simulation, with
+  resources and linked patients last or never.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
