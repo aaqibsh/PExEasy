@@ -6246,7 +6246,8 @@
                                                    dcea = fresh(dcea_res()),
                                                    price_curve = current_price(),
                                                    headroom = current_headroom(),
-                                                   implementation = current_implementation())),
+                                                   implementation = current_implementation(),
+                                                   mdp = mdp_now())),
                  file)
         }, error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
@@ -6268,7 +6269,8 @@
                                  call. = FALSE)
           writeBin(.pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
                                       psa = fresh(psa_res()),
-                                      extra = list(dcea = fresh(dcea_res())), live = TRUE),
+                                      extra = list(dcea = fresh(dcea_res()), mdp = mdp_now()),
+                                      live = TRUE),
                    file)
         }, error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
@@ -6591,6 +6593,12 @@
     # The best policy of a Markov model (item 146), kept with the version it
     # ran on.
     mdp_res <- shiny::reactiveVal(NULL)
+    # The best policy for the workbooks, when the last run found one (not a
+    # POMDP's or reinforcement learning's, nor a message).
+    mdp_now <- function() {
+      r <- fresh(mdp_res())
+      if (inherits(r, "pex_mdp")) r
+    }
     shiny::observe({
       s <- model()$strategies$name
       kept <- intersect(shiny::isolate(input$mdp_strategies), s)

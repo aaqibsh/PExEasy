@@ -91,6 +91,12 @@ Stage 4d: networks and influence diagrams live.
 - Result (29 December 2026): `tools/check_xlsx_live.R` passes for the four on the first run (up to 638 cells; 0 differ; worst relative difference 3.2e-15; the strategies and the policy's value against `pex_network_solve()`, worst 2.1e-16). The app's button run once through `shiny::testServer()`. Tests run once: test-pex_xlsx_live_net_f.R (new) 5 passed; test-pex_network_f.R 18 passed.
 - Stage 4e next: Markov decision processes.
 
+Stage 4e: Markov decision processes live.
+- Specification and plan. `pex_write_xlsx(mdp = pex_mdp(model))` (and the app's downloads with the best policy found): MDP policy and MDP values sheets, and Live MDP (R/pex_xlsx_live_mdp_f.R): each strategy's cost and QALYs per cycle and state from the strategy sheets' parts (returned now by `.pex_xl_markov_strategy()`), the backward induction with `pex_mdp()`'s tie rule, the policy and each strategy run forward. The check writes ten models (name_mdp).
+- Plan review against D384: the engine's rewards term for term; every input linked; the strategies, states, default and start fixed when written.
+- Result (29 December 2026): `tools/check_xlsx_live.R` passes for the ten on the first run (up to 28,822 cells; 0 differ; worst relative difference 1.2e-12, in a margin; values against `pex_mdp()`, worst 4.5e-15). The app's two downloads run once through `shiny::testServer()`. Tests run once: test-pex_xlsx_live_mdp_f.R (new) 4 passed; test-pex_xlsx_live_sheets_f.R 21, test-pex_xlsx_f.R 33, test-pex_mdp_f.R 13.
+- Stage 4f next: POMDPs, reinforcement learning and access to care as numbers.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

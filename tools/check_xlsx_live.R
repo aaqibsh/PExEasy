@@ -255,6 +255,7 @@ live_models <- function() {
     hiv_rates_varying = varying(hiv_rates, 5, 0.5),
     hiv_varying = varying(hiv, 5, 2),
     hiv_floor_norms = norms(floor(hiv, "70"), "70"),
+    hiv_simpson = set(hiv, correction = "simpson"),
     sick_sicker_floor = floor(pex_example("sick_sicker"), "60"),
     cancer_psm_floor = floor(pex_example("cancer_psm"), "85"),
     cancer_psm_norms_varying = varying(norms(pex_example("cancer_psm"), "60"), 5, 1),
@@ -345,6 +346,12 @@ net_extra <- list(
                          ", Treat = ", rep(c("none", "drug", "surgery"), 3L))),
       value = c(0, 2000, 15000, 500, 2500, 15500, 9.5, 9.6, 9, 7, 8, 8.5, 4, 5.5, 7.5)),
     restrictions = data.frame(decision = "Treat", option = "surgery", when = "Screen = no"))))
+# Models written with their best policy (pex_mdp()): name_mdp, with pex_mdp()'s
+# arguments where they are not its defaults.
+mdps <- c("hiv", "thr", "tkr", "sick_sicker", "vaccination", "hiv_rates_exact", "hiv_varying",
+          "hiv_floor_norms", "hiv_simpson", "sick_sicker_choice")
+mdp_args <- list(sick_sicker_choice = list(base = "sick_sicker", states = c("Sick", "Sicker"),
+                                           default = "B"))
 # Models written with a distributional analysis (pex_dcea()): name_dcea.
 dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # Models written with their DSA and a PSA of `n` samples: name_runs.
@@ -352,7 +359,9 @@ runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_ra
              sick_sicker_time = 5L)
 
 check <- function(ex) {
-  base_name <- sub("_(runs|dcea)$", "", ex)
+  base_name <- sub("_(runs|dcea|mdp)$", "", ex)
+  margs <- mdp_args[[base_name]]
+  if (!is.null(margs)) base_name <- margs$base
   is_sd <- startsWith(ex, "sd_")
   is_net <- startsWith(ex, "net_")
   m <- if (is_net) net_extra[[ex]]$net else if (is_sd) {
@@ -367,6 +376,9 @@ check <- function(ex) {
     } else if (grepl("_runs$", ex)) {
       pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
                      psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
+    } else if (grepl("_mdp$", ex)) {
+      mdp <- do.call(pex_mdp, c(list(m), margs[setdiff(names(margs), "base")]))
+      pex_write_xlsx(m, orig, mdp = mdp, live = TRUE)
     } else if (grepl("_dcea$", ex)) {
       pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
     } else {
@@ -396,6 +408,27 @@ check <- function(ex) {
   worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
   # Each strategy's totals on Live results against pex_run().
   lo_all <- read_cells(lo_file)
+  if (grepl("_mdp$", ex)) {
+    # The best policy's and each strategy's values on Live MDP against pex_mdp().
+    vals <- mdp$values
+    lr <- lo_all[lo_all$sheet == "Live MDP", ]
+    row <- as.integer(sub("^[A-Z]+", "", lr$ref))
+    col <- sub("[0-9]+$", "", lr$ref)
+    at <- function(r, c) lr$num[row == r & col == c]
+    head_r <- max(row[col == "A" & lr$txt %in% "Option"])
+    worst_total <- 0
+    for (k in seq_len(nrow(vals))) {
+      r <- min(row[col == "A" & lr$txt %in% vals$option[k] & row > head_r])
+      got <- c(at(r, "B"), at(r, "C"))
+      want <- c(vals$cost[k], vals$qaly[k])
+      worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12))
+    }
+    ok <- !any(bad_num | bad_txt) && worst_total <= tol_rel
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf(paste("%d formula cells, %d differ; worst relative",
+                                             "difference %.1e; totals %.1e"),
+                                       nrow(a), sum(bad_num | bad_txt), worst, worst_total)))
+  }
   if (is_net) {
     # An influence diagram's strategies and policy on Live results against
     # pex_network_solve(); a network's query is checked cell by cell above, as
@@ -484,7 +517,7 @@ if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
                        eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
-                names(sd_extra), names(net_extra))
+                names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

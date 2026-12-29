@@ -17,6 +17,7 @@ pex_write_xlsx(
   price_curve = NULL,
   headroom = NULL,
   implementation = NULL,
+  mdp = NULL,
   live = FALSE
 )
 }
@@ -42,6 +43,9 @@ and its groups.}
 \item{price_curve, headroom, implementation}{Optional results of
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model, each on a sheet.}
+
+\item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}} for this model: its policy and
+values, and with \code{live = TRUE} Live MDP (see Details).}
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
@@ -148,6 +152,14 @@ changed) and weighted incremental QALYs, ICERs and net benefits. With
 strategy's net health benefit among the groups, whose numbers can be
 changed, and gives the inequality before and after; the aversion at which
 the welfare change turns sign is PExEasy's number.
+
+With \code{mdp} (from \code{\link[=pex_mdp]{pex_mdp()}} on this Markov model), the workbook has the
+policy and its values, and the live workbook Live MDP: each strategy's cost
+and QALYs in each cycle per person starting it in each state, from the
+strategies' live sheets; the backward induction of \code{\link[=pex_mdp]{pex_mdp()}} (Q, the
+chosen strategy with its tie rule, each state's value and the margin); and
+the policy and each strategy followed throughout run forward from the
+starting shares, with their costs, QALYs and net benefits.
 
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
