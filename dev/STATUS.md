@@ -47,8 +47,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   and Poisson-gamma event times, matrices and sample() with probabilities
   (by R's own algorithm), and patient data (patients in order), with the
   streams, breast cancer, recurrent events, sick-sicker microsimulation,
-  Markov-in-simulation, colon cycles and patient data examples matching; next
-  the rest of 6d (qtimecov() and adj_val(), linked patients, other draws).
+  Markov-in-simulation, colon cycles and patient data examples matching
+  (pull request 16); 6d, second part (29 December): qtimecov() and adj_val()
+  stepping through time, rbeta_mse() and rgamma_mse(), rows of covariates,
+  distribution functions of vectors, findInterval() and glibc's log1p() in
+  the macro, with the avoiding-cycles and Scottish CVD examples matching;
+  next patients drawn from the patient data, linked patients, the PSA.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

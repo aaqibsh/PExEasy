@@ -215,7 +215,14 @@ by others, so that the app also runs in a web browser:
   ProbSampleReplace(), ProbSampleNoReplace() and FixupProb() (src/main/
   random.c) with revsort() (src/main/sort.c), Copyright (C) the R Core Team
   and others, GPL (>= 2). Its own uniforms, for draws past the
-  recorded ones, are Wichmann BA and Hill ID (1982), AS 183.
+  recorded ones, are Wichmann BA and Hill ID (1982), AS 183. Its log1p() is
+  s_log1p.c of the GNU C Library 2.39 (sysdeps/ieee754/dbl-64), from fdlibm:
+  "Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+  Developed at SunPro, a Sun Microsystems, Inc. business. Permission to use,
+  copy, modify, and distribute this software is freely granted, provided
+  that this notice is preserved."; modified by Naohiko Shimizu, Tokai
+  University, 1997. Its qtimecov() and adj_val() are WARDEN's (with
+  PExEasy's changes) in VBA.
 
 
 3. Data from other sources

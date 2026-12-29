@@ -171,3 +171,44 @@ test_that("patient data and paste() reach the macro", {
   expect_identical(.pex_vb_expr(quote(paste0(1, patient)), cx)$val,
                    "PexPaste(Array(1.0, CDbl(gPatient)), \"\")")
 })
+
+test_that("formulas of time, rows of covariates and vectors of draws reach the macro", {
+  cx <- new.env(parent = emptyenv())
+  cx$var <- c(m = "v_m", x = "v_x", s = "v_s", k = "v_k")
+  cx$shape <- c(m = "m", x = "v", s = "s", k = "v")
+  cx$events <- character()
+  cx$strategies <- "a"
+  cx$dist <- .pex_vb_dist()
+  cx$n_tmp <- 0L
+  cx$timed <- list()
+  tr <- function(txt) .pex_vb_expr(str2lang(txt), cx)
+  expect_equal(tr("adj_val(time, 2, 1/12, at * s, discount_costs)")$val,
+               "PexAdjVal(gTime, 2.0, PexDiv(1.0, 12.0), 1, gDrc, True)")
+  expect_match(cx$timed[[1L]], "PexTimed1 = (at * v_s)", fixed = TRUE, all = FALSE)
+  expect_equal(tr("qtimecov(0.5, a = 0.1 + at, dist = \"exp\")")$val,
+               "PexQTimecov(0.5, 2, 0, \"exp\", 0.1, 100.0, 0.0)")
+  expect_error(tr("qtimecov(0.5, a = at, b = at, dist = \"gamma\")"), "gamma")
+  # A row of covariates times its coefficients is one value; t() of a vector
+  # is a matrix of one row, and a matrix of one row in arithmetic a vector.
+  expect_equal(tr("matrix(c(s, s, 1), ncol = 3) %*% x")$shape, "s")
+  expect_equal(tr("s %*% t(x)")$shape, "v")
+  expect_equal(tr("x + matrix(x, length(s), 3, byrow = TRUE)")$val,
+               "PexArith(\"+\", v_x, PexRowVector(PexMatrix(v_x, PexLengthOf(v_s), 3.0, 1.0)))")
+  expect_error(tr("m + 1"), "arithmetic on a matrix")
+  expect_equal(tr("pnorm(x)")$shape, "v")
+  expect_equal(tr("findInterval(s, x)")$val, "PexFindInterval(v_s, v_x, 0.0, 0.0, 0.0)")
+  expect_equal(tr("which.min(x)")$val, "PexWhichMin(Array(v_x), False)")
+  expect_equal(tr("x[-2]")$shape, "v")
+  expect_equal(tr("if (s > 1) m else NA")$shape, "m")
+  # WARDEN's beta and gamma draws from a mean and a standard error give back
+  # their values from their standard values.
+  d <- list(list(fn = "rbeta_mse", args = list(mean_v = 0.3, se = 0.05), value = 0.27),
+            list(fn = "rgamma_mse", args = list(mean_v = 20, se = 4), value = 23))
+  u <- vapply(d, function(x) {
+    pp <- .pex_sim_params(x$fn, x$args)
+    .pex_sim_standard(pp$name, x$value, pp$p)
+  }, 1)
+  shape1 <- ((1 - 0.3) / 0.05^2 - 1 / 0.3) * 0.3^2
+  expect_equal(c(stats::qbeta(u[1], shape1, shape1 * (1 / 0.3 - 1)),
+                 stats::qgamma(u[2], 25, scale = 0.8)), c(0.27, 23), tolerance = 1e-12)
+})

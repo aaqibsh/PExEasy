@@ -23,6 +23,10 @@ Private Const PEX_MAX_EVENTS As Long = 100000
 Private gPatient As Long
 Private gStrategy As Long
 Private gTime As Double
+' log1p()'s constants (PexL1pInit)
+Private gL1pReady As Boolean, gLn2Hi As Double, gLn2Lo As Double, gLp() As Double
+Private gTwoThirds As Double, gL1pT1 As Double, gL1pT2 As Double, gL1pTiny As Double
+Private gL1pTinier As Double, gL1pBig As Double
 Private gPrevTime As Double
 Private gEnd As Boolean
 Private gEvTime() As Double
@@ -371,6 +375,241 @@ Private Function PexNextEventTime() As Double
     ev = PexNextEvent()
     If ev = 0 Then PexStop "next_event_time(): no event is pending"
     PexNextEventTime = gEvTime(ev)
+End Function
+
+' Functions of time: qtimecov() and adj_val() ----------------------------------
+
+' qtimecov(): WARDEN's time to an event whose parameters change with time (its
+' C++ with PExEasy's changes): steps of dt from start_time, the parameters at
+' each step's start, the luck carried to the end of a step without the event.
+' ka and kb are the formulas of time of a and b (kb 0 without b).
+Private Function PexQTimecov(ByVal luck As Variant, ByVal ka As Long, ByVal kb As Long, _
+        ByVal dist As String, ByVal dt As Variant, ByVal maxTime As Variant, _
+        ByVal startTime As Variant) As Double
+    Dim lk As Double, d As Double, mx As Double, st As Double, t As Double, a As Double
+    Dim b As Double, lsurv As Double, lft As Double, k As Double, e As Double
+    lk = PexTimedNumber(luck, "luck")
+    If Not (lk >= 0 And lk < 1) Then
+        PexStop "qtimecov(): luck must be a number of 0 or more and below 1, not " & PexText(luck)
+    End If
+    d = PexTimedNumber(dt, "dt")
+    If Not (d > 0) Then PexStop "qtimecov(): dt must be a number above 0, not " & PexText(dt)
+    st = PexTimedNumber(startTime, "start_time")
+    If Not (st >= 0 And st < PEX_INF) Then
+        PexStop "qtimecov(): start_time must be a finite number of 0 or more, not " & _
+            PexText(startTime)
+    End If
+    mx = PexTimedNumber(maxTime, "max_time")
+    If Not (mx < PEX_INF And mx >= st) Then
+        PexStop "qtimecov(): max_time must be a finite number, not before start_time (" & _
+            PexText(st) & "); it is " & PexText(maxTime)
+    End If
+    If dist <> "exp" And kb = 0 Then
+        PexStop "qtimecov(): """ & dist & """ needs b_fun, the function of .time that gives " & _
+            "its second parameter"
+    End If
+    t = st
+    a = PexTimedParam(ka, t, "a", dist)
+    If dist <> "exp" Then b = PexTimedParam(kb, t, "b", dist)
+    lsurv = PexLsf(dist, t, a, b)
+    If lk > 0 Then lft = PexQcondS(dist, lk, a, b, t, lsurv) Else lft = 0
+    k = 1
+    Do
+        e = st + k * d
+        If e > mx Then e = mx
+        If t + lft <= e Then
+            If lft > 0 Then PexQTimecov = t + lft Else PexQTimecov = t
+            Exit Function
+        End If
+        lk = PexLuckStep(lsurv - PexLsf(dist, e, a, b), lk)
+        If e >= mx Then
+            PexQTimecov = mx
+            Exit Function
+        End If
+        t = e
+        a = PexTimedParam(ka, t, "a", dist)
+        If dist <> "exp" Then b = PexTimedParam(kb, t, "b", dist)
+        lsurv = PexLsf(dist, t, a, b)
+        lft = PexQcondS(dist, lk, a, b, t, lsurv)
+        k = k + 1
+    Loop
+End Function
+
+' WARDEN's luck_adj_scalar() of the survival ratio exp(dl) at the end of a
+' step: 1 - (1 - luck) * ratio, kept within 1e-9 and 1 - 1e-9.
+Private Function PexLuckStep(ByVal dl As Double, ByVal luck As Double) As Double
+    Dim adj As Double
+    If dl > 709 Then
+        adj = 0
+    Else
+        adj = 1 - (1 - luck) * Exp(dl)
+    End If
+    If adj < 0.000000001 Then adj = 0.000000001
+    If adj > 0.999999999 Then adj = 0.999999999
+    PexLuckStep = adj
+End Function
+
+Private Function PexTimedNumber(ByVal v As Variant, ByVal nm As String) As Double
+    If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+        PexStop "qtimecov(): " & nm & " must be one number, not " & PexText(v)
+    End If
+    PexTimedNumber = CDbl(v)
+End Function
+
+' A parameter of qtimecov() at time t, checked as WARDEN checks it: one finite
+' number, 0 or more or above 0 as the distribution needs.
+Private Function PexTimedParam(ByVal k As Long, ByVal t As Double, ByVal par As String, _
+        ByVal dist As String) As Double
+    Dim v As Variant, rng As Long, role As String, kind As String
+    v = PexTimedValue(k, t)
+    Select Case dist & " " & par
+        Case "exp a": rng = 1: role = "the rate"
+        Case "weibull a", "weibullPH a", "llogis a": rng = 2: role = "the shape"
+        Case "weibull b", "llogis b": rng = 2: role = "the scale"
+        Case "weibullPH b": rng = 1: role = "the scale"
+        Case "gompertz a": rng = 0: role = "the shape"
+        Case "gompertz b": rng = 1: role = "the rate"
+        Case "lnorm a": rng = 0: role = "the mean of the log of the time"
+        Case "lnorm b": rng = 2: role = "the SD of the log of the time"
+        Case "norm a": rng = 0: role = "the mean"
+        Case "norm b": rng = 2: role = "the SD"
+    End Select
+    If rng = 0 Then
+        kind = "a finite number"
+    ElseIf rng = 1 Then
+        kind = "a finite number of 0 or more"
+    Else
+        kind = "a finite number above 0"
+    End If
+    If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+        PexStop "qtimecov() with """ & dist & """: " & par & " (" & role & ") must be one " & _
+            "number, at time " & PexText(t)
+    End If
+    If Abs(v) >= PEX_INF Or (rng = 1 And v < 0) Or (rng = 2 And v <= 0) Then
+        PexStop "qtimecov() with """ & dist & """: " & par & " (" & role & ") must be " & _
+            kind & ", not " & PexText(v) & ", at time " & PexText(t)
+    End If
+    PexTimedParam = CDbl(v)
+End Function
+
+' The log of the survival at t (WARDEN's lsf_*).
+Private Function PexLsf(ByVal dist As String, ByVal t As Double, ByVal a As Double, _
+        ByVal b As Double) As Double
+    Dim x As Double
+    Select Case dist
+        Case "exp"
+            PexLsf = PexPexp(t, a, 0, 1)
+        Case "weibull"
+            PexLsf = PexPweibull(t, a, b, 0, 1)
+        Case "weibullPH"
+            If t < 0 Or b = 0 Then PexLsf = 0 Else PexLsf = -b * t ^ a
+        Case "llogis"
+            If t < 0 Then PexLsf = 0 Else PexLsf = -PexLog1p((t / b) ^ a)
+        Case "gompertz"
+            If t < 0 Or b = 0 Then
+                PexLsf = 0
+            ElseIf a = 0 Then
+                PexLsf = -b * t
+            Else
+                x = a * t
+                If x = 0 Then PexLsf = -b * t Else PexLsf = -b * t * (PexExpm1(x) / x)
+            End If
+        Case "lnorm"
+            PexLsf = PexPlnorm(t, a, b, 0, 1)
+        Case "norm"
+            PexLsf = PexPnorm(t, a, b, 0, 1)
+    End Select
+End Function
+
+' The time left to the event from t with luck (WARDEN's qcond_*_s), lsp the
+' log of the survival at t.
+Private Function PexQcondS(ByVal dist As String, ByVal luck As Double, ByVal a As Double, _
+        ByVal b As Double, ByVal t As Double, ByVal lsp As Double) As Double
+    Dim bs As Double, x As Double
+    Select Case dist
+        Case "exp"
+            PexQcondS = -PexLog1p(-luck) / a
+        Case "weibull"
+            PexQcondS = ((t / b) ^ a - PexLog1p(-luck)) ^ (1 / a) * b - t
+        Case "weibullPH"
+            bs = t ^ a - PexLog1p(-luck) / b
+            If bs < 0 Then
+                PexStop "qtimecov(): the time left to the event is not a number at time " & _
+                    PexText(t)
+            End If
+            PexQcondS = bs ^ (1 / a) - t
+        Case "llogis"
+            PexQcondS = b * ((1 / (1 - luck)) * (luck + (t / b) ^ a)) ^ (1 / a) - t
+        Case "gompertz"
+            If b = 0 Then
+                PexQcondS = PEX_INF
+            ElseIf a = 0 Then
+                PexQcondS = -PexLog1p(-luck) / b
+            Else
+                x = -((a / b) * PexLog1p(-luck) / (PexExpm1(a * t) + 1))
+                If x <= -1 Then PexQcondS = PEX_INF Else PexQcondS = (1 / a) * PexLog1p(x)
+            End If
+        Case "lnorm"
+            PexQcondS = PexQlnorm(lsp + PexLog1p(-luck), a, b, 0, 1) - t
+        Case "norm"
+            PexQcondS = PexQnorm(lsp + PexLog1p(-luck), a, b, 0, 1) - t
+    End Select
+End Function
+
+' adj_val(): WARDEN's mean of a formula of time over from to to, at steps of
+' by (the last step to `to`), each value taken at its step's start; weighted
+' by each step's discounted length where a discount rate is given, else by
+' its length.
+Private Function PexAdjVal(ByVal fromT As Variant, ByVal toT As Variant, ByVal byT As Variant, _
+        ByVal k As Long, ByVal disc As Variant, ByVal hasDisc As Boolean) As Double
+    Dim f As Double, tt As Double, by As Double, dur As Double, n As Long, i As Long, m As Long
+    Dim t0 As Double, t1 As Double, v As Variant, w As Double, sw As Double, sv As Double
+    Dim r As Double, lr As Double, times() As Double
+    f = CDbl(fromT)
+    tt = CDbl(toT)
+    by = CDbl(byT)
+    dur = tt - f
+    If dur < 0 Then PexStop "adj_val(): curtime - nexttime is negative (negative duration)"
+    If dur = 0 Then
+        PexAdjVal = 0
+        Exit Function
+    End If
+    If hasDisc Then
+        r = CDbl(disc)
+        If r >= PEX_INF Then
+            PexAdjVal = 0
+            Exit Function
+        End If
+        lr = PexLog1p(r)
+    End If
+    n = Int(dur / by)
+    ReDim times(0 To n + 1)
+    For i = 0 To n
+        times(i) = f + by * i
+    Next i
+    m = n
+    If times(n) < tt Then
+        m = n + 1
+        times(m) = tt
+    End If
+    sw = 0
+    sv = 0
+    For i = 0 To m - 1
+        t0 = times(i)
+        t1 = times(i + 1)
+        v = PexTimedValue(k, t0)
+        If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+            PexStop "adj_val(): NA value encountered during evaluation at time: " & PexText(t0)
+        End If
+        If hasDisc Then
+            If r = 0 Then w = t1 - t0 Else w = PexOngoing(r, lr, t0, t1, 1)
+            If w <> 0 Then sv = sv + v * w
+            sw = sw + w
+        Else
+            sv = sv + v * (t1 - t0)
+        End If
+    Next i
+    If hasDisc Then PexAdjVal = sv / sw Else PexAdjVal = sv / dur
 End Function
 
 ' The patient data ------------------------------------------------------------
@@ -804,12 +1043,12 @@ Private Function PexAt2(ByVal x As Variant, ByVal i As Variant, ByVal j As Varia
     PexIndexList i, UBound(x, 1), ri, nr
     PexIndexList j, UBound(x, 2), ci, nc
     If nr = 1 And nc = 1 Then
-        PexAt2 = x(ri(1), ci(1))
+        PexAt2 = PexCell(x, ri(1), ci(1))
     ElseIf nr = 1 Or nc = 1 Then
         ReDim out(1 To nr * nc)
         For a = 1 To nr
             For b = 1 To nc
-                out(a + b - 1) = x(ri(a), ci(b))
+                out(a + b - 1) = PexCell(x, ri(a), ci(b))
             Next b
         Next a
         PexAt2 = out
@@ -817,11 +1056,16 @@ Private Function PexAt2(ByVal x As Variant, ByVal i As Variant, ByVal j As Varia
         ReDim out(1 To nr, 1 To nc)
         For a = 1 To nr
             For b = 1 To nc
-                out(a, b) = x(ri(a), ci(b))
+                out(a, b) = PexCell(x, ri(a), ci(b))
             Next b
         Next a
         PexAt2 = out
     End If
+End Function
+
+' A matrix's value at row a and column b; NA where an index was NA (0).
+Private Function PexCell(ByVal x As Variant, ByVal a As Long, ByVal b As Long) As Variant
+    If (a = 0) Or (b = 0) Then PexCell = Null Else PexCell = x(a, b)
 End Function
 
 Private Sub PexIndexList(ByVal i As Variant, ByVal n As Long, idx() As Long, cnt As Long)
@@ -839,7 +1083,12 @@ Private Sub PexIndexList(ByVal i As Variant, ByVal n As Long, idx() As Long, cnt
     ReDim idx(1 To cnt)
     For k = 1 To cnt
         v = PexNth(i, k)
-        If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Then
+        ' NA picks NA, as in R (the place 0 here).
+        If IsNull(v) Then
+            idx(k) = 0
+            GoTo NextIndex
+        End If
+        If IsArray(v) Or IsEmpty(v) Or VarType(v) = vbString Then
             PexStop "x[i, j]: an index must be a number, not " & PexText(v)
         End If
         If v < 1 Or v >= n + 1 Then
@@ -847,6 +1096,7 @@ Private Sub PexIndexList(ByVal i As Variant, ByVal n As Long, idx() As Long, cnt
                 "takes indices from 1 to " & n & ")"
         End If
         idx(k) = Fix(v)
+NextIndex:
     Next k
 End Sub
 
@@ -1308,14 +1558,160 @@ End Sub
 
 ' Functions of formulas, computed as R computes them ---------------------------
 
-Private Function PexLog1p(ByVal y As Double) As Double
-    Dim u As Double
-    u = 1 + y
-    If u = 1 Then
-        PexLog1p = y
-    Else
-        PexLog1p = Log(u) * y / (u - 1)
+' log1p() as glibc computes it (its sysdeps/ieee754/dbl-64/s_log1p.c, from
+' fdlibm), step for step: where the macro's Log is the C library's, as in
+' LibreOffice, it gives R's values to the last digit, so that a time that a
+' formula's jump depends on is the same as R's. The double's exponent and the
+' first 20 bits of its fraction are read by exact halving and doubling.
+Private Function PexLog1p(ByVal x As Double) As Double
+    Dim hfsq As Double, f As Double, c As Double, s As Double, z As Double, r As Double
+    Dim u As Double, z2 As Double, z4 As Double, z6 As Double, r1 As Double, r2 As Double
+    Dim r3 As Double, r4 As Double, ax As Double, k As Long, hu As Long
+    If Not gL1pReady Then PexL1pInit
+    ax = Abs(x)
+    k = 1
+    If x < gL1pT1 Then
+        If ax >= 1 Then
+            If x = -1 Then
+                PexLog1p = -PEX_INF
+            Else
+                PexStop "log1p() of " & PexText(x) & ", below -1, is not a number"
+            End If
+            Exit Function
+        End If
+        If ax < gL1pTiny Then
+            If ax < gL1pTinier Then
+                PexLog1p = x
+            Else
+                PexLog1p = x - ((x * x) * 0.5)
+            End If
+            Exit Function
+        End If
+        If (x > 0) Or (ax < gL1pT2) Then
+            k = 0
+            f = x
+            hu = 1
+        End If
+    ElseIf x >= PEX_INF Then
+        PexLog1p = PEX_INF
+        Exit Function
     End If
+    If k <> 0 Then
+        If x < gL1pBig Then
+            u = 1 + x
+            k = PexExponent(u)
+            If k > 0 Then c = 1 - (u - x) Else c = x - (u - 1)
+            c = c / u
+        Else
+            u = x
+            k = PexExponent(u)
+            c = 0
+        End If
+        u = PexScaled(u, -k)
+        hu = Fix((u - 1) * 1048576)
+        If hu >= &H6A09E Then
+            k = k + 1
+            u = u * 0.5
+            hu = (&H100000 - hu) \ 4
+        End If
+        f = u - 1
+    End If
+    hfsq = (0.5 * f) * f
+    If hu = 0 Then
+        If f = 0 Then
+            If k = 0 Then
+                PexLog1p = 0
+            Else
+                c = c + (k * gLn2Lo)
+                PexLog1p = (k * gLn2Hi) + c
+            End If
+            Exit Function
+        End If
+        r = hfsq * (1 - (gTwoThirds * f))
+        If k = 0 Then
+            PexLog1p = f - r
+        Else
+            PexLog1p = (k * gLn2Hi) - ((r - ((k * gLn2Lo) + c)) - f)
+        End If
+        Exit Function
+    End If
+    s = f / (2 + f)
+    z = s * s
+    r1 = z * gLp(1)
+    z2 = z * z
+    r2 = gLp(2) + (z * gLp(3))
+    z4 = z2 * z2
+    r3 = gLp(4) + (z * gLp(5))
+    z6 = z4 * z2
+    r4 = gLp(6) + (z * gLp(7))
+    r = ((r1 + (z2 * r2)) + (z4 * r3)) + (z6 * r4)
+    If k = 0 Then
+        PexLog1p = f - (hfsq - (s * (hfsq + r)))
+    Else
+        PexLog1p = (k * gLn2Hi) - ((hfsq - ((s * (hfsq + r)) + ((k * gLn2Lo) + c))) - f)
+    End If
+End Function
+
+' The constants of log1p(), each made from its bits (as glibc gives them), so
+' that no reading of a decimal number can change its last digit.
+Private Sub PexL1pInit()
+    gLn2Hi = PexBits(&H3FE62E42, &HFEE00000)
+    gLn2Lo = PexBits(&H3DEA39EF, &H35793C76)
+    ReDim gLp(1 To 7)
+    gLp(1) = PexBits(&H3FE55555, &H55555593)
+    gLp(2) = PexBits(&H3FD99999, &H9997FA04)
+    gLp(3) = PexBits(&H3FD24924, &H94229359)
+    gLp(4) = PexBits(&H3FCC71C5, &H1D8E78AF)
+    gLp(5) = PexBits(&H3FC74664, &H96CB03DE)
+    gLp(6) = PexBits(&H3FC39A09, &HD078C69F)
+    gLp(7) = PexBits(&H3FC2F112, &HDF3E5244)
+    gTwoThirds = PexBits(&H3FE55555, &H55555555)
+    gL1pT1 = PexBits(&H3FDA827A, 0)
+    gL1pT2 = PexBits(&H3FD2BEC4, 0)
+    gL1pTiny = PexScaled(1, -29)
+    gL1pTinier = PexScaled(1, -54)
+    gL1pBig = PexScaled(1, 53)
+    gL1pReady = True
+End Sub
+
+' A positive double from its high and low 32-bit words (each read as a whole
+' number from 0 to 2^32 - 1; VBA's hex literals above &H7FFFFFFF are negative
+' Longs, so 2^32 is added back).
+Private Function PexBits(ByVal hiWord As Double, ByVal loWord As Double) As Double
+    Dim e As Long, m As Double
+    If hiWord < 0 Then hiWord = hiWord + 4294967296.0
+    If loWord < 0 Then loWord = loWord + 4294967296.0
+    e = Fix(hiWord / 1048576) - 1023
+    m = (hiWord - (Fix(hiWord / 1048576) * 1048576)) * 4294967296.0 + loWord
+    PexBits = PexScaled(1 + PexScaled(m, -52), e)
+End Function
+
+' x times 2^e, exactly (halving and doubling).
+Private Function PexScaled(ByVal x As Double, ByVal e As Long) As Double
+    Do While e > 0
+        x = x * 2
+        e = e - 1
+    Loop
+    Do While e < 0
+        x = x * 0.5
+        e = e + 1
+    Loop
+    PexScaled = x
+End Function
+
+' The exponent of a positive double, Fix(log2(u)) for u of 1 or more and
+' its floor below: halving or doubling to 1 to 2.
+Private Function PexExponent(ByVal u As Double) As Long
+    Dim e As Long
+    Do While u >= 2
+        u = u * 0.5
+        e = e + 1
+    Loop
+    Do While u < 1
+        u = u * 2
+        e = e - 1
+    Loop
+    PexExponent = e
 End Function
 
 Private Function PexExpm1(ByVal y As Double) As Double
@@ -2319,7 +2715,9 @@ Private Function PexAt(ByVal x As Variant, ByVal i As Variant) As Variant
     End If
     k = CLng(Fix(i))
     n = PexLength(x)
-    If k < 1 Or k > n Then
+    If k < 0 Then
+        PexAt = PexDrop(x, i)
+    ElseIf k < 1 Or k > n Then
         If k = 0 Then PexAt = PexNone() Else PexAt = Null
     ElseIf IsArray(x) Then
         PexAt = x(LBound(x) + k - 1)
@@ -2328,11 +2726,55 @@ Private Function PexAt(ByVal x As Variant, ByVal i As Variant) As Variant
     End If
 End Function
 
+' x[-i]: the values of x but those at the places i (R's negative indices;
+' places beyond x drop nothing).
+Private Function PexDrop(ByVal x As Variant, ByVal idx As Variant) As Variant
+    Dim n As Long, k As Long, j As Long, m As Long, keep() As Boolean, res() As Variant
+    Dim y As Variant
+    n = PexLength(x)
+    If n = 0 Then
+        PexDrop = PexNone()
+        Exit Function
+    End If
+    ReDim keep(1 To n)
+    For k = 1 To n
+        keep(k) = True
+    Next k
+    For j = 1 To PexLength(idx)
+        y = PexNth(idx, j)
+        If IsNull(y) Then PexStop "x[-i] with NA among the places i"
+        If y > 0 Then PexStop "x[i] with places both above and below 0"
+        k = CLng(Fix(-y))
+        If (k >= 1) And (k <= n) Then keep(k) = False
+    Next j
+    m = 0
+    For k = 1 To n
+        If keep(k) Then m = m + 1
+    Next k
+    If m = 0 Then
+        PexDrop = PexNone()
+        Exit Function
+    End If
+    ReDim res(1 To m)
+    m = 0
+    For k = 1 To n
+        If keep(k) Then
+            m = m + 1
+            res(m) = PexNth(x, k)
+        End If
+    Next k
+    PexDrop = res
+End Function
+
 Private Function PexSub(ByVal x As Variant, ByVal idx As Variant) As Variant
     Dim n As Long, k As Long, out() As Variant
     n = PexLength(idx)
     If n = 0 Then
         PexSub = PexNone()
+        Exit Function
+    End If
+    If PexNth(idx, 1) < 0 Then
+        PexSub = PexDrop(x, idx)
         Exit Function
     End If
     ReDim out(1 To n)
@@ -2375,6 +2817,95 @@ Private Function PexReduce(ByVal fn As String, ByVal parts As Variant) As Varian
         acc = acc / n
     End If
     PexReduce = acc
+End Function
+
+' findInterval(): for each x, the number of breaks at or below it (R's
+' findInterval(), with its rightmost.closed, all.inside and left.open).
+Private Function PexFindInterval(ByVal x As Variant, ByVal vec As Variant, _
+        ByVal rightClosed As Variant, ByVal allInside As Variant, _
+        ByVal leftOpen As Variant) As Variant
+    Dim v As Variant, n As Long, k As Long, i As Long, y As Variant, res() As Variant
+    If IsArray(x) Then
+        n = PexLength(x)
+        ReDim res(1 To n)
+        For k = 1 To n
+            res(k) = PexFindInterval(PexNth(x, k), vec, rightClosed, allInside, leftOpen)
+        Next k
+        PexFindInterval = res
+        Exit Function
+    End If
+    If IsNull(x) Then
+        PexFindInterval = Null
+        Exit Function
+    End If
+    v = PexC(Array(vec))
+    n = PexLength(v)
+    i = 0
+    For k = 1 To n
+        y = PexNth(v, k)
+        If IsNull(y) Then PexStop "findInterval(): the breaks must not contain NA"
+        If k > 1 Then
+            If y < PexNth(v, k - 1) Then
+                PexStop "findInterval(): the breaks must be sorted from smallest to largest"
+            End If
+        End If
+        If PexIsTrue(leftOpen) Then
+            If y < x Then i = k
+        ElseIf y <= x Then
+            i = k
+        End If
+    Next k
+    If PexIsTrue(rightClosed) And (n >= 2) Then
+        If PexIsTrue(leftOpen) Then
+            If x = PexNth(v, 1) Then i = 1
+        ElseIf x = PexNth(v, n) Then
+            i = n - 1
+        End If
+    End If
+    If PexIsTrue(allInside) Then
+        If i > n - 1 Then i = n - 1
+        If i < 1 Then i = 1
+    End If
+    PexFindInterval = CDbl(i)
+End Function
+
+' A matrix of one row as the vector of its values (R's arithmetic on it gives
+' the same values in the same order).
+Private Function PexRowVector(ByVal x As Variant) As Variant
+    Dim k As Long, nc As Long, res() As Variant
+    If UBound(x, 1) <> LBound(x, 1) Then
+        PexStop "a matrix of " & (UBound(x, 1) - LBound(x, 1) + 1) & _
+            " rows where the formula takes one row"
+    End If
+    nc = UBound(x, 2) - LBound(x, 2) + 1
+    ReDim res(1 To nc)
+    For k = 1 To nc
+        res(k) = x(LBound(x, 1), LBound(x, 2) + k - 1)
+    Next k
+    PexRowVector = res
+End Function
+
+' which.min() and which.max(): the place of the first smallest or largest
+' value, NAs left out.
+Private Function PexWhichMin(ByVal parts As Variant, ByVal largest As Boolean) As Variant
+    Dim v As Variant, k As Long, n As Long, best As Long, b As Variant, y As Variant
+    v = PexC(parts)
+    n = PexLength(v)
+    best = 0
+    For k = 1 To n
+        y = PexNth(v, k)
+        If Not IsNull(y) Then
+            If best = 0 Then
+                best = k
+                b = y
+            ElseIf (largest And (y > b)) Or ((Not largest) And (y < b)) Then
+                best = k
+                b = y
+            End If
+        End If
+    Next k
+    If best = 0 Then PexStop "which.min() or which.max() of no numbers"
+    PexWhichMin = CDbl(best)
 End Function
 
 ' pmax and pmin of the arguments, value by value.

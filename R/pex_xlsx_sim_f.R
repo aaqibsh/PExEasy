@@ -144,7 +144,7 @@
   runif = "u", rnorm = "z", rlnorm = "z", rexp = "h", rweibull = "h", rweibullPH = "h",
   rgompertz = "h", rllogis = "h", rlogis = "l", rbinom = "u", rpois = "u", rgamma = "g",
   random_stream = "u", rcond_gompertz = "h", rnbinom = "u", `draw_tte poisgamma` = "r",
-  `sample.int prob` = "u",
+  `sample.int prob` = "u", rbeta_mse = "g", rgamma_mse = "g",
   rbeta = "g", sample.int = "u", `draw_tte exp` = "h", `draw_tte weibull` = "h",
   `draw_tte weibullPH` = "h", `draw_tte llogis` = "h", `draw_tte gompertz` = "h",
   `draw_tte lnorm` = "z", `draw_tte norm` = "z", `draw_tte gamma` = "g", `draw_tte beta` = "g")
@@ -165,6 +165,8 @@
     rlogis = list(a$location, a$scale), rbinom = list(a$size, a$prob), rpois = list(a$lambda),
     rnbinom = list(a$size, if (is.null(a$mu)) a$prob else a$size / (a$size + a$mu)),
     rgamma = list(a$shape, 1 / a$scale),
+    # WARDEN's beta and gamma draws from a mean and standard error.
+    rbeta_mse = , rgamma_mse = list(a$mean_v, a$se),
     rbeta = list(a$shape1, a$shape2), sample.int = list(a$n, a$size, as.numeric(a$replace)),
     `sample.int prob` = list(a$n, a$size %||% a$n, as.numeric(isTRUE(a$replace))),
     draw_tte = switch(a$dist,
@@ -202,6 +204,11 @@
     rnbinom = (stats::pnbinom(x - 1, p1, p2) + stats::pnbinom(x, p1, p2)) / 2,
     poisgamma = rep(NA_real_, length(x)),
     rgamma = , gamma = stats::pgamma(x, p1, p2),
+    rbeta_mse = {
+      shape1 <- ((1 - p1) / p2^2 - 1 / p1) * p1^2
+      ifelse(p2 == 0, 0.5, stats::pbeta(x, shape1, shape1 * (1 / p1 - 1)))
+    },
+    rgamma_mse = ifelse(p2 == 0 | p1 == 0, 0.5, stats::pgamma(x, p1^2 / p2^2, scale = p2^2 / p1)),
     rbeta = , beta = stats::pbeta(x, p1, p2))
 }
 
@@ -404,7 +411,9 @@
   rnbinom = list(function(n, size, prob = NULL, mu = NULL) NULL, c("size", "prob")),
   rpois = list(function(n, lambda) NULL, "lambda"),
   rgamma = list(function(n, shape, rate = 1, scale = 1 / rate) NULL, c("shape", "scale")),
-  rbeta = list(function(n, shape1, shape2, ncp = 0) NULL, c("shape1", "shape2")))
+  rbeta = list(function(n, shape1, shape2, ncp = 0) NULL, c("shape1", "shape2")),
+  rbeta_mse = list(function(n = 1, mean_v, se, seed = NULL) NULL, c("mean_v", "se")),
+  rgamma_mse = list(function(n = 1, mean_v, se, seed = NULL) NULL, c("mean_v", "se")))
 
 # The translation of a formula `e` into VBA in the context `cx`: a list of
 # the statements that come first (`pre`), the value (`val`) and its shape,
@@ -432,7 +441,14 @@
   }
   if (f == "(") {
     a <- sub(args[[1L]])
-    return(out(paste0("(", a$val, ")"), a$shape, a$pre))
+    r <- out(paste0("(", a$val, ")"), a$shape, a$pre)
+    r$rows1 <- a$rows1
+    return(r)
+  }
+  # A matrix of one row in arithmetic: its values in order, as R gives them.
+  flat <- function(x) {
+    if (x$shape != "m" || !isTRUE(x$rows1)) return(x)
+    out(paste0("PexRowVector(", x$val, ")"), "v", x$pre)
   }
   ops <- c("+", "-", "*", "/", "^", "%%", "%/%", "==", "!=", "<", ">", "<=", ">=", "&", "|")
   if (f %in% ops && length(args) == 2L) {
@@ -441,8 +457,8 @@
       k <- match(args[[2L]], cx$strategies)
       return(out(paste0("(-(gStrategy ", if (f == "==") "=" else "<>", " ", k, "))")))
     }
-    a <- sub(args[[1L]])
-    b <- sub(args[[2L]])
+    a <- flat(sub(args[[1L]]))
+    b <- flat(sub(args[[2L]]))
     pre <- c(a$pre, b$pre)
     if (a$shape == "m" || b$shape == "m") stop("arithmetic on a matrix has no macro translation yet")
     if (a$shape == "v" || b$shape == "v") {
@@ -461,7 +477,7 @@
     return(out(val, "s", pre))
   }
   if (f %in% c("-", "+", "!") && length(args) == 1L) {
-    a <- sub(args[[1L]])
+    a <- flat(sub(args[[1L]]))
     if (a$shape == "m") stop("arithmetic on a matrix has no macro translation yet")
     if (a$shape == "v") return(out(paste0("PexMap(\"", f, "\", ", a$val, ")"), "v", a$pre))
     val <- switch(f, `-` = paste0("(-", a$val, ")"), `+` = a$val,
@@ -489,11 +505,16 @@
     }
     t <- .pex_vb_tmp(cx)
     if (yes$shape == "m" || no$shape == "m") {
-      if (yes$shape != no$shape || f == "ifelse") {
+      # NA on the other branch: no matrix there, as in R.
+      na <- \(x) is.atomic(x) && length(x) == 1L && is.na(x)
+      ok <- yes$shape == no$shape || length(args) > 2L &&
+        (yes$shape == "m" && na(args[[3L]]) || no$shape == "m" && na(args[[2L]]))
+      if (!ok || f == "ifelse") {
         stop("an if that gives a matrix on one branch only has no macro translation yet")
       }
     }
-    shape <- if (yes$shape == "m") "m" else if (yes$shape == "v" || no$shape == "v") "v" else "s"
+    shape <- if (yes$shape == "m" || no$shape == "m") "m" else
+      if (yes$shape == "v" || no$shape == "v") "v" else "s"
     pre <- c(test$pre,
              if (f == "ifelse") c(paste0(t, " = ", test$val), paste0("If IsNull(", t, ") Then"),
                                   ind(paste0(t, " = Null")),
@@ -501,9 +522,12 @@
                paste0("If PexIsTrue(", test$val, ") Then"),
              ind(c(yes$pre, paste0(t, " = ", yes$val))), "Else",
              ind(c(no$pre, paste0(t, " = ", no$val))), "End If")
-    return(out(t, shape, pre))
+    r <- out(t, shape, pre)
+    r$rows1 <- isTRUE(yes$rows1) && isTRUE(no$rows1)
+    return(r)
   }
   if (f %in% names(cx$dist)) return(.pex_vb_call(f, e, cx))
+  if (f %in% c("qtimecov", "adj_val")) return(.pex_vb_timed(f, e, cx))
   # A value of the patient data: the variable's column, the patient's row.
   if (f == "patient_value") {
     k <- match(args[[1L]], cx$patient_vars)
@@ -542,8 +566,20 @@
     if (any(vapply(p, \(x) x$shape == "m", TRUE))) {
       stop("matrix() of a matrix has no macro translation yet")
     }
-    return(out(paste0("PexMatrix(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "m",
-               unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
+    r <- out(paste0("PexMatrix(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "m",
+             unlist(lapply(p, `[[`, "pre"), use.names = FALSE))
+    # One row, known here: nrow = 1, or ncol the count of c()'s numbers and
+    # single values.
+    one <- \(x) is.numeric(x) && length(x) == 1L ||
+      is.name(x) && .pex_vb_symbol(as.character(x), cx)$shape == "s"
+    data <- m$data
+    r$rows1 <- identical(m$nrow, 1) ||
+      is.call(m$nrow) && identical(m$nrow[[1L]], as.name("length")) && length(m$nrow) == 2L &&
+        one(m$nrow[[2L]]) ||
+      is.null(m$nrow) && is.numeric(m$ncol) &&
+      is.call(data) && identical(data[[1L]], as.name("c")) && length(data) - 1L == m$ncol &&
+      all(vapply(as.list(data)[-1L], one, TRUE))
+    return(r)
   }
   if (f == "[" && length(args) == 3L) {
     x <- sub(args[[1L]])
@@ -558,7 +594,8 @@
                c(x$pre, ij[[1L]]$pre, ij[[2L]]$pre)))
   }
   if (f == "%*%") {
-    a <- sub(args[[1L]])
+    # A matrix of one row on the left is the vector of its values (R's 1 x k).
+    a <- flat(sub(args[[1L]]))
     b <- sub(args[[2L]])
     # One number is a vector of one value.
     sa <- if (a$shape == "m") "m" else "v"
@@ -566,6 +603,26 @@
     shape <- if (sa == "m" && sb == "m") "m" else if (sa == "v" && sb == "v") "s" else "v"
     return(out(paste0("PexMatMul(", a$val, ", ", b$val, ", ", .pex_vb_str(sa), ", ",
                       .pex_vb_str(sb), ")"), shape, c(a$pre, b$pre)))
+  }
+  # t() of a vector: a matrix of one row, as in R.
+  if (f == "t" && length(args) == 1L) {
+    x <- sub(args[[1L]])
+    if (x$shape != "m") {
+      r <- out(paste0("PexMatrix(", x$val, ", 1, Empty, False)"), "m", x$pre)
+      r$rows1 <- TRUE
+      return(r)
+    }
+  }
+  if (f == "findInterval") {
+    m <- as.list(match.call(function(x, vec, rightmost.closed = FALSE, all.inside = FALSE,
+                                     left.open = FALSE) NULL, e))[-1L]
+    p <- lapply(list(m$x, m$vec, m$rightmost.closed %||% FALSE, m$all.inside %||% FALSE,
+                     m$left.open %||% FALSE), sub)
+    if (p[[1L]]$shape == "m" || p[[2L]]$shape == "m") {
+      stop("findInterval() of a matrix has no macro translation")
+    }
+    return(out(paste0("PexFindInterval(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"),
+               p[[1L]]$shape, unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
   }
   # Calls whose arguments are translated in order.
   parts <- lapply(args, sub)
@@ -634,12 +691,21 @@
       }
       return(out(paste0("PexReduce(\"", f, "\", ", array_of(vals), ")"), "s", pre))
     },
+    which.min = , which.max = {
+      if (length(parts) != 1L) stop(f, "() takes one value in the macro")
+      return(out(paste0("PexWhichMin(", array_of(vals), ", ",
+                        if (f == "which.max") "True" else "False", ")"), "s", pre))
+    },
     pmax = , pmin = return(out(paste0("PexParallel(\"", f, "\", ", array_of(vals), ")"),
                               if (any_v) "v" else "s", pre)),
     `:` = return(out(paste0("PexColon(", vals[1L], ", ", vals[2L], ")"), "v", pre)),
     `[` = {
       if (length(parts) != 2L) stop("x[i, j] has no macro translation")
-      return(out(paste0("PexAt(", vals[1L], ", ", vals[2L], ")"), parts[[2L]]$shape, pre))
+      # x[-i]: the other values, several of them.
+      i <- args[[2L]]
+      neg <- is.call(i) && identical(i[[1L]], as.name("-")) && length(i) == 2L
+      return(out(paste0("PexAt(", vals[1L], ", ", vals[2L], ")"),
+                 if (neg) "v" else parts[[2L]]$shape, pre))
     },
     `%in%` = return(out(paste0("PexIn(", vals[1L], ", ", vals[2L], ")"), parts[[1L]]$shape,
                         pre)),
@@ -692,15 +758,87 @@
     }
     sub(v)
   })
-  if (any(vapply(parts, \(p) p$shape != "s", TRUE))) {
-    stop(f, "() of several values has no macro translation yet")
-  }
+  shapes <- vapply(parts, `[[`, "", "shape")
+  if (any(shapes == "m")) stop(f, "() of a matrix has no macro translation yet")
   vals <- vapply(parts, `[[`, "", "val")
   pre <- unlist(lapply(parts, `[[`, "pre"), use.names = FALSE)
-  if (f %in% c("pweibullPH", "qweibullPH")) {
-    vals[3L] <- paste0("PexPow(", vals[3L], ", PexDiv(-1.0, ", vals[2L], "))")
+  call_of <- function(v) {
+    if (f %in% c("pweibullPH", "qweibullPH")) {
+      v[3L] <- paste0("PexPow(", v[3L], ", PexDiv(-1.0, ", v[2L], "))")
+    }
+    paste0(spec[[2L]], "(", paste(v, collapse = ", "), ")")
   }
-  out(paste0(spec[[2L]], "(", paste(vals, collapse = ", "), ")"), "s", pre)
+  if (all(shapes == "s")) return(out(call_of(vals), "s", pre))
+  # Several values: a function of the macro that takes them in turn, each
+  # argument recycled as R recycles it.
+  nm <- cx$dist_v[[f]]
+  if (is.null(nm)) {
+    nm <- paste0("PexDistV", length(cx$dist_v) + 1L)
+    cx$dist_v[[f]] <- nm
+    a <- paste0("a", seq_along(vals))
+    cx$dist_v_code <- c(
+      cx$dist_v_code,
+      paste0("Private Function ", nm, "(", paste0("ByVal ", a, " As Variant", collapse = ", "),
+             ") As Variant"),
+      "    Dim k As Long, n As Long, res() As Variant", "    n = 0",
+      paste0("    If PexLength(", a, ") > n Then n = PexLength(", a, ")"),
+      paste0("    If ", paste0("(PexLength(", a, ") = 0)", collapse = " Or "), " Then"),
+      paste0("        ", nm, " = PexNone()"), "        Exit Function", "    End If",
+      "    ReDim res(1 To n)", "    For k = 1 To n",
+      paste0("        res(k) = ", call_of(paste0("PexNth(", a, ", k)"))), "    Next k",
+      paste0("    ", nm, " = res"), "End Function", "")
+  }
+  out(paste0(nm, "(", paste(vals, collapse = ", "), ")"), "v", pre)
+}
+
+# qtimecov() and adj_val(): each formula of time (of `at`) becomes a function
+# of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls.
+.pex_vb_timed <- function(f, e, cx) {
+  out <- function(val, pre = character()) list(pre = pre, val = val, shape = "s")
+  sub <- function(x) .pex_vb_expr(x, cx)
+  a <- as.list(match.call(.pex_des_timed[[f]], e))[-1L]
+  of_time <- function(x) {
+    saved <- list(n_tmp = cx$n_tmp, local = cx$local)
+    cx$n_tmp <- 0L
+    cx$local <- c(cx$local, at = "at")
+    r <- .pex_vb_expr(x, cx)
+    n_tmp <- cx$n_tmp
+    cx$n_tmp <- saved$n_tmp
+    cx$local <- saved$local
+    if (r$shape != "s") {
+      stop(f, "() of a formula of time of several values has no macro translation yet")
+    }
+    if (any(grepl("PexDraw|PexSample|PexStream", r$pre))) {
+      stop(f, "() of a formula of time that draws has no macro translation")
+    }
+    k <- length(cx$timed) + 1L
+    cx$timed[[k]] <- c(paste0("Private Function PexTimed", k, "(ByVal at As Double) As Variant"),
+                       if (n_tmp > 0L) paste0("    Dim ", paste0("t", seq_len(n_tmp), " As Variant",
+                                                                  collapse = ", ")),
+                       paste0("    ", c(r$pre, paste0("PexTimed", k, " = ", r$val))),
+                       "End Function", "")
+    k
+  }
+  if (f == "qtimecov") {
+    dist <- a$dist %||% "exp"
+    if (!is.character(dist) ||
+        !dist %in% c("exp", "weibull", "weibullPH", "llogis", "gompertz", "lnorm", "norm")) {
+      stop("qtimecov() with the distribution ", deparse(dist), " has no macro translation yet")
+    }
+    luck <- sub(a$luck)
+    ka <- of_time(a$a)
+    kb <- if (is.null(a$b)) 0L else of_time(a$b)
+    p <- lapply(list(a$dt %||% 0.1, a$max_time %||% 100, a$start_time %||% 0), sub)
+    return(out(paste0("PexQTimecov(", luck$val, ", ", ka, ", ", kb, ", ", .pex_vb_str(dist), ", ",
+                      paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"),
+               c(luck$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE))))
+  }
+  p <- lapply(list(a$from, a$to, a$by), sub)
+  k <- of_time(a$value)
+  disc <- if (!is.null(a$discount)) sub(a$discount)
+  out(paste0("PexAdjVal(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ", ", k, ", ",
+             disc$val %||% "0.0", ", ", if (is.null(disc)) "False" else "True", ")"),
+      c(unlist(lapply(p, `[[`, "pre"), use.names = FALSE), disc$pre))
 }
 
 # A temporary of the Sub being made.
@@ -715,8 +853,11 @@
                patients = "CDbl(PEX_N_PATIENTS)", run = "1.0", discount_costs = "gDrc",
                discount_effects = "gDrq", psa = "0.0", pi = "3.14159265358979",
                strategy = "PexStrategyName(gStrategy)")
+  if (nm %in% names(cx$local)) return(out(cx$local[[nm]]))
   if (nm %in% names(cx$var)) {
-    return(out(cx$var[[nm]], if (nm %in% names(cx$shape)) cx$shape[[nm]] else "s"))
+    r <- out(cx$var[[nm]], if (nm %in% names(cx$shape)) cx$shape[[nm]] else "s")
+    r$rows1 <- nm %in% cx$rows1
+    return(r)
   }
   # An event's name, which the start's rows read as the time scheduled so far
   # (infinite before its row).
@@ -905,10 +1046,14 @@
   cx$strategies <- strategies
   cx$dist <- .pex_vb_dist()
   cx$shape <- stats::setNames(rep("s", nrow(it)), it$name)
+  cx$rows1 <- character()
   # Random streams: numbers the macro keeps by stream (PexStreamNew).
   streams <- .pex_des_streams(it)
   cx$streams <- stats::setNames(seq_along(streams), streams)
   cx$patient_vars <- layout$patient_data$vars
+  cx$timed <- list()
+  cx$dist_v <- list()
+  cx$dist_v_code <- character()
   cx$n_tmp <- 0L
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
@@ -923,19 +1068,34 @@
   # The shapes of the items: a vector where any of its formulas gives one.
   sets <- which(rx$action == "set")
   for (pass in 1:5) {
-    before <- cx$shape
+    before <- list(cx$shape, cx$rows1)
     for (k in setdiff(seq_len(nrow(it)), match(streams, it$name))) {
       exprs <- c(list(comp$item_expr[[k]]), comp$react_expr[sets[rx$target[sets] == it$name[k]]])
-      shapes <- vapply(exprs, \(e) tr(e, where_item(k))$shape, "")
+      res <- lapply(exprs, \(e) tr(e, where_item(k)))
+      shapes <- vapply(res, `[[`, "", "shape")
+      # A number or NA as the first value, before a reaction makes a matrix.
+      lit <- vapply(exprs, \(e) is.atomic(e) && length(e) == 1L && (is.numeric(e) || is.na(e)),
+                    TRUE)
+      if (any(shapes == "m")) shapes[lit] <- "m"
+      # A matrix with one row in every formula (a row of covariates).
+      rows1 <- vapply(res, \(r) isTRUE(r$rows1), TRUE) | lit
+      cx$rows1 <- if (all(rows1) && !all(lit)) {
+        union(cx$rows1, it$name[k])
+      } else {
+        setdiff(cx$rows1, it$name[k])
+      }
       if (any(shapes == "m") && !all(shapes == "m")) {
         stop("pex_write_xlsx(live = TRUE): ", where_item(k), ": a value that is a matrix in one ",
              "formula and not in another has no macro translation yet.", call. = FALSE)
       }
       cx$shape[[it$name[k]]] <- if (any(shapes == "m")) "m" else if (any(shapes == "v")) "v" else "s"
     }
-    if (identical(before, cx$shape)) break
+    if (identical(before, list(cx$shape, cx$rows1))) break
   }
   cx$n_tmp <- 0L
+  cx$timed <- list()
+  cx$dist_v <- list()
+  cx$dist_v_code <- character()
   ind <- function(lines) if (length(lines)) paste0("    ", lines) else character()
   comment <- function(txt) paste0("' ", gsub("[\r\n]+", " ", txt))
   procedure <- function(head, body, foot = "End Sub") {
@@ -1129,6 +1289,15 @@
       paste0("        Case ", .pex_vb_str(strategies), ": PexStrategyIndex = ",
              seq_along(strategies)),
       "        Case Else: PexStrategyIndex = -1", "    End Select", "End Function", ""))
+  # The formulas of time of qtimecov() and adj_val(), and their dispatcher.
+  n_timed <- length(cx$timed)
+  procs <- c(procs, unlist(cx$timed), cx$dist_v_code,
+             "Private Function PexTimedValue(ByVal k As Long, ByVal at As Double) As Variant",
+             if (n_timed > 0L) c("    Select Case k",
+                                 paste0("        Case ", seq_len(n_timed),
+                                        ": PexTimedValue = PexTimed", seq_len(n_timed), "(at)"),
+                                 "    End Select"),
+             "End Function", "")
   list(decl = decl, procs = procs)
 }
 
@@ -1161,11 +1330,6 @@
   used <- unique(unlist(lapply(texts[!is.na(texts) & nzchar(texts)], function(x) {
     tryCatch(all.names(str2lang(x)), error = function(e) character())
   })))
-  timed <- intersect(used, c("qtimecov", "adj_val"))
-  if (length(timed) > 0L) {
-    return(paste0("the simulation uses ", timed[1L], "(), which the workbook's macro does not ",
-                  "compute yet"))
-  }
   NULL
 }
 
@@ -1252,6 +1416,10 @@
     paste("With the inputs as written it gives PExEasy's results; with others it gives the",
           "results R would give for draws by inversion (most draws) while the patients' events",
           "keep their order."),
+    paste("Results agree to the last digits of the arithmetic, which can differ between",
+          "spreadsheets and computers: a formula that jumps at a value a patient's time reaches",
+          "exactly (a spline's knot met by a step of adj_val(), a test such as time < 5) can,",
+          "rarely, take the other side."),
     paste("The macro's code is on the sheet Macro code, as text to paste into a module where",
           "the workbook's macros do not load.")))
   status_row <- r + 1L
