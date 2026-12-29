@@ -55,8 +55,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   (pull request 17); 6d, third part (29 December): clocks in months, weeks
   or days, patients drawn from the patient data (Walker's method as R
   draws it), tables read by the calculations and patients who arrive over
-  time; next changes at set times and the PSA of a simulation, with
-  resources and linked patients last or never.
+  time; 6d, fourth part (29 December): changes at set times; next the PSA
+  of a simulation, with resources and linked patients last or never.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

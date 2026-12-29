@@ -350,6 +350,24 @@ live_models <- function() {
   ssd_sim_tables$items$expression[ssd_sim_tables$items$name == "c_default"] <-
     "cost.sick + if (strategy == \"int\") cost_int_tab else 0"
   ssd_sim_tables <- .pex_as_model(ssd_sim_tables)
+  # Stage 6d: changes at set times (item 258): a parameter and an item at the
+  # start, a parameter later (whose calculation the macro computes again) and
+  # an outcome later.
+  ssd_sim_changes <- unclass(pex_example("ssd_sim"))
+  ssd_sim_changes$calculations <- data.frame(name = "c_sicker", description = "",
+                                             expression = "cost.sicker + 100")
+  rx_cost <- ssd_sim_changes$reactions$event == "sicker" &
+    ssd_sim_changes$reactions$target == "c_default"
+  ssd_sim_changes$reactions$expression[rx_cost] <-
+    "c_sicker + if (strategy == \"int\") cost.int else 0"
+  ssd_sim_changes$timed_changes <- data.frame(
+    time = c(3, 0, 6, 0), input = c("cost.sicker", "cost.int", "c_default", "fl.sick"),
+    value = c("cost.sicker * 2", "cost.int * 0.9", "c_default * 1.5", "1"))
+  ssd_sim_changes <- .pex_as_model(ssd_sim_changes)
+  # The same counted backward, where an outcome a change sets is filled back
+  # as the engine fills it.
+  ssd_sim_changes_backward <- ssd_sim_changes
+  ssd_sim_changes_backward$settings$accumulate <- "backward"
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -412,7 +430,9 @@ live_models <- function() {
     ipd_sim_without = drawn("without_replacement"),
     ssd_sim_tables = ssd_sim_tables,
     ssd_sim_arrival = arriving("ssd_sim", "runif(1, 0, 4)"),
-    cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5")
+    cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5"),
+    ssd_sim_changes = ssd_sim_changes,
+    ssd_sim_changes_backward = ssd_sim_changes_backward
   )
 }
 extra <- live_models()

@@ -159,6 +159,13 @@ Stage 6d, third part: clocks, drawn patients, tables and arrival times.
 - For the testing pass: with arrival times, next_event_time reads the analysis's clock in the engine's translation (it becomes next_event()$time, which .pex_des_since_arrival() leaves), where D330 gives formulas the patient's own clock; decide which is right and make the engine and the macro agree.
 - Next: changes at set times (the calculations computed again in the macro), the PSA of a simulation; resources and linked patients last or never.
 
+Stage 6d, fourth part: changes at set times.
+- Plan: the engine's change event (.pex_change, last in the order of events) in the macro: parameters' changes at the patient's start, items' changes at a strategy's start, the rest at the change event, which reschedules itself while the patient has another event and goes once it is alone; the calculations translated into the macro and computed again after a parameter's change; parameters and calculations saved with the items so that each patient and strategy starts from its own. Check: ssd_sim with a calculation and four changes (a parameter and an item at time 0, a parameter at 3 and an outcome at 6).
+- Built: PexChanges (the three modes, the engine's stale flag), PexChangeEvent, PexChangeReal, PexChangeGuard, PexChangeParameter and PexChangeNumber in the engine; PexChangeMake, PexRecalc, PexChangeAt and PexChangeKind made from the model (stubs without changes); PEX_N_MODEL_EVENTS and PEX_CHANGE_EV; the start's check of a finite event leaves out the change event, as the engine's.
+- Found: counted backward, WARDEN marks the outcomes a reaction writes with active bindings, which also see the change event's assign() of an item; so a change at the change event marks an ongoing outcome as written (a change at the start does not, as WARDEN does not track the start's writes). Without it the backward variant's totals differed by up to 2.1 times.
+- Result (29 December 2026): ssd_sim with changes at set times, and the same counted backward, match PExEasy patient by patient in LibreOffice (5.0e-15 each). test-pex_xlsx_sim_f.R 67 passed.
+- Next: the PSA of a simulation; resources and linked patients last or never.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

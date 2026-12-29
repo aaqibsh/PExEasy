@@ -57,6 +57,8 @@ Private gClock As Double
 Private gPdRows As Variant
 ' The patient's arrival time, when patients arrive over time (D330).
 Private gArrival As Double
+' The number of changes at set times made so far in the strategy (item 258).
+Private gChangeN As Long
 Private gDrq As Double
 Private gTot(1 To 6) As Double
 Private gD As Variant
@@ -161,11 +163,13 @@ Private Sub PexRunStrategy()
     gPrevTime = 0
     gNRows = 0
     PexStrategyItems
+    ' The items' changes due at the start, then the change event at the next.
+    If PEX_N_CHANGES > 0 Then gEvTime(PEX_CHANGE_EV) = PexChanges(2, gArrival)
     PexStart
     finite = False
     For k = 1 To PEX_N_EVENTS
         gEvOn(k) = True
-        If gEvTime(k) < PEX_INF Then finite = True
+        If gEvTime(k) < PEX_INF And k <= PEX_N_MODEL_EVENTS Then finite = True
     Next k
     If Not finite Then
         PexStop "no event of this patient has a finite time; schedule an event that every " & _
@@ -212,6 +216,105 @@ Private Sub PexRunStrategy()
     Loop
     PexTotals
 End Sub
+
+' Changes at set times (item 258), as the engine makes them: mode 1 the
+' parameters' changes due at the patient's start (before its items), mode 2
+' the items' changes due at a strategy's start (before its first events),
+' mode 3 those due at the change event that the strategy has not made. The
+' calculations are computed again after a parameter's change, before a later
+' change's formula reads them and at the end. Modes 2 and 3 keep the number
+' made and give the time of the next change (PEX_INF when none is left).
+Private Function PexChanges(ByVal mode As Long, ByVal upto As Double) As Double
+    Dim k As Long, m As Long, k0 As Long, stale As Boolean, doIt As Boolean
+    m = 0
+    For k = 1 To PEX_N_CHANGES
+        If PexChangeAt(k) <= upto Then m = k
+    Next k
+    If mode = 3 Then k0 = gChangeN + 1 Else k0 = 1
+    stale = False
+    For k = k0 To m
+        Select Case mode
+            Case 1: doIt = PexChangeKind(k) = 1
+            Case 2: doIt = PexChangeKind(k) = 2
+            Case Else: doIt = True
+        End Select
+        If doIt Then
+            If stale Then
+                PexRecalc
+                stale = False
+            End If
+            If PexChangeMake(k, mode = 3) Then stale = True
+        End If
+    Next k
+    If stale Then PexRecalc
+    If mode = 1 Then Exit Function
+    If m > gChangeN Or mode = 2 Then gChangeN = m
+    If gChangeN < PEX_N_CHANGES Then
+        PexChanges = PexChangeAt(gChangeN + 1)
+    Else
+        PexChanges = PEX_INF
+    End If
+End Function
+
+' The change event: the changes due by now, then the event at the next while
+' the patient has another event.
+Private Sub PexChangeEvent()
+    Dim nxt As Double
+    nxt = PexChanges(3, gTime)
+    If nxt < PEX_INF And PexChangeReal() Then PexSchedule PEX_CHANGE_EV, nxt
+End Sub
+
+' TRUE when the patient has a pending event other than the change event.
+Private Function PexChangeReal() As Boolean
+    Dim k As Long
+    For k = 1 To PEX_N_EVENTS
+        If k <> PEX_CHANGE_EV And gEvOn(k) And gEvTime(k) < PEX_INF Then
+            PexChangeReal = True
+            Exit Function
+        End If
+    Next k
+End Function
+
+' Last in each reaction to an event of the model: the change event goes once
+' it is the patient's only pending event, as it would make the patient's run
+' last until it.
+Private Sub PexChangeGuard()
+    Dim k As Long, n As Long, kl As Long
+    n = 0
+    For k = 1 To PEX_N_EVENTS
+        If gEvOn(k) And gEvTime(k) < PEX_INF Then
+            n = n + 1
+            kl = k
+        End If
+    Next k
+    If n = 1 And kl = PEX_CHANGE_EV Then gEvOn(PEX_CHANGE_EV) = False
+End Sub
+
+' A parameter's new value at a change at a set time: one finite number.
+Private Function PexChangeParameter(ByVal v As Variant, ByVal what As String) As Double
+    If IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Or _
+            VarType(v) = vbBoolean Then
+        PexStop "In " & what & ": a parameter takes one finite number, not " & PexText(v)
+    End If
+    If Abs(v) >= PEX_INF Then
+        PexStop "In " & what & ": a parameter takes one finite number, not " & PexText(v)
+    End If
+    PexChangeParameter = CDbl(v)
+End Function
+
+' The new value of an outcome or an item kept for each patient at a change at
+' a set time: one number (or TRUE or FALSE).
+Private Function PexChangeNumber(ByVal v As Variant, ByVal what As String, _
+        ByVal nm As String) As Variant
+    Dim bad As Boolean
+    bad = IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString
+    If Not bad And VarType(v) <> vbBoolean Then bad = Abs(v) >= PEX_INF
+    If bad Then
+        PexStop "In " & what & ": " & nm & " is an outcome or kept for each patient, so it " & _
+            "takes one number, not " & PexText(v)
+    End If
+    PexChangeNumber = v
+End Function
 
 ' The pending event that comes next: the earliest, the first in the events'
 ' list among those at the same time; 0 when none is pending.
