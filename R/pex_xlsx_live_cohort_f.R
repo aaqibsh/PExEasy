@@ -1070,10 +1070,42 @@
     if (length(check_col)) paste0("SUM(", sheet, "!", L_of(check_col), min(rows), ":",
                                   L_of(check_col), max(rows), ")"),
     tun_checks, rt$check)
+  # An optimal policy's parts (Live MDP, stage 4e of D384), as references
+  # that other sheets can use: the transitions the trace uses, what the
+  # within-cycle correction counts of a person starting a cycle in a state,
+  # the state values, the values on entry and at the start, the cycles'
+  # lengths, utility factors and discount factors, and the starting shares.
+  mdp <- if (!psm && !length(tunnels)) {
+    here <- function(ref) {
+      ifelse(grepl("!", ref, fixed = TRUE), ref, paste0(.pex_xl_sheet_name(sh$name), "!", ref))
+    }
+    value_at <- function(V, set, k, j, block_rows) {
+      v <- v_ref(V, set, k, j, block_rows)
+      if (!is.null(v)) v$ref <- here(v$ref)
+      v
+    }
+    list(P = function(i, j) if (moves(i, j)) here(pt_ref(i, j)),
+         correction = if (exact) "exact" else prep$correction,
+         w_start = w_start, w_end = w_end,
+         J = if (exact) function(i, j) {
+           r <- rt$J_ref(i, j)
+           if (length(r)) here(r)
+         },
+         sv = function(k, j) value_at(sv, "sv", k, j, val_rows),
+         ev = function(k, j) if (j %in% entry_states) value_at(ev, "ev", k, j, ent_rows),
+         bv = function(k, j) {
+           if (st$has_bv && !is.na(bv[[k]]$static[j])) {
+             here(.pex_xl_ref(bv_rows[k], 1L + j, absolute = TRUE))
+           }
+         },
+         h = rep_len(h_ref, N), u = if (normed) cyc_ref("Utility factor"),
+         dfc = dfc_ref, dfe = dfe_ref,
+         m0 = here(paste0("$", L_of(trace_cols), "$", r0)))
+  }
   list(sheet = sh$name, rows = stats::setNames(res_rows, res_labels), totals = tot,
        bad = static_bad + sum(td_bad) + tun_bad + (rt$bad %||% 0) + if (psm) sum(curve_bad) else 0,
        checks = checks, trace = trace, und = und, dis = dis, start = start,
-       r0 = r0, cycle_rows = rows, und_cols = und_cols, trace_cols = trace_cols)
+       r0 = r0, cycle_rows = rows, und_cols = und_cols, trace_cols = trace_cols, mdp = mdp)
 }
 
 # The starting shares of a strategy in the row of cycle 0: the states sheet's,

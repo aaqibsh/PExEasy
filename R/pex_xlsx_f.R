@@ -101,6 +101,14 @@
 #' changed, and gives the inequality before and after; the aversion at which
 #' the welfare change turns sign is PExEasy's number.
 #'
+#' With `mdp` (from [pex_mdp()] on this Markov model), the workbook has the
+#' policy and its values, and the live workbook Live MDP: each strategy's cost
+#' and QALYs in each cycle per person starting it in each state, from the
+#' strategies' live sheets; the backward induction of [pex_mdp()] (Q, the
+#' chosen strategy with its tie rule, each state's value and the margin); and
+#' the policy and each strategy followed throughout run forward from the
+#' starting shares, with their costs, QALYs and net benefits.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -122,6 +130,8 @@
 #'   this model, each on a sheet.
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
+#' @param mdp Optional result of [pex_mdp()] for this model: its policy and
+#'   values, and with `live = TRUE` Live MDP (see Details).
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
@@ -136,7 +146,7 @@
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
-                           implementation = NULL, live = FALSE) {
+                           implementation = NULL, mdp = NULL, live = FALSE) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
@@ -147,7 +157,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # A system dynamics model has a workbook of its own (D384).
   if (inherits(model, "pex_sd_model")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
-                                             dcea, price_curve, headroom, implementation),
+                                             dcea, price_curve, headroom, implementation, mdp),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a system dynamics model's workbook takes only 'model', 'file' ",
            "and 'live'.", call. = FALSE)
@@ -158,7 +168,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # So has a Bayesian network or influence diagram (D384).
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
-                                             dcea, price_curve, headroom, implementation),
+                                             dcea, price_curve, headroom, implementation, mdp),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a network's workbook takes only 'model', 'file' and 'live'.",
            call. = FALSE)
@@ -177,12 +187,16 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
   .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
   .pex_check_price_results(price_curve, headroom, implementation, model, "pex_write_xlsx")
+  if (!is.null(mdp) && !inherits(mdp, "pex_mdp")) {
+    stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp() for this model.", call. = FALSE)
+  }
   res <- pex_run(model)
   writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
-                                           implementation = implementation), live = live),
+                                           implementation = implementation, mdp = mdp),
+                              live = live),
            file)
   invisible(file)
 }
@@ -198,7 +212,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # The live sheets (D384) compute the model of the analyses, after the
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
-                      sheets$Settings, dsa, psa, extra$dcea)
+                      sheets$Settings, dsa, psa, extra$dcea, extra$mdp)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",
@@ -319,6 +333,14 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
               "equity-efficiency impact plane."))
     add("DCEA groups", extra$dcea$groups,
         "Each group's shares, gains, losses and net health benefit, for each strategy.")
+  }
+  if (!is.null(extra$mdp)) {
+    add("MDP policy", extra$mdp$policy,
+        paste("The best policy (pex_mdp()): the strategy chosen in each state and cycle and its",
+              "margin over the next best, in net benefit per person from that cycle on."))
+    add("MDP values", extra$mdp$values,
+        paste("The cost, QALYs and net benefit of the best policy and of each strategy",
+              "followed throughout."))
   }
   if (!is.null(extra$price_curve)) {
     x <- extra$price_curve

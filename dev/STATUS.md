@@ -31,9 +31,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   dynamics models, solved step by step in the workbook as by PExEasy's
   solver, checked for four models; 4d (29 December) Bayesian networks and
   influence diagrams (probabilities, joint table, query with evidence, the
-  decision tree rolled back), checked for four networks; next 4e, Markov
-  decision processes, then POMDPs, reinforcement learning and access to care
-  as numbers.
+  decision tree rolled back), checked for four networks; 4e (29 December)
+  Markov decision processes (rewards per state and cycle from the strategy
+  sheets, backward induction, the policy run forward), checked for ten
+  models; next 4f, POMDPs, reinforcement learning and access to care as
+  numbers.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

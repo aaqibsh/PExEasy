@@ -92,7 +92,8 @@
 # `names`. The inputs are linked to the sheets `parameters`, `states` and
 # `tables` and to Settings, which the workbook of values holds as
 # .pex_xlsx_sheets() writes them.
-.pex_xlsx_live <- function(model, taken, settings, dsa = NULL, psa = NULL, dcea = NULL) {
+.pex_xlsx_live <- function(model, taken, settings, dsa = NULL, psa = NULL, dcea = NULL,
+                           mdp = NULL) {
   prep <- .pex_prepare(model)
   why <- .pex_xl_unsupported(model, prep)
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
@@ -106,6 +107,7 @@
   .pex_xl_budget(model, prep, wb, base)
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
+  if (model$type == "markov") .pex_xl_mdp(model, prep, wb, base, mdp)
   .pex_xl_runs(model, prep, wb, base, dsa, psa)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }
