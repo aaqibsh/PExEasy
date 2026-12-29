@@ -15,10 +15,10 @@
 # first such feature of `model`, or NULL.
 .pex_xl_unsupported <- function(model, prep) {
   type <- model$type
-  if (!type %in% c("markov", "psm", "decision_tree")) {
+  if (!type %in% c("markov", "psm", "decision_tree", "des")) {
     return(paste0("a live workbook of a ", .pex_type_labels[[type]] %||% type,
-                  " is not written yet; this version writes Markov, partitioned survival and ",
-                  "decision tree models"))
+                  " is not written yet; this version writes Markov, partitioned survival, ",
+                  "decision tree and simulation models"))
   }
   if (any(model$parameters$confidential %in% TRUE)) {
     return(paste0("the model has confidential values (",
@@ -27,6 +27,7 @@
                   "), which a live workbook would show; write it without live = TRUE"))
   }
   if (type == "decision_tree") return(NULL)
+  if (type == "des") return(.pex_xl_sim_unsupported(model))
   for (tb in c(prep$floor$table, prep$norms$table)) {
     if (!is.null(prep$tables[[tb]]$parts)) {
       return(paste0("the table ", .pex_q(tb), " of the general population has a second key, ",
@@ -100,6 +101,14 @@
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
   wb <- .pex_xl_book(taken)
   base <- .pex_xl_parameters(model, prep, wb, settings)
+  # A simulation runs by a macro that replays PExEasy's random numbers (stage
+  # 6), from its parameters and calculations.
+  if (model$type == "des") {
+    .pex_xl_calculations(model, prep, wb, base)
+    code <- .pex_xl_sim(model, prep, wb, base)
+    return(list(sheets = wb$sheets, names = wb$names, about = wb$about,
+                vba = list(PExEasySim = code)))
+  }
   base$age0 <- .pex_xl_age0(prep, base)
   .pex_xl_tables(model, prep, wb, base)
   .pex_xl_age(model, prep, wb, base)
@@ -166,7 +175,9 @@
   }
   r <- max(rows, head_row) + 2L
   .pex_xl_put(sh, r, 1L, txt = "Settings that the live sheets use", style = .pex_xl_style[["bold"]])
-  if (model$type != "decision_tree") {
+  # A simulation's settings are its discount rates and threshold (stage 6).
+  des <- model$type == "des"
+  if (!model$type %in% c("decision_tree", "des")) {
     .pex_xl_put(sh, r + 1L, 1L, txt = paste(
       "The cycle length, the number of cycles and the within-cycle correction are fixed when",
       "the workbook is written; change them in PExEasy and write the workbook again."),
@@ -188,8 +199,10 @@
   tree <- model$type == "decision_tree"
   rate_c <- rate_e <- NA_real_
   if (!tree) {
-    put_setting("Cycle length (years)", "cycle_length", prep$h)
-    put_setting("Number of cycles", NULL, prep$N)
+    if (!des) {
+      put_setting("Cycle length (years)", "cycle_length", prep$h)
+      put_setting("Number of cycles", NULL, prep$N)
+    }
     rate_formula <- function(k, setting) {
       if (k %in% prep$disc_pars) {
         return(.pex_xl_ref(rows[match(k, p$name)], 4L, absolute = TRUE))
@@ -211,15 +224,17 @@
                 if ("discount_effects" %in% prep$disc_pars) "the parameter discount_effects" else
                   "Settings: discount_effects")
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
-    put_setting("Within-cycle correction", NULL, NA_real_)
-    .pex_xl_put(sh, r - 1L, 6L, txt = prep$correction)
+    if (!des) {
+      put_setting("Within-cycle correction", NULL, NA_real_)
+      .pex_xl_put(sh, r - 1L, 6L, txt = prep$correction)
+    }
   } else {
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
   }
   # The base case's values, as the engine sees them for a strategy.
   env <- new.env(parent = prep$sandbox)
   for (k in seq_len(nrow(p))) assign(p$name[k], used[k], envir = env)
-  if (!tree) {
+  if (!tree && !des) {
     assign("cycle_length", prep$h, envir = env)
     assign("cycle_in_state", 1, envir = env)
     assign("time_in_state", 0, envir = env)

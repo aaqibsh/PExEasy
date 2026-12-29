@@ -2601,8 +2601,10 @@
                            "follow (Markov, partitioned survival and decision tree models, with",
                            "the budget impact, severity weights and distributional analysis; a",
                            "system dynamics model's is on its own page). The DSA and PSA run",
-                           "here are re-run by Excel's data tables (F9). A model that uses the",
-                           "non-central beta gets an .xlsm, whose macro functions compute it:"),
+                           "here are re-run by Excel's data tables (F9). A simulation gets an",
+                           ".xlsm whose macro runs it again from its inputs, replaying",
+                           "PExEasy's random numbers; a model that uses the non-central beta",
+                           "gets an .xlsm whose macro functions compute it:"),
                   shiny::downloadButton("dl_xlsx_live", "Download live workbook",
                                         class = "btn-sm"),
                   # Every table of results for other software (item 235).

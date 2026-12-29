@@ -4,7 +4,9 @@
 # without the cached values of its formula cells is recalculated by
 # LibreOffice; every formula cell's value is compared with the cached value
 # (PExEasy's), and each strategy's totals on Live results with pex_run().
-# Models the live sheets do not write yet are listed with the reason.
+# Models the live sheets do not write yet are listed with the reason. A
+# simulation's workbook runs its macro in LibreOffice (stage 6), and each
+# patient's totals are compared with pex_run().
 #
 #   Rscript tools/check_xlsx_live.R [name ...]
 #
@@ -427,11 +429,82 @@ mdp_args <- list(sick_sicker_choice = list(base = "sick_sicker", states = c("Sic
                                            default = "B"))
 # Models written with a distributional analysis (pex_dcea()): name_dcea.
 dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
+# Simulations (stage 6), with at most 1000 patients, and a simulation whose
+# workbook has an input changed before its macro runs: name_changed, compared
+# with PExEasy's run of the model with that input.
+sim_patients <- 1000L
+sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6))
 # Models written with their DSA and a PSA of `n` samples: name_runs.
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
              sick_sicker_time = 5L)
 
+# A copy of a workbook with the value of a cell of a sheet of values changed.
+set_value <- function(file, sheet, ref, value) {
+  dir <- tempfile("set_")
+  utils::unzip(file, exdir = dir)
+  wb <- paste(readLines(file.path(dir, "xl/workbook.xml"), warn = FALSE), collapse = "")
+  tags <- regmatches(wb, gregexpr("<sheet [^>]*>", wb))[[1L]]
+  k <- grep(paste0('name="', sheet, '"'), tags, fixed = TRUE)
+  p <- file.path(dir, "xl", "worksheets", paste0("sheet", k, ".xml"))
+  x <- paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "")
+  x <- sub(paste0('(<c r="', ref, '"[^>]*>)<v>[^<]*</v>'), paste0("\\1<v>", value, "</v>"), x)
+  writeLines(x, p, useBytes = TRUE)
+  files <- list.files(dir, recursive = TRUE, all.files = TRUE)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  unlink(file)
+  utils::zip(file, c("[Content_Types].xml", setdiff(files, "[Content_Types].xml")), flags = "-q -X")
+}
+
+# Each patient's totals on the sheet Simulation, which the macro wrote, against
+# `patients` (pex_run()'s), and whether the macro ran.
+check_simulation <- function(cells, patients) {
+  sim <- cells[cells$sheet == "Simulation", ]
+  row <- as.integer(sub("^[A-Z]+", "", sim$ref))
+  col <- sub("[0-9]+$", "", sim$ref)
+  status <- sim$txt[col == "B" & row == row[col == "A" & sim$txt %in% "Status"][1L]]
+  head <- max(row[col == "A" & sim$txt %in% "Strategy"])
+  worst <- 0
+  vars <- c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")
+  for (j in seq_along(vars)) {
+    cl <- .pex_xlsx_columns(2L + j)
+    got <- sim$num[col == cl & row > head]
+    got <- got[order(row[col == cl & row > head])]
+    want <- patients[[vars[j]]]
+    if (length(got) != length(want)) return(list(ran = FALSE, worst = Inf, status = status))
+    worst <- max(worst, abs(got - want) / pmax(abs(want), 1))
+  }
+  list(ran = isTRUE(grepl("^Run by the macro", status)), worst = worst, status = status)
+}
+
 check <- function(ex) {
+  change <- sim_changes[[ex]]
+  if (!is.null(change)) {
+    m <- pex_example(change$base)
+    m$settings$patients <- min(m$settings$patients, sim_patients)
+    orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")), live = TRUE))
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    k <- match(change$parameter, m$parameters$name)
+    set_value(bare, "parameters", paste0(.pex_xlsx_columns(match("value", names(m$parameters))),
+                                         k + 1L), change$value)
+    system(sprintf("env -u LD_LIBRARY_PATH python3 %s %s %s %s >/dev/null 2>&1",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    m$parameters$value[k] <- change$value
+    res <- check_simulation(read_cells(lo_file), pex_run(m)$patients)
+    ok <- res$ran && res$worst <= tol_rel
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf("%s = %s in the workbook: patients' totals %.1e; %s",
+                                       change$parameter, change$value, res$worst, res$status)))
+  }
   base_name <- sub("_(runs|dcea|mdp)$", "", ex)
   margs <- mdp_args[[base_name]]
   if (!is.null(margs)) base_name <- margs$base
@@ -442,6 +515,8 @@ check <- function(ex) {
   } else if (base_name %in% names(extra)) {
     extra[[base_name]]
   } else pex_example(base_name)
+  is_sim <- !is_net && !is_sd && identical(m$type, "des")
+  if (is_sim) m$settings$patients <- min(m$settings$patients, sim_patients)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
     if (is_net) {
@@ -532,6 +607,15 @@ check <- function(ex) {
                                              "difference %.1e; totals %.1e"),
                                        nrow(a), sum(bad_num | bad_txt), worst, worst_total)))
   }
+  if (is_sim) {
+    # Each patient's totals, which the macro computed, against pex_run().
+    res <- check_simulation(lo_all, pex_run(m)$patients)
+    ok <- !any(bad_num | bad_txt) && res$ran && res$worst <= tol_rel
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf(paste("%d formula cells, %d differ; patients' totals",
+                                             "%.1e; %s"), nrow(a), sum(bad_num | bad_txt),
+                                       res$worst, res$status)))
+  }
   if (is_sd) {
     # Each strategy's outcomes on Live SD results against PExEasy's solver
     # (pex_sd_run()'s summary adds the outcomes of a kind into cost and effect).
@@ -589,8 +673,10 @@ check <- function(ex) {
 
 examples <- commandArgs(TRUE)
 if (!length(examples)) {
-  examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
-                       eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"),
+  examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree",
+                                                               "des"),
+                       eval(formals(pex_example)$name)), names(sim_changes), names(extra),
+                paste0(names(runs), "_runs"),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }

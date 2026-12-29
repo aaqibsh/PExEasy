@@ -64,6 +64,18 @@
 #' .xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
 #' is also on the sheet Macro code, to paste in where macros do not load.
 #'
+#' A patient-level simulation's live workbook is an .xlsm whose macro,
+#' PEX_RunSimulation (module PExEasySim), runs the simulation again from the
+#' workbook's inputs with WARDEN's event queue, reactions and discounting:
+#' Random numbers holds every number PExEasy's run drew, with its place in its
+#' distribution, and Simulation the means, the comparison and each patient's
+#' totals, PExEasy's until the macro runs. With the inputs as written the
+#' macro gives PExEasy's results; when an input changes a draw's parameters,
+#' it makes the draw from the number's place in its distribution, as R does
+#' for most draws. Simulations with resources, random streams, patient data,
+#' arrival times, outcomes counted per cycle or backward, or draws the macro
+#' does not make are refused with a message (D384, stage 6).
+#'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel
 #' times to every facility and the patient data for a simulation.
@@ -150,7 +162,7 @@
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
 #' @return `file`, invisibly: the name it was written to, an .xlsm for a
-#'   workbook with macro functions.
+#'   workbook with macros.
 #' @seealso [pex_report()] for a report of the model and its analyses,
 #'   [pex_write_json()] for the model file that PExEasy opens again,
 #'   [pex_read_xlsx()] to read a workbook's inputs back.
@@ -226,8 +238,9 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # that extension.
   if (isTRUE(attr(bytes, "macros")) && !grepl("\\.xlsm$", file, ignore.case = TRUE)) {
     file <- paste0(sub("\\.xlsx$", "", file, ignore.case = TRUE), ".xlsm")
-    message("pex_write_xlsx(): the live sheets use macro functions (the non-central beta), ",
-            "so the workbook is written as ", file, ".")
+    message("pex_write_xlsx(): the live workbook has macros (",
+            if (model$type == "des") "the simulation's" else "the non-central beta's",
+            "), so it is written as ", file, ".")
   }
   writeBin(as.vector(bytes), file)
   invisible(file)
@@ -251,13 +264,18 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                     "formulas, as PExEasy does: change an input on the parameters, tables or",
                     "states sheet, a discount rate or the threshold in Settings, and they follow.",
                     "pex_read_xlsx() reads the inputs back."), unname(x$about))))
-  # A model that needs the macro functions (D384, stage 5b) gets the VBA
-  # project, and the module's code as text to paste in where it does not load.
-  if (!.pex_vba_used(x$sheets)) return(.pex_xlsx(c(sheets, x$sheets), x$names))
+  # A model that needs the macro functions (D384, stage 5b) or a simulation's
+  # macro (stage 6) gets the VBA project, and the modules' code as text to
+  # paste in where it does not load.
+  modules <- x$vba
+  if (.pex_vba_used(x$sheets)) modules <- c(list(PExEasy = .pex_vba_code), modules)
+  if (length(modules) == 0L) return(.pex_xlsx(c(sheets, x$sheets), x$names))
   sheets$About <- rbind(sheets$About, data.frame(
-    Item = "Macro code", Value = .pex_vba_note))
-  out <- .pex_xlsx(c(sheets, x$sheets, list(`Macro code` = data.frame(Code = .pex_vba_code))),
-                   x$names, vba = .pex_vba_project())
+    Item = "Macro code", Value = .pex_vba_about(names(modules))))
+  code <- unlist(lapply(names(modules), \(m) c(paste0("' The module ", m), modules[[m]], "")),
+                 use.names = FALSE)
+  out <- .pex_xlsx(c(sheets, x$sheets, list(`Macro code` = data.frame(Code = code))),
+                   x$names, vba = .pex_vba_project(modules))
   structure(out, macros = TRUE)
 }
 

@@ -799,6 +799,8 @@
 .pex_des_translate <- function(e, arrives, always = FALSE) {
   e <- .pex_des_group_calls(.pex_des_rename(e))
   if (arrives) e <- .pex_des_since_arrival(e)
+  # Recording or replaying the draws for a live workbook (D384, stage 6).
+  if (!is.null(.pex_sim_state$rec)) e <- .pex_draws_logged(e)
   e |> .pex_qtimecov_checked() |> .pex_helpers_checked() |> .pex_compiled_checked() |>
     .pex_draws_checked(always)
 }
