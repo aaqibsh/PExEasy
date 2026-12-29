@@ -1,8 +1,8 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, after the owner's second message): the owner answered the five questions on draft 3 (listed under "The owner's answers of 29 Dec"); this file holds the copy with those answers worked in, and the list of what to update after the testing pass. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). Still open: two small questions to the owner on the homepage, the launch video's script and storyboard for the owner's approval ("Launch video"), and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
-A picture of the draft is a private Design canvas (link in the chat); it is a preview of the copy, not the site.
+A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat), made from these files with the live site's styles.
 
 The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat reports (29 Dec) that the owner settled the scope with it: UK spelling for everything people read (website, articles, the app's labels and help, messages, reports, methods text); function and argument names, file keys and CSS stay as they are; the main chat makes the sweep in a pull request of its own. The side chat's suggestion for the suffix, where IPEN.Page has no precedent: -ise and -yse (analyse, organise, generalised), "program" for software, "licence" as a noun, "judgement".
 
@@ -28,6 +28,57 @@ The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat re
 
 What the check of the references changed in the copy (the cards of section 3): "errors are easy to make and hard to find" went (no source measures it for spreadsheet models); the spreadsheet card now quotes the strongest published sentence instead; "a large jump for most modellers" became "for many modellers" (the source's word); "files that usually open only in the same program" became "others need the program or the vendor's own sharing service" (four of the six licensed tools in our survey document a way to share with people who have no licence).
 
+## Built on the branch (29 Dec)
+
+### The files
+
+| File | What it holds now |
+|---|---|
+| `pkgdown/index.md` | The homepage, rewritten: hero with the headline; "Why this matters, in four sentences"; "Three ways to build a model, each with a catch" with PExEasy's card; "PExEasy takes away the programming, not the thinking"; the pieces (`#pieces`: bars, all five together in none, the strength line, three numbers, the eight, small print); "Who it is for"; the kept sections (question to report, four kinds of model, the three feature rows); "For health economists: what is inside" (`#inside`); "Built for HTA submissions"; "Do not take our word for it" (`#proof`); "When another tool is the better choice" (`#limits`); the three small columns, the call to try a published model and the fine print |
+| `pkgdown/extra.css` | New rules for the sections above (all start with `.pex-`), the menu on one line between 992 and 1199 pixels, and the Why page's tables (`.pex-scroll`, `.pex-scroll-narrow`, `.pex-compare`) |
+| `_pkgdown.yml` | One menu entry, first on the left: "Why PExEasy" (`articles/why.html`) |
+| `vignettes/articles/why.Rmd` | New: the long form, the comparison, the survey's numbers and limits, the sources |
+| `notes/side-homepage.md`, `notes/side-homepage-references.md` | These notes and the sources word for word |
+
+### What changed in the sections that were kept
+
+- The row of four numbers (`.pex-stats`: 4 kinds, 32 examples, 7,354, 0) is gone; each fact is stated where it belongs. Its style rules are still in `extra.css`, unused by the homepage.
+- "Checked, and open to check" (the right half of the HTA panel, which named the 11 R packages) became the four cards of "Do not take our word for it", each a link: the validation article, the HIV example in the app, the code on GitHub, the page for R users. The names of the 11 packages are no longer on the homepage; they are in the validation article.
+- The HTA panel keeps its four bullets, word for word, now as one list in two columns.
+- Step 3 of "From question to report" says "the methods with the reporting checklist" (the owner's change); CHEERS 2022 is named once, in the list for health economists; the HTA panel's own bullets are untouched.
+- The button "See everything PExEasy does" moved under the dark band of the list for health economists.
+- The fine print is byte for byte as it was, "License" and its link `articles/about.html#license` included. If the spelling sweep renames that heading of the About page, the link has to follow.
+- The home `title` and `description` in `_pkgdown.yml` are untouched (the main chat's).
+
+### The Why page as built
+
+Sections and their ids (the homepage links to `#papers` and `#measured`): `#question`, `#ways` (spreadsheets, code, licensed programs, free point-and-click programs; strengths first, then "what it costs you", with the papers quoted), `#papers` (what the papers agree on, and four things they do not show), `#change` (you bring, PExEasy does; a table of ten published limits and what PExEasy does about each), `#from` (if you come from spreadsheets, R, a licensed program, or are new: keep, gain, give up), `#compare` (13 rows by four kinds), `#measured` (the survey: the whole list, the pieces, each tool in turn, each kind together, rare features, by area, with `#eight` and `#survey-limits`), `#checked`, `#questions` (six questions a sceptic asks), `#limits`, `#try`, `#sources` (14 papers with DOIs).
+
+- It has no R code: every number is typed in, so the page builds without the package's data and reads the same everywhere. The table "To update after the testing pass" lists each number and where it comes from.
+- It names no tool except Excel and R. Paper titles are given as published, and three of them name a product; quotations that name a product are not used, their content is given by kind of tool.
+- Under "What the numbers can and cannot show" it says what the homepage's strength line rests on (the counts) and what a count cannot show (quality), with the survey's own checks: 53 of 60 marks supported in full, 5 in part, 2 not; 4 of 49 "not documented" features documented after all; the next tool at 243 with the checks' point estimates and 291 at the upper end; in full only, 287 against 259 at the far end.
+- The eight: said to be checked when built, and not part of the comparison with the 11 packages (the main chat's advice).
+
+### Decisions taken while building
+
+1. The owner's answers were taken as approval of the copy; the build is on this branch only and nothing is live until the main chat merges.
+2. Free point-and-click programs are a fourth kind on the Why page (four tools in the survey), not a fourth card on the homepage.
+3. Comparison cells give the survey's counts where a general word would have said too much ("one-way analysis in 4 of the 6 we surveyed, probabilistic analysis in 3").
+4. Three sentences were corrected against their sources while the Why page was written: the spreadsheet's links between sheets "can be hard to follow unless they are annotated with care" (Naylor and colleagues), in place of "thousands of cells"; the partial value of information "was worked out with macros" in the tutorial, in place of "needed macros"; code is "suited to very large models", in place of "the fastest".
+5. Prices are list prices with the date they were read, by kind of tool, and the two free learning editions among the simulation programs are mentioned.
+6. Wide tables scroll sideways inside their own box on a phone, and the comparison keeps its first column in view.
+
+### How the pages were checked here
+
+This container has no R, so pkgdown could not run: **the main chat's preview is the first real build.** Here the pages were built the way pkgdown builds them (pandoc with pkgdown's options, the result read by libxml2, put into the live site's own page template with the live site's Bootstrap and Font Awesome files) and looked at in Chromium.
+
+- No sideways overflow at 1440, 1200, 1000, 768 and 390 pixels, on both pages; every section looked at on a desktop and on a phone.
+- The menu stays on one line from 992 pixels up, with the new entry.
+- Every link inside the two pages points to a page or an id that exists (22 on the homepage, 28 on the Why page).
+- Every quotation from a paper on both pages (2 on the homepage, 33 on the Why page) is, word for word, part of a quotation that was checked against PubMed or the free full text (`notes/side-homepage-references.md`, section 2); the 14 entries of the source list match that file.
+- Every number of the Why page was recomputed from `matrix.csv` or read again in the survey's report, the validation article or the first survey.
+- Not checked here: the pages inside a real pkgdown build (the contents box of the article, the search index, the dark mode if the site has one), and the app links from a served site.
+
 ## Evidence the copy rests on
 
 ### Validation and counts
@@ -37,7 +88,7 @@ What the check of the references changed in the copy (the cards of section 3): "
 
 ### Tools survey 2 (`notes/tools-survey-2/`, `dev/surveys/tools-survey-2/` on main; snapshot of 26 Dec 2026; the files are the same on main)
 
-26 other tools, 476 features between them, read from each tool's public documentation. All counts below are "in full or in part" unless they say "in full", and come from `matrix.csv` (scripts in the side chat's scratchpad; each is a few lines of Python and can be rerun).
+26 other tools, 476 features between them, read from each tool's public documentation. All counts below are "in full or in part" unless they say "in full", and come from `matrix.csv`. The script at the end of this section recounts every survey number on the two pages.
 
 - **Totals.** PExEasy 365 (77%), 259 in full. The next tool 194 (41%). The next free tool 102 (21%).
 - **By area**, in full features: first in 7 of 14 (cohort models, simulation, probabilistic analysis, outcomes, outputs, interface, quality assurance), second in 3 (survival analysis, value of information, licensing and support), behind specialists in decision-tree editing, inputs and optimisation. The leader of each area is a different tool.
@@ -72,6 +123,64 @@ What the check of the references changed in the copy (the cards of section 3): "
 - **The report's limits, which decide the wording.** PExEasy was rated by its developer from code and documentation, the others from documentation alone, so their counts are lower bounds and "not comparable on equal terms"; the counts are "not a ranking of quality"; general-purpose tools "can do much more with programming than their documentation of health economic features shows"; the survey was carried out by an AI system. With the report's checks applied to every tool, the next tool rises to about 243 (51%) and PExEasy keeps first place.
 - **After the snapshot.** `pexeasy-updates.csv` puts PExEasy at 450 of 476 (432 in full); those marks are the developer's and the features' tests have not run. The copy uses the snapshot until the testing pass (see "To update after the testing pass").
 - **Wording that follows.** "Documents" for the other tools; "that we surveyed" on every comparison; "built in" for the none-of-the-26 list; never "best" or "strongest" without a measure (see question 2).
+
+#### The recount script
+
+Save as `recount.py` in the survey's folder and run `python3 recount.py` there. It prints the totals, PExEasy against each tool, the rare features, the pieces, the combinations, the four kinds of tool taken together and the table by area (with the tools' names, which the pages do not give). The grouping into kinds is the side chat's.
+
+```python
+# Recounts every survey number on the homepage and the Why page.
+# Run from the survey's folder: python3 recount.py
+import csv, collections
+feat = list(csv.DictReader(open("master-features.csv", encoding="utf-8")))
+mark = collections.defaultdict(dict)
+for r in csv.DictReader(open("matrix.csv", encoding="utf-8")):
+    mark[r["tool"]][r["master_id"]] = r["mark"]
+ids = [f["id"] for f in feat]
+others = sorted(t for t in mark if t != "pexeasy")
+full = lambda t, i: mark[t].get(i) == "Yes"
+has = lambda t, i: mark[t].get(i) in ("Yes", "Partial")
+n = lambda t, f=has, among=ids: sum(f(t, i) for i in among)
+print("features", len(ids), "other tools", len(others))
+print("PExEasy", n("pexeasy"), "in full", n("pexeasy", full))
+top = sorted(others, key=n, reverse=True)[0]
+print("next tool", n(top), "in full", n(top, full))
+beyond = [sum(has("pexeasy", i) and not has(t, i) for i in ids) for t in others]
+lacks = [sum(has(t, i) and not has("pexeasy", i) for i in ids) for t in others]
+print("PExEasy beyond each tool", min(beyond), "to", max(beyond), "| the other way: at most", max(lacks), "| none for", lacks.count(0), "tools")
+one = [i for i in ids if sum(has(t, i) for t in others) == 1]
+print("documented by one tool only", len(one), "of which PExEasy has", sum(has("pexeasy", i) for i in one))
+pieces = {"Markov models": ["B01"], "Discrete event simulation": ["C04"], "Decision trees": ["A01"],
+          "Partitioned survival models": ["B02"], "Survival curves fitted to data": ["E01"]}
+for name, p in pieces.items():
+    print(name, sum(all(full(t, i) for i in p) for t in others))
+evsi = ["I%d" % k for k in range(17, 26)]
+print("any value-of-sample-information feature", sum(any(has(t, i) for i in evsi) for t in others))
+four = ["A01", "B01", "B02", "C04"]
+print("all four kinds in full", sum(all(full(t, i) for i in four) for t in others),
+      "| with sample information, in part too", sum(all(has(t, i) for i in four) and any(has(t, i) for i in evsi) for t in others))
+kinds = {"spreadsheets, add-ins, framework": ["excel", "risk_decisiontools", "crystal_ball", "dice"],
+         "R packages": ["bcea", "dampack", "darth", "flexsurv", "heemod", "hesim", "ipdfromkm", "rdecision", "simmer", "survhe", "voi", "warden"],
+         "licensed programs and platforms": ["treeage", "simul8", "anylogic", "arena", "hero3", "basecase"],
+         "free point-and-click tools": ["amua", "openmarkov", "silverdecisions", "savi"]}
+assert sorted(sum(kinds.values(), [])) == others
+for name, ts in kinds.items():
+    union = [i for i in ids if any(has(t, i) for t in ts)]
+    print(name, len(ts), "| together", len(union), "| of those in PExEasy", sum(has("pexeasy", i) for i in union),
+          "| PExEasy beyond", sum(has("pexeasy", i) for i in ids if i not in union), "| they beyond", sum(not has("pexeasy", i) for i in union))
+areas = collections.OrderedDict()
+for f in feat:
+    areas.setdefault(f["area"], []).append(f["id"])
+lead_full = 0
+for a, among in areas.items():
+    best = max(others, key=lambda t: n(t, has, among)); bestf = max(others, key=lambda t: n(t, full, among))
+    lead_full += n("pexeasy", full, among) > n(bestf, full, among)
+    print("%-58s %2d | PExEasy %2d (%2d in full) | leading other tool %2d %s (in full %2d %s)" % (
+        a, len(among), n("pexeasy", has, among), n("pexeasy", full, among), n(best, has, among), best, n(bestf, full, among), bestf))
+print("areas PExEasy leads, in full only:", lead_full, "of", len(areas))
+```
+
+On the snapshot of 26 Dec it prints what the pages say: 476 features and 26 other tools; PExEasy 365 (259 in full); the next tool 194 (190); 194 to 350 beyond each tool, at most 33 the other way, none for 4 tools; 122 and 70; the pieces 9, 7, 6, 5, 4 and 2; all four kinds in 1 tool, with sample information in none; the four rows by kind; and 7 of 14 areas led in full. In the table by area four leads are shared: cohort models (a licensed desktop program and two R packages, 14 each), calibration (two spreadsheet add-ins, 6), deterministic sensitivity analysis and probability distributions (a licensed desktop program and a spreadsheet add-in, 12 and 26); the Why page says so.
 
 ### Spreadsheets and scripts: what is published (PubMed, searched 29 Dec)
 
@@ -233,15 +342,23 @@ Asked after that, in the chat:
 1. **Section 5's heading, now without its first sentence.** (1) "Nowhere else together." with a small label above it that says what is together (as built; recommended). (2) The heading with no label. (3) One full sentence: "Four kinds of model and the value of sample information: nowhere else together."
 2. **Where the strength line appears.** (1) Once, above the survey's numbers (as built; recommended). (2) Also in the hero, under the buttons. (3) Also as the video's last line.
 
+About the video (asked with the script and storyboard, 29 Dec):
+
+3. **The voice.** (1) Words on screen and music only (recommended: most people meet a video with the sound off, and the saved file is complete). (2) A voice by Claude, with captions (warmer; the saved video file may come without the voice). (3) The owner speaks it (most personal; needs a recording, and puts the owner's voice on the site).
+4. **The shape.** (1) Wide, for the website and for video sites (recommended). (2) Wide, and later a tall one for phones.
+5. **The last line.** (1) The headline (recommended; as on the homepage). (2) The strength line as scene 6's title, above the numbers it rests on, with the headline still last.
+
 Done this way unless the owner says no: PExEasy's own catch and the limits on the homepage; a "check it" link on every claim; free point-and-click tools named as a fourth kind on the Why page; the video ends on the headline; the limits do not mention models of how infections spread; the survey number stays at the snapshot's 77% until the testing pass; the -ise suffix; the homepage is built with the Excel limit stated, and the lines are swapped the day the main chat says the live Excel model is built; the numbers against each kind of tool taken together go on the Why page only, with their caveat; the Why page names no tool, and its method note links to the survey's report in the repository, where the 26 are listed.
 
 ### With the main chat (29 Dec)
 
 - Told: the owner's Excel and spelling instructions; it confirmed both with the owner (above).
 - Answered its question on IPEN.Page's conventions: no -ise or -ize precedent there, only "Modelling"; no precedent for per cent, dates or quotation marks; its one public wording rule is no em dashes and no authoring notes; it writes "www.IPEN.Page".
-- Asked, no answer yet: whether any of the eight, or anything else on the features page, still waits for its tests in a way that should keep it off the homepage.
+- Asked: whether any of the eight, or anything else on the features page, still waits for its tests in a way that should keep it off the homepage. Its answer (29 Dec): none of the eight has had a full testing pass (the last was 22 Dec), but each was checked when built. Tests run once and passed: the reporting checklist, the HTA reference cases, severity weighting (its app card not yet tried in a browser), treatment switching (the rank-preserving model) and the age norms for utilities. Tests written, not yet run, each checked by a script against hand calculations: inflation and currency conversion, distributional cost-effectiveness analysis, treatment sequences. Its view: no need to hold any back, but do not tie "agrees with 11 packages" to them, and put the last three on the list for after the testing pass (done, below).
+- It is putting the -ise or -ize choice and the difference between the credit lines here and on IPEN.Page to the owner, and will pass on the answers.
+- Since this branch started, main changed `vignettes/articles/about.Rmd` and `developers.Rmd` among the site's files, and nothing this branch touches (checked on 29 Dec against `ca93551`).
 
-## Why PExEasy page (outline, draft 3)
+## Why PExEasy page (the outline of draft 3; built since, see "The Why page as built")
 
 1. The question every health system asks.
 2. Three ways to build a model, and what each costs you (long form, each kind's strengths first), with a fourth kind named: free point-and-click tools.
@@ -255,9 +372,25 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 10. When another tool is the better choice.
 11. Try it.
 
-## Launch video (concept, draft 3)
+## Launch video: script and storyboard (for the owner's approval; not yet made)
 
-About 75 seconds, seven scenes: the question; the model (costs, health, uncertainty); the three ways and their catches; the pieces (each exists somewhere, the bars; all five together: none); plain questions become a model that draws itself, checked as it grows; the proof (7,354 results, the R script); the end card with the headline. Script and storyboard after the homepage is approved; then the Motion artifact.
+**Working title:** The hard part should be the health economics. **Length:** about 75 seconds, seven scenes. **Shape:** wide (16:9), for the website. **How it tells:** the words on screen carry the whole story, so it works with the sound off; a calm score under it; a spoken voice is optional (see the questions below). **Look:** the site's own colours and typeface; PExEasy's real screens wherever the product is shown (the pictures in `pkgdown/assets/img`, from `tools/pex_site_shots.js`); other kinds of tool are drawn as plain shapes (a grid of cells, lines of code, a window with a key), never as a real product's screen or logo; no people are drawn.
+
+| # | Time | What you see | Words on screen | Voice (optional) |
+|---|---|---|---|---|
+| 1 | 0:00 to 0:08 | A new treatment arrives beside the old one. A bar of health gained grows; a price tag turns over and is higher. | "A new treatment works better. It costs more." then "Is it worth it?" | A new treatment works better than the old one, and costs more. Is it worth paying for? |
+| 2 | 0:08 to 0:18 | The question becomes a model: three health states and the arrows between them are drawn; costs and health add up along a time line; a cloud of points shows the uncertainty. | "Health systems answer with a model." then "What each choice costs. How much health it gains. How sure we can be." | Health systems answer with a model: what each choice costs, how much health it gains, and how sure we can be. |
+| 3 | 0:18 to 0:32 | Three panels arrive in turn. A grid of cells grows into many sheets with arrows between them. A page of code scrolls. A program window has a key hanging on it. | "Spreadsheets: familiar. Hard to follow as a model grows." then "Code: powerful. Only for people who program." then "Licensed programs: point and click. A paid licence for everyone who builds." | Until now there were three ways to build one. Spreadsheets are familiar, and get hard to follow as a model grows. Code is powerful, for those who program. Licensed programs need no code, but a paid licence for everyone who builds. |
+| 4 | 0:32 to 0:42 | Three signs stand before the model: the clinic, the evidence, the methods. Between them and the model is a wall made of code. The wall fades. | "Knowing the disease and the evidence should be enough." then "PExEasy takes away the programming, not the thinking." | The people who know the disease, the evidence and the methods should not have to be programmers. PExEasy takes away the programming, not the thinking. |
+| 5 | 0:42 to 0:58 | PExEasy's real screens, one flowing into the next: the step-by-step builder asks a question; the model's diagram draws itself; a check appears in plain words; the results arrive (the cost-effectiveness plane, the acceptability curve, the value of information); the R script and the report slide out. | "Answer plain questions." then "The model draws itself." then "Checked as you type." then "From the base case to the value of further research." then "The R code behind every number." | You answer plain questions, and the model draws itself, checked as you type. Run the analyses, from the base case to the value of further research. And keep the R code behind every number. |
+| 6 | 0:58 to 1:08 | Four signs, one for each kind of model, and a fifth joins them: the value of sample information. A counter runs through 26 tools and stops at none. Then the number 7,354. Then four short words. | "Four kinds of model and the value of sample information, in one tool." then "None of the 26 other tools we surveyed has all five." then "7,354 results agree with 11 established R packages." then "Free. Open source. In your browser." Small, at the bottom: "Survey of public documentation, December 2026. Details at pexeasy.ipen.page" | Four kinds of model and the value of sample information, in one tool: none of the 26 others we surveyed has all five. Its results agree with eleven established R packages. And it is free and open source, in your browser. |
+| 7 | 1:08 to 1:15 | The end card, held for a good three seconds. | "The hard part should be the health economics, not the code." then "PExEasy" and "pexeasy.ipen.page" | PExEasy. The hard part should be the health economics, not the code. |
+
+Every sentence in it is on the website with its source: the three catches (the Why page, "Three ways to build a model"), all five in none of the 26 and its date (the survey), 7,354 results and 11 packages (the validation article), free, open source and in the browser (the About page). The voice has about 150 words, a minute at a calm pace.
+
+What the tool that makes the video says about itself (read on 29 Dec): it writes the video as code that draws each frame; a finished video plays on its own page and can be saved as a video file; a spoken voice can be added, with captions, but "exported videos may not include the voice"; it will not draw another company's product or logo, and it uses the product's real screens where a product is shown.
+
+Questions for the owner are in "Questions for the owner" (the voice, the shape, the last line). After approval: the video is made with the Motion artifact type, shown to the owner, and only then does the homepage get a link to it.
 
 ## To update after the testing pass (and after the live Excel model)
 
@@ -280,7 +413,14 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | The list for health economists | Section 8 | Only items on the features page | Features built since pass their tests and join the features page | The features page |
 | First download and offline | Hero line; Why page | Works offline after the first visit | The web checks of the release | `check_pexeasy_live.js` |
 | Spelling | All new copy is UK; the existing sections, the app's text and the screenshots are US | Mixed | The main chat's spelling sweep is merged | Existing sections reworded by the sweep; screenshots retaken with `tools/pex_site_shots.js` once the app's text has changed |
-| The video | Its numbers and scenes | Not made | Any number above changes | The same sources |
+| Three of the eight wait for their tests | Section 5 chips; Why page `#eight` ("each of the eight was checked when it was built") | Inflation and currency conversion, distributional cost-effectiveness analysis and treatment sequences: tests written, not yet run, each checked by a script against hand calculations; severity weighting's app card not yet tried in a browser | The testing pass | Passed: nothing to change. Failed and not mended before the release: take the item out of the eight (the count "8" is in section 5's third number, its heading and the Why page) |
+| "Agrees with 11 packages" and the eight | Homepage proof card; Why page `#checked` | The Why page says the eight are not part of that comparison | Never tie the two, unless the cross-check is extended to them | `tools/pex_crossvalidate.R` |
+| The Why page's typed numbers (it has no R code) | `why.Rmd`, `#measured`: 365, 259, 106, 194, 190 of 476; the pieces 9, 7, 6, 5, 4, 2, 1, 1; 194 to 350, at most 33, four tools none; the table by kind; 122 and 70; the table by area; in full only, 7 of 14 and the seven pairs; the checks 53 of 60, 5, 2, 4 of 49, 6; 243, 291, 287 against 259; 2,745 features before merging; the first survey's 25 tools | The snapshot of 26 Dec | The survey is rerun or its marks are updated | `matrix.csv` through the recount script under "Tools survey 2" above; `REPORT.md` section 3.6 for the checks |
+| The comparison's cells for licensed tools | `why.Rmd`, `#compare` | "One-way analysis in 4 of the 6 we surveyed, probabilistic analysis in 3"; "sample information in none we surveyed"; "one program documents all four kinds" | A rerun, or a vendor's documentation changes | `matrix.csv`, features G01 and the probabilistic analysis, B01, B02, A01, C04, I17 to I23 |
+| List prices | `why.Rmd`, licensed programs | US$660 and US$760 a year; US$2,900 to US$4,790 a year; read on 25 December 2026 | Before the release, and once a year | The vendors' own pages (`notes/tools-comparison.md` has what was read) |
+| Live spreadsheet model, on the Why page | `why.Rmd`: "From spreadsheets" in `#from`, the row "Files for HTA bodies", the answer "Will my HTA body accept it?", the first limit | "Not yet" | The main chat builds and checks it | Reword all four |
+| About page's licence heading | The homepage's fine print links to `articles/about.html#license` | US spelling | The spelling sweep renames the heading | The new id |
+| The video | Its numbers and scenes | Script and storyboard written, not made | The owner approves; any number above changes | The same sources |
 
 ## What changed
 
@@ -298,9 +438,17 @@ The main chat folds this into its plan when it merges the branch. Each line name
 
 After the owner's answers (29 Dec): section 5's heading lost its first sentence; the strength line is the owner's; the three cards were reworded where the check of the references showed a clause with no source (see "The owner's answers of 29 Dec").
 
+Built (29 Dec, evening): the copy became the pages (see "Built on the branch"). Against the copy of draft 3 the built pages differ in three sentences corrected against their sources, in the comparison cells that now give counts, and in the tables' behaviour on a phone.
+
 Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences for outsiders; "good at" and "the catch" for each kind; "you bring, PExEasy does"; the limits on the homepage; a link on every claim.
 
 ## Changed files
 
+- `pkgdown/index.md` (the homepage, rewritten)
+- `pkgdown/extra.css` (new rules; nothing removed)
+- `_pkgdown.yml` (one menu entry)
+- `vignettes/articles/why.Rmd` (new)
 - `notes/side-homepage.md` (this file)
 - `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
+
+Nothing else was touched: no file in `R/`, `src/`, `tests/`, `.github/`, `.claude/`, and not `DECISIONS.md`, `NEWS.md`, `notes/progress.md`, `README.md` or the other articles. For the merge: both notes files move with the others (on main `notes/` is `dev/`); the Why page links to the survey's report at its place on main (`dev/surveys/tools-survey-2/REPORT.md`).

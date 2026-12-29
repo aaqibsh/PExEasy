@@ -25,6 +25,8 @@ footer:
 navbar:
   title: "PExEasy"
   left:
+    - text: "Why PExEasy"
+      href: articles/why.html
     - text: "Features"
       href: articles/features.html
     - text: "Examples"

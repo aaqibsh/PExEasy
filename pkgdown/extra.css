@@ -20,11 +20,18 @@
   margin: 0 0.5rem;
 }
 .navbar a.nav-link[href$="app/index.html"]:hover { background: var(--pex-blue-dark); }
+/* With "Why PExEasy" the menu is one entry longer: on a small laptop its
+   entries stay on one line, and the version number makes room. */
+.navbar .nav-link { white-space: nowrap; }
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .navbar .nav-text { display: none; }
+}
 
 /* The home page spans the width of the page, without pkgdown's sidebar
    (home: sidebar: FALSE leaves its column empty) or its page header. */
 .template-home .row > main { max-width: 100%; width: 100%; flex: 0 0 100%; hyphens: manual; }
-.pex-eyebrow, .pex-hero-title, .pex-hero-lead, .pex-section-title, .pex-cta h2 { text-wrap: balance; }
+.pex-eyebrow, .pex-hero-title, .pex-hero-lead, .pex-section-title, .pex-cta h2,
+.pex-strength, .pex-lede, .pex-claim p, .pex-who-card h3 { text-wrap: balance; }
 .template-home .row > aside { display: none; }
 .template-home .page-header { border: none; min-height: 0; margin: 0; padding: 0; }
 
@@ -60,6 +67,7 @@
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
+.pex-hero-points { font-size: 0.95rem; font-weight: 600; color: var(--pex-ink); margin: 0 0 0.6rem; }
 .pex-hero-note { font-size: 0.9rem; color: var(--pex-muted); margin: 0; }
 .pex-hero-note i { color: var(--pex-blue); margin-right: 0.3rem; }
 
@@ -197,6 +205,253 @@
 
 .pex-fineprint { font-size: 0.85rem; color: var(--pex-muted); text-align: center; margin-bottom: 2rem; }
 
+/* The home page's story: why it matters, the three ways to build a model,
+   what PExEasy takes over, the survey's numbers, who it is for, what is
+   inside, the proof and the limits. A link to a section stops below the
+   fixed menu. */
+.pex-section[id] { scroll-margin-top: 5rem; }
+.pex-hero-points a, .pex-note a, .pex-way a, .pex-who-card a, .pex-smallprint a { font-weight: 600; }
+
+.pex-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pex-blue-dark);
+  text-align: center;
+  margin: 0 0 0.6rem;
+}
+.pex-kicker-muted { color: var(--pex-muted); margin-bottom: 1.5rem; }
+.pex-section-title-big { font-size: clamp(1.8rem, 3.4vw, 2.5rem); margin-bottom: 1rem; }
+.pex-lede {
+  max-width: 46rem;
+  margin: -1rem auto 2rem;
+  text-align: center;
+  color: var(--pex-muted);
+  font-size: 1.1rem;
+}
+.pex-section-title-big + .pex-lede { margin-top: 0; }
+.pex-note { text-align: center; color: var(--pex-muted); font-size: 0.95rem; margin: 1.5rem 0 0; }
+.pex-note-strong { color: var(--pex-ink); font-weight: 600; font-size: 1.1rem; }
+.pex-tag {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--pex-muted);
+  margin: 0 0 0.35rem;
+}
+.pex-tag-good { color: var(--pex-blue-dark); }
+.pex-tag-catch { color: #a8440f; }
+
+.pex-why {
+  list-style: none;
+  counter-reset: pex-why;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+}
+.pex-why li {
+  counter-increment: pex-why;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  font-size: 1.05rem;
+}
+.pex-why li::before {
+  content: counter(pex-why);
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pex-blue);
+  margin-bottom: 0.6rem;
+}
+.pex-why li:last-child { background: var(--pex-blue-soft); border-color: var(--pex-blue); font-weight: 600; }
+
+.pex-way {
+  height: 100%;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem;
+  background: #fff;
+}
+.pex-way h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.9rem; }
+.pex-way-good { margin-bottom: 1rem; }
+.pex-way-catch { color: var(--pex-muted); margin: 0; }
+.pex-way-us { height: auto; margin-top: 1.5rem; background: var(--pex-blue-soft); border-color: var(--pex-blue); }
+.pex-way-us h3 { font-size: 1.3rem; }
+.pex-way-points {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem 2rem;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+@media (min-width: 576px) { .pex-way-points { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 992px) { .pex-way-points { grid-template-columns: repeat(3, 1fr); } }
+.pex-way-us-catch { margin: 0; }
+.pex-way-us-catch .pex-tag { margin-right: 0.4rem; }
+
+.pex-swap {
+  height: 100%;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem;
+  background: #fff;
+}
+.pex-swap-us { background: var(--pex-blue-soft); border-color: var(--pex-blue); }
+.pex-swap ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.pex-swap li { padding: 0.6rem 0; border-top: 1px solid var(--pex-line); }
+.pex-swap-us li { border-top-color: #cfe0f5; }
+.pex-swap li:first-child { border-top: none; padding-top: 0; }
+.pex-swap li:last-child { padding-bottom: 0; }
+
+.pex-bars {
+  max-width: 56rem;
+  margin: 0 auto 1.5rem;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem 1.75rem;
+  background: #fff;
+}
+.pex-bars ul { list-style: none; padding: 0; margin: 0.75rem 0 0; }
+.pex-bars li { display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0; }
+.pex-bar-label { flex: 0 0 min(21rem, 45%); }
+.pex-bar { flex: 1 1 auto; height: 0.75rem; border-radius: 999px; background: var(--pex-blue-soft); overflow: hidden; }
+.pex-bar > span { display: block; height: 100%; min-width: 0.75rem; border-radius: 999px; background: var(--pex-blue); }
+.pex-bar-count { flex: 0 0 4.2rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.pex-claim {
+  text-align: center;
+  background: var(--pex-blue-soft);
+  border: 1px solid var(--pex-blue);
+  border-radius: var(--pex-radius);
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  margin: 0 0 3rem;
+}
+.pex-claim p { max-width: 48rem; margin: 0 auto 0.75rem; font-size: 1.05rem; }
+.pex-claim .pex-claim-big { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; line-height: 1.2; color: var(--pex-ink); }
+.pex-claim .pex-claim-us { font-weight: 700; color: var(--pex-blue-dark); margin-bottom: 1rem; }
+
+.pex-chips { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0; margin: 0; }
+.pex-chips li {
+  border: 1px solid #c5d9f2;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  background: #fff;
+  color: var(--pex-blue-dark);
+  font-size: 0.95rem;
+}
+.pex-claim .pex-chips { max-width: 54rem; margin: 0 auto; }
+.pex-chips-soft { justify-content: flex-start; }
+.pex-chips-soft li { background: var(--pex-blue-soft); border-color: var(--pex-blue-soft); }
+
+.pex-strength {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  margin: 0 0 0.6rem;
+}
+.pex-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+}
+.pex-figure {
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.25rem 1.5rem 1.4rem;
+  background: #fff;
+}
+.pex-figure-number { display: block; font-size: 2.6rem; font-weight: 700; line-height: 1.2; color: var(--pex-ink); }
+.pex-figure-label { display: block; color: var(--pex-muted); }
+.pex-figure-us { background: var(--pex-blue); border-color: var(--pex-blue); }
+.pex-figure-us .pex-figure-number, .pex-figure-us .pex-figure-label { color: #fff; }
+.pex-eight {
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.5rem 1.75rem;
+  background: #fff;
+  margin: 0 0 1.25rem;
+}
+.pex-eight .pex-tag { margin-bottom: 0.9rem; }
+.pex-smallprint { max-width: 56rem; margin: 0 auto; text-align: center; font-size: 0.85rem; color: var(--pex-muted); }
+
+.pex-who { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+.pex-who-card {
+  grid-column: span 2;
+  border: 1px solid var(--pex-line);
+  border-radius: var(--pex-radius);
+  padding: 1.25rem 1.4rem;
+  background: #fff;
+}
+.pex-who-card:nth-child(n + 4) { grid-column: span 3; }
+.pex-who-card h3 { font-size: 1.05rem; font-weight: 700; }
+.pex-who-card p { color: var(--pex-muted); margin: 0; }
+@media (min-width: 1200px) {
+  .pex-who { grid-template-columns: repeat(5, 1fr); }
+  .pex-who-card, .pex-who-card:nth-child(n + 4) { grid-column: span 1; }
+}
+@media (max-width: 767px) {
+  .pex-who { grid-template-columns: 1fr; }
+  .pex-who-card, .pex-who-card:nth-child(n + 4) { grid-column: span 1; }
+}
+
+/* The list for health economists, on the dark ground of the closing call. */
+.pex-inside {
+  background: var(--pex-ink);
+  border-radius: calc(var(--pex-radius) * 1.5);
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 4vw, 2.5rem);
+}
+.pex-inside .pex-kicker { color: #9ec5f4; }
+.pex-inside .pex-section-title { color: #fff; margin-bottom: 0.6rem; }
+.pex-inside .pex-lede { color: #c9d2dc; margin-top: 0; }
+.pex-inside-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem 2.5rem;
+  margin: 0 0 2rem;
+}
+@media (min-width: 576px) { .pex-inside-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 992px) { .pex-inside-grid { grid-template-columns: repeat(3, 1fr); } }
+.pex-inside-grid h3 { font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: 0.6rem; }
+.pex-inside-grid ul { list-style: none; padding: 0; margin: 0; }
+.pex-inside-grid li { padding: 0.5rem 0; border-top: 1px solid #36424f; color: #dbe2ea; font-size: 0.95rem; }
+
+.pex-panel .pex-checks-2 { margin-top: 1rem; }
+@media (min-width: 992px) { .pex-checks-2 { columns: 2; column-gap: 3rem; } }
+.pex-checks-2 li { break-inside: avoid; }
+
+.pex-limits { list-style: none; max-width: 52rem; padding: 0; margin: 0 auto; }
+.pex-limits li { padding: 0.9rem 0; border-top: 1px solid var(--pex-line); color: var(--pex-muted); }
+.pex-limits li:first-child { border-top: none; }
+.pex-limits strong { color: var(--pex-ink); }
+
+/* The Why PExEasy page: its wide tables scroll sideways on a narrow screen,
+   and PExEasy's column of the comparison is tinted. */
+.pex-scroll { overflow-x: auto; }
+.pex-scroll table {
+  display: table;
+  overflow: visible;
+  min-width: 46rem;
+  font-size: 0.92rem;
+  hyphens: manual;
+}
+.pex-scroll-narrow table { min-width: 30rem; }
+.pex-compare th:last-child, .pex-compare td:last-child { background: var(--pex-blue-soft); }
+.pex-compare th:first-child, .pex-compare td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bs-body-bg, #fff);
+}
+
 /* The examples page: a grid of cards, each opening its model in the app. */
 .pex-examples {
   display: grid;
@@ -219,6 +474,10 @@
 
 @media (max-width: 575px) {
   .pex-eyebrow { font-size: 0.72rem; letter-spacing: 0.05em; }
+  .pex-bars { padding: 1.1rem 1.1rem; }
+  .pex-bars li { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+  .pex-bar-label { flex: 1 1 100%; }
+  .pex-figure-number { font-size: 2.1rem; }
   .pex-stat { padding: 0.9rem 1rem; }
   .pex-stat-number { font-size: 1.6rem; }
 }
