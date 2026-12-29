@@ -18,8 +18,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   stages, a pull request each. Stage 1 (29 December): `pex_write_xlsx(live =
   TRUE)` and the app's button write Markov, partitioned survival and decision
   tree base cases; `tools/check_xlsx_live.R` matches LibreOffice cell by cell
-  for 13 examples. Next, stage 2: tunnels, rates, the floor, utility norms,
-  cycles of several lengths, surv_from_tp().
+  for 13 examples. Stage 2 (29 December): the rest of the cohort engine
+  (rates and the exact correction, tunnels, the general population's risk of
+  death, utility norms, cycles of several lengths, surv_from_tp()), checked
+  for 14 examples and 14 models made from them. Next, stage 3: the DSA and
+  PSA by Excel's data tables.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

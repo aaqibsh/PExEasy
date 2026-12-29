@@ -51,11 +51,24 @@ Stage 1: the machinery, the translator, and the base case of Markov, partitioned
 - Result (29 December 2026). Built as planned in R/pex_xlsx_live_f.R and R/pex_xlsx_live_sheets_f.R, with the app's button "Download live workbook (.xlsx)". Values on entry and at the start, strategies' own starting shares and Simpson's rule came in stage 1 too; the refusals are now tunnels, rates, the floor, utility norms, cycles of several lengths, the exact correction, curves built with surv_from_tp() and confidential values; a model's subgroups are left out with a note, as pex_run() leaves them out of the base case. tools/check_xlsx_live.R: 13 examples passed (every formula cell matches LibreOffice's recalculation, worst relative difference 6e-14; totals match pex_run(), worst 4e-15), sick_sicker_time refused. Tests written and run once: test-pex_xlsx_live_f.R (20 passed) and test-pex_xlsx_live_sheets_f.R (13 passed); test-pex_xlsx_f.R still passes (33).
 - Stage 2 next: tunnels, rates (matrix exponential in blocks), the floor, utility norms, cycles of several lengths, the exact correction, surv_from_tp().
 
+Stage 2: the rest of the cohort engine.
+- Specification and plan. Rates: a sheet of matrices per strategy computing exp(A) as `.pex_rates_expm()` does (scaling by 2^s with s computed in the workbook, Taylor polynomial of degree 14 by Horner's rule, s squarings, 3 spare squarings and a check), with J = phi1(A) for the exact correction; a block per cycle when anything changes between cycles. The general population's risk of death: rates and cumulative hazards on Live tables, the age, cumulative hazard and probability of death per cycle on Live cycles, the transitions raised to it on each strategy's sheet (rates: on the matrices; partitioned survival: curves kept at most 1 - g of their last value). Utility norms: the factor per cycle on Live cycles. Cycles of several lengths: times and lengths fixed, cycle_length per cycle. Tunnels: people by cycle in the state, transitions and values by cycle in the state (a row, or a column per cycle in the state when they change with the cycle too), Live time in state. surv_from_tp(): probabilities and running products on Live boundaries. The strategy sheet moves to R/pex_xlsx_live_cohort_f.R.
+- Plan review against D384: the engine's arithmetic, step for step; Excel 2010 functions; no array formulas; the check covers each feature with models made from the examples, as no example uses rates, the floor, norms, cycles of several lengths or surv_from_tp().
+- Result (29 December 2026). Built as planned. The check found two things, both fixed: values on entry computed as a state's share less those who stayed subtract numbers close to 1 in long models, where LibreOffice (as Excel) gives 0 for numbers agreeing to 15 digits; arrivals now count the moves in (in a partitioned survival model, the fall of the last curve). And stage 1's table of cycles had two empty header labels for models without values on entry or rows of complements that change, which put the later headers out of place; fixed. tools/check_xlsx_live.R: 14 examples (sick_sicker_time now written) and 14 models made from them passed, every formula cell (up to 43,729 a workbook, worst relative difference 1.3e-13) and every total (worst 4e-15). test-pex_xlsx_live_sheets_f.R run once: passed (the tunnel example and a rates model with the exact correction and the floor added to the totals' test; the refusal test now uses a simulation).
+- Stage 3 next: the DSA and PSA by Excel's data tables, the CEAC and EVPI.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 2 (29 December 2026, D384; the decision's
+stage 2 changes the expected result):
+- test-pex_xlsx_live_sheets_f.R, "a live workbook keeps its inputs for
+  pex_read_xlsx() and refuses what it cannot write": the tunnel example
+  (sick_sicker_time) is written now, so the refusal is checked on a
+  simulation (markov_sim, "is not written yet"). Run and passing.
 
 UK spelling and the credit note (29 December 2026, D382, D383; wording):
 - test-pex_app_f.R, "the About card says who made PExEasy": the new credit
