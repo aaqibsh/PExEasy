@@ -29,8 +29,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Markov models and treatment sequences checked; 4b (29 December) severity
   weights and the distributional analysis live; 4c (29 December) system
   dynamics models, solved step by step in the workbook as by PExEasy's
-  solver, checked for four models; next 4d, networks and influence diagrams,
-  then Markov decision processes.
+  solver, checked for four models; 4d (29 December) Bayesian networks and
+  influence diagrams (probabilities, joint table, query with evidence, the
+  decision tree rolled back), checked for four networks; next 4e, Markov
+  decision processes, then POMDPs, reinforcement learning and access to care
+  as numbers.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

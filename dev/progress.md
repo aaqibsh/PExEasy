@@ -85,6 +85,12 @@ Stage 4c: system dynamics live.
 - For the testing pass: (1) test-pex_sd_f.R, "a stock that empties at a constant rate matches its closed form", fails with the committed solver too: its tolerance 1e-8 is below Runge-Kutta's error at a step of 0.125 (5e-8), a test written but not run (D157). (2) `pex_sd_run()`'s summary writes the total of the cost outcomes over the column of an outcome named cost (and likewise effect), while cost_undisc stays that outcome's own. (3) Seen by the side chat in the live app: a Markov model from *Build a model step by step*, Sensitivity > PSA, the table psa_summary showed "Error: figure margins too large" right after Run PSA.
 - Stage 4d next: networks and influence diagrams.
 
+Stage 4d: networks and influence diagrams live.
+- Specification and plan. `pex_write_xlsx()` takes a network from `pex_network()` (R/pex_xlsx_live_net_f.R): a workbook of its own (tables, the query or the solution) and with `live = TRUE` Live probabilities (table, noisy-OR and noisy-MAX nodes, as PExEasy makes them), Live values, Live joint (every combination of states and options, refused above 4,096), Live query (evidence as likelihoods) for a network, and for an influence diagram Live tree (the equivalent decision tree rolled back as `.pex_net_solve_order()` does, every branch written) and Live results. The app's network page gets a "Live workbook (.xlsx)" button (its evidence and willingness to pay). The check writes the two examples, the diagnosis network with evidence (a state seen and soft evidence) and an influence diagram with noisy-MAX, a first decision that observes a node, a revealed node, three options and a restriction.
+- Plan review against D384: inference by sums over the joint table, equal to variable elimination to rounding; the structure (nodes, links, restrictions, the order of the decisions) fixed when written, said so.
+- Result (29 December 2026): `tools/check_xlsx_live.R` passes for the four on the first run (up to 638 cells; 0 differ; worst relative difference 3.2e-15; the strategies and the policy's value against `pex_network_solve()`, worst 2.1e-16). The app's button run once through `shiny::testServer()`. Tests run once: test-pex_xlsx_live_net_f.R (new) 5 passed; test-pex_network_f.R 18 passed.
+- Stage 4e next: Markov decision processes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
