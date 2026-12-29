@@ -56,6 +56,10 @@
 #' a step, ramp or pulse changes, is fixed when the workbook is written. A
 #' system dynamics model takes only `file` and `live`.
 #'
+#' A result of [pex_access()] gets a workbook of numbers: the overall and
+#' regional access, each area's assigned facility and travel time, the travel
+#' times to every facility and the patient data for a simulation.
+#'
 #' So does a Bayesian network or influence diagram ([pex_network()]): its
 #' tables, a network's probabilities from [pex_network_query()] and an
 #' influence diagram's strategies, policy and paths from
@@ -117,7 +121,8 @@
 #' holds (32,767 characters) is cut, with a warning.
 #'
 #' @param model A PExEasy model (see [pex_model()]), a system dynamics model
-#'   (see [pex_sd_model()]) or a network (see [pex_network()]).
+#'   (see [pex_sd_model()]), a network (see [pex_network()]) or a result of
+#'   [pex_access()].
 #' @param file Path of the workbook to write, usually ending in `.xlsx`.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
@@ -130,8 +135,9 @@
 #'   this model, each on a sheet.
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
-#' @param mdp Optional result of [pex_mdp()] for this model: its policy and
-#'   values, and with `live = TRUE` Live MDP (see Details).
+#' @param mdp Optional result of [pex_mdp()], [pex_pomdp()] or [pex_rl()] for
+#'   this model: its tables, and for [pex_mdp()]'s with `live = TRUE` Live MDP
+#'   (see Details).
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
@@ -165,6 +171,15 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     writeBin(.pex_sd_xlsx(model, live), file)
     return(invisible(file))
   }
+  # So has an access to care result, as numbers (D384).
+  if (inherits(model, "pex_access")) {
+    if (isTRUE(live)) {
+      stop("pex_write_xlsx(): an access to care result is written as numbers; leave out ",
+           "live = TRUE.", call. = FALSE)
+    }
+    writeBin(.pex_access_xlsx(model), file)
+    return(invisible(file))
+  }
   # So has a Bayesian network or influence diagram (D384).
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
@@ -187,8 +202,9 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
   .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
   .pex_check_price_results(price_curve, headroom, implementation, model, "pex_write_xlsx")
-  if (!is.null(mdp) && !inherits(mdp, "pex_mdp")) {
-    stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp() for this model.", call. = FALSE)
+  if (!is.null(mdp) && !inherits(mdp, c("pex_mdp", "pex_pomdp", "pex_rl"))) {
+    stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp(), pex_pomdp() or pex_rl() for ",
+         "this model.", call. = FALSE)
   }
   res <- pex_run(model)
   writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
@@ -334,13 +350,29 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     add("DCEA groups", extra$dcea$groups,
         "Each group's shares, gains, losses and net health benefit, for each strategy.")
   }
-  if (!is.null(extra$mdp)) {
-    add("MDP policy", extra$mdp$policy,
+  x <- extra$mdp
+  if (inherits(x, "pex_mdp")) {
+    add("MDP policy", x$policy,
         paste("The best policy (pex_mdp()): the strategy chosen in each state and cycle and its",
               "margin over the next best, in net benefit per person from that cycle on."))
-    add("MDP values", extra$mdp$values,
+    add("MDP values", x$values,
         paste("The cost, QALYs and net benefit of the best policy and of each strategy",
               "followed throughout."))
+  } else if (inherits(x, "pex_pomdp")) {
+    add("POMDP values", x$values,
+        paste("The best policy by what is seen (pex_pomdp()), the policy if the states were",
+              "seen and each strategy followed throughout: cost, QALYs, net benefit."))
+    add("POMDP shares", x$shares, "The share of the cohort on each strategy in each cycle.")
+    add("POMDP trace", data.frame(cycle = seq_len(nrow(x$trace)) - 1L, x$trace,
+                                  check.names = FALSE),
+        "The cohort's shares in each state under the policy.")
+  } else if (inherits(x, "pex_rl")) {
+    add("RL policy", x$policy,
+        paste("The policy learned by simulation (pex_rl()): the strategy in each state and",
+              "cycle and the people who reached it."))
+    add("RL values", x$values,
+        "The learned policy's and the best policy's cost, QALYs and net benefit.")
+    add("RL learning", x$curve, "The policy's net benefit as the episodes went on.")
   }
   if (!is.null(extra$price_curve)) {
     x <- extra$price_curve
@@ -697,4 +729,25 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
   })
   names(sheet_parts) <- paste0("xl/worksheets/sheet", k, ".xml")
   .pex_zip_raw(c(parts, sheet_parts))
+}
+
+# The workbook of an access to care result (pex_access()), as raw bytes: its
+# tables as numbers (D384, stage 4f).
+.pex_access_xlsx <- function(a) {
+  times <- data.frame(area = rownames(a$times) %||% seq_len(nrow(a$times)), a$times,
+                      check.names = FALSE, row.names = NULL)
+  sheets <- list(Overall = a$overall, `By region` = a$by_region, Assignment = a$assignment,
+                 `Travel times` = times, `Patient data` = a$patient_data)
+  sheets <- Filter(\(d) !is.null(d) && nrow(d) > 0L, sheets)
+  about <- c(Overall = "The share of the people within the threshold and the travel times.",
+             `By region` = "The same for each region.",
+             Assignment = "Each area's facility and its travel time.",
+             `Travel times` = "The travel time in minutes from each area to each facility.",
+             `Patient data` = "Each area's weight and travel time, for a simulation.")
+  head <- data.frame(
+    Item = c("Type", "Written", "Threshold (minutes)", names(sheets)),
+    Value = c("Access to care", paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ",
+                                       .pex_version()),
+              format(a$threshold), unname(about[names(sheets)])))
+  .pex_xlsx(c(list(About = head), sheets))
 }

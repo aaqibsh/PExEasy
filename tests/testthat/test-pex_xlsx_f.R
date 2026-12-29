@@ -106,3 +106,17 @@ test_that("pex_write_results_json writes every table of results (item 235)", {
   expect_true(all(c("Results", "Incremental", "Trace") %in% names(x$tables)))
   expect_equal(x$tables$Results$cost, pex_run(m)$summary$cost)
 })
+
+test_that("pex_write_xlsx() writes a policy learned and access to care as numbers (D384)", {
+  m <- pex_example("hiv")
+  rl <- pex_rl(m, episodes = 500, batch = 100)
+  sheets <- .pex_xlsx_sheets(m, pex_run(m), dsa = NULL, scenarios = NULL, psa = NULL,
+                             note = NULL, extra = list(mdp = rl))
+  expect_true(all(c("RL policy", "RL values", "RL learning") %in% names(sheets)))
+  expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), mdp = list()), "pex_rl")
+  ex <- pex_access_example()
+  a <- do.call(pex_access, ex[intersect(names(ex), names(formals(pex_access)))])
+  f <- tempfile(fileext = ".xlsx")
+  expect_identical(pex_write_xlsx(a, f), f)
+  expect_error(pex_write_xlsx(a, f, live = TRUE), "written as numbers")
+})

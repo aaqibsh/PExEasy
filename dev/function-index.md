@@ -1266,19 +1266,20 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L146–202] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L405–428] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L432–453]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L208–223]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L228–378]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L457–494]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L498–512]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L515]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L519–529]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L533–543]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L549–584]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L589–620]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L627–700]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `pex_write_xlsx()` [L152–218] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L437–460] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L464–485]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L224–239]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L244–410]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L489–526]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L530–544]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L547]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L551–561]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L565–575]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L581–616]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L621–652]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L659–732]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `.pex_access_xlsx()` [L736–753]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1556,7 +1557,7 @@
 
 **`R/pex_app_sd_f.R`** — The app's pages System dynamics and Access to care
 - `.pex_sd_ui()` [L6–70] / `.pex_sd_server()` [L72–188]: the model as tables, run, plot, values over time, PSA and CEAC
-- `.pex_access_ui()` [L190–238] / `.pex_access_server()` [L240–356]: areas, facilities and roads as tables, access, map, patient data and the sites to open
+- `.pex_access_ui()` [L190–239] / `.pex_access_server()` [L241–365]: areas, facilities and roads as tables, access, map, patient data and the sites to open
 
 **`R/pex_spatial_f.R`** — Access to care (item 145, its spatial part)
 - `pex_road_network()` [L28–64]: links and nodes (faster of parallel links); `print.pex_road_network()` [L67–70]; `.pex_sp_flag()` [L74–84]: yes or no columns

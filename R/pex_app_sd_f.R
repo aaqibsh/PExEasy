@@ -221,7 +221,8 @@
     .pex_table_div("acc_regions"),
     shiny::div(class = "pex-inline",
                shiny::downloadButton("acc_download", "Patient data for a simulation (CSV)",
-                                     class = "pex-btn-inline")),
+                                     class = "pex-btn-inline"),
+               shiny::downloadButton("acc_xlsx", "Results (.xlsx)", class = "pex-btn-inline")),
     .pex_plot_output("acc_map", 520),
     bslib::card(
       bslib::card_header("Sites that serve people best"),
@@ -315,6 +316,14 @@
     a <- result()
     if (!is.null(a)) plot(a, sites = chosen())
   })
+  output$acc_xlsx <- shiny::downloadHandler(
+    filename = "access_to_care.xlsx",
+    content = function(file) {
+      a <- result()
+      writeBin(if (is.null(a)) .pex_xlsx(list(About = data.frame(
+        Item = "Not written", Value = "Compute the access first."))) else .pex_access_xlsx(a),
+        file)
+    })
   output$acc_download <- shiny::downloadHandler(
     filename = "patient_data_travel.csv",
     content = function(file) {

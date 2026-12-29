@@ -6593,11 +6593,11 @@
     # The best policy of a Markov model (item 146), kept with the version it
     # ran on.
     mdp_res <- shiny::reactiveVal(NULL)
-    # The best policy for the workbooks, when the last run found one (not a
-    # POMDP's or reinforcement learning's, nor a message).
+    # The policy for the workbooks, when the last run found one (not a
+    # message): a best policy, one by what is seen or one learned.
     mdp_now <- function() {
       r <- fresh(mdp_res())
-      if (inherits(r, "pex_mdp")) r
+      if (inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl"))) r
     }
     shiny::observe({
       s <- model()$strategies$name

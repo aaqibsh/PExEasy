@@ -107,7 +107,7 @@
   .pex_xl_budget(model, prep, wb, base)
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
-  if (model$type == "markov") .pex_xl_mdp(model, prep, wb, base, mdp)
+  if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
   .pex_xl_runs(model, prep, wb, base, dsa, psa)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }

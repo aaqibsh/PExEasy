@@ -34,8 +34,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   decision tree rolled back), checked for four networks; 4e (29 December)
   Markov decision processes (rewards per state and cycle from the strategy
   sheets, backward induction, the policy run forward), checked for ten
-  models; next 4f, POMDPs, reinforcement learning and access to care as
-  numbers.
+  models; 4f (29 December) POMDPs, reinforcement learning and access to care
+  as numbers; next stage 5, small macro functions where formulas cannot, then
+  stage 6, simulations by a macro that replays PExEasy's random numbers.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

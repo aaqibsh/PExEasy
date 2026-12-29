@@ -97,6 +97,11 @@ Stage 4e: Markov decision processes live.
 - Result (29 December 2026): `tools/check_xlsx_live.R` passes for the ten on the first run (up to 28,822 cells; 0 differ; worst relative difference 1.2e-12, in a margin; values against `pex_mdp()`, worst 4.5e-15). The app's two downloads run once through `shiny::testServer()`. Tests run once: test-pex_xlsx_live_mdp_f.R (new) 4 passed; test-pex_xlsx_live_sheets_f.R 21, test-pex_xlsx_f.R 33, test-pex_mdp_f.R 13.
 - Stage 4f next: POMDPs, reinforcement learning and access to care as numbers.
 
+Stage 4f: POMDPs, reinforcement learning and access to care as numbers.
+- Specification and plan. `pex_write_xlsx(mdp =)` takes `pex_pomdp()` and `pex_rl()` results too (value sheets); `pex_write_xlsx(pex_access(...), file)` writes an access workbook (refusing `live = TRUE`); the app passes its policy card's last result and gets a "Results (.xlsx)" button on the access page.
+- Result (29 December 2026): the POMDP, learned policy and access workbooks written; test-pex_xlsx_f.R 37 passed (4 new expectations in one new test).
+- Stage 5 next: small macro functions where formulas cannot (the macro file, its code also as text).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

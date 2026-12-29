@@ -23,7 +23,8 @@ pex_write_xlsx(
 }
 \arguments{
 \item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}), a system dynamics model
-(see \code{\link[=pex_sd_model]{pex_sd_model()}}) or a network (see \code{\link[=pex_network]{pex_network()}}).}
+(see \code{\link[=pex_sd_model]{pex_sd_model()}}), a network (see \code{\link[=pex_network]{pex_network()}}) or a result of
+\code{\link[=pex_access]{pex_access()}}.}
 
 \item{file}{Path of the workbook to write, usually ending in \code{.xlsx}.}
 
@@ -44,8 +45,9 @@ and its groups.}
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model, each on a sheet.}
 
-\item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}} for this model: its policy and
-values, and with \code{live = TRUE} Live MDP (see Details).}
+\item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}}, \code{\link[=pex_pomdp]{pex_pomdp()}} or \code{\link[=pex_rl]{pex_rl()}} for
+this model: its tables, and for \code{\link[=pex_mdp]{pex_mdp()}}'s with \code{live = TRUE} Live MDP
+(see Details).}
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
@@ -107,6 +109,10 @@ stocks of their own, and the outcomes discounted continuously at the rate
 in Settings) and Live SD results. The time grid, including the times where
 a step, ramp or pulse changes, is fixed when the workbook is written. A
 system dynamics model takes only \code{file} and \code{live}.
+
+A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
+regional access, each area's assigned facility and travel time, the travel
+times to every facility and the patient data for a simulation.
 
 So does a Bayesian network or influence diagram (\code{\link[=pex_network]{pex_network()}}): its
 tables, a network's probabilities from \code{\link[=pex_network_query]{pex_network_query()}} and an
