@@ -18,6 +18,26 @@
 #' every part of the inputs that this type of model uses, empty ones with
 #' their column names, and no results.
 #'
+#' With `live = TRUE`, the workbook also has sheets whose cells are Excel
+#' formulas that compute the base case as PExEasy does (D384): Live
+#' parameters (each parameter's value used, linked to its input on the
+#' parameters sheet), Live calculations, Live tables, Live cycles (each
+#' cycle's time and discount factors), a sheet per strategy (its transitions
+#' or survival curves, its values, the cohort's trace and each cycle's values,
+#' or a decision tree node by node) and Live results. Change an input on the
+#' parameters, tables or states sheet, a discount rate or the threshold in
+#' Settings, and the live sheets follow; the formulas of the model are fixed
+#' when the workbook is written. Each formula cell also holds PExEasy's value,
+#' and the workbook is recalculated when it opens. The formulas use Excel 2010's
+#' functions, which LibreOffice also has. This version writes Markov models,
+#' partitioned survival models and decision trees, and refuses, with a message
+#' that names it, what it does not write yet (states that track the time spent
+#' in them, transitions as rates, the general population's floor, utility
+#' norms, cycles of several lengths, curves built cycle by cycle and a few
+#' functions); a model with confidential values is refused, as its workbook
+#' would show them. A model's subgroups are left out: the live sheets compute
+#' its base case, as [pex_run()] does.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -39,6 +59,8 @@
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
 #' @param template `TRUE` for a template of the model's inputs (see Details).
+#' @param live `TRUE` to add the live sheets, which compute the model with Excel
+#'   formulas (see Details).
 #' @return `file`, invisibly.
 #' @seealso [pex_report()] for a report of the model and its analyses,
 #'   [pex_write_json()] for the model file that PExEasy opens again,
@@ -50,13 +72,18 @@
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
-                           implementation = NULL) {
+                           implementation = NULL, live = FALSE) {
   model <- .pex_read_model(model, "pex_write_xlsx")
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
   }
+  if (!is.logical(live) || length(live) != 1L || is.na(live)) {
+    stop("pex_write_xlsx(): 'live' must be TRUE or FALSE.", call. = FALSE)
+  }
   if (isTRUE(template)) {
+    if (live) stop("pex_write_xlsx(): a template has no live sheets; leave out live = TRUE.",
+                   call. = FALSE)
     writeBin(.pex_xlsx(.pex_xlsx_template_sheets(model)), file)
     return(invisible(file))
   }
@@ -69,7 +96,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
-                                           implementation = implementation)),
+                                           implementation = implementation), live = live),
            file)
   invisible(file)
 }
@@ -79,8 +106,20 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
 # `extra` holds the PSAs of every scenario and subgroup and the distributional
 # analysis.
 .pex_xlsx_workbook <- function(model, res, dsa = NULL, scenarios = NULL, psa = NULL,
-                               note = NULL, extra = list()) {
-  .pex_xlsx(.pex_xlsx_sheets(model, res, dsa, scenarios, psa, note, extra))
+                               note = NULL, extra = list(), live = FALSE) {
+  sheets <- .pex_xlsx_sheets(model, res, dsa, scenarios, psa, note, extra)
+  if (!isTRUE(live)) return(.pex_xlsx(sheets))
+  # The live sheets (D384) compute the model of the analyses, after the
+  # sheets of values; About says what each holds.
+  x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
+                      sheets$Settings)
+  sheets$About <- rbind(sheets$About, data.frame(
+    Item = c("Live sheets", names(x$about)),
+    Value = c(paste("The sheets whose names start with Live compute the base case with Excel",
+                    "formulas, as PExEasy does: change an input on the parameters, tables or",
+                    "states sheet, a discount rate or the threshold in Settings, and they follow.",
+                    "pex_read_xlsx() reads the inputs back."), unname(x$about))))
+  .pex_xlsx(c(sheets, x$sheets), x$names)
 }
 
 # The sheets of the workbook, a named list of data frames: About first, which
@@ -471,16 +510,19 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
   c(chunks, list(charToRaw("</sheetData></worksheet>")))
 }
 
-# The bytes of a workbook of `sheets`, a named list of data frames: each
-# name 1 to 31 characters, without []:*?/\, and unique whatever its case, as
-# Excel asks.
-.pex_xlsx <- function(sheets) {
+# The bytes of a workbook of `sheets`, a named list of data frames and live
+# sheets (D384): each name 1 to 31 characters, without []:*?/\, and unique
+# whatever its case, as Excel asks. `defined` holds the names of cells of the
+# live sheets (name and reference); a workbook with live sheets is
+# recalculated when it opens.
+.pex_xlsx <- function(sheets, defined = NULL) {
   names <- names(sheets)
   if (is.null(names) || any(!nzchar(names) | nchar(names) > 31L) ||
       any(grepl("[]*?:/\\\\[]", names)) || anyDuplicated(tolower(names))) {
     stop("A workbook's sheets need names of 1 to 31 characters, without []:*?/\\, ",
          "unique whatever their case.", call. = FALSE)
   }
+  live <- any(vapply(sheets, is.environment, TRUE))
   k <- seq_along(sheets)
   ns <- "http://schemas.openxmlformats.org/"
   rel <- paste0(ns, "officeDocument/2006/relationships/")
@@ -505,15 +547,22 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     "officeDocument/2006/relationships\"><sheets>",
     paste0("<sheet name=\"", .pex_xlsx_text(names), "\" sheetId=\"", k, "\" r:id=\"rId", k,
            "\"/>", collapse = ""),
-    "</sheets></workbook>")
+    "</sheets>",
+    if (length(defined) && nrow(defined)) {
+      paste0("<definedNames>", paste0("<definedName name=\"", .pex_docx_text(defined$name), "\">",
+                                      .pex_docx_text(defined$ref), "</definedName>", collapse = ""),
+             "</definedNames>")
+    },
+    if (live) "<calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/>", "</workbook>")
   workbook_rels <- paste0(
     .pex_xml_head, "<Relationships xmlns=\"", ns, "package/2006/relationships\">",
     paste0("<Relationship Id=\"rId", k, "\" Type=\"", rel, "worksheet\" ",
            "Target=\"worksheets/sheet", k, ".xml\"/>", collapse = ""),
     "<Relationship Id=\"rId", length(k) + 1L, "\" Type=\"", rel, "styles\" ",
     "Target=\"styles.xml\"/></Relationships>")
-  # Style 0 is the default; style 1 is bold, for the headers.
-  styles <- paste0(
+  # Style 0 is the default; style 1 is bold, for the headers. Live sheets
+  # have more (.pex_xl_style).
+  styles <- if (live) .pex_xl_styles_xml() else paste0(
     .pex_xml_head, "<styleSheet xmlns=\"", ns, "spreadsheetml/2006/main\">",
     "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font>",
     "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>",
@@ -530,7 +579,9 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
                 `xl/workbook.xml` = workbook, `xl/_rels/workbook.xml.rels` = workbook_rels,
                 `xl/styles.xml` = styles)
   parts <- lapply(parts, \(x) charToRaw(enc2utf8(x)))
-  sheet_parts <- lapply(sheets, .pex_xlsx_sheet)
+  sheet_parts <- lapply(sheets, function(x) {
+    if (is.environment(x)) .pex_xl_sheet_xml(x) else .pex_xlsx_sheet(x)
+  })
   names(sheet_parts) <- paste0("xl/worksheets/sheet", k, ".xml")
   .pex_zip_raw(c(parts, sheet_parts))
 }

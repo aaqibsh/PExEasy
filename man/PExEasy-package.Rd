@@ -12,7 +12,7 @@ decision trees and patient-level simulations) without code, in a browser
 app (\code{\link[=run_pexeasy]{run_pexeasy()}}) or with R functions (start with \code{\link[=pex_example]{pex_example()}},
 \code{\link[=pex_run]{pex_run()}} and the article \emph{PExEasy}), with every result reproducible in
 R. The article \emph{About PExEasy} on the package's website gives its status,
-how data is handled, where to report problems, its license and what it is
+how data is handled, where to report problems, its licence and what it is
 built with.
 }
 \section{Credits}{

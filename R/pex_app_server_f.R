@@ -6254,6 +6254,24 @@
             Item = "Not written", Value = conditionMessage(e)))), file)
         })
       })
+    # The live workbook (D384): the same workbook with sheets of Excel formulas
+    # that compute the base case. A model it cannot write gets the message.
+    output$dl_xlsx_live <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "-live.xlsx"),
+      content = function(file) {
+        tryCatch({
+          note <- web_note()
+          if (!is.null(note)) stop(note, call. = FALSE)
+          res <- base_run()$results
+          if (is.null(res)) stop("The model has errors; fix them to write the live workbook.",
+                                 call. = FALSE)
+          writeBin(.pex_xlsx_workbook(full_model(), res, live = TRUE), file)
+        }, error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          writeBin(.pex_xlsx(list(About = data.frame(
+            Item = "Not written", Value = conditionMessage(e)))), file)
+        })
+      })
     # The workbook's tables as JSON (item 235).
     output$dl_results_json <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "-results.json"),
