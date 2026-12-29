@@ -401,7 +401,7 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 | 4 | 0:16 | Yearly numbers | Step 4's table of yearly moves between states; numbers are typed in | "Fill in what the studies report." |
 | 5 | 0:20 | Built and checked | Step 8 says what the model implies; "None of the checks found anything unusual." is underlined; Create is pressed; the state diagram appears | "It builds the model." then "And checks it." |
 | 6 | 0:26 | The answer | The base-case table and the card "What the results say"; "an ICER of GBP 16,379 per QALY gained." and "cost-effective" are underlined | "The answer," then "in plain words." |
-| 7 | 0:31 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted | "What drives the result?" then "One click." |
+| 7 | 0:31 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted (and, in the vertical shape, named again large under the chart) | "What drives the result?" then "One click." |
 | 8 | 0:36 | Value of research | The cost-effectiveness plane, the acceptability curves, then the value of information with "GBP 153.49 per person." underlined | "Uncertainty." then "And the value of more research." |
 | 9 | 0:41 | The R script | Download R script is pressed; the first 18 lines of the script the app wrote for this model appear | "And the R code behind every number." |
 | 10 | 0:46 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
@@ -431,7 +431,7 @@ The model in the screens is made up for the video: "New treatment vs current car
 
 1. **Length:** 90 seconds, 17 short scenes (the first script had 75 seconds and seven scenes; the strong version adds the proof cards).
 2. **Silent:** no music (the owner's rule), no sound effects, no voice. A voice can be added later; nothing waits for it.
-3. **Two shapes in one video:** wide is the video's own shape, vertical the second. In the vertical shape the yearly table, the result sentence and the tornado are shown whole and then large, and the four model pictures come two at a time.
+3. **Two shapes in one video:** wide is the video's own shape, vertical the second. In the vertical shape, what must be read on a phone is repeated large beside the whole screen (the yearly table's numbers, the two phrases of the result sentence, the name of the tornado's top parameter), and the four model pictures come two at a time.
 4. **Real screens, made-up example:** the app's own screens from the live site, with a model invented for the video.
 5. **The name in type:** no logo mark and no credit line.
 6. **Look:** PExEasy's blues with orange accents on lit blue grounds, soft shapes of the tool's own charts behind the screens; typeface Archivo, heavy, and DM Mono for the code.
