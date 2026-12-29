@@ -1,0 +1,142 @@
+# The check of the live Excel workbooks (D384): each example that the live
+# sheets write is written with pex_write_xlsx(live = TRUE); a copy without the
+# cached values of its formula cells is recalculated by LibreOffice; every
+# formula cell's value is compared with the cached value (PExEasy's), and each
+# strategy's totals on Live results with pex_run(). Models the live sheets do
+# not write yet are listed with the reason.
+#
+#   Rscript tools/check_xlsx_live.R [example ...]
+#
+# Needs LibreOffice (soffice) on the PATH. Run from the repository's root.
+
+suppressMessages(devtools::load_all(".", quiet = TRUE))
+
+tol_rel <- 1e-9
+tol_abs <- 1e-12
+work <- tempfile("xlsx_live_")
+dir.create(file.path(work, "bare"), recursive = TRUE)
+dir.create(file.path(work, "lo"))
+
+# A LibreOffice profile that recalculates every workbook it opens.
+profile <- file.path(work, "profile")
+dir.create(file.path(profile, "user"), recursive = TRUE)
+writeLines(c(
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<oor:items xmlns:oor="http://openoffice.org/2001/registry" ',
+  'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+  paste0('<item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" ',
+         'oor:op="fuse"><value>0</value></prop></item>'),
+  '</oor:items>'), file.path(profile, "user", "registrymodifications.xcu"))
+
+# The cells of each sheet of a workbook: sheet, ref, formula, number and text.
+read_cells <- function(file) {
+  dir <- tempfile("cells_")
+  utils::unzip(file, exdir = dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  read <- function(p) paste(readLines(file.path(dir, p), warn = FALSE, encoding = "UTF-8"),
+                            collapse = "")
+  wb <- read("xl/workbook.xml")
+  tags <- regmatches(wb, gregexpr("<sheet [^>]*>", wb))[[1L]]
+  name <- sub('.*name="([^"]*)".*', "\\1", tags)
+  rid <- sub('.*r:id="([^"]*)".*', "\\1", tags)
+  rels <- read("xl/_rels/workbook.xml.rels")
+  rtags <- regmatches(rels, gregexpr("<Relationship [^>]*>", rels))[[1L]]
+  target <- sub('.*Target="([^"]*)".*', "\\1", rtags)[match(rid, sub('.*Id="([^"]*)".*', "\\1", rtags))]
+  shared <- character()
+  if (file.exists(file.path(dir, "xl/sharedStrings.xml"))) {
+    x <- read("xl/sharedStrings.xml")
+    si <- regmatches(x, gregexpr("<si>.*?</si>", x, perl = TRUE))[[1L]]
+    shared <- vapply(si, function(s) {
+      paste(gsub("<[^>]*>", "", regmatches(s, gregexpr("<t[^>]*>[^<]*</t>", s, perl = TRUE))[[1L]]),
+            collapse = "")
+    }, "")
+  }
+  out <- lapply(seq_along(name), function(k) {
+    x <- read(file.path("xl", sub("^/?xl/", "", target[k])))
+    cells <- regmatches(x, gregexpr("<c [^>]*?(/>|>.*?</c>)", x, perl = TRUE))[[1L]]
+    if (!length(cells)) return(NULL)
+    type <- ifelse(grepl(' t="[a-zA-Z]+"', cells), sub('.*? t="([a-zA-Z]+)".*', "\\1", cells), "n")
+    v <- ifelse(grepl("<v>", cells), sub(".*?<v>(.*?)</v>.*", "\\1", cells), NA_character_)
+    txt <- ifelse(type %in% c("str", "e"), v, NA_character_)
+    txt[type == "s"] <- shared[as.integer(v[type == "s"]) + 1L]
+    data.frame(sheet = name[k], ref = sub('.*? r="([A-Z]+[0-9]+)".*', "\\1", cells),
+               formula = grepl("<f[ >]", cells),
+               num = ifelse(type == "n", suppressWarnings(as.numeric(v)), NA_real_),
+               txt = txt, stringsAsFactors = FALSE)
+  })
+  do.call(rbind, out)
+}
+
+# A copy of a workbook without the cached values of its formula cells.
+strip_values <- function(file, to) {
+  dir <- tempfile("strip_")
+  utils::unzip(file, exdir = dir)
+  for (p in list.files(file.path(dir, "xl", "worksheets"), full.names = TRUE)) {
+    x <- paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "")
+    x <- gsub("(</f>)<v>[^<]*</v>", "\\1", x, perl = TRUE)
+    x <- gsub(' t="str"(>)<f>', "\\1<f>", x, perl = TRUE)
+    writeLines(x, p, useBytes = TRUE)
+  }
+  files <- list.files(dir, recursive = TRUE, all.files = TRUE)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  utils::zip(to, c("[Content_Types].xml", setdiff(files, "[Content_Types].xml")), flags = "-q -X")
+}
+
+check <- function(ex) {
+  m <- pex_example(ex)
+  orig <- file.path(work, paste0(ex, ".xlsx"))
+  written <- tryCatch({
+    pex_write_xlsx(m, orig, live = TRUE)
+    TRUE
+  }, error = function(e) conditionMessage(e))
+  if (!isTRUE(written)) return(data.frame(example = ex, result = "not written", detail = written))
+  bare <- file.path(work, "bare", basename(orig))
+  strip_values(orig, bare)
+  # R sets LD_LIBRARY_PATH to its own libraries, which LibreOffice must not load.
+  system(sprintf("env -u LD_LIBRARY_PATH soffice -env:UserInstallation=file://%s --headless --calc --convert-to xlsx --outdir %s %s >/dev/null 2>&1",
+                 profile, shQuote(file.path(work, "lo")), shQuote(bare)))
+  lo_file <- file.path(work, "lo", basename(orig))
+  if (!file.exists(lo_file)) {
+    return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+  }
+  a <- read_cells(orig)
+  a <- a[a$formula, ]
+  b <- read_cells(lo_file)
+  b <- b[match(paste(a$sheet, a$ref), paste(b$sheet, b$ref)), ]
+  num <- !is.na(a$num)
+  bad_num <- num & (is.na(b$num) | abs(a$num - b$num) > tol_abs + tol_rel * abs(a$num))
+  bad_txt <- !num & !is.na(a$txt) & (is.na(b$txt) | a$txt != b$txt)
+  worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
+  # Each strategy's totals on Live results against pex_run().
+  lr <- b[b$sheet == "Live results", ]
+  all_lr <- read_cells(lo_file)
+  all_lr <- all_lr[all_lr$sheet == "Live results", ]
+  row <- as.integer(sub("^[A-Z]+", "", all_lr$ref))
+  col <- sub("[0-9]+$", "", all_lr$ref)
+  s <- pex_run(m)$summary
+  worst_total <- 0
+  for (k in seq_len(nrow(s))) {
+    r <- min(row[col == "A" & all_lr$txt %in% s$strategy[k]])
+    got <- vapply(c("B", "C", "D", "E", "F", "G"), function(cl) all_lr$num[row == r & col == cl], 0)
+    want <- c(s$cost[k], s$qaly[k], s$ly[k], s$cost_undisc[k], s$qaly_undisc[k], s$ly_undisc[k])
+    worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12), na.rm = TRUE)
+  }
+  ok <- !any(bad_num | bad_txt) && worst_total <= tol_rel
+  data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+             detail = sprintf("%d formula cells, %d differ; worst relative difference %.1e; totals %.1e",
+                              nrow(a), sum(bad_num | bad_txt), worst, worst_total))
+}
+
+examples <- commandArgs(TRUE)
+if (!length(examples)) {
+  examples <- Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
+                     eval(formals(pex_example)$name))
+}
+out <- do.call(rbind, lapply(examples, check))
+print(out, right = FALSE, row.names = FALSE)
+unlink(work, recursive = TRUE)
+if (any(out$result == "FAILED")) quit(status = 1)

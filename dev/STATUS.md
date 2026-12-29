@@ -15,7 +15,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   the owner chose on 29 December: every model type formulas can express,
   DSA and PSA by Excel's data tables, simulations by a macro that replays
   PExEasy's random numbers, checked in LibreOffice here. It goes live in
-  stages, a pull request each.
+  stages, a pull request each. Stage 1 (29 December): `pex_write_xlsx(live =
+  TRUE)` and the app's button write Markov, partitioned survival and decision
+  tree base cases; `tools/check_xlsx_live.R` matches LibreOffice cell by cell
+  for 12 examples. Next, stage 2: tunnels, rates, the floor, utility norms,
+  cycles of several lengths, subgroups, surv_from_tp().
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

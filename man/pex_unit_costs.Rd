@@ -53,7 +53,7 @@ currency, with the World Bank's indices that \code{\link[=pex_inflate]{pex_infla
 \code{pex_add_unit_costs()} adds them to a model as parameters whose source
 says where each came from and how it was brought to the price year.
 PExEasy itself ships no unit costs: national lists change every year and
-have their own licenses, so the table is yours, its source and license in
+have their own licences, so the table is yours, its source and licence in
 its columns.
 }
 \examples{

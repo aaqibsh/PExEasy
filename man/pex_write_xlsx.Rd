@@ -16,7 +16,8 @@ pex_write_xlsx(
   template = FALSE,
   price_curve = NULL,
   headroom = NULL,
-  implementation = NULL
+  implementation = NULL,
+  live = FALSE
 )
 }
 \arguments{
@@ -40,6 +41,9 @@ and its groups.}
 \item{price_curve, headroom, implementation}{Optional results of
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model, each on a sheet.}
+
+\item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
+formulas (see Details).}
 }
 \value{
 \code{file}, invisibly.
@@ -61,6 +65,25 @@ With \code{template = TRUE}, the workbook is a template to fill in and read
 back with \code{\link[=pex_read_xlsx]{pex_read_xlsx()}}: the About and Settings sheets and one sheet for
 every part of the inputs that this type of model uses, empty ones with
 their column names, and no results.
+
+With \code{live = TRUE}, the workbook also has sheets whose cells are Excel
+formulas that compute the base case as PExEasy does (D384): Live
+parameters (each parameter's value used, linked to its input on the
+parameters sheet), Live calculations, Live tables, Live cycles (each
+cycle's time and discount factors), a sheet per strategy (its transitions
+or survival curves, its values, the cohort's trace and each cycle's values,
+or a decision tree node by node) and Live results. Change an input on the
+parameters, tables or states sheet, a discount rate or the threshold in
+Settings, and the live sheets follow; the formulas of the model are fixed
+when the workbook is written. Each formula cell also holds PExEasy's value,
+and the workbook is recalculated when it opens. The formulas use Excel 2010's
+functions, which LibreOffice also has. This version writes Markov models,
+partitioned survival models and decision trees, and refuses, with a message
+that names it, what it does not write yet (states that track the time spent
+in them, transitions as rates, the general population's floor, utility
+norms, cycles of several lengths, subgroups, curves built cycle by cycle and
+a few functions); a model with confidential values is refused, as its
+workbook would show them.
 
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.

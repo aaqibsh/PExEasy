@@ -2594,6 +2594,13 @@
                            "cycle) and the DSA, scenarios and PSA samples while they are up",
                            "to date."),
                   shiny::downloadButton("dl_xlsx", "Download workbook (.xlsx)"),
+                  # The live workbook (D384).
+                  shiny::p(class = "small text-muted mt-2 mb-1",
+                           "Or the workbook with live sheets that compute the base case with",
+                           "Excel formulas, as PExEasy does: change an input and the results",
+                           "follow (Markov, partitioned survival and decision tree models):"),
+                  shiny::downloadButton("dl_xlsx_live", "Download live workbook (.xlsx)",
+                                        class = "btn-sm"),
                   # Every table of results for other software (item 235).
                   shiny::p(class = "small text-muted mt-2 mb-1",
                            "Or the same tables in one JSON file, for dashboards and scripts:"),
