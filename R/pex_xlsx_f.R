@@ -40,9 +40,8 @@
 #' cycle; and decision trees. Every function of a formula has an Excel
 #' formula, spline, generalised F and fractional polynomial curves included. It
 #' refuses, with a message that names it, what it does not write yet (other
-#' types of model, and the non-central distributions, as Excel's functions have
-#' no `ncp`); a model with confidential values is refused, as its workbook
-#' would show them. A model's
+#' types of model); a model with confidential values is refused, as its
+#' workbook would show them. A model's
 #' subgroups are left out: the live sheets compute its base case, as
 #' [pex_run()] does.
 #'
@@ -58,6 +57,12 @@
 #' in Settings) and Live SD results. The time grid, including the times where
 #' a step, ramp or pulse changes, is fixed when the workbook is written. A
 #' system dynamics model takes only `file` and `live`.
+#'
+#' A model that uses the non-central beta distribution (`dbeta()`, `pbeta()`
+#' or `qbeta()` with `ncp`), which Excel's functions lack, gets macro functions
+#' that compute it as R does: the workbook is an .xlsm (a `file` ending in
+#' .xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
+#' is also on the sheet Macro code, to paste in where macros do not load.
 #'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel
@@ -144,7 +149,8 @@
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
-#' @return `file`, invisibly.
+#' @return `file`, invisibly: the name it was written to, an .xlsm for a
+#'   workbook with macro functions.
 #' @seealso [pex_report()] for a report of the model and its analyses,
 #'   [pex_write_json()] for the model file that PExEasy opens again,
 #'   [pex_read_xlsx()] to read a workbook's inputs back.
@@ -210,13 +216,20 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
          "this model.", call. = FALSE)
   }
   res <- pex_run(model)
-  writeBin(.pex_xlsx_workbook(model, res, dsa, scenarios, psa,
+  bytes <- .pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
                                            implementation = implementation, mdp = mdp),
-                              live = live),
-           file)
+                              live = live)
+  # A workbook with macro functions is an .xlsm, which Excel opens only by
+  # that extension.
+  if (isTRUE(attr(bytes, "macros")) && !grepl("\\.xlsm$", file, ignore.case = TRUE)) {
+    file <- paste0(sub("\\.xlsx$", "", file, ignore.case = TRUE), ".xlsm")
+    message("pex_write_xlsx(): the live sheets use macro functions (the non-central beta), ",
+            "so the workbook is written as ", file, ".")
+  }
+  writeBin(as.vector(bytes), file)
   invisible(file)
 }
 
@@ -238,7 +251,14 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                     "formulas, as PExEasy does: change an input on the parameters, tables or",
                     "states sheet, a discount rate or the threshold in Settings, and they follow.",
                     "pex_read_xlsx() reads the inputs back."), unname(x$about))))
-  .pex_xlsx(c(sheets, x$sheets), x$names)
+  # A model that needs the macro functions (D384, stage 5b) gets the VBA
+  # project, and the module's code as text to paste in where it does not load.
+  if (!.pex_vba_used(x$sheets)) return(.pex_xlsx(c(sheets, x$sheets), x$names))
+  sheets$About <- rbind(sheets$About, data.frame(
+    Item = "Macro code", Value = .pex_vba_note))
+  out <- .pex_xlsx(c(sheets, x$sheets, list(`Macro code` = data.frame(Code = .pex_vba_code))),
+                   x$names, vba = .pex_vba_project())
+  structure(out, macros = TRUE)
 }
 
 # The sheets of the workbook, a named list of data frames: About first, which
@@ -659,7 +679,7 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
 # whatever its case, as Excel asks. `defined` holds the names of cells of the
 # live sheets (name and reference); a workbook with live sheets is
 # recalculated when it opens.
-.pex_xlsx <- function(sheets, defined = NULL) {
+.pex_xlsx <- function(sheets, defined = NULL, vba = NULL) {
   names <- names(sheets)
   if (is.null(names) || any(!nzchar(names) | nchar(names) > 31L) ||
       any(grepl("[]*?:/\\\\[]", names)) || anyDuplicated(tolower(names))) {
@@ -678,8 +698,13 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     "<Default Extension=\"rels\" ",
     "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>",
     "<Default Extension=\"xml\" ContentType=\"application/xml\"/>",
+    if (!is.null(vba)) {
+      "<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>"
+    },
     "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/",
-    "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>",
+    if (is.null(vba)) "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" else {
+      "vnd.ms-excel.sheet.macroEnabled.main+xml\"/>"
+    },
     "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/",
     "vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>",
     paste0("<Override PartName=\"/xl/worksheets/sheet", k, ".xml\" ContentType=\"application/",
@@ -691,7 +716,8 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     "</Relationships>")
   workbook <- paste0(
     .pex_xml_head, "<workbook xmlns=\"", ns, "spreadsheetml/2006/main\" xmlns:r=\"", ns,
-    "officeDocument/2006/relationships\"><sheets>",
+    "officeDocument/2006/relationships\">",
+    if (!is.null(vba)) "<workbookPr codeName=\"ThisWorkbook\"/>", "<sheets>",
     paste0("<sheet name=\"", .pex_xlsx_text(names), "\" sheetId=\"", k, "\" r:id=\"rId", k,
            "\"/>", collapse = ""),
     "</sheets>",
@@ -707,7 +733,12 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     paste0("<Relationship Id=\"rId", k, "\" Type=\"", rel, "worksheet\" ",
            "Target=\"worksheets/sheet", k, ".xml\"/>", collapse = ""),
     "<Relationship Id=\"rId", length(k) + 1L, "\" Type=\"", rel, "styles\" ",
-    "Target=\"styles.xml\"/></Relationships>")
+    "Target=\"styles.xml\"/>",
+    if (!is.null(vba)) {
+      paste0("<Relationship Id=\"rId", length(k) + 2L, "\" Type=\"http://schemas.microsoft.com/",
+             "office/2006/relationships/vbaProject\" Target=\"vbaProject.bin\"/>")
+    },
+    "</Relationships>")
   # Style 0 is the default; style 1 is bold, for the headers. Live sheets
   # have more (.pex_xl_style).
   styles <- if (live) .pex_xl_styles_xml() else paste0(
@@ -731,7 +762,7 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     if (is.environment(x)) .pex_xl_sheet_xml(x) else .pex_xlsx_sheet(x)
   })
   names(sheet_parts) <- paste0("xl/worksheets/sheet", k, ".xml")
-  .pex_zip_raw(c(parts, sheet_parts))
+  .pex_zip_raw(c(parts, sheet_parts, if (!is.null(vba)) list(`xl/vbaProject.bin` = vba)))
 }
 
 # The workbook of an access to care result (pex_access()), as raw bytes: its

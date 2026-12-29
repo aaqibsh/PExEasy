@@ -366,7 +366,7 @@
     fn <- paste0(k, d)
     a <- .pex_xl_args(e, getExportedValue("stats", fn), fn, ctx, flags = .pex_stats_flags)
     given <- attr(a, "given")
-    if ("ncp" %in% given) stop(fn, "(): ncp has no Excel formula.", call. = FALSE)
+    if ("ncp" %in% given) return(.pex_xl_ncp(k, d, a, fn))
     x <- a[[1L]]
     lower <- !isFALSE(a$lower.tail)
     P <- .pex_xl_prec
@@ -434,6 +434,20 @@
     if ((k == "p" && isTRUE(a$log.p)) || (k == "d" && isTRUE(a$log))) out <- tpl("LN({1})", out)
     out
   }
+}
+
+# A non-central distribution (`ncp`), which Excel's functions lack: the beta,
+# the only one formulas take with ncp, by the workbook's macro functions
+# (D384, stage 5b), which take the tails and logs themselves.
+.pex_xl_ncp <- function(k, d, a, fn) {
+  if (d != "beta") stop(fn, "(): ncp has no Excel formula.", call. = FALSE)
+  flag <- function(v) if (v) "TRUE" else "FALSE"
+  args <- paste(vapply(list(a[[1L]], a$shape1, a$shape2, a$ncp), `[[`, "", "text"),
+                collapse = ",")
+  .pex_xl_piece(paste0("PEX_", toupper(k), "NBETA(", args, ",",
+                       if (k == "d") flag(isTRUE(a$log)) else {
+                         paste0(flag(!isFALSE(a$lower.tail)), ",", flag(isTRUE(a$log.p)))
+                       }, ")"))
 }
 
 # PExEasy's helpers: conversions, competing ways out, lookups and waning.

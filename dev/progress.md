@@ -107,6 +107,12 @@ Stage 5a: the curves and functions without an Excel formula, as formulas.
 - Result (29 December 2026): both check models match LibreOffice cell by cell (1,792 and 4,382 formula cells); test-pex_xlsx_live_f.R 26 passed (one new test; one changed test, below).
 - Stage 5b next: macro functions for the non-central distributions, with the macro file's writer (its code also as text), the base for stage 6.
 
+Stage 5b: macro functions where formulas cannot.
+- Specification and plan. Only the non-central beta is left (the one formula distribution with `ncp`). A VBA module (ports of R's dnbeta(), pnbeta() and qnbeta(); a Lanczos log-gamma; the incomplete beta's continued fraction) in a VBA project written in base R (R/pex_xlsx_vba_f.R: compound file, MS-OVBA streams); the translator calls PEX_DNBETA/PNBETA/QNBETA; a workbook that calls them is an .xlsm with the sheet Macro code; `pex_write_xlsx()` renames .xlsx to .xlsm with a message; the app's live download names the file by its content. tools/xlsx_recalc.py loads the workbook's macros; the check's profile allows them.
+- Result (29 December 2026): a spike first (LibreOffice ran a macro function from a project written in R; olevba decoded it); the module matches R in 25 cases (worst relative difference 3.4e-13); the check model hiv_nbeta matches LibreOffice cell by cell (1,623 cells); test-pex_xlsx_vba_f.R 10 passed; the app's download is .xlsm for that model and .xlsx otherwise (shiny::testServer()).
+- For the testing pass: open an .xlsm in Excel (Windows and Mac) to confirm the project loads and the functions run (only LibreOffice and olevba could be used here).
+- Stage 6 next: simulations by a macro that replays PExEasy's random numbers.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

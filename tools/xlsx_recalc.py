@@ -1,6 +1,7 @@
-# Opens each workbook in LibreOffice, recalculates everything (a hard
-# recalculation, which also computes data tables through the whole model) and
-# saves it as xlsx in the output folder. Used by tools/check_xlsx_live.R.
+# Opens each workbook in LibreOffice, with its macros, recalculates everything
+# (a hard recalculation, which also computes data tables through the whole
+# model) and saves it as xlsx in the output folder. Used by
+# tools/check_xlsx_live.R.
 #   python3 tools/xlsx_recalc.py PROFILE_DIR OUT_DIR file.xlsx [...]
 import os, subprocess, sys, time
 import uno
@@ -33,7 +34,14 @@ try:
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     for f in files:
         url = uno.systemPathToFileUrl(os.path.abspath(f))
-        doc = desktop.loadComponentFromURL(url, "_blank", 0, (prop("Hidden", True),))
+        # Macros allowed (MacroExecutionMode 4, always without a warning) and the
+        # workbook's Basic libraries loaded, for the macro functions (D384).
+        doc = desktop.loadComponentFromURL(url, "_blank", 0, (prop("Hidden", True),
+                                                               prop("MacroExecutionMode", 4)))
+        libraries = doc.BasicLibraries
+        for name in libraries.getElementNames():
+            if not libraries.isLibraryLoaded(name):
+                libraries.loadLibrary(name)
         doc.calculateAll()
         target = os.path.join(os.path.abspath(out_dir), os.path.basename(f))
         doc.storeToURL(uno.systemPathToFileUrl(target), (prop("FilterName", "Calc MS Excel 2007 XML"),))

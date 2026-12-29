@@ -33,6 +33,13 @@ writeLines(c(
   'xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
   paste0('<item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" ',
          'oor:op="fuse"><value>0</value></prop></item>'),
+  # Macros allowed and the VBA project loaded, for the macro functions.
+  paste0('<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop ',
+         'oor:name="MacroSecurityLevel" oor:op="fuse"><value>0</value></prop></item>'),
+  paste0('<item oor:path="/org.openoffice.Office.Calc/Filter/Import/VBA"><prop oor:name="Load" ',
+         'oor:op="fuse"><value>true</value></prop></item>'),
+  paste0('<item oor:path="/org.openoffice.Office.Calc/Filter/Import/VBA"><prop ',
+         'oor:name="Executable" oor:op="fuse"><value>true</value></prop></item>'),
   '</oor:items>'), file.path(profile, "user", "registrymodifications.xcu"))
 
 # The cells of each sheet of a workbook: sheet, ref, formula, number and text.
@@ -278,6 +285,20 @@ live_models <- function() {
   hiv_more$transitions <- tr
   hiv_more$state_values <- sv
   hiv_more <- .pex_as_model(hiv_more)
+  # Stage 5b: the non-central beta distribution, by the workbook's macro
+  # functions (its density, both tails and a quantile, with logs).
+  hiv_nbeta <- unclass(hiv)
+  sv <- hiv_nbeta$state_values
+  sv <- put(sv, "Monotherapy", "CD4 200-500", "medical",
+            "c_med_A * (1 + 0.1 * pbeta(0.3 + 0.02 * time, 2, 3, ncp = 1.5))")
+  sv <- put(sv, "Monotherapy", "AIDS", "medical",
+            "c_med_C * (1 + 0.1 * qbeta(0.4, 2, 5, ncp = 3, lower.tail = FALSE))")
+  sv <- put(sv, "Combination", "CD4 below 200", "medical",
+            paste("c_med_B * (1 + 0.01 * dbeta(0.2 + 0.03 * time, 2, 3, ncp = 0.7, log = TRUE)",
+                  "+ 0.01 * pbeta(0.5, 3, 2, ncp = 4 + 0.1 * time, lower.tail = FALSE,",
+                  "log.p = TRUE))"))
+  hiv_nbeta$state_values <- sv
+  hiv_nbeta <- .pex_as_model(hiv_nbeta)
   psm_more <- pex_model(
     name = "More curves", type = "psm",
     settings = pex_settings(cycle_length = 0.25, n_cycles = 60),
@@ -322,7 +343,8 @@ live_models <- function() {
     hiv_varying_budget = varying(hiv, 2, 1.5),
     tree_front_budget = with_budget(front, 4L),
     hiv_more = hiv_more,
-    psm_more = psm_more
+    psm_more = psm_more,
+    hiv_nbeta = hiv_nbeta
   )
 }
 extra <- live_models()
@@ -425,15 +447,17 @@ check <- function(ex) {
     if (is_net) {
       writeBin(.pex_net_xlsx(m, TRUE, evidence = net_extra[[ex]]$evidence), orig)
     } else if (grepl("_runs$", ex)) {
-      pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
-                     psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
+      orig <- pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
+                             psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11),
+                             live = TRUE)
     } else if (grepl("_mdp$", ex)) {
       mdp <- do.call(pex_mdp, c(list(m), margs[setdiff(names(margs), "base")]))
-      pex_write_xlsx(m, orig, mdp = mdp, live = TRUE)
+      orig <- pex_write_xlsx(m, orig, mdp = mdp, live = TRUE)
     } else if (grepl("_dcea$", ex)) {
-      pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
+      orig <- pex_write_xlsx(m, orig, dcea = pex_dcea(m, patients = 1000), live = TRUE)
     } else {
-      pex_write_xlsx(m, orig, live = TRUE)
+      # A model with macro functions is written as an .xlsm (D384, stage 5b).
+      orig <- suppressMessages(pex_write_xlsx(m, orig, live = TRUE))
     }
     TRUE
   }, error = function(e) conditionMessage(e))

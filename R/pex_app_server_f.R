@@ -6257,26 +6257,34 @@
       })
     # The live workbook (D384): the same workbook with sheets of Excel formulas
     # that compute the base case, and the DSA and PSA run here re-run by data
-    # tables. A model it cannot write gets the message.
+    # tables. A model it cannot write gets the message. A workbook with macro
+    # functions is an .xlsm, so it is built when its name is asked for.
+    live_workbook <- function() {
+      tryCatch({
+        note <- web_note()
+        if (!is.null(note)) stop(note, call. = FALSE)
+        res <- base_run()$results
+        if (is.null(res)) stop("The model has errors; fix them to write the live workbook.",
+                               call. = FALSE)
+        .pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()), psa = fresh(psa_res()),
+                           extra = list(dcea = fresh(dcea_res()), mdp = mdp_now()),
+                           live = TRUE)
+      }, error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+        .pex_xlsx(list(About = data.frame(Item = "Not written", Value = conditionMessage(e))))
+      })
+    }
+    live_cache <- new.env(parent = emptyenv())
     output$dl_xlsx_live <- shiny::downloadHandler(
-      filename = function() paste0(file_stub(), "-live.xlsx"),
+      filename = function() {
+        live_cache$bytes <- live_workbook()
+        paste0(file_stub(), "-live",
+               if (isTRUE(attr(live_cache$bytes, "macros"))) ".xlsm" else ".xlsx")
+      },
       content = function(file) {
-        tryCatch({
-          note <- web_note()
-          if (!is.null(note)) stop(note, call. = FALSE)
-          res <- base_run()$results
-          if (is.null(res)) stop("The model has errors; fix them to write the live workbook.",
-                                 call. = FALSE)
-          writeBin(.pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
-                                      psa = fresh(psa_res()),
-                                      extra = list(dcea = fresh(dcea_res()), mdp = mdp_now()),
-                                      live = TRUE),
-                   file)
-        }, error = function(e) {
-          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-          writeBin(.pex_xlsx(list(About = data.frame(
-            Item = "Not written", Value = conditionMessage(e)))), file)
-        })
+        bytes <- live_cache$bytes %||% live_workbook()
+        live_cache$bytes <- NULL
+        writeBin(as.vector(bytes), file)
       })
     # The workbook's tables as JSON (item 235).
     output$dl_results_json <- shiny::downloadHandler(

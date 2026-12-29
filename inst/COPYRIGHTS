@@ -193,6 +193,14 @@ by others, so that the app also runs in a web browser:
   hazards) and generalised gamma distribution functions of flexsurv 2.4.0
   (Christopher Jackson; GPL (>= 2)), written again in base R with its
   formulas, parameter checks and random draws, two slips corrected (D180).
+- R/pex_xlsx_vba_f.R: the live workbook's macro functions (VBA) port R's
+  dnbeta(), pnbeta() and qnbeta() of R's nmath library (Copyright (C) the R
+  Core Team and others; GPL (>= 2)), after Lenth RV (1987), AS 226, and
+  Frick H (1990), AS R84, Applied Statistics; the log-gamma function is
+  Lanczos's approximation with the coefficients published by Paul Godfrey
+  (g = 7), and the incomplete beta function its continued fraction by the
+  modified Lentz method. The VBA project's files follow Microsoft's open
+  specifications [MS-CFB] and [MS-OVBA].
 
 
 3. Data from other sources

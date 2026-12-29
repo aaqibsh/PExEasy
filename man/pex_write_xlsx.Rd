@@ -53,7 +53,8 @@ this model: its tables, and for \code{\link[=pex_mdp]{pex_mdp()}}'s with \code{l
 formulas (see Details).}
 }
 \value{
-\code{file}, invisibly.
+\code{file}, invisibly: the name it was written to, an .xlsm for a
+workbook with macro functions.
 }
 \description{
 Writes the model's inputs and results to an Excel workbook (.xlsx), for
@@ -95,9 +96,8 @@ several lengths; partitioned survival models, with curves built cycle by
 cycle; and decision trees. Every function of a formula has an Excel
 formula, spline, generalised F and fractional polynomial curves included. It
 refuses, with a message that names it, what it does not write yet (other
-types of model, and the non-central distributions, as Excel's functions have
-no \code{ncp}); a model with confidential values is refused, as its workbook
-would show them. A model's
+types of model); a model with confidential values is refused, as its
+workbook would show them. A model's
 subgroups are left out: the live sheets compute its base case, as
 \code{\link[=pex_run]{pex_run()}} does.
 
@@ -112,6 +112,12 @@ stocks of their own, and the outcomes discounted continuously at the rate
 in Settings) and Live SD results. The time grid, including the times where
 a step, ramp or pulse changes, is fixed when the workbook is written. A
 system dynamics model takes only \code{file} and \code{live}.
+
+A model that uses the non-central beta distribution (\code{dbeta()}, \code{pbeta()}
+or \code{qbeta()} with \code{ncp}), which Excel's functions lack, gets macro functions
+that compute it as R does: the workbook is an .xlsm (a \code{file} ending in
+.xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
+is also on the sheet Macro code, to paste in where macros do not load.
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel

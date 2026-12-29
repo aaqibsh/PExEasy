@@ -1,0 +1,21 @@
+test_that("the live workbook writes the non-central beta by macro functions (D384)", {
+  ctx <- list(ref = function(nm) nm, table = function(nm) NULL)
+  tr <- function(f) .pex_xl_formula(.pex_parse(f, "a formula"), ctx)
+  expect_equal(tr("pbeta(q, 2, 3, ncp = 1)"), "PEX_PNBETA(q,2,3,1,TRUE,FALSE)")
+  expect_equal(tr("dbeta(x, 2, 3, ncp = k, log = TRUE)"), "PEX_DNBETA(x,2,3,k,TRUE)")
+  expect_equal(tr("qbeta(p, 2, 3, 1, lower.tail = FALSE)"), "PEX_QNBETA(p,2,3,1,FALSE,FALSE)")
+  bin <- .pex_vba_project()
+  expect_identical(bin[1:8], as.raw(c(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)))
+  expect_equal(length(bin) %% 512, 0)
+  long <- as.raw(rep(65L, 5000L))
+  packed <- .pex_vba_compress(long)
+  expect_identical(packed[1:3], as.raw(c(0x01, 0xFF, 0x3F)))
+  expect_identical(packed[4L + 0:4095], long[1:4096])
+  m <- unclass(pex_example("hiv"))
+  k <- which(m$state_values$value == "medical")[1L]
+  m$state_values$expression[k] <- "c_med_A * (1 + 0.1 * pbeta(0.4, 2, 3, ncp = 1.5))"
+  f <- file.path(tempdir(), "nbeta.xlsx")
+  expect_message(out <- pex_write_xlsx(.pex_as_model(m), f, live = TRUE), "xlsm")
+  expect_match(out, "nbeta\\.xlsm$")
+  expect_true("xl/vbaProject.bin" %in% utils::unzip(out, list = TRUE)$Name)
+})

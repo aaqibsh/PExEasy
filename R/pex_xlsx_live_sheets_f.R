@@ -49,7 +49,8 @@
   wb$sheets <- list()
   wb$names <- data.frame(name = character(), ref = character())
   wb$taken <- tolower(taken)
-  wb$namer <- .pex_xl_namer(.pex_xl_own_names)
+  # The macro functions' names are kept from the model's names too.
+  wb$namer <- .pex_xl_namer(c(.pex_xl_own_names, .pex_vba_functions))
   wb$about <- character()
   wb
 }
