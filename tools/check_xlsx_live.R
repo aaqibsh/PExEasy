@@ -307,6 +307,44 @@ sd_extra <- list(sd_variant = pex_sd_model(
                  dimensions = m$dimensions, outcomes = oc, strategies = m$strategies,
                  horizon = 6, dt = 0.25, name = "Levels")
   }))
+# Networks: the examples, the diagnosis network with evidence (a state seen
+# and soft evidence), and an influence diagram with a noisy-MAX node, a first
+# decision that observes a node, a node revealed by an option, a decision of
+# three options and a restriction.
+net_extra <- list(
+  net_diagnosis = list(net = pex_network_example("diagnosis")),
+  net_test_treat = list(net = pex_network_example("test_treat")),
+  net_evidence = list(net = pex_network_example("diagnosis"),
+                      evidence = list(Test = "positive", Smoker = c(no = 0.3, yes = 0.9))),
+  net_variant = list(net = pex_network(
+    nodes = data.frame(
+      name = c("Risk", "Exposure", "Severity", "Screen", "Finding", "Treat", "Cost", "QALY"),
+      kind = c("chance", "chance", "chance", "decision", "chance", "decision", "cost",
+               "effect"),
+      states = c("low, high", "no, yes", "mild, moderate, severe", "no, yes", "neg, pos",
+                 "none, drug, surgery", "", ""),
+      parents = c("", "", "Risk, Exposure", "Risk", "Severity, Screen", "Finding, Screen",
+                  "Screen, Treat", "Severity, Treat"),
+      model = c("table", "table", "noisy_max", "table", "table", "table", "table", "table"),
+      reveals = c("", "", "", "", "Screen = yes", "", "", "")),
+    probabilities = data.frame(
+      node = c("Risk", "Risk", "Exposure", "Exposure", rep("Severity", 9L), rep("Finding", 8L)),
+      parents = c("", "", "", "", "", "", "", rep("Risk = high", 3L), rep("Exposure = yes", 3L),
+                  rep("Severity = mild, Screen = yes", 2L),
+                  rep("Severity = moderate, Screen = yes", 2L),
+                  rep("Severity = severe, Screen = yes", 2L), rep("Screen = no", 2L)),
+      state = c("low", "high", "no", "yes", rep(c("mild", "moderate", "severe"), 3L),
+                rep(c("neg", "pos"), 4L)),
+      probability = c(0.7, 0.3, 0.6, 0.4, 0.9, 0.08, 0.02, 0.5, 0.3, 0.2, 0.6, 0.3, 0.1,
+                      0.9, 0.1, 0.4, 0.6, 0.1, 0.9, 1, 0)),
+    values = data.frame(
+      node = c(rep("Cost", 6L), rep("QALY", 9L)),
+      parents = c(paste0("Screen = ", rep(c("no", "yes"), each = 3L), ", Treat = ",
+                         rep(c("none", "drug", "surgery"), 2L)),
+                  paste0("Severity = ", rep(c("mild", "moderate", "severe"), each = 3L),
+                         ", Treat = ", rep(c("none", "drug", "surgery"), 3L))),
+      value = c(0, 2000, 15000, 500, 2500, 15500, 9.5, 9.6, 9, 7, 8, 8.5, 4, 5.5, 7.5)),
+    restrictions = data.frame(decision = "Treat", option = "surgery", when = "Screen = no"))))
 # Models written with a distributional analysis (pex_dcea()): name_dcea.
 dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # Models written with their DSA and a PSA of `n` samples: name_runs.
@@ -316,14 +354,17 @@ runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_ra
 check <- function(ex) {
   base_name <- sub("_(runs|dcea)$", "", ex)
   is_sd <- startsWith(ex, "sd_")
-  m <- if (is_sd) {
+  is_net <- startsWith(ex, "net_")
+  m <- if (is_net) net_extra[[ex]]$net else if (is_sd) {
     if (ex %in% names(sd_extra)) sd_extra[[ex]] else pex_sd_example(sub("^sd_", "", ex))
   } else if (base_name %in% names(extra)) {
     extra[[base_name]]
   } else pex_example(base_name)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
-    if (grepl("_runs$", ex)) {
+    if (is_net) {
+      writeBin(.pex_net_xlsx(m, TRUE, evidence = net_extra[[ex]]$evidence), orig)
+    } else if (grepl("_runs$", ex)) {
       pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
                      psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
     } else if (grepl("_dcea$", ex)) {
@@ -355,6 +396,34 @@ check <- function(ex) {
   worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
   # Each strategy's totals on Live results against pex_run().
   lo_all <- read_cells(lo_file)
+  if (is_net) {
+    # An influence diagram's strategies and policy on Live results against
+    # pex_network_solve(); a network's query is checked cell by cell above, as
+    # its cells hold pex_network_query()'s numbers.
+    worst_total <- 0
+    if (any(m$kind == "decision")) {
+      sol <- pex_network_solve(m)
+      lr <- lo_all[lo_all$sheet == "Live results", ]
+      row <- as.integer(sub("^[A-Z]+", "", lr$ref))
+      col <- sub("[0-9]+$", "", lr$ref)
+      at <- function(r, c) lr$num[row == r & col == c]
+      for (k in seq_len(nrow(sol$strategies))) {
+        r <- min(row[col == "A" & lr$txt %in% sol$strategies$strategy[k]])
+        got <- c(at(r, "B"), at(r, "C"))
+        want <- c(sol$strategies$cost[k], sol$strategies$effect[k])
+        worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12))
+      }
+      r <- min(row[col == "A" & lr$txt %in% "The policy"])
+      got <- c(at(r, "B"), at(r, "C"))
+      want <- c(sol$value$cost, sol$value$effect)
+      worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12))
+    }
+    ok <- !any(bad_num | bad_txt) && worst_total <= tol_rel
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf(paste("%d formula cells, %d differ; worst relative",
+                                             "difference %.1e; totals %.1e"),
+                                       nrow(a), sum(bad_num | bad_txt), worst, worst_total)))
+  }
   if (is_sd) {
     # Each strategy's outcomes on Live SD results against PExEasy's solver
     # (pex_sd_run()'s summary adds the outcomes of a kind into cost and effect).
@@ -415,7 +484,7 @@ if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
                        eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
-                names(sd_extra))
+                names(sd_extra), names(net_extra))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

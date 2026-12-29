@@ -1266,19 +1266,19 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L120–161] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L356–379] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L383–404]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L167–182]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L187–329]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L408–445]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L449–463]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L466]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L470–480]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L484–494]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L500–535]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L540–571]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L578–651]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `pex_write_xlsx()` [L136–188] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L383–406] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L410–431]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L194–209]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L214–356]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L435–472]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L476–490]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L493]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L497–507]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L511–521]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L527–562]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L567–598]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L605–678]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1532,7 +1532,7 @@
 - `.pex_net_rbind()` [L958–966]: Data frames bound by rows with the columns of all, missing ones NA
 
 **`R/pex_app_network_f.R`** — The app's page Networks and influence diagrams
-- `.pex_network_ui()` [L6–78] / `.pex_network_server()` [L108–251]; `.pex_net_csv()` [L81–88] / `.pex_net_read()` [L90–96]: tables as comma-separated text and back (also the pages of system dynamics and access to care); `.pex_net_links()` [L99–106]: links "A -> B"
+- `.pex_network_ui()` [L6–85] / `.pex_network_server()` [L115–278]; `.pex_net_csv()` [L88–95] / `.pex_net_read()` [L97–103]: tables as comma-separated text and back (also the pages of system dynamics and access to care); `.pex_net_links()` [L106–113]: links "A -> B"
 
 **`R/pex_evppi_methods_f.R`** — The regressions behind the EVPPI and EVSI (GAM, tensor and Gaussian process fits), and EVPPI by MARS, BART and an INLA-SPDE approximation, in base R (item 148)
 - `.pex_mars_fit()` [L16–26] / `.pex_mars_one()` [L28–126]: adaptive regression splines (forward pairs, backward by GCV)
@@ -1652,3 +1652,9 @@
 - `.pex_xl_sd_live()` [L54–175]: The live sheets of a system dynamics model: Live SD parameters (each parameter's value in each strategy), Live SD tables (the lookup tables, sorted), a sheet per strategy and Live SD results
 - `.pex_xl_sd_strategy()` [L181–428]: A strategy's live sheet: the start (delays at 0), then a row for each time of the solver's grid with the state (stocks, delays' stocks, outcomes so far) and each stage of the step: the stage's stat..
 - `.pex_xl_sd_discount()` [L431–431]: The discount rate of a system dynamics model on Settings (its fifth row)
+
+**`R/pex_xlsx_live_net_f.R`** — Not described yet
+- `.pex_net_xlsx()` [L16–64]: The workbook of `net` (a pex_network), as raw bytes
+- `.pex_xl_net_live()` [L67–332]: The live sheets of a network
+- `.pex_xl_net_noisy_rows()` [L338–362]: The rows on the probabilities sheet of a noisy node's leak and of each parent's states: for each, its distribution over the node's states as cell formulas (a noisy-OR row gives the second state's c..
+- `.pex_xl_net_tree()` [L372–589]: An influence diagram's equivalent decision tree, as .pex_net_solve_order() rolls it back for the order PExEasy found best: a row per node, depth first, with the probability of what is known (from t..

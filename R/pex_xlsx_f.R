@@ -56,6 +56,22 @@
 #' a step, ramp or pulse changes, is fixed when the workbook is written. A
 #' system dynamics model takes only `file` and `live`.
 #'
+#' So does a Bayesian network or influence diagram ([pex_network()]): its
+#' tables, a network's probabilities from [pex_network_query()] and an
+#' influence diagram's strategies, policy and paths from
+#' [pex_network_solve()] (at its threshold of 20,000, which the live sheets
+#' read from Settings). With `live = TRUE`: Live probabilities (each chance
+#' node's probability of each state given its parents, linked to the
+#' probabilities sheet, noisy-OR and noisy-MAX nodes included), Live values,
+#' Live joint (every combination of states and options with its
+#' probability), and for a network Live query, where evidence is a likelihood
+#' of each state (1 for all: not observed; 1 and 0: a state seen), or for an
+#' influence diagram Live tree (its equivalent decision tree rolled back, the
+#' chosen option at each decision) and Live results (each strategy and the
+#' policy). The nodes, states, links, restrictions and the order of the
+#' decisions are fixed when the workbook is written; a joint table of more
+#' than 4,096 combinations is refused.
+#'
 #' With `dsa` or `psa` too, the live workbook re-runs them with Excel's data
 #' tables: Live DSA lists each run of the one-way analysis (its parameter,
 #' bound and value, which can be changed) and Live PSA each sample of the PSA
@@ -92,8 +108,8 @@
 #' with a warning and a note on the About sheet, and text longer than a cell
 #' holds (32,767 characters) is cut, with a warning.
 #'
-#' @param model A PExEasy model (see [pex_model()]), or a system dynamics
-#'   model (see [pex_sd_model()]).
+#' @param model A PExEasy model (see [pex_model()]), a system dynamics model
+#'   (see [pex_sd_model()]) or a network (see [pex_network()]).
 #' @param file Path of the workbook to write, usually ending in `.xlsx`.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
@@ -137,6 +153,17 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
            "and 'live'.", call. = FALSE)
     }
     writeBin(.pex_sd_xlsx(model, live), file)
+    return(invisible(file))
+  }
+  # So has a Bayesian network or influence diagram (D384).
+  if (inherits(model, "pex_network")) {
+    if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
+                                             dcea, price_curve, headroom, implementation),
+                                        is.null, logical(1)))) {
+      stop("pex_write_xlsx(): a network's workbook takes only 'model', 'file' and 'live'.",
+           call. = FALSE)
+    }
+    writeBin(.pex_net_xlsx(model, live), file)
     return(invisible(file))
   }
   model <- .pex_read_model(model, "pex_write_xlsx")

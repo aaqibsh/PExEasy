@@ -35,6 +35,13 @@
       area("net_restrictions", "Options that cannot be chosen: decision, option, when", 4,
            "decision,option,when\nTreat,surgery,Test = no test")),
     shiny::verbatimTextOutput("net_info"),
+    shiny::div(class = "pex-inline",
+               shiny::downloadButton("net_live", "Live workbook (.xlsx)",
+                                     class = "pex-btn-inline"),
+               shiny::p(class = "text-muted small mb-0",
+                        "The network with Excel formulas: its probabilities, the query with",
+                        "the evidence below as likelihoods, or an influence diagram's",
+                        "decision tree and policy at the willingness to pay below.")),
     bslib::card(
       bslib::card_header("Probabilities given evidence"),
       shiny::div(class = "pex-inline",
@@ -174,6 +181,26 @@
       NULL
     })
   }, digits = 4)
+  # The live workbook (D384) of the tables as they are on the page.
+  output$net_live <- shiny::downloadHandler(
+    filename = "network_live.xlsx",
+    content = function(file) {
+      net <- build()
+      out <- if (is.character(net)) sub("^pex_network\\(\\): ", "", net) else {
+        tryCatch({
+          ev <- .pex_net_config(input$net_evidence %||% "",
+                                names(net$kind)[net$kind %in% c("chance", "decision")],
+                                net$states, "Evidence", "evidence")
+          .pex_net_xlsx(net, live = TRUE, wtp = input$net_wtp %||% 20000,
+                        evidence = if (any(net$kind == "decision")) NULL else as.list(ev))
+        }, error = function(e) sub("^[a-z_]+\\([a-z =A-Z]*\\): ", "", conditionMessage(e)))
+      }
+      if (is.character(out)) {
+        note(out)
+        out <- .pex_xlsx(list(About = data.frame(Item = "Not written", Value = out)))
+      }
+      writeBin(out, file)
+    })
   shiny::observeEvent(input$net_solve, {
     net <- current()
     if (is.null(net)) return()

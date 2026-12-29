@@ -21,8 +21,8 @@ pex_write_xlsx(
 )
 }
 \arguments{
-\item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}), or a system dynamics
-model (see \code{\link[=pex_sd_model]{pex_sd_model()}}).}
+\item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}), a system dynamics model
+(see \code{\link[=pex_sd_model]{pex_sd_model()}}) or a network (see \code{\link[=pex_network]{pex_network()}}).}
 
 \item{file}{Path of the workbook to write, usually ending in \code{.xlsx}.}
 
@@ -103,6 +103,22 @@ stocks of their own, and the outcomes discounted continuously at the rate
 in Settings) and Live SD results. The time grid, including the times where
 a step, ramp or pulse changes, is fixed when the workbook is written. A
 system dynamics model takes only \code{file} and \code{live}.
+
+So does a Bayesian network or influence diagram (\code{\link[=pex_network]{pex_network()}}): its
+tables, a network's probabilities from \code{\link[=pex_network_query]{pex_network_query()}} and an
+influence diagram's strategies, policy and paths from
+\code{\link[=pex_network_solve]{pex_network_solve()}} (at its threshold of 20,000, which the live sheets
+read from Settings). With \code{live = TRUE}: Live probabilities (each chance
+node's probability of each state given its parents, linked to the
+probabilities sheet, noisy-OR and noisy-MAX nodes included), Live values,
+Live joint (every combination of states and options with its
+probability), and for a network Live query, where evidence is a likelihood
+of each state (1 for all: not observed; 1 and 0: a state seen), or for an
+influence diagram Live tree (its equivalent decision tree rolled back, the
+chosen option at each decision) and Live results (each strategy and the
+policy). The nodes, states, links, restrictions and the order of the
+decisions are fixed when the workbook is written; a joint table of more
+than 4,096 combinations is refused.
 
 With \code{dsa} or \code{psa} too, the live workbook re-runs them with Excel's data
 tables: Live DSA lists each run of the one-way analysis (its parameter,
