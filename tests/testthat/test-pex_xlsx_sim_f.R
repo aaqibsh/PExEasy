@@ -245,3 +245,20 @@ test_that("clocks, arrival times, tables and Walker's draws reach the macro", {
   set.seed(3)
   expect_identical(u, sample.int(301L, 1L, replace = TRUE) - 1 + stats::runif(1L))
 })
+
+test_that("changes at set times reach the macro", {
+  m <- unclass(pex_example("ssd_sim"))
+  m$calculations <- data.frame(name = "c_sicker", description = "",
+                               expression = "cost.sicker + 100")
+  m$timed_changes <- data.frame(time = c(3, 0), input = c("cost.sicker", "fl.sick"),
+                                value = c("cost.sicker * 2", "1"))
+  m <- .pex_as_model(m)
+  m$settings$patients <- 3L
+  expect_length(.pex_xl_sim_unsupported(m), 0L)
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(all(c("    PexChanges 1, gArrival", "    Case PEX_CHANGE_EV",
+                    "        If Not gEnd Then PexChangeGuard",
+                    "    c_c_sicker = (p_cost_sicker + 100.0)",
+                    "        Case 1: PexChangeAt = 0.0", "        Case 2: PexChangeKind = 1")
+                  %in% code))
+})

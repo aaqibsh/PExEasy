@@ -1094,6 +1094,13 @@
   arrives <- !is.null(comp$arrival_expr)
   cx$arrives <- arrives
   starts <- function(nm) endsWith(nm, .pex_cycle_endings[["start"]])
+  # Changes at set times (item 258), in the order of their times as the engine
+  # makes them, by an event of their own, last in the order of events. A
+  # changed parameter is the patient's, with the calculations computed again
+  # from it, so the parameters and calculations are saved with the items.
+  tc <- model$timed_changes
+  timed <- NROW(tc) > 0L
+  ch_ord <- if (timed) order(tc$time, seq_len(nrow(tc))) else integer()
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
     paste0("Reaction ", k, " (", if (nzchar(rx$event[k])) rx$event[k] else "start", ", ",
@@ -1259,7 +1266,10 @@
   decl <- c(
     paste0("Private Const PEX_N_PATIENTS As Long = ", as.integer(model$settings$patients)),
     paste0("Private Const PEX_N_STRATEGIES As Long = ", length(strategies)),
-    paste0("Private Const PEX_N_EVENTS As Long = ", length(events)),
+    paste0("Private Const PEX_N_EVENTS As Long = ", length(events) + timed),
+    paste0("Private Const PEX_N_MODEL_EVENTS As Long = ", length(events)),
+    paste0("Private Const PEX_CHANGE_EV As Long = ", if (timed) length(events) + 1L else 0L),
+    paste0("Private Const PEX_N_CHANGES As Long = ", length(ch_ord)),
     paste0("Private Const PEX_N_OUTCOMES As Long = ", n_out),
     paste0("Private Const PEX_N_KEPT As Long = ", length(kept)),
     paste0("Private Const PEX_N_STREAMS As Long = ", length(streams)),
@@ -1282,20 +1292,68 @@
     "", "' The model's parameters (p_), calculations (c_) and items (v_).",
     paste0("Private ", cx$var, " As Variant"),
     "Private gSaveRun() As Variant", "Private gSavePatient() As Variant", "")
+  state <- unname(c(cx$var[it$name], if (timed) cx$var[c(par, calc)]))
   save <- function(name, store) {
     procedure(paste0("Private Sub ", name, "()"), c(
-      paste0("ReDim ", store, "(1 To ", max(1L, n_it), ")"),
-      if (n_it > 0L) paste0(store, "(", seq_len(n_it), ") = ", cx$var[it$name])))
+      paste0("ReDim ", store, "(1 To ", max(1L, length(state)), ")"),
+      if (length(state) > 0L) paste0(store, "(", seq_along(state), ") = ", state)))
   }
   restore <- function(name, store) {
     procedure(paste0("Private Sub ", name, "()"),
-              if (n_it > 0L) paste0(cx$var[it$name], " = ", store, "(", seq_len(n_it), ")"))
+              if (length(state) > 0L) paste0(state, " = ", store, "(", seq_along(state), ")"))
   }
   react <- function() {
     c("Select Case ev", unlist(lapply(seq_along(events), function(j) {
       rows <- which(rx$event == events[j])
-      c(paste0("Case ", cx$events[[j]]), ind(unlist(lapply(rows, row_code, at_start = FALSE))))
+      c(paste0("Case ", cx$events[[j]]), ind(c(unlist(lapply(rows, row_code, at_start = FALSE)),
+                                               if (timed) "If Not gEnd Then PexChangeGuard")))
+    })), if (timed) c("Case PEX_CHANGE_EV", "    PexChangeEvent"), "End Select")
+  }
+  # Each change's new value, set (TRUE for a parameter, after which the
+  # calculations are computed again), and the calculations in their order.
+  # Counted backward, a change at the change event marks an ongoing outcome
+  # as written, as WARDEN's write flags see any assignment in a reaction.
+  change_make <- function() {
+    if (!timed) return("PexChangeMake = False")
+    numbers <- unique(c(oc$variable, it$name[it$output]))
+    ongoing <- oc$variable[oc$accrual == "ongoing"]
+    c("PexChangeMake = False", "Select Case k", unlist(lapply(seq_along(ch_ord), function(j) {
+      k <- ch_ord[j]
+      target <- tc$input[k]
+      r <- tr(comp$change_expr[[k]], paste0("Changes at set times, row ", k))
+      what <- .pex_vb_str(paste0("the change of ", target, " at time ", format(tc$time[k])))
+      set <- if (target %in% par) {
+        c(paste0(cx$var[[target]], " = PexChangeParameter(", r$val, ", ", what, ")"),
+          "PexChangeMake = True")
+      } else if (target %in% numbers) {
+        paste0(cx$var[[target]], " = PexChangeNumber(", r$val, ", ", what, ", ",
+               .pex_vb_str(target), ")")
+      } else {
+        paste0(cx$var[[target]], " = ", r$val)
+      }
+      if (backward && target %in% ongoing) {
+        set <- c(set, paste0("If atEvent Then gWrote(", match(target, oc$variable), ") = True"))
+      }
+      c(paste0("Case ", j), ind(c(comment(paste(target, "=", tc$value[k])), r$pre, set)))
     })), "End Select")
+  }
+  # A change's time, and its kind (1 a parameter, 2 an item), by its order.
+  change_cases <- function(name, type, values) {
+    c(paste0("Private Function ", name, "(ByVal k As Long) As ", type),
+      if (length(values) > 0L) {
+        c("    Select Case k", paste0("        Case ", seq_along(values), ": ", name, " = ", values),
+          "    End Select")
+      },
+      "End Function", "")
+  }
+  recalc <- function() {
+    if (!timed || length(calc) == 0L) return(NULL)
+    ord <- .pex_calc_order(calc, lapply(comp$calc_expr, all.vars))$order
+    unlist(lapply(ord, function(k) {
+      r <- tr(comp$calc_expr[[k]], paste0("Calculation ", .pex_q(calc[k]),
+                                          " (computed again after a change at a set time)"))
+      c(r$pre, paste0(cx$var[[calc[k]]], " = ", r$val))
+    }))
   }
   # The patients' rows of the patient data, drawn as PExEasy drew them
   # (replicate_profiles()'s sample.int(), after the run's items).
@@ -1326,7 +1384,8 @@
     procedure("Private Sub PexModelInfo()", info),
     procedure("Private Sub PexReadInputs()", read_inputs),
     procedure("Private Sub PexRunItems()", c(items_of("run"), pd_rows)),
-    procedure("Private Sub PexPatientItems()", c(arrival(), items_of("patient"))),
+    procedure("Private Sub PexPatientItems()",
+              c(arrival(), if (timed) "PexChanges 1, gArrival", items_of("patient"))),
     procedure("Private Sub PexStrategyItems()", items_of("patient_strategy")),
     procedure("Private Sub PexStart()",
               c(unlist(lapply(which(!nzchar(rx$event)), row_code, at_start = TRUE)),
@@ -1334,6 +1393,11 @@
                                paste0("gEvTime(", cx$events, ") = gArrival + gEvTime(",
                                       cx$events, ")")))),
     procedure("Private Sub PexReact(ByVal ev As Long)", react()),
+    procedure("Private Function PexChangeMake(ByVal k As Long, ByVal atEvent As Boolean) As Boolean",
+              change_make(), "End Function"),
+    procedure("Private Sub PexRecalc()", recalc()),
+    change_cases("PexChangeAt", "Double", vapply(tc$time[ch_ord], .pex_vb_num, "")),
+    change_cases("PexChangeKind", "Long", ifelse(tc$input[ch_ord] %in% par, 1L, 2L)),
     procedure("Private Sub PexResetInstant()",
               if (any(oc$accrual == "instant")) {
                 paste0(cx$var[oc$variable[oc$accrual == "instant"]], " = 0.0")
@@ -1363,7 +1427,7 @@
                                       cx$var[kept]), "    End Select"),
       "End Function", ""),
     cases("PexStrategyName", .pex_vb_str(strategies)),
-    cases("PexEventName", .pex_vb_str(events)),
+    cases("PexEventName", .pex_vb_str(c(events, if (timed) "a change at a set time"))),
     c("Private Function PexStrategyIndex(ByVal name As String) As Long",
       "    Select Case name",
       paste0("        Case ", .pex_vb_str(strategies), ": PexStrategyIndex = ",
@@ -1391,7 +1455,6 @@
   rx <- model$reactions
   checks <- c(
     resources = NROW(model$resources) > 0L,
-    `changes at set times` = NROW(model$timed_changes) > 0L,
     `linked patients` = !is.na(s$group_item %||% NA),
     `reactions other than set, set_random_n, schedule, change time, remove and end` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove", "end")))
