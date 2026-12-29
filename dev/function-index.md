@@ -1684,21 +1684,22 @@
 
 **`R/pex_xlsx_sim_f.R`** — Not described yet
 - `.pex_sim_formals()` [L13–20]: The arguments of each function of formulas that draws random numbers
-- `.pex_draws_logged()` [L26–61]: `e` with each draw wrapped in a function with the draw's own arguments, so that they are evaluated as the draw evaluates them: recording, the draw is made and logged with its arguments
-- `.pex_sim_draw()` [L65–82]: A draw made through the recording or the replay, with its run, patient and strategy as WARDEN names them where the draw is made (`where`)
-- `.pex_sim_record()` [L86–100]: The base case of a simulation with each draw recorded (`replay` NULL), or replayed from a recording: the engine's output and the draws, in order
-- `.pex_sim_params()` [L121–139]: The name of a recorded draw (draw_tte() with its distribution) and its parameters: a list of the function's name, kind and up to three parameter vectors
-- `.pex_sim_standard()` [L143–161]: The standard values of the values `x` drawn by `name` with parameters `p` (vectors as long as x), as .pex_sim_kinds describes them
-- `.pex_sim_sample_u()` [L166–181]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
-- `.pex_sim_rows()` [L187–248]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
-- `.pex_vb_num()` [L254–263]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
-- `.pex_vb_str()` [L265–265]: Not described yet
-- `.pex_vb_dist()` [L269–310]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
-- `.pex_vb_expr()` [L333–509]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
-- `.pex_vb_call()` [L513–540]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
-- `.pex_vb_tmp()` [L543–546]: A temporary of the Sub being made
-- `.pex_vb_symbol()` [L548–559]: Not described yet
-- `.pex_vb_draw()` [L563–649]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
-- `.pex_vb_model()` [L654–863]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
-- `.pex_xl_sim_unsupported()` [L869–900]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
-- `.pex_xl_sim()` [L905–1032]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
+- `.pex_draws_logged()` [L26–76]: `e` with each draw wrapped in a function with the draw's own arguments, so that they are evaluated as the draw evaluates them: recording, the draw is made and logged with its arguments
+- `.pex_sim_draw()` [L97–114]: A draw made through the recording or the replay, with its run, patient and strategy as WARDEN names them where the draw is made (`where`)
+- `.pex_sim_record()` [L118–132]: The base case of a simulation with each draw recorded (`replay` NULL), or replayed from a recording: the engine's output and the draws, in order
+- `.pex_sim_params()` [L155–181]: The name of a recorded draw (draw_tte() with its distribution) and its parameters: a list of the function's name, kind and up to three parameter vectors
+- `.pex_sim_standard()` [L185–206]: The standard values of the values `x` drawn by `name` with parameters `p` (vectors as long as x), as .pex_sim_kinds describes them
+- `.pex_sim_sample_u()` [L211–228]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
+- `.pex_sim_rows()` [L234–326]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
+- `.pex_vb_num()` [L332–341]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
+- `.pex_vb_str()` [L343–343]: Not described yet
+- `.pex_vb_dist()` [L347–389]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
+- `.pex_vb_expr()` [L413–673]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
+- `.pex_vb_call()` [L677–704]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
+- `.pex_vb_tmp()` [L707–710]: A temporary of the Sub being made
+- `.pex_vb_symbol()` [L712–726]: Not described yet
+- `.pex_vb_draw()` [L730–874]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
+- `.pex_vb_model()` [L879–1133]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
+- `.pex_xl_sim_unsupported()` [L1139–1170]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
+- `.pex_xl_sim()` [L1175–1329]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
+- `.pex_sim_stream()` [L81–93]: WARDEN's random_stream() with its numbers recorded (or replayed) where it is made, and again where draw_n() makes it again once they run out (with the patient and strategy of the formula that calle..

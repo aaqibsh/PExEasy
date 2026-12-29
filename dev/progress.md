@@ -131,11 +131,31 @@ Stage 6: patient-level simulations by a macro that replays PExEasy's random numb
 - For the testing pass: run a simulation's .xlsm in Excel (Windows and Mac); time a large run.
 - Next, 6d and after: random streams, patient data, outcomes per cycle and backward, matrices, sample() with probabilities, the gamma and beta inverses, qtimecov() and adj_val(), the PSA; resources last or never.
 
+Stage 6d, first part: features of simulations the macro did not run.
+- Plan: outcomes counted per cycle (WARDEN's disc_cycle_v(), each event row carrying the outcome's cycle length, start and most cycles, from its items or their defaults); outcomes counted backward (each reaction that sets an ongoing outcome marks it, as WARDEN's write flags do; the totals fill each unmarked value back from the next event and count each event from the one before it); random streams (the recorder wraps random_stream() so that its numbers, and those it makes again once they run out, are recorded where they are made; in the macro a stream is numbers kept by stream, which draw_n() takes in turn, random_n() reads and set_random_n sets); WARDEN's rcond_gompertz() as a Gompertz draw with the rate times exp(shape x lower bound); qpois() by R's discrete search with its fuzz; an event's name read at the start as its time so far; the draws' sheet filled in plain vectors (a data frame's columns were copied at each row: ebc_sim at 1000 patients took minutes).
+- Also: rnbinom() (its standard value the middle of the value's step, as rbinom's; a mean turned into its probability); the event times of a Poisson-gamma process (draw_tte(1, "poisgamma")), replayed as recorded, with a row of no values for a patient without events, and a stop of the macro if an input changes their parameters (no standard values: the process's own rate is not recorded); sample.int() from more than 1e7 values, as R draws them by hashing (each value a uniform's place; the macro's redraw rejects a value drawn twice, as R does); unlist() of one value as the value.
+- Result (29 December 2026): ssd_sim with a cost counted every half year (at most 8 cycles), thr_sim counted backward, ssd_streams_sim, ebc_sim, ebc_psa_sim and exacerbations match PExEasy patient by patient in LibreOffice (worst relative difference 5.0e-15; ebc_sim's 1000 patients replay 417,034 numbers in 58 seconds); the earlier eight examples still match. test-pex_xlsx_sim_f.R 31 passed.
+- For the testing pass: a random stream made once per patient is one object for all the strategies (the engine copies each patient's values into each strategy with list2env(), which copies the stream's reference, as WARDEN's env_clone() did), so the second strategy draws on from where the first stopped and the strategies do not share the stream's numbers; check whether WARDEN meant them to (common random numbers) before changing the engine; the macro does as PExEasy does.
+- Also matrices: matrix() as a two-dimensional array, x[i, j] (an index left out for all; a row or column dropped to a vector, as R drops it), %*% (a vector by a matrix as a row, a matrix by a vector as a column, two vectors one value), t(), nrow() and ncol(); arithmetic on a matrix and other functions of one are refused. sample() and sample.int() with probabilities draw by R's own algorithm (the probabilities over their sum, R's heapsort revsort() into decreasing order, one uniform a value, with or without replacement), from the very uniforms R drew, which the recording gets by drawing them again from the generator's state before the draw: so a changed probability draws as R does. Walker's method (replacement from more than 200 likely values) is refused.
+- Result: sick_sicker_microsim (50,606 draws) and markov_sim match PExEasy patient by patient (4.9e-15, 2.7e-15), and with p_HS1 changed in the workbook the macro matches PExEasy's run of the changed model (4.9e-15).
+- Limit, for later: a draw beyond a patient's recorded ones (a changed input that makes a patient live longer) takes the macro's own uniforms, not R's. A later stage could run R's own generator (L'Ecuyer-CMRG, exact in VBA's doubles) from each patient's recorded state with R's algorithms for each draw (inversion for most; exp_rand(), and the rejection methods of rbinom(), rpois(), rgamma() and rbeta() ported), so that every changed input gives R's draws exactly.
+- Also patient data, with the patients taken in order: a sheet Patient data (a row for each patient, a column for each variable), which the macro reads at the start, so that a value changed there changes the run; patient_value() reads it; patients drawn from the data (replicate_profiles(), a draw the recording does not see yet) are refused. paste() and paste0() of single values (ipd_sim builds a draw's seed with them; the macro replays the draw and does not use seeds).
+- Result: ipd_sim (500 patients from its data), colon_cycles_sim (outcomes per cycle; its covariance matrix used only in the PSA) and ebc_sim with streams of one number, made again in the reactions, match PExEasy patient by patient (4.9e-15, 5.0e-15, 4.7e-15).
+- Next, the rest of 6d: patients drawn from the patient data, rbeta_mse(), qtimecov() and adj_val(), linked patients, the PSA; resources last or never.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 6d (29 December 2026, D384; the decision's stage 6d changes the
+expected result): tests/testthat/test-pex_xlsx_sim_f.R, "formulas become macro code that keeps
+R's order and lazy evaluation": its last line expected matrix() to be refused, which stage 6d
+translates; it now expects arithmetic on a matrix, which is still refused, to be refused.
+tests/testthat/test-pex_xlsx_live_sheets_f.R, "a live workbook keeps its inputs ... and refuses what it
+cannot write": markov_sim (outcomes counted backward, matrices) is now written, so the refusal is
+checked with beds_sim, a simulation with resources, which the macro still refuses.
 
 The live Excel model, stage 6 (29 December 2026, D384; the decision's
 stage 6 changes the expected result):

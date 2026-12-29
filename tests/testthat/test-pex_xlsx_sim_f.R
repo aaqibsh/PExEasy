@@ -50,7 +50,7 @@ test_that("formulas become macro code that keeps R's order and lazy evaluation",
                    "PexQexp(PexAt(v_x, CDbl(gPatient)), p_b, 1.0, 0.0)")
   expect_identical(.pex_vb_expr(quote(strategy == "noint"), cx)$val, "(-(gStrategy = 2))")
   expect_identical(.pex_vb_expr(quote(pmax(x, 3)), cx)$shape, "v")
-  expect_error(.pex_vb_expr(quote(matrix(a)), cx), "no macro translation")
+  expect_error(.pex_vb_expr(quote(matrix(a) * 2), cx), "no macro translation")
 })
 
 test_that("a simulation's live workbook is an .xlsm with its random numbers and macro", {
@@ -65,4 +65,109 @@ test_that("a simulation's live workbook is an .xlsm with its random numbers and 
                   %in% code))
   expect_error(pex_write_xlsx(pex_example("beds_sim"), tempfile(fileext = ".xlsx"), live = TRUE),
                "has resources")
+})
+
+test_that("an outcome counted per cycle passes its cycles to the macro", {
+  m <- unclass(pex_example("ssd_sim"))
+  add <- m$items[rep(1L, 2L), ]
+  add$name <- c("c_monitor", "c_monitor_cycle_l")
+  add$level <- "patient_strategy"
+  add$expression <- c("100", "0.5")
+  add$output <- FALSE
+  m$items <- rbind(m$items, add)
+  oc <- m$outcomes[1L, ]
+  oc$variable <- "c_monitor"
+  oc$kind <- "cost"
+  oc$accrual <- "cycle"
+  m$outcomes <- rbind(m$outcomes, oc)
+  m <- .pex_as_model(m)
+  m$settings$patients <- 5L
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  k <- nrow(m$outcomes)
+  expect_true(paste0("    gRowCl(", k, ", j) = PexNumber(v_c_monitor_cycle_l, \"c_monitor_cycle_l\")")
+              %in% code)
+  expect_true(paste0("    gRowCm(", k, ", j) = Null") %in% code)
+})
+
+test_that("random streams and conditional Gompertz draws reach the macro", {
+  m <- pex_example("ssd_streams_sim")
+  m$settings$patients <- 3L
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(all(c("    PexStreamNew 1, 100.0", "    PexStreamNew 2, 100.0",
+                    "    t1 = PexStreamDraw(1)") %in% code))
+  expect_true(any(startsWith(code, "            PexStreamSetLast 2, \"rnd_stream_b\", PexLuckAdj(")))
+  d <- list(fname = "rcond_gompertz", key = list(patient = 1L, strategy = "a"),
+            args = list(n = 3, shape = -0.1, rate = 0.2, lower_bound = 3),
+            value = c(0.5, 4, Inf))
+  r <- .pex_sim_rows(list(d))
+  expect_equal(r$p2, rep(0.2 * exp(-0.3), 3))
+  expect_equal(log1p(r$p1 * r$standard / r$p2) / r$p1, d$value)
+})
+
+test_that("event times, negative binomial counts and large samples become rows", {
+  key <- list(patient = 2L, strategy = "a")
+  r <- .pex_sim_rows(list(
+    list(fname = "draw_tte", key = key, value = list(c(0.5, 2)),
+         args = list(n_chosen = 1, dist = "poisgamma", coef1 = 0.8, coef2 = 1.5, obs_time = 10)),
+    list(fname = "draw_tte", key = key, value = list(numeric()),
+         args = list(n_chosen = 1, dist = "poisgamma", coef1 = 0.8, coef2 = 1.5, obs_time = 10)),
+    list(fname = "rnbinom", key = key, value = 3, args = list(n = 1, size = 2, mu = 4)),
+    list(fname = "sample.int", key = key, value = c(7, 123456789),
+         args = list(n = 2147483647, size = 2, replace = FALSE))))
+  expect_equal(r$count, c(2L, 2L, 0L, 1L, 2L, 2L))
+  expect_equal(r$kind, c("r", "r", "r", "u", "u", "u"))
+  expect_equal(r$p2[4], 2 / 6)
+  expect_equal(r$standard[4], (pnbinom(2, 2, 1 / 3) + pnbinom(3, 2, 1 / 3)) / 2)
+  expect_equal(r$standard[5:6], (c(7, 123456789) - 0.5) / 2147483647)
+})
+
+test_that("matrices and sampling with probabilities reach the macro", {
+  cx <- new.env(parent = emptyenv())
+  cx$var <- c(m = "v_m", s = "v_s", x = "v_x")
+  cx$shape <- c(m = "m", s = "s", x = "v")
+  cx$events <- character()
+  cx$strategies <- "a"
+  cx$dist <- .pex_vb_dist()
+  cx$n_tmp <- 0L
+  tr <- function(txt) .pex_vb_expr(str2lang(txt), cx)
+  expect_equal(tr("matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE)")[c("val", "shape")],
+               list(val = "PexMatrix(PexC(Array(1.0, 2.0, 3.0, 4.0)), 2.0, Empty, 1.0)",
+                    shape = "m"))
+  expect_equal(tr("m[s, ]")$val, "PexAt2(v_m, v_s, Empty)")
+  expect_equal(vapply(c("x %*% m", "x %*% x", "m %*% m"), \(t) tr(t)$shape, ""),
+               c(`x %*% m` = "v", `x %*% x` = "s", `m %*% m` = "m"))
+  expect_error(tr("m * 2"), "arithmetic on a matrix")
+  expect_equal(tr("sample.int(4, 1, prob = m[s, 1:4])")$pre,
+               "t1 = PexSampleProb(4.0, 1.0, 0.0, PexAt2(v_m, v_s, PexColon(1.0, 4.0)))")
+  # The uniforms recorded give R's draws by R's algorithm (one value, no
+  # replacement: the probabilities in decreasing order, then their sums).
+  m <- pex_example("sick_sicker_microsim")
+  m$settings$patients <- 3L
+  draws <- .pex_sim_record(m)$draws
+  again <- vapply(draws, function(d) {
+    p <- d$args$prob / sum(d$args$prob)
+    o <- order(-p)
+    o[min(which(d$args$.u <= cumsum(p[o])[-length(p)]), length(p))]
+  }, 1)
+  expect_identical(again, vapply(draws, \(d) as.numeric(d$value), 1))
+  expect_equal(unique(.pex_sim_rows(draws)$fn), "sample.int prob")
+})
+
+test_that("patient data and paste() reach the macro", {
+  m <- pex_example("ipd_sim")
+  m$settings$patients <- 3L
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))
+  expect_true("Patient data" %in% names(x$sheets))
+  code <- x$vba$PExEasySim
+  expect_true(all(c("Private Const PEX_N_PD_VARS As Long = 2", "    v_Sex = PexPatientValue(1)")
+                  %in% code))
+  m$settings$patient_rows <- "with_replacement"
+  expect_match(.pex_xl_sim_unsupported(m), "patients drawn from the patient data")
+  cx <- new.env(parent = emptyenv())
+  cx$var <- character()
+  cx$events <- character()
+  cx$dist <- .pex_vb_dist()
+  cx$n_tmp <- 0L
+  expect_identical(.pex_vb_expr(quote(paste0(1, patient)), cx)$val,
+                   "PexPaste(Array(1.0, CDbl(gPatient)), \"\")")
 })

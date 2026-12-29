@@ -208,8 +208,14 @@ by others, so that the app also runs in a web browser:
   log-normal, logistic and uniform distributions as nmath computes them; its
   engine follows WARDEN's event queue, reactions and discounting, and its
   conditional quantiles and luck_adj() are WARDEN's C++ (with PExEasy's
-  changes) in VBA. Its own uniforms, for draws past the recorded ones, are
-  Wichmann BA and Hill ID (1982), AS 183.
+  changes) in VBA, as are WARDEN's discounting of outcomes counted per cycle
+  (disc_cycle_v()), its outcomes counted backward and its random streams
+  (random_stream()). qpois() follows nmath's search for a discrete quantile
+  with its fuzz (qDiscrete_search.h), and sample() with probabilities R's
+  ProbSampleReplace(), ProbSampleNoReplace() and FixupProb() (src/main/
+  random.c) with revsort() (src/main/sort.c), Copyright (C) the R Core Team
+  and others, GPL (>= 2). Its own uniforms, for draws past the
+  recorded ones, are Wichmann BA and Hill ID (1982), AS 183.
 
 
 3. Data from other sources
