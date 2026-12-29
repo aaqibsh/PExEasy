@@ -362,7 +362,8 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
 
 # One strategy's run: the stocks' derivatives at a time from the stocks'
 # values (and those of the hidden stocks of delays and smoothing).
-.pex_sd_solve <- function(model, strategy, values = NULL, keep = TRUE, fn = "pex_sd_run") {
+.pex_sd_solve <- function(model, strategy, values = NULL, keep = TRUE, fn = "pex_sd_run",
+                          stages = FALSE) {
   cp <- model$compiled
   dims <- model$dims
   levels <- model$levels
@@ -475,6 +476,8 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
     tau <- eval_in(h$time, h$dims, v0, 0) / length(h$ids)
     for (id in h$ids) state$hidden[[id]] <- if (h$kind == "delay") input * tau else input
   }
+  # With `stages`, every step's state and stages, for the live workbook (D384).
+  rec <- if (stages) list(v0 = v0, steps = list())
   add <- function(a, b, w) {
     list(stocks = Map(\(x, y) x + w * y, a$stocks, b$stocks),
          hidden = Map(\(x, y) x + w * y, a$hidden, b$hidden),
@@ -512,13 +515,21 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
     k1 <- deriv(state, time)
     if (keep) record[[length(record) + 1L]] <- snapshot(k1$vals, time)
     if (model$method == "euler") {
+      if (stages) rec$steps[[i]] <- list(time = time, h = h, s = list(state), k = list(k1))
       state <- add(state, k1, h)
     } else {
-      k2 <- deriv(add(state, k1, h / 2), time + h / 2)
-      k3 <- deriv(add(state, k2, h / 2), time + h / 2)
+      s2 <- add(state, k1, h / 2)
+      k2 <- deriv(s2, time + h / 2)
+      s3 <- add(state, k2, h / 2)
+      k3 <- deriv(s3, time + h / 2)
       # The last stage just inside the step, where a step or pulse that starts
       # at its end has not started yet.
-      k4 <- deriv(add(state, k3, h), time + h * (1 - 1e-9))
+      s4 <- add(state, k3, h)
+      k4 <- deriv(s4, time + h * (1 - 1e-9))
+      if (stages) {
+        rec$steps[[i]] <- list(time = time, h = h, s = list(state, s2, s3, s4),
+                               k = list(k1, k2, k3, k4))
+      }
       state <- add(add(add(add(state, k1, h / 6), k2, h / 3), k3, h / 3), k4, h / 6)
     }
     time <- grid[i + 1L]
@@ -528,10 +539,13 @@ pex_sd_run <- function(model, strategies = NULL, wtp = 20000, values = NULL) {
                                              ": its outflows should depend on it, or the ",
                                              "time step be shorter."))
   }
-  if (keep) record[[length(record) + 1L]] <- snapshot(deriv(state, time)$vals, time)
+  kf <- if (keep || stages) deriv(state, time)
+  if (keep) record[[length(record) + 1L]] <- snapshot(kf$vals, time)
+  if (stages) rec$final <- list(time = time, s = list(state), k = list(kf))
   list(trajectory = if (keep) do.call(rbind, record),
        outcomes = stats::setNames(state$out, model$outcomes$name),
-       undisc = stats::setNames(state$undisc, model$outcomes$name), warnings = warn)
+       undisc = stats::setNames(state$undisc, model$outcomes$name), warnings = warn,
+       stages = rec, grid = grid)
 }
 
 #' @export

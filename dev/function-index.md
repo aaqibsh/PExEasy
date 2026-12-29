@@ -1266,19 +1266,19 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L106–136] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L330–353] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L357–378]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L142–157]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L162–304]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L382–419]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L423–437]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L440]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L444–454]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L458–468]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L474–509]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L514–545]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L552–625]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `pex_write_xlsx()` [L120–161] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L356–379] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L383–404]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L167–182]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L187–329]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L408–445]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L449–463]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L466]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L470–480]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L484–494]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L500–535]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L540–571]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L578–651]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1485,7 +1485,7 @@
 - `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L5–145]: UI helpers (`.pex_plot_output(readout = TRUE)`: the plot reports the pointer as `<id>_hover`, 100 ms throttle, with the line `<id>_readout` under it, D123, and the download links of
 
 **`R/pex_app_ui_f.R`** — The app's pages (the user interface)
-- `.pex_ui()` [L3–2850]: `page_navbar(fillable = FALSE)` with Build (Start has *Model type* and, in *Start from*, *Build a model step by step* (`wz_open`, D124); step 6 is *Transitions* or *Survival curves*, nav values `transitions`/`curves`, the curves step plots the curves (`cv_plot`); step 6a *Fit survival curves* is `.pex_fit_ui()`; the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. *Cohort trace*, *Survival* (`res_survival`, `res_survival_table`; accordion *Compare with observed survival*: `grid_observed`, `res_observed`) *Results by time horizon* and *Budget impact* (`grid_budget`, `budget_categories`, `res_budget`, `res_budget_plot`; accordion by strategy and by cost category) cards), Sensitivity (`sensitivity_tab`: DSA (`dsa`) with a *Threshold* card, Two-way (`twoway`), Scenarios, PSA); both versions since D146 (the *Cores* boxes desktop only): type *Patient-level simulation*, example `warden_ssd`, steps *3. Events*, *6. Items*, *7. Reactions and outcomes* (nav values `events`, `items`, `reactions`; the cohort steps `states`, `values`), a *Simulation* settings card, `run_sim` in the sidebar, a *Simulated patients* card (`res_des_note`, `res_des_mc`, `res_des_events`, `res_des_outcomes`, `dl_patients`); cohort-only and simulation-only parts are conditional panels on `input.set_type`; decision trees (D119): type and example `migraine_tree` in both versions, steps *3. Tree* (`grid_nodes`, `tree_strategy`, `tree_diagram`), *6. Probabilities* (`np_strategy`, `grid_node_probabilities`, `np_diagram`) and the tree part of *7. Costs and effects* (`nv_strategy`, `grid_node_payoffs`), nav values `tree`, `probabilities`; a Results card *Paths* (`res_paths_strategy`, `res_paths`); parts needing time or states in `cycles_only()` panels and wording by type in `type_text()` spans; Save and export (JSON, R script, CSV, report, methods: `dl_methods_html`, `dl_methods_md`; a full-width *Changes* card: `chg_file`, `chg_opened`, `chg_note`, `chg_table`; web only: *Share as a link*, `share_create`, `share_note`, an id-less `.pex-share` box holding the note `#pex-share-warning` above `.pex-share-url` (which names it in `aria-describedby`) and *Copy link*); the PSA tab has an EVPPI card and an expert-only *Value of a study* card (`evsi_design`, `evsi_parameter`, `evsi_parameter2`, `evsi_sd`, `evsi_n`, `run_evsi`), Help (with `.pex_about_card()`), the Guided/Expert switch, Undo/Redo buttons and a *Save* button (`dl_json_nav`; it and *Save model* have class `pex-save`); guided notes on every step and analysis page and four expert-only elements (`.pex_expert()`); footer `.pex_welcome()`; loads `pex-app.js`; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_ui()` [L3–2851]: `page_navbar(fillable = FALSE)` with Build (Start has *Model type* and, in *Start from*, *Build a model step by step* (`wz_open`, D124); step 6 is *Transitions* or *Survival curves*, nav values `transitions`/`curves`, the curves step plots the curves (`cv_plot`); step 6a *Fit survival curves* is `.pex_fit_ui()`; the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. *Cohort trace*, *Survival* (`res_survival`, `res_survival_table`; accordion *Compare with observed survival*: `grid_observed`, `res_observed`) *Results by time horizon* and *Budget impact* (`grid_budget`, `budget_categories`, `res_budget`, `res_budget_plot`; accordion by strategy and by cost category) cards), Sensitivity (`sensitivity_tab`: DSA (`dsa`) with a *Threshold* card, Two-way (`twoway`), Scenarios, PSA); both versions since D146 (the *Cores* boxes desktop only): type *Patient-level simulation*, example `warden_ssd`, steps *3. Events*, *6. Items*, *7. Reactions and outcomes* (nav values `events`, `items`, `reactions`; the cohort steps `states`, `values`), a *Simulation* settings card, `run_sim` in the sidebar, a *Simulated patients* card (`res_des_note`, `res_des_mc`, `res_des_events`, `res_des_outcomes`, `dl_patients`); cohort-only and simulation-only parts are conditional panels on `input.set_type`; decision trees (D119): type and example `migraine_tree` in both versions, steps *3. Tree* (`grid_nodes`, `tree_strategy`, `tree_diagram`), *6. Probabilities* (`np_strategy`, `grid_node_probabilities`, `np_diagram`) and the tree part of *7. Costs and effects* (`nv_strategy`, `grid_node_payoffs`), nav values `tree`, `probabilities`; a Results card *Paths* (`res_paths_strategy`, `res_paths`); parts needing time or states in `cycles_only()` panels and wording by type in `type_text()` spans; Save and export (JSON, R script, CSV, report, methods: `dl_methods_html`, `dl_methods_md`; a full-width *Changes* card: `chg_file`, `chg_opened`, `chg_note`, `chg_table`; web only: *Share as a link*, `share_create`, `share_note`, an id-less `.pex-share` box holding the note `#pex-share-warning` above `.pex-share-url` (which names it in `aria-describedby`) and *Copy link*); the PSA tab has an EVPPI card and an expert-only *Value of a study* card (`evsi_design`, `evsi_parameter`, `evsi_parameter2`, `evsi_sd`, `evsi_n`, `run_evsi`), Help (with `.pex_about_card()`), the Guided/Expert switch, Undo/Redo buttons and a *Save* button (`dl_json_nav`; it and *Save model* have class `pex-save`); guided notes on every step and analysis page and four expert-only elements (`.pex_expert()`); footer `.pex_welcome()`; loads `pex-app.js`; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
 
 **`R/pex_app_server_f.R`** — The app's server: what every page does
 - `.pex_max_undo` [L6]: 100 undo steps
@@ -1551,12 +1551,12 @@
 **`R/pex_sd_f.R`** — System dynamics models (item 145, without transmission)
 - `pex_sd_model()` [L63–163]: stocks, flows, variables, parameters (by dimension levels), lookups, dimensions, outcomes and strategies checked and compiled; `.pex_sd_grid()` [L168–171]: the combinations of levels; `.pex_sd_funs` [L165–165]
 - `.pex_sd_compile()` [L177–305]: step, ramp and pulse as formulas of time (their times for the grid), delays and smoothing as hidden stocks, total() as hidden sums, the sandbox, dimensions read, and the order of the variables and flows
-- `pex_sd_run()` [L329–361] / `.pex_sd_solve()` [L365–535]: each strategy solved by RK4 or Euler on a grid that holds the steps' times, outcomes discounted continuously; `print.pex_sd_results()` [L538–543] / `plot.pex_sd_results()` [L546–563]
-- `pex_sd_psa()` [L584–638] / `.pex_sd_refresh()` [L641–657]: PSA of the parameters with a distribution; `pex_sd_example()` [L673–723]: a waiting list and a chronic disease by sex
+- `pex_sd_run()` [L329–361] / `.pex_sd_solve()` [L365–549]: each strategy solved by RK4 or Euler on a grid that holds the steps' times, outcomes discounted continuously; `print.pex_sd_results()` [L552–557] / `plot.pex_sd_results()` [L560–577]
+- `pex_sd_psa()` [L598–652] / `.pex_sd_refresh()` [L655–671]: PSA of the parameters with a distribution; `pex_sd_example()` [L687–737]: a waiting list and a chronic disease by sex
 
 **`R/pex_app_sd_f.R`** — The app's pages System dynamics and Access to care
-- `.pex_sd_ui()` [L6–65] / `.pex_sd_server()` [L67–167]: the model as tables, run, plot, values over time, PSA and CEAC
-- `.pex_access_ui()` [L169–217] / `.pex_access_server()` [L219–335]: areas, facilities and roads as tables, access, map, patient data and the sites to open
+- `.pex_sd_ui()` [L6–70] / `.pex_sd_server()` [L72–188]: the model as tables, run, plot, values over time, PSA and CEAC
+- `.pex_access_ui()` [L190–238] / `.pex_access_server()` [L240–356]: areas, facilities and roads as tables, access, map, patient data and the sites to open
 
 **`R/pex_spatial_f.R`** — Access to care (item 145, its spatial part)
 - `pex_road_network()` [L28–64]: links and nodes (faster of parallel links); `print.pex_road_network()` [L67–70]; `.pex_sp_flag()` [L74–84]: yes or no columns
@@ -1646,3 +1646,9 @@
 **`R/pex_xlsx_live_equity_f.R`** — Live Excel workbooks (D384): `pex_severity()`'s severity weights (Live severity) and `pex_dcea()`'s distributional analysis (Live DCEA) as formulas
 - `.pex_xl_severity()` [L11–104]: Live severity, for a model whose analysis setting general_qalys is a number above 0, as the report gives pex_severity(): NICE's weights at the threshold
 - `.pex_xl_dcea()` [L112–309]: Live DCEA, for the result `dcea` of pex_dcea() without subgroups: its patients, threshold, aversions and groups as inputs, each strategy's net health benefit shared among the groups from its increm..
+
+**`R/pex_xlsx_live_sd_f.R`** — Not described yet
+- `.pex_sd_xlsx()` [L10–49]: The workbook of `model` (a pex_sd_model), as raw bytes
+- `.pex_xl_sd_live()` [L54–175]: The live sheets of a system dynamics model: Live SD parameters (each parameter's value in each strategy), Live SD tables (the lookup tables, sorted), a sheet per strategy and Live SD results
+- `.pex_xl_sd_strategy()` [L181–428]: A strategy's live sheet: the start (delays at 0), then a row for each time of the solver's grid with the state (stocks, delays' stocks, outcomes so far) and each stage of the step: the stage's stat..
+- `.pex_xl_sd_discount()` [L431–431]: The discount rate of a system dynamics model on Settings (its fifth row)

@@ -43,6 +43,19 @@
 #' subgroups are left out: the live sheets compute its base case, as
 #' [pex_run()] does.
 #'
+#' A system dynamics model ([pex_sd_model()]) gets a workbook of its own: its
+#' settings and tables, each strategy's results (the net monetary benefit at
+#' [pex_sd_run()]'s threshold of 20,000) and the values over time. With `live =
+#' TRUE` it also has Live SD parameters (each parameter's value for each level
+#' and strategy, linked to the parameters and strategies sheets), Live SD
+#' tables, a sheet per strategy that solves the model as PExEasy does (a row
+#' for each time of the solver, with each stage of Runge-Kutta's method, or
+#' Euler's, a column for each level of a value, the delays and smooths as
+#' stocks of their own, and the outcomes discounted continuously at the rate
+#' in Settings) and Live SD results. The time grid, including the times where
+#' a step, ramp or pulse changes, is fixed when the workbook is written. A
+#' system dynamics model takes only `file` and `live`.
+#'
 #' With `dsa` or `psa` too, the live workbook re-runs them with Excel's data
 #' tables: Live DSA lists each run of the one-way analysis (its parameter,
 #' bound and value, which can be changed) and Live PSA each sample of the PSA
@@ -79,7 +92,8 @@
 #' with a warning and a note on the About sheet, and text longer than a cell
 #' holds (32,767 characters) is cut, with a warning.
 #'
-#' @param model A PExEasy model (see [pex_model()]).
+#' @param model A PExEasy model (see [pex_model()]), or a system dynamics
+#'   model (see [pex_sd_model()]).
 #' @param file Path of the workbook to write, usually ending in `.xlsx`.
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] on this version of the model.
@@ -107,7 +121,6 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
                            implementation = NULL, live = FALSE) {
-  model <- .pex_read_model(model, "pex_write_xlsx")
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
@@ -115,6 +128,18 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   if (!is.logical(live) || length(live) != 1L || is.na(live)) {
     stop("pex_write_xlsx(): 'live' must be TRUE or FALSE.", call. = FALSE)
   }
+  # A system dynamics model has a workbook of its own (D384).
+  if (inherits(model, "pex_sd_model")) {
+    if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
+                                             dcea, price_curve, headroom, implementation),
+                                        is.null, logical(1)))) {
+      stop("pex_write_xlsx(): a system dynamics model's workbook takes only 'model', 'file' ",
+           "and 'live'.", call. = FALSE)
+    }
+    writeBin(.pex_sd_xlsx(model, live), file)
+    return(invisible(file))
+  }
+  model <- .pex_read_model(model, "pex_write_xlsx")
   if (isTRUE(template)) {
     if (live) stop("pex_write_xlsx(): a template has no live sheets; leave out live = TRUE.",
                    call. = FALSE)
@@ -316,6 +341,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
 #' workbook. It needs the jsonlite package.
 #'
 #' @inheritParams pex_write_xlsx
+#' @param model A PExEasy model (see [pex_model()]).
 #' @param file Path of the file to write, usually ending in `.json`.
 #' @return `file`, invisibly.
 #' @seealso [pex_write_xlsx()], [pex_write_json()] for the model file that
