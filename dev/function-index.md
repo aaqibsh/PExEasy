@@ -1266,19 +1266,19 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L71–101] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L295–318] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L322–343]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L107–122]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L127–269]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L347–384]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L388–402]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L405]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L409–419]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L423–433]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L439–474]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L479–510]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L517–586]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `pex_write_xlsx()` [L72–102] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L296–319] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L323–344]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L108–123]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L128–270]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L348–385]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L389–403]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L406]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L410–420]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L424–434]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L440–475]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L480–511]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L518–587]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1602,26 +1602,26 @@
 - `.pex_xl_pwexp_cumhaz()` [L685–700]: The cumulative hazard of a piecewise exponential curve at t: each rate times the time spent in its period, its cuts the periods' starts (D269)
 
 **`R/pex_xlsx_live_sheets_f.R`** — Live Excel workbooks (D384): the sheets of parameters, tables, calculations, cycles, strategies and results, with cached values from R
-- `.pex_xl_unsupported()` [L16–48]: What stage 1 of the live workbook (D384) does not write yet: a message naming the first such feature of `model`, or NULL
-- `.pex_xl_book()` [L52–60]: A workbook being built: its live sheets, its names, and the function that gives PExEasy's names their Excel names
-- `.pex_xl_new()` [L64–77]: A new live sheet of the workbook, its name made unique and valid
-- `.pex_xl_add_name()` [L79–83]: Not described yet
-- `.pex_xl_heading()` [L86–90]: A sheet's title and the lines of its note, in rows 1 and 2 onwards
-- `.pex_xl_col_of()` [L93–93]: The column of `name` in the data frame `df` written below a header row
-- `.pex_xlsx_live()` [L100–110]: The live sheets of `model` (the model of the analyses), after the sheets of values whose names are `taken`: a list of `sheets` and the workbook's `names`
-- `.pex_xl_parameters()` [L118–229]: The sheet of the parameters' values used, with the settings the live sheets use under them
-- `.pex_xl_tables()` [L236–301]: Each table's keys and values, linked to the tables sheet, as named ranges
-- `.pex_xl_ctx()` [L308–321]: The context of formulas evaluated once (`cycles` NULL), or on a row of each cycle: `cycles` gives the reference of cycle, time and each calculation that changes with the time, with "{c}" for the ro..
-- `.pex_xl_translate()` [L325–334]: The Excel formula of a formula (`where` names it in a message), with "{c}" replaced by each of the rows `rows` when given
-- `.pex_xl_calculations()` [L341–375]: The calculations that do not change with the time, as named cells, and a list of the others, which Live cycles holds
-- `.pex_xl_cycles()` [L380–483]: Live cycles: each cycle's number, time, discount time and factors, the weights of the within-cycle correction (Simpson's rule) and the calculations that change with the time
-- `.pex_xl_markov()` [L487–493]: Not described yet
-- `.pex_xl_sum()` [L496–496]: A sum of terms as a formula: "0" when there are none
-- `.pex_xl_markov_strategy()` [L503–997]: The sheet of strategy `s` of a Markov model: its results, its transitions and values that stay the same every cycle, and a row per cycle with the trace (the shares at the cycle's end), the people c..
-- `.pex_xl_row_check()` [L1002–1006]: The formula of a check of a row of probabilities (cells, as references): none below 0 or above 1 beyond the tolerances, adding up to 1
-- `.pex_xl_start()` [L1010–1036]: The starting shares of a strategy in the row of cycle 0: the states sheet's, or the strategy's own (D97), formulas of the parameters with a complement
-- `.pex_xl_results()` [L1042–1109]: Each strategy's totals, the comparison with the comparator at the threshold, and the checks of the transitions
-- `.pex_xl_boundaries()` [L1117–1160]: Live boundaries: the curves of a partitioned survival model are evaluated at the end of each cycle, with `cycle` the number of cycles completed (0 to the number of cycles) and `time` its time
-- `.pex_xl_psm_trace()` [L1168–1219]: A partitioned survival model's trace (boundaries 0 to N, a row each): each curve as its formula gives it, held between 0 and 1, lowered to the lowest later curve, and the shares: the first alive st..
-- `.pex_xl_tree()` [L1223–1227]: Not described yet
-- `.pex_xl_tree_strategy()` [L1234–1385]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..
+- `.pex_xl_unsupported()` [L16–47]: What stage 1 of the live workbook (D384) does not write yet: a message naming the first such feature of `model`, or NULL
+- `.pex_xl_book()` [L51–59]: A workbook being built: its live sheets, its names, and the function that gives PExEasy's names their Excel names
+- `.pex_xl_new()` [L63–76]: A new live sheet of the workbook, its name made unique and valid
+- `.pex_xl_add_name()` [L78–82]: Not described yet
+- `.pex_xl_heading()` [L85–89]: A sheet's title and the lines of its note, in rows 1 and 2 onwards
+- `.pex_xl_col_of()` [L92–92]: The column of `name` in the data frame `df` written below a header row
+- `.pex_xlsx_live()` [L99–109]: The live sheets of `model` (the model of the analyses), after the sheets of values whose names are `taken`: a list of `sheets` and the workbook's `names`
+- `.pex_xl_parameters()` [L117–228]: The sheet of the parameters' values used, with the settings the live sheets use under them
+- `.pex_xl_tables()` [L235–300]: Each table's keys and values, linked to the tables sheet, as named ranges
+- `.pex_xl_ctx()` [L307–320]: The context of formulas evaluated once (`cycles` NULL), or on a row of each cycle: `cycles` gives the reference of cycle, time and each calculation that changes with the time, with "{c}" for the ro..
+- `.pex_xl_translate()` [L324–333]: The Excel formula of a formula (`where` names it in a message), with "{c}" replaced by each of the rows `rows` when given
+- `.pex_xl_calculations()` [L340–374]: The calculations that do not change with the time, as named cells, and a list of the others, which Live cycles holds
+- `.pex_xl_cycles()` [L379–482]: Live cycles: each cycle's number, time, discount time and factors, the weights of the within-cycle correction (Simpson's rule) and the calculations that change with the time
+- `.pex_xl_markov()` [L486–492]: Not described yet
+- `.pex_xl_sum()` [L495–495]: A sum of terms as a formula: "0" when there are none
+- `.pex_xl_markov_strategy()` [L502–996]: The sheet of strategy `s` of a Markov model: its results, its transitions and values that stay the same every cycle, and a row per cycle with the trace (the shares at the cycle's end), the people c..
+- `.pex_xl_row_check()` [L1001–1005]: The formula of a check of a row of probabilities (cells, as references): none below 0 or above 1 beyond the tolerances, adding up to 1
+- `.pex_xl_start()` [L1009–1035]: The starting shares of a strategy in the row of cycle 0: the states sheet's, or the strategy's own (D97), formulas of the parameters with a complement
+- `.pex_xl_results()` [L1041–1114]: Each strategy's totals, the comparison with the comparator at the threshold, and the checks of the transitions
+- `.pex_xl_boundaries()` [L1122–1165]: Live boundaries: the curves of a partitioned survival model are evaluated at the end of each cycle, with `cycle` the number of cycles completed (0 to the number of cycles) and `time` its time
+- `.pex_xl_psm_trace()` [L1173–1224]: A partitioned survival model's trace (boundaries 0 to N, a row each): each curve as its formula gives it, held between 0 and 1, lowered to the lowest later curve, and the shares: the first alive st..
+- `.pex_xl_tree()` [L1228–1232]: Not described yet
+- `.pex_xl_tree_strategy()` [L1239–1390]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..

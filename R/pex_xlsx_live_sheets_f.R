@@ -26,7 +26,6 @@
                         collapse = ", "),
                   "), which a live workbook would show; write it without live = TRUE"))
   }
-  if (nrow(model$subgroups %||% data.frame()) > 0L) return("subgroups are not written yet")
   if (type == "decision_tree") return(NULL)
   if (type == "psm") {
     built <- unlist(lapply(prep$strat, function(st) {
@@ -1093,6 +1092,12 @@
                   formula = paste0("pex_threshold*C", cr[q], "-B", cr[q]), style = res)
     }
     r <- max(cr) + 2L
+  }
+  if (nrow(model$subgroups %||% data.frame()) > 0L) {
+    .pex_xl_put(sh, r, 1L, style = .pex_xl_style[["note"]], txt = paste(
+      "The base case, as pex_run() gives it: the subgroups' changes are not in the live sheets;",
+      "pex_run_subgroups() and the app's Subgroups tab give each subgroup's results."))
+    r <- r + 2L
   }
   .pex_xl_put(sh, r, 1L, txt = "Checks", style = bold)
   checks <- unlist(lapply(out, function(o) c(o$check_static, o$check)))

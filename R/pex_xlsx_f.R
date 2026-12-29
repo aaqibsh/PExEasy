@@ -33,9 +33,10 @@
 #' partitioned survival models and decision trees, and refuses, with a message
 #' that names it, what it does not write yet (states that track the time spent
 #' in them, transitions as rates, the general population's floor, utility
-#' norms, cycles of several lengths, subgroups, curves built cycle by cycle and
-#' a few functions); a model with confidential values is refused, as its
-#' workbook would show them.
+#' norms, cycles of several lengths, curves built cycle by cycle and a few
+#' functions); a model with confidential values is refused, as its workbook
+#' would show them. A model's subgroups are left out: the live sheets compute
+#' its base case, as [pex_run()] does.
 #'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
