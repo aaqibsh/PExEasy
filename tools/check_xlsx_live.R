@@ -461,6 +461,9 @@ dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # workbook has an input changed before its macro runs: name_changed, compared
 # with PExEasy's run of the model with that input.
 sim_patients <- 1000L
+# Slow macros run fewer patients: the Scottish CVD model's adj_val() steps
+# through each month (LibreOffice takes about 1.4 seconds a patient).
+sim_patients_at_most <- list(scotcvd_sim = 150L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
                                                         parameter = "p_HS1", value = 0.25))
@@ -546,7 +549,9 @@ check <- function(ex) {
     extra[[base_name]]
   } else pex_example(base_name)
   is_sim <- !is_net && !is_sd && identical(m$type, "des")
-  if (is_sim) m$settings$patients <- min(m$settings$patients, sim_patients)
+  if (is_sim) {
+    m$settings$patients <- min(m$settings$patients, sim_patients_at_most[[ex]] %||% sim_patients)
+  }
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
     if (is_net) {
