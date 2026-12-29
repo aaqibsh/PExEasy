@@ -35,8 +35,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Markov decision processes (rewards per state and cycle from the strategy
   sheets, backward induction, the policy run forward), checked for ten
   models; 4f (29 December) POMDPs, reinforcement learning and access to care
-  as numbers; next stage 5, small macro functions where formulas cannot, then
-  stage 6, simulations by a macro that replays PExEasy's random numbers.
+  as numbers; 5a (29 December) every remaining curve and function as
+  formulas (splines, the generalised F, fractional polynomials, digamma() and
+  qpois()); next 5b, macro functions for the non-central distributions with
+  the macro file's writer, then stage 6, simulations by a macro that replays
+  PExEasy's random numbers.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

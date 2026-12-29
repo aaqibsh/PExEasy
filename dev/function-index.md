@@ -1266,20 +1266,20 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L152–218] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L437–460] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L464–485]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L224–239]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L244–410]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L489–526]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L530–544]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L547]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L551–561]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L565–575]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L581–616]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L621–652]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L659–732]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
-- `.pex_access_xlsx()` [L736–753]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
+- `pex_write_xlsx()` [L155–221] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L440–463] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L467–488]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L227–242]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L247–413]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L492–529]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L533–547]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L550]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L554–564]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L568–578]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L584–619]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L624–655]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L662–735]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `.pex_access_xlsx()` [L739–756]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1598,9 +1598,14 @@
 - `.pex_xl_dots()` [L352–358]: The unnamed arguments of a call, in order
 - `.pex_xl_dist()` [L362–437]: The density (k = "d"), distribution function ("p") or quantile ("q") of the distribution `d` of stats, with their tails and logs
 - `.pex_xl_he_funs()` [L440–600]: PExEasy's helpers: conversions, competing ways out, lookups and waning
-- `.pex_xl_surv_funs()` [L603–688]: Survival curves and the probabilities of their transitions in a cycle
-- `.pex_xl_curve_args()` [L692–708]: The arguments of a curve's call, translated
-- `.pex_xl_pwexp_cumhaz()` [L712–727]: The cumulative hazard of a piecewise exponential curve at t: each rate times the time spent in its period, its cuts the periods' starts (D269)
+- `.pex_xl_surv_funs()` [L603–711]: Survival curves and the probabilities of their transitions in a cycle
+- `.pex_xl_curve_args()` [L715–731]: The arguments of a curve's call, translated
+- `.pex_xl_pwexp_cumhaz()` [L739–754]: The cumulative hazard of a piecewise exponential curve at t: each rate times the time spent in its period, its cuts the periods' starts (D269)
+- `.pex_xl_is_c()` [L735–735]: TRUE for the translated values of a c() (.pex_xl_curve_args()), FALSE for one translated value, itself a list of its text and precedence
+- `.pex_xl_spline_s()` [L760–778]: A spline's s(x) at x = LN(t), t above 0 (D112), as .pex_spline() computes it: gamma0 + gamma1 x + the sum over the inner knots k_j of gamma_(j+1) (v(k_j) - l_j v(k_min) - (1 - l_j) v(k_max)), v(k) ..
+- `.pex_xl_genf_surv()` [L784–798]: The generalised F's survival at t (.pex_genf_logS()): with delta, s1, s2 and the log ratio from Q and P and r = log ratio + delta (LN(t) - mu) / sigma, the beta(s2, s1) distribution at plogis(-r) w..
+- `.pex_xl_fp_cumhaz()` [L805–832]: A fractional polynomial's cumulative hazard from `from` to `to` (.pex_fp_cumhaz()): its hazard exp(b0 + b1 B(u, p1) + b2 B2(u)) at the middles u of K equal steps no longer than `step`, times the step
+- `.pex_xl_qpois()` [L838–851]: qpois(): the number of whole numbers k from 0 whose distribution function is below p (lower tail), or whose upper tail is at or above p, as R's search with its fuzz of 8 times the machine's precision
 
 **`R/pex_xlsx_live_sheets_f.R`** — Live Excel workbooks (D384): the workbook being built, its names and headings, the refusals, Live parameters (with the age at the start), Live tables, the translation contexts, Live calculations, Live cycles, Live results and decision trees
 - `.pex_xl_unsupported()` [L16–41]: What the live workbook (D384) does not write yet: a message naming the first such feature of `model`, or NULL

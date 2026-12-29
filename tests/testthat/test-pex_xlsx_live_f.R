@@ -10,7 +10,19 @@ test_that("formulas become Excel formulas that keep R's precedence and arguments
   expect_equal(tr("pnorm(q, lower.tail = FALSE)"), "NORM.S.DIST(-((q-0)/1),TRUE)")
   expect_equal(tr("lookup(life, age + time)"), "INDEX(life_values,MATCH((age+time),life_keys,1))")
   expect_equal(tr("surv_weibull(time, 1.5, 8)"), "EXP(-((time/8)^1.5))")
-  expect_error(tr("digamma(x)"), "digamma\\(\\) has no Excel formula")
+  expect_error(tr("surv_from_tp(p)"), "surv_from_tp\\(\\) has no Excel formula")
+})
+
+test_that("splines, the generalised F, fractional polynomials, digamma() and qpois() have formulas", {
+  ctx <- list(ref = function(nm) nm, table = function(nm) NULL)
+  tr <- function(f) .pex_xl_formula(.pex_parse(f, "a formula"), ctx)
+  expect_equal(tr("surv_spline(time, c(g0, g1), c(-1, 2))"),
+               "IF(time>0,EXP(-EXP(g0+g1*LN(time))),1)")
+  expect_match(tr("tp_fp(time, h, b0, b1, p1 = 0)"), "SUMPRODUCT(EXP(b0+b1*LN(", fixed = TRUE)
+  expect_match(tr("surv_genf(time, mu, sigma, Q, P)"), "BETA.DIST(", fixed = TRUE)
+  expect_match(tr("qpois(p, lambda)"), "POISSON.DIST(", fixed = TRUE)
+  expect_match(tr("digamma(x)"), "^IF\\(x>0,LN\\(\\(x\\+10\\)\\)")
+  expect_error(tr("surv_spline(time, g, k)"), "gamma and knots as c\\(\\)")
 })
 
 test_that("Excel names mark names that read as cells and differ whatever their case", {

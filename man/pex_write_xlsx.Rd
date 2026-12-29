@@ -92,9 +92,12 @@ in each state), states that track the time spent in them (their people by
 cycle in the state, and Live time in state), the general population's risk
 of death as the lowest and utilities that fall with age, and cycles of
 several lengths; partitioned survival models, with curves built cycle by
-cycle; and decision trees. It refuses, with a message that names it, what it
-does not write yet (other types of model and a few functions); a model with
-confidential values is refused, as its workbook would show them. A model's
+cycle; and decision trees. Every function of a formula has an Excel
+formula, spline, generalised F and fractional polynomial curves included. It
+refuses, with a message that names it, what it does not write yet (other
+types of model, and the non-central distributions, as Excel's functions have
+no \code{ncp}); a model with confidential values is refused, as its workbook
+would show them. A model's
 subgroups are left out: the live sheets compute its base case, as
 \code{\link[=pex_run]{pex_run()}} does.
 

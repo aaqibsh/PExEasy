@@ -102,11 +102,23 @@ Stage 4f: POMDPs, reinforcement learning and access to care as numbers.
 - Result (29 December 2026): the POMDP, learned policy and access workbooks written; test-pex_xlsx_f.R 37 passed (4 new expectations in one new test).
 - Stage 5 next: small macro functions where formulas cannot (the macro file, its code also as text).
 
+Stage 5a: the curves and functions without an Excel formula, as formulas.
+- Specification and plan. The translator writes spline curves (s(LN(t)) as .pex_spline()), the generalised F (BETA.DIST(), as .pex_genf_logS() chooses its tail), fractional polynomials (SUMPRODUCT() over ROW(INDIRECT()) steps, the cycle's own sum for tp_fp()), digamma() (asymptotic series after a shift of 10, reflection at or below 0) and qpois() (a count with R's fuzz). Only the non-central distributions stay refused, for stage 5b. Two check models made from the examples, one per model type; a translator test.
+- Result (29 December 2026): both check models match LibreOffice cell by cell (1,792 and 4,382 formula cells); test-pex_xlsx_live_f.R 26 passed (one new test; one changed test, below).
+- Stage 5b next: macro functions for the non-central distributions, with the macro file's writer (its code also as text), the base for stage 6.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 5a (29 December 2026, D384; the decision's
+stage 5a changes the expected result):
+- test-pex_xlsx_live_f.R, "formulas become Excel formulas that keep R's
+  precedence and arguments": digamma() has an Excel formula now, so the
+  refusal of a function without one is checked on surv_from_tp() outside a
+  curve. Run and passing.
 
 The live Excel model, stage 2 (29 December 2026, D384; the decision's
 stage 2 changes the expected result):
