@@ -91,6 +91,18 @@ confidential values is refused, as its workbook would show them. A model's
 subgroups are left out: the live sheets compute its base case, as
 \code{\link[=pex_run]{pex_run()}} does.
 
+With \code{dsa} or \code{psa} too, the live workbook re-runs them with Excel's data
+tables: Live DSA lists each run of the one-way analysis (its parameter,
+bound and value, which can be changed) and Live PSA each sample of the PSA
+(its values on Live PSA samples), with a cell (\code{dsa_run}, \code{psa_run}) that
+sets the model to a run and a table of each strategy's costs and QALYs at
+every run; a Dirichlet group's other members are rescaled as PExEasy
+rescales them. Live PSA also gives each strategy's mean net benefit and
+probability of being the most cost-effective, the acceptability curve and
+the EVPI from 0 to twice the threshold. The workbook calculates
+automatically except its data tables, which Excel recalculates when F9 is
+pressed; until then they hold PExEasy's own results.
+
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
 The file is written in base R. A table with more rows or columns than a

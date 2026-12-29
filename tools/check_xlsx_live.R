@@ -8,7 +8,13 @@
 #
 #   Rscript tools/check_xlsx_live.R [name ...]
 #
-# Needs LibreOffice (soffice) on the PATH. Run from the repository's root.
+# Workbooks with a DSA or a PSA (the *_runs names) have data tables, which
+# LibreOffice computes through the whole model on a hard recalculation
+# (tools/xlsx_recalc.py); their cells are compared with PExEasy's DSA and PSA
+# results.
+#
+# Needs LibreOffice (soffice) and its Python bridge (python3 with uno) on the
+# PATH. Run from the repository's root.
 
 suppressMessages(devtools::load_all(".", quiet = TRUE))
 
@@ -54,26 +60,58 @@ read_cells <- function(file) {
   }
   out <- lapply(seq_along(name), function(k) {
     x <- read(file.path("xl", sub("^/?xl/", "", target[k])))
+    in_table <- table_cells(x)
     cells <- regmatches(x, gregexpr("<c [^>]*?(/>|>.*?</c>)", x, perl = TRUE))[[1L]]
     if (!length(cells)) return(NULL)
     type <- ifelse(grepl(' t="[a-zA-Z]+"', cells), sub('.*? t="([a-zA-Z]+)".*', "\\1", cells), "n")
     v <- ifelse(grepl("<v>", cells), sub(".*?<v>(.*?)</v>.*", "\\1", cells), NA_character_)
     txt <- ifelse(type %in% c("str", "e"), v, NA_character_)
     txt[type == "s"] <- shared[as.integer(v[type == "s"]) + 1L]
-    data.frame(sheet = name[k], ref = sub('.*? r="([A-Z]+[0-9]+)".*', "\\1", cells),
-               formula = grepl("<f[ >]", cells),
+    ref <- sub('.*? r="([A-Z]+[0-9]+)".*', "\\1", cells)
+    data.frame(sheet = name[k], ref = ref,
+               formula = grepl("<f[ >]", cells) | ref %in% in_table,
                num = ifelse(type == "n", suppressWarnings(as.numeric(v)), NA_real_),
                txt = txt, stringsAsFactors = FALSE)
   })
   do.call(rbind, out)
 }
 
-# A copy of a workbook without the cached values of its formula cells.
+# The cells of the data tables of a sheet's XML: those in the range of a
+# dataTable formula.
+table_cells <- function(x) {
+  refs <- regmatches(x, gregexpr('<f t="dataTable" ref="[A-Z]+[0-9]+:[A-Z]+[0-9]+"', x))[[1L]]
+  col_num <- function(l) vapply(strsplit(l, ""), function(ch) {
+    Reduce(function(a, b) a * 26L + b, match(ch, LETTERS))
+  }, 0)
+  out <- character()
+  for (r in sub('.*ref="([^"]+)"', "\\1", refs)) {
+    ends <- strsplit(r, ":")[[1L]]
+    c1 <- col_num(sub("[0-9]+$", "", ends))
+    r1 <- as.integer(sub("^[A-Z]+", "", ends))
+    cols <- vapply(seq(c1[1L], c1[2L]), function(k) {
+      s <- ""
+      while (k > 0) {
+        s <- paste0(LETTERS[(k - 1L) %% 26L + 1L], s)
+        k <- (k - 1L) %/% 26L
+      }
+      s
+    }, "")
+    out <- c(out, as.vector(outer(cols, seq(r1[1L], r1[2L]), paste0)))
+  }
+  out
+}
+
+# A copy of a workbook without the cached values of its formula cells; the
+# cells of its data tables hold 0.
 strip_values <- function(file, to) {
   dir <- tempfile("strip_")
   utils::unzip(file, exdir = dir)
   for (p in list.files(file.path(dir, "xl", "worksheets"), full.names = TRUE)) {
     x <- paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "")
+    for (ref in table_cells(x)) {
+      x <- sub(paste0('(<c r="', ref, '"[^>]*>(<f[^>]*/>)?)<v>[^<]*</v>'), "\\1<v>0</v>", x,
+               perl = TRUE)
+    }
     x <- gsub("(</f>)<v>[^<]*</v>", "\\1", x, perl = TRUE)
     x <- gsub(' t="str"(>)<f>', "\\1<f>", x, perl = TRUE)
     writeLines(x, p, useBytes = TRUE)
@@ -174,20 +212,31 @@ live_models <- function() {
   )
 }
 extra <- live_models()
+# Models written with their DSA and a PSA of `n` samples: name_runs.
+runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
+             sick_sicker_time = 5L)
 
 check <- function(ex) {
-  m <- if (ex %in% names(extra)) extra[[ex]] else pex_example(ex)
+  base_name <- sub("_runs$", "", ex)
+  m <- if (base_name %in% names(extra)) extra[[base_name]] else pex_example(base_name)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
-    pex_write_xlsx(m, orig, live = TRUE)
+    if (grepl("_runs$", ex)) {
+      pex_write_xlsx(m, orig, dsa = pex_run_dsa(m),
+                     psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11), live = TRUE)
+    } else {
+      pex_write_xlsx(m, orig, live = TRUE)
+    }
     TRUE
   }, error = function(e) conditionMessage(e))
   if (!isTRUE(written)) return(data.frame(example = ex, result = "not written", detail = written))
   bare <- file.path(work, "bare", basename(orig))
   strip_values(orig, bare)
-  # R sets LD_LIBRARY_PATH to its own libraries, which LibreOffice must not load.
-  system(sprintf("env -u LD_LIBRARY_PATH soffice -env:UserInstallation=file://%s --headless --calc --convert-to xlsx --outdir %s %s >/dev/null 2>&1",
-                 profile, shQuote(file.path(work, "lo")), shQuote(bare)))
+  # A hard recalculation in LibreOffice, which also computes data tables. R
+  # sets LD_LIBRARY_PATH to its own libraries, which LibreOffice must not load.
+  system(sprintf("env -u LD_LIBRARY_PATH python3 %s %s %s %s >/dev/null 2>&1",
+                 shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                 shQuote(file.path(work, "lo")), shQuote(bare)))
   lo_file <- file.path(work, "lo", basename(orig))
   if (!file.exists(lo_file)) {
     return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
@@ -223,7 +272,7 @@ check <- function(ex) {
 examples <- commandArgs(TRUE)
 if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
-                       eval(formals(pex_example)$name)), names(extra))
+                       eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

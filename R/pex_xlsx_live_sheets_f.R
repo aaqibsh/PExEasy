@@ -92,7 +92,7 @@
 # `names`. The inputs are linked to the sheets `parameters`, `states` and
 # `tables` and to Settings, which the workbook of values holds as
 # .pex_xlsx_sheets() writes them.
-.pex_xlsx_live <- function(model, taken, settings) {
+.pex_xlsx_live <- function(model, taken, settings, dsa = NULL, psa = NULL) {
   prep <- .pex_prepare(model)
   why <- .pex_xl_unsupported(model, prep)
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
@@ -103,6 +103,7 @@
   .pex_xl_age(model, prep, wb, base)
   if (model$type == "decision_tree") .pex_xl_tree(model, prep, wb, base) else
     .pex_xl_markov(model, prep, wb, base)
+  .pex_xl_runs(model, prep, wb, base, dsa, psa)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }
 
@@ -116,16 +117,19 @@
   sh <- .pex_xl_new(wb, "Live parameters", paste(
     "Live: each parameter's value used, from its input on the parameters sheet, and the",
     "settings that the live sheets use."))
-  sh$widths <- c(26, 22, 14, 12, 16, 12, 50)
+  sh$widths <- c(26, 22, 14, 14, 12, 16, 12, 50)
   r0 <- .pex_xl_heading(sh, "Live parameters", c(
     paste("The value of each parameter that the live sheets use: its input on the",
           "parameters sheet, in years where its unit is days, weeks or months."),
     paste("Change an input on the parameters sheet and every live sheet follows;",
-          "pex_read_xlsx() reads the inputs back into PExEasy.")))
+          "pex_read_xlsx() reads the inputs back into PExEasy."),
+    paste("The value in a run is the input, or its value in the run of the DSA or the",
+          "sample of the PSA that dsa_run or psa_run picks (Live DSA, Live PSA).")))
   p <- model$parameters
   head_row <- r0 + 1L
-  .pex_xl_put(sh, head_row, 1:7, txt = c("Parameter", "Name in formulas", "Input",
-                                        "Factor to years", "Value used", "Unit", "Description"),
+  .pex_xl_put(sh, head_row, 1:8, txt = c("Parameter", "Name in formulas", "Input",
+                                        "Value in the run", "Factor to years", "Value used",
+                                        "Unit", "Description"),
               style = .pex_xl_style[["header"]])
   rows <- head_row + seq_len(nrow(p))
   value_col <- .pex_xl_col_of(p, "value")
@@ -137,13 +141,14 @@
   .pex_xl_put(sh, rows, 3L, num = p$value,
               formula = paste0(.pex_xl_ref(seq_len(nrow(p)) + 1L, value_col, "parameters",
                                            absolute = TRUE)))
-  .pex_xl_put(sh, rows, 4L, num = scale)
+  .pex_xl_put(sh, rows, 4L, num = p$value, formula = paste0("C", rows))
+  .pex_xl_put(sh, rows, 5L, num = scale)
   used <- ifelse(scale == 1, p$value, p$value * scale)
-  .pex_xl_put(sh, rows, 5L, num = used, formula = paste0("C", rows, "*D", rows),
+  .pex_xl_put(sh, rows, 6L, num = used, formula = paste0("D", rows, "*E", rows),
               style = .pex_xl_style[["result"]])
-  .pex_xl_put(sh, rows, 6L, txt = p$unit %||% "")
-  .pex_xl_put(sh, rows, 7L, txt = p$description %||% "")
-  for (k in seq_along(rows)) .pex_xl_add_name(wb, xl[[k]], sh$name, rows[k], 5L)
+  .pex_xl_put(sh, rows, 7L, txt = p$unit %||% "")
+  .pex_xl_put(sh, rows, 8L, txt = p$description %||% "")
+  for (k in seq_along(rows)) .pex_xl_add_name(wb, xl[[k]], sh$name, rows[k], 6L)
   names(xl) <- p$name
   # The settings: the cycle length and the structure are fixed when the
   # workbook is written; the discount rates and the threshold follow
@@ -165,9 +170,9 @@
   put_setting <- function(label, name, value, formula = NA_character_, note = "") {
     .pex_xl_put(sh, r, 1L, txt = label)
     .pex_xl_put(sh, r, 2L, txt = name %||% "")
-    .pex_xl_put(sh, r, 5L, num = value, formula = formula, style = .pex_xl_style[["result"]])
-    .pex_xl_put(sh, r, 7L, txt = note)
-    if (!is.null(name)) .pex_xl_add_name(wb, name, sh$name, r, 5L)
+    .pex_xl_put(sh, r, 6L, num = value, formula = formula, style = .pex_xl_style[["result"]])
+    .pex_xl_put(sh, r, 8L, txt = note)
+    if (!is.null(name)) .pex_xl_add_name(wb, name, sh$name, r, 6L)
     r <<- r + 1L
   }
   link <- function(setting) {
@@ -181,7 +186,7 @@
     put_setting("Number of cycles", NULL, prep$N)
     rate_formula <- function(k, setting) {
       if (k %in% prep$disc_pars) {
-        return(.pex_xl_ref(rows[match(k, p$name)], 3L, absolute = TRUE))
+        return(.pex_xl_ref(rows[match(k, p$name)], 4L, absolute = TRUE))
       }
       link(setting)
     }
@@ -201,7 +206,7 @@
                   "Settings: discount_effects")
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
     put_setting("Within-cycle correction", NULL, NA_real_)
-    .pex_xl_put(sh, r - 1L, 5L, txt = prep$correction)
+    .pex_xl_put(sh, r - 1L, 6L, txt = prep$correction)
   } else {
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
   }
@@ -251,10 +256,10 @@
   r <- base$par_row
   .pex_xl_put(sh, r, 1L, txt = "Age at the start (years)")
   .pex_xl_put(sh, r, 2L, txt = "pex_age0")
-  .pex_xl_put(sh, r, 5L, num = base$age0, style = .pex_xl_style[["result"]],
+  .pex_xl_put(sh, r, 6L, num = base$age0, style = .pex_xl_style[["result"]],
               formula = .pex_xl_translate(prep$age, .pex_xl_ctx(base), .pex_age_where))
-  .pex_xl_put(sh, r, 7L, txt = paste("Settings: start_age =", model$settings$start_age))
-  .pex_xl_add_name(wb, "pex_age0", sh$name, r, 5L)
+  .pex_xl_put(sh, r, 8L, txt = paste("Settings: start_age =", model$settings$start_age))
+  .pex_xl_add_name(wb, "pex_age0", sh$name, r, 6L)
   base$par_row <- r + 1L
   invisible(NULL)
 }
@@ -708,6 +713,10 @@
   K <- length(out)
   rows <- r + seq_len(K)
   wtp <- model$settings$wtp
+  base$res_sheet <- sh$name
+  base$res_rows <- rows
+  base$res_totals <- cbind(cost = vapply(out, \(o) o$totals["Costs", 1L], 0),
+                           qaly = vapply(out, \(o) o$totals["QALYs", 1L], 0))
   for (s in seq_len(K)) {
     o <- out[[s]]
     ref <- function(label, col) paste0(.pex_xl_sheet_name(o$sheet), "!$", col, "$", o$rows[[label]])

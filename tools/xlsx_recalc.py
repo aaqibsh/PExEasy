@@ -1,0 +1,49 @@
+# Opens each workbook in LibreOffice, recalculates everything (a hard
+# recalculation, which also computes data tables through the whole model) and
+# saves it as xlsx in the output folder. Used by tools/check_xlsx_live.R.
+#   python3 tools/xlsx_recalc.py PROFILE_DIR OUT_DIR file.xlsx [...]
+import os, subprocess, sys, time
+import uno
+from com.sun.star.beans import PropertyValue
+
+def prop(name, value):
+    p = PropertyValue()
+    p.Name, p.Value = name, value
+    return p
+
+profile, out_dir, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+pipe = "pexrecalc%d" % os.getpid()
+env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+office = subprocess.Popen(["soffice", "-env:UserInstallation=file://" + profile, "--headless",
+                           "--invisible", "--norestore", "--nologo",
+                           "--accept=pipe,name=%s;urp;StarOffice.ComponentContext" % pipe],
+                          env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    local = uno.getComponentContext()
+    resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    ctx = None
+    for _ in range(120):
+        try:
+            ctx = resolver.resolve("uno:pipe,name=%s;urp;StarOffice.ComponentContext" % pipe)
+            break
+        except Exception:
+            time.sleep(0.5)
+    if ctx is None:
+        sys.exit("LibreOffice did not start")
+    desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    for f in files:
+        url = uno.systemPathToFileUrl(os.path.abspath(f))
+        doc = desktop.loadComponentFromURL(url, "_blank", 0, (prop("Hidden", True),))
+        doc.calculateAll()
+        target = os.path.join(os.path.abspath(out_dir), os.path.basename(f))
+        doc.storeToURL(uno.systemPathToFileUrl(target), (prop("FilterName", "Calc MS Excel 2007 XML"),))
+        doc.close(True)
+    try:
+        desktop.terminate()
+    except Exception:
+        pass
+finally:
+    try:
+        office.wait(timeout=30)
+    except Exception:
+        office.kill()
