@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec): step 1, third draft. The owner read draft 2 and asked for changes (listed under "The owner's changes of 29 Dec"); this file holds draft 3, the questions still open and the list of what to update after the testing pass. Nothing on the site has been built or changed.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, after the owner's second message): the owner answered the five questions on draft 3 (listed under "The owner's answers of 29 Dec"); this file holds the copy with those answers worked in, and the list of what to update after the testing pass. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it is a preview of the copy, not the site.
 
@@ -17,6 +17,16 @@ The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat re
 7. A section for people who know health economics, with a longer, good-looking list.
 8. A proper note of what needs updating after the testing pass (below).
 9. Ask every doubt first, with the pros and cons of each option in simple words.
+
+## The owner's answers of 29 Dec (second message)
+
+1. Section 5's heading keeps its second sentence only: "Nowhere else together." The first, "Every piece exists somewhere.", goes. (It also said too much: eight things in the same section are built into none of the 26.)
+2. The exact sentences on the limits of other tools are to be kept where they can be found again: `notes/side-homepage-references.md` (20 published sources, 64 quotations compared word for word with PubMed or the free full text; the facts from our own surveys; what the sources do not say).
+3. Question 2, the strength line: the owner chose "The strongest health economic modelling software." The side chat had recommended "The most comprehensive of the 27 tools we compared." and had said that the survey does not measure "strongest" and that its report calls its counts "not a ranking of quality". The decision is the owner's, taken with that in view. The line stands above the survey's numbers, under it the label "Why we say so", and the small print stays as it was.
+4. The other questions as recommended: the headline "The hard part should be the health economics, not the code."; spreadsheets firm and referenced; the eight on the homepage with their small print; CHEERS 2022 by name in the list for health economists and in the existing "Built for HTA submissions" panel, "the reporting checklist" elsewhere.
+5. Ask every doubt first, as before.
+
+What the check of the references changed in the copy (the cards of section 3): "errors are easy to make and hard to find" went (no source measures it for spreadsheet models); the spreadsheet card now quotes the strongest published sentence instead; "a large jump for most modellers" became "for many modellers" (the source's word); "files that usually open only in the same program" became "others need the program or the vendor's own sharing service" (four of the six licensed tools in our survey document a way to share with people who have no licence).
 
 ## Evidence the copy rests on
 
@@ -90,7 +100,7 @@ Three readers, a few seconds each: someone outside the field (what is this about
 2. Why this matters, in four sentences.
 3. Three ways to build a model, each with a catch.
 4. PExEasy takes away the programming, not the thinking.
-5. Every piece exists somewhere. Nowhere else together.
+5. Nowhere else together.
 6. Who it is for.
 7. (existing) From question to report, in one place; four kinds of model; the three feature rows.
 8. For health economists: what is inside.
@@ -121,12 +131,14 @@ Three readers, a few seconds each: someone outside the field (what is this about
 
 **3. Three ways to build a model, each with a catch** (three cards, then PExEasy's)
 
-- **Excel or other spreadsheets.** Good at: familiar to everyone, quick for a simple model, and the file many HTA bodies expect. The catch: they were not made for complex models. The logic is spread over thousands of cells, where errors are easy to make and hard to find. Patient-level simulations and the value of information need macros or add-ons. Published comparisons find script-based models more transparent, more reproducible and better suited to complex analyses.
-- **R or other programming languages and their packages.** Good at: flexible, transparent and reproducible, free, with the newest methods. The catch: only for people who program. Published tutorials call coding a model "a large jump" for most modellers, and colleagues and reviewers who do not program cannot build the model or check it.
-- **Licensed point-and-click desktop programs.** Good at: no programming for standard models, polished and long established, with training and support. The catch: a paid licence for every user, an installation on every computer, and files that usually open only in the same program.
+- **Excel or other spreadsheets.** Good at: familiar to almost every modeller, quick for a simple model, and the file many HTA bodies expect. The catch: fine for a simple model. For a complex one, a paper in Value in Health says such tools "put unnecessary constraints on the analysis that may ultimately limit its credibility and relevance". A reader may have to trace the logic cell by cell; patient-level simulations can take very long or become infeasible; the value of information needs macros or other software.
+- **R or other programming languages and their packages.** Good at: flexible, transparent and reproducible, free, with the newest methods. The catch: only for people who program. For many modellers, coding a model "can be a large jump", a published tutorial says, and a reviewer has to know the language to check the model.
+- **Licensed point-and-click desktop programs.** Good at: no programming for standard models; polished and long established, with training and support. The catch: a paid licence and an installation for everyone who builds models. To open a model, others need the program or the vendor's own sharing service.
 - **PExEasy keeps what each kind does well, and goes beyond each tool.** Point and click, like the desktop programs. An R script behind every number, like code. One engine, checked against 11 established R packages. Tables and an Excel workbook anyone can open. Free, with nothing to install. Link: beyond each tool, see the numbers (section 5). The catch: it is new, and it does not yet write a live spreadsheet model. (Link: when another tool is the better choice.)
 
-Under the cards, small: The comparisons are published studies. Link: what they say, with the references (Why page).
+Every clause of the three cards is traced to its source in `notes/side-homepage-references.md`, section 1.
+
+Under the cards, small: What is said here about other tools comes from published papers. Link: the papers and what they say (Why page).
 
 **4. PExEasy takes away the programming, not the thinking** (two columns)
 
@@ -144,9 +156,9 @@ PExEasy does:
 
 Line under both: A model is only as good as its structure and its inputs. Those stay with you.
 
-**5. Every piece exists somewhere. Nowhere else together.**
+**5. Nowhere else together.** (small label above the heading, saying what is together: Four kinds of model and the value of sample information)
 
-Intro: We read the public documentation of 26 tools used for health economic models and listed every feature they describe: 476 in all. Each piece of a full analysis is in a few of them.
+Intro: We read the public documentation of 26 tools used for health economic models and listed every feature they describe: 476 in all. Here is how many of them document each piece of an analysis.
 
 A row of bars, "tools of the 26 that document it":
 
@@ -161,7 +173,7 @@ A row of bars, "tools of the 26 that document it":
 
 Then, large: Decision trees, Markov models, partitioned survival, patient-level simulation and the value of sample information, all five in one tool: none of the 26. PExEasy has all five, and much more around them: survival curves fitted in the browser, published curves read off their figure, calibration, budget impact, severity and equity, the checks, the report and the R script.
 
-The claim line (question 2): The most comprehensive of the 27 tools we compared. Then three numbers:
+The strength line (the owner's choice, 29 Dec): The strongest health economic modelling software. Under it the small label "Why we say so", then three numbers:
 
 - 77% of the 476 features are in PExEasy. No other tool documents more than 41%.
 - 194 to 350: the features PExEasy has that a tool does not document, for each of the 26 in turn.
@@ -212,15 +224,16 @@ Link under the band: Everything PExEasy does (features page).
 
 **11. Existing sections, unchanged**: your data stays yours, also an R package, learn it; "Try it with a published model"; the fine print with the credit link, exactly as it is.
 
-### Questions for the owner (asked in the chat, 29 Dec)
+### Questions for the owner
 
-1. **Headline.** (1) "The hard part should be the health economics, not the code." Recommended. (2) "Health economic models that need your expertise, not your code." (3) "Health economic models, without code." (today's, D174).
-2. **The strength line** above the numbers of section 5. (1) "The most comprehensive of the 27 tools we compared." Recommended: a superlative that the survey measures (how much of the field a tool covers), limited to the survey, with the small print. (2) "More of the field in one tool than any other we surveyed." The same fact without a superlative. (3) "The strongest health economic modelling software." Not backed: strength is not a count, and the report says its counts are "not a ranking of quality".
-3. **How hard on spreadsheets.** (1) Firm and referenced, as in section 3. Recommended. (2) Blunt: "spreadsheet models are less robust than script-based ones". No head-to-head measurement was found; most readers and HTA bodies work in spreadsheets; PExEasy will write one itself. (3) Mild, as in draft 2.
-4. **The eight that none of the 26 has built in**: on the homepage (recommended, with the small print) or on the Why page only.
-5. **CHEERS 2022 by name**: once in the list for health economists and in the existing "Built for HTA submissions" panel (recommended), or nowhere on the homepage.
+Answered on 29 Dec (see "The owner's answers of 29 Dec"): the headline (1), the strength line (3, the owner's own wording), spreadsheets (1), the eight on the homepage (1), CHEERS 2022 by name in the two places for experts (1).
 
-Done this way unless the owner says no: PExEasy's own catch and the limits on the homepage; a "check it" link on every claim; free point-and-click tools named as a fourth kind on the Why page; the video ends on the headline; the limits do not mention models of how infections spread; the survey number stays at the snapshot's 77% until the testing pass; the -ise suffix; the homepage is built with the Excel limit stated, and the lines are swapped the day the main chat says the live Excel model is built; the numbers against each kind of tool taken together go on the Why page only, with their caveat; the section for health economists is titled "For health economists: what is inside".
+Asked after that, in the chat:
+
+1. **Section 5's heading, now without its first sentence.** (1) "Nowhere else together." with a small label above it that says what is together (as built; recommended). (2) The heading with no label. (3) One full sentence: "Four kinds of model and the value of sample information: nowhere else together."
+2. **Where the strength line appears.** (1) Once, above the survey's numbers (as built; recommended). (2) Also in the hero, under the buttons. (3) Also as the video's last line.
+
+Done this way unless the owner says no: PExEasy's own catch and the limits on the homepage; a "check it" link on every claim; free point-and-click tools named as a fourth kind on the Why page; the video ends on the headline; the limits do not mention models of how infections spread; the survey number stays at the snapshot's 77% until the testing pass; the -ise suffix; the homepage is built with the Excel limit stated, and the lines are swapped the day the main chat says the live Excel model is built; the numbers against each kind of tool taken together go on the Why page only, with their caveat; the Why page names no tool, and its method note links to the survey's report in the repository, where the 26 are listed.
 
 ### With the main chat (29 Dec)
 
@@ -283,8 +296,11 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | Experts' list | None | Section 8, six groups | The owner |
 | After the testing pass | One line | A table | The owner |
 
+After the owner's answers (29 Dec): section 5's heading lost its first sentence; the strength line is the owner's; the three cards were reworded where the check of the references showed a clause with no source (see "The owner's answers of 29 Dec").
+
 Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences for outsiders; "good at" and "the catch" for each kind; "you bring, PExEasy does"; the limits on the homepage; a link on every claim.
 
 ## Changed files
 
-Only this file. No site file has changed.
+- `notes/side-homepage.md` (this file)
+- `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
