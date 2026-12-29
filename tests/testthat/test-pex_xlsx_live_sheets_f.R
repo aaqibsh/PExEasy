@@ -36,7 +36,7 @@ test_that("a live workbook keeps its inputs for pex_read_xlsx() and refuses what
   pex_write_xlsx(pex_example("hiv"), file, live = TRUE)
   expect_equal(pex_run(pex_read_xlsx(file))$summary$cost, pex_run(pex_example("hiv"))$summary$cost)
   expect_error(pex_write_xlsx(pex_example("markov_sim"), file, live = TRUE),
-               "is not written yet")
+               "outcomes counted backward, which the workbook's macro does not run yet")
   m <- pex_example("hiv")
   m$parameters$confidential[1L] <- TRUE
   expect_error(pex_write_xlsx(m, file, live = TRUE), "confidential values")

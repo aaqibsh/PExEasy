@@ -1,7 +1,7 @@
 # Opens each workbook in LibreOffice, with its macros, recalculates everything
 # (a hard recalculation, which also computes data tables through the whole
-# model) and saves it as xlsx in the output folder. Used by
-# tools/check_xlsx_live.R.
+# model), runs a simulation's macro PEX_RunSimulation, and saves it as xlsx in
+# the output folder. Used by tools/check_xlsx_live.R.
 #   python3 tools/xlsx_recalc.py PROFILE_DIR OUT_DIR file.xlsx [...]
 import os, subprocess, sys, time
 import uno
@@ -43,6 +43,14 @@ try:
             if not libraries.isLibraryLoaded(name):
                 libraries.loadLibrary(name)
         doc.calculateAll()
+        # A simulation's workbook runs its macro (D384, stage 6), which writes
+        # the sheet Simulation; then everything is recalculated again.
+        if (libraries.hasByName("VBAProject") and
+                libraries.getByName("VBAProject").hasByName("PExEasySim")):
+            doc.getScriptProvider().getScript(
+                "vnd.sun.star.script:VBAProject.PExEasySim.PEX_RunSimulation"
+                "?language=Basic&location=document").invoke((), (), ())
+            doc.calculateAll()
         target = os.path.join(os.path.abspath(out_dir), os.path.basename(f))
         doc.storeToURL(uno.systemPathToFileUrl(target), (prop("FilterName", "Calc MS Excel 2007 XML"),))
         doc.close(True)

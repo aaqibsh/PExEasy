@@ -40,8 +40,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   qpois()); 5b (29 December) macro functions for the non-central beta, in a
   VBA project written in base R (an .xlsm, the code also on a sheet), checked
   in LibreOffice and with olevba (Excel itself is for the testing pass);
-  next stage 6, simulations by a macro that replays PExEasy's random
-  numbers.
+  6 (29 December) simulations by a macro that replays PExEasy's random
+  numbers, eight examples matching PExEasy patient by patient in LibreOffice;
+  next stage 6d, the simulation features the macro does not run yet.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master

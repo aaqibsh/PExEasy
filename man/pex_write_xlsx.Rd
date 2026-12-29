@@ -54,7 +54,7 @@ formulas (see Details).}
 }
 \value{
 \code{file}, invisibly: the name it was written to, an .xlsm for a
-workbook with macro functions.
+workbook with macros.
 }
 \description{
 Writes the model's inputs and results to an Excel workbook (.xlsx), for
@@ -118,6 +118,18 @@ or \code{qbeta()} with \code{ncp}), which Excel's functions lack, gets macro fun
 that compute it as R does: the workbook is an .xlsm (a \code{file} ending in
 .xlsx becomes .xlsm, with a message) with a VBA module, PExEasy, whose code
 is also on the sheet Macro code, to paste in where macros do not load.
+
+A patient-level simulation's live workbook is an .xlsm whose macro,
+PEX_RunSimulation (module PExEasySim), runs the simulation again from the
+workbook's inputs with WARDEN's event queue, reactions and discounting:
+Random numbers holds every number PExEasy's run drew, with its place in its
+distribution, and Simulation the means, the comparison and each patient's
+totals, PExEasy's until the macro runs. With the inputs as written the
+macro gives PExEasy's results; when an input changes a draw's parameters,
+it makes the draw from the number's place in its distribution, as R does
+for most draws. Simulations with resources, random streams, patient data,
+arrival times, outcomes counted per cycle or backward, or draws the macro
+does not make are refused with a message (D384, stage 6).
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel

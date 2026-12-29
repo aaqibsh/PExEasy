@@ -337,10 +337,22 @@
 .pex_vba_note <- paste(
   "The model uses the non-central beta distribution, which Excel's own functions lack:",
   "the live sheets call the macro functions PEX_DNBETA, PEX_PNBETA and PEX_QNBETA of this",
-  "workbook's VBA module PExEasy (an .xlsm), which compute it as R does. Excel runs them once",
-  "macros are enabled for the file; a file from the internet must first be unblocked (its",
-  "Properties, Unblock). Where the module does not load, paste the code of the sheet Macro",
-  "code into a new module (Alt+F11, Insert, Module) and save the workbook as an .xlsm.")
+  "workbook's VBA module PExEasy (an .xlsm), which compute it as R does.")
+
+# The About sheet's note on the macros of the modules `modules` (stage 6: the
+# simulation's module PExEasySim).
+.pex_vba_about <- function(modules) {
+  paste(c(
+    if ("PExEasy" %in% modules) .pex_vba_note,
+    if ("PExEasySim" %in% modules) paste(
+      "The simulation runs by the macro PEX_RunSimulation of this workbook's VBA module",
+      "PExEasySim (an .xlsm), which replays the random numbers of PExEasy's run (the sheets",
+      "Random numbers and Simulation)."),
+    "Excel runs the macros once they are enabled for the file; a file from the internet must",
+    "first be unblocked (its Properties, Unblock). Where the modules do not load, paste the",
+    "code of the sheet Macro code into a new module each (Alt+F11, Insert, Module) and save",
+    "the workbook as an .xlsm."), collapse = " ")
+}
 
 # TRUE when a live sheet calls one of the macro functions.
 .pex_vba_used <- function(sheets) {
@@ -526,24 +538,26 @@
 
 # The VBA project (vbaProject.bin) of a module named PExEasy with `code`, and
 # the workbook's document module ThisWorkbook.
-.pex_vba_project <- function(code = .pex_vba_code) {
+.pex_vba_project <- function(code = list(PExEasy = .pex_vba_code)) {
   id <- "{8D3B5C0E-2F41-4A7B-9C6D-1E2F3A4B5C6D}"
   attr_line <- function(x) paste("Attribute", x)
-  modules <- list(
-    list(name = "ThisWorkbook", document = TRUE, src = .pex_vba_source(attr_line(c(
+  modules <- c(
+    list(list(name = "ThisWorkbook", document = TRUE, src = .pex_vba_source(attr_line(c(
       'VB_Name = "ThisWorkbook"', 'VB_Base = "0{00020819-0000-0000-C000-000000000046}"',
       "VB_GlobalNameSpace = False", "VB_Creatable = False", "VB_PredeclaredId = True",
-      "VB_Exposed = True", "VB_TemplateDerived = False", "VB_Customizable = True")))),
-    list(name = "PExEasy", document = FALSE,
-         src = .pex_vba_source(c('Attribute VB_Name = "PExEasy"', code))))
+      "VB_Exposed = True", "VB_TemplateDerived = False", "VB_Customizable = True"))))),
+    lapply(names(code), function(nm) {
+      list(name = nm, document = FALSE,
+           src = .pex_vba_source(c(paste0('Attribute VB_Name = "', nm, '"'), code[[nm]])))
+    }))
   project <- paste0(paste(c(
-    paste0('ID="', id, '"'), "Document=ThisWorkbook/&H00000000", "Module=PExEasy",
+    paste0('ID="', id, '"'), "Document=ThisWorkbook/&H00000000", paste0("Module=", names(code)),
     'Name="VBAProject"', 'HelpContextID="0"', 'VersionCompatible32="393222000"',
     paste0('CMG="', .pex_vba_encrypt(.pex_vba_u32(0), id, 0x47), '"'),
     paste0('DPB="', .pex_vba_encrypt(as.raw(0L), id, 0x49), '"'),
     paste0('GC="', .pex_vba_encrypt(as.raw(0xFF), id, 0x4B), '"'), "",
     "[Host Extender Info]", "&H00000001={3832D640-CF90-11CF-8E43-00A0C911005A};VBE;&H00000000",
-    "", "[Workspace]", "ThisWorkbook=0, 0, 0, 0, C", "PExEasy=0, 0, 0, 0, C"),
+    "", "[Workspace]", "ThisWorkbook=0, 0, 0, 0, C", paste0(names(code), "=0, 0, 0, 0, C")),
     collapse = "\r\n"), "\r\n")
   names_map <- c(unlist(lapply(modules, function(m) {
     c(charToRaw(m$name), as.raw(0L), .pex_vba_utf16(m$name), raw(2L))

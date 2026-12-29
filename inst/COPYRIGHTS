@@ -201,6 +201,15 @@ by others, so that the app also runs in a web browser:
   (g = 7), and the incomplete beta function its continued fraction by the
   modified Lentz method. The VBA project's files follow Microsoft's open
   specifications [MS-CFB] and [MS-OVBA].
+- R/pex_xlsx_simvba_f.R: a simulation's macro (VBA) ports pnorm() and
+  qnorm() of R's nmath library (Copyright (C) the R Core Team and others;
+  GPL (>= 2)), after Cody WJ (1969, 1993) and Wichura MJ (1988), AS 241,
+  Applied Statistics, and the p and q functions of the exponential, Weibull,
+  log-normal, logistic and uniform distributions as nmath computes them; its
+  engine follows WARDEN's event queue, reactions and discounting, and its
+  conditional quantiles and luck_adj() are WARDEN's C++ (with PExEasy's
+  changes) in VBA. Its own uniforms, for draws past the recorded ones, are
+  Wichmann BA and Hill ID (1982), AS 183.
 
 
 3. Data from other sources
