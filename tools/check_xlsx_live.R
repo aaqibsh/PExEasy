@@ -274,6 +274,39 @@ live_models <- function() {
   )
 }
 extra <- live_models()
+# System dynamics models beyond the examples: Euler's method, a lookup table,
+# ramp, pulse, third-order delay and smoothing.
+sd_extra <- list(sd_variant = pex_sd_model(
+  stocks = data.frame(name = c("waiting", "treated"), initial = c("4000", "0")),
+  flows = data.frame(
+    name = c("referrals", "surgery", "dropouts"),
+    from = c("", "waiting", "waiting"), to = c("waiting", "treated", ""),
+    rate = c("referral_rate * (1 + growth * time) + pulse(800, 2, 0.5) + ramp(150, 3, 6)",
+             "pmin(capacity * lookup_linear(cap_curve, time), delay3(waiting, 0.5) / min_wait)",
+             "dropout * smooth3(waiting, 1)")),
+  parameters = data.frame(name = c("referral_rate", "growth", "capacity", "min_wait", "dropout",
+                                   "cost_op", "u_wait", "u_after"),
+                          value = c(5000, 0.02, 4800, 0.25, 0.05, 6000, 0.6, 0.85)),
+  tables = data.frame(name = "cap_curve", x = c(0, 2, 5, 10), y = c(0.9, 1, 1.2, 1.3)),
+  outcomes = data.frame(name = c("cost", "qalys"), kind = c("cost", "effect"),
+                        rate = c("cost_op * surgery", "u_wait * waiting + u_after * treated")),
+  strategies = data.frame(strategy = c("Current", "More"), parameter = "capacity",
+                          value = c(4800, 5600)),
+  horizon = 8, dt = 0.25, method = "euler", name = "Variant"),
+  # max() and min() of values with levels (element by element, as pmax() and
+  # pmin()), in a flow and in an outcome.
+  sd_levels = local({
+    m <- pex_sd_example("chronic")
+    fl <- m$flows
+    fl$rate[fl$name == "diagnosis"] <- paste(
+      "undiagnosed * (dx_rate + delay1(screen_boost, 2)) *",
+      "(0.9 + 0.2 * min(undiagnosed) / max(undiagnosed, 1))")
+    oc <- rbind(m$outcomes, data.frame(name = "peak_cost", kind = "cost",
+                                       rate = "0.01 * max(min(treated), 2000 * dx_rate)"))
+    pex_sd_model(stocks = m$stocks, flows = fl, variables = m$variables, parameters = m$parameters,
+                 dimensions = m$dimensions, outcomes = oc, strategies = m$strategies,
+                 horizon = 6, dt = 0.25, name = "Levels")
+  }))
 # Models written with a distributional analysis (pex_dcea()): name_dcea.
 dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # Models written with their DSA and a PSA of `n` samples: name_runs.
@@ -282,7 +315,12 @@ runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_ra
 
 check <- function(ex) {
   base_name <- sub("_(runs|dcea)$", "", ex)
-  m <- if (base_name %in% names(extra)) extra[[base_name]] else pex_example(base_name)
+  is_sd <- startsWith(ex, "sd_")
+  m <- if (is_sd) {
+    if (ex %in% names(sd_extra)) sd_extra[[ex]] else pex_sd_example(sub("^sd_", "", ex))
+  } else if (base_name %in% names(extra)) {
+    extra[[base_name]]
+  } else pex_example(base_name)
   orig <- file.path(work, paste0(ex, ".xlsx"))
   written <- tryCatch({
     if (grepl("_runs$", ex)) {
@@ -317,6 +355,30 @@ check <- function(ex) {
   worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
   # Each strategy's totals on Live results against pex_run().
   lo_all <- read_cells(lo_file)
+  if (is_sd) {
+    # Each strategy's outcomes on Live SD results against PExEasy's solver
+    # (pex_sd_run()'s summary adds the outcomes of a kind into cost and effect).
+    strategies <- pex_sd_run(m)$summary$strategy
+    lr <- lo_all[lo_all$sheet == "Live SD results", ]
+    row <- as.integer(sub("^[A-Z]+", "", lr$ref))
+    col <- sub("[0-9]+$", "", lr$ref)
+    worst_total <- 0
+    for (k in seq_along(strategies)) {
+      run <- .pex_sd_solve(m, strategies[k], keep = FALSE)
+      r <- min(row[col == "A" & lr$txt %in% strategies[k]])
+      for (j in seq_along(run$outcomes)) {
+        got <- c(lr$num[row == r & col == .pex_xlsx_columns(2L * j)],
+                 lr$num[row == r & col == .pex_xlsx_columns(2L * j + 1L)])
+        want <- c(run$outcomes[[j]], run$undisc[[j]])
+        worst_total <- max(worst_total, abs(got - want) / pmax(abs(want), 1e-12), na.rm = TRUE)
+      }
+    }
+    ok <- !any(bad_num | bad_txt) && worst_total <= tol_rel
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf(paste("%d formula cells, %d differ; worst relative",
+                                             "difference %.1e; totals %.1e"),
+                                       nrow(a), sum(bad_num | bad_txt), worst, worst_total)))
+  }
   all_lr <- lo_all[lo_all$sheet == "Live results", ]
   row <- as.integer(sub("^[A-Z]+", "", all_lr$ref))
   col <- sub("[0-9]+$", "", all_lr$ref)
@@ -352,7 +414,8 @@ examples <- commandArgs(TRUE)
 if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree"),
                        eval(formals(pex_example)$name)), names(extra), paste0(names(runs), "_runs"),
-                paste0(dceas, "_dcea"))
+                paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
+                names(sd_extra))
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

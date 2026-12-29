@@ -27,8 +27,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   hard recalculation, tools/xlsx_recalc.py). Stage 4 in parts: 4a (29
   December) the budget impact live (Live budget), with trees in front of
   Markov models and treatment sequences checked; 4b (29 December) severity
-  weights and the distributional analysis live; next 4c, system dynamics,
-  then networks and influence diagrams, Markov decision processes.
+  weights and the distributional analysis live; 4c (29 December) system
+  dynamics models, solved step by step in the workbook as by PExEasy's
+  solver, checked for four models; next 4d, networks and influence diagrams,
+  then Markov decision processes.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
@@ -64,6 +66,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   parameters are checked for the first patient only (D126);
   `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`.
 - Mori for the parallel engine was evaluated and not used (D332).
+- Found while building stage 4c, for the testing pass ([progress.md](progress.md)):
+  a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error;
+  `pex_sd_run()`'s summary writes the total of the cost outcomes over the
+  column of an outcome named cost; the side chat saw "figure margins too
+  large" in the PSA table of a model built step by step.
 - To do: definitions behind the "i" buttons (after v1); the old plan's 5.4,
   postponed (D143; [archive/plan-2026.md](archive/plan-2026.md)).
 

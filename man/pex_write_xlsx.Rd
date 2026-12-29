@@ -21,7 +21,8 @@ pex_write_xlsx(
 )
 }
 \arguments{
-\item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}).}
+\item{model}{A PExEasy model (see \code{\link[=pex_model]{pex_model()}}), or a system dynamics
+model (see \code{\link[=pex_sd_model]{pex_sd_model()}}).}
 
 \item{file}{Path of the workbook to write, usually ending in \code{.xlsx}.}
 
@@ -90,6 +91,18 @@ does not write yet (other types of model and a few functions); a model with
 confidential values is refused, as its workbook would show them. A model's
 subgroups are left out: the live sheets compute its base case, as
 \code{\link[=pex_run]{pex_run()}} does.
+
+A system dynamics model (\code{\link[=pex_sd_model]{pex_sd_model()}}) gets a workbook of its own: its
+settings and tables, each strategy's results (the net monetary benefit at
+\code{\link[=pex_sd_run]{pex_sd_run()}}'s threshold of 20,000) and the values over time. With \code{live = TRUE} it also has Live SD parameters (each parameter's value for each level
+and strategy, linked to the parameters and strategies sheets), Live SD
+tables, a sheet per strategy that solves the model as PExEasy does (a row
+for each time of the solver, with each stage of Runge-Kutta's method, or
+Euler's, a column for each level of a value, the delays and smooths as
+stocks of their own, and the outcomes discounted continuously at the rate
+in Settings) and Live SD results. The time grid, including the times where
+a step, ramp or pulse changes, is fixed when the workbook is written. A
+system dynamics model takes only \code{file} and \code{live}.
 
 With \code{dsa} or \code{psa} too, the live workbook re-runs them with Excel's data
 tables: Live DSA lists each run of the one-way analysis (its parameter,

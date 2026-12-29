@@ -51,7 +51,12 @@
     shiny::div(class = "pex-inline",
                shiny::selectInput("sd_plot_name", "Plot", character(0), width = "16rem"),
                shiny::downloadButton("sd_download", "Values over time (CSV)",
+                                     class = "pex-btn-inline"),
+               shiny::downloadButton("sd_live", "Live workbook (.xlsx)",
                                      class = "pex-btn-inline")),
+    shiny::p(class = "text-muted small", "The live workbook solves the model with Excel",
+             "formulas, step by step as here: change a parameter, a strategy's value or a",
+             "table in it and the results follow."),
     .pex_plot_output("sd_plot", 360),
     bslib::card(
       bslib::card_header("PSA"),
@@ -139,6 +144,22 @@
     content = function(file) {
       r <- result()
       utils::write.csv(if (is.null(r)) data.frame() else r$trajectory, file, row.names = FALSE)
+    })
+  # The live workbook (D384) of the tables as they are on the page.
+  output$sd_live <- shiny::downloadHandler(
+    filename = "system_dynamics_live.xlsx",
+    content = function(file) {
+      m <- build()
+      out <- if (is.character(m)) m else {
+        tryCatch(.pex_sd_xlsx(m, live = TRUE, wtp = input$sd_wtp %||% 20000),
+                 error = function(e) clean(sub("^pex_write_xlsx\\(live = TRUE\\): ", "",
+                                              conditionMessage(e))))
+      }
+      if (is.character(out)) {
+        note(out)
+        out <- .pex_xlsx(list(About = data.frame(Item = "Not written", Value = out)))
+      }
+      writeBin(out, file)
     })
   shiny::observeEvent(input$sd_psa, {
     m <- build()
