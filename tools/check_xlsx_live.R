@@ -326,6 +326,37 @@ live_models <- function() {
   ebc_sim_regen$items$expression[grepl("^random_stream\\(", ebc_sim_regen$items$expression)] <-
     "random_stream(1)"
   ebc_sim_regen <- .pex_as_model(ebc_sim_regen)
+  # Stage 6d: clocks in months and weeks, and patients drawn from the patient
+  # data (with replacement, each row's chance in proportion to the age, which
+  # R draws by Walker's method; and without replacement).
+  clock <- function(ex, unit) {
+    m <- pex_example(ex)
+    m$settings$time_unit <- unit
+    m
+  }
+  drawn <- function(rows, weight = NA) {
+    m <- pex_example("ipd_sim")
+    m$settings$patient_rows <- rows
+    m$settings$patient_weight <- weight
+    m
+  }
+  # Stage 6d: a calculation that reads a table (tables reach a simulation's
+  # formulas through the calculations, which the workbook computes).
+  ssd_sim_tables <- unclass(pex_example("ssd_sim"))
+  ssd_sim_tables$tables <- data.frame(name = "cost_by_hr", x = c(0, 0.5, 1),
+                                      y = c(500, 900, 1600), by = NA)
+  ssd_sim_tables$calculations <- data.frame(name = "cost_int_tab", description = "",
+                                            expression = "lookup_linear(cost_by_hr, HR_int)")
+  ssd_sim_tables$items$expression[ssd_sim_tables$items$name == "c_default"] <-
+    "cost.sick + if (strategy == \"int\") cost_int_tab else 0"
+  ssd_sim_tables <- .pex_as_model(ssd_sim_tables)
+  # Stage 6d: patients who arrive over time (D330), at random and in turn
+  # (with outcomes counted per cycle, whose cycles start at the arrival).
+  arriving <- function(ex, arrival) {
+    m <- pex_example(ex)
+    m$settings$arrival <- arrival
+    m
+  }
   psm_more <- pex_model(
     name = "More curves", type = "psm",
     settings = pex_settings(cycle_length = 0.25, n_cycles = 60),
@@ -374,7 +405,14 @@ live_models <- function() {
     hiv_nbeta = hiv_nbeta,
     ssd_sim_cycles = ssd_sim_cycles,
     thr_sim_backward = thr_sim_backward,
-    ebc_sim_regen = ebc_sim_regen
+    ebc_sim_regen = ebc_sim_regen,
+    ssd_sim_months = clock("ssd_sim", "months"),
+    cancer_sim_weeks = clock("cancer_sim", "weeks"),
+    ipd_sim_drawn = drawn("with_replacement", "AGE"),
+    ipd_sim_without = drawn("without_replacement"),
+    ssd_sim_tables = ssd_sim_tables,
+    ssd_sim_arrival = arriving("ssd_sim", "runif(1, 0, 4)"),
+    cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5")
   )
 }
 extra <- live_models()

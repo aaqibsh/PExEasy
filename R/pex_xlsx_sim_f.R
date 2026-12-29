@@ -50,15 +50,17 @@
   names(values) <- named
   if ("..." %in% names(args)) values <- c(values, list(quote(...)))
   logged <- as.call(c(list(as.name("list")), values))
-  # sample() and sample.int() with probabilities draw one uniform for each
-  # value (R's ProbSampleReplace() and ProbSampleNoReplace()), which the
+  # sample() and sample.int() with probabilities draw from uniforms (R's
+  # ProbSampleReplace(), ProbSampleNoReplace() and Walker's method), which the
   # recording gets by drawing them again from the state before the draw.
   if (fname %in% c("sample", "sample.int")) {
+    n <- if (fname == "sample") quote(if (length(x) == 1L && is.numeric(x) && x >= 1) x else
+      length(x)) else quote(n)
     logged <- bquote(c(.(logged), list(.u = if (!is.null(prob)) {
       if (is.null(.before)) stop("the random numbers' state before a draw is missing", call. = FALSE)
       .after <- get(".Random.seed", envir = globalenv())
       assign(".Random.seed", .before, envir = globalenv())
-      .u <- stats::runif(length(.value))
+      .u <- .pex_sim_prob_u(length(.value), .(n), prob, replace)
       assign(".Random.seed", .after, envir = globalenv())
       .u
     })))
@@ -137,7 +139,9 @@
 # u, a uniform (for discrete draws the middle of the value's step of the
 # distribution function); z, a standard normal value; h, a cumulative hazard
 # (a standard exponential value); l, a standard logistic value; g, the value
-# of the distribution function, for draws that R does not make by inversion.
+# of the distribution function, for draws that R does not make by inversion;
+# w, the place k + u in 0 to n of a draw by Walker's method (sample() with
+# probabilities, below).
 # A changed parameter gives the value from the standard value by the
 # distribution's inverse, which for u, z, h and l is the value R draws.
 .pex_sim_kinds <- list(
@@ -234,6 +238,33 @@
   u
 }
 
+# Whether R draws n values with these probabilities by Walker's alias method:
+# with replacement from more than 200 likely values (R's do_sample()).
+.pex_sim_walker <- function(n, prob, replace) {
+  p <- as.numeric(prob)
+  isTRUE(replace) && sum(n * (p / sum(p[p > 0])) > 0.1) > 200
+}
+
+# The random numbers of m values drawn from 1 to n with probabilities, drawn
+# again from the state before the draw: a uniform for each value, or for
+# Walker's method each value's place k + u, from R_unif_index(n) (bits of
+# uniforms, rejected beyond n) and a uniform, as R's walker_ProbSampleReplace()
+# draws them by default (in the sampling "Rounding", a uniform times n).
+.pex_sim_prob_u <- function(m, n, prob, replace) {
+  if (!.pex_sim_walker(n, prob, replace)) return(stats::runif(m))
+  if (identical(RNGkind()[3L], "Rounding")) return(stats::runif(m) * n)
+  bits <- ceiling(log2(n))
+  vapply(seq_len(m), function(i) {
+    repeat {
+      v <- 0
+      for (b in seq(0, bits, by = 16)) v <- 65536 * v + floor(stats::runif(1L) * 65536)
+      v <- v %% 2^bits
+      if (v < n) break
+    }
+    v + stats::runif(1L)
+  }, 1)
+}
+
 # The sheet of the recorded draws: a row for each value drawn, in the order
 # of the run, with the draw's patient (NA in the run's items), strategy (NA
 # in the items of the run and of patients), number in its patient and
@@ -290,16 +321,9 @@
       a <- list(n = n, size = a$size %||% n, replace = isTRUE(a$replace), prob = a$prob, .u = a$.u)
     }
     # With probabilities: the uniforms R drew, from which the macro draws as
-    # R does (R's own algorithm), with the probabilities of the moment.
-    if (d$fname == "sample.int" && !is.null(a$prob)) {
-      pr <- as.numeric(a$prob) / sum(a$prob[a$prob > 0])
-      if (isTRUE(a$replace) && sum(a$n * pr > 0.1) > 200) {
-        stop("pex_write_xlsx(live = TRUE): the simulation draws with sample() from more than 200 ",
-             "values with probabilities and replacement (Walker's method), which the workbook's ",
-             "macro does not make yet.", call. = FALSE)
-      }
-      d$fname <- "sample.int prob"
-    }
+    # R does (R's own algorithms, Walker's alias method included), with the
+    # probabilities of the moment.
+    if (d$fname == "sample.int" && !is.null(a$prob)) d$fname <- "sample.int prob"
     pp <- .pex_sim_params(d$fname, a)
     if (is.null(pp$kind)) {
       stop("pex_write_xlsx(live = TRUE): the simulation draws with ", pp$name, "(), which the ",
@@ -324,7 +348,8 @@
     if (length(p) > 2L) p3[rows] <- p[[3L]]
     value[rows] <- x
     standard[rows] <- std
-    kind[rows] <- pp$kind
+    kind[rows] <- if (pp$name == "sample.int prob" &&
+                      .pex_sim_walker(p[[1L]][1L], a$prob, a$replace)) "w" else pp$kind
     r <- r + m
   }
   data.frame(patient = patient, strategy = strategy, draw = draw, fn = fn, count = count,
@@ -729,7 +754,10 @@
       if (!is.character(ev) || !ev %in% names(cx$events)) {
         stop(f, "() takes the name of an event, in quotes")
       }
-      if (f == "get_event") return(out(paste0("PexGetEvent(", cx$events[[ev]], ")")))
+      if (f == "get_event") {
+        got <- paste0("PexGetEvent(", cx$events[[ev]], ")")
+        return(out(if (isTRUE(cx$arrives)) paste0("(", got, " - gArrival)") else got))
+      }
       m <- as.list(match.call(function(event_name, exclude_inf = FALSE) NULL, e))[-1L]
       x <- sub(m$exclude_inf %||% FALSE)
       return(out(paste0("PexHasEvent(", cx$events[[ev]], ", ", x$val, ")"), "s", x$pre))
@@ -853,6 +881,12 @@
                patients = "CDbl(PEX_N_PATIENTS)", run = "1.0", discount_costs = "gDrc",
                discount_effects = "gDrq", psa = "0.0", pi = "3.14159265358979",
                strategy = "PexStrategyName(gStrategy)")
+  # A patient who arrives over time reads the time since the arrival (D330).
+  if (isTRUE(cx$arrives)) {
+    builtin[["time"]] <- "(gTime - gArrival)"
+    builtin[["previous_time"]] <- "PexMax2(gPrevTime - gArrival, 0.0)"
+    builtin[["arrival"]] <- "gArrival"
+  }
   if (nm %in% names(cx$local)) return(out(cx$local[[nm]]))
   if (nm %in% names(cx$var)) {
     r <- out(cx$var[[nm]], if (nm %in% names(cx$shape)) cx$shape[[nm]] else "s")
@@ -1055,6 +1089,11 @@
   cx$dist_v <- list()
   cx$dist_v_code <- character()
   cx$n_tmp <- 0L
+  # Patients who arrive over time (D330): the engine's clock is the analysis's,
+  # and formulas read the time since the patient's arrival.
+  arrives <- !is.null(comp$arrival_expr)
+  cx$arrives <- arrives
+  starts <- function(nm) endsWith(nm, .pex_cycle_endings[["start"]])
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
     paste0("Reaction ", k, " (", if (nzchar(rx$event[k])) rx$event[k] else "start", ", ",
@@ -1119,15 +1158,23 @@
       }
       r <- tr(comp$item_expr[[k]], where_item(k))
       c(comment(paste(it$name[k], "=", it$expression[k])), r$pre,
-        paste0(cx$var[[it$name[k]]], " = ", r$val))
+        paste0(cx$var[[it$name[k]]], " = ",
+               if (arrives && starts(it$name[k])) paste0("gArrival + (", r$val, ")") else r$val))
     }))
   }
   row_code <- function(k, at_start) {
     act <- rx$action[k]
     target <- rx$target[k]
-    value <- function(head) {
+    value <- function(head, clock = FALSE) {
       r <- tr(comp$react_expr[[k]], where_row(k))
-      c(r$pre, paste0(head, r$val))
+      c(r$pre, paste0(head, if (clock) paste0("gArrival + (", r$val, ")") else r$val))
+    }
+    # A time a reaction gives an event, since the patient's arrival, on the
+    # analysis's clock.
+    event_time <- function(head) {
+      r <- tr(comp$react_expr[[k]], where_row(k))
+      c(r$pre, paste0(head, if (arrives) paste0("PexOnClock(", r$val, ", ", event_of(), ")")
+                            else r$val))
     }
     event_of <- function() {
       if (!target %in% events) stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": ",
@@ -1143,14 +1190,14 @@
         # Counted backward, a reaction that sets an ongoing outcome marks it, as
         # WARDEN's write flags do.
         ko <- match(target, oc$variable)
-        c(value(paste0(cx$var[[target]], " = ")),
+        c(value(paste0(cx$var[[target]], " = "), clock = arrives && starts(target)),
           if (backward && !is.na(ko) && oc$accrual[ko] == "ongoing" && !at_start) {
             paste0("gWrote(", ko, ") = True")
           })
       },
-      schedule = value(paste0(if (at_start) "PexStartTime " else "PexSchedule ", event_of(),
-                              ", ")),
-      change_time = value(paste0("PexChangeTime ", event_of(), ", ")),
+      schedule = if (at_start) value(paste0("PexStartTime ", event_of(), ", ")) else
+        event_time(paste0("PexSchedule ", event_of(), ", ")),
+      change_time = event_time(paste0("PexChangeTime ", event_of(), ", ")),
       remove = paste0("PexRemove ", event_of()),
       set_random_n = value(paste0("PexStreamSetLast ", cx$streams[[target]], ", ",
                                   .pex_vb_str(target), ", ")),
@@ -1187,14 +1234,18 @@
   weights[oc$variable[oc$kind == "cost"]] <- cw
   setting_cell <- function(cell) paste0("Worksheets(\"", cell[[1L]], "\").Range(\"", cell[[2L]],
                                         "\").Value")
+  # The clock's units per year, written as .pex_unit_per_year computes them.
+  clock <- c(years = "1.0", months = "12.0", weeks = "(365.25 / 7.0)",
+             days = "365.25")[[model$settings$time_unit %||% "years"]]
   read_inputs <- c(
     unlist(lapply(par, function(nm) paste0(cx$var[[nm]], " = ",
                                            setting_cell(layout$par_cells[[nm]])))),
     unlist(lapply(calc, function(nm) paste0(cx$var[[nm]], " = ",
                                             setting_cell(layout$calc_cells[[nm]])))),
     "' The discount rates per year, as the engine takes them per unit of its clock.",
-    paste0("gDrc = (1 + ", setting_cell(layout$rate_c), ") ^ (1 / 1) - 1"),
-    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / 1) - 1"))
+    paste0("gClock = ", clock),
+    paste0("gDrc = (1 + ", setting_cell(layout$rate_c), ") ^ (1 / gClock) - 1"),
+    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / gClock) - 1"))
   n_out <- nrow(oc)
   info <- c(paste0("ReDim gOutKind(1 To ", n_out + 1L, ")"),
             paste0("ReDim gOutAccrual(1 To ", n_out + 1L, ")"),
@@ -1246,14 +1297,42 @@
       c(paste0("Case ", cx$events[[j]]), ind(unlist(lapply(rows, row_code, at_start = FALSE))))
     })), "End Select")
   }
+  # The patients' rows of the patient data, drawn as PExEasy drew them
+  # (replicate_profiles()'s sample.int(), after the run's items).
+  ps <- model$settings
+  pd_rows <- if (layout$patient_data$rows > 0L &&
+                 !identical(ps$patient_rows %||% "in_order", "in_order")) {
+    repl <- if (identical(ps$patient_rows, "with_replacement")) "1.0" else "0.0"
+    w <- ps$patient_weight %||% NA
+    n_rows <- paste0(layout$patient_data$rows, ".0")
+    c("' The patients' rows of the patient data, drawn as PExEasy drew them.",
+      paste0("gPdRows = ", if (is.na(w)) {
+        paste0("PexSampleInt(", n_rows, ", CDbl(PEX_N_PATIENTS), ", repl, ")")
+      } else {
+        paste0("PexSampleProb(", n_rows, ", CDbl(PEX_N_PATIENTS), ", repl, ", PexPdColumn(",
+               match(w, layout$patient_data$vars), "))")
+      }))
+  }
+  # The patient's arrival time (D330), one number of years, 0 or more, first
+  # among the patient's values (translated in its procedure, which declares
+  # its temporaries).
+  arrival <- function() {
+    if (!arrives) return(NULL)
+    r <- tr(comp$arrival_expr, "The arrival time (Settings)")
+    c(comment(paste("arrival =", model$settings$arrival)), r$pre,
+      paste0("gArrival = PexArrival(", r$val, ")"))
+  }
   procs <- c(
     procedure("Private Sub PexModelInfo()", info),
     procedure("Private Sub PexReadInputs()", read_inputs),
-    procedure("Private Sub PexRunItems()", items_of("run")),
-    procedure("Private Sub PexPatientItems()", items_of("patient")),
+    procedure("Private Sub PexRunItems()", c(items_of("run"), pd_rows)),
+    procedure("Private Sub PexPatientItems()", c(arrival(), items_of("patient"))),
     procedure("Private Sub PexStrategyItems()", items_of("patient_strategy")),
     procedure("Private Sub PexStart()",
-              unlist(lapply(which(!nzchar(rx$event)), row_code, at_start = TRUE))),
+              c(unlist(lapply(which(!nzchar(rx$event)), row_code, at_start = TRUE)),
+                if (arrives) c("' Every event's time moves to the analysis's clock.",
+                               paste0("gEvTime(", cx$events, ") = gArrival + gEvTime(",
+                                      cx$events, ")")))),
     procedure("Private Sub PexReact(ByVal ev As Long)", react()),
     procedure("Private Sub PexResetInstant()",
               if (any(oc$accrual == "instant")) {
@@ -1271,7 +1350,8 @@
         }
         c(paste0("gRowCl(", k, ", j) = PexNumber(", part("_cycle_l", "1.0"), ", ",
                  .pex_vb_str(paste0(oc$variable[k], "_cycle_l")), ")"),
-          paste0("gRowCs(", k, ", j) = PexNumber(", part("_cycle_starttime", "0.0"), ", ",
+          paste0("gRowCs(", k, ", j) = PexNumber(",
+                 part("_cycle_starttime", if (arrives) "gArrival" else "0.0"), ", ",
                  .pex_vb_str(paste0(oc$variable[k], "_cycle_starttime")), ")"),
           paste0("gRowCm(", k, ", j) = ", part("_max_cycles", "Null")))
       })))),
@@ -1310,26 +1390,16 @@
   oc <- model$outcomes
   rx <- model$reactions
   checks <- c(
-    resources = NROW(model$resources) > 0L, `arrival times` = !is.na(s$arrival %||% NA),
+    resources = NROW(model$resources) > 0L,
     `changes at set times` = NROW(model$timed_changes) > 0L,
     `linked patients` = !is.na(s$group_item %||% NA),
-    `patients drawn from the patient data` = NROW(model$patient_data) > 0L &&
-      !identical(s$patient_rows %||% "in_order", "in_order"),
-    tables = NROW(model$tables) > 0L,
-    `a clock other than years` = !identical(s$time_unit %||% "years", "years"),
     `reactions other than set, set_random_n, schedule, change time, remove and end` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove", "end")))
+  # (Tables are read by the calculations only, which the workbook computes.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",
                   "macro does not run yet"))
   }
-  # Functions of time the macro does not compute yet. (A draw it does not make
-  # is refused when the base case makes it, and stops the macro if an input
-  # makes it reach one.)
-  texts <- c(model$items$expression, rx$expression, rx$condition)
-  used <- unique(unlist(lapply(texts[!is.na(texts) & nzchar(texts)], function(x) {
-    tryCatch(all.names(str2lang(x)), error = function(e) character())
-  })))
   NULL
 }
 
@@ -1384,9 +1454,15 @@
       "Live: the patients' values, which patient_value() reads, a row for each patient in",
       "order."))
     pds$widths <- c(10, rep(14, length(pd_vars)))
+    drawn <- !identical(model$settings$patient_rows %||% "in_order", "in_order")
+    w <- model$settings$patient_weight %||% NA
     r <- .pex_xl_heading(pds, "Patient data", c(
       "Each patient's value of each variable of the patient data, which the macro reads.",
-      "Patient i of the simulation takes row i."))
+      if (!drawn) "Patient i of the simulation takes row i." else paste0(
+        "The simulation's patients are drawn from these rows, ",
+        if (identical(model$settings$patient_rows, "with_replacement")) "with" else "without",
+        " replacement", if (!is.na(w)) paste0(", each row's chance in proportion to ", w),
+        ", as PExEasy drew them (the draw is on the sheet Random numbers).")))
     .pex_xl_put(pds, r + 1L, seq_len(1L + length(pd_vars)), style = st[["header"]],
                 txt = c("Patient", pd_vars))
     ids <- sort(unique(pd$patient))

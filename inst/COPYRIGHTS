@@ -212,9 +212,12 @@ by others, so that the app also runs in a web browser:
   (disc_cycle_v()), its outcomes counted backward and its random streams
   (random_stream()). qpois() follows nmath's search for a discrete quantile
   with its fuzz (qDiscrete_search.h), and sample() with probabilities R's
-  ProbSampleReplace(), ProbSampleNoReplace() and FixupProb() (src/main/
-  random.c) with revsort() (src/main/sort.c), Copyright (C) the R Core Team
-  and others, GPL (>= 2). Its own uniforms, for draws past the
+  ProbSampleReplace(), ProbSampleNoReplace(), walker_ProbSampleReplace()
+  (Walker's alias method, after Ripley 1987, algorithm 3.13B) and
+  FixupProb() (src/main/random.c) with revsort() (src/main/sort.c), and the
+  recording (R/pex_xlsx_sim_f.R) draws the places of Walker's method again
+  as R_unif_index() and rbits() (src/main/RNG.c) make them, Copyright (C)
+  the R Core Team and others, GPL (>= 2). Its own uniforms, for draws past the
   recorded ones, are Wichmann BA and Hill ID (1982), AS 183. Its log1p() is
   s_log1p.c of the GNU C Library 2.39 (sysdeps/ieee754/dbl-64), from fdlibm:
   "Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.

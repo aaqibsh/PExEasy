@@ -162,7 +162,11 @@ test_that("patient data and paste() reach the macro", {
   expect_true(all(c("Private Const PEX_N_PD_VARS As Long = 2", "    v_Sex = PexPatientValue(1)")
                   %in% code))
   m$settings$patient_rows <- "with_replacement"
-  expect_match(.pex_xl_sim_unsupported(m), "patients drawn from the patient data")
+  m$settings$patient_weight <- "AGE"
+  expect_length(.pex_xl_sim_unsupported(m), 0L)
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(paste0("    gPdRows = PexSampleProb(", length(unique(m$patient_data$patient)),
+                     ".0, CDbl(PEX_N_PATIENTS), 1.0, PexPdColumn(2))") %in% code)
   cx <- new.env(parent = emptyenv())
   cx$var <- character()
   cx$events <- character()
@@ -211,4 +215,33 @@ test_that("formulas of time, rows of covariates and vectors of draws reach the m
   shape1 <- ((1 - 0.3) / 0.05^2 - 1 / 0.3) * 0.3^2
   expect_equal(c(stats::qbeta(u[1], shape1, shape1 * (1 / 0.3 - 1)),
                  stats::qgamma(u[2], 25, scale = 0.8)), c(0.27, 23), tolerance = 1e-12)
+})
+
+test_that("clocks, arrival times, tables and Walker's draws reach the macro", {
+  m <- pex_example("ssd_sim")
+  m$settings$time_unit <- "months"
+  m$settings$patients <- 3L
+  expect_length(.pex_xl_sim_unsupported(m), 0L)
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(all(c("    gClock = 12.0", "    gTot(6) = gTot(6) / gClock") %in% code))
+  m$settings$time_unit <- "years"
+  m$settings$arrival <- "runif(1, 0, 4)"
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(any(grepl("gArrival = PexArrival(", code, fixed = TRUE)))
+  expect_true(any(grepl("= gArrival + gEvTime(", code, fixed = TRUE)))
+  m <- unclass(pex_example("ssd_sim"))
+  m$tables <- data.frame(name = "tb", x = c(0, 1), y = c(500, 900), by = NA)
+  m$calculations <- data.frame(name = "c_tb", description = "",
+                               expression = "lookup_linear(tb, HR_int)")
+  m <- .pex_as_model(m)
+  m$settings$patients <- 3L
+  expect_true("Live tables" %in% names(.pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$sheets))
+  # Walker's method: each value's index from R_unif_index() and then a uniform.
+  w <- c(rep(1, 300), 2)
+  expect_true(.pex_sim_walker(301, w, TRUE))
+  expect_false(.pex_sim_walker(301, w, FALSE))
+  set.seed(3)
+  u <- .pex_sim_prob_u(1L, 301, w, TRUE)
+  set.seed(3)
+  expect_identical(u, sample.int(301L, 1L, replace = TRUE) - 1 + stats::runif(1L))
 })
