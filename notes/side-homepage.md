@@ -4,13 +4,13 @@ Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec): step 
 
 A picture of the draft is a private Design canvas (link in the chat); it is a preview of the copy, not the site.
 
-The copy below is in UK spelling, as the owner asked on 29 Dec (the rule in `.claude/CLAUDE.md` still says US English; the main chat has been told, and the scope is one of the open questions).
+The copy below is in UK spelling, as the owner asked on 29 Dec. The main chat reports (29 Dec) that the owner settled the scope with it: UK spelling for everything people read (website, articles, the app's labels and help, messages, reports, methods text); function and argument names, file keys and CSS stay as they are; the main chat makes the sweep in a pull request of its own. The side chat's suggestion for the suffix, where IPEN.Page has no precedent: -ise and -yse (analyse, organise, generalised), "program" for software, "licence" as a noun, "judgement".
 
 ## The owner's changes of 29 Dec
 
 1. UK spelling may become the rule, here and on www.IPEN.Page.
 2. Say more strongly that spreadsheet models are limited and less robust than script-based ones, if that is right.
-3. The live Excel model is to be built now, before the pre-release work (relayed to the main chat, 29 Dec).
+3. The live Excel model is to be built now, before the pre-release work (relayed to the main chat, 29 Dec; it reports that the owner confirmed: every model type, before the testing pass; the limit stays in this draft until the main chat says it is built).
 4. PExEasy keeps the advantages of each kind of tool (spreadsheet, script, point and click) and goes beyond each specific tool; say which features no other tool has.
 5. "CHEERS 2022" becomes "reporting" in the story.
 6. The combination fact names all five at once (four kinds of model and the value of sample information), says "none", and shows that there is much more.
@@ -124,9 +124,9 @@ Three readers, a few seconds each: someone outside the field (what is this about
 - **Excel or other spreadsheets.** Good at: familiar to everyone, quick for a simple model, and the file many HTA bodies expect. The catch: they were not made for complex models. The logic is spread over thousands of cells, where errors are easy to make and hard to find. Patient-level simulations and the value of information need macros or add-ons. Published comparisons find script-based models more transparent, more reproducible and better suited to complex analyses.
 - **R or other programming languages and their packages.** Good at: flexible, transparent and reproducible, free, with the newest methods. The catch: only for people who program. Published tutorials call coding a model "a large jump" for most modellers, and colleagues and reviewers who do not program cannot build the model or check it.
 - **Licensed point-and-click desktop programs.** Good at: no programming for standard models, polished and long established, with training and support. The catch: a paid licence for every user, an installation on every computer, and files that usually open only in the same program.
-- **PExEasy keeps what each kind does well.** Point and click, like the desktop programs. One engine checked against 11 established R packages, and an R script behind every number, like code. Tables and an Excel workbook anyone can open. Free, with nothing to install. And it goes beyond each tool (link to section 5). The catch: it is new, and it does not yet write a live spreadsheet model. (Link: when another tool is the better choice.)
+- **PExEasy keeps what each kind does well, and goes beyond each tool.** Point and click, like the desktop programs. An R script behind every number, like code. One engine, checked against 11 established R packages. Tables and an Excel workbook anyone can open. Free, with nothing to install. Link: beyond each tool, see the numbers (section 5). The catch: it is new, and it does not yet write a live spreadsheet model. (Link: when another tool is the better choice.)
 
-Under the cards, small: What the published comparisons say (link to the Why page, with the references).
+Under the cards, small: The comparisons are published studies. Link: what they say, with the references (Why page).
 
 **4. PExEasy takes away the programming, not the thinking** (two columns)
 
@@ -161,9 +161,9 @@ A row of bars, "tools of the 26 that document it":
 
 Then, large: Decision trees, Markov models, partitioned survival, patient-level simulation and the value of sample information, all five in one tool: none of the 26. PExEasy has all five, and much more around them: survival curves fitted in the browser, published curves read off their figure, calibration, budget impact, severity and equity, the checks, the report and the R script.
 
-Three numbers:
+The claim line (question 2): The most comprehensive of the 27 tools we compared. Then three numbers:
 
-- 77% of the 476 features: PExEasy. No other tool documents more than 41%. (The claim line above these numbers is question 2.)
+- 77% of the 476 features are in PExEasy. No other tool documents more than 41%.
 - 194 to 350: the features PExEasy has that a tool does not document, for each of the 26 in turn.
 - 8 things that none of the 26 has built in.
 
@@ -181,16 +181,16 @@ Small print: Features in full or in part, on 26 December 2026. PExEasy was rated
 
 **7. Existing sections, unchanged**: From question to report (Build, Check, Analyse and report); four kinds of model; the three feature rows.
 
-**8. For health economists: what is inside** (new; six groups in a dark band, three across; every item is on the features page today)
+**8. For health economists: what is inside** (new; six groups of seven in a dark band, three across; every item is on the features page today, except within-cycle correction, which is the engine's, D193)
 
 Label above: If you know the field. Line under the title: The methods you would look for, in the app and in R.
 
-- **Model structures.** Markov cohort models with probabilities per cycle or yearly rates (matrix exponential) · transitions that change with time and with time in state, the tunnel states built for you · competing risks · partitioned survival from parametric, spline, cure and Kaplan-Meier curves with a fitted tail · decision trees with copied subtrees and test accuracy · discrete event simulation with patient characteristics, repeated events, shared resources and queues, and patients who arrive over time · treatment sequences · subgroups · within-cycle correction.
-- **Survival analysis.** Exponential, Weibull, Gompertz, gamma, lognormal, log-logistic and generalised gamma fits in the browser · mixture cure models and splines · AIC, BIC and model averaging · patient data rebuilt from a published Kaplan-Meier figure (the method of Guyot and colleagues) · curves from published parameters and hazard ratios · treatment-effect waning · treatment switching by RPSFTM or the two-stage method · fits read from R.
-- **Uncertainty.** One-way analyses with tornado and spider diagrams · threshold analysis · two-way and multi-way analyses · scenarios · probabilistic analysis by Monte Carlo or Latin hypercube sampling, with correlations and Dirichlet groups · convergence checks · the cost-effectiveness plane, acceptability curves and frontier, expected loss curves.
-- **Value of information.** EVPI · EVPPI for parameters and groups, with standard errors and across thresholds · EVSI for study designs · the expected net benefit of sampling and the optimal study size · per person or for a population.
-- **HTA and policy.** The reference cases of 20 HTA bodies in one click · budget impact with market shares, uptake and price changes · NICE's severity modifier from the QALY shortfall · distributional cost-effectiveness analysis · threshold prices and headroom · life tables of 237 countries · quality-of-life norms by age · inflation and currency conversion · outcomes in their own units.
-- **Quality and reporting.** Checks as you build · black-box verification tests, as in TECH-VER · the model against observed data · calibration to targets, also Bayesian · two versions compared · the methods written out with the CHEERS 2022 checklist filled in · reports in HTML and Word, PowerPoint slides, an Excel workbook · the R script that rebuilds the model and every analysis.
+- **Model structures.** Markov cohort models, with probabilities per cycle or yearly rates · Transitions that change with time and with time in state · Partitioned survival from parametric, spline, cure or Kaplan-Meier curves · Decision trees, with copied subtrees and test accuracy · Discrete event simulation: repeated events, resources and queues · Treatment sequences, subgroups and competing risks · Within-cycle correction.
+- **Survival analysis.** Seven parametric distributions fitted in the browser · Mixture cure models and splines · AIC, BIC and model averaging · Patient data rebuilt from a published Kaplan-Meier figure · Curves from published parameters and hazard ratios · Treatment-effect waning · Treatment switching: RPSFTM or the two-stage method.
+- **Uncertainty.** One-way analyses, with tornado and spider diagrams · Threshold analysis · Two-way and multi-way analyses · Scenarios · Probabilistic analysis by Monte Carlo or Latin hypercube sampling · Correlations and Dirichlet groups · Acceptability curves and frontier, expected loss curves.
+- **Value of information.** EVPI · EVPPI for parameters and groups of parameters · Standard errors, and EVPPI across thresholds · EVSI for study designs · Expected net benefit of sampling · The optimal study size · Per person or for a population.
+- **HTA and policy.** The reference cases of 20 HTA bodies in one click · Budget impact with market shares and price changes · The severity modifier, from the QALY shortfall · Distributional cost-effectiveness analysis · Threshold prices and headroom · Life tables of 237 countries · Quality-of-life norms by age; inflation and currency conversion.
+- **Quality and reporting.** Checks as you build, in plain words · Black-box verification tests · The model against observed data · Calibration to targets, also Bayesian · Two versions of a model compared · The methods, with the CHEERS 2022 checklist filled in · HTML and Word reports, slides, an Excel workbook, the R script.
 
 Link under the band: Everything PExEasy does (features page).
 
@@ -215,14 +215,18 @@ Link under the band: Everything PExEasy does (features page).
 ### Questions for the owner (asked in the chat, 29 Dec)
 
 1. **Headline.** (1) "The hard part should be the health economics, not the code." Recommended. (2) "Health economic models that need your expertise, not your code." (3) "Health economic models, without code." (today's, D174).
-2. **The strength claim** above the numbers of section 5. (1) "The most comprehensive of the 27 tools we compared." Recommended: a superlative the survey measures (coverage), limited to the survey, with the small print. (2) "More of the field in one tool than any other we surveyed." The same fact without a superlative. (3) "The strongest health economic modelling software." Not backed: strength is not a count, and the report says its counts are "not a ranking of quality".
-3. **How hard on spreadsheets.** (1) Firm and referenced, as in section 3. Recommended. (2) Blunt: "spreadsheet models are less robust than script-based ones". Not found measured; most readers use spreadsheets; PExEasy will write one itself. (3) Mild, as in draft 2.
-4. **UK spelling: how far.** (1) Everything people read: site, app, help, messages, reports; function names unchanged. Recommended, done by the main chat with the testing pass. (2) The website's pages only. (3) Also rename functions: not advised. Suffix: -ise (analyse, organise, generalised), as NICE writes.
-5. **The eight things no other tool documents**: on the homepage (recommended, with the small print) or on the Why page only.
-6. **CHEERS 2022 by name**: once in the list for health economists and in the existing "Built for HTA submissions" panel (recommended), or nowhere on the homepage.
-7. **The live Excel model and the homepage**: the homepage waits for it, or goes out with the limit stated and is updated the day it is built (recommended).
+2. **The strength line** above the numbers of section 5. (1) "The most comprehensive of the 27 tools we compared." Recommended: a superlative that the survey measures (how much of the field a tool covers), limited to the survey, with the small print. (2) "More of the field in one tool than any other we surveyed." The same fact without a superlative. (3) "The strongest health economic modelling software." Not backed: strength is not a count, and the report says its counts are "not a ranking of quality".
+3. **How hard on spreadsheets.** (1) Firm and referenced, as in section 3. Recommended. (2) Blunt: "spreadsheet models are less robust than script-based ones". No head-to-head measurement was found; most readers and HTA bodies work in spreadsheets; PExEasy will write one itself. (3) Mild, as in draft 2.
+4. **The eight that none of the 26 has built in**: on the homepage (recommended, with the small print) or on the Why page only.
+5. **CHEERS 2022 by name**: once in the list for health economists and in the existing "Built for HTA submissions" panel (recommended), or nowhere on the homepage.
 
-Taken as agreed unless the owner says no: PExEasy's own catch and the limits on the homepage; a "check it" link on every claim; free point-and-click tools named as a fourth kind on the Why page; the video ends on the headline; the limits do not mention models of how infections spread; the survey number stays at the snapshot's 77% until the testing pass.
+Done this way unless the owner says no: PExEasy's own catch and the limits on the homepage; a "check it" link on every claim; free point-and-click tools named as a fourth kind on the Why page; the video ends on the headline; the limits do not mention models of how infections spread; the survey number stays at the snapshot's 77% until the testing pass; the -ise suffix; the homepage is built with the Excel limit stated, and the lines are swapped the day the main chat says the live Excel model is built; the numbers against each kind of tool taken together go on the Why page only, with their caveat; the section for health economists is titled "For health economists: what is inside".
+
+### With the main chat (29 Dec)
+
+- Told: the owner's Excel and spelling instructions; it confirmed both with the owner (above).
+- Answered its question on IPEN.Page's conventions: no -ise or -ize precedent there, only "Modelling"; no precedent for per cent, dates or quotation marks; its one public wording rule is no em dashes and no authoring notes; it writes "www.IPEN.Page".
+- Asked, no answer yet: whether any of the eight, or anything else on the features page, still waits for its tests in a way that should keep it off the homepage.
 
 ## Why PExEasy page (outline, draft 3)
 
@@ -262,7 +266,7 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | Results checked | Sections 3, 9 | 7,354 against 11 packages | The cross-check is rerun | The validation article |
 | The list for health economists | Section 8 | Only items on the features page | Features built since pass their tests and join the features page | The features page |
 | First download and offline | Hero line; Why page | Works offline after the first visit | The web checks of the release | `check_pexeasy_live.js` |
-| Spelling | All new copy is UK; the existing sections, the app's text and the screenshots are US | Mixed | The rule changes | Existing sections reworded; screenshots retaken with `tools/pex_site_shots.js` if the app's text changes |
+| Spelling | All new copy is UK; the existing sections, the app's text and the screenshots are US | Mixed | The main chat's spelling sweep is merged | Existing sections reworded by the sweep; screenshots retaken with `tools/pex_site_shots.js` once the app's text has changed |
 | The video | Its numbers and scenes | Not made | Any number above changes | The same sources |
 
 ## What changed
