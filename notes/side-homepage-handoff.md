@@ -42,9 +42,9 @@ Built on the branch `claude/side-homepage`:
 - IPEN's family look: the logo before the title, the footer's line, the line above the headline and the closing band (`_pkgdown.yml`, `pkgdown/assets/img/ipen-logo.svg`, `ipen-mark.svg`);
 - a picture for link previews (`pkgdown/assets/img/share-card.jpg`, named under `template: opengraph` in `_pkgdown.yml`).
 
-Going live: on 30 December the owner asked for the branch to be included "so we have updated version online". The main chat was asked the same day to merge it, taking this branch's `pkgdown/index.md` whole (main had respelt four lines of the old homepage; every other file merges by itself).
+Going live: on 30 December the owner asked for the branch to be included "so we have updated version online". The main chat was asked the same day to merge it, taking this branch's `pkgdown/index.md` whole (main had respelt four lines of the old homepage; every other file merges by itself). It answered that it merges the branch in a pull request of its own once its current one is in, builds the two pages first, and files the notes as `dev/side-homepage*.md`. Whether the pages are live: open pexeasy.ipen.page/articles/why.html, which did not exist before.
 
-Checked before that request, against main at `8574506`: every inside link and anchor of both pages, the seven pictures, the 7,354 rows of the validation file and the 35 examples of the live examples page. Not checked by the side chat, which had no R: a real pkgdown build. So the first job once the pages are live is the short list "After the pages are live" below.
+Checked before that request, against main at `8574506`: every inside link and anchor of both pages, the seven pictures, the 7,354 rows of the validation file and the 35 examples of the live examples page. The trial merge was repeated against main at `3e9a44f` with the same result. Not checked by the side chat, which had no R: a real pkgdown build. So the first job once the pages are live is the short list "After the pages are live" below.
 
 ### The launch video
 
@@ -111,12 +111,13 @@ The owner's private preview page of the two pages was a stand-in built without p
 
 1. Lines that change are changed in both lengths (the short has its own copies of its scenes), then in the narration file and in the owner's guide document, which repeat the words.
 2. If a name is to come off the last card, that is one edit in each length (`scene-end.js`).
-3. Then the voice (question 6), the public place (question 7) and the homepage.
+3. In the same round, retake the picture of the builder's step 8 (`d8`). Since 30 December the live app writes "₹372,621" there (the main chat's fix); the picture shows the app's earlier "372,621 ₹". The picture of the curves (`win`) is still true to the app: its range of 1,000,000 was typed into the app's own box. By itself the app now draws them to 400,000 for this example.
+4. Then the voice (question 6), the public place (question 7) and the homepage.
 
 ### After the testing pass and the release
 
 - The recount of the survey is the main chat's item T20. Every number that then changes, and each place where it is typed, is in the table "To update after the testing pass" of `side-homepage.md`: the homepage, the Why page, both lengths of the video and the narration. The script that recounts the pages' numbers from the survey's matrix is in `side-homepage.md`, "The recount script".
-- In the same round, two of the video's pictures: step 8 of the builder (`d8`), because the app will then write "₹372,621" where the picture shows "372,621 ₹"; and, if the curves should fill their plot, the picture `win`.
+- The video's picture `d8`, if it was not retaken before (see above).
 - Before the launch, a person's look at a live workbook in Excel itself (the main chat's item T11).
 
 ### The video on the homepage
