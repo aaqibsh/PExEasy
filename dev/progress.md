@@ -254,6 +254,12 @@ Stage 10b: a policy learned by simulation, live (30 December 2026).
 - Found: R's Walker's method draws each place by R_unif_index() and a uniform (R 3.6.0 and later); the simulation macro's recorder already did so.
 - Result (30 December 2026): five RL cases passed in LibreOffice (hiv, sick_sicker, thr, two written from another seed); hiv_mdp, sick_sicker_choice_mdp, hiv_simpson_mdp and hiv passed again; test-pex_xlsx_live_policy_f.R 6 passed, test-pex_xlsx_f.R 37, test-pex_pomdp_f.R 28.
 
+Stage 10c: a policy by what is seen, live (30 December 2026).
+- Plan: Live MDP for a POMDP result; Live POMDP with the observation matrices as inputs and the macro's outputs, values by formulas; the macro PEX_RunPOMDP ports pex_pomdp() with R's round() and order() reproduced; the input reader shared with PEX_RunRL.
+- Built: .pex_xl_pomdp(), .pex_xl_policy_inputs(), the shared reader .pex_vba_policy_read, .pex_vba_pomdp_code; the check tool's POMDP cases.
+- Found: LibreOffice's Basic shares assigned arrays (a ReDim of the same bounds clears both); fixed by copying.
+- Result (30 December 2026): five POMDP cases passed in LibreOffice (to 4.5e-15); RL cases passed again after the shared reader; test-pex_xlsx_live_policy_f.R 11 passed.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

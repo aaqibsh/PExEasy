@@ -50,8 +50,9 @@ and its groups.}
 this model, each on a sheet.}
 
 \item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}}, \code{\link[=pex_pomdp]{pex_pomdp()}} or \code{\link[=pex_rl]{pex_rl()}} for
-this model: its tables, and with \code{live = TRUE} Live MDP for \code{\link[=pex_mdp]{pex_mdp()}}'s
-and Live RL for \code{\link[=pex_rl]{pex_rl()}}'s (see Details).}
+this model: its tables, and with \code{live = TRUE} Live MDP for \code{\link[=pex_mdp]{pex_mdp()}}'s,
+Live RL for \code{\link[=pex_rl]{pex_rl()}}'s and Live POMDP for \code{\link[=pex_pomdp]{pex_pomdp()}}'s (see
+Details).}
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
@@ -279,6 +280,17 @@ policy again as \code{\link[=pex_rl]{pex_rl()}} does, with R's random numbers (t
 Mersenne-Twister seeded as \code{set.seed()} seeds it), so that it gives
 PExEasy's own policy and, after a change, the policy PExEasy would learn
 (D384, stage 10b); the workbook is an .xlsm.
+
+With a result of \code{\link[=pex_pomdp]{pex_pomdp()}}, the live workbook has Live MDP (the best
+policy if the state were seen and each strategy followed throughout) and
+Live POMDP: what the macro PEX_RunPOMDP reads (the seed, the beliefs per
+cycle, the people followed, the chances of what is seen in each state
+under each strategy, and each strategy's cost, QALYs and transitions per
+cycle) and writes (the policy's cost, QALYs and standard error, its first
+choice, the value of its plan at the start, the share of the living on
+each strategy and the trace), with the values and the value of knowing
+the state as formulas. The macro works the policy out as \code{\link[=pex_pomdp]{pex_pomdp()}}
+does, step for step and with R's random numbers (D384, stage 10c).
 
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.
