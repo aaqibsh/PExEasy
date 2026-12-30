@@ -386,6 +386,30 @@ How PExEasy's website can look like IPEN's tool, without touching the story (moc
 - Whose files: the homepage and the site's style sheet are mine; the header and footer settings are two small entries in `_pkgdown.yml`; the app's own header, the About page, the README and a line that IPEN's name and logo are not part of the open-source licence are the main chat's.
 - Not done until the owner chooses, and not before the owner says IPEN's logo may be copied into PExEasy's repository, which is public.
 
+### The owner's answers of 30 Dec (sixth message) and the new requests
+
+The owner: "1- Keep with person's name, I am sending him for approval; rest as recommended", and "why not pick required things from there, it is my repo only".
+
+Settled by this:
+
+- The last card's small line names the lab with the person: "Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur". The owner is asking him; if he does not agree in time, the name comes off in one small edit.
+- ESEasy is named in IPEN's moment ("Also from IPEN: ESEasy, Evidence Synthesis Made Easy").
+- The video's made-up example is in rupees, with the sign: "₹163,787 per QALY". Costs are ten times the pound figures, the threshold is ₹200,000 per QALY, and numbers are grouped as the app writes them.
+- The website gets option B, the family look, built in this round.
+- IPEN's logo and whatever else is needed may be taken from the `ipen_page` repository, for the video and for PExEasy's website. That repository itself is still not changed.
+
+Asked for in the same message, each waiting for my opinion and the owner's answer before anything is built:
+
+- A short of 20 to 30 seconds "for the less informed low attention span viewer".
+- In both lengths: the comparison of the kinds of platform, and the problem before the solution ("aptly implemented and done balancing tool statements strong lines and need").
+- Below the value of information, the advanced things in smaller type, "only for those who appreciate the depth and how difficult it is".
+- An opinion on voices: the owner inclines to a male voice, will not speak, wants it generated automatically.
+- The homepage's improvement "much later".
+
+What the video tool can do about a voice (read on 30 Dec): no tool here records or generates a voice, so I cannot add one. A person can record one on the video's own page with the microphone next to Play. Or a voice made elsewhere is laid over the exported file in any video editor; I can write the narration, timed scene by scene, for that.
+
+How a second, shorter video is held: as a variant of the same video (the strip above the player), which shares the pictures and has its own scenes and length.
+
 ## Draft 3
 
 ### The idea
