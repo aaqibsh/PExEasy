@@ -16,7 +16,7 @@
 
 <p class="pex-hero-strength">The strongest health economic modelling software. <a href="#pieces">Why we say so</a></p>
 
-<p class="pex-hero-points">Free and open source · Nothing to install · A live Excel model in one click · <a href="articles/examples.html">Browse the examples</a></p>
+<p class="pex-hero-points">Free and open source · Nothing to install · <a href="#excel">A live Excel model in one click</a> · <a href="articles/examples.html">Browse the examples</a></p>
 
 <p class="pex-hero-note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Your model never leaves your computer: R runs inside the web page.</p>
 
@@ -87,32 +87,6 @@
 </div>
 
 <p class="pex-note">What is said here about other tools comes from published papers. <a href="articles/why.html#papers">The papers and what they say</a></p>
-
-</section>
-
-<section class="pex-section" id="excel">
-
-<div class="row align-items-center g-5 pex-feature pex-feature-last">
-<div class="col-lg-6">
-<p class="pex-kicker pex-kicker-left">The file your client or HTA body expects</p>
-<h2>Need the model in Excel? One click.</h2>
-<p>PExEasy writes your model as a live Excel workbook. Its live sheets compute every result with formulas linked to the inputs: a reviewer changes a number in Excel and the results follow, without PExEasy.</p>
-<ul class="pex-checks">
-<li>The whole calculation in cells: every cycle, every cost and QALY, the ICER</li>
-<li>The one-way and probabilistic analyses you ran, run again by Excel's own data tables</li>
-<li>A patient-level simulation, run again by a macro in the workbook</li>
-</ul>
-<p class="pex-note pex-note-left">Apart from the spreadsheet tools themselves, 2 of the 26 tools we surveyed document writing a model out as a working spreadsheet, one of them for Markov models only. <a href="articles/why.html#measured">The survey</a></p>
-</div>
-<div class="col-lg-6">
-<div class="pex-sheet" role="img" aria-label="A sheet of the live Excel workbook of an example model: the share of the cohort in each health state, cycle by cycle, for the strategy New treatment. The selected cell holds a formula that reads the cycle before.">
-<div class="pex-sheet-bar"><span class="pex-sheet-name">D29</span><span class="pex-sheet-fx">fx</span><span class="pex-sheet-formula">=<b class="pex-sheet-ref-a">C28</b>&#42;&#36;K29+<b class="pex-sheet-ref-b">D28</b>&#42;&#36;Q29</span></div>
-<div class="pex-sheet-body"><div class="pex-sheet-grid"><span class="pex-sheet-h"></span><span class="pex-sheet-h">A</span><span class="pex-sheet-h">B</span><span class="pex-sheet-h">C</span><span class="pex-sheet-h">D</span><span class="pex-sheet-h">E</span><span class="pex-sheet-h">F</span><span class="pex-sheet-h">26</span><span class="pex-sheet-b">Cycle</span><span class="pex-sheet-b">Time</span><span class="pex-sheet-b">In Mild</span><span class="pex-sheet-b">In Moderate</span><span class="pex-sheet-b">In Severe</span><span class="pex-sheet-b">In Dead</span><span class="pex-sheet-h">27</span><span>0</span><span></span><span>1.000000</span><span>0.000000</span><span>0.000000</span><span>0.000000</span><span class="pex-sheet-h">28</span><span>1</span><span>0</span><span class="pex-sheet-ref-a">0.860882</span><span class="pex-sheet-ref-b">0.113927</span><span>0.000000</span><span>0.025190</span><span class="pex-sheet-h">29</span><span>2</span><span>1</span><span>0.740444</span><span class="pex-sheet-sel">0.189712</span><span>0.015722</span><span>0.054122</span><span class="pex-sheet-h">30</span><span>3</span><span>2</span><span>0.636225</span><span>0.236783</span><span>0.039048</span><span>0.087945</span><span class="pex-sheet-h">31</span><span>4</span><span>3</span><span>0.546083</span><span>0.262506</span><span>0.064598</span><span>0.126813</span><span class="pex-sheet-h">32</span><span>5</span><span>4</span><span>0.468160</span><span>0.272613</span><span>0.088967</span><span>0.170260</span></div></div>
-<div class="pex-sheet-tabs"><span>Live parameters</span><span>Live cycles</span><span>Live Current care</span><span class="is-on">Live New treatment</span><span>Live results</span><span>Live PSA</span><span>Live DSA</span></div>
-</div>
-<p class="pex-sheet-caption">From the live workbook of an example model. The selected cell is a formula: the people who move from Mild to Moderate in the cycle, plus those who stay in Moderate.</p>
-</div>
-</div>
 
 </section>
 
@@ -211,6 +185,32 @@
 </div>
 
 <p class="pex-smallprint">Features in full or in part, on 26 December 2026. PExEasy was rated by its own developers, the other tools from their public documentation, which can leave features out. The eight are not documented as built-in features by any of the 26, though a spreadsheet or code can be programmed to do them. Each tool has specialities of its own: up to 33 features that PExEasy lacks. The survey was carried out by an AI system. <a href="articles/why.html#measured">Method, data and limits</a></p>
+
+</section>
+
+<section class="pex-section" id="excel">
+
+<div class="row align-items-center g-5 pex-feature pex-feature-last">
+<div class="col-lg-6">
+<p class="pex-kicker pex-kicker-left">The file your client or HTA body expects</p>
+<h2>Need the model in Excel? One click.</h2>
+<p>PExEasy writes your model as a live Excel workbook. Its live sheets compute every result with formulas linked to the inputs: a reviewer changes a number in Excel and the results follow, without PExEasy.</p>
+<ul class="pex-checks">
+<li>The whole calculation in cells: every cycle, every cost and QALY, the ICER</li>
+<li>The one-way and probabilistic analyses you ran, run again by Excel's own data tables</li>
+<li>A patient-level simulation, run again by a macro in the workbook</li>
+</ul>
+<p class="pex-note pex-note-left">Apart from the spreadsheet tools themselves, 2 of the 26 tools we surveyed document writing a model out as a working spreadsheet, one of them for Markov models only. <a href="articles/why.html#measured">The survey</a></p>
+</div>
+<div class="col-lg-6">
+<div class="pex-sheet" role="img" aria-label="A sheet of the live Excel workbook of an example model: the share of the cohort in each health state, cycle by cycle, for the strategy New treatment. The selected cell holds a formula that reads the cycle before.">
+<div class="pex-sheet-bar"><span class="pex-sheet-name">D29</span><span class="pex-sheet-fx">fx</span><span class="pex-sheet-formula">=<b class="pex-sheet-ref-a">C28</b>&#42;&#36;K29+<b class="pex-sheet-ref-b">D28</b>&#42;&#36;Q29</span></div>
+<div class="pex-sheet-body"><div class="pex-sheet-grid"><span class="pex-sheet-h"></span><span class="pex-sheet-h">A</span><span class="pex-sheet-h">B</span><span class="pex-sheet-h">C</span><span class="pex-sheet-h">D</span><span class="pex-sheet-h">E</span><span class="pex-sheet-h">F</span><span class="pex-sheet-h">26</span><span class="pex-sheet-b">Cycle</span><span class="pex-sheet-b">Time</span><span class="pex-sheet-b">In Mild</span><span class="pex-sheet-b">In Moderate</span><span class="pex-sheet-b">In Severe</span><span class="pex-sheet-b">In Dead</span><span class="pex-sheet-h">27</span><span>0</span><span></span><span>1.000000</span><span>0.000000</span><span>0.000000</span><span>0.000000</span><span class="pex-sheet-h">28</span><span>1</span><span>0</span><span class="pex-sheet-ref-a">0.860882</span><span class="pex-sheet-ref-b">0.113927</span><span>0.000000</span><span>0.025190</span><span class="pex-sheet-h">29</span><span>2</span><span>1</span><span>0.740444</span><span class="pex-sheet-sel">0.189712</span><span>0.015722</span><span>0.054122</span><span class="pex-sheet-h">30</span><span>3</span><span>2</span><span>0.636225</span><span>0.236783</span><span>0.039048</span><span>0.087945</span><span class="pex-sheet-h">31</span><span>4</span><span>3</span><span>0.546083</span><span>0.262506</span><span>0.064598</span><span>0.126813</span><span class="pex-sheet-h">32</span><span>5</span><span>4</span><span>0.468160</span><span>0.272613</span><span>0.088967</span><span>0.170260</span></div></div>
+<div class="pex-sheet-tabs"><span>Live parameters</span><span>Live cycles</span><span>Live Current care</span><span class="is-on">Live New treatment</span><span>Live results</span><span>Live PSA</span><span>Live DSA</span></div>
+</div>
+<p class="pex-sheet-caption">From the live workbook of an example model. The selected cell is a formula: the people who move from Mild to Moderate in the cycle, plus those who stay in Moderate.</p>
+</div>
+</div>
 
 </section>
 
