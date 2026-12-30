@@ -63,6 +63,11 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
   category, utilities and one-off values; time spent in a state; parametric,
   cure and spline survival curves; a guided view for researchers new to
   these models, with a model built step by step from questions.
+- **The model in Excel:** a live workbook whose formulas compute the model as
+  PExEasy does, so that a change of an input changes every result; Excel's
+  data tables run the one-way, two-way and probabilistic analyses again, and
+  a macro runs a patient-level simulation again with PExEasy's random
+  numbers.
 - **Checks:** the model is checked as it is built, with plain messages that
   name the section and row, warnings about likely mistakes and a checklist
   of next steps.
