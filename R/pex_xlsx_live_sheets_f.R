@@ -142,13 +142,17 @@
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
   if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
+  # A policy learned by simulation is learned again by a macro (stage 10b).
+  policy <- if (model$type == "markov" && inherits(mdp, "pex_rl")) {
+    .pex_xl_rl(model, prep, wb, base, mdp)
+  }
   runs <- .pex_xl_runs(model, prep, wb, base, dsa, psa, evsi = evsi, twoway = twoway,
                        threshold = threshold, scenarios = scenarios, subgroups = subgroups)
   # The threshold's search is a macro (stage 9c): a module of its own.
   list(sheets = wb$sheets, names = wb$names, about = wb$about,
-       vba = if (!is.null(runs$threshold)) {
+       vba = c(if (!is.null(runs$threshold)) {
          list(PExEasyThreshold = .pex_vba_threshold(runs$threshold, sim = FALSE))
-       })
+       }, if (!is.null(policy)) list(PExEasyPolicy = policy)))
 }
 
 # Live parameters, and the settings the live sheets use ----------------------------------

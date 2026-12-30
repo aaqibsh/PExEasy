@@ -8,8 +8,13 @@
 # lead; the policy and each strategy followed throughout are then run
 # forward from the starting shares.
 
-# Live MDP for `mdp`, a result of pex_mdp() on this model, when given.
-.pex_xl_mdp <- function(model, prep, wb, base, mdp) {
+# Live MDP for `mdp`, a result of pex_mdp() on this model, when given; for a
+# policy learned by simulation (pex_rl()) or a policy by what is seen
+# (pex_pomdp()), the best policy with a choice in every state, against which
+# those are measured. `extra` adds the run of another policy (stage 10b): its
+# label, its strategy in state s at cycle t as a cell (choose(t, s)) and as
+# numbers (choice, states x cycles). Gives the cells that Live RL reads.
+.pex_xl_mdp <- function(model, prep, wb, base, mdp, extra = NULL) {
   if (is.null(mdp)) return(invisible(NULL))
   fn <- "pex_write_xlsx"
   st <- .pex_mdp_setup(model, mdp$wtp, mdp$strategies, mdp$default, mdp$start, fn)
@@ -19,7 +24,7 @@
   S <- prep$S
   N <- prep$N_base %||% prep$N
   states <- prep$states
-  decide <- states %in% mdp$states
+  decide <- if (inherits(mdp, "pex_mdp")) states %in% mdp$states else rep(TRUE, S)
   d_idx <- match(st$default, strategies)
   sol <- .pex_mdp_solve(rw, st$wtp, decide, d_idx)
   names_all <- vapply(prep$strat, `[[`, "", "name")
@@ -92,6 +97,10 @@
   c_pol <- take(2L)
   c_fix_m <- lapply(seq_len(K), \(k) take(S))
   c_fix <- lapply(seq_len(K), \(k) take(2L))
+  if (!is.null(extra)) {
+    c_xm <- take(S)
+    c_x <- take(2L)
+  }
   hr <- r_bv + K + 4L
   rows <- hr + seq_len(N)
   hdr <- function(cols, txt) .pex_xl_put(sh, hr, cols, txt = txt, style = .pex_xl_style[["header"]])
@@ -110,6 +119,10 @@
   for (k in seq_len(K)) {
     hdr(c_fix_m[[k]], paste0(strategies[k], " throughout, shares: ", states))
     hdr(c_fix[[k]], paste0(strategies[k], " throughout: ", c("cost", "QALYs")))
+  }
+  if (!is.null(extra)) {
+    hdr(c_xm, paste0(extra$label, ", shares: ", states))
+    hdr(c_x, paste0(extra$label, ": ", c("cost", "QALYs")))
   }
   sh$widths <- c(8, rep(13, col - 1L))
   cell <- function(cl, r) paste0("$", L(cl), "$", r)
@@ -261,6 +274,11 @@
   fixed <- lapply(seq_len(K), function(k) {
     forward(c_fix_m[[k]], c_fix[[k]], \(t) rep(k, S), \(t, s, x) x[k])
   })
+  more <- if (!is.null(extra)) {
+    list(forward(c_xm, c_x, \(t) extra$choice[, t], function(t, s, x) {
+      paste0("CHOOSE(", extra$choose(t, s), ",", paste(x, collapse = ","), ")")
+    }))
+  }
 
   # The values: the policy's and each strategy's followed throughout.
   r_val <- max(rows) + 2L
@@ -269,8 +287,8 @@
   total <- function(x) {
     paste0(c(x$f0c, x$f0q), "+SUM(", cell(x$cols, rows[1L]), ":", cell(x$cols, max(rows)), ")")
   }
-  runs <- c(list(pol), fixed)
-  labels <- c("Best policy", strategies)
+  runs <- c(list(pol), fixed, more)
+  labels <- c("Best policy", strategies, extra$label)
   for (q in seq_along(runs)) {
     r <- r_val + q
     .pex_xl_put(sh, r, 1L, txt = labels[q])
@@ -280,5 +298,13 @@
                 style = .pex_xl_style[["result_money"]],
                 formula = paste0(wtp, "*C", r, "-B", r))
   }
-  invisible(list(sheet = sh$name, value_rows = r_val + seq_along(runs)))
+  q <- function(ref) paste0("'", sh$name, "'!", ref)
+  invisible(list(sheet = sh$name, value_rows = r_val + seq_along(runs), wtp = q(wtp),
+                 cost = \(k, t, s) q(cell(c_cost[[k]][s], rows[t])),
+                 qaly = \(k, t, s) q(cell(c_qaly[[k]][s], rows[t])),
+                 start_cost = \(k, s) q(bv_cost[k, s]), start_qaly = \(k, s) q(bv_qaly[k, s]),
+                 P = \(k, t, s, j) parts[[k]]$P(s, j)[t], m0 = m0_ref,
+                 q = \(t, s, k) q(cell(c_q[[s]][k], rows[t])),
+                 shares = \(t, s) q(cell(c_m[s], rows[t])),
+                 value = \(i, col) q(paste0("$", col, "$", r_val + i))))
 }

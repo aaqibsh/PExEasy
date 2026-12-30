@@ -199,6 +199,18 @@
 #' the policy and each strategy followed throughout run forward from the
 #' starting shares, with their costs, QALYs and net benefits.
 #'
+#' With a result of [pex_rl()], the live workbook has Live MDP with a choice in
+#' every state and the learned policy run forward too, and Live RL: what the
+#' macro PEX_RunRL reads (the seed, the people simulated, the batch, the
+#' chances of choosing at random, and each strategy's cost, QALYs and
+#' transitions per cycle) and writes (the learned strategy in each state and
+#' cycle, the people who met each choice and the learning curve), with the
+#' values, the regret and the agreement as formulas. The macro learns the
+#' policy again as [pex_rl()] does, with R's random numbers (the
+#' Mersenne-Twister seeded as `set.seed()` seeds it), so that it gives
+#' PExEasy's own policy and, after a change, the policy PExEasy would learn
+#' (D384, stage 10b); the workbook is an .xlsm.
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -222,8 +234,8 @@
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
 #' @param mdp Optional result of [pex_mdp()], [pex_pomdp()] or [pex_rl()] for
-#'   this model: its tables, and for [pex_mdp()]'s with `live = TRUE` Live MDP
-#'   (see Details).
+#'   this model: its tables, and with `live = TRUE` Live MDP for [pex_mdp()]'s
+#'   and Live RL for [pex_rl()]'s (see Details).
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
@@ -340,9 +352,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # that extension.
   if (isTRUE(attr(bytes, "macros")) && !grepl("\\.xlsm$", file, ignore.case = TRUE)) {
     file <- paste0(sub("\\.xlsx$", "", file, ignore.case = TRUE), ".xlsm")
-    message("pex_write_xlsx(): the live workbook has macros (",
-            if (model$type == "des") "the simulation's" else "the non-central beta's",
-            "), so it is written as ", file, ".")
+    message("pex_write_xlsx(): the live workbook has macros, so it is written as ", file, ".")
   }
   writeBin(as.vector(bytes), file)
   invisible(file)

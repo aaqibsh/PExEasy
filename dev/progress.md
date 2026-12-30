@@ -248,6 +248,12 @@ Stage 10a: access to care, live (30 December 2026).
 - Found: pex_travel_times() stopped for longitudes and latitudes (pmin() lost the matrix), fixed, with a test.
 - Result (30 December 2026): eight access cases passed in LibreOffice (to 3.5e-15, two with PExEasy's numbers zeroed so that only the macro's could pass); test-pex_xlsx_live_access_f.R 8 passed; test-pex_xlsx_f.R 37 passed (one test changed, under Changed tests); test-pex_spatial_f.R 78 passed and one older test, written and not run (D157), fails for the testing pass: "site choice by swaps finds the best set on a large problem" expects the swaps of pex_locate_facilities() to find the best set, which its documentation says they often but not always do (it fails without this round's changes too).
 
+Stage 10b: a policy learned by simulation, live (30 December 2026).
+- Plan: R's Mersenne-Twister and sample.int() in Basic, checked against R first; pex_rl() keeps its seed and full policy; Live MDP takes an RL result (choices in every state) and runs the learned policy forward; Live RL holds the macro's inputs and outputs with the values, regret and agreement as formulas; the macro PEX_RunRL ports pex_rl().
+- Built: R/pex_xlsx_live_policy_f.R; .pex_xl_mdp(extra); .pex_xlsx_live() attaches PExEasyPolicy; tools/xlsx_recalc.py runs it; the check tool's RL cases.
+- Found: R's Walker's method draws each place by R_unif_index() and a uniform (R 3.6.0 and later); the simulation macro's recorder already did so.
+- Result (30 December 2026): five RL cases passed in LibreOffice (hiv, sick_sicker, thr, two written from another seed); hiv_mdp, sick_sicker_choice_mdp, hiv_simpson_mdp and hiv passed again; test-pex_xlsx_live_policy_f.R 6 passed, test-pex_xlsx_f.R 37, test-pex_pomdp_f.R 28.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -50,8 +50,8 @@ and its groups.}
 this model, each on a sheet.}
 
 \item{mdp}{Optional result of \code{\link[=pex_mdp]{pex_mdp()}}, \code{\link[=pex_pomdp]{pex_pomdp()}} or \code{\link[=pex_rl]{pex_rl()}} for
-this model: its tables, and for \code{\link[=pex_mdp]{pex_mdp()}}'s with \code{live = TRUE} Live MDP
-(see Details).}
+this model: its tables, and with \code{live = TRUE} Live MDP for \code{\link[=pex_mdp]{pex_mdp()}}'s
+and Live RL for \code{\link[=pex_rl]{pex_rl()}}'s (see Details).}
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
@@ -267,6 +267,18 @@ strategies' live sheets; the backward induction of \code{\link[=pex_mdp]{pex_mdp
 chosen strategy with its tie rule, each state's value and the margin); and
 the policy and each strategy followed throughout run forward from the
 starting shares, with their costs, QALYs and net benefits.
+
+With a result of \code{\link[=pex_rl]{pex_rl()}}, the live workbook has Live MDP with a choice in
+every state and the learned policy run forward too, and Live RL: what the
+macro PEX_RunRL reads (the seed, the people simulated, the batch, the
+chances of choosing at random, and each strategy's cost, QALYs and
+transitions per cycle) and writes (the learned strategy in each state and
+cycle, the people who met each choice and the learning curve), with the
+values, the regret and the agreement as formulas. The macro learns the
+policy again as \code{\link[=pex_rl]{pex_rl()}} does, with R's random numbers (the
+Mersenne-Twister seeded as \code{set.seed()} seeds it), so that it gives
+PExEasy's own policy and, after a change, the policy PExEasy would learn
+(D384, stage 10b); the workbook is an .xlsm.
 
 Numbers are written in full; missing values are left blank, and values
 that a spreadsheet has no number for (\code{Inf}, \code{NaN}) are written as text.

@@ -85,10 +85,10 @@
 #'   of the plan chosen at the start, which the policy's value is at least;
 #'   and `check`, the largest difference between a strategy followed
 #'   throughout and the engine's results and, when the value is exact,
-#'   between the value from the plans and the values summed directly. `plot()`
-#'   draws the policy as a map of the
-#'   belief and the cycle when two states can be confused, and the shares on
-#'   each strategy otherwise.
+#'   between the value from the plans and the values summed directly; and
+#'   `seed`. `plot()` draws the policy as a map of the belief and the cycle
+#'   when two states can be confused, and the shares on each strategy
+#'   otherwise.
 #' @references
 #' Kaelbling LP, Littman ML, Cassandra AR. Planning and acting in partially
 #' observable stochastic domains. *Artificial Intelligence*.
@@ -167,7 +167,7 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
                  bound = max(drop(m0 %*% sol$alpha[[1L]])), wtp = wtp,
                  strategies = st$strategies, default = st$default, start = st$start,
                  states = states, cycle_length = prep$h, times = times, beliefs = beliefs,
-                 simulate = simulate,
+                 simulate = simulate, seed = seed,
                  check = max(.pex_mdp_check(st, fixed), run$check, na.rm = TRUE)),
             class = "pex_pomdp")
 }
@@ -207,8 +207,10 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
 #'   benefit per person after each batch; `regret`, how much less net benefit
 #'   per person it gives than the best policy; `agreement`, the share of the
 #'   decisions people meet under the best policy at which the learned strategy
-#'   is as good as the best one; and `check`, as in [pex_mdp()]. `plot()`
-#'   draws the learning curve, or with `what = "policy"` the policy as a map.
+#'   is as good as the best one; `check`, as in [pex_mdp()]; `choice`, the
+#'   learned strategy's number in every state (dead ones too) and cycle; and
+#'   `seed`. `plot()` draws the learning curve, or with `what = "policy"` the
+#'   policy as a map.
 #' @references
 #' Watkins CJCH, Dayan P. Q-learning. *Machine Learning*. 1992;8(3-4):279-292.
 #'
@@ -303,7 +305,8 @@ pex_rl <- function(model, wtp = NULL, episodes = 20000, batch = 1000, explore = 
                  regret = values$nmb[2L] - values$nmb[1L], agreement = agreement, wtp = wtp,
                  strategies = st$strategies, default = st$default, start = st$start,
                  episodes = episodes, batch = batch, explore = explore,
-                 cycle_length = prep$h, check = .pex_mdp_check(st, fixed)),
+                 cycle_length = prep$h, check = .pex_mdp_check(st, fixed),
+                 choice = matrix(t(pol), S, N, dimnames = list(states, NULL)), seed = seed),
             class = "pex_rl")
 }
 
