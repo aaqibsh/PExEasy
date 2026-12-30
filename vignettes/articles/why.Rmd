@@ -14,8 +14,9 @@ Deciding whether a treatment is worth its cost takes a model. Until now,
 building one has meant programming it, or buying a licence for special
 software. PExEasy takes the programming away: you bring the clinical
 question, the evidence and the methods, and it builds the model with you in
-your browser, checks your work and writes the R code behind every number.
-The hard part should be the health economics, not the code.
+your browser, checks your work, and hands you the R code behind every
+number and a live Excel model. The hard part should be the health
+economics, not the code.
 
 This page gives the argument in full: the ways a model can be built today
 and what each costs you, what published papers say about them, a comparison
@@ -185,8 +186,9 @@ judgement (which methods and assumptions fit the question).
 **PExEasy** builds the model from your answers or your tables and draws it
 as you go; checks it as you type, in plain words, and warns about likely
 mistakes; runs the analyses, from the base case to the value of further
-research; and writes the report, the methods, the reporting checklist and
-the R script that rebuilds every number.
+research; and writes the report, the methods, the reporting checklist, the
+R script that rebuilds every number and a live Excel workbook of the
+model.
 
 A model is only as good as its structure and its inputs. Those stay with
 you: no tool can tell you whether your model asks the right question.
@@ -206,7 +208,7 @@ The limits that the papers name, and what PExEasy does about each:
 | "the lack of a graphical user interface that helps decision analysts to visualize their mathematical models" (Jalal and colleagues) | The diagram is drawn as the model is built | [The app](../app/index.html) |
 | "a concern about deploying highly sensitive data and methods to an external server" (Smith and Schneider) | R runs inside the web page; the model is not uploaded | [Your data](about.html#your-data) |
 | code "is often neither well documented nor systematically organized" (Alarid-Escudero and colleagues) | The R script is written by the app, in one fixed layout | [PExEasy for R users](r-users.html) |
-| "Double implementation is a practicable validation technique that should be conducted to ensure correct model implementation" (Menn and Holle) | 7,354 of PExEasy's results agree with 11 established R packages | [The validation article](pexeasy_validation.html) |
+| "Double implementation is a practicable validation technique that should be conducted to ensure correct model implementation" (Menn and Holle) | 7,354 of PExEasy's results agree with 11 established R packages. A model's live Excel workbook computes its results a second time, in Excel's own formulas | [The validation article](pexeasy_validation.html) and [what we checked](#checked) |
 
 </div>
 
@@ -230,9 +232,7 @@ in R around it.
 **From a licensed program.** You keep point and click, the diagram and the
 built-in analyses. You gain open code, the R script, no licence and no
 installation, and models that open from a link. You give up a vendor's
-helpdesk and courses, years of track record, and some specialities: the
-licensed decision-analysis program in our survey documents more features
-for decision trees than PExEasy has.
+helpdesk and courses, and years of track record.
 
 **New to modelling.** Start with the step-by-step builder, which asks plain
 questions and builds a first model, and with [the 35 worked
@@ -252,16 +252,16 @@ tools' public documentation in December 2026.
 | **Cost** | A licence that most organisations already hold; add-ins cost extra | Free | A paid licence for each modeller | Free |
 | **Installation** | Usually installed already | The language, an editor and packages | On each computer, some for one operating system only; some also have a web edition | None: it runs in the browser, and offline after the first visit |
 | **Learning curve** | Familiar to almost every modeller | Programming comes first | No programming for standard models | No programming; a step-by-step builder for a first model |
+| **Files for HTA bodies** | The format most bodies expect | Accepted by several bodies, by some only on agreement | Accepted by some bodies | The format most bodies expect: a live Excel workbook of the model. With it, the R script and the reports |
 | **Kinds of model** | Any, built by hand; none built in | Any, across several packages | One program documents all four kinds; the others cover fewer | Four built in: Markov, partitioned survival, decision trees, patient-level simulation |
 | **Patient-level simulation** | With macros or an add-in; slow for large models | Yes, in dedicated packages; suited to very large models | In the simulation programs and one decision-analysis program | Built in; a very large model runs faster in R |
 | **Uncertainty analyses** | One-way and two-way with data tables; probabilistic analysis with macros or add-ins | Yes, in several packages | One-way analysis in 4 of the 6 we surveyed, probabilistic analysis in 3 | Built in: one-way, two-way, scenarios, probabilistic |
 | **Value of information** | The partial value with macros; sample information usually with other software | The fullest methods, in dedicated packages | Perfect and partial information in some; sample information in none we surveyed | Perfect, partial and sample information, and the net benefit of sampling |
 | **Validation** | Your own checking of each workbook | Most packages document tests or a validation; your own model code is yours to test | Few document a validation against published results | 7,354 results agree with 11 established R packages, each one listed |
-| **Reproducibility and audit trail** | Every formula can be inspected, cell by cell | The script is the record | The model file is the record | An R script for every result; two versions of a model compared |
+| **Reproducibility and audit trail** | Every formula can be inspected, cell by cell | The script is the record | The model file is the record | An R script for every result, and a live Excel workbook whose formulas can be inspected, cell by cell; two versions of a model compared |
 | **Open source** | No; your workbook is open to read | Yes | No | Yes (GPL-3) |
-| **Sharing** | Send the file; nearly everyone can open it | Send the code; the reader needs the language | The reader needs the program, or the vendor's sharing service | Send a file or a link; it opens in a browser |
+| **Sharing** | Send the file; nearly everyone can open it | Send the code; the reader needs the language | The reader needs the program, or the vendor's sharing service | Send a file or a link, which opens in a browser, or the Excel workbook, which nearly everyone can open |
 | **Privacy** | On your computer | On your computer | On your computer; web editions run on the vendor's servers | In your browser; the model is not sent anywhere |
-| **Files for HTA bodies** | The format most bodies expect | Accepted by several bodies, by some only on agreement | Accepted by some bodies | An R script, reports and a live Excel workbook of the model: formulas linked to the inputs and, for a patient-level simulation, a macro that runs it again |
 
 </div>
 
@@ -299,6 +299,14 @@ each in full:
 One tool, a licensed program, documents all four kinds of model. None
 documents all four together with the value of sample information, even
 counting features in part. PExEasy has all five.
+
+**The file you hand over.** Apart from the spreadsheet tools themselves,
+two of the 26 document writing a model out as a working spreadsheet: the
+licensed decision-analysis program, for Markov cohort models and without
+their sensitivity analyses, and one of the commercial web platforms, which
+exports a model back to a spreadsheet. One of the free point-and-click
+tools writes a model out as program code. PExEasy writes all four kinds of
+model as a live Excel workbook, and as an R script.
 
 **Against each tool in turn.** For every one of the 26, PExEasy has between
 194 and 350 features that the tool does not document. The other way round,
@@ -422,7 +430,8 @@ behind those counts, and what does not.
   documentation of health economic features does not mention.
 - **It is a snapshot** of 26 December 2026. Documentation changes, and so
   does PExEasy: features built since then are not counted until they have
-  been tested.
+  been tested. The live Excel workbook is one of them, so the count has
+  that feature in part only.
 
 The method, every mark with the sentence it rests on, and the checks are in
 [the survey's
@@ -454,22 +463,23 @@ established software:
 
 ## Questions a sceptic asks {#questions}
 
+**My client or HTA body wants an Excel model. Can I use PExEasy?** Yes.
+Most HTA bodies expect a spreadsheet model, and PExEasy writes your model
+as one: a live Excel workbook whose formulas compute the results from the
+inputs. A reviewer changes a number in Excel and the results follow,
+without PExEasy. For cohort models and decision trees, Excel's data tables
+run the one-way and the probabilistic analysis again; a patient-level
+simulation is run again by a macro (not yet one with queues for resources
+or linked patients). You also get the R script that rebuilds the model and
+every analysis, which several bodies accept, some only by agreement, and
+the report and the methods. As with any software, check your body's rules
+before you build.
+
 **Is a model built without code a black box?** No. The model is one plain
 text file that holds every input and formula. Its structure is drawn as a
-diagram, its methods are written out in words, and an R script rebuilds
-every result. The code of PExEasy itself is public.
-
-**Will my HTA body accept it?** PExEasy gives you the two forms that HTA
-bodies ask for. Most bodies expect a spreadsheet model and some require
-one: PExEasy writes your model as a live Excel workbook, whose formulas
-compute the results from the inputs. For cohort models and decision trees,
-Excel's data tables run the one-way and the probabilistic analysis again;
-a patient-level simulation is run again by a macro (not yet one with
-queues for resources or linked patients). Several bodies accept models in
-R, some only by agreement: PExEasy writes the R script that rebuilds the
-model and every analysis, and it runs in R on any computer without the
-website. The report and the methods go with both. As with any software,
-check your body's rules before you build.
+diagram, its methods are written out in words, an R script rebuilds every
+result, and the live Excel workbook shows every formula in its cell. The
+code of PExEasy itself is public.
 
 **What if the project stops?** The code is public under the GPL-3 licence,
 so anyone may keep it, run it and change it. Your model is a plain text
@@ -502,12 +512,6 @@ data](about.html#your-data).
   rights.** PExEasy shares models as files and links.
 - **You need a vendor's helpdesk, training courses or years of track
   record.** PExEasy is new; help comes from its developers.
-- **You need the interface in a language other than English.** It is in
-  English only.
-- **You need a specialist's depth.** For decision trees, for calibration
-  and optimisation, and for the value of information, a specialised tool
-  documents more features than PExEasy has. [The table by
-  area](#measured) shows where.
 
 ## Try it {#try}
 

@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once, and putting Excel at the front waits for the owner's word. Still open: the owner's view of the video, a place for it on the homepage once the owner has seen it, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once. The owner then said "Proceed": Excel is at the front of the homepage, of the Why page and of the video, and both pages keep three limits ("Built after the owner's go-ahead", below). Still open: a look at a live workbook in Excel itself by someone who has Excel, the owner's view of the video, a place for it on the homepage once the owner has seen it, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
@@ -56,10 +56,55 @@ Done at once (30 Dec), since it follows from 1, 2 and 4 and from what main holds
 - The check moved to the details as a fact, under "What we checked" on the Why page: the live workbooks of the cohort and decision-tree examples and of eight simulations were recalculated in LibreOffice, and agree with PExEasy's results to at least ten significant digits (D384's worst differences are about 1e-11, in the EVPI's terms per sample).
 - No page says that the workbook was opened in Excel, since nobody has; opening it in Excel stays a job for before the launch, off the pages (told to the owner and the main chat).
 
-Proposed to the owner, not built until they say so:
+Proposed to the owner (30 Dec, first reply):
 
 - A rule for limits on public pages: a limit is shown when it is about what the visitor can do with the tool, when another kind of tool does it, and when it could change their choice or cost them time to find out late. Not shown: the state of our own work, and what no tool does. By this rule the homepage would keep three cases (a very large simulation, several people editing one model at once, a vendor's helpdesk and track record) and drop the language line; the Why page would keep those and the specialist's depth.
 - Excel at the front: a line near the top of the homepage, a short section of its own with a picture of the workbook, the panel for HTA submissions, the comparison and the sceptic's question on the Why page, and a scene in the video after the R code. From the survey (feature K30): of the 26 other tools, two document writing a model out as a working spreadsheet, one of them for Markov cohort models only.
+
+The owner's answer (30 Dec, second message): "As for specialised tools going deeper since no HEOR modelling package goes this deep we can omit it" and "Proceed". So the proposal is built, and the specialist's depth is not shown as a limit either.
+
+### Built after the owner's go-ahead (30 Dec)
+
+**Homepage (`pkgdown/index.md`, `pkgdown/extra.css`).**
+
+- Hero: the lead ends "... and hands you the R code behind every number and a live Excel model."; the line of points reads "Free and open source · Nothing to install · A live Excel model in one click · Browse the examples" ("Works offline after the first visit" left this line; it is still said under "Who it is for" and in the closing call).
+- PExEasy's card in the three ways: "A live Excel model to hand over, like spreadsheets." is its first point.
+- A section of its own, `#excel`, straight after the three ways: kicker "The file your client or HTA body expects", heading "Need the model in Excel? One click.", three points (the whole calculation in cells; the one-way and probabilistic analyses run again by Excel's data tables; a patient-level simulation run again by a macro), the survey line (below) and a picture of one sheet.
+- The picture is drawn in HTML and CSS from the real cells, not a screenshot and not an image file (image files are outside this chat's files): sheet "Live New treatment" of the live workbook of the video's example model, rows 26 to 32, columns A to F, with the formula of cell D29, `=C28*$K29+D28*$Q29`. A scratch script wrote the cells from the file. On a phone the grid scrolls sideways inside its frame.
+- "Built for HTA submissions" has six points, the workbook first; the proof card "Nothing is hidden in a result" names the workbook beside the R script; step 3 and the experts' list say "a live Excel workbook".
+- Limits: three (a very large simulation; several people editing one model at once, with access rights; a vendor's helpdesk, training courses or years of track record). The English-only line is gone.
+
+**Why page (`vignettes/articles/why.Rmd`).**
+
+- The opening and "What changes" name the live Excel workbook beside the R script.
+- The sceptic's first question is now "My client or HTA body wants an Excel model. Can I use PExEasy?" (it was the second, "Will my HTA body accept it?"); the black-box answer adds that the workbook shows every formula in its cell.
+- The comparison: the row "Files for HTA bodies" moved up to fourth, and PExEasy's cell starts "The format most bodies expect"; the rows on the audit trail and on sharing name the workbook.
+- "What we measured" has a paragraph "The file you hand over" (below); "What the numbers can and cannot show" says that the live workbook came after the count, so the count has that feature in part only (365 is unchanged).
+- The papers' table: the row on double implementation adds that a model's live workbook computes its results a second time, in Excel's own formulas, with a link to "What we checked".
+- Limits: three, the same as the homepage. Gone: English only, and "You need a specialist's depth"; "From a licensed program" no longer says that a licensed program documents more decision-tree features.
+- Kept as the survey's record, in the details: the table by area and its sentence that specialists lead in three areas (17 against 19 for decision trees, 17 against 23 for the value of information, 5 against 6 for calibration and optimisation). The claim "strongest by features" rests on the whole table, so its three rows stay.
+
+**The survey line on Excel** (feature K30, "Model translated into code or a spreadsheet", `matrix.csv`): three of the 26 other tools are marked Yes. A free point-and-click tool writes a model out as program code, with its distributions replaced by expected values. The licensed decision-analysis program converts "a Markov cohort model to a working stand-alone Excel model with a single mouse click"; its own page lists what is not converted, among them non-Markov structures, distribution sampling, sensitivity analysis and microsimulation. A commercial web platform, which takes spreadsheet models in, says "you can export the model back into Excel format at any time". The spreadsheet tools themselves have no such mark, being spreadsheets already. The homepage says "2 of the 26 tools we surveyed document writing a model out as a working spreadsheet, one of them for Markov models only"; the Why page gives the three in words. PExEasy's own mark for K30 in the snapshot is "in part" (the workbook held values then).
+
+**A live workbook, fetched and tried here (30 Dec).** The video's example model was built again in the live app (pexeasy.ipen.page), its one-way and probabilistic analyses were run, and both workbooks were downloaded from the card "Workbook" (the plain one 396,927 bytes, the live one 1,160,642 bytes, 27 sheets, 28 defined names). In LibreOffice 24.2 here, without a full recalculation of the data tables:
+
+- as opened, the sheet "Live results" gives Current care 27,987.13 and 5.98375 QALYs, New treatment 45,155.06 and 7.03194 QALYs, and an ICER of 16,378.66, which are the app's numbers;
+- with the input `p_mild_moderate` (sheet "parameters", cell C5) set to 0.12 and to 0.18, and `hr_new_treatment_mild_moderate` (C10) set to 0.90, the live sheets' costs and QALYs equal PExEasy's own one-way results, which the workbook stores as numbers on the sheet "DSA": largest relative differences 5.98e-16, 2.53e-16 and 5.94e-16;
+- with the inputs put back, the base case returns exactly.
+
+Not tried here: the data tables of the sheets "Live DSA" and "Live PSA" (a full recalculation of 1,000 samples did not finish in four minutes in this container), a simulation's .xlsm and its macro, and anything in Excel itself. The main chat's own check (D384) covers the first two in LibreOffice.
+
+**Still owed by a person, off the pages:** a look in Excel itself before the launch. Ten minutes: (1) the live workbook of a Markov example: change an input on the sheet "parameters", see "Live results" follow, press F9 on "Live DSA" and "Live PSA"; (2) a simulation's .xlsm: allow macros, run `PEX_RunSimulation`. The pages now lead with Excel, so this matters more than before. A screenshot from that check could replace the drawn sheet on the homepage and in the video.
+
+**Smaller calls taken in this round** (the owner asked to hear them afterwards):
+
+1. The hero's fourth point "Works offline after the first visit" made room for "A live Excel model in one click".
+2. The section's heading and kicker: "Need the model in Excel? One click." under "The file your client or HTA body expects".
+3. The picture shows a cohort trace with a short formula (the people who move from Mild to Moderate, plus those who stay), since it shows the calculation itself in cells; the video shows the result sheet, where the cost per QALY that the viewer saw earlier is a formula.
+4. The survey line is on the homepage in one sentence and on the Why page in full; it says "document", as everywhere, since other tools were read from their public documentation.
+5. "Not yet one with queues for resources or linked patients" is said once, in the sceptic's first answer on the Why page, where a reader who needs it looks; the homepage does not carry it.
+6. The Why page keeps the table by area whole (see above).
+7. The comparison's row on files moved up, because it is now a reason to choose and not a footnote.
 
 ## Built on the branch (29 Dec)
 
@@ -411,7 +456,7 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 
 ## Launch video (made 29 Dec; the owner's private artifact)
 
-**What it is.** A silent promotion of 90 seconds in 17 short scenes, in two shapes inside one video: wide (16:9, 1920 by 1080) and vertical (9:16, 1080 by 1920), with the same words in the same order. It has no music and no sound at all (the owner: "no music ever"; a spoken voice stays an optional add-on), so the words on screen carry the whole story. It was made with the Motion artifact type and is the owner's private artifact `84483190-6a69-4161-b3b4-fbaeb3709ae2`, "PExEasy launch video" (link in the chat). **Nothing of it is in the repository.** The homepage gets the video only after the owner has seen it; that needs a video file saved from the artifact's page (its Export button) and a place the site can serve it from, which is the owner's and the main chat's step.
+**What it is.** A silent promotion of 96 seconds in 18 short scenes (90 seconds and 17 scenes until 30 Dec, when the scene on the live Excel model was added), in two shapes inside one video: wide (16:9, 1920 by 1080) and vertical (9:16, 1080 by 1920), with the same words in the same order. It has no music and no sound at all (the owner: "no music ever"; a spoken voice stays an optional add-on), so the words on screen carry the whole story. It was made with the Motion artifact type and is the owner's private artifact `84483190-6a69-4161-b3b4-fbaeb3709ae2`, "PExEasy launch video" (link in the chat). **Nothing of it is in the repository.** The homepage gets the video only after the owner has seen it; that needs a video file saved from the artifact's page (its Export button) and a place the site can serve it from, which is the owner's and the main chat's step.
 
 ### The script as made
 
@@ -426,14 +471,15 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 | 7 | 0:31 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted (and, in the vertical shape, named again large under the chart) | "What drives the result?" then "One click." |
 | 8 | 0:36 | Value of research | The cost-effectiveness plane, the acceptability curves, then the value of information with "GBP 153.49 per person." underlined | "Uncertainty." then "And the value of more research." |
 | 9 | 0:41 | The R script | Download R script is pressed; the first 18 lines of the script the app wrote for this model appear | "And the R code behind every number." |
-| 10 | 0:46 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
-| 11 | 0:52 | 365 of 476 | Two bars grow on a track of 476: PExEasy 365, "The next tool" 194 | "Of 476 features:" Small: "Features in full or in part. PExEasy rated by its developers, other tools from their public documentation." |
-| 12 | 1:00 | Eight of its own | A huge 8; eight orange discs are ticked one by one | "8 things none of the other 26 tools has built in." Small: "Severity weighting, treatment-switching adjustment, distributional analysis and five more." |
-| 13 | 1:05 | Checked | The figure counts up to 7,354 beside a field of 7,354 dots | "7,354 results agree with 11 established R packages." Small: "Every one is listed." |
-| 14 | 1:10 | Free and open | Three lines arrive beside the app | "Free." "Open source." "Nothing to install." |
-| 15 | 1:15 | Stays with you | The app on the screen of a drawn laptop | "Your model never leaves your computer." Small: "R runs inside the web page." |
-| 16 | 1:20 | The hard part | Type only; lines of code dim while survival curves light up | "The hard part should be the health economics, not the code." |
-| 17 | 1:25 | Open PExEasy | The end card, held to 1:30 | "PExEasy", "The strongest health economic modelling software." and the button "Open pexeasy.ipen.page" |
+| 10 | 0:46 | The Excel model | Download live workbook is pressed on the app's Workbook card; one sheet of the workbook opens, "Live results", rows 5 to 11: the cost per QALY, 16,378.66, is the selected cell, its formula is in the formula bar and the ratio in it is underlined | "And a live Excel model. One click." then "Change an input. The results follow." |
+| 11 | 0:51 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
+| 12 | 0:58 | 365 of 476 | Two bars grow on a track of 476: PExEasy 365, "The next tool" 194 | "Of 476 features:" Small: "Features in full or in part. PExEasy rated by its developers, other tools from their public documentation." |
+| 13 | 1:05 | Eight of its own | A huge 8; eight orange discs are ticked one by one | "8 things none of the other 26 tools has built in." Small: "Severity weighting, treatment-switching adjustment, distributional analysis and five more." |
+| 14 | 1:11 | Checked | The figure counts up to 7,354 beside a field of 7,354 dots | "7,354 results agree with 11 established R packages." Small: "Every one is listed." |
+| 15 | 1:16 | Free and open | Three lines arrive beside the app | "Free." "Open source." "Nothing to install." |
+| 16 | 1:21 | Stays with you | The app on the screen of a drawn laptop | "Your model never leaves your computer." Small: "R runs inside the web page." |
+| 17 | 1:26 | The hard part | Type only; lines of code dim while survival curves light up | "The hard part should be the health economics, not the code." |
+| 18 | 1:31 | Open PExEasy | The end card, held to 1:36 | "PExEasy", "The strongest health economic modelling software." and the button "Open pexeasy.ipen.page" |
 
 ### Where each claim is on the website
 
@@ -442,12 +488,13 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 - 7,354 results and 11 packages, "every one is listed": the homepage's `#proof` and the validation article.
 - Free, open source, nothing to install, the model never leaves the computer, R runs inside the web page: the hero's lines and the About page.
 - The headline: the homepage's hero.
+- The live Excel model, and "change an input, the results follow": the homepage's `#excel` and the Why page's first question; the words are also the app's own, on its Workbook card.
 
 The model in the screens is made up for the video: "New treatment vs current care", built on 29 Dec in the live app's step-by-step builder (states Mild, Moderate, Severe, Dead; Current care 27,987 and 5.984 QALYs; New treatment 45,155 and 7.032 QALYs; an ICER of GBP 16,379 per QALY gained; 88% of the samples below GBP 20,000; EVPI GBP 153.49 per person). Its numbers stand for no real treatment.
 
 ### The pictures
 
-22 pictures of the live app (pexeasy.ipen.page, 29 Dec), taken here in a headless browser by scratch scripts and uploaded to the artifact. `tools/pex_site_shots.js` was read, not changed, and the pictures are not in the repository. They show the app as it is today: US spelling, and "PExEasy 1.0.0" in the script's second line. There is no logo file, so the name is set in type. The video shows no other tool's screen, name or logo, no people and no credit line.
+23 pictures of the live app (pexeasy.ipen.page; 22 of 29 Dec, and the Workbook card of 30 Dec), taken here in a headless browser by scratch scripts and uploaded to the artifact. `tools/pex_site_shots.js` was read, not changed, and the pictures are not in the repository. They show the app as it is today: US spelling, and "PExEasy 1.0.0" in the script's second line. There is no logo file, so the name is set in type. The video shows no other tool's screen, name or logo, no people and no credit line. The sheet in the Excel scene is drawn in the video's own type from the cells of the real file (the example's live workbook, downloaded on 30 Dec): a plain grid with a formula bar and sheet tabs, in no spreadsheet program's look. The name Excel is in the words only.
 
 ### Calls taken while making it (the owner asked to hear them afterwards)
 
@@ -464,6 +511,7 @@ The model in the screens is made up for the video: "New treatment vs current car
 11. **Marks:** orange rings, hand-drawn underlines and one highlighter band point at the one thing to read on each screen.
 12. **Left out on purpose:** the comparison of the three kinds of tool from the first script, and PExEasy's limits. A promotion of 90 seconds sells what the tool does and gives the numbers; the comparison and the limits stay on the homepage and the Why page.
 13. **How scenes follow each other:** one slide-in (into the demonstration) and three soft fades (into the proof, the offer and the end card); the rest are cuts.
+14. **The Excel scene (30 Dec):** 5.8 seconds after the R code, as the owner approved ("And a live Excel model. One click."). Added by this chat: the small line "Change an input. The results follow.", which says what "live" means and is the app's own wording; the result sheet with the cost per QALY as the selected cell; an orange underline under the ratio in its formula. In the vertical shape the app's card is cut to its button, and the sheet ends 120 px before the right edge, where phone apps put their buttons. The headline breaks after "Excel" there.
 
 ### How it was checked here
 
@@ -473,6 +521,7 @@ The video tool's own still maker drew check frames here, scene by scene after ea
 - One warning stays in the wide check: scenes 14 and 17 "cut in when the film plays, for now", because the check machine was too slow to prepare their fades while the video loaded (with fewer fades the warning goes). The tool says that a saved video file still shows them.
 - The typeface Archivo is fetched from Google Fonts when the video opens; the check frames showed the stand-in (Inter Display), so every line was left room for either.
 - The video's numbers were read again on 29 Dec: 27 tools, 476 features, 365 and 194 recounted from `matrix.csv`; the lines on the eight, on 7,354 and 11 packages, and the hero's lines read on the homepage.
+- 30 Dec, the Excel scene: tried on a copy here first, then saved; the saved scene is the tested one, character for character; four moments of it were looked at in each shape, then the whole video again in both (18 scenes, 96.1 seconds). The video is shared with the owner's organisation, so the scene was added in an order that never showed a half-built state.
 - Not checked: the video on the owner's own screen and phone, and a saved video file. A check frame made here is not proof of what a viewer sees.
 
 ### To change it later
@@ -490,11 +539,11 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | Share of the survey's features | Section 5, the 77% and "no more than 41%"; the Why page | 365 of 476 (snapshot of 26 Dec) | The features built since the snapshot pass their tests | `pexeasy-updates.csv` (450 of 476 today, 95%); then rerun the counts |
 | PExEasy against each tool | Section 5, "194 to 350"; small print "up to 33" | Snapshot | Same | The per-tool counts rerun with the updated marks (today they would be 268 to 435, and at most 13) |
 | PExEasy against each kind | Why page table | Snapshot | Same | The group counts rerun |
-| By area, where specialists lead | Why page | 7 first, 3 second | Same | The area counts rerun |
+| By area, where specialists lead | Why page, the table by area and the sentence before it (no limit says it any more: the owner, 30 Dec) | 7 first, 3 second | Same | The area counts rerun |
 | Date in the small print | Section 5 | 26 December 2026 | Any rerun | The rerun's date |
 | The eight found in none of the 26 | Section 5 chips; Why page | 8 | Features built since the snapshot are tested, or a tool's documentation changes | Candidates to check the same way: Bayesian and poly-Weibull fits, decision processes, group sessions, locked files; trial-based analysis once it is on the features page |
-| Live Excel workbook | PExEasy's card (section 3: its fourth point); no limit names it any more | Since 30 Dec the pages say what main holds at `93152af` (D384 up to stage 6d): the model is written as a live Excel workbook, with formulas linked to the inputs, and a patient-level simulation is run again by a macro; nothing about a body's template or about how the workbook was tested (the owner, 30 Dec) | A later stage changes what is covered; the owner agrees to put Excel at the front | Main's `NEWS.md`, the bullet on `pex_write_xlsx(live = TRUE)`, and `dev/decisions/D384.md`. Add the live workbook to the list for health economists and to step 3 when the features page names it |
-| Other limits | Section 10 | Several people editing one model; vendor support; English only; very large simulations | Group sessions and locked files pass their tests; any new language | Reword or remove each |
+| Live Excel workbook, on the homepage | Hero (lead and points), PExEasy's card (first point), the section `#excel` with its drawn sheet, the chip in `#pieces`, step 3, the experts' list, the panel for HTA submissions (first point), the proof card | Since 30 Dec Excel is at the front. The pages say what main holds at `93152af` (D384 up to stage 6d): formulas linked to the inputs; the one-way and probabilistic analyses run again by Excel's data tables; a patient-level simulation run again by a macro; nothing about a body's template or about how the workbook was tested (the owner, 30 Dec) | A later stage changes what is covered or how the workbook is laid out | Main's `NEWS.md` and `dev/decisions/D384.md`. The drawn sheet: the cells of sheet "Live New treatment", rows 26 to 32, of the example's live workbook; draw it again from a new download if the layout changes |
+| Other limits | Section 10; the Why page's `#limits` | Three since 30 Dec: a very large simulation; several people editing one model at once, with access rights; a vendor's helpdesk, training or track record | Group sessions and locked files pass their tests; version 1.0 is released | Reword or remove each |
 | "PExEasy is new" | PExEasy's card; section 10 | New | Version 1.0 is released | Add the version and date |
 | Kinds of model | Hero area, section 9's four numbers, the existing cards | 4 | The models of the "More models" menu pass their tests | "4 main kinds" and what else |
 | Worked examples | Sections 6 and 9 | 35 | Examples are added or dropped | `pex_example()` |
@@ -507,9 +556,10 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | The Why page's typed numbers (it has no R code) | `why.Rmd`, `#measured`: 365, 259, 106, 194, 190 of 476; the pieces 9, 7, 6, 5, 4, 2, 1, 1; 194 to 350, at most 33, four tools none; the table by kind; 122 and 70; the table by area; in full only, 7 of 14 and the seven pairs; the checks 53 of 60, 5, 2, 4 of 49, 6; 243, 291, 287 against 259; 2,745 features before merging; the first survey's 25 tools | The snapshot of 26 Dec | The survey is rerun or its marks are updated | `matrix.csv` through the recount script under "Tools survey 2" above; `REPORT.md` section 3.6 for the checks |
 | The comparison's cells for licensed tools | `why.Rmd`, `#compare` | "One-way analysis in 4 of the 6 we surveyed, probabilistic analysis in 3"; "sample information in none we surveyed"; "one program documents all four kinds" | A rerun, or a vendor's documentation changes | `matrix.csv`, features G01 and the probabilistic analysis, B01, B02, A01, C04, I17 to I23 |
 | List prices | `why.Rmd`, licensed programs | US$660 and US$760 a year; US$2,900 to US$4,790 a year; read on 25 December 2026 | Before the release, and once a year | The vendors' own pages (`notes/tools-comparison.md` has what was read) |
-| Live Excel workbook, on the Why page | `why.Rmd`: "From spreadsheets" in `#from`, the row "Files for HTA bodies", the answer "Will my HTA body accept it?", the fourth point of "What we checked" | Since 30 Dec, the same facts as the row above; the answer's one detail is that a simulation with queues for resources or linked patients is not yet written as a live workbook; "What we checked" gives the recalculation in LibreOffice (cohort and decision-tree examples, eight simulations, at least ten significant digits) | The macro runs resources or linked patients; more examples are checked; the workbook has been opened in Excel (then "What we checked" can say so) | As above; the numbers of the check are in D384 ("The check", "Checked in LibreOffice") |
+| Live Excel workbook, on the Why page | `why.Rmd`: the opening; `#change`; the double-implementation row of the papers' table; "From spreadsheets" in `#from`; three rows of `#compare` (files, audit trail, sharing); "The file you hand over" in `#measured`; the note in `#survey-limits`; the first question; the fourth point of "What we checked" | Since 30 Dec, the same facts as the homepage's row; the first answer's one detail is that a simulation with queues for resources or linked patients is not yet written as a live workbook; "What we checked" gives the recalculation in LibreOffice (cohort and decision-tree examples, eight simulations, at least ten significant digits) | The macro runs resources or linked patients; more examples are checked; the workbook has been opened in Excel (then "What we checked" can say so) | As above; the numbers of the check are in D384 ("The check", "Checked in LibreOffice") |
+| Tools that write a model out as a spreadsheet | Homepage `#excel` ("2 of the 26"); Why page, "The file you hand over" | Survey feature K30, snapshot of 26 Dec: a licensed program (Markov cohort models, without their sensitivity analyses) and a commercial web platform; a free tool writes code. PExEasy's own mark is still "in part" | The survey is rerun, or PExEasy's mark for K30 is updated after the tests | `matrix.csv`, K30; with PExEasy's mark at "in full" the note in `#survey-limits` goes |
 | About page's licence heading | The homepage's fine print links to `articles/about.html#license` | US spelling | The spelling sweep renames the heading | The new id |
-| The video | The owner's private artifact ("Launch video", above): 27 tools, 476, 365, 194, 8 of the 26, 7,354 and 11, "December 2026"; the app's screens | Made on 29 Dec; screens in US spelling, with "PExEasy 1.0.0" in the script | The survey or the cross-check is rerun; the spelling sweep is live; the app's look changes; the live spreadsheet model is built (a scene could show it) | The same sources as the homepage; new pictures from the live site; the words are in the artifact's scene modules |
+| The video | The owner's artifact ("Launch video", above): 27 tools, 476, 365, 194, 8 of the 26, 7,354 and 11, "December 2026"; the app's screens; the Excel scene's card, cells and formula | Made on 29 Dec, the Excel scene on 30 Dec; screens in US spelling, with "PExEasy 1.0.0" in the script | The survey or the cross-check is rerun; the spelling sweep is live; the app's look or the Workbook card's words change; the live workbook's result sheet is laid out differently | The same sources as the homepage; new pictures from the live site; the words are in the artifact's scene modules (the Excel scene: `modules/scene-excel.js`, its cells typed from sheet "Live results", rows 5 to 11) |
 
 ## What changed
 
@@ -534,12 +584,12 @@ Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences 
 ## Changed files
 
 - `pkgdown/index.md` (the homepage, rewritten)
-- `pkgdown/extra.css` (new rules; nothing removed)
+- `pkgdown/extra.css` (new rules, among them the drawn sheet's on 30 Dec; nothing removed)
 - `_pkgdown.yml` (one menu entry)
 - `vignettes/articles/why.Rmd` (new)
 - `notes/side-homepage.md` (this file)
 - `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
 
-The launch video added nothing to the repository but its section in this file (29 Dec, night): the video and its pictures are in the owner's private artifact. The same night `pkgdown/index.md` and `vignettes/articles/why.Rmd` changed once more, in the six places that speak of the live Excel workbook. On 30 Dec the same two files changed again: the Excel limit and the sentences about a body's template and about LibreOffice went, simulations are named as covered, and the Why page's "What we checked" gained the workbooks' check.
+The launch video added nothing to the repository but its section in this file (29 Dec, night): the video and its pictures are in the owner's private artifact. The same night `pkgdown/index.md` and `vignettes/articles/why.Rmd` changed once more, in the six places that speak of the live Excel workbook. On 30 Dec the same two files changed again: the Excel limit and the sentences about a body's template and about LibreOffice went, simulations are named as covered, and the Why page's "What we checked" gained the workbooks' check. After the owner's go-ahead the same day, `pkgdown/index.md`, `pkgdown/extra.css` and `vignettes/articles/why.Rmd` changed once more: Excel at the front (a section of its own on the homepage, with one sheet of the workbook drawn in HTML and CSS; the first question and the comparison on the Why page), and three limits on both pages. The video gained its Excel scene in the owner's artifact; nothing of it is in the repository.
 
 Nothing else was touched: no file in `R/`, `src/`, `tests/`, `.github/`, `.claude/`, and not `DECISIONS.md`, `NEWS.md`, `notes/progress.md`, `README.md` or the other articles. For the merge: both notes files move with the others (on main `notes/` is `dev/`); the Why page links to the survey's report at its place on main (`dev/surveys/tools-survey-2/REPORT.md`).

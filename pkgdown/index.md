@@ -5,7 +5,7 @@
 
 <h1 class="pex-hero-title">The hard part should be the health economics, not the code.</h1>
 
-<p class="pex-hero-lead">Deciding whether a treatment is worth its cost takes a model. PExEasy builds it with you in your browser: you bring the clinical question, the evidence and the methods; it does the programming, checks your work and writes the R code behind every number.</p>
+<p class="pex-hero-lead">Deciding whether a treatment is worth its cost takes a model. PExEasy builds it with you in your browser: you bring the clinical question, the evidence and the methods; it does the programming, checks your work, and hands you the R code behind every number and a live Excel model.</p>
 
 <div class="pex-hero-actions">
 <a class="btn btn-primary btn-lg" href="app/index.html">Open PExEasy</a>
@@ -14,7 +14,7 @@
 
 <p class="pex-hero-strength">The strongest health economic modelling software. <a href="#pieces">Why we say so</a></p>
 
-<p class="pex-hero-points">Free and open source · Nothing to install · Works offline after the first visit · <a href="articles/examples.html">Browse the examples</a></p>
+<p class="pex-hero-points">Free and open source · Nothing to install · A live Excel model in one click · <a href="articles/examples.html">Browse the examples</a></p>
 
 <p class="pex-hero-note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Your model never leaves your computer: R runs inside the web page.</p>
 
@@ -74,10 +74,10 @@
 <div class="pex-way pex-way-us">
 <h3>PExEasy keeps what each kind does well, and goes beyond each tool</h3>
 <ul class="pex-way-points">
-<li><strong>Point and click</strong>, like the desktop programs.</li>
+<li><strong>A live Excel model</strong> to hand over, like spreadsheets.</li>
 <li><strong>An R script behind every number</strong>, like code.</li>
+<li><strong>Point and click</strong>, like the desktop programs.</li>
 <li><strong>One engine, checked</strong> against 11 established R packages.</li>
-<li><strong>A live Excel workbook</strong> to hand over, like spreadsheets.</li>
 <li><strong>Free</strong>, with nothing to install.</li>
 <li><a href="#pieces">Beyond each tool: see the numbers</a></li>
 </ul>
@@ -85,6 +85,32 @@
 </div>
 
 <p class="pex-note">What is said here about other tools comes from published papers. <a href="articles/why.html#papers">The papers and what they say</a></p>
+
+</section>
+
+<section class="pex-section" id="excel">
+
+<div class="row align-items-center g-5 pex-feature pex-feature-last">
+<div class="col-lg-6">
+<p class="pex-kicker pex-kicker-left">The file your client or HTA body expects</p>
+<h2>Need the model in Excel? One click.</h2>
+<p>PExEasy writes your model as a live Excel workbook. Its live sheets compute every result with formulas linked to the inputs: a reviewer changes a number in Excel and the results follow, without PExEasy.</p>
+<ul class="pex-checks">
+<li>The whole calculation in cells: every cycle, every cost and QALY, the ICER</li>
+<li>The one-way and probabilistic analyses you ran, run again by Excel's own data tables</li>
+<li>A patient-level simulation, run again by a macro in the workbook</li>
+</ul>
+<p class="pex-note pex-note-left">Apart from the spreadsheet tools themselves, 2 of the 26 tools we surveyed document writing a model out as a working spreadsheet, one of them for Markov models only. <a href="articles/why.html#measured">The survey</a></p>
+</div>
+<div class="col-lg-6">
+<div class="pex-sheet" role="img" aria-label="A sheet of the live Excel workbook of an example model: the share of the cohort in each health state, cycle by cycle, for the strategy New treatment. The selected cell holds a formula that reads the cycle before.">
+<div class="pex-sheet-bar"><span class="pex-sheet-name">D29</span><span class="pex-sheet-fx">fx</span><span class="pex-sheet-formula">=<b class="pex-sheet-ref-a">C28</b>&#42;&#36;K29+<b class="pex-sheet-ref-b">D28</b>&#42;&#36;Q29</span></div>
+<div class="pex-sheet-body"><div class="pex-sheet-grid"><span class="pex-sheet-h"></span><span class="pex-sheet-h">A</span><span class="pex-sheet-h">B</span><span class="pex-sheet-h">C</span><span class="pex-sheet-h">D</span><span class="pex-sheet-h">E</span><span class="pex-sheet-h">F</span><span class="pex-sheet-h">26</span><span class="pex-sheet-b">Cycle</span><span class="pex-sheet-b">Time</span><span class="pex-sheet-b">In Mild</span><span class="pex-sheet-b">In Moderate</span><span class="pex-sheet-b">In Severe</span><span class="pex-sheet-b">In Dead</span><span class="pex-sheet-h">27</span><span>0</span><span></span><span>1.000000</span><span>0.000000</span><span>0.000000</span><span>0.000000</span><span class="pex-sheet-h">28</span><span>1</span><span>0</span><span class="pex-sheet-ref-a">0.860882</span><span class="pex-sheet-ref-b">0.113927</span><span>0.000000</span><span>0.025190</span><span class="pex-sheet-h">29</span><span>2</span><span>1</span><span>0.740444</span><span class="pex-sheet-sel">0.189712</span><span>0.015722</span><span>0.054122</span><span class="pex-sheet-h">30</span><span>3</span><span>2</span><span>0.636225</span><span>0.236783</span><span>0.039048</span><span>0.087945</span><span class="pex-sheet-h">31</span><span>4</span><span>3</span><span>0.546083</span><span>0.262506</span><span>0.064598</span><span>0.126813</span><span class="pex-sheet-h">32</span><span>5</span><span>4</span><span>0.468160</span><span>0.272613</span><span>0.088967</span><span>0.170260</span></div></div>
+<div class="pex-sheet-tabs"><span>Live parameters</span><span>Live cycles</span><span>Live Current care</span><span class="is-on">Live New treatment</span><span>Live results</span><span>Live PSA</span><span>Live DSA</span></div>
+</div>
+<p class="pex-sheet-caption">From the live workbook of an example model. The selected cell is a formula: the people who move from Mild to Moderate in the cycle, plus those who stay in Moderate.</p>
+</div>
+</div>
 
 </section>
 
@@ -154,7 +180,7 @@
 <li>Budget impact</li>
 <li>Severity and equity</li>
 <li>Checks as you build</li>
-<li>The report and the R script</li>
+<li>The report, the R script and a live Excel model</li>
 </ul>
 </div>
 
@@ -238,7 +264,7 @@
 <div class="pex-step">
 <span class="pex-step-number">3</span>
 <h3>Analyse and report</h3>
-<p>Run the incremental analysis, one-way, two-way and scenario analyses, the probabilistic analysis and the value of information, then export a report in HTML or Word, the methods with the reporting checklist, an Excel workbook or slides.</p>
+<p>Run the incremental analysis, one-way, two-way and scenario analyses, the probabilistic analysis and the value of information, then export a report in HTML or Word, the methods with the reporting checklist, a live Excel workbook or slides.</p>
 </div>
 </div>
 </div>
@@ -413,7 +439,7 @@
 <li>Calibration to targets, also Bayesian</li>
 <li>Two versions of a model compared</li>
 <li>The methods, with the CHEERS 2022 checklist filled in</li>
-<li>HTML and Word reports, slides, an Excel workbook, the R script</li>
+<li>HTML and Word reports, slides, a live Excel workbook, the R script</li>
 </ul>
 </div>
 </div>
@@ -427,8 +453,10 @@
 <h2><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Built for HTA submissions</h2>
 
 <ul class="pex-checks pex-checks-2">
-<li>Reports in HTML and Word, with the methods written out and the CHEERS 2022 checklist filled in from the model</li>
+<li>A live Excel workbook of the model: formulas linked to the inputs, with the sensitivity analyses run again in Excel</li>
 <li>An R script that rebuilds the model and every analysis, and a model file that keeps every number exactly</li>
+<li>Reports in HTML and Word, with the methods written out and the CHEERS 2022 checklist filled in from the model</li>
+<li>The reference cases of 20 HTA bodies in one click, and budget impact analysis</li>
 <li>Survival analysis: curves fitted to patient data, flexsurv fits, cure and spline models, and published curves rebuilt from their figures</li>
 <li>Calibration to targets, treatment switching adjustments, NICE's severity modifier</li>
 </ul>
@@ -468,7 +496,7 @@
 <a class="pex-card" href="articles/r-users.html">
 <i class="fa-brands fa-r-project pex-card-icon" aria-hidden="true"></i>
 <h3>Nothing is hidden in a result</h3>
-<p>Every result comes with the R script that rebuilds it, and every model is also an R object, so analysts who prefer code get exactly the same results.</p>
+<p>Every result comes with the R script that rebuilds it and a live Excel workbook that recalculates it, so analysts who prefer code or a spreadsheet can check every number.</p>
 <span class="pex-card-link">See how <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
 </a>
 </div>
@@ -484,7 +512,6 @@
 <li><strong>Your simulation is very large.</strong> It runs faster in R on a desktop than in a browser. PExEasy is also an R package, so the same model runs there.</li>
 <li><strong>Several people must edit one model at the same time, with access rights.</strong> PExEasy shares models as files and links.</li>
 <li><strong>You need a vendor's helpdesk, training courses or years of track record.</strong> PExEasy is new; help comes from its developers.</li>
-<li><strong>You need the interface in a language other than English.</strong> It is in English only.</li>
 </ul>
 
 <p class="pex-note"><a href="articles/why.html">The whole argument, the comparison and the sources: Why PExEasy</a></p>
