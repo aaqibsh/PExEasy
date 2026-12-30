@@ -429,9 +429,9 @@ behind those counts, and what does not.
   or a simulation program can be programmed to do much that its
   documentation of health economic features does not mention.
 - **It is a snapshot** of 26 December 2026. Documentation changes, and so
-  does PExEasy: features built since then are not counted until they have
-  been tested. The live Excel workbook is one of them, so the count has
-  that feature in part only.
+  does PExEasy: features built since then are not yet in the count, and the
+  next count comes with version 1.0. The live Excel workbook is one of
+  them, so the count has that feature in part only.
 
 The method, every mark with the sentence it rests on, and the checks are in
 [the survey's
