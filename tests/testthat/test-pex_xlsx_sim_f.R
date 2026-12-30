@@ -333,8 +333,11 @@ test_that("a simulation's PSA reaches Live PSA as each sample's results", {
   sh <- x$sheets[["Live PSA"]]
   d <- do.call(rbind, lapply(sh$parts, as.data.frame))
   expect_length(sh$tables, 0L)
-  expect_false("psa_run" %in% x$names$name)
+  expect_true(all(c("psa_run", "psa_use") %in% x$names$name))
   expect_identical(d$num[d$row == 10L & d$col == 5L], unname(ps$cost[1L, 2L]))
+  expect_match(d$formula[d$row == 10L & d$col == 5L], "^IF\\(AND\\(psa_use=2,ISNUMBER\\(")
+  expect_true(all(c("Public Sub PEX_RunPSA()", "    gPsaN = 3", "    gPsaRow = 5") %in%
+                    x$vba$PExEasySim))
   expect_true(all(startsWith(d$formula[d$row == 9L & d$col %in% c(2L, 3L)], "'Simulation'!$")))
   expect_true("COUNTIF($I$10:$I$12,1)/3" %in% d$formula)
 })

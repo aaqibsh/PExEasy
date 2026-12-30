@@ -95,7 +95,7 @@
 # `tables` and to Settings, which the workbook of values holds as
 # .pex_xlsx_sheets() writes them.
 .pex_xlsx_live <- function(model, taken, settings, dsa = NULL, psa = NULL, dcea = NULL,
-                           mdp = NULL) {
+                           mdp = NULL, evsi = NULL) {
   prep <- .pex_prepare(model)
   why <- .pex_xl_unsupported(model, prep)
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
@@ -109,7 +109,14 @@
     code <- .pex_xl_sim(model, prep, wb, base)
     # A PSA's samples each have their own random numbers: Live PSA holds
     # PExEasy's results of each sample, with formulas over them.
-    .pex_xl_runs(model, prep, wb, base, psa = psa, fixed = TRUE)
+    runs <- .pex_xl_runs(model, prep, wb, base, psa = psa, fixed = TRUE, evsi = evsi)
+    # Where the macro's PSA (PEX_RunPSA, stage 8c) finds its samples and puts
+    # its results.
+    code <- c(code, "Private Sub PexPsaInfo()", if (is.null(runs)) "    gPsaN = 0" else paste0(
+      "    ", c("gPsaN", "gPsaSheet", "gPsaRow", "gPsaCol", "gPsaRunSheet", "gPsaRunCell",
+                "gPsaUseCell"), " = ",
+      c(runs$n, .pex_vb_str(runs$sheet), runs$row, runs$col, .pex_vb_str(runs$run_sheet),
+        .pex_vb_str("B5"), .pex_vb_str("B6"))), "End Sub", "")
     return(list(sheets = wb$sheets, names = wb$names, about = wb$about,
                 vba = list(PExEasySim = code)))
   }
@@ -122,7 +129,7 @@
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
   if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
-  .pex_xl_runs(model, prep, wb, base, dsa, psa)
+  .pex_xl_runs(model, prep, wb, base, dsa, psa, evsi = evsi)
   list(sheets = wb$sheets, names = wb$names, about = wb$about)
 }
 

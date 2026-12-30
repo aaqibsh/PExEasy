@@ -15,7 +15,8 @@
 # numbers, which the workbook does not replay): Live PSA holds PExEasy's
 # results of each sample, with the summary, acceptability curve and EVPI as
 # formulas; nothing is re-run.
-.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE) {
+.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE,
+                         evsi = NULL) {
   if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
   if (fixed) {
     if (!is.null(psa)) {
@@ -24,6 +25,17 @@
                           list(cost = paste0(res, "B$", base$res_rows),
                                qaly = paste0(res, "C$", base$res_rows)), fixed = TRUE)
       .pex_xl_evppi(model, prep, wb, psa, part)
+      .pex_xl_evsi(model, prep, wb, psa, part, evsi)
+      # Each sampled parameter's value in a run: its sample when psa_run
+      # picks one (the macro's PSA, stage 8c), else its input.
+      p <- model$parameters
+      psa_run <- paste0(.pex_xl_sheet_name(part$sheet), "!$B$5")
+      for (k in which(p$name %in% names(part$cols))) {
+        .pex_xl_put(base$par_sheet, base$rows[k], 4L, num = p$value[k],
+                    formula = paste0("IF(", psa_run, ">0,INDEX(", part$cols[[p$name[k]]], ",",
+                                     psa_run, "),C", base$rows[k], ")"))
+      }
+      return(invisible(c(part$runs, list(run_sheet = part$sheet))))
     }
     return(invisible(NULL))
   }
@@ -37,7 +49,10 @@
   group_of <- integer(P)
   for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
   psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs)
-  if (!is.null(psa_part)) .pex_xl_evppi(model, prep, wb, psa, psa_part)
+  if (!is.null(psa_part)) {
+    .pex_xl_evppi(model, prep, wb, psa, psa_part)
+    .pex_xl_evsi(model, prep, wb, psa, psa_part, evsi)
+  }
   dsa_part <- if (!is.null(dsa)) .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of)
   # Each parameter's value in a run: the PSA's sample, else the DSA's value
   # (or, for another member of the run's Dirichlet group, its share of what
@@ -235,11 +250,18 @@
       "Live: PExEasy's PSA of the simulation, each sample's results with the acceptability curve",
       "and the EVPI at the threshold."))
     .pex_xl_heading(sh, "Live PSA", c(
-      paste("Each sample's costs and QALYs as PExEasy's PSA gave them (the sheet PSA samples",
-            "has their parameters); the workbook does not run a simulation's samples again, as",
-            "each has its own random numbers."),
+      paste("Each sample's costs and QALYs as PExEasy's PSA gave them, each sample with random",
+            "numbers of its own, or as the macro PEX_RunPSA runs them again (Live PSA runs):",
+            "each sample with the base case's random numbers, so they differ by chance."),
       paste("The net benefits, the acceptability curve and the EVPI follow the threshold in",
             "Settings, and the base case's row the macro's results on the sheet Simulation.")))
+    .pex_xl_put(sh, 5L, 1L, txt = "Sample (0 for the base case)", style = bold)
+    .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
+    .pex_xl_add_name(wb, "psa_run", sh$name, 5L, 2L)
+    .pex_xl_put(sh, 6L, 1L, txt = "Results used: 1 PExEasy's PSA, 2 the macro's (PEX_RunPSA)",
+                style = bold)
+    .pex_xl_put(sh, 6L, 2L, num = 1, style = .pex_xl_style[["input"]])
+    .pex_xl_add_name(wb, "psa_use", sh$name, 6L, 2L)
   } else {
     sh <- .pex_xl_new(wb, "Live PSA", paste(
       "Live: the PSA re-run by a data table over PExEasy's samples, with the acceptability curve",
@@ -288,12 +310,50 @@
   .pex_xl_put(sh, frow, out_cols, num = as.vector(rbind(base_cost, base_qaly)),
               formula = as.vector(rbind(outputs$cost, outputs$qaly)),
               style = rep(.pex_xl_style[c("money", "value")], K))
+  # A simulation's samples: PExEasy's results and the macro's (stage 8c) on
+  # Live PSA runs, which psa_use picks between.
+  runs <- NULL
+  pick <- NULL
+  if (fixed) {
+    rsh <- .pex_xl_new(wb, "Live PSA runs", paste(
+      "Live: each sample's results of PExEasy's PSA and of the macro's run again (PEX_RunPSA),",
+      "which Live PSA uses as psa_use says."))
+    .pex_xl_heading(rsh, "Live PSA runs", c(
+      paste("Each sample's mean costs and QALYs: as PExEasy's PSA gave them, each sample with",
+            "random numbers of its own, and as the macro PEX_RunPSA runs them again with the",
+            "base case's random numbers (empty until it runs)."),
+      "Live PSA uses the macro's once psa_use is 2, which the macro sets."))
+    rhead <- 4L
+    rrows <- rhead + seq_len(n)
+    p_cols <- 1L + seq_len(2L * K)
+    r_cols <- 1L + 2L * K + seq_len(2L * K)
+    .pex_xl_put(rsh, rhead, c(1L, p_cols, r_cols), style = .pex_xl_style[["header"]],
+                txt = c("Sample", paste0(rep(prep$strategies, each = 2L),
+                                         c(": costs", ": QALYs"), " (PExEasy's PSA)"),
+                        paste0(rep(prep$strategies, each = 2L), c(": costs", ": QALYs"),
+                               " (run again by the macro)")))
+    .pex_xl_put(rsh, rrows, 1L, num = seq_len(n))
+    for (s in seq_len(K)) {
+      .pex_xl_put(rsh, rrows, p_cols[2L * s - 1L], num = cost[, s], style = .pex_xl_style[["money"]])
+      .pex_xl_put(rsh, rrows, p_cols[2L * s], num = qaly[, s], style = .pex_xl_style[["value"]])
+    }
+    rsh$widths <- c(8, rep(16, 4L * K))
+    runs <- list(sheet = rsh$name, row = min(rrows), col = min(r_cols), n = n)
+    rref <- function(col) paste0(.pex_xl_sheet_name(rsh$name), "!$", .pex_xlsx_columns(col), "$",
+                                 rrows)
+    pick <- function(k) {
+      paste0("IF(AND(psa_use=2,ISNUMBER(", rref(r_cols[k]), ")),", rref(r_cols[k]), ",",
+             rref(p_cols[k]), ")")
+    }
+  }
   for (s in seq_len(K)) {
     .pex_xl_put(sh, c(zrow, rows), in_cols[s], num = c(if (!fixed) 0, seq_len(n)))
     .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s - 1L],
-                num = c(if (!fixed) base_cost[s], cost[, s]), style = .pex_xl_style[["money"]])
+                num = c(if (!fixed) base_cost[s], cost[, s]), style = .pex_xl_style[["money"]],
+                formula = if (fixed) pick(2L * s - 1L) else NA_character_)
     .pex_xl_put(sh, c(zrow, rows), out_cols[2L * s],
-                num = c(if (!fixed) base_qaly[s], qaly[, s]), style = .pex_xl_style[["value"]])
+                num = c(if (!fixed) base_qaly[s], qaly[, s]), style = .pex_xl_style[["value"]],
+                formula = if (fixed) pick(2L * s) else NA_character_)
   }
   rr <- c(frow, zrow, rows)
   base_nb <- base_qaly * wtp - base_cost
@@ -398,5 +458,5 @@
   at <- which(mult == 1)
   .pex_xl_put(sh, er, c0 + 3L, num = evpi[at], style = .pex_xl_style[["result_money"]],
               formula = paste0("$", L(c0 + 2L * K + 2L), "$", grows[at]))
-  list(cols = cols, sheet = sh$name, rows = rows, nb_cols = nb_cols, srows = srows)
+  list(cols = cols, sheet = sh$name, rows = rows, nb_cols = nb_cols, srows = srows, runs = runs)
 }
