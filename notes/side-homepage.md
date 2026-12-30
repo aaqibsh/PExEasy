@@ -339,7 +339,7 @@ What IPEN is, in its own words:
 
 - Name: "Indian PharmacoEcoNomics (IPEN)". Its rule: "IPEN" always appears with the full name, because "IPEN" alone is also a well-known environmental organisation. The address in visible text is "www.IPEN.Page".
 - What it says of itself: "Indian PharmacoEcoNomics (IPEN) is about Health Economics of Medicines (including in India)." What kind of body IPEN is (organisation, network, group) is still open there, so nothing here may say more than the site does.
-- Motto, on its first screen: "Developed" with two lines beside it, "by India" and "for the World".
+- Motto, on its first screen: "Developed" with two lines beside it, "in India" and "for the World". It read "by India" until 30 Dec; the owner changed it that day (IPEN's commit `91e15c2`), and the live site shows the new words. Everything of ours uses "Developed in India, for the World".
 - Its tools: PExEasy, "PharmacoEconomic Modelling Made Easy", and ESEasy, "Evidence Synthesis Made Easy". Each has a card ("Open PExEasy") and a menu entry.
 - The address it hands out for this tool: "www.IPEN.Page/PExEasy" ("shows it belongs to IPEN"). Checked on 30 Dec: it forwards to pexeasy.ipen.page, with or without "www" and in small letters too.
 - Credit on its site: "This website was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur."
@@ -358,6 +358,33 @@ What this means for PExEasy's own pages and video today:
 - PExEasy itself holds India's reference case (HTAIn, 3% a year on costs and outcomes) among its 20 and India's life table among its 237, and the currency of a model is the user's choice. The video's example is in pounds.
 
 Sketches made for the owner (not in the repository): three frames in two looks, the video's blue with IPEN added and IPEN's navy. Nothing in the video was changed; the questions went to the owner first (how much of the video is IPEN's, the look, the logo, the address, the motto, the tool's line, the lab's name, the sister tool, the homepage).
+
+### The owner's answers (30 Dec) and what I found next
+
+The owner: "2- bright colour looks good just hoping it is not unserious; 6B with the name; 7- in general, make PExEasy look like ipen's tool without disturbing it's current narrative, see how and opine; 8- potrait mode is primary focus and for now I hope video changes are deterministic and not too tough or token intensive for you; rest as recommended". Also: "Does the example model in website homepage or video emulate a real one or is it fake? If fake we may as well use INR with logo", and that IPEN.Page had changed.
+
+Settled by this:
+
+- The video keeps its blue, with IPEN's saffron and green as accents. IPEN appears through the video, has its own moment near the end with the motto, and is on the last card; the last card's address is www.IPEN.Page/PExEasy.
+- The vertical shape comes first: each change is made and checked there, and the wide shape follows with the same elements.
+- "6B with the name" can be read two ways (the sister tool named; or the lab's line with a person's name), so it went back to the owner as a question. Nothing is built on either reading.
+
+The examples, real or made up:
+
+- The video's example is made up: "New treatment" against "Current care", a disease in three stages, built by answering the step-by-step builder's questions with invented numbers (my capture scripts hold the answers).
+- The homepage's four pictures of the app show the HIV example, a real published model (Chancellor and colleagues 1997, as in the textbook of Briggs, Claxton and Sculpher). Its money is pounds because the study's was, and it is one of the models the validation article checks, so these pictures stay in pounds. My two pages name no currency in their own words.
+- Rupees in the video are possible. Tried in the live app on 30 Dec: with the rupee sign as the currency, the results read "ICER ₹6,276 per QALY" and the charts' axes "Cost (₹)". The builder asks for the currency and the threshold, so the example can be rebuilt with rupees, costs ten times the pound figures and a threshold of ₹200,000 per QALY; the results keep their shape.
+- What it takes: five of the video's 23 pictures show pounds (the builder's summary, the plain-words answer, the value of information, the window of the opening scene, the tornado), and four scenes type money as text (the answer, the research scene, the Excel sheet, the R code). Those are retaken or retyped and their marks measured again. It is about as much work as all the IPEN changes together.
+
+How the video is built, for sizing the IPEN changes: the colours are three values in the video's style sheet; the name scene and the last card are short pieces of their own; IPEN's moment is one new scene. A logo that stays all through has one free place in every scene: the top left. In the wide shape that is the empty band above the headlines. In the vertical shape it is the strip at the very top, which the scenes leave empty because phone apps put their own buttons there, so the logo goes as low in that strip as it fits and may still be covered in some apps. Fallback if it looks cluttered: IPEN's logo under the name at second 8, inside the safe area.
+
+How PExEasy's website can look like IPEN's tool, without touching the story (mock-ups made for the owner, not in the repository):
+
+- A. Signed: IPEN's logo at the left of the header on every page, a small line above the headline ("A tool of Indian PharmacoEcoNomics (IPEN)"), IPEN's footer line.
+- B. Family look (my recommendation): A, plus a closing band (IPEN's logo, "PExEasy is a tool of Indian PharmacoEcoNomics (IPEN).", the motto, "Also from IPEN: ESEasy, Evidence Synthesis Made Easy") and IPEN's two-colour bar under each section heading. PExEasy's blue stays for buttons and links, as in the app and the video.
+- C. Same house: B, with IPEN's navy and green in place of the blue and IPEN's typeface on every page.
+- Whose files: the homepage and the site's style sheet are mine; the header and footer settings are two small entries in `_pkgdown.yml`; the app's own header, the About page, the README and a line that IPEN's name and logo are not part of the open-source licence are the main chat's.
+- Not done until the owner chooses, and not before the owner says IPEN's logo may be copied into PExEasy's repository, which is public.
 
 ## Draft 3
 
