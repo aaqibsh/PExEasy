@@ -182,11 +182,27 @@ Outcomes that take a column of the summary (29 December 2026).
 - Built: `pex_sd_model()` refuses an outcome named cost or effect unless it is the only one of its kind, and the names strategy, nmb, status, compared_to, inc_cost, inc_effect, icer, note and names ending in _undisc. The examples keep their outcomes (cost and qalys); the check tool's variant sd_levels, which adds peak_cost to the chronic example, names the example's cost outcome care_cost.
 - Result: test-pex_sd_f.R 29 passed with the new test, and the known failure (1) above; sd_levels, sd_waiting_list and sd_chronic pass in LibreOffice.
 
+Stage 7a: patients on one clock, resources of units and shared values (30 December 2026, D385).
+- Plan: the owner asked for the workbook built completely where feasible, so resources and linked patients come in after all, in parts: 7a the constrained engine in the macro (one queue for the patients of a strategy, each patient's values kept between its events) with resources of units and shared values; 7b group sessions, units that change over time and pre-emptive resources; 7c linked patients. Checks: beds_sim and clinic_sim patient by patient, a smaller beds_sim with long queues, and ssd_sim on one clock without resources, with random streams and with changes at set times.
+- Built: in the macro PexRunShared (each patient's items and start, the events in the queue's order, each patient's totals from its own rows through gIdx), the queue's heap (PexQPush, PexQPop, PexQDrop, versions per patient and event), PexSavePt and PexLoadPt with PexSaveItems and PexLoadItems made from the model (items, patient streams), PexAddRow shared by both runs, PexTotals over a patient's rows; the resources (PexResDim, PexResReset, PexResources made from the model, PexSeize, PexRelease, PexLeave, PexNFree, PexNUsing, PexUtil, PexQSize, PexHadQueue, PexQTime, PexSharedAdd, the queue's heap with its clean-up); the event functions and the change event's checks read the shared queue. In R: .pex_vb_resource() translates the resources' functions, the release action, PEX_SHARED, PEX_N_RES and PEX_N_STATE; .pex_xl_sim_unsupported() takes resources on one clock. The check tool adds ssd_sim_shared, streams_sim_shared (200 patients) and ssd_sim_changes_shared.
+- Found: LibreOffice Basic skips the statements after a one-line If whose body is a ReDim when the condition is false (the second strategy's index was never built); written as blocks. PExEasy's patients table has an arrival column the macro does not write (not a kept item).
+- Result (30 December 2026): beds_sim (1000 patients, 650 beds, 263 waits; 4.4 seconds a strategy in LibreOffice) and with 60 beds and 200 patients; clinic_sim with 300 and 1000 patients (531 waits, 13 who left the queue); ssd_sim on one clock, with random streams and with changes at set times: every patient's totals and kept values match PExEasy (worst 5.1e-15).
+- For the testing pass: patient-level random streams on one clock are copied at every event (11.5 seconds for 200 patients in LibreOffice); keep a slot per patient if a model needs it faster.
+- Next: 7b (group sessions, units over time, pre-emption), then 7c (linked patients).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 7a (30 December 2026, D384, D385; the decision's stage 7a changes
+the expected result): tests/testthat/test-pex_xlsx_sim_f.R, "a simulation's live workbook is an
+.xlsm with its random numbers and macro": its last line expected beds_sim, which has resources,
+to be refused; the macro runs it now, so the line expects carers_sim, which has linked patients
+(still refused), to be refused. The same for the line of tests/testthat/test-pex_xlsx_live_sheets_f.R,
+"a live workbook keeps its inputs for pex_read_xlsx() and refuses what it cannot write", that
+expected beds_sim's refusal.
 
 The live Excel model, stage 6d, third part (29 December 2026, D384; the decision's stage 6d
 changes the expected result): tests/testthat/test-pex_xlsx_sim_f.R, "patient data and paste()

@@ -368,6 +368,14 @@ live_models <- function() {
   # as the engine fills it.
   ssd_sim_changes_backward <- ssd_sim_changes
   ssd_sim_changes_backward$settings$accumulate <- "backward"
+  # Stage 7: patients on one clock (constrained) without resources, with
+  # random streams each patient keeps between its events, and with changes at
+  # set times; the examples with resources (beds_sim, clinic_sim) run as they
+  # are.
+  shared <- function(m) {
+    m$settings$constrained <- TRUE
+    m
+  }
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -432,7 +440,10 @@ live_models <- function() {
     ssd_sim_arrival = arriving("ssd_sim", "runif(1, 0, 4)"),
     cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5"),
     ssd_sim_changes = ssd_sim_changes,
-    ssd_sim_changes_backward = ssd_sim_changes_backward
+    ssd_sim_changes_backward = ssd_sim_changes_backward,
+    ssd_sim_shared = shared(pex_example("ssd_sim")),
+    streams_sim_shared = shared(pex_example("ssd_streams_sim")),
+    ssd_sim_changes_shared = shared(ssd_sim_changes)
   )
 }
 extra <- live_models()
@@ -522,8 +533,9 @@ dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 # with PExEasy's run of the model with that input.
 sim_patients <- 1000L
 # Slow macros run fewer patients: the Scottish CVD model's adj_val() steps
-# through each month (LibreOffice takes about 1.4 seconds a patient).
-sim_patients_at_most <- list(scotcvd_sim = 150L)
+# through each month (LibreOffice takes about 1.4 seconds a patient), and on
+# one clock each patient's random streams are kept between its events.
+sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
                                                         parameter = "p_HS1", value = 0.25))
