@@ -142,9 +142,12 @@
   .pex_xl_severity(model, prep, wb, base, settings)
   .pex_xl_dcea(model, prep, wb, base, dcea)
   if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
-  # A policy learned by simulation is learned again by a macro (stage 10b).
+  # A policy learned by simulation (stage 10b) or by what is seen (stage 10c) is
+  # worked out again by a macro.
   policy <- if (model$type == "markov" && inherits(mdp, "pex_rl")) {
     .pex_xl_rl(model, prep, wb, base, mdp)
+  } else if (model$type == "markov" && inherits(mdp, "pex_pomdp")) {
+    .pex_xl_pomdp(model, prep, wb, base, mdp)
   }
   runs <- .pex_xl_runs(model, prep, wb, base, dsa, psa, evsi = evsi, twoway = twoway,
                        threshold = threshold, scenarios = scenarios, subgroups = subgroups)

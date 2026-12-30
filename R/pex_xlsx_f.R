@@ -211,6 +211,17 @@
 #' PExEasy's own policy and, after a change, the policy PExEasy would learn
 #' (D384, stage 10b); the workbook is an .xlsm.
 #'
+#' With a result of [pex_pomdp()], the live workbook has Live MDP (the best
+#' policy if the state were seen and each strategy followed throughout) and
+#' Live POMDP: what the macro PEX_RunPOMDP reads (the seed, the beliefs per
+#' cycle, the people followed, the chances of what is seen in each state
+#' under each strategy, and each strategy's cost, QALYs and transitions per
+#' cycle) and writes (the policy's cost, QALYs and standard error, its first
+#' choice, the value of its plan at the start, the share of the living on
+#' each strategy and the trace), with the values and the value of knowing
+#' the state as formulas. The macro works the policy out as [pex_pomdp()]
+#' does, step for step and with R's random numbers (D384, stage 10c).
+#'
 #' Numbers are written in full; missing values are left blank, and values
 #' that a spreadsheet has no number for (`Inf`, `NaN`) are written as text.
 #' The file is written in base R. A table with more rows or columns than a
@@ -234,8 +245,9 @@
 #' @param dcea Optional result of [pex_dcea()] for this model: its summary
 #'   and its groups.
 #' @param mdp Optional result of [pex_mdp()], [pex_pomdp()] or [pex_rl()] for
-#'   this model: its tables, and with `live = TRUE` Live MDP for [pex_mdp()]'s
-#'   and Live RL for [pex_rl()]'s (see Details).
+#'   this model: its tables, and with `live = TRUE` Live MDP for [pex_mdp()]'s,
+#'   Live RL for [pex_rl()]'s and Live POMDP for [pex_pomdp()]'s (see
+#'   Details).
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).

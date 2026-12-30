@@ -665,6 +665,31 @@ rl_cases <- list(
   sick_sicker_rl = list(base = "sick_sicker", episodes = 3000, batch = 400),
   sick_sicker_rl_reseeded = list(base = "sick_sicker", episodes = 3000, batch = 400, written = 7),
   thr_rl = list(base = "thr", episodes = 1500, batch = 300, explore = 0.3))
+# Policies by what is seen (stage 10c): the macro PEX_RunPOMDP works the
+# policy out again, against pex_pomdp() with seed 1; `cycles` shortens the
+# model so that its value stays exact, and `written` as for rl_cases.
+pomdp_seen <- local({
+  s <- pex_example("hiv")$states$name
+  o <- rbind(c(0.8, 0.2, 0), c(0.2, 0.8, 0), c(0, 0, 1))
+  dimnames(o) <- list(s[1:3], c("high", "low", "aids"))
+  o
+})
+pomdp_cases <- list(
+  hiv_pomdp_short = list(base = "hiv", cycles = 8L, beliefs = 30, simulate = 100),
+  hiv_pomdp_short_reseeded = list(base = "hiv", cycles = 8L, beliefs = 30, simulate = 100,
+                                  written = 7),
+  hiv_pomdp = list(base = "hiv", beliefs = 30, simulate = 100),
+  # Only combination therapy tests; monotherapy sees nothing of the living.
+  hiv_pomdp_tests = list(base = "hiv", cycles = 8L, beliefs = 30, simulate = 100, observe = local({
+    s <- pex_example("hiv")$states$name
+    list(Monotherapy = matrix(1, 3, 1, dimnames = list(s[1:3], "none")),
+         Combination = pomdp_seen)
+  })),
+  # Sick and Sicker confused, four strategies, 75 cycles.
+  sick_sicker_pomdp = list(base = "sick_sicker", beliefs = 30, simulate = 100,
+                           observe = rbind(Healthy = c(well = 1, ill = 0, worse = 0),
+                                           Sick = c(well = 0, ill = 0.8, worse = 0.2),
+                                           Sicker = c(well = 0, ill = 0.2, worse = 0.8))))
 # Scenarios and subgroups run again (stage 9d): a model (made from an
 # example), with its scenarios or subgroups.
 with_rows <- function(m, slot, rows) {
@@ -804,6 +829,72 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  # A policy by what is seen (stage 10c): Live POMDP after the macro
+  # PEX_RunPOMDP against pex_pomdp(): the policy's cost, QALYs and standard
+  # error, its first choice, the value of its plan at the start, the shares on
+  # each strategy, the trace, and the values that follow by formulas.
+  pmc <- pomdp_cases[[ex]]
+  if (!is.null(pmc)) {
+    m <- pex_example(pmc$base)
+    if (!is.null(pmc$cycles)) m$settings$n_cycles <- pmc$cycles
+    args <- list(m, pmc$observe %||% pomdp_seen, beliefs = pmc$beliefs, simulate = pmc$simulate)
+    x <- do.call(pex_pomdp, c(args, seed = 1))
+    w <- x
+    if (!is.null(pmc$written)) {
+      w <- do.call(pex_pomdp, c(args, seed = pmc$written))
+      w$seed <- 1
+    }
+    orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")), mdp = w,
+                                            live = TRUE))
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    system(sprintf("env -u LD_LIBRARY_PATH PEX_MACRO=PEX_RunPOMDP python3 %s %s %s %s >/dev/null 2>&1",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    d <- read_cells(lo_file)
+    d <- d[d$sheet == "Live POMDP", ]
+    at <- function(row, col) {
+      k <- d$ref == paste0(.pex_xlsx_columns(col), row)
+      if (any(k)) d$num[k][1L] else NA_real_
+    }
+    row_of <- function(text) {
+      k <- d$txt %in% text & grepl("^A[0-9]+$", d$ref)
+      as.integer(sub("^A", "", d$ref[k][1L]))
+    }
+    rel <- function(got, want) max(abs(got - want) / pmax(abs(want), 1))
+    N <- nrow(x$trace) - 1L
+    K <- length(x$strategies)
+    r_val <- row_of("Option")
+    got_val <- t(vapply(seq_len(nrow(x$values)), \(i) c(at(r_val + i, 2L), at(r_val + i, 3L)),
+                        numeric(2)))
+    r_inf <- row_of("Value of knowing the state: net benefit per person if the state were seen, over the policy")
+    r_sh <- row_of("The share of the living on each strategy") + 1L
+    got_sh <- outer(seq_len(N), seq_len(K), Vectorize(\(t, k) at(r_sh + t, 1L + k)))
+    r_tr <- row_of("The cohort's shares in each state under the policy") + 1L
+    got_tr <- outer(seq_len(N + 1L), seq_len(ncol(x$trace)), Vectorize(\(t, s) at(r_tr + t, 1L + s)))
+    exact_txt <- d$txt[d$ref == paste0("B", r_inf + 3L)]
+    want_txt <- if (isTRUE(x$exact)) "exact" else paste("averaged over",
+                                                         format(x$simulate, big.mark = ","), "people")
+    status <- d$txt[d$ref == "B4"]
+    ran <- length(status) && startsWith(status[1L], "Run by the macro")
+    worst <- max(rel(got_val, as.matrix(x$values[, c("cost", "qaly")])),
+                 rel(at(r_val + 1L, 5L), x$values$se[1L]),
+                 # a difference of net benefits, at their scale
+                 abs(at(r_inf, 2L) - (x$values$nmb[2L] - x$values$nmb[1L])) /
+                   max(1, abs(x$values$nmb[2L])),
+                 rel(at(r_inf + 2L, 2L), x$bound),
+                 rel(got_sh, matrix(x$shares$share, N, K)), rel(got_tr, unname(x$trace)))
+    same_first <- isTRUE(at(r_inf + 1L, 2L) == match(x$first, x$strategies))
+    ok <- ran && same_first && identical(exact_txt, want_txt) && is.finite(worst) && worst <= 1e-9
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED", detail = sprintf(
+      "first choice %s, value %s; values, shares and trace %.1e; %s",
+      if (same_first) "the same" else "DIFFERS", if (length(exact_txt)) exact_txt else "?", worst,
+      if (length(status)) status[1L] else "no status")))
+  }
   # A policy learned by simulation (stage 10b): Live RL after the macro
   # PEX_RunRL against pex_rl(): the learned strategy in each living state and
   # cycle, the people who met each choice, the learning curve, and the values,
@@ -1382,7 +1473,7 @@ if (!length(examples)) {
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
                 paste0(names(runs), "_runs"), names(evsi_cases), names(psa_reruns),
                 names(dsa_reruns), names(twoway_cases), names(threshold_cases), names(scen_cases),
-                names(access_cases), names(rl_cases),
+                names(access_cases), names(rl_cases), names(pomdp_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }
