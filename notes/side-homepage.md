@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once. The owner then said "Proceed": Excel is at the front of the homepage, of the Why page and of the video, and both pages keep three limits ("Built after the owner's go-ahead", below). Still open: a look at a live workbook in Excel itself by someone who has Excel, the owner's view of the video, a place for it on the homepage once the owner has seen it, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once. The owner then said "Proceed": Excel is at the front of the homepage, of the Why page and of the video, and both pages keep three limits ("Built after the owner's go-ahead", below). Later on 30 Dec: the website presents PExEasy as a tool of Indian PharmacoEcoNomics (IPEN) ("The family look"), and the video was rebuilt problem first, in rupees and with IPEN, with a short of 30 seconds beside it and a narration written for an automatic voice ("Launch video", `notes/side-homepage-narration.md`). Still open: a look at a live workbook in Excel itself by someone who has Excel, the owner's view of the video and of the short, the voice (the owner's step, with the guide), Dr. Dwivedi's answer on his name on the last card, a place for the video on the homepage, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
@@ -167,6 +167,28 @@ So nothing is left to build in these rows. 45 of their features were built on 26
 | `_pkgdown.yml` | One menu entry, first on the left: "Why PExEasy" (`articles/why.html`) |
 | `vignettes/articles/why.Rmd` | New: the long form, the comparison, the survey's numbers and limits, the sources |
 | `notes/side-homepage.md`, `notes/side-homepage-references.md` | These notes and the sources word for word |
+
+### The family look (30 Dec, commit `e8e00ca`)
+
+The owner chose option B: PExEasy's site looks like IPEN's tool, and its story is untouched. PExEasy's blue stays for buttons and links.
+
+| Where | What |
+|---|---|
+| `_pkgdown.yml`, `template: includes: before_title` | IPEN's logo before the title on every page, a link to www.IPEN.Page. The picture is a background set in `extra.css` (the full logo where the menu leaves room for it, from 576 to 991 pixels and from 1400 pixels up; the mark alone elsewhere); the link's text is for screen readers only |
+| `_pkgdown.yml`, `footer: components: developed_by` | "PExEasy is a tool of Indian PharmacoEcoNomics (IPEN) · www.IPEN.Page · support@ipen.page", in place of the empty left part |
+| `pkgdown/index.md`, above the eyebrow | A small line with IPEN's mark: "A tool of Indian PharmacoEcoNomics (IPEN)" |
+| `pkgdown/index.md`, before the fine print | A closing band: IPEN's logo, "PExEasy is a tool of Indian PharmacoEcoNomics (IPEN).", the motto ("Developed", with "in India" and "for the World" beside it), and "Also from IPEN: ESEasy, Evidence Synthesis Made Easy" with a link |
+| `pkgdown/extra.css` | The rules for these (all start with `.ipen-`), IPEN's navy for the small labels above the headings, and IPEN's two-colour bar (saffron and green) at the homepage's section headings and above the strength line |
+| `pkgdown/assets/img/ipen-logo.svg`, `ipen-mark.svg` | Copies of `brand/logo.svg` and `brand/mark.svg` of the `ipen_page` repository at `91e15c2` (the owner, 30 Dec: "why not pick required things from there, it is my repo only"). That repository was read and not changed |
+
+Calls taken:
+
+- The footer has no "©" line. PExEasy's DESCRIPTION names no copyright holder for IPEN, so a "© IPEN" would state an ownership the project's files do not state.
+- IPEN's own rules were followed where they concern its name: the full name beside "IPEN", the address written "www.IPEN.Page", the motto in its form of 30 Dec, no flag and no photographs.
+
+For the main chat, which owns them: the app's own header, the About page, the README, and a line that IPEN's name and logo are not part of the open-source licence. `includes: before_title` has not been through a real pkgdown build (no R here; the live site is built with pkgdown 2.2.1): if the logo does not show in the preview, that entry is the place to look.
+
+Checked here the same way as the pages (see "How the pages were checked here"), at 1440 and 390 pixels: the logo in the menu bar, the line above the headline, the closing band and the footer. The owner's private preview page shows the two pages with the family look since 30 Dec; its reduced stylesheet was rebuilt, because the first one left out the rule that hides text meant for screen readers.
 
 ### What changed in the sections that were kept
 
@@ -410,6 +432,29 @@ What the video tool can do about a voice (read on 30 Dec): no tool here records 
 
 How a second, shorter video is held: as a variant of the same video (the strip above the player), which shares the pictures and has its own scenes and length.
 
+### My opinion, the owner's seventh message and what followed (30 Dec)
+
+My opinion, given before building (the owner's rule: an opinion first on what sets the direction or shows a limit):
+
+- The problem before the solution, in both lengths: the need in one frame, the three kinds of tool, each with one strength and one catch (by kind only), PExEasy's answer to each catch, then the tool at work. Said after the comparison, "the strongest" reads as a conclusion and not as a boast.
+- The short as a second cut of the same video, about 28 seconds, plain words only.
+- The advanced things: on a phone, type below the video's small print cannot be read, so about 15 terms fit in a scene of their own; terms only from the homepage's list for health economists; none in the short.
+- Voices: no tool here records or makes speech. A calm, clear Indian English voice, male as the owner inclines; the narration shorter than the words on screen.
+
+The five questions and what the owner chose. The seventh message: "After seeing that all the three catches are solved together here, then we also say that we can beyond any tool. So this is not just the advantage that we take the best of 3, but we say we go beyond any of the tools (obviously not tool system - which is understood like we discussed earlier)", "You you prepare narration and teach me in easy simple but detailed how to get it done preferably without paying", "Don't be very worried about the length of the long video; rest as recommended".
+
+| Question | Chosen |
+|---|---|
+| 1. Where the strength line goes | As recommended: at its numbers and on the last card; the opening is the problem alone |
+| 2. The short | As recommended: about 28 seconds, six beats |
+| 3. The advanced list | As recommended: a scene of its own, "And it goes deep." |
+| 4. The long video's length | Not a worry (the owner) |
+| 5. The voice | The narration now, for an automatic voice added outside the video tool, with a guide the owner can follow without paying |
+
+New in the seventh message: once the three catches are answered together, the video also says that PExEasy goes beyond any single tool (a tool, not a kind of tool). It is the scene right after the comparison: "And it goes beyond any single tool." over the two bars, 365 and 194 of 476.
+
+Built after it, the same day: the website's family look (commit `e8e00ca`; "Built on the branch", "The family look"), the video's new order, rupees, IPEN and the short ("Launch video"), the narration (`side-homepage-narration.md`) and the owner's guide to add a voice.
+
 ## Draft 3
 
 ### The idea
@@ -583,81 +628,113 @@ Done this way unless the owner says no: PExEasy's own catch and the limits on th
 10. When another tool is the better choice.
 11. Try it.
 
-## Launch video (made 29 Dec; the owner's private artifact)
+## Launch video (made 29 Dec, rebuilt 30 Dec; the owner's private artifact)
 
-**What it is.** A silent promotion of 96 seconds in 18 short scenes (90 seconds and 17 scenes until 30 Dec, when the scene on the live Excel model was added), in two shapes inside one video: wide (16:9, 1920 by 1080) and vertical (9:16, 1080 by 1920), with the same words in the same order. It has no music and no sound at all (the owner: "no music ever"; a spoken voice stays an optional add-on), so the words on screen carry the whole story. It was made with the Motion artifact type and is the owner's private artifact `84483190-6a69-4161-b3b4-fbaeb3709ae2`, "PExEasy launch video" (link in the chat). **Nothing of it is in the repository.** The homepage gets the video only after the owner has seen it; that needs a video file saved from the artifact's page (its Export button) and a place the site can serve it from, which is the owner's and the main chat's step.
+**What it is.** A silent promotion in two lengths inside one video: the long video, 2 minutes 28 seconds in 22 scenes, and a short of 30 seconds in 6 scenes, held as a second variant ("Short, 30 seconds") that the viewer picks in the strip above the player. Each has two shapes with the same words in the same order: vertical (9:16, 1080 by 1920), which the owner made the first concern on 30 Dec, and wide (16:9, 1920 by 1080). There is no music and no sound at all (the owner: "no music ever"); a voice is an add-on made outside the video ("The narration and the voice", below). It was made with the Motion artifact type and is the owner's private artifact `84483190-6a69-4161-b3b4-fbaeb3709ae2`, "PExEasy launch video" (link in the chat), shared with the owner's organisation. **Nothing of it is in the repository** but these notes and the narration. The homepage gets the video only after the owner has seen it; that needs a video file saved from the video's page (its Export button) and a place the site can serve it from, which is the owner's and the main chat's step.
 
-### The script as made
+How it came to this: 29 Dec, 90 seconds in 17 scenes, the claim first; 30 Dec, the Excel scene (96 seconds, 18 scenes); then, after the owner's fifth to seventh messages of 30 Dec, the example in rupees, IPEN through the video, the problem first with the three kinds of tool, "beyond any single tool", the depth scene, and the short. The first cut's script table is in this file's history (commit `e8e00ca`); the first script of all (seven scenes, 75 seconds, softer claims) at `95729c0`.
 
-| # | From | Scene | What you see | Words on screen |
-|---|---|---|---|---|
-| 1 | 0:00 | The claim | The app with a finished probabilistic analysis; the view goes close on the cost-effectiveness plane and the acceptability curves | "The strongest health economic modelling software." Small: "By features: our comparison of 27 tools, December 2026." |
-| 2 | 0:06 | The name | The name, huge, underlined by hand in orange | "PExEasy" then "And it is free." |
-| 3 | 0:09 | Plain questions | The step-by-step builder: a name is typed, Next is pressed, a disease shape is chosen, and the states it fills in are ringed | "No code." then "Just answer plain questions." |
-| 4 | 0:16 | Yearly numbers | Step 4's table of yearly moves between states; numbers are typed in | "Fill in what the studies report." |
-| 5 | 0:20 | Built and checked | Step 8 says what the model implies; "None of the checks found anything unusual." is underlined; Create is pressed; the state diagram appears | "It builds the model." then "And checks it." |
-| 6 | 0:26 | The answer | The base-case table and the card "What the results say"; "an ICER of GBP 16,379 per QALY gained." and "cost-effective" are underlined | "The answer," then "in plain words." |
-| 7 | 0:31 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted (and, in the vertical shape, named again large under the chart) | "What drives the result?" then "One click." |
-| 8 | 0:36 | Value of research | The cost-effectiveness plane, the acceptability curves, then the value of information with "GBP 153.49 per person." underlined | "Uncertainty." then "And the value of more research." |
-| 9 | 0:41 | The R script | Download R script is pressed; the first 18 lines of the script the app wrote for this model appear | "And the R code behind every number." |
-| 10 | 0:46 | The Excel model | Download live workbook is pressed on the app's Workbook card; one sheet of the workbook opens, "Live results", rows 5 to 11: the cost per QALY, 16,378.66, is the selected cell, its formula is in the formula bar and the ratio in it is underlined | "And a live Excel model. One click." then "Change an input. The results follow." |
-| 11 | 0:51 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
-| 12 | 0:58 | 365 of 476 | Two bars grow on a track of 476: PExEasy 365, "The next tool" 194 | "Of 476 features:" Small: "Features in full or in part. PExEasy rated by its developers, other tools from their public documentation." |
-| 13 | 1:05 | Eight of its own | A huge 8; eight orange discs are ticked one by one | "8 things none of the other 26 tools has built in." Small: "Severity weighting, treatment-switching adjustment, distributional analysis and five more." |
-| 14 | 1:11 | Checked | The figure counts up to 7,354 beside a field of 7,354 dots | "7,354 results agree with 11 established R packages." Small: "Every one is listed." |
-| 15 | 1:16 | Free and open | Three lines arrive beside the app | "Free." "Open source." "Nothing to install." |
-| 16 | 1:21 | Stays with you | The app on the screen of a drawn laptop | "Your model never leaves your computer." Small: "R runs inside the web page." |
-| 17 | 1:26 | The hard part | Type only; lines of code dim while survival curves light up | "The hard part should be the health economics, not the code." |
-| 18 | 1:31 | Open PExEasy | The end card, held to 1:36 | "PExEasy", "The strongest health economic modelling software." and the button "Open pexeasy.ipen.page" |
+### The long video as it stands (2 minutes 28 seconds)
+
+IPEN's logo is small on screen through every scene: in the vertical shape just under the strip that phone apps cover, in the wide shape at the top left.
+
+| # | From | Seconds | Scene | What you see | Words on screen |
+|---|---|---|---|---|---|
+| 1 | 0:00.0 | 5.5 | The question | Type on deep blue | "A new treatment arrives." "Is it worth its price?" then "The answer rests on a model." |
+| 2 | 0:05.5 | 19.0 | Three ways, three catches | Three cards arrive one by one, each with what the kind is good at and its catch; then the headline changes and each catch gives way to a green answer with a tick | "Three ways to build one." "Each with a catch." Cards: Spreadsheets, "Familiar to everyone.", "Hard to check, cell by cell."; Code, "Flexible and transparent.", "Only for people who program."; Licensed programs, "Point and click.", "A paid licence for every modeller." Then "PExEasy." "All three strengths." "None of the catches.", and on the cards "R code behind every number.", "No code.", "Free." |
+| 3 | 0:24.5 | 9.5 | Beyond any single tool | Two bars grow on a track of 476: PExEasy 365, "The next tool" 194 | "And it goes beyond any single tool." "Of 476 features:" Small: "Features in full or in part. PExEasy rated by its developers, other tools from their public documentation." |
+| 4 | 0:34.0 | 5.8 | Eight of its own | A huge 8; eight orange discs are ticked one by one | "8 things none of the other 26 tools has built in." Small: "Severity weighting, treatment-switching adjustment, distributional analysis and five more." |
+| 5 | 0:39.8 | 6.0 | The claim | The app with a finished probabilistic analysis; the view goes close on the cost-effectiveness plane and the acceptability curves | "The strongest health economic modelling software." Small: "By features: our comparison of 27 tools, December 2026." |
+| 6 | 0:45.8 | 4.5 | The name | The name, huge, underlined by hand in orange | "PExEasy", under it "PharmacoEconomic Modelling Made Easy", then "And it is free." |
+| 7 | 0:50.3 | 6.7 | Plain questions | The step-by-step builder: a name is typed, Next is pressed, a disease shape is chosen, and the states it fills in are ringed | "No code." then "Just answer plain questions." |
+| 8 | 0:57.0 | 4.6 | Yearly numbers | Step 4's table of yearly moves between states; numbers are typed in | "Fill in what the studies report." |
+| 9 | 1:01.6 | 5.6 | Built and checked | Step 8 says what the model implies; "None of the checks found anything unusual." is underlined; Create is pressed; the state diagram appears | "It builds the model." then "And checks it." |
+| 10 | 1:07.2 | 5.0 | The answer | The base-case table and the card "What the results say"; "an ICER of ₹163,787 per QALY gained." and "cost-effective" are underlined | "The answer," then "in plain words." |
+| 11 | 1:12.2 | 4.8 | What drives it | Run DSA is pressed; the tornado chart appears; its top parameter is highlighted (and, in the vertical shape, named again large under the chart) | "What drives the result?" then "One click." |
+| 12 | 1:17.0 | 5.0 | Value of research | The cost-effectiveness plane, the acceptability curves, then the value of information with "₹1,534.93 per person." underlined | "Uncertainty." then "And the value of more research." |
+| 13 | 1:22.0 | 12.0 | It goes deep | Three groups of methods in small type; a two-colour bar stands beside the first group, then walks down to the second and the third, so the eye has a place | "And it goes deep." Value of information: "EVPI · EVPPI · EVSI · ENBS · the optimal study size". Survival analysis: "cure models · splines · model averaging · treatment switching (RPSFTM, two-stage) · patient data rebuilt from a published curve". HTA and policy: "20 reference cases · the severity modifier · distributional CEA · budget impact · life tables of 237 countries" |
+| 14 | 1:34.0 | 4.8 | The R script | Download R script is pressed; the first 18 lines (15 in the vertical shape) of the script the app wrote for this model appear, with `wtp = 200000` and the rupee sign as the script writes it | "And the R code behind every number." |
+| 15 | 1:38.8 | 5.8 | The Excel model | Download live workbook is pressed on the app's Workbook card; one sheet of the workbook opens, "Live results", rows 5 to 11: the cost per QALY, 163,786.65, is the selected cell, its formula is in the formula bar and the ratio in it is underlined | "And a live Excel model. One click." then "Change an input. The results follow." |
+| 16 | 1:44.6 | 6.6 | Four kinds | Four real pictures from the app, labelled Markov cohort, Partitioned survival, Decision tree, Patient-level simulation | "Four kinds of model." then "One tool." |
+| 17 | 1:51.2 | 4.8 | Checked | The figure counts up to 7,354 beside a field of 7,354 dots | "7,354 results agree with 11 established R packages." Small: "Every one is listed." |
+| 18 | 1:56.0 | 4.6 | Free and open | Three lines arrive beside the app | "Free." "Open source." "Nothing to install." |
+| 19 | 2:00.6 | 5.0 | Stays with you | The app on the screen of a drawn laptop | "Your model never leaves your computer." Small: "R runs inside the web page." |
+| 20 | 2:05.6 | 5.0 | The hard part | Type only; lines of code dim while survival curves light up | "The hard part should be the health economics, not the code." |
+| 21 | 2:10.6 | 9.0 | A tool of IPEN | IPEN's logo, then the lines one after the other | "PExEasy is a tool of Indian PharmacoEcoNomics (IPEN)"; the motto, "Developed" with "in India" and "for the World" beside it; "Also from IPEN: ESEasy, Evidence Synthesis Made Easy" |
+| 22 | 2:19.6 | 8.0 | Open PExEasy | The last card, held to the end | "PExEasy", "The strongest health economic modelling software.", the button "Open www.IPEN.Page/PExEasy", IPEN's logo, and small: "Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur" |
+
+### The short as it stands (variant "Short, 30 seconds"; 29.6 seconds)
+
+For "the less informed low attention span viewer" (the owner). The same story, condensed, with the same pictures, the same look and IPEN's small logo: the problem, the three kinds with their catches, PExEasy's answer, the proof that it goes beyond any single tool, the tool at work in two glimpses, the last card. No "ICER" or "Markov" in its typed lines, and no depth scene.
+
+| # | From | Seconds | Scene | What you see | Words on screen |
+|---|---|---|---|---|---|
+| 1 | 0:00.0 | 3.6 | The question | Type on deep blue | "A new treatment arrives." "Is it worth its price?" |
+| 2 | 0:03.6 | 8.9 | Three ways, three catches | The three cards come quickly, each with its catch only; then the headline changes and each catch gives way to a green answer | "Three ways to answer." "Three catches." Cards: Spreadsheets, "Hard to check."; Code, "Only for programmers."; Licensed programs, "Paid licences." Then "PExEasy." "None of the catches.", and on the cards "R code behind every number.", "No code.", "Free." |
+| 3 | 0:12.5 | 5.7 | Beyond any single tool | The two bars, 365 and 194 of 476 | "And it goes beyond any single tool." "Of 476 features:" and the same small print |
+| 4 | 0:18.2 | 3.3 | Plain questions | The step-by-step builder: the model's name is typed into its first box | "No code." then "Just answer plain questions." |
+| 5 | 0:21.5 | 3.4 | The answer | The base-case table and the card "What the results say", with the same two underlines | "The answer," then "in plain words." |
+| 6 | 0:24.9 | 4.7 | Open PExEasy | The last card | As in the long video |
 
 ### Where each claim is on the website
 
 - The strength line and its basis: the homepage's hero and `#pieces` ("Why we say so"); the wording is the owner's (see "The owner's answers of 29 Dec (second message)").
-- 27 tools, 476 features, 365 for PExEasy, 194 for the next tool, the eight that none of the 26 has built in, "in full or in part", who rated what: the homepage's `#pieces` with its small print, and the Why page's `#measured`. The video's small print is shorter than the homepage's: it does not say that the survey was carried out by an AI system, or that a spreadsheet or code can be programmed to do the eight. Both are one click away on the site.
+- The three kinds of tool, what each is good at and its catch: the homepage's three cards and the Why page's `#ways`, with the published sources in `notes/side-homepage-references.md`. The video's catches are the cards' catches in fewer words. PExEasy's three answers: the R script (the homepage's hero and the Why page's `#change`), no code, and free (the hero and the About page).
+- "Beyond any single tool", 27 tools, 476 features, 365 for PExEasy, 194 for the next tool, the eight that none of the 26 has built in, "in full or in part", who rated what: the homepage's `#pieces` with its small print, and the Why page's `#measured`. The video's small print is shorter than the homepage's: it does not say that the survey was carried out by an AI system, or that a spreadsheet or code can be programmed to do the eight. Both are one click away on the site.
+- The depth scene's terms: each is in the homepage's list for health economists (`#inside`), which follows the features page.
 - 7,354 results and 11 packages, "every one is listed": the homepage's `#proof` and the validation article.
 - Free, open source, nothing to install, the model never leaves the computer, R runs inside the web page: the hero's lines and the About page.
 - The headline: the homepage's hero.
 - The live Excel model, and "change an input, the results follow": the homepage's `#excel` and the Why page's first question; the words are also the app's own, on its Workbook card.
+- IPEN's lines: the homepage's closing band ("The family look"), and www.IPEN.Page itself for the motto, ESEasy and the address www.IPEN.Page/PExEasy. The lab's line is the credit note's lab, with the person's name as the owner decided on 30 Dec; the owner is asking him.
 
-The model in the screens is made up for the video: "New treatment vs current care", built on 29 Dec in the live app's step-by-step builder (states Mild, Moderate, Severe, Dead; Current care 27,987 and 5.984 QALYs; New treatment 45,155 and 7.032 QALYs; an ICER of GBP 16,379 per QALY gained; 88% of the samples below GBP 20,000; EVPI GBP 153.49 per person). Its numbers stand for no real treatment.
+The model in the screens is made up for the video: "New treatment vs current care", built in the live app's step-by-step builder (states Mild, Moderate, Severe, Dead). Since 30 Dec it is in rupees, as the owner asked: the costs are ten times the first cut's pound figures and the threshold is ₹200,000 per QALY, so the results keep their shape (Current care ₹279,871 and 5.984 QALYs; New treatment ₹451,551 and 7.032 QALYs; an ICER of ₹163,787 per QALY gained; EVPI ₹1,534.93 per person). Its numbers stand for no real treatment.
 
 ### The pictures
 
-23 pictures of the live app (pexeasy.ipen.page; 22 of 29 Dec, and the Workbook card of 30 Dec), taken here in a headless browser by scratch scripts and uploaded to the artifact. `tools/pex_site_shots.js` was read, not changed, and the pictures are not in the repository. They show the app as it is today: US spelling, and "PExEasy 1.0.0" in the script's second line. There is no logo file, so the name is set in type. The video shows no other tool's screen, name or logo, no people and no credit line. The sheet in the Excel scene is drawn in the video's own type from the cells of the real file (the example's live workbook, downloaded on 30 Dec): a plain grid with a formula bar and sheet tabs, in no spreadsheet program's look. The name Excel is in the words only.
+23 pictures of the live app (pexeasy.ipen.page), taken here in a headless browser by scratch scripts and uploaded to the video, and IPEN's logo for dark grounds (a picture drawn, unchanged, from `brand/logo-on-dark.svg` of the `ipen_page` repository): 24 files, which both lengths share. Five pictures were taken again on 30 Dec with the example in rupees (the builder's summary, the plain-words answer, the value of information, the window of the claim scene, the tornado). `tools/pex_site_shots.js` was read, not changed, and the pictures are not in the repository. They show the app as it is today: US spelling, and "PExEasy 1.0.0" in the script's second line. The video shows no other tool's screen, name or logo and no people. The sheet in the Excel scene is drawn in the video's own type from the cells of the real file: a plain grid with a formula bar and sheet tabs, in no spreadsheet program's look. The name Excel is in the words only.
 
-### Calls taken while making it (the owner asked to hear them afterwards)
+Seen in the app while the pictures were retaken, for the main chat: the builder's step 8 writes the amount before the sign ("372,621 ₹") where the results write "₹163,787"; the R script writes the sign as an escape (`"\u{20b9}"`); the acceptability curves' range stays at 100,000 whatever the model's threshold.
 
-1. **Length:** 90 seconds, 17 short scenes (the first script had 75 seconds and seven scenes; the strong version adds the proof cards).
-2. **Silent:** no music (the owner's rule), no sound effects, no voice. A voice can be added later; nothing waits for it.
-3. **Two shapes in one video:** wide is the video's own shape, vertical the second. In the vertical shape, what must be read on a phone is repeated large beside the whole screen (the yearly table's numbers, the two phrases of the result sentence, the name of the tornado's top parameter), and the four model pictures come two at a time.
-4. **Real screens, made-up example:** the app's own screens from the live site, with a model invented for the video.
-5. **The name in type:** no logo mark and no credit line.
-6. **Look:** PExEasy's blues with orange accents on lit blue grounds, soft shapes of the tool's own charts behind the screens; typeface Archivo, heavy, and DM Mono for the code.
-7. **Order:** the claim opens the video, then the name and "And it is free.", a demonstration in seven scenes, the four kinds of model, three proof cards, the offer, the headline as the closing thought, and the end card with the claim again and the address.
-8. **Small print:** a basis line under the two strongest claims (the opening card and the count); the eight are named by three examples "and five more", because all eight are too many words for the time.
-9. **"The next tool":** the second-highest tool is never named (categories only).
-10. **Value of research:** the scene shows the expected value of perfect information, one number that reads at a glance, and not the value of sample information.
-11. **Marks:** orange rings, hand-drawn underlines and one highlighter band point at the one thing to read on each screen.
-12. **Left out on purpose:** the comparison of the three kinds of tool from the first script, and PExEasy's limits. A promotion of 90 seconds sells what the tool does and gives the numbers; the comparison and the limits stay on the homepage and the Why page.
-13. **How scenes follow each other:** one slide-in (into the demonstration) and three soft fades (into the proof, the offer and the end card); the rest are cuts.
-14. **The Excel scene (30 Dec):** 5.8 seconds after the R code, as the owner approved ("And a live Excel model. One click."). Added by this chat: the small line "Change an input. The results follow.", which says what "live" means and is the app's own wording; the result sheet with the cost per QALY as the selected cell; an orange underline under the ratio in its formula. In the vertical shape the app's card is cut to its button, and the sheet ends 120 px before the right edge, where phone apps put their buttons. The headline breaks after "Excel" there.
+### Calls taken (the owner asked to hear them afterwards)
+
+Still standing from 29 Dec: silent; two shapes in one video, and in the vertical shape what must be read on a phone is repeated large; the app's real screens with a made-up example; PExEasy's blues, typeface Archivo with DM Mono for the code; small print under the two strongest claims; the second-highest tool is never named; the value of perfect information as the one number of the research scene; rings, underlines and one highlighter band as marks; PExEasy's limits are not in a promotion.
+
+Changed or new on 30 Dec:
+
+1. **Order.** The problem first, as the owner asked: the question, the three kinds with their catches, PExEasy's three answers, then the proof (the bars, the eight), the claim, the name, the tool at work, the depth, the outputs, the checks, the offer, the headline, IPEN, the last card. The 29 Dec cut left the comparison out; it is now the video's second scene, in both lengths.
+2. **"Beyond any single tool."** The owner's point of the seventh message is the line over the two bars, right after the catches; the strength line follows its numbers and is on the last card (question 1).
+3. **PExEasy's answer to the catches:** "PExEasy. All three strengths. None of the catches.", and on each card a green answer in place of the catch.
+4. **The depth scene** is a scene of its own after the value of information, held 12 seconds, with a bar that walks down the three groups (question 3).
+5. **IPEN:** saffron and green as accents on the video's blue; the small logo through every scene; "PharmacoEconomic Modelling Made Easy" under the name; IPEN's own moment of 9 seconds before the last card; the last card of 8 seconds with the address www.IPEN.Page/PExEasy, IPEN's logo and the lab's line. IPEN's rules for its name were followed (full name beside "IPEN", the address as written, the motto of 30 Dec, no flag, no photographs).
+6. **Rupees:** the sign "₹", grouped as the app writes numbers. For the pictures, the curves' range was set to ₹1,000,000, so that the threshold of ₹200,000 is on the chart. The R script's escaped sign is shown as the app writes it.
+7. **Length:** 2 minutes 28 seconds, longer than the "about 110 seconds" of my opinion; the owner had said not to worry about it. Every scene has the time its words need by the video tool's own check.
+8. **How scenes follow each other:** one slide-in (into the builder) and soft fades into the bars, the claim, the checks, the offer, IPEN's moment and the last card; the rest are cuts.
+9. **The short reuses the long video's scenes** with new timings and fewer words, in the same order. The video tool's habit for a variant is a different opening and order; the owner's brief for the short is the same story for a hurried viewer, so it follows the long video.
+10. **Saving.** The scenes were built and checked in files here and saved from those files, so that what is saved is what was checked. The short was checked here as if it were the first variant, because my check draws only the first.
 
 ### How it was checked here
 
-The video tool's own still maker drew check frames here, scene by scene after each batch and the whole video after the last change, in both shapes; every scene was looked at in both shapes at several moments, and the frames where something small could go wrong (underlines, line breaks, the code, the counts) at full or half size.
+The video tool's own still maker drew check frames here, after each batch of changes and for the whole of both lengths at the end, in both shapes.
 
-- The tool's own checks report nothing after the final lengths: no scene too fast to read, no uneven layout. Earlier lines were mended (lengths of scenes 12 and 15) or judged false alarms (a canvas backdrop that the check does not count).
-- One warning stays in the wide check: scenes 14 and 17 "cut in when the film plays, for now", because the check machine was too slow to prepare their fades while the video loaded (with fewer fades the warning goes). The tool says that a saved video file still shows them.
-- The typeface Archivo is fetched from Google Fonts when the video opens; the check frames showed the stand-in (Inter Display), so every line was left room for either.
-- The video's numbers were read again on 29 Dec: 27 tools, 476 features, 365 and 194 recounted from `matrix.csv`; the lines on the eight, on 7,354 and 11 packages, and the hero's lines read on the homepage.
-- 30 Dec, the Excel scene: tried on a copy here first, then saved; the saved scene is the tested one, character for character; four moments of it were looked at in each shape, then the whole video again in both (18 scenes, 96.1 seconds). The video is shared with the owner's organisation, so the scene was added in an order that never showed a half-built state.
-- Not checked: the video on the owner's own screen and phone, and a saved video file. A check frame made here is not proof of what a viewer sees.
+- The tool's own checks report nothing for either length in either shape after the final timings: no scene too fast to read, no uneven layout. On the way, the short's comparison scene and its bar scene were mended for exactly those reports (a shorter headline, solid cards, an earlier turn, the headline changing at once, the backdrop curve lifted in the vertical shape, a longer bar scene).
+- Both contact sheets of the short and of the long video were looked at, scene by scene; small things (underlines, line breaks, the code, the counts, the logo's place) at full or half size.
+- After the save, the saved documents were read back: the short's 20 documents equal the checked build character for character, and the long video's 37 modules were untouched by it.
+- The typeface Archivo is fetched when the video opens; the check frames showed the stand-in (Inter Display), so every line was left room for either. Fades between scenes are not drawn in my check.
+- Not checked: either length on the owner's own screen and phone; the short as picked from the strip above the player; a saved video file. A check frame made here is not proof of what a viewer sees.
+
+### The narration and the voice
+
+The video tool adds no voice here: it can record a person on the video's page (the microphone next to Play), and this chat has no tool that makes speech. The owner will not speak and wants an automatic male voice, without paying. So:
+
+- **The narration** is written and timed: 28 clips for the long video, 7 for the short, each starting when its picture arrives (`notes/side-homepage-narration.md`). It says less than the screen shows.
+- **The owner's guide** is a private document, "PExEasy launch video: narration and voice guide" (link in the chat): save each length and shape as an MP4 from the video's page (Export), open it in Microsoft's free video editor Clipchamp, make each line with the editor's own text to speech, drag it to its start time, export at 1080p. It gives the lines in a form a voice tool reads well ("Pex Easy", "Eye-pen"), a second free voice site (TTSMaker) whose page states free commercial use, and what could not be confirmed.
+- Read on Microsoft's own pages on 30 Dec: the free plan exports without a watermark up to 1080p; text to speech is free for all users; the button names used in the guide. Not on those pages: whether an Indian English male voice is in the list, and any terms of use for the voices. No voice was made or heard here, so the start times are estimates.
+- Open with the owner: how the names are said aloud, and which of the two voice routes.
 
 ### To change it later
 
-Each scene is one module in the artifact (`modules/scene-<id>.js`), the scene list with the lengths is `modules/scenes.json`, and the two layouts are `modules/shared.js` (wide) and `modules/shared-2-ratios.js` (vertical). The owner can retype a line on the artifact's own page; anything else goes through a chat that has the artifact tools.
-
-The first script (seven scenes, 75 seconds, a calm score, softer claims) was replaced after the owner's third message. It is in this file's history, commit `95729c0`.
+Each scene is one module in the video (`modules/scene-<id>.js`), the scene list with the lengths is `modules/scenes.json`, and the two layouts are `modules/shared.js` (wide) and `modules/shared-2-ratios.js` (vertical). The short is the variant `v841350`: its own copies of the six scenes, the scene list and the shared modules, as documents `version-modules/v841350.<module>`; a change to a scene both lengths use is made in both. The owner can retype a line on the video's own page; anything else goes through a chat that has the artifact tools. If Dr. Dwivedi does not agree to his name, it comes off the last card in one edit in each length (`scene-end.js`).
 
 ## To update after the testing pass (and after the live Excel model)
 
@@ -688,7 +765,9 @@ The main chat folds this into its plan when it merges the branch. Each line name
 | Live Excel workbook, on the Why page | `why.Rmd`: the opening; `#change`; the double-implementation row of the papers' table; "From spreadsheets" in `#from`; three rows of `#compare` (files, audit trail, sharing); "The file you hand over" in `#measured`; the note in `#survey-limits`; the first question; the fourth point of "What we checked" | Since 30 Dec, the same facts as the homepage's row, read on main at `f6d4d36`; the first answer has no reservation left (the macro runs queues for resources and linked patients since D384's stage 7); "What we checked" gives the recalculation in LibreOffice (cohort and decision-tree examples, simulations with up to 1,000 patients, at least ten significant digits, simulations patient by patient) | The workbook has been opened in Excel (then "What we checked" can say so); a later stage adds a simulation's DSA or the EVSI | As above; the numbers of the check are in D384 ("The check", "Checked in LibreOffice") |
 | Tools that write a model out as a spreadsheet | Homepage `#excel` ("2 of the 26"); Why page, "The file you hand over" | Survey feature K30, snapshot of 26 Dec: a licensed program (Markov cohort models, without their sensitivity analyses) and a commercial web platform; a free tool writes code. PExEasy's own mark is still "in part" | The survey is rerun, or PExEasy's mark for K30 is updated after the tests | `matrix.csv`, K30; with PExEasy's mark at "in full" the note in `#survey-limits` goes |
 | About page's licence heading | The homepage's fine print links to `articles/about.html#license` | US spelling | The spelling sweep renames the heading | The new id |
-| The video | The owner's artifact ("Launch video", above): 27 tools, 476, 365, 194, 8 of the 26, 7,354 and 11, "December 2026"; the app's screens; the Excel scene's card, cells and formula | Made on 29 Dec, the Excel scene on 30 Dec; screens in US spelling, with "PExEasy 1.0.0" in the script | The survey or the cross-check is rerun; the spelling sweep is live; the app's look or the Workbook card's words change; the live workbook's result sheet is laid out differently | The same sources as the homepage; new pictures from the live site; the words are in the artifact's scene modules (the Excel scene: `modules/scene-excel.js`, its cells typed from sheet "Live results", rows 5 to 11) |
+| The video, both lengths | The owner's artifact ("Launch video", above): 27 tools, 476, 365, 194, 8 of the 26, 7,354 and 11, "December 2026"; the three catches; the depth scene's terms ("20 reference cases", "life tables of 237 countries"); the app's screens; the Excel scene's card, cells and formula; IPEN's lines and the lab's line | Rebuilt on 30 Dec; screens in US spelling, with "PExEasy 1.0.0" in the script; the example in rupees | The survey or the cross-check is rerun; the spelling sweep is live; the app's look or the Workbook card's words change; the live workbook's result sheet is laid out differently; IPEN.Page changes its motto, address or ESEasy's name; Dr. Dwivedi answers on his name | The same sources as the homepage; new pictures from the live site; the words are in the video's scene modules, and the short has its own copies (variant `v841350`), so a number changes in both |
+| The narration | `notes/side-homepage-narration.md` and the owner's guide document: "nearly twice the features", "eight things that none of the other twenty-six tools", "over seven thousand results"; the start times | Written on 30 Dec for the video as it stands; "nearly twice" is 365 against 194 | The same reruns; a scene changes its length; the owner settles how the names are said | The video's numbers and its scene list |
+| IPEN on the website | `_pkgdown.yml` (logo before the title, footer line), the homepage's line above the headline and closing band, `pkgdown/assets/img/ipen-logo.svg` and `ipen-mark.svg` | Copies of IPEN.Page's brand files and wording of 30 Dec (`ipen_page` at `91e15c2`) | IPEN.Page changes its logo, motto, address or the name or address of ESEasy; the first real pkgdown build shows whether `before_title` places the logo | The `ipen_page` repository's `brand/` folder and its home page |
 
 ## What changed
 
@@ -712,13 +791,15 @@ Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences 
 
 ## Changed files
 
-- `pkgdown/index.md` (the homepage, rewritten)
-- `pkgdown/extra.css` (new rules, among them the drawn sheet's on 30 Dec; nothing removed)
-- `_pkgdown.yml` (one menu entry)
+- `pkgdown/index.md` (the homepage, rewritten; on 30 Dec IPEN's line above the headline and the closing band)
+- `pkgdown/extra.css` (new rules, among them the drawn sheet's and the family look's on 30 Dec; nothing removed)
+- `_pkgdown.yml` (one menu entry; on 30 Dec IPEN's logo before the title and the footer's line)
+- `pkgdown/assets/img/ipen-logo.svg`, `pkgdown/assets/img/ipen-mark.svg` (new, 30 Dec: copies of IPEN.Page's logo and mark)
 - `vignettes/articles/why.Rmd` (new)
 - `notes/side-homepage.md` (this file)
 - `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
+- `notes/side-homepage-narration.md` (new, 30 Dec: the video's narration, both lengths, with start times)
 
-The launch video added nothing to the repository but its section in this file (29 Dec, night): the video and its pictures are in the owner's private artifact. The same night `pkgdown/index.md` and `vignettes/articles/why.Rmd` changed once more, in the six places that speak of the live Excel workbook. On 30 Dec the same two files changed again: the Excel limit and the sentences about a body's template and about LibreOffice went, simulations are named as covered, and the Why page's "What we checked" gained the workbooks' check. After the owner's go-ahead the same day, `pkgdown/index.md`, `pkgdown/extra.css` and `vignettes/articles/why.Rmd` changed once more: Excel at the front (a section of its own on the homepage, with one sheet of the workbook drawn in HTML and CSS; the first question and the comparison on the Why page), and three limits on both pages. The video gained its Excel scene in the owner's artifact; nothing of it is in the repository.
+The launch video added nothing to the repository but its section in this file (29 Dec, night): the video and its pictures are in the owner's private artifact. The same night `pkgdown/index.md` and `vignettes/articles/why.Rmd` changed once more, in the six places that speak of the live Excel workbook. On 30 Dec the same two files changed again: the Excel limit and the sentences about a body's template and about LibreOffice went, simulations are named as covered, and the Why page's "What we checked" gained the workbooks' check. After the owner's go-ahead the same day, `pkgdown/index.md`, `pkgdown/extra.css` and `vignettes/articles/why.Rmd` changed once more: Excel at the front (a section of its own on the homepage, with one sheet of the workbook drawn in HTML and CSS; the first question and the comparison on the Why page), and three limits on both pages. The video gained its Excel scene in the owner's artifact; nothing of it is in the repository. Later on 30 Dec: the family look (commit `e8e00ca`: `_pkgdown.yml`, `pkgdown/index.md`, `pkgdown/extra.css` and the two logo files), and, for the video's rebuild, only these notes and the narration file. Outside the repository, in the owner's artifacts: the video (its scenes, five pictures and IPEN's logo; the short as a second variant), the private preview page of the two site pages (updated with the family look), and the new guide document for the voice. The `ipen_page` repository was read and not changed.
 
-Nothing else was touched: no file in `R/`, `src/`, `tests/`, `.github/`, `.claude/`, and not `DECISIONS.md`, `NEWS.md`, `notes/progress.md`, `README.md` or the other articles. For the merge: both notes files move with the others (on main `notes/` is `dev/`); the Why page links to the survey's report at its place on main (`dev/surveys/tools-survey-2/REPORT.md`).
+Nothing else was touched: no file in `R/`, `src/`, `tests/`, `.github/`, `.claude/`, and not `DECISIONS.md`, `NEWS.md`, `notes/progress.md`, `README.md` or the other articles. For the merge: the three notes files move with the others (on main `notes/` is `dev/`); the Why page links to the survey's report at its place on main (`dev/surveys/tools-survey-2/REPORT.md`).
