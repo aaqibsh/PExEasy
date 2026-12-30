@@ -15,7 +15,8 @@
 # numbers, which the workbook does not replay): Live PSA holds PExEasy's
 # results of each sample, with the summary, acceptability curve and EVPI as
 # formulas; nothing is re-run.
-.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE) {
+.pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE,
+                         evsi = NULL) {
   if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
   if (fixed) {
     if (!is.null(psa)) {
@@ -24,6 +25,7 @@
                           list(cost = paste0(res, "B$", base$res_rows),
                                qaly = paste0(res, "C$", base$res_rows)), fixed = TRUE)
       .pex_xl_evppi(model, prep, wb, psa, part)
+      .pex_xl_evsi(model, prep, wb, psa, part, evsi)
     }
     return(invisible(NULL))
   }
@@ -37,7 +39,10 @@
   group_of <- integer(P)
   for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
   psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs)
-  if (!is.null(psa_part)) .pex_xl_evppi(model, prep, wb, psa, psa_part)
+  if (!is.null(psa_part)) {
+    .pex_xl_evppi(model, prep, wb, psa, psa_part)
+    .pex_xl_evsi(model, prep, wb, psa, psa_part, evsi)
+  }
   dsa_part <- if (!is.null(dsa)) .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of)
   # Each parameter's value in a run: the PSA's sample, else the DSA's value
   # (or, for another member of the run's Dirichlet group, its share of what

@@ -262,3 +262,248 @@
   sh$widths <- c(28, 14, 16, 16, 8, rep(15, max(0L, col - 5L)))
   invisible(sh)
 }
+
+# The EVSI ------------------------------------------------------------------------
+
+# The designs Live EVSI computes: those of pex_evsi() that inform one
+# parameter.
+.pex_xl_evsi_designs <- c("binary", "normal_known", "poisson", "gamma_known", "survival",
+                          "trial_survival")
+
+# The EVSI per person of each study size by the Gaussian approximation
+# (Jalal and Alarid-Escudero 2018) with a linear regression of the
+# incremental net benefits `inb` on the study's parameter `x` (its logarithm
+# for the survival designs), as Live EVSI computes it: the study's posterior
+# mean of the parameter is its mean plus sqrt(k) times each sample's distance
+# from it, k the share of the posterior's precision that the study gives (as
+# pex_evsi(method = "gaussian") has it), and the regression read there gives
+# the posterior mean net benefits. PExEasy's own method reads a smooth
+# regression instead. The gaps are measured from the strategy best on
+# average, as on Live EVPPI.
+.pex_xl_evsi_linear <- function(design, sizes, x, inb, sd, followup, rate) {
+  theta <- if (design %in% c("survival", "trial_survival")) log(x) else x
+  mu <- mean(theta)
+  v <- stats::var(theta)
+  m <- mean(x)
+  coef <- as.matrix(stats::lm.fit(cbind(1, theta), inb)$coefficients)
+  jstar <- which.max(c(0, colMeans(inb)))
+  per_size <- lapply(sizes, function(size) {
+    data_var <- switch(design,
+      binary = m * (1 - m) / size,
+      normal_known = ,
+      gamma_known = sd^2 / size,
+      poisson = m / (size * followup),
+      survival = 1 / (size * (1 - exp(-m * followup))),
+      trial_survival = 1 / (size * (1 - exp(-rate * followup))) +
+        1 / (size * (1 - exp(-rate * m * followup))))
+    k <- v / (v + data_var)
+    fitted <- cbind(1, mu + sqrt(k) * (theta - mu)) %*% coef
+    g <- cbind(0, fitted)
+    gap <- apply(g, 1L, max) - g[, jstar]
+    list(data_var = data_var, k = k, fitted = fitted, gap = gap, evsi = mean(gap))
+  })
+  list(theta = theta, mu = mu, v = v, m = m, coef = coef, jstar = jstar, sizes = per_size)
+}
+
+# The sheet Live EVSI of a live workbook given the result `evsi` of
+# pex_evsi() on its PSA: the EVSI per person at the threshold of the same
+# study (its design, parameter, sizes and the standard deviation, follow-up
+# and rate it took, which can be changed) by the Gaussian approximation with
+# a linear regression (.pex_xl_evsi_linear()), over Live PSA's results, with
+# PExEasy's own EVSI beside it as numbers. A study that informs several
+# parameters, or a parameter that does not vary in the PSA, leaves the sheet
+# out with the reason on About.
+.pex_xl_evsi <- function(model, prep, wb, psa, part, evsi) {
+  if (is.null(evsi)) return(invisible(NULL))
+  K <- length(prep$strategies)
+  design <- attr(evsi, "design")
+  par <- attr(evsi, "parameters")
+  why <- if (K < 2L) {
+    "the model has one strategy"
+  } else if (!isTRUE(design %in% .pex_xl_evsi_designs)) {
+    paste0("its study (", design, ") informs more than one parameter or is a design of its own, ",
+           "which the Gaussian approximation of the workbook does not take")
+  } else if (length(par) != 1L || !par %in% names(part$cols)) {
+    "its parameter does not vary in the PSA"
+  }
+  if (!is.null(why)) {
+    wb$about[["Live EVSI"]] <- paste0("Left out: the EVSI given, as ", why, ".")
+    return(invisible(NULL))
+  }
+  n <- nrow(psa$params)
+  sizes <- evsi$n
+  S <- length(sizes)
+  L1 <- K - 1L
+  if (as.double(n) * (2L + L1 + S * (L1 + 1L)) > .pex_xl_evppi_cells) {
+    wb$about[["Live EVSI"]] <- paste0("Left out: the EVSI of ", n, " samples and ", S,
+                                      " study sizes would need too many cells.")
+    return(invisible(NULL))
+  }
+  wtp <- model$settings$wtp
+  ic <- match(.pex_comparator(model), prep$strategies)
+  others <- setdiff(seq_len(K), ic)
+  nmb <- wtp * psa$qaly - psa$cost
+  inb <- nmb[, others, drop = FALSE] - nmb[, ic]
+  x <- psa$params[, par]
+  sd <- attr(evsi, "sd")
+  followup <- attr(evsi, "followup")
+  rate <- attr(evsi, "rate")
+  vals <- .pex_xl_evsi_linear(design, sizes, x, inb, sd, followup, rate)
+  log_scale <- design %in% c("survival", "trial_survival")
+  population <- attr(evsi, "population") %||% 1
+
+  sh <- .pex_xl_new(wb, "Live EVSI", paste(
+    "Live: the EVSI of the study at the threshold by the Gaussian approximation with a linear",
+    "regression, over Live PSA's results, with PExEasy's EVSI beside it."))
+  r0 <- .pex_xl_heading(sh, "Live EVSI", c(
+    paste0("The expected value of sample information per person at the threshold of a study (",
+           design, ") of ", par, ", by the Gaussian approximation (Jalal and Alarid-Escudero ",
+           "2018) with a linear regression of the incremental net benefits on ",
+           if (log_scale) paste0("the logarithm of ", par) else par, "."),
+    paste0("PExEasy's own EVSI (pex_evsi(method = \"", attr(evsi, "method") %||% "regression",
+           "\")) follows curves that a straight line does not, so its numbers, beside, differ."),
+    paste("Change a study size or the study's inputs below, the threshold in Settings or the",
+          "PSA's results (Live PSA) and the EVSI follows.")))
+  bold <- .pex_xl_style[["bold"]]
+  hdr <- .pex_xl_style[["header"]]
+  money <- .pex_xl_style[["money"]]
+  inp <- .pex_xl_style[["input"]]
+  L <- function(col) .pex_xlsx_columns(col)
+  ref <- function(sheet, col, row) paste0(.pex_xl_sheet_name(sheet), "!$", L(col), "$", row)
+  abs_cell <- function(row, col) paste0("$", L(col), "$", row)
+
+  # The study's inputs, and the parameter's mean and its scale's mean and
+  # variance.
+  i0 <- r0 + 1L
+  .pex_xl_put(sh, i0, 1:2, txt = c("Design", design))
+  .pex_xl_put(sh, i0 + 1L, 1:2, txt = c("Parameter", par))
+  inputs <- list()
+  row <- i0 + 2L
+  add_input <- function(label, value, what) {
+    .pex_xl_put(sh, row, 1L, txt = label)
+    .pex_xl_put(sh, row, 2L, num = value, style = inp)
+    inputs[[what]] <<- abs_cell(row, 2L)
+    row <<- row + 1L
+  }
+  if (design %in% c("normal_known", "gamma_known")) {
+    add_input("Standard deviation of an observation", sd, "sd")
+  }
+  if (design %in% c("poisson", "survival", "trial_survival")) {
+    add_input("Follow-up, years", followup, "followup")
+  }
+  if (design == "trial_survival") add_input("Comparator's rate, per year", rate, "rate")
+
+  # Where the parts go: the statistics, the coefficients, the sizes, then the
+  # samples.
+  stats_row <- row
+  cr <- stats_row + 3L
+  t0 <- cr + 6L
+  trows <- t0 + seq_len(S)
+  W <- max(trows) + 2L
+  # The samples: the parameter on its scale and each strategy's incremental
+  # net benefit, from Live PSA.
+  rows <- W + seq_len(n)
+  first <- min(rows)
+  last <- max(rows)
+  rng <- function(col) paste0("$", L(col), "$", first, ":$", L(col), "$", last)
+  xs <- vapply(seq_len(n), function(i) {
+    sub("\\$(\\d+):.*$", paste0("$", part$srows[i]), part$cols[[par]])
+  }, "")
+  .pex_xl_put(sh, W, 1:2, style = hdr,
+              txt = c("Sample", if (log_scale) paste0("Logarithm of ", par) else par))
+  .pex_xl_put(sh, rows, 1L, num = seq_len(n))
+  .pex_xl_put(sh, rows, 2L, num = vals$theta,
+              formula = if (log_scale) paste0("LN(", xs, ")") else xs)
+  inb_cols <- 2L + seq_len(L1)
+  .pex_xl_put(sh, W, inb_cols, style = hdr,
+              txt = paste0(prep$strategies[others], ": incremental net benefit"))
+  ps <- part$sheet
+  for (j in seq_len(L1)) {
+    .pex_xl_put(sh, rows, inb_cols[j], num = inb[, j], style = money,
+                formula = paste0(ref(ps, part$nb_cols[others[j]], part$rows), "-",
+                                 ref(ps, part$nb_cols[ic], part$rows)))
+  }
+  .pex_xl_put(sh, stats_row, 1L, txt = paste0("Mean of ", par))
+  .pex_xl_put(sh, stats_row, 2L, num = vals$m, formula = paste0("AVERAGE(", part$cols[[par]], ")"))
+  .pex_xl_put(sh, stats_row + 1L, 1L,
+              txt = paste0("Mean of ", if (log_scale) "its logarithm" else par))
+  .pex_xl_put(sh, stats_row + 1L, 2L, num = vals$mu, formula = paste0("AVERAGE(", rng(2L), ")"))
+  .pex_xl_put(sh, stats_row + 2L, 1L,
+              txt = paste0("Variance of ", if (log_scale) "its logarithm" else par))
+  .pex_xl_put(sh, stats_row + 2L, 2L, num = vals$v, formula = paste0("VAR(", rng(2L), ")"))
+  m_cell <- abs_cell(stats_row, 2L)
+  mu_cell <- abs_cell(stats_row + 1L, 2L)
+  v_cell <- abs_cell(stats_row + 2L, 2L)
+  # Each strategy's intercept and slope, its mean incremental net benefit
+  # (the comparator's 0) and the strategy best on average.
+  .pex_xl_put(sh, cr, 1L, txt = "By strategy", style = bold)
+  .pex_xl_put(sh, cr + 1:3, 1L, txt = c("Intercept", "Slope", "Mean incremental net benefit"))
+  .pex_xl_put(sh, cr, 2L, txt = paste0(prep$strategies[ic], " (comparator)"))
+  .pex_xl_put(sh, cr, 2L + seq_len(L1), txt = prep$strategies[others])
+  for (j in seq_len(L1)) {
+    lin_j <- paste0("LINEST(", rng(inb_cols[j]), ",", rng(2L), ",TRUE,FALSE)")
+    .pex_xl_put(sh, cr + 1:2, 2L + j, num = vals$coef[, j],
+                formula = paste0("INDEX(", lin_j, ",1,", 2:1, ")"))
+  }
+  .pex_xl_put(sh, cr + 3L, 2L, num = 0, style = money)
+  .pex_xl_put(sh, cr + 3L, 2L + seq_len(L1), num = colMeans(inb), style = money,
+              formula = paste0("AVERAGE(", vapply(inb_cols, rng, ""), ")"))
+  mean_row <- paste0("$B$", cr + 3L, ":$", L(1L + K), "$", cr + 3L)
+  .pex_xl_put(sh, cr + 4L, 1L, txt = "Best on average (number)", style = bold)
+  .pex_xl_put(sh, cr + 4L, 2L, num = vals$jstar,
+              formula = paste0("MATCH(MAX(", mean_row, "),", mean_row, ",0)"))
+  star <- paste0("$B$", cr + 4L)
+
+  # The study sizes, each one's data variance, share k and EVSI.
+  at <- attr(evsi, "wtp")
+  .pex_xl_put(sh, t0, 1:5, style = hdr,
+              txt = c("Study size", "Variance of the study's data", "Share of the precision (k)",
+                      "EVSI per person",
+                      paste0("PExEasy's EVSI per person (", attr(evsi, "method") %||% "regression",
+                             if (!is.null(at) && !isTRUE(all.equal(at, wtp))) {
+                               paste0(", at a threshold of ", format(at, big.mark = ","))
+                             }, ")")))
+  .pex_xl_put(sh, trows, 1L, num = sizes, style = inp)
+  size <- paste0("$A", trows)
+  var_f <- switch(design,
+    binary = paste0(m_cell, "*(1-", m_cell, ")/", size),
+    normal_known = ,
+    gamma_known = paste0(inputs$sd, "^2/", size),
+    poisson = paste0(m_cell, "/(", size, "*", inputs$followup, ")"),
+    survival = paste0("1/(", size, "*(1-EXP(-", m_cell, "*", inputs$followup, ")))"),
+    trial_survival = paste0("1/(", size, "*(1-EXP(-", inputs$rate, "*", inputs$followup,
+                            ")))+1/(", size, "*(1-EXP(-", inputs$rate, "*", m_cell, "*",
+                            inputs$followup, ")))"))
+  .pex_xl_put(sh, trows, 2L, num = vapply(vals$sizes, \(s) s$data_var, 0), formula = var_f)
+  .pex_xl_put(sh, trows, 3L, num = vapply(vals$sizes, \(s) s$k, 0), style = .pex_xl_style[["prob"]],
+              formula = paste0(v_cell, "/(", v_cell, "+$B", trows, ")"))
+  .pex_xl_put(sh, trows, 5L, num = evsi$evsi / population, style = money)
+  # Each size's columns: the fitted incremental net benefits at the study's
+  # posterior means, and the gap.
+  col <- max(inb_cols)
+  for (s in seq_len(S)) {
+    c_fit <- col + seq_len(L1)
+    c_gap <- col + L1 + 1L
+    .pex_xl_put(sh, W, c(c_fit, c_gap), style = hdr,
+                txt = c(paste0("Size ", sizes[s], ", ", prep$strategies[others],
+                               ": posterior mean incremental net benefit"), "Gap"))
+    shrunk <- paste0("(", mu_cell, "+SQRT($C$", trows[s], ")*($B", rows, "-", mu_cell, "))")
+    for (j in seq_len(L1)) {
+      .pex_xl_put(sh, rows, c_fit[j], num = vals$sizes[[s]]$fitted[, j], style = money,
+                  formula = paste0(abs_cell(cr + 1L, 2L + j), "+", abs_cell(cr + 2L, 2L + j),
+                                   "*", shrunk))
+    }
+    fcells <- matrix(vapply(c_fit, \(cc) paste0(L(cc), rows), character(n)), n, L1)
+    gap_f <- apply(fcells, 1L, function(v) {
+      paste0("MAX(0,", paste(v, collapse = ","), ")-CHOOSE(", star, ",0,",
+             paste(v, collapse = ","), ")")
+    })
+    .pex_xl_put(sh, rows, c_gap, num = vals$sizes[[s]]$gap, style = money, formula = gap_f)
+    .pex_xl_put(sh, trows[s], 4L, num = vals$sizes[[s]]$evsi,
+                style = .pex_xl_style[["result_money"]],
+                formula = paste0("AVERAGE(", rng(c_gap), ")"))
+    col <- c_gap
+  }
+  sh$widths <- c(30, 18, 16, 16, 18, rep(15, max(0L, col - 5L)))
+  invisible(sh)
+}

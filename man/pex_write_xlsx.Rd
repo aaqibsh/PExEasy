@@ -18,7 +18,8 @@ pex_write_xlsx(
   headroom = NULL,
   implementation = NULL,
   mdp = NULL,
-  live = FALSE
+  live = FALSE,
+  evsi = NULL
 )
 }
 \arguments{
@@ -51,6 +52,9 @@ this model: its tables, and for \code{\link[=pex_mdp]{pex_mdp()}}'s with \code{l
 
 \item{live}{\code{TRUE} to add the live sheets, which compute the model with Excel
 formulas (see Details).}
+
+\item{evsi}{Optional result of \code{\link[=pex_evsi]{pex_evsi()}} on \code{psa}, for the live
+workbook: its study, as Live EVSI computes it (see Details).}
 }
 \value{
 \code{file}, invisibly: the name it was written to, an .xlsm for a
@@ -172,7 +176,15 @@ the EVPI from 0 to twice the threshold, and Live EVPPI the EVPPI at the
 threshold of every parameter that varies in the PSA and of each parameter
 group, by the two of \code{\link[=pex_evppi]{pex_evppi()}}'s methods that formulas compute:
 binning (single parameters) and a linear regression (D384, stage 8; the
-default smooth regression gives other numbers). The workbook calculates
+default smooth regression gives other numbers). With \code{evsi}, a result of
+\code{\link[=pex_evsi]{pex_evsi()}} on \code{psa} for a study that informs one parameter, Live EVSI
+gives the study's EVSI per person at the threshold for each of its sizes by
+the Gaussian approximation (Jalal and Alarid-Escudero 2018) with a linear
+regression of the incremental net benefits on the parameter (its logarithm
+for the survival designs), the sizes and the study's standard deviation,
+follow-up and rate as inputs, and PExEasy's own EVSI beside it: an
+alternative to PExEasy's methods, which follow curves that a straight line
+does not, so the two differ. The workbook calculates
 automatically except its data tables, which Excel recalculates when F9 is
 pressed; until then they hold PExEasy's own results.
 

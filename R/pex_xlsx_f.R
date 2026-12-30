@@ -117,7 +117,15 @@
 #' threshold of every parameter that varies in the PSA and of each parameter
 #' group, by the two of [pex_evppi()]'s methods that formulas compute:
 #' binning (single parameters) and a linear regression (D384, stage 8; the
-#' default smooth regression gives other numbers). The workbook calculates
+#' default smooth regression gives other numbers). With `evsi`, a result of
+#' [pex_evsi()] on `psa` for a study that informs one parameter, Live EVSI
+#' gives the study's EVSI per person at the threshold for each of its sizes by
+#' the Gaussian approximation (Jalal and Alarid-Escudero 2018) with a linear
+#' regression of the incremental net benefits on the parameter (its logarithm
+#' for the survival designs), the sizes and the study's standard deviation,
+#' follow-up and rate as inputs, and PExEasy's own EVSI beside it: an
+#' alternative to PExEasy's methods, which follow curves that a straight line
+#' does not, so the two differ. The workbook calculates
 #' automatically except its data tables, which Excel recalculates when F9 is
 #' pressed; until then they hold PExEasy's own results.
 #'
@@ -174,6 +182,8 @@
 #' @param template `TRUE` for a template of the model's inputs (see Details).
 #' @param live `TRUE` to add the live sheets, which compute the model with Excel
 #'   formulas (see Details).
+#' @param evsi Optional result of [pex_evsi()] on `psa`, for the live
+#'   workbook: its study, as Live EVSI computes it (see Details).
 #' @return `file`, invisibly: the name it was written to, an .xlsm for a
 #'   workbook with macros.
 #' @seealso [pex_report()] for a report of the model and its analyses,
@@ -186,7 +196,7 @@
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
-                           implementation = NULL, mdp = NULL, live = FALSE) {
+                           implementation = NULL, mdp = NULL, live = FALSE, evsi = NULL) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
@@ -197,7 +207,8 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # A system dynamics model has a workbook of its own (D384).
   if (inherits(model, "pex_sd_model")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
-                                             dcea, price_curve, headroom, implementation, mdp),
+                                             dcea, price_curve, headroom, implementation, mdp,
+                                             evsi),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a system dynamics model's workbook takes only 'model', 'file' ",
            "and 'live'.", call. = FALSE)
@@ -217,7 +228,8 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # So has a Bayesian network or influence diagram (D384).
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
-                                             dcea, price_curve, headroom, implementation, mdp),
+                                             dcea, price_curve, headroom, implementation, mdp,
+                                             evsi),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a network's workbook takes only 'model', 'file' and 'live'.",
            call. = FALSE)
@@ -240,12 +252,18 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     stop("pex_write_xlsx(): 'mdp' must be a result of pex_mdp(), pex_pomdp() or pex_rl() for ",
          "this model.", call. = FALSE)
   }
+  if (!is.null(evsi) && !(is.data.frame(evsi) && !is.null(attr(evsi, "design")) &&
+                          !is.null(psa))) {
+    stop("pex_write_xlsx(): 'evsi' must be a result of pex_evsi() on 'psa', given too.",
+         call. = FALSE)
+  }
   res <- pex_run(model)
   bytes <- .pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
-                                           implementation = implementation, mdp = mdp),
+                                           implementation = implementation, mdp = mdp,
+                                           evsi = evsi),
                               live = live)
   # A workbook with macro functions is an .xlsm, which Excel opens only by
   # that extension.
@@ -270,7 +288,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # The live sheets (D384) compute the model of the analyses, after the
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
-                      sheets$Settings, dsa, psa, extra$dcea, extra$mdp)
+                      sheets$Settings, dsa, psa, extra$dcea, extra$mdp, extra$evsi)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",

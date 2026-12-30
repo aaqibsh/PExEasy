@@ -611,6 +611,23 @@ sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
              sick_sicker_time = 5L, ssd_sim = 6L, sick_sicker = 100L, screening_tree = 100L)
 
+# Models written with a PSA and an EVSI of pex_evsi() (stage 8b): Live EVSI
+# against the R computation of its own method, for each design it takes.
+evsi_cases <- list(
+  cancer_psm_evsi_trial = list(base = "cancer_psm", n_sim = 100L, parameter = "hr_os",
+                               design = "trial_survival", n = c(50, 200, 1000), followup = 2,
+                               rate = 0.3),
+  cancer_psm_evsi_binary = list(base = "cancer_psm", n_sim = 100L, parameter = "u_pf",
+                                design = "binary", n = c(10, 100)),
+  cancer_psm_evsi_gamma = list(base = "cancer_psm", n_sim = 100L, parameter = "c_pd",
+                               design = "gamma_known", n = c(10, 100), sd = 300),
+  sick_sicker_evsi_survival = list(base = "sick_sicker", n_sim = 100L, parameter = "r_HS1",
+                                   design = "survival", n = c(25, 250), followup = 2),
+  sick_sicker_evsi_poisson = list(base = "sick_sicker", n_sim = 100L, parameter = "r_S1H",
+                                  design = "poisson", n = c(25, 250), followup = 1),
+  sick_sicker_evsi_normal = list(base = "sick_sicker", n_sim = 100L, parameter = "u_S1",
+                                 design = "normal_known", n = c(10, 100), sd = 0.1))
+
 # A copy of a workbook with the value of a cell of a sheet of values changed.
 set_value <- function(file, sheet, ref, value) {
   dir <- tempfile("set_")
@@ -679,6 +696,8 @@ check <- function(ex) {
                                        change$parameter, change$value, res$worst, res$status)))
   }
   base_name <- sub("_(runs|dcea|mdp)$", "", ex)
+  espec <- evsi_cases[[ex]]
+  if (!is.null(espec)) base_name <- espec$base
   margs <- mdp_args[[base_name]]
   if (!is.null(margs)) base_name <- margs$base
   is_sd <- startsWith(ex, "sd_")
@@ -696,6 +715,12 @@ check <- function(ex) {
   written <- tryCatch({
     if (is_net) {
       writeBin(.pex_net_xlsx(m, TRUE, evidence = net_extra[[ex]]$evidence), orig)
+    } else if (!is.null(espec)) {
+      psa <- pex_run_psa(m, n_sim = espec$n_sim, seed = 11)
+      ev <- do.call(pex_evsi, c(list(psa, espec$parameter, espec$design, n = espec$n,
+                                     method = "gaussian"),
+                                espec[intersect(names(espec), c("sd", "followup", "rate"))]))
+      orig <- pex_write_xlsx(m, orig, psa = psa, evsi = ev, live = TRUE)
     } else if (grepl("_runs$", ex)) {
       orig <- pex_write_xlsx(m, orig, dsa = if (!is_sim) pex_run_dsa(m),
                              psa = pex_run_psa(m, n_sim = runs[[base_name]], seed = 11),
@@ -732,7 +757,7 @@ check <- function(ex) {
   # the net benefits are: on Live EVPPI each cell is compared at the scale of
   # its column's largest value.
   scale <- abs(a$num)
-  voi <- num & a$sheet %in% "Live EVPPI"
+  voi <- num & a$sheet %in% c("Live EVPPI", "Live EVSI")
   if (any(voi)) {
     column <- paste(a$sheet, sub("[0-9]+$", "", a$ref))
     top <- tapply(abs(a$num[voi]), column[voi], max)
@@ -861,7 +886,7 @@ if (!length(examples)) {
   examples <- c(Filter(function(n) pex_example(n)$type %in% c("markov", "psm", "decision_tree",
                                                                "des"),
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
-                paste0(names(runs), "_runs"),
+                paste0(names(runs), "_runs"), names(evsi_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }

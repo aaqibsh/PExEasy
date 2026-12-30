@@ -209,6 +209,12 @@ Stage 8a: the EVPPI in the workbook (30 December 2026).
 - Result (30 December 2026): the nine PSA cases passed cell by cell (worst relative difference 3.4e-11); test-pex_xlsx_live_runs_f.R 11 passed (one new test), test-pex_xlsx_sim_f.R 82 passed.
 - Next: 8b, the EVSI by the Gaussian approximation with a linear regression (an alternative: PExEasy's reads a smooth regression), and 8c, a simulation's PSA run again by the macro.
 
+Stage 8b: the EVSI in the workbook, an alternative (30 December 2026).
+- Plan: Live EVSI from a pex_evsi() result passed to pex_write_xlsx() (and by the app's live download), for designs that inform one parameter: the Gaussian approximation as pex_evsi(method = "gaussian") forms the posterior means, with a linear regression in place of the smooth one; sizes and the study's inputs live; PExEasy's EVSI beside it. Checks: six studies in tools/check_xlsx_live.R (each single-parameter design).
+- Built: .pex_xl_evsi_linear() (the method in R) and .pex_xl_evsi() in R/pex_xlsx_live_voi_f.R; `evsi` in pex_write_xlsx(), .pex_xlsx_workbook(), .pex_xlsx_live() and .pex_xl_runs(); the app passes evsi_current().
+- Result (30 December 2026): the six studies passed cell by cell (worst relative difference 3.4e-11); test-pex_xlsx_live_runs_f.R 19 passed (one new test). Against PExEasy's own: 17 against 12 at 200 people, 65 against 51 at 1,000 on cancer_psm's hazard ratio (D384).
+- Next: 8c, a simulation's PSA run again by the macro with the base case's random numbers.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

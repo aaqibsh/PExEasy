@@ -51,3 +51,31 @@ test_that("a live workbook gives the EVPPI by binning and by a linear regression
   sx <- .pex_xlsx_live(s, "About", .pex_xlsx_settings(s), psa = pex_run_psa(s, n_sim = 4, seed = 11))
   expect_true(all(c("Live PSA samples", "Live EVPPI") %in% names(sx$sheets)))
 })
+
+test_that("a live workbook gives a study's EVSI by the Gaussian approximation (D384, stage 8)", {
+  m <- pex_example("cancer_psm")
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  ev <- pex_evsi(psa, "hr_os", "trial_survival", n = c(50, 500), followup = 2, rate = 0.3,
+                 method = "gaussian")
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), psa = psa, evsi = ev)
+  expect_true("Live EVSI" %in% names(x$sheets))
+  d <- do.call(rbind, lapply(x$sheets[["Live EVSI"]]$parts, as.data.frame))
+  head <- d$row[d$col == 1L & d$txt %in% "Study size"]
+  sizes <- d[d$row %in% (head + 1:2), ]
+  at <- function(col) sizes$num[sizes$col == col][order(sizes$row[sizes$col == col])]
+  expect_identical(at(1L), c(50, 500))
+  expect_identical(at(5L), ev$evsi)
+  ic <- match(.pex_comparator(m), psa$strategies)
+  nmb <- m$settings$wtp * psa$qaly - psa$cost
+  want <- .pex_xl_evsi_linear("trial_survival", c(50, 500), psa$params[, "hr_os"],
+                              nmb[, -ic, drop = FALSE] - nmb[, ic], NULL, 2, 0.3)
+  expect_identical(at(4L), vapply(want$sizes, \(s) s$evsi, 0))
+  expect_true(all(diff(at(4L)) >= 0) && any(startsWith(d$formula, "LN(")))
+  bad <- ev
+  attr(bad, "design") <- "trial_normal"
+  x2 <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), psa = psa, evsi = bad)
+  expect_false("Live EVSI" %in% names(x2$sheets))
+  expect_match(x2$about[["Live EVSI"]], "informs more than one parameter")
+  expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), evsi = ev, live = TRUE),
+               "'evsi' must be a result of pex_evsi() on 'psa'", fixed = TRUE)
+})
