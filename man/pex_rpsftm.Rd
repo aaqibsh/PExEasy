@@ -38,9 +38,11 @@ time, for recensoring; without it the times are not recensored.}
 A list of class \code{pex_rpsftm}: \code{psi}, \code{acceleration} (exp(psi), the
 factor by which the treatment shortens or lengthens time to the event:
 below 1 when it extends survival), \code{lower} and \code{upper} (the 95\% interval
-of psi, \code{NA} outside \code{interval}), \code{switchers} (control patients with time
-on treatment) and \code{data}, the data with the columns \code{adjusted_time} and
-\code{adjusted_event}.
+of psi, \code{NA} outside \code{interval}), \code{hazard_ratio} (of the experimental arm
+against the control arm without switching, from a Cox model of the
+adjusted data; its interval from \code{\link[=pex_switching_bootstrap]{pex_switching_bootstrap()}}),
+\code{switchers} (control patients with time on treatment) and \code{data}, the
+data with the columns \code{adjusted_time} and \code{adjusted_event}.
 }
 \description{
 The rank-preserving structural failure time model (RPSFTM; Robins and
@@ -67,5 +69,6 @@ Latimer NR, Abrams KR. NICE DSU Technical Support Document 16: adjusting
 survival time estimates in the presence of treatment switching. 2014.
 }
 \seealso{
+\code{\link[=pex_two_stage]{pex_two_stage()}}, \code{\link[=pex_ipcw]{pex_ipcw()}}, \code{\link[=pex_switching_bootstrap]{pex_switching_bootstrap()}},
 \code{\link[=pex_fit_survival]{pex_fit_survival()}}
 }

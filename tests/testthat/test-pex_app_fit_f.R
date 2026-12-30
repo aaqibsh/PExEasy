@@ -1041,3 +1041,37 @@ test_that("the fit page keeps its link, cure covariates, shape and upper time in
   expect_true(all(c("fit_upper", "fit_link", "fit_cure_covariates", "fit_group_shape") %in%
                     names(.pex_fit_session_inputs)))
 })
+
+test_that("the fit page adjusts for treatment switching by IPCW and bootstraps it (L44)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  set.seed(2)
+  n <- 400
+  d <- data.frame(arm = rep(c("control", "new"), each = n / 2), frail = rbinom(n, 1, 0.4))
+  death <- rexp(n, 0.3 * exp(0.8 * d$frail) * ifelse(d$arm == "new", 0.6, 1))
+  sw <- rexp(n, 0.4 * exp(1.2 * d$frail))
+  gone <- d$arm == "control" & sw < death
+  death[gone] <- sw[gone] + (death[gone] - sw[gone]) / 0.6
+  d$time <- pmin(death, 5)
+  d$event <- as.numeric(death <= 5)
+  d$switched_at <- ifelse(gone & sw < d$time, sw, NA)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(d, path, row.names = FALSE)
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "trial.csv"))
+    session$setInputs(fit_time = "time", fit_event = "event", sw_method = "ipcw", sw_arm = "arm",
+                      sw_experimental = "new", sw_switch_time = "switched_at",
+                      sw_covs = "frail", sw_interval = 0.1, sw_eligible = "", sw_run = 1)
+    expect_match(output$sw_result$html, "control patients switched and are censored then",
+                 fixed = TRUE)
+    session$setInputs(sw_boot_n = 10, sw_boot = 1)
+    expect_match(output$sw_boot_result$html, "From 10 resamples: hazard ratio", fixed = TRUE)
+    session$setInputs(sw_use = 1)
+    expect_true(all(c("ipcw_start", "ipcw_weight") %in% names(fit_page$data())))
+    expect_gt(nrow(fit_page$data()), n)
+    session$setInputs(sw_method = "rpsftm", sw_treated = "", sw_run = 2)
+    expect_match(output$sw_result$html, "the time on treatment", fixed = TRUE)
+  })
+})

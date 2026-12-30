@@ -260,6 +260,45 @@ Stage 10c: a policy by what is seen, live (30 December 2026).
 - Found: LibreOffice's Basic shares assigned arrays (a ReDim of the same bounds clears both); fixed by copying.
 - Result (30 December 2026): five POMDP cases passed in LibreOffice (to 4.5e-15); RL cases passed again after the shared reader; test-pex_xlsx_live_policy_f.R 11 passed.
 
+## Before the testing pass (30 December 2026)
+
+The owner: "work on the other things that you think can be done before the
+testing pass". Claude's order: item 86, item 88, gaps L44, L34 and L42/L47;
+the "i" buttons (item 73) and `extract_from_reactions()` (L25) turned out to
+be done already.
+
+### Item 86: the engine profiled
+
+- Every cohort example's base case runs in under 0.1 s; 5,000-sample PSAs
+  take under 3.5 s (sick_sicker_time, with a 75-cycle tunnel, the slowest);
+  a 600-cycle model's 2,000-sample PSA takes 2.6 s with no line of the
+  engine above 10% of the time.
+- Tried: the tunnel loop on the occupied cycles only (`.rowSums()` over the
+  first w columns, the shift by `c()`). The 14 cohort examples' results,
+  PSAs, traces, matrices and rewards were identical before and after
+  (`identical()`), but not faster: R copies the columns it narrows to.
+  Smaller chunks of runs did not help either. No change made; compiled code
+  would break the web build's one source.
+
+### L44: IPCW and the bootstrap of adjustments for switching (D386)
+
+- Plan: `.pex_cox()` (Breslow, weights, (start, stop] rows, robust variance
+  by patient) in base R; `pex_ipcw()`; the hazard ratio of the adjusted data
+  in `pex_rpsftm()` and `pex_two_stage()`, which keep their arguments;
+  `pex_switching_bootstrap()` for the three; the fit page's card for the
+  three methods and the bootstrap.
+- Found while building, by simulation: a time-only logistic numerator
+  fitted on the eligible periods undid the correction (it conditions on
+  eligibility); the numerator is now the Kaplan-Meier share not yet
+  switched. Switching at the moment of becoming eligible is a regression of
+  its own, as one model for it and for later switching over-corrected (log
+  hazard ratio -1.15 against -0.38). Long periods understate the weights
+  when many switch in them: a warning above 10% in many periods.
+- Checks: `.pex_cox()` against survival::coxph() to 1e-13; three simulation
+  studies (D386). Tests run once: test-pex_switching_f.R (31 expectations),
+  the RPSFTM block of test-pex_fit_survival_f.R, the new block of
+  test-pex_app_fit_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

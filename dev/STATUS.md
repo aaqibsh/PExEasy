@@ -42,7 +42,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
   linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the
-  other things that you think can be done before the testing pass").
+  other things that you think can be done before the testing pass"): item
+  86 profiled with no change, as the engine runs near R's speed (base cases
+  under 0.1 s); gap L44 built, `pex_ipcw()` and the bootstrap of the three
+  adjustments for treatment switching, in R and on the fit page (D386); the
+  "i" buttons (item 73) and `extract_from_reactions()` (L25) were already
+  done. Next: item 88, then gaps L34 and L42/L47.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in
@@ -109,10 +114,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - [MASTER.md](MASTER.md), the master list, is the plan (items numbered for
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
-- Nothing waits on the owner's choice. After the testing pass: items 86 and
-  88. After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues
-  collect others' bugs and ideas; an item
-  gets an issue only if others could help (D379 9C).
+- Nothing waits on the owner's choice. Before the testing pass: item 88.
+  After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
+  others' bugs and ideas; an item gets an issue only if others could help
+  (D379 9C).
 - Never: infectious-disease or transmission models; meta-analysis and
   evidence synthesis (a separate project); other languages (74); templates
   of published disease models (7).
@@ -123,16 +128,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - WARDEN's own functions used directly in R: `draw_tte()`'s normal draws and
   the directions of `beta_tx` are WARDEN's design (D114, D170);
   `rpoisgamma()` and `draw_tte()` give R's own messages for text; draws'
-  parameters are checked for the first patient only (D126);
-  `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`.
+  parameters are checked for the first patient only (D126).
 - Mori for the parallel engine was evaluated and not used (D332).
 - Found while building stage 4c, for the testing pass ([progress.md](progress.md)):
   a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error.
   (The summary's clash with an outcome named cost, and the side chat's
   "figure margins too large" in the PSA table, two outputs with one name,
   were fixed on 29 December.)
-- To do: definitions behind the "i" buttons (after v1); the old plan's 5.4,
-  postponed (D143; [archive/plan-2026.md](archive/plan-2026.md)).
+- To do: the old plan's 5.4, postponed (D143;
+  [archive/plan-2026.md](archive/plan-2026.md)).
 
 ## Tests not written yet
 
