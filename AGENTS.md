@@ -158,6 +158,14 @@ Write high quality, efficient code as if the code failing could imply human life
   Names in code, proper names and the titles of published works keep their
   spelling. `Rscript tools/dev/uk_spelling.R check` lists US spellings; the
   checks look at the lines a branch adds.
+- **Calls.** A choice that sets the direction or sets or shows a limit
+  (leaving out, refusing or deferring a feature, numbers where live formulas
+  were asked, a method whose answer differs from the app's) goes to the owner
+  first, with the options and Claude's opinion; smaller calls (names, layout,
+  code structure, tests, the order inside an agreed stage) Claude takes and
+  lists in its report (the owner, 30 December 2026: "Opine on the direction
+  defining and limit-showing things before doing, smaller calls you have to
+  take and present"; D385).
 - **Never.** Infectious-disease or transmission models; meta-analysis and
   evidence synthesis (a separate project); languages other than English in
   the app.
