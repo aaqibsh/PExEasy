@@ -20,8 +20,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   DSA, the population tables with a second key, access to care, the two-way
   DSA and threshold analysis, subgroups and scenarios, POMDPs and
   reinforcement learning, and where PExEasy's method cannot be copied (a
-  simulation's PSA re-run, the EVPPI and EVSI) an alternative whose numbers
-  differ, as the owner allowed on 30 December. After it, the work before
+  simulation's PSA re-run, the EVSI) an alternative whose numbers differ, as
+  the owner allowed on 30 December; the EVPPI needed none (stage 8a, 30
+  December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
+  linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the
   other things that you think can be done before the testing pass").
   Stages 1 to 6d (29 December): every

@@ -202,6 +202,13 @@ Stage 7c: linked patients (30 December 2026).
 - Built: PexGroups (found once per strategy, a heap sort by value then patient), PexGroupMembers, PexGroupCount, PexGroupOf (with Neumaier's sum and R's two-step mean), PexSignal; .pex_vb_group() translates the group functions, the signal row calls PexSignal, PEX_GROUP_SLOT and PexGroupLive() give the item of the groups; .pex_xl_sim_unsupported() no longer refuses linked patients.
 - Result (30 December 2026): in LibreOffice, by hand, carers_sim (400 patients, 800 rows) and the households variant (300 patients, 600 rows) the same as PExEasy patient by patient, kept values included; test-pex_xlsx_sim_f.R 82 passed and test-pex_xlsx_live_sheets_f.R 21 passed (three tests changed, below); tools/check_xlsx_live.R passed for carers_sim (1000 patients), carers_sim_groups, clinic_sim_sessions, clinic_sim_preempt, beds_sim, ssd_sim and ssd_streams_sim.
 
+Stage 8a: the EVPPI in the workbook (30 December 2026).
+- Plan: the owner allowed alternatives where PExEasy's method cannot be copied; for the EVPPI, two of pex_evppi()'s own methods are formulas (binning and the linear regression), so Live EVPPI gives their numbers exactly. Checks: the PSA cases of tools/check_xlsx_live.R, with sick_sicker (four strategies) and screening_tree added at 100 samples.
+- Built: R/pex_xlsx_live_voi_f.R, .pex_xl_evppi(): targets as pex_evppi()'s defaults (parameters with a distribution that vary, then the parameter groups); binning by RANK, COUNTIF, ROUNDUP and SUMIF; the linear regression by INDEX(LINEST()), with the columns lm.fit() keeps; gaps from the strategy best on average. .pex_xl_psa() writes Live PSA samples for a simulation too and returns its rows and net benefits' columns. The check tool compares Live EVPPI's cells at their column's scale.
+- Found: pex_evppi() orders its results by the EVPPI, so the sheet matches them by name.
+- Result (30 December 2026): the nine PSA cases passed cell by cell (worst relative difference 3.4e-11); test-pex_xlsx_live_runs_f.R 11 passed (one new test), test-pex_xlsx_sim_f.R 82 passed.
+- Next: 8b, the EVSI by the Gaussian approximation with a linear regression (an alternative: PExEasy's reads a smooth regression), and 8c, a simulation's PSA run again by the macro.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

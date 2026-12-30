@@ -28,3 +28,26 @@ test_that("a live workbook re-runs PExEasy's DSA and PSA by data tables (D384)",
   expect_match(paste(readLines(file.path(dir, "xl/workbook.xml"), warn = FALSE), collapse = ""),
                'calcMode="autoNoTable"', fixed = TRUE)
 })
+
+test_that("a live workbook gives the EVPPI by binning and by a linear regression (D384, stage 8)", {
+  m <- pex_example("cancer_psm")
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), psa = psa)
+  expect_true("Live EVPPI" %in% names(x$sheets))
+  d <- do.call(rbind, lapply(x$sheets[["Live EVPPI"]]$parts, as.data.frame))
+  head <- d$row[d$col == 1L & d$txt %in% "Parameter or group"]
+  rows <- d[d$row > head & d$row <= head + 11L, ]
+  lin <- pex_evppi(psa, wtp = m$settings$wtp, method = "linear")
+  bin <- pex_evppi(psa, wtp = m$settings$wtp, method = "binning")
+  at <- function(col) rows$num[rows$col == col][order(rows$row[rows$col == col])]
+  labels <- rows$txt[rows$col == 1L][order(rows$row[rows$col == 1L])]
+  expect_setequal(labels, lin$parameter)
+  expect_identical(at(4L), lin$evppi[match(labels, lin$parameter)])
+  expect_identical(at(3L), bin$evppi[match(labels, bin$parameter)])
+  expect_true(any(startsWith(d$formula, "RANK(")) && any(grepl("INDEX(LINEST(", d$formula,
+                                                                fixed = TRUE)))
+  s <- pex_example("ssd_sim")
+  s$settings$patients <- 3L
+  sx <- .pex_xlsx_live(s, "About", .pex_xlsx_settings(s), psa = pex_run_psa(s, n_sim = 4, seed = 11))
+  expect_true(all(c("Live PSA samples", "Live EVPPI") %in% names(sx$sheets)))
+})
