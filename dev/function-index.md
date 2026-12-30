@@ -670,10 +670,10 @@
 - `print.pex_two_stage()` [L178–188] *(exported)*: the time ratio and its interval
 - `.pex_cox()` [L197–274]: A Cox model by Newton-Raphson, in base R (L44): Breslow's handling of tied times, case weights, and (start, stop] rows, for people counted from an entry time or whose weights change over time
 - `.pex_switch_hr()` [L278–283]: The hazard ratio of the experimental arm in adjusted data (L44), from a Cox model
-- `pex_ipcw()` [L378–594] *(exported)*: IPCW for switching (L44, D386): periods per control patient, logistic regressions of switching (apart at eligibility), Kaplan-Meier stabilisation, weighted Cox hazard ratio, weighted rows for fits
-- `print.pex_ipcw()` [L600–609] *(exported)*: the hazard ratio, its robust interval and the weights' range
-- `pex_switching_bootstrap()` [L648–706] *(exported)*: repeats RPSFTM, two-stage or IPCW on patients resampled within arms; percentile intervals of the hazard ratio and the method's estimate
-- `print.pex_switching_bootstrap()` [L711–717] *(exported)*: the method, resamples and table of intervals
+- `pex_ipcw()` [L378–600] *(exported)*: IPCW for switching (L44, D386): periods per control patient, logistic regressions of switching (apart at eligibility), Kaplan-Meier stabilisation, weighted Cox hazard ratio, weighted rows for fits
+- `print.pex_ipcw()` [L606–615] *(exported)*: the hazard ratio, its robust interval and the weights' range
+- `pex_switching_bootstrap()` [L654–712] *(exported)*: repeats RPSFTM, two-stage or IPCW on patients resampled within arms; percentile intervals of the hazard ratio and the method's estimate
+- `print.pex_switching_bootstrap()` [L717–723] *(exported)*: the method, resamples and table of intervals
 
 **`R/pex_replace_f.R`** — Find and replace in a model's formulas (item 113, D341)
 - `.pex_formula_replacements()` [L10–61]: every formula that would change, with section, row, label, before, after and whether it can be read; whole names and numbers by token, other text literally
