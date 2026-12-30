@@ -11,11 +11,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   only, with the check `pkgdown` required (set by the owner). On 29
   December: UK spelling everywhere (D382) and the credit note as on
   IPEN.Page (D383), one pull request.
-- Done on 29 December: the live Excel model (MASTER item 72), before the
-  testing pass, as the owner chose on 29 December: every model type
-  formulas can express, DSA and PSA by Excel's data tables, simulations by
-  a macro that replays
-  PExEasy's random numbers, checked in LibreOffice here. It goes live in
+- Now: the live Excel model (MASTER item 72) built completely where
+  feasible, as the owner asked on 30 December (D385): simulations with
+  resources and linked patients in the macro (stage 7), then a
+  simulation's DSA, the population tables with a second key, access to
+  care, the two-way DSA and threshold analysis, subgroups and scenarios,
+  POMDPs and reinforcement learning. Stages 1 to 6d (29 December): every
+  model type formulas can express, DSA and PSA by Excel's data tables,
+  simulations by a macro that replays PExEasy's random numbers, checked in
+  LibreOffice here. It goes live in
   stages, a pull request each. Stage 1 (29 December): `pex_write_xlsx(live =
   TRUE)` and the app's button write Markov, partitioned survival and decision
   tree base cases; `tools/check_xlsx_live.R` matches LibreOffice cell by cell
@@ -59,8 +63,7 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   time; 6d, fourth part (29 December): changes at set times; 6d, fifth
   part (29 December): the PSA of a simulation on Live PSA, each sample's
   results as PExEasy's with the summary, acceptability curve and EVPI as
-  formulas. Stage 6d ends here: resources and linked patients are refused
-  (last or never).
+  formulas.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
   Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
