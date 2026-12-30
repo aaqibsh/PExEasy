@@ -35,7 +35,10 @@
 #'   `parameter` (a group's members joined by `" & "`), `description`, `bound`
 #'   (`"low"` or `"high"`), `value` (`NA` for a group), `strategy`, `cost`,
 #'   `qaly` and `ly`, and `unused`, the parameters with DSA values left out
-#'   because no formula uses them. Use [pex_tornado()].
+#'   because no formula uses them; with outcomes counted in their own units,
+#'   `outcomes` and `base_outcomes`, their totals as they are counted, a
+#'   column per outcome and a row per row of `runs` and `base`. Use
+#'   [pex_tornado()].
 #' @seealso [pex_dsa_fill_ranges()]
 #' @export
 #'
@@ -136,8 +139,11 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
   runs <- data.frame(parameter = character(0), description = character(0),
                      bound = character(0), value = numeric(0), strategy = character(0),
                      cost = numeric(0), qaly = numeric(0), ly = numeric(0))
+  # Each run's outcomes counted in their own units (L34), row by row as `runs`.
+  outcomes <- NULL
   if (nr > 0L) {
     out <- .pex_engine(.pex_prepare(model), pm, run_labels = labels)
+    outcomes <- .pex_counted_outcomes(out, model)
     runs <- data.frame(parameter = rep(rep(item_name, each = 2L), each = K),
                        description = rep(rep(item_desc, each = 2L), each = K),
                        bound = rep(bound, each = K), value = rep(value, each = K),
@@ -165,13 +171,16 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
         bound = c("low", "high")[b], value = f, strategy = model$strategies$name,
         cost = unname(res$cost[1L, ]), qaly = unname(res$qaly[1L, ]),
         ly = unname(res$ly[1L, ]), stringsAsFactors = FALSE))
+      outcomes <- rbind(outcomes, .pex_counted_outcomes(res, model))
     }
   }
   b <- chk$out
   base_df <- data.frame(strategy = model$strategies$name, cost = unname(b$cost[1L, ]),
                         qaly = unname(b$qaly[1L, ]), ly = unname(b$ly[1L, ]),
                         stringsAsFactors = FALSE)
-  structure(list(model = model, base = base_df, runs = runs, unused = unused), class = "pex_dsa")
+  structure(list(model = model, base = base_df, runs = runs, unused = unused,
+                 outcomes = outcomes, base_outcomes = .pex_counted_outcomes(b, model)),
+            class = "pex_dsa")
 }
 
 #' Tornado diagram data from a DSA
@@ -183,10 +192,14 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
 #' @param intervention Strategy of interest.
 #' @param comparator Comparator strategy; defaults to the model setting.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
-#'   `"icer"`, `"inc_cost"` or `"inc_qaly"`. ICERs are `NA` when the
-#'   incremental QALYs are 0, and an ICER tornado can mislead when the
-#'   incremental QALYs change sign.
+#'   `"icer"`, `"inc_cost"` or `"inc_qaly"`; with `natural`,
+#'   `"inc_outcome"`, the difference in that outcome, or `"cost_per_outcome"`,
+#'   the incremental cost per outcome avoided (when fewer are better) or
+#'   gained (L34). ICERs and costs per outcome are `NA` when the difference
+#'   in the effect is 0, and can mislead when it changes sign.
 #' @param wtp Threshold for the INMB; defaults to the model setting.
+#' @param natural The name of an outcome counted in its own units, for the
+#'   outcomes `"inc_outcome"` and `"cost_per_outcome"`.
 #'
 #' @return A data frame with `parameter`, `description`, `low_value`,
 #'   `high_value`, `low_result`, `high_result`, `base_result` and `range`,
@@ -197,13 +210,15 @@ pex_run_dsa <- function(model, parameters = NULL, linked = NULL, used_only = TRU
 #' dsa <- pex_run_dsa(pex_example("sick_sicker"))
 #' pex_tornado(dsa, intervention = "B", outcome = "inmb", wtp = 100000)
 pex_tornado <- function(dsa, intervention, comparator = NULL,
-                        outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
-                        wtp = NULL) {
+                        outcome = c("inmb", "icer", "inc_cost", "inc_qaly", "inc_outcome",
+                                    "cost_per_outcome"),
+                        wtp = NULL, natural = NULL) {
   if (!inherits(dsa, "pex_dsa")) {
     stop("'dsa' must be a pex_dsa object from pex_run_dsa().", call. = FALSE)
   }
   outcome <- match.arg(outcome)
   model <- dsa$model
+  nat <- .pex_natural_choice(model, outcome, natural, dsa$outcomes, "pex_tornado")
   comparator <- .pex_comparator(model, comparator)
   wtp <- wtp %||% model$settings$wtp
   strategies <- model$strategies$name
@@ -213,6 +228,8 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
     stop("pex_tornado(): the intervention must differ from the comparator ('",
          comparator, "').", call. = FALSE)
   }
+  # The effect is the QALYs, or the outcome counted in its own units with
+  # its sign changed when fewer are better.
   metric <- function(ci, qi, cc, qc) {
     dc <- ci - cc
     dq <- qi - qc
@@ -220,12 +237,18 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
            inmb = wtp * dq - dc,
            icer = ifelse(dq == 0, NA_real_, dc / dq),
            inc_cost = dc,
-           inc_qaly = dq)
+           inc_qaly = dq,
+           inc_outcome = dq * nat$sign,
+           cost_per_outcome = ifelse(dq == 0, NA_real_, dc / dq))
   }
   b <- dsa$base
+  r <- dsa$runs
+  if (!is.null(nat)) {
+    b$qaly <- nat$sign * dsa$base_outcomes[, nat$name]
+    r$qaly <- nat$sign * dsa$outcomes[, nat$name]
+  }
   base_result <- metric(b$cost[b$strategy == intervention], b$qaly[b$strategy == intervention],
                         b$cost[b$strategy == comparator], b$qaly[b$strategy == comparator])
-  r <- dsa$runs
   ri <- r[r$strategy == intervention, ]
   rc <- r[r$strategy == comparator, ]
   res <- metric(ri$cost, ri$qaly, rc$cost, rc$qaly)
@@ -244,7 +267,31 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
   attr(out, "outcome") <- outcome
   attr(out, "intervention") <- intervention
   attr(out, "comparator") <- comparator
+  if (!is.null(nat)) {
+    attr(out, "natural") <- nat$name
+    attr(out, "better") <- nat$better
+  }
   out
+}
+
+# The outcome counted in its own units that a one-way or scenario analysis
+# reports (L34): its name, whether fewer or more are better, and the sign
+# that makes more of the effect better; NULL for the outcomes of QALYs.
+.pex_natural_choice <- function(model, outcome, natural, kept, fn) {
+  if (!outcome %in% c("inc_outcome", "cost_per_outcome")) return(NULL)
+  no <- model$natural_outcomes
+  if (is.null(natural) || !is.character(natural) || length(natural) != 1L ||
+      !natural %in% no$name) {
+    stop(fn, "(): give 'natural', the name of one of the model's outcomes counted in their ",
+         "own units", if (nrow(no) > 0L) paste0(" (", paste(.pex_q(no$name), collapse = ", "), ")"),
+         ".", call. = FALSE)
+  }
+  if (is.null(kept)) {
+    stop(fn, "(): these results kept no outcomes counted in their own units; run the ",
+         "analysis again.", call. = FALSE)
+  }
+  better <- no$better[match(natural, no$name)]
+  list(name = natural, better = better, sign = if (better == "more") 1 else -1)
 }
 
 #' Fill missing DSA ranges from the PSA distributions
@@ -1229,7 +1276,9 @@ pex_add_discount_scenarios <- function(model, rates = c(0.015, 0)) {
 #'
 #' @return An object of class `pex_scenarios`: a list with the `model`,
 #'   `runs`, a data frame with `scenario` (the base case is `"Base case"`),
-#'   `strategy` and the discounted `cost`, `qaly` and `ly`, and `checks`, the
+#'   `strategy` and the discounted `cost`, `qaly` and `ly`, `outcomes` (with
+#'   outcomes counted in their own units: their totals, a column per outcome
+#'   and a row per row of `runs`), and `checks`, the
 #'   warnings of each scenario that the base case does not have (with the
 #'   `scenario`, `section`, `item` and `message`), and time horizons that were
 #'   rounded to whole cycles. A warning the base case has with other numbers
@@ -1336,7 +1385,8 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
     }), labels)
   }
   structure(list(model = model, runs = runs, checks = checks, costs_by_cycle = costs_by_cycle,
-                 costs_at_start = costs_at_start),
+                 costs_at_start = costs_at_start,
+                 outcomes = do.call(rbind, lapply(outs, .pex_counted_outcomes, model = model))),
             class = "pex_scenarios")
 }
 
@@ -1350,11 +1400,15 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
 #'   all the others.
 #' @param comparator Comparator strategy; defaults to the model setting.
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param natural Optional name of an outcome counted in its own units, whose
+#'   difference and cost per outcome avoided (or gained, when more are
+#'   better) are added (L34).
 #'
 #' @return A data frame with one row per strategy and scenario, the base case
 #'   first: `scenario`, `strategy`, `comparator`, `inc_cost`, `inc_qaly`,
 #'   `icer`, `inmb`, `inmb_change` (the INMB minus that of the base case),
-#'   `quadrant` and `cost_effective`.
+#'   `quadrant` and `cost_effective`; with `natural`, also `inc_outcome` (the
+#'   difference in the outcome) and `cost_per_outcome`.
 #' @seealso [pex_plot_scenarios()]
 #' @export
 #'
@@ -1362,11 +1416,14 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
 #' sc <- pex_run_scenarios(pex_example("hiv"))
 #' pex_compare_scenarios(sc, wtp = 10000)
 pex_compare_scenarios <- function(x, intervention = NULL, comparator = NULL,
-                                  wtp = NULL) {
+                                  wtp = NULL, natural = NULL) {
   if (!inherits(x, "pex_scenarios")) {
     stop("'x' must be a pex_scenarios object from pex_run_scenarios().", call. = FALSE)
   }
   model <- x$model
+  nat <- if (!is.null(natural)) {
+    .pex_natural_choice(model, "cost_per_outcome", natural, x$outcomes, "pex_compare_scenarios")
+  }
   strategies <- model$strategies$name
   comparator <- .pex_comparator(model, comparator)
   .pex_assert_strategy(comparator, strategies, "pex_compare_scenarios", "comparator")
@@ -1390,9 +1447,18 @@ pex_compare_scenarios <- function(x, intervention = NULL, comparator = NULL,
   base <- out[out$scenario == .pex_base_label, , drop = FALSE]
   out$inmb_change <- out$inmb - base$inmb[match(out$strategy, base$strategy)]
   names(out)[names(out) == "inc_effect"] <- "inc_qaly"
-  out <- out[order(match(out$strategy, intervention), match(out$scenario, labels)),
-             c("scenario", "strategy", "comparator", "inc_cost", "inc_qaly", "icer",
-               "inmb", "inmb_change", "quadrant", "cost_effective"), drop = FALSE]
+  keep <- c("scenario", "strategy", "comparator", "inc_cost", "inc_qaly", "icer", "inmb",
+            "inmb_change", "quadrant", "cost_effective")
+  if (!is.null(nat)) {
+    v <- x$outcomes[, nat$name]
+    at <- \(s, k) v[which(r$scenario == s & r$strategy == k)]
+    d_out <- mapply(\(s, k) at(s, k) - at(s, comparator), out$scenario, out$strategy)
+    out$inc_outcome <- unname(d_out)
+    out$cost_per_outcome <- ifelse(d_out == 0, NA_real_, out$inc_cost / (nat$sign * d_out))
+    keep <- c(keep, "inc_outcome", "cost_per_outcome")
+  }
+  out <- out[order(match(out$strategy, intervention), match(out$scenario, labels)), keep,
+             drop = FALSE]
   rownames(out) <- NULL
   out
 }

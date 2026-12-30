@@ -4,7 +4,13 @@
 \alias{pex_compare_scenarios}
 \title{Compare strategies in every scenario}
 \usage{
-pex_compare_scenarios(x, intervention = NULL, comparator = NULL, wtp = NULL)
+pex_compare_scenarios(
+  x,
+  intervention = NULL,
+  comparator = NULL,
+  wtp = NULL,
+  natural = NULL
+)
 }
 \arguments{
 \item{x}{A \code{pex_scenarios} object from \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}.}
@@ -15,12 +21,17 @@ all the others.}
 \item{comparator}{Comparator strategy; defaults to the model setting.}
 
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
+
+\item{natural}{Optional name of an outcome counted in its own units, whose
+difference and cost per outcome avoided (or gained, when more are
+better) are added (L34).}
 }
 \value{
 A data frame with one row per strategy and scenario, the base case
 first: \code{scenario}, \code{strategy}, \code{comparator}, \code{inc_cost}, \code{inc_qaly},
 \code{icer}, \code{inmb}, \code{inmb_change} (the INMB minus that of the base case),
-\code{quadrant} and \code{cost_effective}.
+\code{quadrant} and \code{cost_effective}; with \code{natural}, also \code{inc_outcome} (the
+difference in the outcome) and \code{cost_per_outcome}.
 }
 \description{
 Compares strategies with a comparator in the base case and in every

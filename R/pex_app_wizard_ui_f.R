@@ -68,8 +68,7 @@
            paste0("in ", living, " ", one(by$ly_undisc[match(living, by$state)]),
                   collapse = ", "),
            .pex_wizard_events_fact(s, happening, count),
-           "; average cost ", formatC(row$cost_undisc, format = "f", digits = 0, big.mark = ","),
-           " ", set$currency, ".")
+           "; average cost ", .pex_money(row$cost_undisc, set$currency), ".")
   }, character(1), USE.NAMES = FALSE)
 
   # The formulas evaluated in the model's sandbox, without death from other
@@ -338,8 +337,7 @@
              one(100 * share(s, "horizon_end")), "% are alive at the end (",
              if (lifetime) paste("age", .pex_wizard_max_age) else paste("year", num(a$horizon)),
              ")", .pex_wizard_events_fact(s, happening, count), "; average cost ",
-             formatC(row$cost_undisc, format = "f", digits = 0, big.mark = ","), " ",
-             trimws(a$currency), ".")
+             .pex_money(row$cost_undisc, trimws(a$currency)), ".")
     }, character(1), USE.NAMES = FALSE)
     note <- paste0("These numbers come from a simulation of ",
                    if (run < people) paste0("the first ", num(run), " of "), "the ",

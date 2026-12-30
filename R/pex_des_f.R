@@ -682,6 +682,16 @@
               "perspective, so 'societal' changes nothing for an outcome of kind ",
               .pex_q(oc$kind[k]), ".")
     }
+    better <- oc$better[k] %||% ""
+    if (is.na(better)) better <- ""
+    if (!better %in% c("", "fewer", "more")) {
+      add("Outcome ", .pex_q(v), ": 'better' must be \"fewer\", \"more\" or empty (not ",
+          .pex_q(better), ").")
+    } else if (nzchar(better) && oc$kind[k] != "other") {
+      log$add("warning", "Outcomes", v, "Outcome ", .pex_q(v), ": only an outcome of kind ",
+              "'other' is compared in its own units, so 'better' changes nothing for one of ",
+              "kind ", .pex_q(oc$kind[k]), ".")
+    }
     if (!oc$accrual[k] %in% .pex_des_accruals) {
       add("Outcome ", .pex_q(v), ": the accrual must be ",
           paste(.pex_q(.pex_des_accruals), collapse = ", "), " (not ",

@@ -299,11 +299,48 @@ be done already.
   the RPSFTM block of test-pex_fit_survival_f.R, the new block of
   test-pex_app_fit_f.R.
 
+### L34: outcomes in their own units in the DSA, scenarios and simulations (D387)
+
+- The DSA and scenario runs keep each run's outcome totals; `pex_tornado()`
+  and `pex_compare_scenarios()` take `natural` for the difference and the
+  cost per outcome avoided; a simulation's outcomes have a column `better`
+  and `pex_outcomes()` compares those of kind "other"; the app's DSA list,
+  scenario table and results card follow.
+- Checks: Tegaderm's cost per CRBSI avoided -8,310 in the base case and the
+  tornado; the exacerbations example with exacerbations counted, 1,436 per
+  exacerbation avoided. Tests run once: test-pex_outcomes_f.R (55); the
+  analysis, files, model and plot tests fail as before the change (their
+  failures predate it).
+- Left (put to the owner): a simulation's PSA, DSA and scenarios do not yet
+  give its outcomes in their own units.
+
+### Two currency reports of the side chat (30 December 2026)
+
+- The acceptability curves stopped at the default 100,000 whatever the
+  model's threshold: a threshold set in the app (the box or a country's
+  preset) or by a builder above the curves' highest threshold now raises it
+  to a round number at least twice the threshold (`.pex_curves_max()`); a
+  model opened keeps its saved range, so opening a file changes nothing.
+- The builders' step 8 wrote "372,621 ₹" where the results write
+  "₹372,621": it now uses `.pex_money()`, as the results do.
+- Left as it is: the R script writes "₹" as the escape "\u{20b9}", the same
+  text in R, so that the script reads the same in every locale (a literal
+  character can fail to parse in some multibyte locales).
+- Checks: the new tests of `.pex_curves_max()` (6), the builder's model and
+  the app's threshold box pass; the app test "the website's workflow checks
+  the built app in Chromium..." fails, before and after: it predates D379,
+  which runs the site's check on pull requests (for the testing pass).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The builders' average costs (30 December 2026; wording: the currency before the amount, as in
+the results): tests/testthat/test-pex_app_wizard_f.R, ".pex_wizard_review tells what the model implies for
+each strategy" and ".pex_wizard_review_sim tells what a simulation implies for each strategy",
+expected "average cost 1,234 EUR"; they now expect "average cost EUR 1,234".
 
 The live Excel model, stage 10a (30 December 2026, D384; the decision's stage 10a changes the
 expected result: access to care has a live workbook now): tests/testthat/test-pex_xlsx_f.R,

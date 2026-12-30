@@ -141,3 +141,51 @@ test_that("pex_by_year gives each year's start date (item 221)", {
   expect_equal(y$date[1:3], c("2027-03-01", "2028-03-01", "2029-03-01"))
   expect_error(pex_settings(start_date = "01/03/2027"), "year-month-day")
 })
+
+test_that("the DSA and the scenarios give the cost per outcome avoided (L34)", {
+  m <- pex_example("tegaderm_tree")
+  dsa <- pex_run_dsa(m)
+  expect_equal(dim(dsa$outcomes), c(nrow(dsa$runs), 2L))
+  res <- pex_run(m)
+  o <- pex_outcomes(res)
+  d_out <- o$value[o$outcome == "crbsi"] %*% c(-1, 1)
+  d_cost <- res$summary$cost %*% c(-1, 1)
+  tor <- pex_tornado(dsa, "Tegaderm", outcome = "cost_per_outcome", natural = "crbsi")
+  expect_equal(tor$base_result[1L], c(d_cost / -d_out))
+  expect_equal(pex_tornado(dsa, "Tegaderm", outcome = "inc_outcome",
+                           natural = "crbsi")$base_result[1L], c(d_out))
+  expect_error(pex_tornado(dsa, "Tegaderm", outcome = "inc_outcome"), "give 'natural'")
+  m$scenarios <- data.frame(scenario = "dear", input = m$parameters$name[1L],
+                            value = as.character(m$parameters$value[1L] * 1.5))
+  sc <- pex_compare_scenarios(pex_run_scenarios(m), natural = "crbsi")
+  expect_equal(sc$cost_per_outcome[1L], c(d_cost / -d_out))
+  expect_true(all(c("inc_outcome", "cost_per_outcome") %in% names(sc)))
+})
+
+test_that("a simulation compares its outcomes of kind other in their own units (L34)", {
+  m <- pex_example("exacerbations")
+  item <- m$items[m$items$name == "c_event", ]
+  item$name <- "exac"
+  item$expression <- "0"
+  m$items <- rbind(m$items, item)
+  r <- m$reactions[m$reactions$target == "c_event", ]
+  r$target <- "exac"
+  r$expression <- "1"
+  m$reactions <- rbind(m$reactions, r)
+  oc <- m$outcomes[m$outcomes$variable == "c_event", ]
+  oc$variable <- "exac"
+  oc$kind <- "other"
+  oc$better <- "fewer"
+  m$outcomes <- rbind(m$outcomes, oc)
+  res <- pex_run(m)
+  o <- pex_outcomes(res)
+  v <- res$outcomes$value[res$outcomes$variable == "exac"]
+  expect_equal(o$value, v)
+  expect_equal(o$icer[2L], (res$summary$cost[2L] - res$summary$cost[1L]) / (v[1L] - v[2L]))
+  expect_match(paste(.pex_report_outcomes(res), collapse = ""), "fewer are better")
+  m$outcomes$better[m$outcomes$variable == "exac"] <- "less"
+  v <- pex_validate(m)
+  expect_true(any(grepl("'better' must be", v$message[v$severity == "error"])))
+  m$outcomes$better <- ""
+  expect_error(pex_outcomes(res <- pex_run(pex_example("exacerbations"))), "set 'better'")
+})

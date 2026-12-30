@@ -61,6 +61,8 @@ test_that(".pex_wizard_model builds a Markov model from yearly numbers", {
   expect_equal(c(s$cycle_length, s$n_cycles, s$discount_costs, s$discount_effects, s$wtp),
                c(1, 10, 0.03, 0.03, 30000))
   expect_equal(c(s$currency, s$comparator, s$cycle_unit), c("EUR", "No statin", "years"))
+  expect_equal(m$analysis_settings$wtp_max, 100000)
+  expect_equal(.pex_wizard_model(wizard_answers(wtp = 2e5))$analysis_settings$wtp_max, 4e5)
   expect_equal(m$states$initial, c(1, 0, 0))
   expect_equal(m$states$dead, c(FALSE, FALSE, TRUE))
   expect_equal(m$cost_categories$name, c("care", "treatment"))
@@ -307,8 +309,8 @@ test_that(".pex_wizard_review tells what the model implies for each strategy", {
     bs <- r$by_state[r$by_state$strategy == s$strategy, ]
     expect_match(f, paste0("years in Healthy ", one(bs$ly_undisc[bs$state == "Healthy"]),
                            ", in Sick ", one(bs$ly_undisc[bs$state == "Sick"])), fixed = TRUE)
-    expect_match(f, paste0("average cost ", formatC(s$cost_undisc, format = "f", digits = 0,
-                                                    big.mark = ","), " EUR"), fixed = TRUE)
+    expect_match(f, paste0("average cost EUR ", formatC(s$cost_undisc, format = "f", digits = 0,
+                                                        big.mark = ",")), fixed = TRUE)
   }
   short <- .pex_wizard_model(wizard_answers(horizon = 5))
   expect_match(.pex_wizard_review(short, pex_run(short))$facts[2],
@@ -2043,8 +2045,8 @@ test_that(".pex_wizard_review_sim tells what a simulation implies for each strat
       s$strategy, ": people live ", one(s$ly_undisc), " years on average (", one(s$qaly_undisc),
       " in full health), without discounting; ", share("to_dead"), "% die of the disease, ",
       share("other_death"), "% of other causes and ", share("horizon_end"),
-      "% are alive at the end (age 100); average cost ",
-      formatC(s$cost_undisc, format = "f", digits = 0, big.mark = ","), " EUR."))
+      "% are alive at the end (age 100); average cost EUR ",
+      formatC(s$cost_undisc, format = "f", digits = 0, big.mark = ","), "."))
   }
   expect_match(rev$note, "the 300 people of step 3", fixed = TRUE)
   expect_identical(rev$prompts, character(0))

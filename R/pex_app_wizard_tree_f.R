@@ -251,6 +251,7 @@
       .pex_wizard_ranges_note(a$ranges, tree = TRUE)),
     settings = pex_settings(wtp = a$wtp, currency = trimws(a$currency),
                             comparator = strategies[1L]),
+    analysis_settings = pex_analysis_settings(wtp_max = .pex_curves_max(a$wtp)),
     strategies = data.frame(name = strategies, description = ""),
     cost_categories = data.frame(
       name = "cost",

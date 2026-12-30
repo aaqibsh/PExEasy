@@ -14,7 +14,9 @@ pex_run_scenarios(model, scenarios = NULL)
 \value{
 An object of class \code{pex_scenarios}: a list with the \code{model},
 \code{runs}, a data frame with \code{scenario} (the base case is \code{"Base case"}),
-\code{strategy} and the discounted \code{cost}, \code{qaly} and \code{ly}, and \code{checks}, the
+\code{strategy} and the discounted \code{cost}, \code{qaly} and \code{ly}, \code{outcomes} (with
+outcomes counted in their own units: their totals, a column per outcome
+and a row per row of \code{runs}), and \code{checks}, the
 warnings of each scenario that the base case does not have (with the
 \code{scenario}, \code{section}, \code{item} and \code{message}), and time horizons that were
 rounded to whole cycles. A warning the base case has with other numbers

@@ -55,6 +55,15 @@ test_that("pex_analysis_settings stores the app's defaults and rejects bad types
                "'budget_categories' must be the names", fixed = TRUE)
 })
 
+test_that(".pex_curves_max reaches past the threshold with a round number", {
+  expect_identical(.pex_curves_max(20000), 100000)
+  expect_identical(.pex_curves_max(2e5), 4e5)
+  expect_identical(.pex_curves_max(123456), 250000)
+  expect_identical(.pex_curves_max(30000, 50000), 50000)
+  expect_identical(.pex_curves_max(30000, NA_real_), 60000)
+  expect_identical(.pex_curves_max(NA_real_), 100000)
+})
+
 test_that("pex_analysis_settings keeps the repeated runs' choices and the PSA's scenario", {
   a <- pex_analysis_settings()
   expect_identical(a[c("replicate_runs", "psa_scenario")],

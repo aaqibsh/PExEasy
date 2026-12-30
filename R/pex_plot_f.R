@@ -658,11 +658,15 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
   d <- utils::head(d, n)
   k <- nrow(d)
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  natural <- attr(tornado, "natural")
+  per <- if (identical(attr(tornado, "better"), "more")) " gained" else " avoided"
   xlab <- switch(outcome,
                  inmb = paste0("Incremental net monetary benefit", cur),
                  icer = paste0("ICER", cur, " per QALY"),
                  inc_cost = paste0("Incremental cost", cur),
-                 inc_qaly = "Incremental QALYs")
+                 inc_qaly = "Incremental QALYs",
+                 inc_outcome = paste0("Difference in ", natural),
+                 cost_per_outcome = paste0("Incremental cost", cur, " per ", natural, per))
   main <- paste0(attr(tornado, "intervention"), " versus ",
                  attr(tornado, "comparator"))
   # Parameters moved together have no single value (item 125).
@@ -696,7 +700,7 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
   graphics::abline(v = base, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
   graphics::mtext(paste("Base case", .pex_tick_labels(signif(base, 4))), side = 3,
                   at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
-  kind <- if (outcome == "inc_qaly") "qaly" else "money"
+  kind <- if (outcome %in% c("inc_qaly", "inc_outcome")) "qaly" else "money"
   .pex_readout_items(function(i) {
     at <- function(result, value, bound) {
       where <- if (is.na(value)) paste("the", bound, "values") else .pex_num_label(value, 6)

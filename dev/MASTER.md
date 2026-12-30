@@ -56,7 +56,8 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T4 | The web check in Chromium, Firefox and WebKit | With the screens added since 11.9: EVSI designs, discount changes, calibration counts, curve averages and scenarios, outcomes in their own units, the distribution calculator, plot downloads, accessibility; and the site's simulation engine. | Claude | Before release | To do |
 | T5 | The macOS check |  | Claude | Before release | To do |
 | T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
-| T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code. | Claude | Before release | To do |
+| T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code; tests that name the EVSI by moment matching, the noisy-OR and noisy-MAX nodes of `pex_network()` and `pex_plot_formula()` (found by the side chat, 30 December); the app test of the site's workflow, written before D379 ran the site's check on pull requests. | Claude | Before release | To do |
+| T20 | The tools survey's count made again | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | At the testing pass | To do |
 
 ### Checks by hand
 
@@ -65,7 +66,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T8 | The reference cases and NICE's severity values against the current documents |  | Claude | Before release | To do |
 | T9 | The price index snapshot rebuilt | The inflation and currency data. | Claude | Before release | To do |
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
-| T11 | One workbook opened in Excel and one report in Word | Claude has neither. | You | Before release | Waiting on you |
+| T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
 | T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (38) and `dev/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
@@ -150,7 +151,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
+| L34 | A simulation's outcomes in their own units in its PSA, DSA and scenarios | `pex_outcomes()` compares a simulation's outcomes of kind "other" given a direction (column `better`) in its base case, and the one-way and scenario analyses give a cohort model's or tree's outcomes in their own units, with the cost of each one avoided (D387); a simulation's PSA, DSA and scenarios do not yet. | Partial | With the simulation analyses' outputs |
 | L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | Add verified value sets and the mapping |
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47 |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |

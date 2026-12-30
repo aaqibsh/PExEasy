@@ -947,6 +947,7 @@
       if (is_echo("set_wtp")) return()
       if (shows(input$set_wtp, model()$settings$wtp)) return()
       change_settings(wtp = input$set_wtp)
+      cover_threshold()
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$apply_threshold, {
       k <- suppressWarnings(as.integer(input$set_threshold))
@@ -960,6 +961,7 @@
         return()
       }
       change_settings(wtp = row$threshold)
+      cover_threshold()
       update_setting_inputs()
       shiny::showNotification(
         paste0("Willingness to pay ", format(row$threshold, big.mark = ","), " ", row$currency,
@@ -1135,6 +1137,17 @@
       a[field] <- list(value)
       a <- tryCatch(do.call(pex_analysis_settings, a), error = function(e) NULL)
       if (!is.null(a)) analysis(a)
+    }
+    # A threshold set in the app that the acceptability curves stop short of
+    # raises their highest threshold (.pex_curves_max()); a model opened
+    # keeps its own.
+    cover_threshold <- function() {
+      a <- shiny::isolate(analysis())
+      hi <- .pex_curves_max(shiny::isolate(model())$settings$wtp, a$wtp_max)
+      if (identical(hi, a$wtp_max)) return(invisible())
+      store_analysis("wtp_max", hi)
+      expect_echo("psa_wtp_max", hi)
+      shiny::updateNumericInput(session, "psa_wtp_max", value = hi)
     }
     lapply(names(analysis_numbers), function(id) {
       field <- analysis_numbers[[id]]
@@ -3100,13 +3113,21 @@
     # and each outcome's incremental analysis.
     output$res_outcomes <- shiny::renderUI({
       res <- need_results()
-      if (is.null(res$natural_outcomes)) {
+      html <- .pex_report_outcomes(res)
+      if (is.null(html)) {
+        if (res$model$type == "des") {
+          return(shiny::p(class = "text-muted",
+                          "Compare outcomes such as events in their own units: give an outcome",
+                          "of kind Other a Better (fewer or more) in the outcomes table, and",
+                          "here are each strategy's count and the cost of each one avoided or",
+                          "gained."))
+        }
         return(shiny::p(class = "text-muted",
                         "Count outcomes such as strokes, hospital stays or cases detected in",
                         "Build > 7. Costs (Outcomes counted in their own units): here",
                         "each strategy's count and the cost of each one avoided or gained."))
       }
-      shiny::HTML(paste(.pex_report_outcomes(res)[-1L], collapse = "\n"))
+      shiny::HTML(paste(html[-1L], collapse = "\n"))
     })
     # The risk of the number needed to treat (D263): the dead states, another
     # state, or an outcome counted in its own units; a tree has only outcomes.
@@ -4055,6 +4076,23 @@
         if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
       })
     })
+    # The outcomes counted in their own units join the DSA's outcomes (L34),
+    # as "inc_outcome:<name>" and "cost_per_outcome:<name>".
+    shiny::observe({
+      no <- model()$natural_outcomes
+      base <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
+                "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
+      extra <- if (!is.null(no) && nrow(no) > 0L && model()$type != "des") {
+        per <- ifelse(no$better == "more", " gained", " avoided")
+        c(stats::setNames(paste0("inc_outcome:", no$name), paste("Difference in", no$name)),
+          stats::setNames(paste0("cost_per_outcome:", no$name),
+                          paste0("Incremental cost per ", no$name, per)))
+      }
+      choices <- c(base, extra)
+      now <- shiny::isolate(input$dsa_outcome)
+      shiny::updateSelectInput(session, "dsa_outcome", choices = choices,
+                               selected = if (isTRUE(now %in% choices)) now else "inmb")
+    })
     dsa_tornado <- shiny::reactive({
       r <- dsa_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run DSA."))
@@ -4062,7 +4100,12 @@
       comp <- .pex_comparator(r$res$model)
       shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
                                     iv != comp, "Choose a strategy to compare with the comparator."))
-      pex_tornado(r$res, iv, outcome = input$dsa_outcome)
+      what <- strsplit(input$dsa_outcome %||% "inmb", ":", fixed = TRUE)[[1L]]
+      shiny::validate(shiny::need(
+        length(what) == 1L || what[2L] %in% colnames(r$res$outcomes),
+        "Run the DSA again to see this outcome."))
+      pex_tornado(r$res, iv, outcome = what[1L],
+                  natural = if (length(what) > 1L) paste(what[-1L], collapse = ":"))
     })
     output$dsa_note <- shiny::renderUI(stale_note(dsa_res()))
     .pex_readout_plot(input, output, "dsa_plot", function() {
@@ -4897,11 +4940,28 @@
     })
     output$scen_table <- shiny::renderTable({
       t <- scen_compare()
-      data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt_cost(t$inc_cost),
-                 `Inc. QALYs` = .pex_fmt_small(t$inc_qaly), ICER = .pex_fmt(t$icer, 0),
-                 INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
-                 Quadrant = t$quadrant, check.names = FALSE)
-    }, align = "lrrrrrl")
+      out <- data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt_cost(t$inc_cost),
+                        `Inc. QALYs` = .pex_fmt_small(t$inc_qaly), ICER = .pex_fmt(t$icer, 0),
+                        INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
+                        Quadrant = t$quadrant, check.names = FALSE)
+      # Each outcome counted in its own units: its difference and the cost of
+      # each one avoided or gained (L34).
+      r <- scen_res()
+      no <- r$res$model$natural_outcomes
+      if (!is.null(r$res$outcomes) && !is.null(no) && nrow(no) > 0L) {
+        for (k in seq_len(nrow(no))) {
+          o <- pex_compare_scenarios(r$res, input$scen_intervention, natural = no$name[k])
+          per <- if (no$better[k] == "more") " gained" else " avoided"
+          out[[paste("Difference in", no$name[k])]] <- .pex_fmt_small(o$inc_outcome)
+          out[[paste0("Cost per ", no$name[k], per)]] <- .pex_fmt(o$cost_per_outcome, 0)
+        }
+      }
+      out
+    }, align = \() {
+      r <- scen_res()
+      n_out <- if (is.null(r$res$outcomes)) 0L else NCOL(r$res$outcomes)
+      paste0("lrrrrrl", strrep("rr", n_out))
+    })
     # The budget impact of each scenario, with the budget table and the cost
     # categories as they are now: they change no result, so they may have
     # changed since the scenarios ran (D95).

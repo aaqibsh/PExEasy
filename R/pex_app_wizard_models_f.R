@@ -814,6 +814,7 @@
                               else NA,
                             start_age = if (psm && !is.null(p$life_table)) name[["age"]]
                               else NA),
+    analysis_settings = pex_analysis_settings(wtp_max = .pex_curves_max(a$wtp)),
     tables = if (!is.null(p$life_table)) {
       data.frame(name = "life_table", x = p$life_table$age, y = p$life_table$q)
     },
@@ -1444,6 +1445,7 @@
                             discount_effects = a$discount / 100, wtp = a$wtp,
                             currency = p$currency, comparator = p$first, patients = a$patients,
                             state_item = state_item),
+    analysis_settings = pex_analysis_settings(wtp_max = .pex_curves_max(a$wtp)),
     strategies = strategies,
     parameters = p$pars[c("name", "description", "value", "dist", "min", "max", "dsa_low",
                           "dsa_high")],
