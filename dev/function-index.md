@@ -626,14 +626,14 @@
 
 **`R/pex_pomdp_f.R`** — Policies when the state is hidden and policies learned by simulation (item 262; D373)
 - `pex_pomdp()` [L114–173] *(exported)*: point-based value iteration over beliefs (states, grid, reached beliefs in two rounds), valued as plan plus gains, against the best policy if seen and each strategy
-- `pex_rl()` [L225–308] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
-- `.pex_policy_whole()` [L311–318] / `.pex_policy_observe()` [L323–388] / `.pex_read_observe_csv()` [L927–937]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
-- `.pex_cum_rows()` [L391–391] / `.pex_draw_rows()` [L395–398] / `.pex_same_rows()` [L401–409]: cumulative rows; a draw per row; numbers of identical rows
-- `.pex_pomdp_hidden()` [L413–422] / `.pex_simplex_grid()` [L426–438] / `.pex_pomdp_some()` [L441–445] / `.pex_pomdp_reach()` [L450–474]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
-- `.pex_pomdp_backup()` [L484–545] / `.pex_pomdp_best()` [L548–553] / `.pex_pomdp_plan()` [L557–567] / `.pex_pomdp_act()` [L570–570]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
-- `.pex_pomdp_follow()` [L582–680]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
-- `.pex_rl_simulate()` [L685–708] / `.pex_rl_solve()` [L716–749] / `.pex_same_moves()` [L753–759] / `.pex_rl_greedy()` [L764–786]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
-- `print.pex_pomdp()` [L789–816] / `plot.pex_pomdp()` [L819–874] / `print.pex_rl()` [L877–899] / `plot.pex_rl()` [L902–923]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
+- `pex_rl()` [L227–311] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
+- `.pex_policy_whole()` [L314–321] / `.pex_policy_observe()` [L326–391] / `.pex_read_observe_csv()` [L930–940]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
+- `.pex_cum_rows()` [L394–394] / `.pex_draw_rows()` [L398–401] / `.pex_same_rows()` [L404–412]: cumulative rows; a draw per row; numbers of identical rows
+- `.pex_pomdp_hidden()` [L416–425] / `.pex_simplex_grid()` [L429–441] / `.pex_pomdp_some()` [L444–448] / `.pex_pomdp_reach()` [L453–477]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
+- `.pex_pomdp_backup()` [L487–548] / `.pex_pomdp_best()` [L551–556] / `.pex_pomdp_plan()` [L560–570] / `.pex_pomdp_act()` [L573–573]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
+- `.pex_pomdp_follow()` [L585–683]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
+- `.pex_rl_simulate()` [L688–711] / `.pex_rl_solve()` [L719–752] / `.pex_same_moves()` [L756–762] / `.pex_rl_greedy()` [L767–789]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
+- `print.pex_pomdp()` [L792–819] / `plot.pex_pomdp()` [L822–877] / `print.pex_rl()` [L880–902] / `plot.pex_rl()` [L905–926]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
 
 **`R/pex_optimize_f.R`** — A decision variable optimised (item 139; D357)
 - `pex_optimize()` [L55–208] / `print.pex_optimum()` [L218–235] / `plot.pex_optimum()` [L243–291] *(exported)*: the best values of one to three parameters for a strategy's NMB, QALYs or cost, within bounds and a budget (grid in one engine pass, then Brent or L-BFGS-B); `.pex_optimum_label()` [L211–215]; `psa` for the mean over samples, the grid's cost-QALY `frontier`, `plot(type = "tradeoff")` (item 181)
@@ -1266,20 +1266,20 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L247–349] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L585–608] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L612–633]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L355–383]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L388–558]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L637–674]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L678–692]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L695]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L699–709]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L713–723]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L729–764]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L769–800]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L807–891]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
-- `.pex_access_xlsx()` [L895–926]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
+- `pex_write_xlsx()` [L259–359] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L595–618] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L622–643]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L365–393]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L398–568]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L647–684]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L688–702]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L705]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L709–719]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L723–733]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L739–774]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L779–810]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L817–901]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `.pex_access_xlsx()` [L905–936]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1615,18 +1615,18 @@
 - `.pex_xl_add_name()` [L76–80]: Gives the workbook the Excel name `name` for a cell or a range of a live sheet
 - `.pex_xl_heading()` [L83–87]: A sheet's title and the lines of its note, in rows 1 and 2 onwards
 - `.pex_xl_col_of()` [L90–90]: The column of `name` in the data frame `df` written below a header row
-- `.pex_xlsx_live()` [L97–152]: The live sheets of `model` (the model of the analyses), after the sheets of values whose names are `taken`: a list of `sheets` and the workbook's `names`
-- `.pex_xl_parameters()` [L160–295]: The sheet of the parameters' values used, with the settings the live sheets use under them
-- `.pex_xl_tables()` [L337–443]: Each table's keys and values, linked to the tables sheet, as named ranges
-- `.pex_xl_ctx()` [L453–467]: The context of formulas evaluated once (`cycles` NULL), or on a row of each cycle: `cycles` gives the reference of cycle, time and each calculation that changes with the time, with "{c}" for the ro..
-- `.pex_xl_translate()` [L471–480]: The Excel formula of a formula (`where` names it in a message), with "{c}" replaced by each of the rows `rows` when given
-- `.pex_xl_calculations()` [L487–523]: The calculations that do not change with the time, as named cells, and a list of the others, which Live cycles holds
-- `.pex_xl_cycles()` [L531–794]: Live cycles: each cycle's number, time, discount time and factors, the weights of the within-cycle correction (Simpson's rule) and the calculations that change with the time
-- `.pex_xl_results()` [L801–887]: Each strategy's totals, the comparison with the comparator at the threshold, and the checks of the transitions
-- `.pex_xl_tree()` [L891–895]: The live sheets of a decision tree: the calculations, a sheet per strategy and the results
-- `.pex_xl_tree_strategy()` [L902–1057]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..
-- `.pex_xl_age0()` [L300–311]: The cohort's age at the start (D225, D226), when the general population's risk of death or utilities need it: the base case's value, at or above the first age of their tables, as the engine requires
-- `.pex_xl_age()` [L315–327]: The age at the start under the settings of Live parameters, as the name pex_age0: the formula of the setting start_age
+- `.pex_xlsx_live()` [L97–156]: The live sheets of `model` (the model of the analyses), after the sheets of values whose names are `taken`: a list of `sheets` and the workbook's `names`
+- `.pex_xl_parameters()` [L164–299]: The sheet of the parameters' values used, with the settings the live sheets use under them
+- `.pex_xl_tables()` [L341–447]: Each table's keys and values, linked to the tables sheet, as named ranges
+- `.pex_xl_ctx()` [L457–471]: The context of formulas evaluated once (`cycles` NULL), or on a row of each cycle: `cycles` gives the reference of cycle, time and each calculation that changes with the time, with "{c}" for the ro..
+- `.pex_xl_translate()` [L475–484]: The Excel formula of a formula (`where` names it in a message), with "{c}" replaced by each of the rows `rows` when given
+- `.pex_xl_calculations()` [L491–527]: The calculations that do not change with the time, as named cells, and a list of the others, which Live cycles holds
+- `.pex_xl_cycles()` [L535–798]: Live cycles: each cycle's number, time, discount time and factors, the weights of the within-cycle correction (Simpson's rule) and the calculations that change with the time
+- `.pex_xl_results()` [L805–891]: Each strategy's totals, the comparison with the comparator at the threshold, and the checks of the transitions
+- `.pex_xl_tree()` [L895–899]: The live sheets of a decision tree: the calculations, a sheet per strategy and the results
+- `.pex_xl_tree_strategy()` [L906–1061]: The sheet of strategy `s` of a decision tree: a row per node in the order of the tree, its branch's probability (or the condition of a logic node's branch, or a summation node's multiplier), the sh..
+- `.pex_xl_age0()` [L304–315]: The cohort's age at the start (D225, D226), when the general population's risk of death or utilities need it: the base case's value, at or above the first age of their tables, as the engine requires
+- `.pex_xl_age()` [L319–331]: The age at the start under the settings of Live parameters, as the name pex_age0: the formula of the setting start_age
 
 **`R/pex_xlsx_live_cohort_f.R`** — Live Excel workbooks (D384): the sheets of Markov and partitioned survival models: each strategy's sheet (transitions, the general population's risk of death, tunnels, values, trace), the matrices of rates, Live time in state, Live boundaries and the curves' trace
 - `.pex_xl_markov()` [L6–13]: The live sheets of a Markov or partitioned survival model: the calculations, the time in a state, the cycles (and the boundaries of the curves), each strategy's sheet and the results
@@ -1667,7 +1667,7 @@
 - `.pex_xl_net_tree()` [L372–589]: An influence diagram's equivalent decision tree, as .pex_net_solve_order() rolls it back for the order PExEasy found best: a row per node, depth first, with the probability of what is known (from t..
 
 **`R/pex_xlsx_live_mdp_f.R`** — Live MDP: a Markov decision process's best policy by backward induction (D384, stage 4e)
-- `.pex_xl_mdp()` [L12–284]: Live MDP for `mdp`, a result of pex_mdp() on this model, when given
+- `.pex_xl_mdp()` [L17–310]: Live MDP for `mdp`, a result of pex_mdp() on this model, when given
 
 **`R/pex_xlsx_vba_f.R`** — The VBA project written in base R and the macro functions where formulas cannot (D384, stage 5b)
 - `.pex_vba_used()` [L365–372]: TRUE when a live sheet calls one of the macro functions
@@ -1741,3 +1741,6 @@
 **`R/pex_xlsx_live_access_f.R`** — The live workbook of access to care: Live places and Live access, and the macro PEX_RunAccess for roads and capacities (D384, stage 10a)
 - `.pex_access_live()` [L14–328]: The live sheets of `a`, a result of pex_access(), after the sheets named `taken`: a list of `sheets`, defined `names`, the `about` of each sheet and the `vba` module (NULL without a road network or..
 - `.pex_vba_access()` [L337–359]: The macro of a live access workbook (module PExEasyAccess
+
+**`R/pex_xlsx_live_policy_f.R`** — Live RL and the macro PEX_RunRL (pex_rl() step for step), with R's Mersenne-Twister and sample.int() in Basic (D384, stage 10b)
+- `.pex_xl_rl()` [L249–483]: Live RL (stage 10b), for `x`, a result of pex_rl() on this model: Live MDP with the best policy and the learned policy's run, and a sheet with what the macro PEX_RunRL reads (the settings, and each..

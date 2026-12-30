@@ -35,7 +35,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   correction and the discount timing and steps too; a simulation's by the
   macros PEX_RunScenarios and PEX_RunSubgroups). Nor did access to care
   (stage 10a, 30 December: Live places and Live access, the roads and the
-  capacities by the macro PEX_RunAccess). Nor did the EVPPI (stage 8a, 30
+  capacities by the macro PEX_RunAccess), nor reinforcement learning (stage
+  10b, 30 December: Live RL, the macro PEX_RunRL learning the policy again
+  with R's own random numbers). Nor did the EVPPI (stage 8a, 30
   December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
   linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the

@@ -58,6 +58,9 @@ try:
             elif (project.hasByName("PExEasyAccess") and
                   os.environ.get("PEX_MACRO") == "PEX_RunAccess"):
                 module = "PExEasyAccess"
+            elif (project.hasByName("PExEasyPolicy") and
+                  os.environ.get("PEX_MACRO") in ("PEX_RunRL", "PEX_RunPOMDP", "PEX_TestRandom")):
+                module = "PExEasyPolicy"
         if module is not None:
             doc.getScriptProvider().getScript(
                 "vnd.sun.star.script:VBAProject.%s.%s"

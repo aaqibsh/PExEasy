@@ -60,10 +60,10 @@ times the plan); \code{exact}, whether the value is exact; \code{bound}, the val
 of the plan chosen at the start, which the policy's value is at least;
 and \code{check}, the largest difference between a strategy followed
 throughout and the engine's results and, when the value is exact,
-between the value from the plans and the values summed directly. \code{plot()}
-draws the policy as a map of the
-belief and the cycle when two states can be confused, and the shares on
-each strategy otherwise.
+between the value from the plans and the values summed directly; and
+\code{seed}. \code{plot()} draws the policy as a map of the belief and the cycle
+when two states can be confused, and the shares on each strategy
+otherwise.
 }
 \description{
 Like \code{\link[=pex_mdp]{pex_mdp()}}, chooses a strategy at each cycle of a Markov cohort

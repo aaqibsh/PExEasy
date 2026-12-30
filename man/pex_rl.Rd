@@ -51,8 +51,10 @@ of each strategy followed throughout; \code{curve}, the learned policy's net
 benefit per person after each batch; \code{regret}, how much less net benefit
 per person it gives than the best policy; \code{agreement}, the share of the
 decisions people meet under the best policy at which the learned strategy
-is as good as the best one; and \code{check}, as in \code{\link[=pex_mdp]{pex_mdp()}}. \code{plot()}
-draws the learning curve, or with \code{what = "policy"} the policy as a map.
+is as good as the best one; \code{check}, as in \code{\link[=pex_mdp]{pex_mdp()}}; \code{choice}, the
+learned strategy's number in every state (dead ones too) and cycle; and
+\code{seed}. \code{plot()} draws the learning curve, or with \code{what = "policy"} the
+policy as a map.
 }
 \description{
 Learns which strategy to choose in each state and cycle of a Markov cohort

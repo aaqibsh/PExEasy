@@ -655,6 +655,16 @@ access_cases <- local({
       pex_access(ex$people, ex$facilities, threshold = 45, capacity = TRUE)
     })
 })
+# Policies learned by simulation (stage 10b): the macro PEX_RunRL learns the
+# policy again with R's random numbers, against pex_rl() with seed 1; a case
+# with `written` is written from pex_rl() with that seed and the seed 1 in its
+# cell, so that only the macro's own learning can pass.
+rl_cases <- list(
+  hiv_rl = list(base = "hiv", episodes = 2000, batch = 250),
+  hiv_rl_reseeded = list(base = "hiv", episodes = 2000, batch = 250, written = 7),
+  sick_sicker_rl = list(base = "sick_sicker", episodes = 3000, batch = 400),
+  sick_sicker_rl_reseeded = list(base = "sick_sicker", episodes = 3000, batch = 400, written = 7),
+  thr_rl = list(base = "thr", episodes = 1500, batch = 300, explore = 0.3))
 # Scenarios and subgroups run again (stage 9d): a model (made from an
 # example), with its scenarios or subgroups.
 with_rows <- function(m, slot, rows) {
@@ -794,6 +804,71 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  # A policy learned by simulation (stage 10b): Live RL after the macro
+  # PEX_RunRL against pex_rl(): the learned strategy in each living state and
+  # cycle, the people who met each choice, the learning curve, and the values,
+  # regret and agreement, whose formulas follow the macro's policy.
+  rlc <- rl_cases[[ex]]
+  if (!is.null(rlc)) {
+    m <- pex_example(rlc$base)
+    args <- c(list(m), rlc[intersect(names(rlc), c("episodes", "batch", "explore"))])
+    x <- do.call(pex_rl, c(args, seed = 1))
+    w <- x
+    if (!is.null(rlc$written)) {
+      w <- do.call(pex_rl, c(args, seed = rlc$written))
+      w$seed <- 1
+    }
+    orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")), mdp = w,
+                                            live = TRUE))
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    system(sprintf("env -u LD_LIBRARY_PATH PEX_MACRO=PEX_RunRL python3 %s %s %s %s >/dev/null 2>&1",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    d <- read_cells(lo_file)
+    d <- d[d$sheet == "Live RL", ]
+    at <- function(row, col) {
+      k <- d$ref == paste0(.pex_xlsx_columns(col), row)
+      if (any(k)) d$num[k][1L] else NA_real_
+    }
+    row_of <- function(text) {
+      k <- d$txt %in% text & grepl("^A[0-9]+$", d$ref)
+      as.integer(sub("^A", "", d$ref[k][1L]))
+    }
+    N <- ncol(x$map)
+    L <- nrow(x$map)
+    rel <- function(got, want) max(abs(got - want) / pmax(abs(want), 1))
+    r_map <- row_of("The learned policy: the strategy's number in each state and cycle") + 1L
+    states <- rownames(x$choice)
+    liv <- match(rownames(x$map), states)
+    got_map <- outer(liv, seq_len(N), Vectorize(\(s, t) at(r_map + s, 1L + t)))
+    want_map <- matrix(match(x$map, x$strategies), L, N)
+    r_vis <- row_of("People who met each choice") + 1L
+    got_vis <- outer(seq_len(L), seq_len(N), Vectorize(\(i, t) at(r_vis + i, 1L + t)))
+    r_cur <- row_of("The learning curve") + 1L
+    nb <- nrow(x$curve)
+    got_cur <- cbind(vapply(seq_len(nb), \(b) at(r_cur + b, 2L), 0),
+                     vapply(seq_len(nb), \(b) at(r_cur + b, 3L), 0))
+    r_val <- row_of("Option")
+    got_val <- t(vapply(seq_len(nrow(x$values)), \(i) c(at(r_val + i, 2L), at(r_val + i, 3L)),
+                        numeric(2)))
+    r_reg <- row_of("Regret: net benefit per person short of the best policy")
+    status <- d$txt[d$ref == "B4"]
+    ran <- length(status) && startsWith(status[1L], "Run by the macro")
+    same_policy <- isTRUE(all(got_map == want_map)) && isTRUE(all(got_vis == matrix(x$policy$people, L, N)))
+    worst <- max(rel(got_cur[, 1L], x$curve$episodes), rel(got_cur[, 2L], x$curve$nmb),
+                 rel(got_val, as.matrix(x$values[, c("cost", "qaly")])),
+                 rel(at(r_reg, 2L), x$regret), rel(at(r_reg + 1L, 2L), x$agreement))
+    ok <- ran && same_policy && is.finite(worst) && worst <= 1e-9
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED", detail = sprintf(
+      "policy and people %s; curve, values, regret and agreement %.1e; %s",
+      if (same_policy) "the same" else "DIFFER", worst,
+      if (length(status)) status[1L] else "no status")))
+  }
   # Access to care (stage 10a): Live access against pex_access(), its travel
   # times, each area's minutes and the summary overall and by region; with a
   # road network or capacities the macro PEX_RunAccess computes them.
@@ -1307,7 +1382,7 @@ if (!length(examples)) {
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
                 paste0(names(runs), "_runs"), names(evsi_cases), names(psa_reruns),
                 names(dsa_reruns), names(twoway_cases), names(threshold_cases), names(scen_cases),
-                names(access_cases),
+                names(access_cases), names(rl_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }
