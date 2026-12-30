@@ -153,7 +153,13 @@ Across all four:
 - **Reports** in HTML and Word, a short summary report, the methods written
   out with the CHEERS 2022 checklist filled in from the model, and PowerPoint
   slides of the key results.
-- **An Excel workbook** of the inputs, results and samples, and **CSV files**; the workbook can also be **live**, its sheets computing a Markov, partitioned survival or decision tree model with Excel formulas, as PExEasy does, so that a change of an input changes the results.
+- **An Excel workbook** of the inputs, results and samples, and **CSV files**.
+- **The model as a live Excel workbook**, for every type of model: its
+  formulas compute the model as PExEasy does, so that a change of an input
+  changes every result. Excel's data tables run the one-way, two-way and
+  probabilistic analyses again, with the acceptability curve and the value of
+  information, and a macro finds thresholds and runs a patient-level
+  simulation again with PExEasy's random numbers, patient by patient.
 - **Models imported** from CSV files, PExEasy's workbook or heemod's tables.
 - **Every plot** as PNG, SVG or PDF, with a title and axis ranges of your own.
 

@@ -332,6 +332,31 @@ be done already.
   the built app in Chromium..." fails, before and after: it predates D379,
   which runs the site's check on pull requests (for the testing pass).
 
+### Item 88: the app's server and page split inside (D388)
+
+- The function of each session (about 6,800 lines) keeps its core (about
+  1,000); five parts move verbatim to `R/pex_app_server_tools_f.R`,
+  `_results_f.R`, `_dsa_f.R`, `_psa_f.R` and `_files_f.R`, each
+  `function(server_env) with(server_env, {...})`, called in their order.
+  `.pex_ui()` moves the Build pages, the Results tab and the Sensitivity
+  tabs to `R/pex_app_ui_build_f.R`, `_results_f.R` and `_sensitivity_f.R`.
+  The largest file is now 1,801 lines. Gap L32's four other long files move
+  a tail of whole definitions to `pex_fit_survival_tools_f.R`,
+  `pex_methods_analyses_f.R`, `pex_plot_diagram_f.R` and
+  `pex_report_analyses_f.R` (each file now 644 to 2,229 lines); load-time
+  constants stay in place.
+- Checks: the parse trees of the 689 statements of the session function and
+  the 24 of `.pex_ui()` are identical before and after; the 6,765 code and
+  comment lines moved verbatim; the page's HTML is identical (903,058
+  characters); none of the moved code uses `parent.frame()`, `sys.call()`,
+  `on.exit()` or a top-level `return()`, which `with()` would change. R CMD
+  check skips the code inside `with()` (`skipWith = TRUE`), so the shared
+  names give no notes. All 2,440 objects of the namespace are identical
+  before and after (but the eight new functions, `.pex_server()` and
+  `.pex_ui()`; the 60 compiled-code handles differ only in their addresses);
+  the help files change only in the file they name. The app's eleven test
+  files ran before and after.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

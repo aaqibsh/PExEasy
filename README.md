@@ -61,6 +61,11 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
   in a state; parametric, cure and spline survival curves; a guided view
   for researchers new to these models, with a model built step by step
   from questions.
+- **The model in Excel:** a live workbook whose formulas compute the
+  model as PExEasy does, so that a change of an input changes every
+  result; Excel’s data tables run the one-way, two-way and probabilistic
+  analyses again, and a macro runs a patient-level simulation again with
+  PExEasy’s random numbers.
 - **Checks:** the model is checked as it is built, with plain messages
   that name the section and row, warnings about likely mistakes and a
   checklist of next steps.
@@ -105,11 +110,10 @@ limitations.
 In the web version, R and the app run inside the web page: the models,
 files and figures you open are not sent anywhere, and a link keeps its
 model after the `#` sign, which browsers do not send to the website. The
-browser keeps a copy of the model you work on, and the versions you keep,
-until you forget them.
-Cloudflare, which serves the website, sees the IP address of each visit
-and counts visits without keeping anything in your browser. In R,
-everything runs on your computer. [About
+browser keeps a copy of the model you work on, and the versions you
+keep, until you forget them. Cloudflare, which serves the website, sees
+the IP address of each visit and counts visits without keeping anything
+in your browser. In R, everything runs on your computer. [About
 PExEasy](https://pexeasy.ipen.page/articles/about.html#your-data) says
 more.
 
@@ -130,8 +134,8 @@ confidential models there. For anything private, write to
 
 Help of every kind is welcome: problems, ideas, documentation and code.
 [The contributing guide](.github/CONTRIBUTING.md) explains how to start,
-and [AGENTS.md](AGENTS.md) describes the code and its rules for people and
-AI coding assistants alike. Everyone who takes part follows the
+and [AGENTS.md](AGENTS.md) describes the code and its rules for people
+and AI coding assistants alike. Everyone who takes part follows the
 [code of conduct](.github/CODE_OF_CONDUCT.md).
 
 ## Documentation
@@ -143,12 +147,14 @@ AI coding assistants alike. Everyone who takes part follows the
 - [About PExEasy](https://pexeasy.ipen.page/articles/about.html): its
   status, data, licence and credits, and running it on a server
 - [Reference](https://pexeasy.ipen.page/reference/index.html)
-- [`dev/decisions/`](dev/decisions/README.md) in the repository gives the
-  reasons for the main build decisions, one file each.
+- [`dev/decisions/`](dev/decisions/README.md) in the repository gives
+  the reasons for the main build decisions, one file each.
 
 ## Who made PExEasy
 
-PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur.
+PExEasy was made by Claude, under the ideas of the Lab of
+Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All
+India Institute of Medical Sciences, Jodhpur.
 
 ## Built with
 

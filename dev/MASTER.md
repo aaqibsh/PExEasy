@@ -40,7 +40,6 @@ Nothing waits on your choice.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 88 | The largest code files split | Done in part on 28 December 2026 (D381): the five files over 4,000 lines are 23 files of at most about 2,100 lines, moved whole and checked by fingerprints. Left: the app's server and page functions split inside, with the tests. | Low | M | After the testing pass |
 
 ## 2. Check, test and release
 
@@ -176,7 +175,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L32 | Two functions over 2,000 lines | Since the split of D381: the app's server `.pex_server` (6,794 lines) and page layout `.pex_ui` (2,839); four files of 2,600 to 3,700 lines (`pex_fit_survival_f.R`, `pex_methods_f.R`, `pex_plot_f.R`, `pex_report_f.R`). | Code health | Item 88, with the tests |
+| L32 | Two functions over 2,000 lines | Split on 30 December 2026 (item 88, D388): the app's server and page functions into parts that run in their environment, and the four files of 2,600 to 3,700 lines into two each; no function is now over about 1,800 lines and no file of R code over about 2,250 (`pex_xlsx_simvba_f.R`, 5,084 lines, holds the simulation macro's VBA source as three text constants), and the namespace is identical. | Done | Done |
 | L33 | The engine's build cache misses after most commits | Its key covers every R file, kept for correctness; previews take minutes longer. | Code health | Keep (D239) |
 
 ## 5. Cancelled
@@ -492,6 +491,7 @@ items* is ticked.
 | 264 | UK spelling | UK English with -ise in the app, its help and messages, the reports, the website, the comments and the records; code names, proper names and published titles kept; a check of the lines each change adds (D382). | Done |
 | 265 | The credit note as on IPEN.Page | "PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur" on the About card, the About article and the README (D383). | Done |
 | 86 | A faster R engine for large probabilistic analyses | Profiled on 30 December 2026, no change: every cohort example's base case runs in under 0.1 s and its 5,000-sample PSA in under 3.5 s, and a 600-cycle model's 2,000-sample PSA takes 2.6 s with no line of the engine above 10% of the time. Working on a tunnel's occupied cycles only gave identical numbers but no steady gain, as R copies the columns it narrows to; compiled code would break the one source of the two builds. | Done |
+| 88 | The largest code files split | On 28 December 2026 (D381), the five files over 4,000 lines became 23 files of at most about 2,100 lines, moved whole and checked by fingerprints. On 30 December (D388), the app's server and page functions were split inside: five parts of the server and three of the page, each running in the function's own environment by with(). The four files of 2,600 to 3,700 lines were split in two. The parse trees, the page's HTML and the package's namespace are identical before and after. | Done |
 
 ### Learning and support
 
