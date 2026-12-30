@@ -460,6 +460,7 @@
   if (f %in% names(.pex_vb_res_funs) && length(cx$res) > 0L) {
     return(.pex_vb_resource(f, args, cx))
   }
+  if (f %in% .pex_des_group_funs) return(.pex_vb_group(f, args, cx))
   sub <- function(x) .pex_vb_expr(x, cx)
   ind <- function(lines) if (length(lines)) paste0("    ", lines) else character()
   scalar_only <- function(parts) {
@@ -877,7 +878,7 @@
 .pex_vb_res_funs <- c(seize = "units", n_free = "units", n_using = "units",
                       utilization = "units", queue_size = "units", had_to_queue = "units",
                       queue_time = "units", leave_queue = "units", shared_value = "shared",
-                      shared_add = "shared")
+                      shared_add = "shared", book_session = "sessions")
 
 # A function of a resource: the name of a resource of its kind, then the
 # macro's function of the resource's number (stage 7).
@@ -887,7 +888,7 @@
   nm <- if (length(args) >= 1L && is.symbol(args[[1L]])) as.character(args[[1L]]) else ""
   if (!nm %in% names(cx$res) || !identical(cx$res_kind[[nm]], kind)) {
     stop(f, "() takes the name of a resource of ",
-         if (kind == "units") "units" else "the kind 'shared'")
+         switch(kind, units = "units", shared = "the kind 'shared'", "group sessions"))
   }
   k <- cx$res[[nm]]
   second <- function(default) {
@@ -903,9 +904,35 @@
       out(paste0("PexSharedAdd(", k, ", ", d$val, ")"), d$pre)
     },
     shared_value = out(paste0("gSV(", k, ")")),
+    # A session is booked on the analysis's clock, which the patients share,
+    # and its time given on the patient's (item 222).
+    book_session = out(if (isTRUE(cx$arrives)) paste0("(PexBook(", k, ") - gArrival)") else
+      paste0("PexBook(", k, ")")),
     out(paste0(c(n_free = "PexNFree(", n_using = "PexNUsing(", utilization = "PexUtil(",
                  queue_size = "PexQSize(", had_to_queue = "PexHadQueue(",
                  queue_time = "PexQTime(", leave_queue = "PexLeave(")[[f]], k, ")")))
+}
+
+# The functions of linked patients (item 252) as the macro's: of the other
+# patients of the group still in the simulation, as PExEasy's
+# .pex_group_value() reads them, their value kept with their items (an item
+# or, with changes at set times, a parameter or calculation), their time or
+# previous time on the analysis's clock (PExEasy reads the engine's names),
+# their arrival or their number; any other name is the same for every
+# patient.
+.pex_vb_group <- function(f, args, cx) {
+  if (f == "group_count") return(list(pre = character(), val = "PexGroupCount()", shape = "s"))
+  nm <- as.character(args[[1L]])
+  call_of <- function(slot, v = "Empty") {
+    paste0("PexGroupOf(", .pex_vb_str(sub("^group_", "", f)), ", ", slot, ", ",
+           .pex_vb_str(nm), ", ", v, ")")
+  }
+  own <- c(time = -1L, previous_time = -2L, arrival = -3L, patient = -4L)
+  slot <- match(nm, cx$state_names)
+  if (!is.na(slot)) return(list(pre = character(), val = call_of(slot), shape = "s"))
+  if (nm %in% names(own)) return(list(pre = character(), val = call_of(own[[nm]]), shape = "s"))
+  v <- .pex_vb_symbol(nm, cx)
+  list(pre = v$pre, val = call_of(0L, v$val), shape = "s")
 }
 
 .pex_vb_tmp <- function(cx) {
@@ -1146,6 +1173,13 @@
   tc <- model$timed_changes
   timed <- NROW(tc) > 0L
   ch_ord <- if (timed) order(tc$time, seq_len(nrow(tc))) else integer()
+  # Linked patients (item 252): the names of the values each patient keeps
+  # (its items, then, with changes at set times, the parameters and
+  # calculations), which the group functions read of the other patients, and
+  # the place of the item of the groups (0: none).
+  cx$state_names <- c(it$name, if (timed) c(par, calc))
+  group_item <- model$settings$group_item %||% NA
+  group_slot <- if (is.na(group_item)) 0L else match(group_item, it$name)
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
     paste0("Reaction ", k, " (", if (nzchar(rx$event[k])) rx$event[k] else "start", ", ",
@@ -1267,6 +1301,10 @@
         paste0("PexRelease ", cx$res[[target]], ", ",
                if (nzchar(resume)) cx$events[[resume]] else "0")
       },
+      # The event for the other patients of the group, after the delay (none:
+      # at once).
+      signal = if (is.null(comp$react_expr[[k]])) paste0("PexSignal ", event_of(), ", 0.0") else
+        value(paste0("PexSignal ", event_of(), ", ")),
       stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": the action ", .pex_q(act),
            " has no macro translation yet.", call. = FALSE))
     if (!is.null(comp$cond_expr[[k]])) {
@@ -1340,6 +1378,7 @@
     paste0("Private Const PEX_SHARED As Boolean = ", if (shared) "True" else "False"),
     paste0("Private Const PEX_N_RES As Long = ", nr),
     paste0("Private Const PEX_N_STATE As Long = ", n_state),
+    paste0("Private Const PEX_GROUP_SLOT As Long = ", group_slot),
     paste0("Private Const PEX_N_PD_VARS As Long = ", length(layout$patient_data$vars)),
     paste0("Private Const PEX_N_PD_ROWS As Long = ", layout$patient_data$rows),
     paste0("Private Const PEX_PD_SHEET As String = ",
@@ -1446,20 +1485,55 @@
     c(comment(paste("arrival =", model$settings$arrival)), r$pre,
       paste0("gArrival = PexArrival(", r$val, ")"))
   }
-  # The resources' units and shared values, from their formulas.
+  # The resources' units, shared values and places in each session, from
+  # their formulas.
   resources <- unlist(lapply(seq_len(nr), function(k) {
     r <- tr(comp$resource_expr[[k]], paste0("Resource ", .pex_q(rs$name[k])))
+    nm <- .pex_vb_str(rs$name[k])
     c(comment(paste(rs$name[k], "=", rs$expression[k])), r$pre,
-      if (rs$kind[k] == "units") {
-        paste0("gRSize(", k, ") = PexUnits(", r$val, ", ", .pex_vb_str(rs$name[k]), ")")
-      } else {
-        paste0("gSV(", k, ") = ", r$val)
-      })
+      switch(rs$kind[k],
+             units = c(paste0("gRSize0(", k, ") = PexUnits(", r$val, ", ", nm, ")"),
+                       paste0("gRSize(", k, ") = gRSize0(", k, ")")),
+             sessions = paste0("gSSeats(", k, ") = PexSeats(", r$val, ", ", nm, ")"),
+             paste0("gSV(", k, ") = ", r$val)))
   }))
+  # What the model fixes for each resource: the event that ends a use of a
+  # pre-emptive one, the event that one whose units change at set times gives
+  # the next in line, the sessions' interval and first time, and the plan of
+  # changes of units (its steps in the order of their times and resources).
+  ends <- .pex_res_preempt_events(model)
+  plan <- if (nr > 0L) .pex_res_plan(model)
+  res_info <- c(
+    unlist(lapply(names(ends), \(nm) paste0("gRPreEnd(", cx$res[[nm]], ") = ",
+                                            cx$events[[ends[[nm]]]]))),
+    unlist(lapply(names(plan$resume), \(nm) paste0("gRResume(", cx$res[[nm]], ") = ",
+                                                   cx$events[[plan$resume[[nm]]]]))),
+    unlist(lapply(which(rs$kind %in% "sessions"), function(k) {
+      times <- .pex_res_sessions(rs$schedule[k])
+      c(paste0("gSInt(", k, ") = ", .pex_vb_num(times$interval)),
+        paste0("gSFirst(", k, ") = ", .pex_vb_num(times$first)))
+    })),
+    if (!is.null(plan)) {
+      st <- plan$steps
+      n_st <- nrow(st)
+      c(paste0("gPlN = ", n_st), paste0("ReDim gPlT(1 To ", n_st, ")"),
+        paste0("ReDim gPlR(1 To ", n_st, ")"), paste0("ReDim gPlU(1 To ", n_st, ")"),
+        paste0("gPlT(", seq_len(n_st), ") = ", vapply(st$time, .pex_vb_num, ""), ": gPlR(",
+               seq_len(n_st), ") = ", unname(cx$res[st$resource]), ": gPlU(", seq_len(n_st),
+               ") = ", st$units),
+        paste0("gPlNT = ", length(plan$times)),
+        paste0("ReDim gPlTimes(1 To ", length(plan$times), ")"),
+        paste0("gPlTimes(", seq_along(plan$times), ") = ",
+               vapply(plan$times, .pex_vb_num, "")))
+    })
   at_st <- length(state) + seq_along(pt_streams)
   procs <- c(
     procedure("Private Sub PexModelInfo()", info),
     procedure("Private Sub PexResources()", resources),
+    procedure("Private Sub PexResInfo()", res_info),
+    procedure("Private Function PexGroupLive() As Variant",
+              paste0("PexGroupLive = ", if (group_slot > 0L) cx$var[[group_item]] else "Null"),
+              "End Function"),
     procedure("Private Sub PexSaveItems(ByVal p As Long)", c(
       if (length(state) > 0L) paste0("gPt(p, ", seq_along(state), ") = ", state),
       if (length(pt_streams) > 0L) {
@@ -1545,13 +1619,9 @@
   shared <- isTRUE(s$constrained)
   checks <- c(
     `resources its patients do not share (constrained is off)` = NROW(rs) > 0L && !shared,
-    `group sessions` = any(rs$kind %in% "sessions"),
-    `units that change over time` = any(nzchar(trimws(rs$schedule %||% character(0)))),
-    `pre-emptive resources` = any(rs$preempt %in% TRUE),
-    `linked patients` = !is.na(s$group_item %||% NA),
-    `reactions other than set, set_random_n, schedule, change time, remove, release and end` =
+    `reactions other than set, set_random_n, schedule, change time, remove, release, signal and end` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove",
-                            "release", "end")))
+                            "release", "signal", "end")))
   # (Tables are read by the calculations only, which the workbook computes.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",
