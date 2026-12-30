@@ -138,6 +138,8 @@ reference:
       - pex_bootstrap_fit
       - pex_rpsftm
       - pex_two_stage
+      - pex_ipcw
+      - pex_switching_bootstrap
       - pex_fit_piecewise
       - pex_ph_test
       - pex_survival_report

@@ -3512,16 +3512,19 @@ print.pex_bootstrap <- function(x, ...) {
 #' @return A list of class `pex_rpsftm`: `psi`, `acceleration` (exp(psi), the
 #'   factor by which the treatment shortens or lengthens time to the event:
 #'   below 1 when it extends survival), `lower` and `upper` (the 95% interval
-#'   of psi, `NA` outside `interval`), `switchers` (control patients with time
-#'   on treatment) and `data`, the data with the columns `adjusted_time` and
-#'   `adjusted_event`.
+#'   of psi, `NA` outside `interval`), `hazard_ratio` (of the experimental arm
+#'   against the control arm without switching, from a Cox model of the
+#'   adjusted data; its interval from [pex_switching_bootstrap()]),
+#'   `switchers` (control patients with time on treatment) and `data`, the
+#'   data with the columns `adjusted_time` and `adjusted_event`.
 #' @references Robins JM, Tsiatis AA. Correcting for non-compliance in
 #'   randomized trials using rank preserving structural failure time models.
 #'   Commun Stat Theory Methods. 1991;20(8):2609-2631.
 #'
 #'   Latimer NR, Abrams KR. NICE DSU Technical Support Document 16: adjusting
 #'   survival time estimates in the presence of treatment switching. 2014.
-#' @seealso [pex_fit_survival()]
+#' @seealso [pex_two_stage()], [pex_ipcw()], [pex_switching_bootstrap()],
+#'   [pex_fit_survival()]
 #' @export
 pex_rpsftm <- function(data, time, event, arm, experimental, treated_time,
                        censor_time = NULL, interval = c(-3, 3)) {
@@ -3602,8 +3605,13 @@ pex_rpsftm <- function(data, time, event, arm, experimental, treated_time,
   out$adjusted_time <- ifelse(treated, t, x$u)
   out$adjusted_event <- ifelse(treated, d, x$e)
   structure(list(psi = psi, acceleration = exp(psi), lower = bounds[1L], upper = bounds[2L],
+                 hazard_ratio = .pex_switch_hr(out$adjusted_time, out$adjusted_event, treated)$hr,
                  switchers = sum(!treated & on > 0), recensored = !is.null(cens),
-                 data = out), class = "pex_rpsftm")
+                 data = out,
+                 args = list(data = data, time = time, event = event, arm = arm,
+                             experimental = experimental, treated_time = treated_time,
+                             censor_time = censor_time, interval = interval)),
+            class = "pex_rpsftm")
 }
 
 #' @export
@@ -3612,6 +3620,9 @@ print.pex_rpsftm <- function(x, ...) {
       format(signif(x$lower, 4)), " to ", format(signif(x$upper, 4)), "), acceleration factor ",
       format(signif(x$acceleration, 4)), "; ", x$switchers, " control patients switched",
       if (!x$recensored) "; not recensored", "\n", sep = "")
+  cat("Hazard ratio of the experimental arm against the control arm without switching: ",
+      format(signif(x$hazard_ratio, 4)), " (its interval: pex_switching_bootstrap())\n",
+      sep = "")
   invisible(x)
 }
 

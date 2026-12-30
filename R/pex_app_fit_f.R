@@ -943,28 +943,69 @@
                  shiny::actionButton("fit_add", "Add the parameters to the model"),
                  # The evidence for choosing a curve (D272).
                  shiny::downloadButton("fit_report", "Report to choose a curve (Word)")),
-      # Adjustment for treatment switching (D304).
+      # Adjustment for treatment switching (D304, L44).
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel(
-          "Adjust for treatment switching (RPSFTM, NICE TSD 16)",
+          "Adjust for treatment switching (NICE TSD 16)",
           shiny::p(class = "text-muted",
                    "For control patients who switched to the experimental treatment: their",
-                   "survival without it, from the time and event columns above, the times on",
-                   "treatment and, for recensoring, each patient's administrative censoring",
-                   "time. Using it adds the columns adjusted_time and adjusted_event, to fit."),
+                   "survival without it, from the time and event columns above. RPSFTM uses",
+                   "each patient's time on the treatment; the two-stage method a secondary",
+                   "baseline, such as progression, at which they switched; IPCW censors them",
+                   "when they switch and weights the others by their characteristics. Using",
+                   "it adds the adjusted columns, to fit."),
+          shiny::radioButtons("sw_method", NULL, inline = TRUE,
+                              c("RPSFTM" = "rpsftm", "Two-stage" = "two_stage",
+                                "IPCW" = "ipcw")),
           shiny::div(class = "pex-inline",
                      shiny::selectInput("sw_arm", "Arm column", character(0), width = "12rem"),
                      shiny::selectInput("sw_experimental", "Experimental arm", character(0),
-                                        width = "12rem"),
-                     shiny::selectInput("sw_treated", "Time on the experimental treatment",
-                                        character(0), width = "14rem"),
-                     shiny::selectInput("sw_censor", "Censoring time (optional)", character(0),
-                                        width = "13rem")),
+                                        width = "12rem")),
+          shiny::conditionalPanel(
+            "input.sw_method == 'rpsftm'",
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("sw_treated", "Time on the experimental treatment",
+                                          character(0), width = "14rem"))),
+          shiny::conditionalPanel(
+            "input.sw_method == 'two_stage'",
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("sw_secondary", "Time of the secondary baseline",
+                                          character(0), width = "14rem"),
+                       shiny::selectInput("sw_switched", "Switched (1 or 0)", character(0),
+                                          width = "12rem"),
+                       shiny::selectInput("sw_dist", "First stage",
+                                          c("Weibull" = "weibull", "Log-normal" = "lognormal",
+                                            "Log-logistic" = "llogis"), width = "10rem"))),
+          shiny::conditionalPanel(
+            "input.sw_method == 'ipcw'",
+            shiny::div(class = "pex-inline",
+                       shiny::selectInput("sw_switch_time", "Time of switching (empty if none)",
+                                          character(0), width = "14rem"),
+                       shiny::selectInput("sw_eligible", "Could switch from (optional)",
+                                          character(0), width = "13rem"),
+                       shiny::numericInput("sw_interval", "Period length", 0.1, min = 0.001,
+                                           step = 0.01, width = "9rem")),
+            shiny::p(class = "text-muted",
+                     "Periods in the time column's unit, short enough that few patients switch",
+                     "in any one, such as 0.083 for a month when times are in years.")),
+          shiny::conditionalPanel(
+            "input.sw_method != 'rpsftm'",
+            shiny::selectInput("sw_covs", "Characteristics that affect switching and survival",
+                               character(0), multiple = TRUE, width = "100%")),
+          shiny::conditionalPanel(
+            "input.sw_method != 'ipcw'",
+            shiny::selectInput("sw_censor", "Censoring time (optional)", character(0),
+                               width = "13rem")),
           shiny::div(class = "pex-actions",
                      shiny::actionButton("sw_run", "Estimate"),
                      shiny::actionButton("sw_use", "Use the adjusted times")),
-          shiny::uiOutput("sw_result"))),
+          shiny::uiOutput("sw_result"),
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("sw_boot_n", "Resamples", 200, min = 10, max = 5000,
+                                         step = 10, width = "8rem"),
+                     shiny::actionButton("sw_boot", "Bootstrap the hazard ratio")),
+          shiny::uiOutput("sw_boot_result"))),
       # The bootstrap of the chosen curve (D303).
       bslib::accordion(
         open = FALSE,
@@ -1094,12 +1135,14 @@
     }
     shiny::updateSelectInput(session, "fit_cure_covariates", choices = names(x),
                              selected = character(0))
-    for (id in c("sw_arm", "sw_treated")) {
+    for (id in c("sw_arm", "sw_treated", "sw_secondary", "sw_switched", "sw_switch_time")) {
       shiny::updateSelectInput(session, id, choices = c("Choose a column" = "", names(x)),
                                selected = "")
     }
-    shiny::updateSelectInput(session, "sw_censor", choices = c("None" = "", names(x)),
-                             selected = "")
+    for (id in c("sw_censor", "sw_eligible")) {
+      shiny::updateSelectInput(session, id, choices = c("None" = "", names(x)), selected = "")
+    }
+    shiny::updateSelectInput(session, "sw_covs", choices = names(x), selected = character(0))
   })
   output$fit_file_note <- shiny::renderUI(notes$file)
 
@@ -1781,8 +1824,9 @@
     show_model()
     notes$add <- .pex_fit_note(added_text(curve))
   })
-  # Adjustment for treatment switching (D304).
+  # Adjustment for treatment switching (D304, L44).
   sw_res <- shiny::reactiveVal(NULL)
+  sw_boot <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$sw_arm, {
     d <- file_data()
     values <- if (!is.null(d) && chosen(input$sw_arm) && input$sw_arm %in% names(d)) {
@@ -1792,44 +1836,134 @@
   })
   shiny::observeEvent(input$sw_run, {
     d <- file_data()
+    sw_boot(NULL)
+    method <- input$sw_method %||% "rpsftm"
+    needed <- switch(method, rpsftm = "sw_treated", two_stage = c("sw_secondary", "sw_switched"),
+                     ipcw = "sw_switch_time")
     if (is.null(d) || !chosen(input$fit_time) || !chosen(input$fit_event) ||
-        !chosen(input$sw_arm) || !chosen(input$sw_treated) || !chosen(input$sw_experimental)) {
-      sw_res("Read a file and choose the time, event, arm and time on treatment columns.")
+        !chosen(input$sw_arm) || !chosen(input$sw_experimental) ||
+        !all(vapply(needed, \(id) chosen(input[[id]]), logical(1)))) {
+      sw_res(paste("Read a file and choose the time, event and arm columns and",
+                   switch(method, rpsftm = "the time on treatment.",
+                          two_stage = "the columns of the secondary baseline and of switching.",
+                          ipcw = "the time of switching.")))
       return()
     }
-    out <- tryCatch(
-      pex_rpsftm(d, input$fit_time, input$fit_event, input$sw_arm, input$sw_experimental,
-                 input$sw_treated, censor_time = if (chosen(input$sw_censor)) input$sw_censor),
-      error = \(e) sub("^pex_rpsftm\\(\\): ", "", conditionMessage(e)))
+    optional <- \(id) if (chosen(input[[id]])) input[[id]]
+    covs <- intersect(input$sw_covs, names(d))
+    if (length(covs) == 0L) covs <- NULL
+    warned <- character(0)
+    out <- tryCatch(withCallingHandlers(
+      switch(method,
+             rpsftm = pex_rpsftm(d, input$fit_time, input$fit_event, input$sw_arm,
+                                 input$sw_experimental, input$sw_treated,
+                                 censor_time = optional("sw_censor")),
+             two_stage = pex_two_stage(d, input$fit_time, input$fit_event, input$sw_arm,
+                                       input$sw_experimental, input$sw_secondary,
+                                       input$sw_switched, distribution = input$sw_dist,
+                                       covariates = covs, censor_time = optional("sw_censor")),
+             ipcw = pex_ipcw(d, input$fit_time, input$fit_event, input$sw_arm,
+                             input$sw_experimental, input$sw_switch_time, covariates = covs,
+                             interval = input$sw_interval,
+                             eligible_time = optional("sw_eligible"))),
+      warning = function(w) {
+        warned <<- c(warned, sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(w)))
+        invokeRestart("muffleWarning")
+      }),
+      error = \(e) sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)))
+    if (is.list(out)) attr(out, "warned") <- warned
     sw_res(out)
   })
   output$sw_result <- shiny::renderUI({
     r <- sw_res()
     if (is.null(r)) return(NULL)
     if (is.character(r)) return(shiny::p(class = "text-danger", r))
-    shiny::p(paste0("psi ", .pex_num_label(r$psi, 4), " (95% interval ",
-                    .pex_num_label(r$lower, 4), " to ", .pex_num_label(r$upper, 4),
-                    "): an acceleration factor of ", .pex_num_label(r$acceleration, 4), "; ",
-                    r$switchers, " control patients switched",
-                    if (!r$recensored) "; not recensored, as no censoring time was given",
-                    "."))
+    f <- \(v) .pex_num_label(v, 4)
+    hr <- paste0("the hazard ratio of the experimental arm against the control arm without ",
+                 "switching is ", f(r$hazard_ratio))
+    text <- if (inherits(r, "pex_rpsftm")) {
+      paste0("psi ", f(r$psi), " (95% interval ", f(r$lower), " to ", f(r$upper),
+             "): an acceleration factor of ", f(r$acceleration), "; ", r$switchers,
+             " control patients switched",
+             if (!r$recensored) "; not recensored, as no censoring time was given", "; ", hr,
+             ".")
+    } else if (inherits(r, "pex_two_stage")) {
+      paste0("Switching multiplies the time after the secondary baseline by ",
+             f(r$time_ratio), " (95% interval ", f(r$lower), " to ", f(r$upper), "); ",
+             r$switchers, " control patients switched; ", hr, ".")
+    } else {
+      paste0(r$switchers, " control patients switched and are censored then; the others' ",
+             "weights run from ", f(r$weights[["min"]]), " to ", f(r$weights[["max"]]), "; ",
+             hr, " (95% interval ", f(r$lower), " to ", f(r$upper), ", robust).")
+    }
+    shiny::tagList(shiny::p(text),
+                   lapply(attr(r, "warned"), \(w) shiny::p(class = "text-warning", w)))
   })
   shiny::observeEvent(input$sw_use, {
     r <- sw_res()
     d <- file_data()
-    if (!inherits(r, "pex_rpsftm") || is.null(d) || nrow(d) != nrow(r$data)) {
+    if (!inherits(r, c("pex_rpsftm", "pex_two_stage", "pex_ipcw")) || is.null(d) ||
+        nrow(d) != nrow(r$args$data)) {
       shiny::showNotification("Estimate the adjustment first.", type = "warning")
       return()
     }
-    d$adjusted_time <- r$data$adjusted_time
-    d$adjusted_event <- r$data$adjusted_event
+    if (inherits(r, "pex_ipcw")) {
+      # A row per period of each control patient: the file's rows no longer
+      # match its lines.
+      d <- r$data
+      data_lines <<- NULL
+      picks <- c(fit_time = "ipcw_stop", fit_event = "ipcw_event", fit_entry = "ipcw_start",
+                 fit_weights = "ipcw_weight")
+    } else {
+      d$adjusted_time <- r$data$adjusted_time
+      d$adjusted_event <- r$data$adjusted_event
+      picks <- c(fit_time = "adjusted_time", fit_event = "adjusted_event")
+    }
     file_data(d)
-    shiny::updateSelectInput(session, "fit_time", choices = c("Choose a column" = "", names(d)),
-                             selected = "adjusted_time")
-    shiny::updateSelectInput(session, "fit_event", choices = c("Choose a column" = "", names(d)),
-                             selected = "adjusted_event")
-    shiny::showNotification("The adjusted times are the time and event columns: fit the curves.",
-                            type = "message")
+    for (id in names(picks)) {
+      none <- if (id %in% c("fit_time", "fit_event")) c("Choose a column" = "") else c("None" = "")
+      shiny::updateSelectInput(session, id, choices = c(none, names(d)), selected = picks[[id]])
+    }
+    shiny::showNotification(
+      if (inherits(r, "pex_ipcw")) {
+        paste("Each control patient now has a row per period, weighted, until they switched;",
+              "the entry and weights columns are chosen: fit the curves.")
+      } else {
+        "The adjusted times are the time and event columns: fit the curves."
+      },
+      type = "message")
+  })
+  shiny::observeEvent(input$sw_boot, {
+    r <- sw_res()
+    n <- input$sw_boot_n
+    if (!inherits(r, c("pex_rpsftm", "pex_two_stage", "pex_ipcw"))) {
+      sw_boot("Estimate the adjustment first.")
+      return()
+    }
+    if (!isTRUE(n >= 10 && n <= 5000 && n == round(n))) {
+      sw_boot("Give from 10 to 5,000 resamples.")
+      return()
+    }
+    out <- shiny::withProgress(message = "Resampling the patients", value = 0, {
+      tryCatch(withCallingHandlers(
+        pex_switching_bootstrap(r, n = n, progress = \(i, k) shiny::setProgress(i / k)),
+        warning = function(w) invokeRestart("muffleWarning")),
+        error = \(e) sub("^pex_[a-z_]+\\(\\): ", "", conditionMessage(e)))
+    })
+    sw_boot(out)
+  })
+  output$sw_boot_result <- shiny::renderUI({
+    b <- sw_boot()
+    if (is.null(b)) return(NULL)
+    if (is.character(b)) return(shiny::p(class = "text-danger", b))
+    f <- \(v) .pex_num_label(v, 4)
+    rows <- vapply(seq_len(nrow(b$table)), function(i) {
+      paste0(b$table$quantity[i], " ", f(b$table$estimate[i]), " (95% interval ",
+             f(b$table$lower[i]), " to ", f(b$table$upper[i]), ")")
+    }, "")
+    shiny::p(paste0("From ", nrow(b$samples), " resamples",
+                    if (b$failed > 0L) paste0(" (", b$failed, " failed)"), ": ",
+                    paste(rows, collapse = "; "), "."))
   })
   # The bootstrap of the chosen curve (D303): the last fit's arguments, its
   # distribution.

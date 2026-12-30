@@ -55,9 +55,12 @@ times are not recensored.}
 A list of class \code{pex_two_stage}: \code{time_ratio} (the factor by which
 switching multiplies the time after the secondary baseline), \code{lower} and
 \code{upper} (its 95\% interval), \code{coefficient} and \code{se} (on the log scale),
-\code{n_first_stage} (the control patients who reached the secondary
-baseline), \code{switchers}, \code{fit} (the first stage's curve) and \code{data}, the
-data with the columns \code{adjusted_time} and \code{adjusted_event}.
+\code{hazard_ratio} (of the experimental arm against the control arm without
+switching, from a Cox model of the adjusted data; its interval from
+\code{\link[=pex_switching_bootstrap]{pex_switching_bootstrap()}}), \code{n_first_stage} (the control patients who
+reached the secondary baseline), \code{switchers}, \code{fit} (the first stage's
+curve) and \code{data}, the data with the columns \code{adjusted_time} and
+\code{adjusted_event}.
 }
 \description{
 The simplified two-stage method (Latimer et al. 2017), one of the methods
@@ -113,5 +116,6 @@ Latimer NR, Abrams KR. NICE DSU Technical Support Document 16: adjusting
 survival time estimates in the presence of treatment switching. 2014.
 }
 \seealso{
-\code{\link[=pex_rpsftm]{pex_rpsftm()}}, \code{\link[=pex_fit_survival]{pex_fit_survival()}}
+\code{\link[=pex_rpsftm]{pex_rpsftm()}}, \code{\link[=pex_ipcw]{pex_ipcw()}}, \code{\link[=pex_switching_bootstrap]{pex_switching_bootstrap()}},
+\code{\link[=pex_fit_survival]{pex_fit_survival()}}
 }

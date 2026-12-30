@@ -40,7 +40,6 @@ Nothing waits on your choice.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 86 | A faster R engine for large probabilistic analyses | The R cohort engine profiled and sped up, for the website and R alike (re-scoped from compiled code, 25 December). | Med | M | After the testing pass |
 | 88 | The largest code files split | Done in part on 28 December 2026 (D381): the five files over 4,000 lines are 23 files of at most about 2,100 lines, moved whole and checked by fingerprints. Left: the app's server and page functions split inside, with the tests. | Low | M | After the testing pass |
 
 ## 2. Check, test and release
@@ -154,7 +153,6 @@ and 3; closed gaps are under Done.
 | L34 | Outcomes counted in their own units are for cohort models and trees | A simulation counts events in its outcomes of kind "other", without the cost of each one avoided; no one-way or scenario analysis of an outcome's cost yet. | Not built yet | Later (D255) |
 | L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | Add verified value sets and the mapping |
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47 |
-| L44 | Treatment switching by RPSFTM only | `pex_rpsftm()` and `pex_two_stage()` (the simplified two-stage method, 11.210) give adjusted times; inverse probability of censoring weights and a bootstrap of the adjusted hazard ratio are not built. | Partial | Add IPCW |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
 | L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialogue; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
 
@@ -492,6 +490,7 @@ items* is ticked.
 | 263 | A repository others can use | AGENTS.md, a contributing guide, a code of conduct and a pull request template; notes under dev/ with one file per decision; the function index kept by a script; pull requests into main checked by the website's build (D379, D380). | Done |
 | 264 | UK spelling | UK English with -ise in the app, its help and messages, the reports, the website, the comments and the records; code names, proper names and published titles kept; a check of the lines each change adds (D382). | Done |
 | 265 | The credit note as on IPEN.Page | "PExEasy was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur" on the About card, the About article and the README (D383). | Done |
+| 86 | A faster R engine for large probabilistic analyses | Profiled on 30 December 2026, no change: every cohort example's base case runs in under 0.1 s and its 5,000-sample PSA in under 3.5 s, and a 600-cycle model's 2,000-sample PSA takes 2.6 s with no line of the engine above 10% of the time. Working on a tunnel's occupied cycles only gave identical numbers but no steady gain, as R copies the columns it narrows to; compiled code would break the one source of the two builds. | Done |
 
 ### Learning and support
 
@@ -513,4 +512,5 @@ items* is ticked.
 | L38 | Simulations count every cost category | A simulation's cost outcomes have a perspective: the payer's leaves society's out of the totals, the patients and the years (11.205, D278). | Done |
 | L40 | Cycles of different lengths in one run | Closed: cycles that change length within a run (item 137, D353). | Done |
 | L43 | Relative survival curves are combined by hand | `pex_combine_relative()` rewrites a relative curve's formulas with the model's life table: survival times the population's, probabilities combined with its cycle's risk of death (11.207). | Done |
+| L44 | Treatment switching by RPSFTM only | `pex_ipcw()` adds inverse probability of censoring weights (switching at the ends of periods by logistic regression, apart at the moment of becoming eligible; stabilised by the share not yet switched; a weighted Cox model in base R), `pex_switching_bootstrap()` the bootstrap of RPSFTM, the two-stage method or IPCW, and the first two give the hazard ratio of their adjusted data; the fit page offers all three (D386). | Done |
 | L45 | Plots restyled by colour only | `pex_plot_frame()` and the setting *Downloaded plots* give plots a title and axis ranges of one's own (11.206); plots without axes keep theirs. | Done |
