@@ -1,6 +1,6 @@
 # Side chat: the website's story (branch `claude/side-homepage`)
 
-Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once. The owner then said "Proceed": Excel is at the front of the homepage, of the Why page and of the video, and both pages keep three limits ("Built after the owner's go-ahead", below). Later on 30 Dec: the website presents PExEasy as a tool of Indian PharmacoEcoNomics (IPEN) ("The family look"), and the video was rebuilt problem first, in rupees and with IPEN, with a short of 30 seconds beside it and a narration written for an automatic voice ("Launch video", `notes/side-homepage-narration.md`). Still open: a look at a live workbook in Excel itself by someone who has Excel, the owner's view of the video and of the short, the voice (the owner's step, with the guide), Dr. Dwivedi's answer on his name on the last card, a place for the video on the homepage, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
+Started 28 Dec 2026 from `claude/magical-faraday-im7csx`. Status (29 Dec, evening): **built on the branch.** The owner answered the questions on draft 3 ("The owner's answers of 29 Dec"), and the homepage, its styles, the menu entry and the Why PExEasy page are written and checked here ("Built on the branch", below). The owner then answered the remaining questions ("The owner's answers of 29 Dec (third message)"): the strength line is at the top of the homepage too, and the launch video was made (29 Dec, night) as a hard-selling promotion, in a wide and a vertical shape, without music ("Launch video", below; it is the owner's private artifact, and nothing of it is in the repository). On 30 Dec the owner set how limits are shown and asked why Excel takes a back seat ("The owner's direction of 30 Dec"): the template remark and the testing sentence came off both pages at once. The owner then said "Proceed": Excel is at the front of the homepage, of the Why page and of the video, and both pages keep three limits ("Built after the owner's go-ahead", below). Later on 30 Dec: the website presents PExEasy as a tool of Indian PharmacoEcoNomics (IPEN) ("The family look"), and the video was rebuilt problem first, in rupees and with IPEN, with a short of 30 seconds beside it and a narration written for an automatic voice ("Launch video", `notes/side-homepage-narration.md`). After the owner's eighth message the same day: the Excel section stands lower on the homepage, the site has a picture for link previews, and main has moved on, so the merge needs one choice ("The owner's eighth message", below). Still open: a look at a live workbook in Excel itself by someone who has Excel, the owner's view of the video and of the short, the voice (the owner's step, with the guide), Dr. Dwivedi's answer on his name on the last card, a place for the video on the homepage, and the merge, which is the main chat's. The exact published sentences behind what the pages say about other kinds of tool are in `notes/side-homepage-references.md`.
 
 A picture of the draft is a private Design canvas (link in the chat); it was the preview of the copy before the pages were built. The built pages can be read as a private preview page (link in the chat; the owner's private artifact `3d690d7b-8e27-4651-a517-6786ad8d7f7c`), made from these files with the live site's styles: one page with both views and a switch at the bottom, links to other pages opening the live site. It is a stand-in until the main chat's preview builds the branch, and can be deleted then.
 
@@ -455,6 +455,47 @@ New in the seventh message: once the three catches are answered together, the vi
 
 Built after it, the same day: the website's family look (commit `e8e00ca`; "Built on the branch", "The family look"), the video's new order, rupees, IPEN and the short ("Launch video"), the narration (`side-homepage-narration.md`) and the owner's guide to add a voice.
 
+### The owner's eighth message (30 Dec) and what followed
+
+The message: "Both as recommended, can I now generate an audio from script somewhere and give you back to knit together optimally (even if it requires laptop use) or something more easy for me and seamless, I am meanwhile sending the video(s) for approval", "Is there something due?", "I think I also wish to work on the theme of the main website in that repo being better", "Is the Excel compatibility but not a bit too above?", "And apart from this, when do you think would be a time for you to make the web page changes live?"
+
+Settled by it: the names are said as words ("Pex Easy", "Eye-pen"); the editor's own voice first, TTSMaker's "prabhat" if needed.
+
+**Excel's place on the homepage.** Read as: the Excel section stands a bit too high. My opinion: yes. It stood third, between the three ways and "what changes", before the page had said what PExEasy does. It now follows "Nowhere else together." (commit `c8ea0cf`): the argument runs unbroken (the three ways, what changes, the strength), and the section's note on "the 26 tools we surveyed" comes after the survey is introduced. The hero still names the live Excel model twice, and its point "A live Excel model in one click" links to the section (it lands below the menu bar; checked at 1440 and 390 pixels, no console errors). Offered to the owner instead: one step only (before the strength section), back where it was, or lower, with the three feature rows. The Why page (Excel is the first of the sceptic's questions, low on the page) and the video (one scene at 1:39 of 2:28, none in the short) are unchanged. If the owner meant something else by "too above", the move goes back in one edit.
+
+**Main has moved on.** At `55decd3` main holds the UK spelling sweep and the credit note (`99244ea`, D382, D383), and they are live. A trial merge of this branch into it (`git merge-tree`, nothing changed) shows what the merge needs:
+
+- `pkgdown/index.md` clashes: main respelt four lines of the old homepage, this branch rewrote the file. This branch's file is the one to take whole; it is in UK spelling, and its fine print now links to `articles/about.html#licence` with the word "Licence", as main's does (commit `90f4319`).
+- `_pkgdown.yml` and `pkgdown/extra.css` merge by themselves.
+- The three notes files are added in `notes/`, which main has renamed; they move with the others.
+
+**A picture for link previews (commit `90f4319`).** The live site sends a title and a description but no picture when its address is shared in a messaging app or on a social network. Added: `pkgdown/assets/img/share-card.jpg` (1200 x 630, 101 KB) and `template: opengraph: image` in `_pkgdown.yml`. On the picture: IPEN's logo for dark grounds, "PExEasy · Health economic models without code", the headline in three lines, the two-colour bar, "Free · Open source · Nothing to install", "www.IPEN.Page/PExEasy". Drawn as a web page of that size in Inter Display on a navy to blue ground, pictured at twice the size and reduced; the page is not kept in the repository. Not built by pkgdown here (no R): the main chat's preview should show `<meta property="og:image" content="https://pexeasy.ipen.page/img/share-card.jpg">` in every page's head. The address www.IPEN.Page/PExEasy forwards to the site (checked: one redirect, 200), so a shared link shows this picture.
+
+**The voice: joining it outside the video tool.** The video's page takes no sound from this chat. On saved files the joining can be done here: ffmpeg 6.1 is installed in the container. A script of mine (kept in the session's scratch folder, not in the repository) lays each line at its start time from the narration table:
+
+- each line's file is cut free of silence at both ends (below -45 dB), given 8 ms fades and placed at its start time at 48,000 samples a second;
+- the whole track is set to -16 LUFS with one plain volume change, peaks kept under -1.5 dB;
+- with the saved video: the picture is copied without new compression and the sound is added as AAC; without it: the sound track alone, as long as the video, as an MP3 to put at the very start of the video in an editor;
+- files are taken by the line number in their names, or, if the names carry none, in the order of their names (a download site's time stamps, a browser's "(2)");
+- it can also cut one recording of all lines at its pauses of 1.2 s or more;
+- it prints each line's start, measured length and room before the next line, and flags a line that runs into the next or whose length does not fit its words.
+
+Tried with a test picture (1080 x 1920, 60 frames a second, 29.6 s) and test tones in the short's timing: the sound starts measured in the result were within 0.02 s of the table, the frame rate and frame count were unchanged, and the loudness read -16.0 LUFS. Not tried: the owner's files reaching this chat (the container has a folder for uploads; whether the app takes a video of this size is unknown), sending a video back, and anything with a real voice. Joining on the owner's laptop from this chat is not possible: the tool that lists a computer's folders answers that this is not available for this account. A web search found no documentation of a pause mark on TTSMaker, so one file per line is the sure way. The owner's guide has a new section for this route ("An easier way: you make the lines, the chat puts them in place").
+
+**IPEN.Page's theme.** Read only, at `91e15c2`; nothing changed there. The site is an Astro site (`site/`): one layout, one page, one style sheet of 107 lines, Source Sans 3, navy `#1f2a44` with saffron and green. As a visitor sees it today:
+
+- on a wide screen the text hugs the left and a third of the width is empty (the text is indented by the width of the mark);
+- the two tools are what a visitor comes for, but they are two small look-alike boxes, with no picture and no word of what each does;
+- three empty team cards say "to be added" twelve times;
+- saffron and green appear only in the logo and thin lines;
+- no picture for link previews (its own notes list this and the tab icon as open).
+
+Two sketches were sent to the owner as pictures, made from the page's own words plus one sentence for each tool taken from that tool's own site: A, the same page tidied (full width, tool cards with a sentence and a button, "What IPEN is" and the credit side by side, no empty team cards); B, a front door for the tools (navy top with the name and the motto large, the two tools as large panels with a picture each, a navy foot). My recommendation: B. The repository's own rules that any work there keeps: plans before building (`plans/`), decisions appended, tests (`node --test`), "IPEN" always with the full name, no flag, no photographs of people, logo files only from its script, no em dashes, a push only on the owner's word (a push to `main` publishes).
+
+Questions put to the owner (my recommendation first): the voice route (make the lines, this chat joins them; the short first); the direction for IPEN.Page (B); the team cards while empty (hidden); more words about what IPEN is (only if the owner gives the facts); one look across the three sites (later); who does the work and where (this chat, on a branch of that repository, live only on the owner's word); a link-preview picture for IPEN.Page (yes); when the pages go live (at the main chat's next merge, the video shown only after that).
+
+What is due, as told to the owner: the approvals the owner is collecting (the link to the video opens only inside the owner's organisation, so others need the saved file); the voice; the merge and its preview (the main chat); the main chat's own part of the family look; a look at a live workbook in Excel (T11); after the testing pass, the recount. Nothing is owed on this branch.
+
 ## Draft 3
 
 ### The idea
@@ -732,7 +773,7 @@ The video tool adds no voice here: it can record a person on the video's page (t
 - Read on Microsoft's own pages on 30 Dec: the free plan exports without a watermark up to 1080p; text to speech is free for all users; the button names used in the guide. Not on those pages: whether an Indian English male voice is in the list, and any terms of use for the voices. No voice was made or heard here, so the start times are estimates.
 - The two routes, as the research of 30 Dec found them. The editor's built-in voice: one tool and the fewest steps; Microsoft's voice list has Indian English male voices (Prabhat, Aarav, Arjun, Kunal, Rehaan), but no page lists which the editor offers, and no page states terms of use for the voices (the Services Agreement leaves the usability of AI output to the user's own judgement). TTSMaker's voice "prabhat" as MP3 files laid over in the same editor: an Indian male voice and free commercial use are both stated on its pages, at the cost of a download and an import for each line. The research put the second first, because everything it needs is in writing; the guide leads with the first, because it is simpler, and gives the second in full.
 - Also in the guide: the editor saves at 30 frames a second (the video is drawn at 60); a voice "may be changed or removed" by the editor later, so one video's lines are made in one sitting; nothing marked premium is added, or the export asks for payment.
-- Open with the owner: how the names are said aloud, and which of the two voice routes.
+- Settled on 30 Dec (eighth message): the names are said as words ("Pex Easy", "Eye-pen"); the editor's own voice first, TTSMaker's if needed. The owner then asked whether sound files can be handed back to be joined: see "The owner's eighth message".
 
 ### To change it later
 
@@ -793,10 +834,11 @@ Draft 1 to draft 2 (28 to 29 Dec): the headline became a stance; four sentences 
 
 ## Changed files
 
-- `pkgdown/index.md` (the homepage, rewritten; on 30 Dec IPEN's line above the headline and the closing band)
+- `pkgdown/index.md` (the homepage, rewritten; on 30 Dec IPEN's line above the headline and the closing band; later that day the Excel section moved to after the strength section)
 - `pkgdown/extra.css` (new rules, among them the drawn sheet's and the family look's on 30 Dec; nothing removed)
-- `_pkgdown.yml` (one menu entry; on 30 Dec IPEN's logo before the title and the footer's line)
+- `_pkgdown.yml` (one menu entry; on 30 Dec IPEN's logo before the title, the footer's line, and the picture for link previews)
 - `pkgdown/assets/img/ipen-logo.svg`, `pkgdown/assets/img/ipen-mark.svg` (new, 30 Dec: copies of IPEN.Page's logo and mark)
+- `pkgdown/assets/img/share-card.jpg` (new, 30 Dec: the picture shown with a shared link)
 - `vignettes/articles/why.Rmd` (new)
 - `notes/side-homepage.md` (this file)
 - `notes/side-homepage-references.md` (new, 29 Dec: the sources and their exact sentences)
