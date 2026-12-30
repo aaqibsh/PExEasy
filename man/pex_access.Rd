@@ -42,7 +42,8 @@ mean and 90th percentile of the minutes, the share within \code{threshold}),
 and \code{patient_data}: each area's people and minutes as a simulation's
 patient data (variables \code{weight} and \code{travel_minutes}), for a model whose
 patients are drawn from the areas (\code{patient_rows = "with_replacement"},
-\code{patient_weight = "weight"}).
+\code{patient_weight = "weight"}); with the inputs, and \code{speed}, \code{detour} and
+\code{capacity} for its live workbook (\code{\link[=pex_write_xlsx]{pex_write_xlsx()}} with \code{live = TRUE}).
 }
 \description{
 Travel times from where people live to the facilities that treat them,

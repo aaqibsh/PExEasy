@@ -242,11 +242,23 @@ Stage 9e: scenarios of the method settings, live (30 December 2026).
 - Plan: the within-cycle correction (Simpson's weights and the exact time in each state's J written when any run uses them), the discount timing and steps, each by IF() on scen_run.
 - Result (30 December 2026): cancer_psm_methods, hiv_rates_methods and hiv_rates_exact_methods passed (to 3.7e-15), with hiv_scen, hiv_scen_longer, cancer_psm_scen and four base cases again.
 
+Stage 10a: access to care, live (30 December 2026).
+- Plan: pex_write_xlsx(access, live = TRUE): Live places (inputs) and Live access (travel times, people sent, areas' minutes, the summary overall and by region, the patient data) by formulas; the macro PEX_RunAccess for roads (Dijkstra) and capacities (the transportation problem), ported from R; pex_access() keeps speed, detour and capacity; the app's access page gets a button.
+- Built: R/pex_xlsx_live_access_f.R; .pex_access_xlsx(live); pex_write_xlsx() for an access result with live = TRUE (an .xlsm with roads or capacities); tools/xlsx_recalc.py runs PEX_RunAccess; the check tool's access cases.
+- Found: pex_travel_times() stopped for longitudes and latitudes (pmin() lost the matrix), fixed, with a test.
+- Result (30 December 2026): eight access cases passed in LibreOffice (to 3.5e-15, two with PExEasy's numbers zeroed so that only the macro's could pass); test-pex_xlsx_live_access_f.R 8 passed; test-pex_xlsx_f.R 37 passed (one test changed, under Changed tests); test-pex_spatial_f.R 78 passed and one older test, written and not run (D157), fails for the testing pass: "site choice by swaps finds the best set on a large problem" expects the swaps of pex_locate_facilities() to find the best set, which its documentation says they often but not always do (it fails without this round's changes too).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 10a (30 December 2026, D384; the decision's stage 10a changes the
+expected result: access to care has a live workbook now): tests/testthat/test-pex_xlsx_f.R,
+"pex_write_xlsx() writes a policy learned and access to care as numbers (D384)", expected
+live = TRUE to be refused for a result of pex_access(); it now expects the live workbook, an
+.xlsm for the example's road network.
 
 The live Excel model, stage 8c (30 December 2026, D384; the decision's stage 8c changes the
 expected result: the macro runs a simulation's PSA again): tests/testthat/test-pex_xlsx_sim_f.R,

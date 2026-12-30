@@ -222,7 +222,8 @@
     shiny::div(class = "pex-inline",
                shiny::downloadButton("acc_download", "Patient data for a simulation (CSV)",
                                      class = "pex-btn-inline"),
-               shiny::downloadButton("acc_xlsx", "Results (.xlsx)", class = "pex-btn-inline")),
+               shiny::downloadButton("acc_xlsx", "Results (.xlsx)", class = "pex-btn-inline"),
+               shiny::downloadButton("acc_xlsx_live", "Live workbook", class = "pex-btn-inline")),
     .pex_plot_output("acc_map", 520),
     bslib::card(
       bslib::card_header("Sites that serve people best"),
@@ -323,6 +324,31 @@
       writeBin(if (is.null(a)) .pex_xlsx(list(About = data.frame(
         Item = "Not written", Value = "Compute the access first."))) else .pex_access_xlsx(a),
         file)
+    })
+  # The live workbook (D384, stage 10a): Excel formulas that compute the
+  # access again; with roads or capacities an .xlsm with its macro, so it is
+  # built when its name is asked for.
+  acc_live <- new.env(parent = emptyenv())
+  acc_live_bytes <- function() {
+    a <- result()
+    if (is.null(a)) {
+      return(.pex_xlsx(list(About = data.frame(Item = "Not written",
+                                                Value = "Compute the access first."))))
+    }
+    tryCatch(.pex_access_xlsx(a, live = TRUE), error = function(e) {
+      .pex_xlsx(list(About = data.frame(Item = "Not written", Value = conditionMessage(e))))
+    })
+  }
+  output$acc_xlsx_live <- shiny::downloadHandler(
+    filename = function() {
+      acc_live$bytes <- acc_live_bytes()
+      paste0("access_to_care-live",
+             if (isTRUE(attr(acc_live$bytes, "macros"))) ".xlsm" else ".xlsx")
+    },
+    content = function(file) {
+      bytes <- acc_live$bytes %||% acc_live_bytes()
+      acc_live$bytes <- NULL
+      writeBin(as.vector(bytes), file)
     })
   output$acc_download <- shiny::downloadHandler(
     filename = "patient_data_travel.csv",

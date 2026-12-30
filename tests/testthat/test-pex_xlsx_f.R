@@ -118,5 +118,5 @@ test_that("pex_write_xlsx() writes a policy learned and access to care as number
   a <- do.call(pex_access, ex[intersect(names(ex), names(formals(pex_access)))])
   f <- tempfile(fileext = ".xlsx")
   expect_identical(pex_write_xlsx(a, f), f)
-  expect_error(pex_write_xlsx(a, f, live = TRUE), "written as numbers")
+  expect_match(suppressMessages(pex_write_xlsx(a, f, live = TRUE)), "\\.xlsm$")
 })

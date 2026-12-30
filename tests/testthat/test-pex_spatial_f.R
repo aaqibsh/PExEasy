@@ -32,6 +32,14 @@ test_that("travel times off the network use speed, detour and great circles", {
   expect_error(pex_travel_times(p, par), "cannot be joined")
 })
 
+test_that("travel times between places in longitude and latitude keep their matrix (D384, 10a)", {
+  a <- data.frame(id = c("p1", "p2"), lon = c(-1.2, -1), lat = c(52.9, 53.1))
+  b <- data.frame(id = c("H1", "H2"), lon = c(-1.15, -0.9), lat = c(52.95, 53.05))
+  tm <- pex_travel_times(a, b, speed = 60, detour = 1)
+  expect_equal(dimnames(tm), list(c("p1", "p2"), c("H1", "H2")))
+  expect_true(all(tm > 0))
+})
+
 test_that("assignments within capacities are those of least total time", {
   set.seed(7)
   for (rep in 1:30) {

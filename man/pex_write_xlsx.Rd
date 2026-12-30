@@ -194,7 +194,14 @@ PEX_RunSubgroups run them with the base case's random numbers (D384, stages
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel
-times to every facility and the patient data for a simulation.
+times to every facility and the patient data for a simulation. With \code{live = TRUE}, Live places holds its inputs (the speed, detour and threshold, the
+areas, the facilities and the road network) and Live access computes it
+again: the travel times along straight lines by formulas, each area's
+nearest facility, its minutes, and the people, mean and 90th percentile of
+the minutes and the share within the threshold, overall and by region; with
+a road network or the facilities' capacities the macro PEX_RunAccess (an
+.xlsm) computes the travel times along the roads and the people sent within
+the capacities as PExEasy does (D384, stage 10a).
 
 So does a Bayesian network or influence diagram (\code{\link[=pex_network]{pex_network()}}): its
 tables, a network's probabilities from \code{\link[=pex_network_query]{pex_network_query()}} and an

@@ -351,6 +351,10 @@
     if ("PExEasyThreshold" %in% modules) paste(
       "The threshold analysis's macro PEX_RunThreshold (module PExEasyThreshold) finds the",
       "thresholds on Live threshold again, as pex_threshold() finds them."),
+    if ("PExEasyAccess" %in% modules) paste(
+      "The macro PEX_RunAccess (module PExEasyAccess) computes the travel times along the",
+      "roads and the people each area sends within the facilities' capacities again, as",
+      "pex_access() does, after a change on Live places."),
     "Excel runs the macros once they are enabled for the file; a file from the internet must",
     "first be unblocked (its Properties, Unblock). Where the modules do not load, paste the",
     "code of the sheet Macro code into a new module each (Alt+F11, Insert, Module) and save",

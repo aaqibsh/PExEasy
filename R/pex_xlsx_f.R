@@ -124,7 +124,15 @@
 #'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel
-#' times to every facility and the patient data for a simulation.
+#' times to every facility and the patient data for a simulation. With `live =
+#' TRUE`, Live places holds its inputs (the speed, detour and threshold, the
+#' areas, the facilities and the road network) and Live access computes it
+#' again: the travel times along straight lines by formulas, each area's
+#' nearest facility, its minutes, and the people, mean and 90th percentile of
+#' the minutes and the share within the threshold, overall and by region; with
+#' a road network or the facilities' capacities the macro PEX_RunAccess (an
+#' .xlsm) computes the travel times along the roads and the people sent within
+#' the capacities as PExEasy does (D384, stage 10a).
 #'
 #' So does a Bayesian network or influence diagram ([pex_network()]): its
 #' tables, a network's probabilities from [pex_network_query()] and an
@@ -260,13 +268,17 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     writeBin(.pex_sd_xlsx(model, live), file)
     return(invisible(file))
   }
-  # So has an access to care result, as numbers (D384).
+  # So has an access to care result, with its live sheets (D384, stage 10a); a
+  # road network or the facilities' capacities make it an .xlsm, its macro
+  # computing them.
   if (inherits(model, "pex_access")) {
-    if (isTRUE(live)) {
-      stop("pex_write_xlsx(): an access to care result is written as numbers; leave out ",
-           "live = TRUE.", call. = FALSE)
+    bytes <- .pex_access_xlsx(model, live)
+    if (isTRUE(attr(bytes, "macros")) && !grepl("\\.xlsm$", file, ignore.case = TRUE)) {
+      file <- paste0(sub("\\.xlsx$", "", file, ignore.case = TRUE), ".xlsm")
+      message("pex_write_xlsx(): the live workbook has the access macro, so it is written as ",
+              file, ".")
     }
-    writeBin(.pex_access_xlsx(model), file)
+    writeBin(as.vector(bytes), file)
     return(invisible(file))
   }
   # So has a Bayesian network or influence diagram (D384).
@@ -880,7 +892,7 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
 
 # The workbook of an access to care result (pex_access()), as raw bytes: its
 # tables as numbers (D384, stage 4f).
-.pex_access_xlsx <- function(a) {
+.pex_access_xlsx <- function(a, live = FALSE) {
   times <- data.frame(area = rownames(a$times) %||% seq_len(nrow(a$times)), a$times,
                       check.names = FALSE, row.names = NULL)
   sheets <- list(Overall = a$overall, `By region` = a$by_region, Assignment = a$assignment,
@@ -896,5 +908,19 @@ pex_write_results_json <- function(model, file, dsa = NULL, scenarios = NULL, ps
     Value = c("Access to care", paste0(format(Sys.time(), "%Y-%m-%d %H:%M"), " with PExEasy ",
                                        .pex_version()),
               format(a$threshold), unname(about[names(sheets)])))
-  .pex_xlsx(c(list(About = head), sheets))
+  if (!isTRUE(live)) return(.pex_xlsx(c(list(About = head), sheets)))
+  x <- .pex_access_live(a, c("About", names(sheets)))
+  head <- rbind(head, data.frame(
+    Item = c("Live sheets", names(x$about)),
+    Value = c(paste("The sheets whose names start with Live compute the access to care with",
+                    "Excel formulas, as PExEasy does: change an input on Live places and Live",
+                    "access follows."), unname(x$about))))
+  if (is.null(x$vba)) return(.pex_xlsx(c(list(About = head), sheets, x$sheets), x$names))
+  modules <- list(PExEasyAccess = x$vba)
+  head <- rbind(head, data.frame(Item = "Macro code", Value = .pex_vba_about(names(modules))))
+  out <- .pex_xlsx(c(list(About = head), sheets, x$sheets,
+                     list(`Macro code` = data.frame(Code = c("' The module PExEasyAccess",
+                                                             x$vba)))),
+                   x$names, vba = .pex_vba_project(modules))
+  structure(out, macros = TRUE)
 }
