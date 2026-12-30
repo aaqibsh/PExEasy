@@ -63,8 +63,8 @@ test_that("a simulation's live workbook is an .xlsm with its random numbers and 
   code <- x$vba$PExEasySim
   expect_true(all(c("Public Sub PEX_RunSimulation()", "Private Sub PexReact(ByVal ev As Long)")
                   %in% code))
-  expect_error(pex_write_xlsx(pex_example("beds_sim"), tempfile(fileext = ".xlsx"), live = TRUE),
-               "has resources")
+  expect_error(pex_write_xlsx(pex_example("carers_sim"), tempfile(fileext = ".xlsx"), live = TRUE),
+               "has linked patients")
 })
 
 test_that("an outcome counted per cycle passes its cycles to the macro", {
@@ -261,6 +261,26 @@ test_that("changes at set times reach the macro", {
                     "    c_c_sicker = (p_cost_sicker + 100.0)",
                     "        Case 1: PexChangeAt = 0.0", "        Case 2: PexChangeKind = 1")
                   %in% code))
+})
+
+test_that("resources the patients share reach the macro, run on one clock", {
+  m <- pex_example("beds_sim")
+  m$settings$patients <- 4L
+  expect_length(.pex_xl_sim_unsupported(m), 0L)
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(all(c("Private Const PEX_SHARED As Boolean = True",
+                    "    gRSize(1) = PexUnits(650.0, \"beds\")", "    gSV(2) = 0.0",
+                    "        v_acquired = PexSeize(1, 1.0, \"beds\")",
+                    "        PexRelease 1, EV_sicker", "        v_time_in_queue = PexQTime(1)",
+                    "        v_value_accum = PexSharedAdd(2, 1.0)", "    gPt(p, 2) = v_time_death")
+                  %in% code))
+  clinic <- pex_example("clinic_sim")
+  expect_length(.pex_xl_sim_unsupported(clinic), 0L)
+  clinic$settings$constrained <- FALSE
+  expect_match(.pex_xl_sim_unsupported(clinic), "do not share")
+  m$resources$preempt[1L] <- TRUE
+  expect_match(.pex_xl_sim_unsupported(m), "pre-emptive")
+  expect_match(.pex_xl_sim_unsupported(pex_example("carers_sim")), "linked patients")
 })
 
 test_that("a simulation's PSA reaches Live PSA as each sample's results", {

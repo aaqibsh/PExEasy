@@ -72,6 +72,51 @@ Private gOwn As Long
 Private gWH1 As Long
 Private gWH2 As Long
 Private gWH3 As Long
+' Patients on one clock (a constrained model, PEX_SHARED): the queue of every
+' patient's events (by patient and event: its time, its version, pending; the
+' heap of times, events, versions and patients), each patient's values
+' between its events, each row's patient and the rows of each patient.
+Private gQT() As Double
+Private gQV() As Double
+Private gQOn() As Boolean
+Private gQNext As Double
+Private gHT() As Double
+Private gHE() As Long
+Private gHV() As Double
+Private gHP() As Long
+Private gHN As Long
+Private gPt() As Variant
+Private gPtE() As Double
+Private gPEnd() As Boolean
+Private gRowPat() As Long
+Private gIdx() As Long
+' The resources of units, as the engine's compiled resource keeps them: by
+' resource its units, those in use, the entries in its queue (valid, added,
+' operations since the last clean-up), the next order and version, and the
+' heap of its queue (patient, priority, order, version); by resource and
+' patient the entries queued, the version, the units used, whether it ever
+' queued, the times its entries joined the queue and its last wait. The
+' shared values, the strategy's and the run's.
+Private gRSize() As Long
+Private gRUsed() As Long
+Private gRValid() As Long
+Private gRTotal() As Long
+Private gROps() As Long
+Private gRNextIns() As Double
+Private gRNextVer() As Double
+Private gRQN() As Long
+Private gRQP() As Long
+Private gRQPr() As Double
+Private gRQIns() As Double
+Private gRQV() As Double
+Private gRCount() As Long
+Private gRVer() As Double
+Private gRUsing() As Long
+Private gRQueued() As Boolean
+Private gRSt() As Variant
+Private gRWait() As Variant
+Private gSV() As Variant
+Private gSV0() As Variant
 )---"
 
 .pex_vba_sim_engine <- r"---(
@@ -93,6 +138,8 @@ Public Sub PEX_RunSimulation()
     ReDim gEvTime(1 To PEX_N_EVENTS)
     ReDim gEvOn(1 To PEX_N_EVENTS)
     ReDim gRowTime(1 To 64)
+    ReDim gRowPat(1 To 64)
+    ReDim gIdx(1 To 64)
     ReDim gRowVal(1 To PEX_N_OUTCOMES + 1, 1 To 64)
     ReDim gRowCl(1 To PEX_N_OUTCOMES + 1, 1 To 64)
     ReDim gRowCs(1 To PEX_N_OUTCOMES + 1, 1 To 64)
@@ -110,31 +157,38 @@ Public Sub PEX_RunSimulation()
     gPatient = 0
     gStrategy = 0
     PexGroup 0, 0
+    ' The resources, made after the parameters and calculations and before the
+    ' run's items, which can read them; each strategy gets a copy of their
+    ' state after the run's items.
+    PexResDim
+    PexResources
     PexRunItems
+    For k = 1 To PEX_N_RES
+        gSV0(k) = gSV(k)
+    Next k
     PexSaveRun
-    For p = 1 To PEX_N_PATIENTS
-        gPatient = p
-        gStrategy = 0
-        PexRestoreRun
-        PexGroup p, 0
-        PexPatientItems
-        PexSavePatient
+    If PEX_SHARED Then
         For s = 1 To PEX_N_STRATEGIES
             gStrategy = s
-            PexRestorePatient
-            PexGroup p, s
-            PexRunStrategy
-            r = (s - 1) * PEX_N_PATIENTS + p
-            res(r, 1) = PexStrategyName(s)
-            res(r, 2) = p
-            For k = 1 To 6
-                res(r, 2 + k) = gTot(k)
-            Next k
-            For k = 1 To PEX_N_KEPT
-                res(r, 8 + k) = PexKept(k)
-            Next k
+            PexRunShared res
         Next s
-    Next p
+    Else
+        For p = 1 To PEX_N_PATIENTS
+            gPatient = p
+            gStrategy = 0
+            PexRestoreRun
+            PexGroup p, 0
+            PexPatientItems
+            PexSavePatient
+            For s = 1 To PEX_N_STRATEGIES
+                gStrategy = s
+                PexRestorePatient
+                PexGroup p, s
+                PexRunStrategy
+                PexResult res
+            Next s
+        Next p
+    End If
     PexWrite res, Timer - t0
     PexQuiet False
     Exit Sub
@@ -198,23 +252,32 @@ Private Sub PexRunStrategy()
             gWrote(k) = False
         Next k
         PexReact ev
-        gNRows = gNRows + 1
-        If gNRows > UBound(gRowTime) Then
-            ReDim Preserve gRowTime(1 To 2 * gNRows)
-            ReDim Preserve gRowVal(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
-            ReDim Preserve gRowCl(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
-            ReDim Preserve gRowCs(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
-            ReDim Preserve gRowCm(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
-            ReDim Preserve gRowSet(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
-        End If
-        gRowTime(gNRows) = gTime
-        PexOutcomes gNRows
-        For k = 1 To PEX_N_OUTCOMES
-            gRowSet(k, gNRows) = gWrote(k)
-        Next k
+        PexAddRow gPatient
         If gEnd Then Exit Do
     Loop
-    PexTotals
+    ' (A ReDim in a one-line If makes LibreOffice skip the lines after it when
+    ' the condition is false.)
+    If gNRows > UBound(gIdx) Then
+        ReDim gIdx(1 To gNRows)
+    End If
+    For k = 1 To gNRows
+        gIdx(k) = k
+    Next k
+    PexTotals 0, gNRows
+End Sub
+
+' The patient's row of results in the strategy.
+Private Sub PexResult(res() As Variant)
+    Dim r As Long, k As Long
+    r = (gStrategy - 1) * PEX_N_PATIENTS + gPatient
+    res(r, 1) = PexStrategyName(gStrategy)
+    res(r, 2) = gPatient
+    For k = 1 To 6
+        res(r, 2 + k) = gTot(k)
+    Next k
+    For k = 1 To PEX_N_KEPT
+        res(r, 8 + k) = PexKept(k)
+    Next k
 End Sub
 
 ' Changes at set times (item 258), as the engine makes them: mode 1 the
@@ -268,11 +331,21 @@ End Sub
 Private Function PexChangeReal() As Boolean
     Dim k As Long
     For k = 1 To PEX_N_EVENTS
-        If k <> PEX_CHANGE_EV And gEvOn(k) And gEvTime(k) < PEX_INF Then
+        If k <> PEX_CHANGE_EV And PexPending(k) Then
             PexChangeReal = True
             Exit Function
         End If
     Next k
+End Function
+
+' TRUE when the patient's event k is pending at a finite time (with patients
+' on one clock, in the queue of every patient's events).
+Private Function PexPending(ByVal k As Long) As Boolean
+    If PEX_SHARED Then
+        If gQOn(gPatient, k) Then PexPending = gQT(gPatient, k) < PEX_INF
+    ElseIf gEvOn(k) Then
+        PexPending = gEvTime(k) < PEX_INF
+    End If
 End Function
 
 ' Last in each reaction to an event of the model: the change event goes once
@@ -282,12 +355,18 @@ Private Sub PexChangeGuard()
     Dim k As Long, n As Long, kl As Long
     n = 0
     For k = 1 To PEX_N_EVENTS
-        If gEvOn(k) And gEvTime(k) < PEX_INF Then
+        If PexPending(k) Then
             n = n + 1
             kl = k
         End If
     Next k
-    If n = 1 And kl = PEX_CHANGE_EV Then gEvOn(PEX_CHANGE_EV) = False
+    If n = 1 And kl = PEX_CHANGE_EV Then
+        If PEX_SHARED Then
+            gQOn(gPatient, PEX_CHANGE_EV) = False
+        Else
+            gEvOn(PEX_CHANGE_EV) = False
+        End If
+    End If
 End Sub
 
 ' A parameter's new value at a change at a set time: one finite number.
@@ -339,9 +418,10 @@ End Function
 ' next (the last event counts for no time), instant values at the event.
 ' Counted backward (PEX_BACKWARD), each event counts from the event before it
 ' (from 0 for the first), with each ongoing value that of the next event that
-' set it (or the last event's), as WARDEN fills it back.
-Private Sub PexTotals()
-    Dim j As Long, k As Long, t0 As Double, t1 As Double, v As Double
+' set it (or the last event's), as WARDEN fills it back. The patient's n rows
+' are gIdx(off + 1) to gIdx(off + n), in the order of its events.
+Private Sub PexTotals(ByVal off As Long, ByVal n As Long)
+    Dim jj As Long, j As Long, k As Long, t0 As Double, t1 As Double, v As Double
     Dim d As Double, u As Double, rate As Double, lr As Double, lc As Double, lq As Double
     For k = 1 To 6
         gTot(k) = 0
@@ -351,19 +431,21 @@ Private Sub PexTotals()
     If PEX_BACKWARD Then
         For k = 1 To PEX_N_OUTCOMES
             If gOutAccrual(k) = 0 Then
-                For j = gNRows - 1 To 1 Step -1
-                    If Not gRowSet(k, j) Then gRowVal(k, j) = gRowVal(k, j + 1)
-                Next j
+                For jj = n - 1 To 1 Step -1
+                    j = gIdx(off + jj)
+                    If Not gRowSet(k, j) Then gRowVal(k, j) = gRowVal(k, gIdx(off + jj + 1))
+                Next jj
             End If
         Next k
     End If
-    For j = 1 To gNRows
+    For jj = 1 To n
+        j = gIdx(off + jj)
         If PEX_BACKWARD Then
-            If j = 1 Then t0 = 0 Else t0 = gRowTime(j - 1)
+            If jj = 1 Then t0 = 0 Else t0 = gRowTime(gIdx(off + jj - 1))
             t1 = gRowTime(j)
         Else
             t0 = gRowTime(j)
-            If j < gNRows Then t1 = gRowTime(j + 1) Else t1 = t0
+            If jj < n Then t1 = gRowTime(gIdx(off + jj + 1)) Else t1 = t0
         End If
         For k = 1 To PEX_N_OUTCOMES
             v = gRowVal(k, j)
@@ -398,7 +480,7 @@ Private Sub PexTotals()
         Next k
         gTot(3) = gTot(3) + PexOngoing(gDrq, lq, t0, t1, 1)
         gTot(6) = gTot(6) + (t1 - t0)
-    Next j
+    Next jj
     gTot(3) = gTot(3) / gClock
     gTot(6) = gTot(6) / gClock
 End Sub
@@ -446,7 +528,13 @@ End Function
 
 ' The queue: schedule, change a pending event's time, remove, read ----------
 
+' With patients on one clock (PEX_SHARED), the patient's events are in the
+' queue of every patient's events.
 Private Sub PexSchedule(ByVal ev As Long, ByVal t As Variant)
+    If PEX_SHARED Then
+        PexQPush gPatient, ev, PexTimeOf(t, ev)
+        Exit Sub
+    End If
     gEvTime(ev) = PexTimeOf(t, ev)
     gEvOn(ev) = True
 End Sub
@@ -454,10 +542,18 @@ End Sub
 Private Sub PexChangeTime(ByVal ev As Long, ByVal t As Variant)
     Dim v As Double
     v = PexTimeOf(t, ev)
+    If PEX_SHARED Then
+        If gQOn(gPatient, ev) Then PexQPush gPatient, ev, v
+        Exit Sub
+    End If
     If gEvOn(ev) Then gEvTime(ev) = v
 End Sub
 
 Private Sub PexRemove(ByVal ev As Long)
+    If PEX_SHARED Then
+        gQOn(gPatient, ev) = False
+        Exit Sub
+    End If
     gEvOn(ev) = False
 End Sub
 
@@ -495,6 +591,13 @@ Private Function PexTimeOf(ByVal t As Variant, ByVal ev As Long) As Double
 End Function
 
 Private Function PexGetEvent(ByVal ev As Long) As Double
+    If PEX_SHARED Then
+        If Not gQOn(gPatient, ev) Then
+            PexStop "get_event(""" & PexEventName(ev) & """): the event is not pending"
+        End If
+        PexGetEvent = gQT(gPatient, ev)
+        Exit Function
+    End If
     If Not gEvOn(ev) Then
         PexStop "get_event(""" & PexEventName(ev) & """): the event is not pending"
     End If
@@ -502,15 +605,37 @@ Private Function PexGetEvent(ByVal ev As Long) As Double
 End Function
 
 Private Function PexHasEvent(ByVal ev As Long, ByVal excludeInf As Variant) As Double
+    Dim t As Double
     PexHasEvent = 0
-    If gEvOn(ev) Then
-        If PexIsTrue(excludeInf) And gEvTime(ev) >= PEX_INF Then Exit Function
-        PexHasEvent = 1
+    If PEX_SHARED Then
+        If Not gQOn(gPatient, ev) Then Exit Function
+        t = gQT(gPatient, ev)
+    Else
+        If Not gEvOn(ev) Then Exit Function
+        t = gEvTime(ev)
     End If
+    If PexIsTrue(excludeInf) And t >= PEX_INF Then Exit Function
+    PexHasEvent = 1
 End Function
 
+' The time of the patient's own next event (with patients on one clock, the
+' next of the queue can be another patient's).
 Private Function PexNextEventTime() As Double
-    Dim ev As Long
+    Dim ev As Long, k As Long, found As Boolean
+    If PEX_SHARED Then
+        For k = 1 To PEX_N_EVENTS
+            If gQOn(gPatient, k) Then
+                If Not found Then
+                    PexNextEventTime = gQT(gPatient, k)
+                    found = True
+                ElseIf gQT(gPatient, k) < PexNextEventTime Then
+                    PexNextEventTime = gQT(gPatient, k)
+                End If
+            End If
+        Next k
+        If Not found Then PexStop "next_event_time(): no event is pending"
+        Exit Function
+    End If
     ev = PexNextEvent()
     If ev = 0 Then PexStop "next_event_time(): no event is pending"
     PexNextEventTime = gEvTime(ev)
@@ -3196,5 +3321,647 @@ Private Function PexAsNumber(ByVal x As Variant) As Variant
     Else
         PexAsNumber = CDbl(x)
     End If
+End Function
+)---"
+
+# The macro's part for patients on one clock (a constrained model, D90): the
+# queue of every patient's events, each patient's values kept between its
+# events, and the resources of units and shared values (stage 7).
+.pex_vba_sim_shared <- r"---(
+' Patients on one clock (a constrained model, D90) ------------------------------
+'
+' The patients of a strategy share one clock, as PExEasy's constrained engine
+' runs them (WARDEN's run_engine_constrained()): every patient's items and
+' start, then every event of every patient from one queue, ordered by time,
+' then by the events' list, then by when the event was scheduled (the queue's
+' versions); a patient's values are kept between its events, and a patient's
+' events after its end are passed over. A resource of units keeps its units,
+' its users and its queue as the engine's compiled resource does (WARDEN's
+' resource_constrained.cpp), and each strategy has its own copy of the
+' resources and shared values.
+
+Private Sub PexRunShared(res() As Variant)
+    Dim p As Long, ev As Long, k As Long, j As Long, t As Double, finite As Boolean
+    Dim cnt() As Long, off() As Long, pos() As Long
+    ReDim gQT(1 To PEX_N_PATIENTS, 1 To PEX_N_EVENTS)
+    ReDim gQV(1 To PEX_N_PATIENTS, 1 To PEX_N_EVENTS)
+    ReDim gQOn(1 To PEX_N_PATIENTS, 1 To PEX_N_EVENTS)
+    ReDim gPEnd(1 To PEX_N_PATIENTS)
+    ReDim gPt(1 To PEX_N_PATIENTS, 1 To PEX_N_STATE + 1)
+    ReDim gPtE(1 To PEX_N_PATIENTS, 1 To 10)
+    ReDim gHT(1 To 64)
+    ReDim gHE(1 To 64)
+    ReDim gHV(1 To 64)
+    ReDim gHP(1 To 64)
+    gHN = 0
+    gQNext = 0
+    gNRows = 0
+    PexResReset
+    ' Each patient's items and start, and its events into the queue in the
+    ' order of the events' list.
+    For p = 1 To PEX_N_PATIENTS
+        gPatient = p
+        gTime = 0
+        gPrevTime = 0
+        PexRestoreRun
+        PexGroup p, gStrategy
+        PexPatientItems
+        For k = 1 To PEX_N_EVENTS
+            gEvTime(k) = PEX_INF
+            gEvOn(k) = False
+        Next k
+        PexStrategyItems
+        ' The items' changes due at the start, then the change event at the next.
+        If PEX_N_CHANGES > 0 Then gEvTime(PEX_CHANGE_EV) = PexChanges(2, gArrival)
+        PexStart
+        finite = False
+        For k = 1 To PEX_N_EVENTS
+            If gEvTime(k) < PEX_INF And k <= PEX_N_MODEL_EVENTS Then finite = True
+            PexQPush p, k, gEvTime(k)
+        Next k
+        If Not finite Then
+            PexStop "no event of this patient has a finite time; schedule an event that every " & _
+                "patient has, such as death"
+        End If
+        gTime = 0
+        PexSavePt p
+        gPtE(p, 9) = 0
+    Next p
+    ' The events, in the queue's order, until none has a finite time.
+    Do
+        If Not PexQPop(p, ev, t) Then Exit Do
+        If t >= PEX_INF Then Exit Do
+        If Not gPEnd(p) Then
+            gPatient = p
+            PexLoadPt p
+            gPtE(p, 9) = gPtE(p, 9) + 1
+            If gPtE(p, 9) > PEX_MAX_EVENTS Then
+                PexStop "a patient had more than " & PEX_MAX_EVENTS & " events in a strategy"
+            End If
+            If t < gTime Then
+                PexStop "the time of event '" & PexEventName(ev) & "', " & CStr(t) & _
+                    ", is before the time of the previous event, " & CStr(gTime)
+            End If
+            gPrevTime = gTime
+            gTime = t
+            gEnd = False
+            PexResetInstant
+            For k = 1 To PEX_N_OUTCOMES
+                gWrote(k) = False
+            Next k
+            PexReact ev
+            PexAddRow p
+            If gEnd Then gPEnd(p) = True
+            PexSavePt p
+        End If
+    Loop
+    ' Each patient's rows, in the order of its events, and its totals.
+    ReDim cnt(1 To PEX_N_PATIENTS)
+    ReDim off(1 To PEX_N_PATIENTS)
+    ReDim pos(1 To PEX_N_PATIENTS)
+    For j = 1 To gNRows
+        cnt(gRowPat(j)) = cnt(gRowPat(j)) + 1
+    Next j
+    For p = 2 To PEX_N_PATIENTS
+        off(p) = off(p - 1) + cnt(p - 1)
+    Next p
+    If gNRows > UBound(gIdx) Then
+        ReDim gIdx(1 To gNRows)
+    End If
+    For j = 1 To gNRows
+        p = gRowPat(j)
+        pos(p) = pos(p) + 1
+        gIdx(off(p) + pos(p)) = j
+    Next j
+    For p = 1 To PEX_N_PATIENTS
+        gPatient = p
+        PexLoadPt p
+        PexTotals off(p), cnt(p)
+        PexResult res
+    Next p
+End Sub
+
+' A patient's values between its events: its items (PexSaveItems), its clock,
+' its arrival, its place among the recorded random numbers and its changes at
+' set times made so far.
+Private Sub PexSavePt(ByVal p As Long)
+    PexSaveItems p
+    gPtE(p, 10) = gChangeN
+    gPtE(p, 1) = gTime
+    gPtE(p, 2) = gPrevTime
+    gPtE(p, 3) = gArrival
+    gPtE(p, 4) = gRow
+    gPtE(p, 5) = gRowEnd
+    gPtE(p, 6) = gWH1
+    gPtE(p, 7) = gWH2
+    gPtE(p, 8) = gWH3
+End Sub
+
+Private Sub PexLoadPt(ByVal p As Long)
+    PexLoadItems p
+    gChangeN = CLng(gPtE(p, 10))
+    gTime = gPtE(p, 1)
+    gPrevTime = gPtE(p, 2)
+    gArrival = gPtE(p, 3)
+    gRow = CLng(gPtE(p, 4))
+    gRowEnd = CLng(gPtE(p, 5))
+    gWH1 = CLng(gPtE(p, 6))
+    gWH2 = CLng(gPtE(p, 7))
+    gWH3 = CLng(gPtE(p, 8))
+End Sub
+
+' A random stream's state (its size, the numbers drawn, the last number and
+' its numbers), to keep a patient's stream between its events.
+Private Function PexStreamGet(ByVal k As Long) As Variant
+    Dim v() As Variant, j As Long
+    ReDim v(1 To 3 + gStreamSize(k))
+    v(1) = gStreamSize(k)
+    v(2) = gStreamAt(k)
+    v(3) = gStreamLast(k)
+    For j = 1 To gStreamSize(k)
+        v(3 + j) = gStreamNum(k, j)
+    Next j
+    PexStreamGet = v
+End Function
+
+Private Sub PexStreamPut(ByVal k As Long, ByVal v As Variant)
+    Dim j As Long, cnt As Long
+    cnt = v(1)
+    If cnt > gStreamCap Then
+        gStreamCap = cnt
+        ReDim Preserve gStreamNum(1 To PEX_N_STREAMS + 1, 1 To gStreamCap)
+    End If
+    For j = 1 To cnt
+        gStreamNum(k, j) = v(3 + j)
+    Next j
+    gStreamSize(k) = cnt
+    gStreamAt(k) = v(2)
+    gStreamLast(k) = v(3)
+End Sub
+
+' The queue of every patient's events: entry i comes before entry j when its
+' time is earlier, then its event is earlier in the events' list, then it was
+' scheduled first (the engine's evt_queue.cpp).
+Private Function PexQBefore(ByVal i As Long, ByVal j As Long) As Boolean
+    If gHT(i) <> gHT(j) Then
+        PexQBefore = gHT(i) < gHT(j)
+    ElseIf gHE(i) <> gHE(j) Then
+        PexQBefore = gHE(i) < gHE(j)
+    Else
+        PexQBefore = gHV(i) < gHV(j)
+    End If
+End Function
+
+Private Sub PexQSwap(ByVal i As Long, ByVal j As Long)
+    Dim t As Double, e As Long
+    t = gHT(i)
+    gHT(i) = gHT(j)
+    gHT(j) = t
+    e = gHE(i)
+    gHE(i) = gHE(j)
+    gHE(j) = e
+    t = gHV(i)
+    gHV(i) = gHV(j)
+    gHV(j) = t
+    e = gHP(i)
+    gHP(i) = gHP(j)
+    gHP(j) = e
+End Sub
+
+' The event ev of patient p at time t, with a new version: an entry of the
+' pair already in the queue is no longer valid (the engine's push()).
+Private Sub PexQPush(ByVal p As Long, ByVal ev As Long, ByVal t As Double)
+    Dim i As Long
+    gHN = gHN + 1
+    If gHN > UBound(gHT) Then
+        ReDim Preserve gHT(1 To 2 * gHN)
+        ReDim Preserve gHE(1 To 2 * gHN)
+        ReDim Preserve gHV(1 To 2 * gHN)
+        ReDim Preserve gHP(1 To 2 * gHN)
+    End If
+    gHT(gHN) = t
+    gHE(gHN) = ev
+    gHV(gHN) = gQNext
+    gHP(gHN) = p
+    gQT(p, ev) = t
+    gQV(p, ev) = gQNext
+    gQOn(p, ev) = True
+    gQNext = gQNext + 1
+    i = gHN
+    Do While i > 1
+        If Not PexQBefore(i, i \ 2) Then Exit Do
+        PexQSwap i, i \ 2
+        i = i \ 2
+    Loop
+End Sub
+
+' Removes the queue's first entry.
+Private Sub PexQDrop()
+    Dim i As Long, c As Long
+    gHT(1) = gHT(gHN)
+    gHE(1) = gHE(gHN)
+    gHV(1) = gHV(gHN)
+    gHP(1) = gHP(gHN)
+    gHN = gHN - 1
+    i = 1
+    Do
+        c = 2 * i
+        If c > gHN Then Exit Do
+        If c < gHN Then
+            If PexQBefore(c + 1, c) Then c = c + 1
+        End If
+        If Not PexQBefore(c, i) Then Exit Do
+        PexQSwap i, c
+        i = c
+    Loop
+End Sub
+
+' The next pending event of any patient, taken out of the queue: False when
+' no event is pending. Entries no longer valid are dropped.
+Private Function PexQPop(ByRef p As Long, ByRef ev As Long, ByRef t As Double) As Boolean
+    Do While gHN > 0
+        If gQOn(gHP(1), gHE(1)) Then
+            If gQV(gHP(1), gHE(1)) = gHV(1) Then Exit Do
+        End If
+        PexQDrop
+    Loop
+    If gHN = 0 Then Exit Function
+    p = gHP(1)
+    ev = gHE(1)
+    t = gHT(1)
+    gQOn(p, ev) = False
+    PexQDrop
+    PexQPop = True
+End Function
+
+' A row of results after an event of patient p: the time and the values of
+' the outcomes.
+Private Sub PexAddRow(ByVal p As Long)
+    Dim k As Long
+    gNRows = gNRows + 1
+    If gNRows > UBound(gRowTime) Then
+        ReDim Preserve gRowTime(1 To 2 * gNRows)
+        ReDim Preserve gRowPat(1 To 2 * gNRows)
+        ReDim Preserve gRowVal(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+        ReDim Preserve gRowCl(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+        ReDim Preserve gRowCs(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+        ReDim Preserve gRowCm(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+        ReDim Preserve gRowSet(1 To PEX_N_OUTCOMES + 1, 1 To 2 * gNRows)
+    End If
+    gRowPat(gNRows) = p
+    gRowTime(gNRows) = gTime
+    PexOutcomes gNRows
+    For k = 1 To PEX_N_OUTCOMES
+        gRowSet(k, gNRows) = gWrote(k)
+    Next k
+End Sub
+
+' The resources -------------------------------------------------------------
+
+' The resources' arrays, before the run's items.
+Private Sub PexResDim()
+    ReDim gRSize(0 To PEX_N_RES)
+    ReDim gSV(0 To PEX_N_RES)
+    ReDim gSV0(0 To PEX_N_RES)
+    PexResReset
+End Sub
+
+' A strategy's copy of each resource: no unit in use, an empty queue, and the
+' shared values as the run's items left them.
+Private Sub PexResReset()
+    Dim k As Long
+    ReDim gRUsed(0 To PEX_N_RES)
+    ReDim gRValid(0 To PEX_N_RES)
+    ReDim gRTotal(0 To PEX_N_RES)
+    ReDim gROps(0 To PEX_N_RES)
+    ReDim gRNextIns(0 To PEX_N_RES)
+    ReDim gRNextVer(0 To PEX_N_RES)
+    ReDim gRQN(0 To PEX_N_RES)
+    ReDim gRQP(0 To PEX_N_RES, 1 To 16)
+    ReDim gRQPr(0 To PEX_N_RES, 1 To 16)
+    ReDim gRQIns(0 To PEX_N_RES, 1 To 16)
+    ReDim gRQV(0 To PEX_N_RES, 1 To 16)
+    ReDim gRCount(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    ReDim gRVer(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    ReDim gRUsing(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    ReDim gRQueued(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    ReDim gRSt(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    ReDim gRWait(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
+    For k = 1 To PEX_N_RES
+        gRNextVer(k) = 1
+        gSV(k) = gSV0(k)
+    Next k
+End Sub
+
+' A resource's units, its formula's value: one whole number, 0 or more.
+Private Function PexUnits(ByVal v As Variant, ByVal nm As String) As Long
+    Dim bad As Boolean
+    If IsArray(v) Then
+        If PexLength(v) = 1 Then v = v(LBound(v))
+    End If
+    bad = IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString
+    If Not bad Then bad = v < 0 Or v <> Int(v) Or v > 2147483647#
+    If bad Then
+        PexStop "Resource '" & nm & "': the number of units must be a whole number of at least " & _
+            "0, not " & PexText(v)
+    End If
+    PexUnits = CLng(v)
+End Function
+
+' The queue of resource r: entry i comes before entry j when its priority is
+' larger, then when it joined first (the engine's FIFO queue).
+Private Function PexRBefore(ByVal r As Long, ByVal i As Long, ByVal j As Long) As Boolean
+    If gRQPr(r, i) <> gRQPr(r, j) Then
+        PexRBefore = gRQPr(r, i) > gRQPr(r, j)
+    Else
+        PexRBefore = gRQIns(r, i) < gRQIns(r, j)
+    End If
+End Function
+
+Private Sub PexRSwap(ByVal r As Long, ByVal i As Long, ByVal j As Long)
+    Dim x As Double, q As Long
+    q = gRQP(r, i)
+    gRQP(r, i) = gRQP(r, j)
+    gRQP(r, j) = q
+    x = gRQPr(r, i)
+    gRQPr(r, i) = gRQPr(r, j)
+    gRQPr(r, j) = x
+    x = gRQIns(r, i)
+    gRQIns(r, i) = gRQIns(r, j)
+    gRQIns(r, j) = x
+    x = gRQV(r, i)
+    gRQV(r, i) = gRQV(r, j)
+    gRQV(r, j) = x
+End Sub
+
+Private Sub PexRDown(ByVal r As Long, ByVal i As Long)
+    Dim c As Long
+    Do
+        c = 2 * i
+        If c > gRQN(r) Then Exit Do
+        If c < gRQN(r) Then
+            If PexRBefore(r, c + 1, c) Then c = c + 1
+        End If
+        If Not PexRBefore(r, c, i) Then Exit Do
+        PexRSwap r, i, c
+        i = c
+    Loop
+End Sub
+
+' A new entry of patient p in the queue of r, with the priority and version.
+Private Sub PexRPush(ByVal r As Long, ByVal p As Long, ByVal prio As Double, _
+        ByVal ver As Double)
+    Dim i As Long
+    gRQN(r) = gRQN(r) + 1
+    i = gRQN(r)
+    If i > UBound(gRQP, 2) Then
+        ReDim Preserve gRQP(0 To PEX_N_RES, 1 To 2 * i)
+        ReDim Preserve gRQPr(0 To PEX_N_RES, 1 To 2 * i)
+        ReDim Preserve gRQIns(0 To PEX_N_RES, 1 To 2 * i)
+        ReDim Preserve gRQV(0 To PEX_N_RES, 1 To 2 * i)
+    End If
+    gRQP(r, i) = p
+    gRQPr(r, i) = prio
+    gRQIns(r, i) = gRNextIns(r)
+    gRQV(r, i) = ver
+    gRNextIns(r) = gRNextIns(r) + 1
+    Do While i > 1
+        If Not PexRBefore(r, i, i \ 2) Then Exit Do
+        PexRSwap r, i, i \ 2
+        i = i \ 2
+    Loop
+End Sub
+
+' Removes the first entry of the queue of r.
+Private Sub PexRPop(ByVal r As Long)
+    Dim i As Long
+    i = gRQN(r)
+    gRQP(r, 1) = gRQP(r, i)
+    gRQPr(r, 1) = gRQPr(r, i)
+    gRQIns(r, 1) = gRQIns(r, i)
+    gRQV(r, 1) = gRQV(r, i)
+    gRQN(r) = i - 1
+    PexRDown r, 1
+End Sub
+
+' TRUE while entry i of the queue of r has its patient's version.
+Private Function PexRValid(ByVal r As Long, ByVal i As Long) As Boolean
+    Dim v As Double
+    v = gRVer(r, gRQP(r, i))
+    PexRValid = v <> 0 And v = gRQV(r, i)
+End Function
+
+' Drops the entries no longer valid at the front of the queue of r.
+Private Sub PexRClean(ByVal r As Long)
+    Do While gRQN(r) > 0
+        If PexRValid(r, 1) Then Exit Do
+        PexRPop r
+    Loop
+End Sub
+
+' The engine's clean-up after a change of the queue of r: every 10,000
+' changes, or when the entries no longer valid are more than twice those
+' valid, the queue keeps its valid entries only and counts them.
+Private Sub PexRCheck(ByVal r As Long)
+    Dim i As Long, m As Long
+    gROps(r) = gROps(r) + 1
+    If gROps(r) < 10000 And gRTotal(r) - gRValid(r) <= gRValid(r) * 2 Then Exit Sub
+    m = 0
+    For i = 1 To gRQN(r)
+        If PexRValid(r, i) Then
+            m = m + 1
+            gRQP(r, m) = gRQP(r, i)
+            gRQPr(r, m) = gRQPr(r, i)
+            gRQIns(r, m) = gRQIns(r, i)
+            gRQV(r, m) = gRQV(r, i)
+        End If
+    Next i
+    gRQN(r) = m
+    For i = m \ 2 To 1 Step -1
+        PexRDown r, i
+    Next i
+    gRTotal(r) = m
+    gRValid(r) = m
+    gROps(r) = 0
+End Sub
+
+' The times patient p's entries joined the queue of r, the first first: one
+' more, or the first taken away.
+Private Sub PexRJoin(ByVal r As Long, ByVal p As Long, ByVal t As Double)
+    Dim old As Variant, nw() As Double, m As Long, j As Long
+    old = gRSt(r, p)
+    m = 0
+    If IsArray(old) Then m = UBound(old)
+    ReDim nw(1 To m + 1)
+    For j = 1 To m
+        nw(j) = old(j)
+    Next j
+    nw(m + 1) = t
+    gRSt(r, p) = nw
+End Sub
+
+Private Sub PexRUnjoin(ByVal r As Long, ByVal p As Long)
+    Dim old As Variant, nw() As Double, m As Long, j As Long
+    old = gRSt(r, p)
+    If Not IsArray(old) Then Exit Sub
+    m = UBound(old)
+    If m <= 1 Then
+        gRSt(r, p) = Empty
+        Exit Sub
+    End If
+    ReDim nw(1 To m - 1)
+    For j = 2 To m
+        nw(j - 1) = old(j)
+    Next j
+    gRSt(r, p) = nw
+End Sub
+
+' seize(): the engine's attempt_block() of one unit of r for the patient at
+' the current time, with PExEasy's priority (lower numbers first, in the queue
+' as minus twice the number): 1 when the patient has the unit, 0 when it
+' joins the queue, which has no limit.
+Private Function PexSeize(ByVal r As Long, ByVal prio As Variant, ByVal nm As String) As Double
+    Dim p As Long, joined As Double, v As Variant, bad As Boolean
+    If IsArray(prio) Then
+        If PexLength(prio) = 1 Then prio = prio(LBound(prio))
+    End If
+    bad = IsArray(prio) Or IsNull(prio) Or IsEmpty(prio) Or VarType(prio) = vbString
+    If Not bad Then bad = prio <> Int(prio) Or Abs(prio) >= 1000000000#
+    If bad Then
+        PexStop "seize(): the priority in the queue of '" & nm & "' must be one whole number, " & _
+            "not " & PexText(prio)
+    End If
+    p = gPatient
+    If gRCount(r, p) >= 1000 Then
+        PexStop "seize(): a patient has more than 1000 places in the queue of '" & nm & "'"
+    End If
+    ' A unit at once: no one waits and a unit is free.
+    If gRValid(r) = 0 And gRSize(r) - gRUsed(r) >= 1 Then
+        gRUsing(r, p) = gRUsing(r, p) + 1
+        gRUsed(r) = gRUsed(r) + 1
+        PexSeize = 1
+        Exit Function
+    End If
+    ' The first in line takes a free unit, and its wait ends.
+    If gRValid(r) > 0 Then
+        PexRClean r
+        If gRQN(r) > 0 Then
+            If gRQP(r, 1) = p And gRSize(r) - gRUsed(r) >= 1 Then
+                joined = 0
+                v = gRSt(r, p)
+                If IsArray(v) Then joined = v(1)
+                gRWait(r, p) = gTime - joined
+                PexRPop r
+                gRUsing(r, p) = gRUsing(r, p) + 1
+                gRUsed(r) = gRUsed(r) + 1
+                gRCount(r, p) = gRCount(r, p) - 1
+                If gRCount(r, p) = 0 Then
+                    gRSt(r, p) = Empty
+                    gRVer(r, p) = 0
+                Else
+                    PexRUnjoin r, p
+                End If
+                gRValid(r) = gRValid(r) - 1
+                PexSeize = 1
+                Exit Function
+            End If
+        End If
+    End If
+    ' The patient joins the queue.
+    If gRVer(r, p) = 0 Then
+        gRVer(r, p) = gRNextVer(r)
+        gRNextVer(r) = gRNextVer(r) + 1
+        gRCount(r, p) = 0
+    End If
+    PexRPush r, p, -2 * CDbl(prio), gRVer(r, p)
+    gRCount(r, p) = gRCount(r, p) + 1
+    PexRJoin r, p, gTime
+    gRTotal(r) = gRTotal(r) + 1
+    gRValid(r) = gRValid(r) + 1
+    gRQueued(r, p) = True
+    PexRCheck r
+    PexSeize = 0
+End Function
+
+' release: the engine's release() of one unit of r; a patient not using one
+' leaves one place in the queue. When the patient was using a unit and others
+' wait, the first in line gets the event resumeEv at the current time (0:
+' none).
+Private Sub PexRelease(ByVal r As Long, ByVal resumeEv As Long)
+    Dim p As Long, wasUsing As Boolean
+    p = gPatient
+    wasUsing = gRUsing(r, p) > 0
+    If wasUsing Then
+        gRUsing(r, p) = gRUsing(r, p) - 1
+        gRUsed(r) = gRUsed(r) - 1
+    ElseIf gRCount(r, p) > 0 Then
+        gRCount(r, p) = gRCount(r, p) - 1
+        gRValid(r) = gRValid(r) - 1
+        PexRUnjoin r, p
+        If gRCount(r, p) = 0 Then
+            gRSt(r, p) = Empty
+            gRVer(r, p) = 0
+        End If
+        PexRCheck r
+    End If
+    If wasUsing And resumeEv > 0 And gRValid(r) > 0 Then
+        PexRClean r
+        If gRQN(r) = 0 Then PexStop "release(): no patient is in line for the resource"
+        PexQPush gRQP(r, 1), resumeEv, gTime
+    End If
+End Sub
+
+' leave_queue(): the patient stops waiting for r: 1 when it was in the queue
+' without a unit, else 0.
+Private Function PexLeave(ByVal r As Long) As Double
+    Dim p As Long
+    p = gPatient
+    If gRVer(r, p) = 0 Or gRUsing(r, p) > 0 Then Exit Function
+    gRValid(r) = gRValid(r) - gRCount(r, p)
+    gRCount(r, p) = 0
+    gRSt(r, p) = Empty
+    gRVer(r, p) = 0
+    PexRCheck r
+    PexLeave = 1
+End Function
+
+Private Function PexNFree(ByVal r As Long) As Double
+    PexNFree = gRSize(r) - gRUsed(r)
+End Function
+
+Private Function PexNUsing(ByVal r As Long) As Double
+    PexNUsing = gRUsed(r)
+End Function
+
+Private Function PexUtil(ByVal r As Long) As Double
+    If gRSize(r) = 0 Then PexUtil = 0 Else PexUtil = gRUsed(r) / gRSize(r)
+End Function
+
+Private Function PexQSize(ByVal r As Long) As Double
+    PexQSize = gRValid(r)
+End Function
+
+Private Function PexHadQueue(ByVal r As Long) As Double
+    If gRQueued(r, gPatient) Then PexHadQueue = 1 Else PexHadQueue = 0
+End Function
+
+' queue_time(): how long the patient has waited in the queue of r (from its
+' first place in it), its last wait once it has a unit, or missing.
+Private Function PexQTime(ByVal r As Long) As Variant
+    Dim v As Variant
+    v = gRSt(r, gPatient)
+    If IsArray(v) Then
+        PexQTime = gTime - v(1)
+    ElseIf Not IsEmpty(gRWait(r, gPatient)) Then
+        PexQTime = gRWait(r, gPatient)
+    Else
+        PexQTime = Null
+    End If
+End Function
+
+' shared_add(): the strategy's shared value of r plus d, kept and returned.
+Private Function PexSharedAdd(ByVal r As Long, ByVal d As Variant) As Variant
+    gSV(r) = PexArith("+", gSV(r), d)
+    PexSharedAdd = gSV(r)
 End Function
 )---"

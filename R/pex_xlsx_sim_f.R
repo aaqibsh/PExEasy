@@ -457,6 +457,9 @@
   if (!is.symbol(fn)) stop("a function made by a formula has no macro translation")
   f <- as.character(fn)
   args <- as.list(e)[-1L]
+  if (f %in% names(.pex_vb_res_funs) && length(cx$res) > 0L) {
+    return(.pex_vb_resource(f, args, cx))
+  }
   sub <- function(x) .pex_vb_expr(x, cx)
   ind <- function(lines) if (length(lines)) paste0("    ", lines) else character()
   scalar_only <- function(parts) {
@@ -870,6 +873,41 @@
 }
 
 # A temporary of the Sub being made.
+# The functions of a resource (D90) and the kind of resource each takes.
+.pex_vb_res_funs <- c(seize = "units", n_free = "units", n_using = "units",
+                      utilization = "units", queue_size = "units", had_to_queue = "units",
+                      queue_time = "units", leave_queue = "units", shared_value = "shared",
+                      shared_add = "shared")
+
+# A function of a resource: the name of a resource of its kind, then the
+# macro's function of the resource's number (stage 7).
+.pex_vb_resource <- function(f, args, cx) {
+  out <- function(val, pre = character()) list(pre = pre, val = val, shape = "s")
+  kind <- .pex_vb_res_funs[[f]]
+  nm <- if (length(args) >= 1L && is.symbol(args[[1L]])) as.character(args[[1L]]) else ""
+  if (!nm %in% names(cx$res) || !identical(cx$res_kind[[nm]], kind)) {
+    stop(f, "() takes the name of a resource of ",
+         if (kind == "units") "units" else "the kind 'shared'")
+  }
+  k <- cx$res[[nm]]
+  second <- function(default) {
+    if (length(args) >= 2L) .pex_vb_expr(args[[2L]], cx) else out(default)
+  }
+  switch(f,
+    seize = {
+      prio <- second("1.0")
+      out(paste0("PexSeize(", k, ", ", prio$val, ", ", .pex_vb_str(nm), ")"), prio$pre)
+    },
+    shared_add = {
+      d <- second("1.0")
+      out(paste0("PexSharedAdd(", k, ", ", d$val, ")"), d$pre)
+    },
+    shared_value = out(paste0("gSV(", k, ")")),
+    out(paste0(c(n_free = "PexNFree(", n_using = "PexNUsing(", utilization = "PexUtil(",
+                 queue_size = "PexQSize(", had_to_queue = "PexHadQueue(",
+                 queue_time = "PexQTime(", leave_queue = "PexLeave(")[[f]], k, ")")))
+}
+
 .pex_vb_tmp <- function(cx) {
   cx$n_tmp <- cx$n_tmp + 1L
   paste0("t", cx$n_tmp)
@@ -1078,6 +1116,13 @@
               stats::setNames(vapply(it$name, namer, "", "v_"), it$name))
   cx$events <- stats::setNames(vapply(events, namer, "", "EV_"), events)
   cx$strategies <- strategies
+  # The resources (D90) by number and kind, and patients on one clock when
+  # the model is constrained (stage 7).
+  rs <- model$resources
+  nr <- NROW(rs)
+  cx$res <- stats::setNames(seq_len(nr), rs$name[seq_len(nr)])
+  cx$res_kind <- stats::setNames(rs$kind[seq_len(nr)], rs$name[seq_len(nr)])
+  shared <- isTRUE(model$settings$constrained)
   cx$dist <- .pex_vb_dist()
   cx$shape <- stats::setNames(rep("s", nrow(it)), it$name)
   cx$rows1 <- character()
@@ -1209,6 +1254,19 @@
       set_random_n = value(paste0("PexStreamSetLast ", cx$streams[[target]], ", ",
                                   .pex_vb_str(target), ", ")),
       end = "gEnd = True",
+      release = {
+        if (!target %in% names(cx$res) || cx$res_kind[[target]] != "units") {
+          stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": ", .pex_q(target),
+               " is not a resource of units.", call. = FALSE)
+        }
+        resume <- trimws(rx$expression[k])
+        if (nzchar(resume) && !resume %in% events) {
+          stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": ", .pex_q(resume),
+               " is not an event.", call. = FALSE)
+        }
+        paste0("PexRelease ", cx$res[[target]], ", ",
+               if (nzchar(resume)) cx$events[[resume]] else "0")
+      },
       stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": the action ", .pex_q(act),
            " has no macro translation yet.", call. = FALSE))
     if (!is.null(comp$cond_expr[[k]])) {
@@ -1263,6 +1321,12 @@
               c(ongoing = 0L, instant = 1L, cycle = 2L)[oc$accrual], ": gOutWeight(", seq_len(n_out),
               ") = ", vapply(weights, .pex_vb_num, "")))
   n_it <- nrow(it)
+  # The values a patient keeps between strategies (and, on one clock, between
+  # its events): its items, and the parameters and calculations a change at
+  # a set time can change; on one clock also its random streams.
+  state <- unname(c(cx$var[it$name], if (timed) cx$var[c(par, calc)]))
+  pt_streams <- streams[it$level[match(streams, it$name)] != "run"]
+  n_state <- length(state) + length(pt_streams)
   decl <- c(
     paste0("Private Const PEX_N_PATIENTS As Long = ", as.integer(model$settings$patients)),
     paste0("Private Const PEX_N_STRATEGIES As Long = ", length(strategies)),
@@ -1273,6 +1337,9 @@
     paste0("Private Const PEX_N_OUTCOMES As Long = ", n_out),
     paste0("Private Const PEX_N_KEPT As Long = ", length(kept)),
     paste0("Private Const PEX_N_STREAMS As Long = ", length(streams)),
+    paste0("Private Const PEX_SHARED As Boolean = ", if (shared) "True" else "False"),
+    paste0("Private Const PEX_N_RES As Long = ", nr),
+    paste0("Private Const PEX_N_STATE As Long = ", n_state),
     paste0("Private Const PEX_N_PD_VARS As Long = ", length(layout$patient_data$vars)),
     paste0("Private Const PEX_N_PD_ROWS As Long = ", layout$patient_data$rows),
     paste0("Private Const PEX_PD_SHEET As String = ",
@@ -1292,7 +1359,6 @@
     "", "' The model's parameters (p_), calculations (c_) and items (v_).",
     paste0("Private ", cx$var, " As Variant"),
     "Private gSaveRun() As Variant", "Private gSavePatient() As Variant", "")
-  state <- unname(c(cx$var[it$name], if (timed) cx$var[c(par, calc)]))
   save <- function(name, store) {
     procedure(paste0("Private Sub ", name, "()"), c(
       paste0("ReDim ", store, "(1 To ", max(1L, length(state)), ")"),
@@ -1380,8 +1446,30 @@
     c(comment(paste("arrival =", model$settings$arrival)), r$pre,
       paste0("gArrival = PexArrival(", r$val, ")"))
   }
+  # The resources' units and shared values, from their formulas.
+  resources <- unlist(lapply(seq_len(nr), function(k) {
+    r <- tr(comp$resource_expr[[k]], paste0("Resource ", .pex_q(rs$name[k])))
+    c(comment(paste(rs$name[k], "=", rs$expression[k])), r$pre,
+      if (rs$kind[k] == "units") {
+        paste0("gRSize(", k, ") = PexUnits(", r$val, ", ", .pex_vb_str(rs$name[k]), ")")
+      } else {
+        paste0("gSV(", k, ") = ", r$val)
+      })
+  }))
+  at_st <- length(state) + seq_along(pt_streams)
   procs <- c(
     procedure("Private Sub PexModelInfo()", info),
+    procedure("Private Sub PexResources()", resources),
+    procedure("Private Sub PexSaveItems(ByVal p As Long)", c(
+      if (length(state) > 0L) paste0("gPt(p, ", seq_along(state), ") = ", state),
+      if (length(pt_streams) > 0L) {
+        paste0("gPt(p, ", at_st, ") = PexStreamGet(", cx$streams[pt_streams], ")")
+      })),
+    procedure("Private Sub PexLoadItems(ByVal p As Long)", c(
+      if (length(state) > 0L) paste0(state, " = gPt(p, ", seq_along(state), ")"),
+      if (length(pt_streams) > 0L) {
+        paste0("PexStreamPut ", cx$streams[pt_streams], ", gPt(p, ", at_st, ")")
+      })),
     procedure("Private Sub PexReadInputs()", read_inputs),
     procedure("Private Sub PexRunItems()", c(items_of("run"), pd_rows)),
     procedure("Private Sub PexPatientItems()",
@@ -1453,11 +1541,17 @@
   s <- model$settings
   oc <- model$outcomes
   rx <- model$reactions
+  rs <- model$resources
+  shared <- isTRUE(s$constrained)
   checks <- c(
-    resources = NROW(model$resources) > 0L,
+    `resources its patients do not share (constrained is off)` = NROW(rs) > 0L && !shared,
+    `group sessions` = any(rs$kind %in% "sessions"),
+    `units that change over time` = any(nzchar(trimws(rs$schedule %||% character(0)))),
+    `pre-emptive resources` = any(rs$preempt %in% TRUE),
     `linked patients` = !is.na(s$group_item %||% NA),
-    `reactions other than set, set_random_n, schedule, change time, remove and end` =
-      any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove", "end")))
+    `reactions other than set, set_random_n, schedule, change time, remove, release and end` =
+      any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove",
+                            "release", "end")))
   # (Tables are read by the calculations only, which the workbook computes.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",
@@ -1637,5 +1731,6 @@
     patient_data = pd_layout)
   code <- .pex_vb_model(model, layout)
   c("Option Explicit", "", strsplit(.pex_vba_sim_head, "\n")[[1L]][-1L], "", code$decl,
-    strsplit(.pex_vba_sim_engine, "\n")[[1L]][-1L], "", code$procs)
+    strsplit(.pex_vba_sim_engine, "\n")[[1L]][-1L], "",
+    strsplit(.pex_vba_sim_shared, "\n")[[1L]][-1L], "", code$procs)
 }

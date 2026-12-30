@@ -127,8 +127,12 @@ distribution, and Simulation the means, the comparison and each patient's
 totals, PExEasy's until the macro runs. With the inputs as written the
 macro gives PExEasy's results; when an input changes a draw's parameters,
 it makes the draw from the number's place in its distribution, as R does
-for most draws. Simulations with resources or linked patients, or draws
-the macro does not make, are refused with a message (D384, stage 6). With
+for most draws. Patients who share resources run on one clock, as the
+constrained engine runs them, with the resources of units and shared values
+(stage 7). Simulations with linked patients, group sessions, units that
+change over time or pre-emptive resources, resources in a model that is not
+constrained, or draws the macro does not make, are refused with a message
+(D384, stages 6 and 7). With
 \code{psa}, Live PSA holds each sample's costs and QALYs as PExEasy's PSA gave
 them, as the workbook does not run a simulation's samples again (each has
 its own random numbers), with the mean net benefits, the probabilities of
