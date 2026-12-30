@@ -3,6 +3,18 @@ template:
   bootstrap: 5
   bslib:
     primary: "#1f6fd1"
+  # PExEasy is a tool of Indian PharmacoEcoNomics (IPEN): IPEN's logo stands
+  # before the title on every page, as a link to www.IPEN.Page. The picture
+  # comes from pkgdown/extra.css (pkgdown/assets/img/ipen-logo.svg).
+  includes:
+    before_title: >-
+      <a class="ipen-brand" href="https://www.ipen.page/"><span class="visually-hidden">Indian PharmacoEcoNomics (IPEN), www.IPEN.Page</span></a>
+  # The picture that messaging apps and social networks show with a link to
+  # any page of the site (1200 x 630, pkgdown/assets/img/share-card.jpg).
+  opengraph:
+    image:
+      src: img/share-card.jpg
+      alt: "PExEasy, health economic models without code. The hard part should be the health economics, not the code. A tool of Indian PharmacoEcoNomics (IPEN)."
 
 destination: docs
 
@@ -16,15 +28,17 @@ home:
     in R.
   sidebar: FALSE
 
-# The footer's left part stays empty, without pkgdown's "Developed by" and
+# The footer's left part names IPEN, in place of pkgdown's "Developed by" and
 # DESCRIPTION's authors (D152).
 footer:
   components:
-    developed_by: ""
+    developed_by: "PExEasy is a tool of Indian PharmacoEcoNomics (IPEN) · [www.IPEN.Page](https://www.ipen.page/) · [support@ipen.page](mailto:support@ipen.page)"
 
 navbar:
   title: "PExEasy"
   left:
+    - text: "Why PExEasy"
+      href: articles/why.html
     - text: "Features"
       href: articles/features.html
     - text: "Examples"

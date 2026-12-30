@@ -5,21 +5,23 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** your choice on items 144, 148, 254, 258 and 260 (Claude's view is in each
-row); the authors' names and the description (T18); your checks, trial and pilot (T11 to T14
-and T16).
+**Waiting on you:** the choices in section 1, the builder's characteristics that change
+(L42, L47) first; the authors' names and the description (T18);
+your checks, trial and pilot (T11 to T14 and T16).
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
 checks, trial and pilot (T11 to T16), the names and the description (T18), and the tutorial
 and videos (T27).
 
 **Your standing choices:** infectious-disease and transmission models never; meta-analysis and
-evidence synthesis are a separate project; the live Excel model (72) after the first release;
-testing passes later, with a pilot just before the release.
+evidence synthesis are a separate project; the live Excel model (72) built in full where
+feasible, with an alternative where PExEasy's method cannot be copied (30 December 2026);
+testing once the website and its look are final, with a pilot just before the release.
 
-Last change, 27 December 2026: 144, 148, 254, 258 and 260 built, as options, with the parts of
-145 and 252 outside transmission models (your choice); nothing waits on your choice. Earlier
-the same day: grouped by topic, with one status for what will not be done.
+Last change, 30 December 2026: the live Excel model done where feasible (72); the engine
+profiled, with no change (86); the largest files and functions split (88, L32); treatment
+switching adjusted by IPCW (L44); outcomes in their own units in the DSA and scenarios (part
+of L34); the website's story live (266).
 
 ## 1. Open: your choice and what to build
 
@@ -28,13 +30,25 @@ or more.
 
 ### Waiting on your choice
 
-Nothing waits on your choice.
+Claude's view is in each row; the first holds up the work before the testing pass.
+
+| # | Choice | The options, and Claude's view | Status |
+|---|---|---|---|
+| L47 | Characteristics that change during a simulation, in the builder (with L42) | When a person's risk factor changes partway through a health state, the times already drawn for their next events no longer fit. (a) Draw those times again from the new risk, each person keeping their luck: exact, as the simulation pages work. (b) Check and draw again once a year: simpler, but approximate and slower. (c) Let the characteristics change costs and quality of life only. Claude's view: (a). | Waiting on you |
+| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units, now or after the testing pass. Claude's view: after; it is mostly wiring. | Waiting on you |
+| 72 | The live Excel model's open points | A general population's table by sex, taken with the cohort's shares; resources in a model that is not constrained (Claude's view: refuse them in plain words); the workbook's limits found at stage 9 (D384). | Waiting on you |
+| | The clock `next_event_time` reads when patients arrive over time | The analysis's clock or the patient's own (D330); for the testing pass. | Waiting on you |
+| L39, L46 | Licences | Whether EQ-5D value sets with the 5L to 3L mapping (L39) and national lists of unit costs (L46) may be shipped, once their licences and yearly updates are checked. | Waiting on you |
+
+Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
+engine for the desktop only would break one source for two builds); the limits of
+`pex_ipcw()` kept as documented (periods short enough for one weight each; switching in the
+experimental arm not adjusted).
 
 ### To build now, before the testing pass
 
-| # | Feature | What users get | Value | Size | Status |
-|---|---|---|---|---|---|
-| 72 | A live Excel model | Every model type that formulas can express (trees, Markov, partitioned survival, a tree in front of a Markov model, sequences, budget impact, distributional CEA, severity weights, system dynamics, small Bayesian networks and influence diagrams, Markov decision processes) as Excel formulas that recalculate in Excel 2010 or later and LibreOffice; the DSA and PSA re-run with Excel's data tables, no macros, replaying PExEasy's PSA samples; simulations and the cohort-to-simulation hybrid through a macro in the workbook (.xlsm, its code also as text) that replays PExEasy's random numbers, so the base case matches to the last digit; small macro functions where formulas cannot; inputs changed in Excel come back. Checked without Excel: LibreOffice recalculates every example against PExEasy's results (the owner's answers, 29 December 2026). | High | L | Stages 1 to 6d done on 29 December 2026 (D384): every model type formulas can express, the DSA and PSA by data tables, simulations by a macro that replays PExEasy's random numbers, and a simulation's PSA as each sample's results with live formulas. Building now, as the owner asked on 30 December 2026 (D385): simulations with resources and linked patients in the macro (stage 7, done on 30 December: patients on one clock with every kind of resource, pre-emption, units over time and group sessions included, and linked patients with their group functions and signals); then a simulation's DSA, the population tables with a second key, access to care, the two-way DSA and threshold analysis, subgroups and scenarios, POMDPs and reinforcement learning. Where PExEasy's method cannot be copied (a simulation's PSA re-run, the EVSI), an alternative whose numbers differ, said so in the workbook (the owner, 30 December 2026); the EVPPI needed none: Live EVPPI gives pex_evppi()'s binning and linear regression (stage 8a, 30 December); Live EVSI, the Gaussian approximation with a linear regression, an alternative (stage 8b); a simulation's PSA run again by the macro PEX_RunPSA with the base case's random numbers, an alternative (stage 8c). A simulation's DSA run again by the macro PEX_RunDSA, giving pex_run_dsa()'s results, with each patient's random number stream going on as R's past the recorded draws (stage 9a, 30 December); a general population's table with a second key turned out to stop pex_run() too, now refused in plain words. The two-way and threshold analyses run again, PExEasy's own results: two-way data tables of the best strategy and the net benefits (a simulation: the macro PEX_RunTwoway), the threshold's curve by a data table and its thresholds by the macro PEX_RunThreshold, R's uniroot() ported (stages 9b and 9c, 30 December). Scenarios and subgroups run again, PExEasy's own results: Live scenarios and Live subgroups by data tables (a simulation's by the macros PEX_RunScenarios and PEX_RunSubgroups), each parameter, calculation, discount rate, time horizon, within-cycle correction and discount timing a run changes following a run cell, the subgroups' population by their weights (stages 9d and 9e, 30 December). Access to care live: Live places and Live access by formulas, the roads' shortest paths and the capacities' transportation problem by the macro PEX_RunAccess (stage 10a, 30 December; found and fixed: travel times for longitudes and latitudes stopped with an error). Reinforcement learning live: Live RL and the macro PEX_RunRL, pex_rl() step for step with R's Mersenne-Twister in Basic, the same policy as PExEasy (stage 10b, 30 December). POMDPs live: Live POMDP and the macro PEX_RunPOMDP, pex_pomdp() step for step (stage 10c, 30 December). Put to the owner: a general population's table by sex with the cohort's shares; resources in a model that is not constrained |
+The builder's characteristics that change (gaps L42 and L47), once you choose how they act
+(above).
 
 ### To build after the testing pass
 
@@ -421,6 +435,7 @@ items* is ticked.
 ### Reports and results
 
 | # | Feature | What users get | Status |
+| 72 | A live Excel model | Every model type that formulas can express (trees, Markov, partitioned survival, a tree in front of a Markov model, sequences, budget impact, distributional CEA, severity weights, system dynamics, small Bayesian networks and influence diagrams, Markov decision processes) as Excel formulas that recalculate in Excel 2010 or later and LibreOffice; the DSA, PSA, two-way, threshold, scenario and subgroup analyses re-run by Excel's data tables, with the acceptability curve, the EVPI and the EVPPI by two of PExEasy's own methods; simulations, with resources and linked patients, by a macro that replays PExEasy's random numbers patient by patient, and their DSA, two-way, threshold, scenario and subgroup analyses by macros; access to care, reinforcement learning and POMDPs by macros; the macros' code also on a sheet as text. Where PExEasy's method cannot be copied, an alternative whose numbers differ, said so in the workbook: a simulation's PSA run again with the base case's random numbers, and the EVSI by the Gaussian approximation (the owner, 30 December 2026). Built on 29 and 30 December 2026 in stages 1 to 10c (D384, D385), checked cell by cell in LibreOffice; opened in Excel at T11. Its open points wait on your choice (section 1). | Done |
 |---|---|---|---|
 | 47 | Any plot downloaded as PNG, SVG or PDF | At publication size. | Done |
 | 48 | Plots restyled | Titles, strategy names, colours and axis ranges. | Done |
@@ -454,6 +469,7 @@ items* is ticked.
 | 62 | A teaching mode | Guided exercises with checks, for courses. | Done |
 | 73 | The "i" buttons with referenced definitions | Short definitions with references behind each term. A glossary exists. | Done |
 | 110 | A home page that shows the tool | The website opens on a product page rather than the package's README: the app's results, how it works, the four kinds of model opening examples, what was checked; with pages of every feature, of the examples (each opens in the app) and for R users. Your request, 26 Dec. | Done |
+| 266 | The website's story | A side chat's work, live on 30 December 2026 on the owner's word: the home page tells what PExEasy does, with the live Excel model at the front; a Why page sets the ways a model can be built today and what published papers say of them beside what PExEasy does about each, with its sources; PExEasy is shown as a tool of Indian PharmacoEcoNomics (IPEN), its logo before the title, a line in the footer and a picture for link previews. Notes in dev/side-homepage*.md; the owner's next website session starts from dev/side-homepage-handoff.md, and the launch video waits for a permission the owner has asked for. | Done |
 | 111 | Follow one simulated patient | A simulated patient's events, their times and outcomes, step by step, to check and explain a simulation; survey M15, M14. Proposed on 26 Dec; building. | Done |
 | 113 | Find and replace across formulas | One name or number changed in every formula at once, with a preview; survey L19. Proposed on 26 Dec; building. | Done |
 | 114 | Ready-made model pieces | Common pieces (death from other causes, a tunnel of states, a waning effect, an adverse event) added in one click; survey L14. Proposed on 26 Dec; building. | Done |

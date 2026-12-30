@@ -102,6 +102,8 @@ found <- regmatches(texts, gregexpr(email_re, texts))
 for (k in which(lengths(found) > 0L)) {
   others <- setdiff(found[[k]], allowed)
   others <- others[!grepl("@example\\.(com|org|net)$", others)]
+  # Picture names at a pixel density, such as card@2.png, are not addresses.
+  others <- others[!grepl("@[0-9]+\\.(png|jpe?g|svg|webp|gif)$", others)]
   for (e in others) note(sprintf("%s:%d: an e-mail address (%s)", files[k], nums[k], e))
 }
 
