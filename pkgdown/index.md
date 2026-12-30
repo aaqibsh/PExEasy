@@ -81,7 +81,7 @@
 <li><strong>Free</strong>, with nothing to install.</li>
 <li><a href="#pieces">Beyond each tool: see the numbers</a></li>
 </ul>
-<p class="pex-way-us-catch"><span class="pex-tag pex-tag-catch">The catch</span> It is new, and its live Excel workbook does not yet cover patient-level simulations. <a href="#limits">When another tool is the better choice</a></p>
+<p class="pex-way-us-catch"><span class="pex-tag pex-tag-catch">The catch</span> It is new, with no years of track record yet. <a href="#limits">When another tool is the better choice</a></p>
 </div>
 
 <p class="pex-note">What is said here about other tools comes from published papers. <a href="articles/why.html#papers">The papers and what they say</a></p>
@@ -481,7 +481,6 @@
 <h2 class="pex-section-title">When another tool is the better choice</h2>
 
 <ul class="pex-limits">
-<li><strong>Your HTA body asks for a live spreadsheet model of a patient-level simulation, or in a template of its own.</strong> PExEasy writes a live Excel workbook for Markov, partitioned survival and decision-tree models, in its own layout. For a simulation the workbook holds the inputs and results, not yet the formulas. The live workbook is new: it was checked by recalculating it in LibreOffice, so try it in your own Excel.</li>
 <li><strong>Your simulation is very large.</strong> It runs faster in R on a desktop than in a browser. PExEasy is also an R package, so the same model runs there.</li>
 <li><strong>Several people must edit one model at the same time, with access rights.</strong> PExEasy shares models as files and links.</li>
 <li><strong>You need a vendor's helpdesk, training courses or years of track record.</strong> PExEasy is new; help comes from its developers.</li>
