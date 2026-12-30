@@ -331,6 +331,34 @@ What this supports: spreadsheets suit simple models and the analyses HTA bodies 
 
 PExEasy is opened from that site's card and menu, so many first visitors arrive from there, some new to the field. That site writes "Modelling" and says PExEasy is live, so the limits say "PExEasy is new" and not "not released".
 
+### Read again on 30 Dec, at the owner's request
+
+The owner (30 Dec): "Please check and read the ipen_page repo to get an idea and thereby advertise and present this tool as falling within the ipen_page thing". Until then that repository was context only. It stays read-only: nothing was changed there. Read at commit `54b5108` (its `main`), and the live site looked at in a browser.
+
+What IPEN is, in its own words:
+
+- Name: "Indian PharmacoEcoNomics (IPEN)". Its rule: "IPEN" always appears with the full name, because "IPEN" alone is also a well-known environmental organisation. The address in visible text is "www.IPEN.Page".
+- What it says of itself: "Indian PharmacoEcoNomics (IPEN) is about Health Economics of Medicines (including in India)." What kind of body IPEN is (organisation, network, group) is still open there, so nothing here may say more than the site does.
+- Motto, on its first screen: "Developed" with two lines beside it, "by India" and "for the World".
+- Its tools: PExEasy, "PharmacoEconomic Modelling Made Easy", and ESEasy, "Evidence Synthesis Made Easy". Each has a card ("Open PExEasy") and a menu entry.
+- The address it hands out for this tool: "www.IPEN.Page/PExEasy" ("shows it belongs to IPEN"). Checked on 30 Dec: it forwards to pexeasy.ipen.page, with or without "www" and in small letters too.
+- Credit on its site: "This website was made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur."
+- Contact: support@ipen.page. Team: to be added, and never photographs.
+
+How it looks:
+
+- Logo: a tilted page with a rupee sign, a fountain pen writing on it and a capsule in saffron and green at the page's corner; beside it "IPEN.Page" ("IPEN" navy, ".Page" green) and under it "Indian PharmacoEcoNomics" with I, P, E and N in orange. Files in its `brand/` folder, one for light grounds and one for dark. Its rules: no flag, no Ashoka Chakra, no tagline inside the logo.
+- Colours: navy `#1f2a44`, saffron `#ff9933` (as text `#c85f00`, on dark `#ffa94d`), green `#138808` (on dark `#4cc25a`), tint `#f4f6f9`. A short bar, half saffron and half green, sits under each heading.
+- Typeface: Source Sans 3. Language: Indian English.
+
+What this means for PExEasy's own pages and video today:
+
+- PExEasy's site and the video name IPEN nowhere except in the address pexeasy.ipen.page. Someone who sees the video or lands on the homepage cannot tell that the tool belongs to IPEN.
+- The video's colours are already near IPEN's: deep blue grounds (`#0d2f66`) with orange accents (`#ff9d57`); IPEN's are navy with saffron and green. The video has one green (`#00b894`), which is not IPEN's.
+- PExEasy itself holds India's reference case (HTAIn, 3% a year on costs and outcomes) among its 20 and India's life table among its 237, and the currency of a model is the user's choice. The video's example is in pounds.
+
+Sketches made for the owner (not in the repository): three frames in two looks, the video's blue with IPEN added and IPEN's navy. Nothing in the video was changed; the questions went to the owner first (how much of the video is IPEN's, the look, the logo, the address, the motto, the tool's line, the lab's name, the sister tool, the homepage).
+
 ## Draft 3
 
 ### The idea
