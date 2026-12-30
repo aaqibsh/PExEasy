@@ -341,3 +341,33 @@ test_that("a simulation's PSA reaches Live PSA as each sample's results", {
   expect_true(all(startsWith(d$formula[d$row == 9L & d$col %in% c(2L, 3L)], "'Simulation'!$")))
   expect_true("COUNTIF($I$10:$I$12,1)/3" %in% d$formula)
 })
+
+test_that("a simulation's one-way analysis reaches Live DSA, run again by the macro (D384, stage 9a)", {
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 3L
+  d <- pex_run_dsa(m)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), dsa = d)
+  expect_length(x$sheets[["Live DSA"]]$tables, 0L)
+  expect_true("dsa_run" %in% x$names$name)
+  runs <- length(unique(paste(d$runs$parameter, d$runs$bound)))
+  expect_true(all(c("Public Sub PEX_RunDSA()", paste0("    gDsaN = ", runs), "    gDsaRow = 9",
+                    "    gDsaCol = 7", "    gPsaN = 0") %in% x$vba$PExEasySim))
+  par <- do.call(rbind, lapply(x$sheets[["Live parameters"]]$parts, as.data.frame))
+  expect_true(any(grepl("'Live DSA'!$B$5", par$formula, fixed = TRUE)))
+})
+
+test_that("the Random numbers sheet keeps where each patient's stream goes on (D384, stage 9a)", {
+  m <- pex_example("sick_sicker_microsim")
+  m$settings$patients <- 3L
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))
+  rn <- do.call(rbind, lapply(x$sheets[["Random numbers"]]$parts, as.data.frame))
+  expect_true(all(paste("State", 1:6) %in% rn$txt))
+  expect_true("Private Const PEX_N_STREAMS As Long = 6" %in% x$vba$PExEasySim)
+  rec <- .pex_sim_record(m)
+  expect_length(rec$streams, 6L)
+  expect_true(all(lengths(rec$streams) == 6L))
+  # Patients who share resources keep the macro's own generator.
+  cm <- pex_example("clinic_sim")
+  cm$settings$patients <- 3L
+  expect_length(.pex_sim_record(cm)$streams, 0L)
+})

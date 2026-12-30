@@ -1334,6 +1334,19 @@ test_that("the risk of death is at least the general population's (D225)", {
   expect_null(.pex_floor_text(pex_test_two_state()))
 })
 
+test_that("a general population's table with a second key is refused in plain words", {
+  x <- unclass(pex_test_two_state("0.01"))
+  x$tables <- data.frame(name = "gp", x = c(0, 60, 0, 60), y = c(0.05, 0.2, 0.06, 0.25),
+                         by = c(1, 1, 2, 2))
+  x$settings$mortality_table <- "gp"
+  x$settings$utility_norms <- "gp"
+  x$settings$start_age <- "50"
+  msgs <- pex_validate(.pex_as_model(x))$message
+  expect_match(msgs, "The table 'gp' has a second key; the general population's risk", all = FALSE)
+  expect_match(msgs, "The table 'gp' has a second key; the general population's utilities",
+               all = FALSE)
+})
+
 test_that("discount rates can change after some years (D249)", {
   m <- pex_example("hiv")
   m$settings$discount_after <- 5

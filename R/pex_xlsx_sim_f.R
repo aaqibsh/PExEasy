@@ -112,7 +112,26 @@
   }
   rec$rows[[length(rec$rows) + 1L]] <- list(fname = fname, key = key, args = args,
                                             value = value)
+  if (isTRUE(rec$streams)) .pex_sim_stream_state(rec, key)
   value
+}
+
+# Where each patient's random numbers go on past those recorded (stage 9a):
+# the draws of a patient's events come in order from the stream of its
+# events, so R's L'Ecuyer-CMRG state after its last one (with inversion for
+# normal values and rejection for sample(), R's defaults) is where R would
+# draw what an input adds, which the macro draws as R does.
+.pex_sim_event_stages <- c("Error in setup:initiate_evt", "Error in engine:event reaction")
+.pex_sim_stream_state <- function(rec, key) {
+  ctx <- dynGet(".warden_ctx", ifnotfound = NULL)
+  if (!is.environment(ctx) || !isTRUE(ctx$last$stage %in% .pex_sim_event_stages)) {
+    return(invisible())
+  }
+  seed <- get0(".Random.seed", envir = globalenv())
+  if (length(seed) == 7L && identical(seed[1L], 10407L)) {
+    assign(paste(key$patient, key$strategy), seed[-1L], envir = rec$cont)
+  }
+  invisible()
 }
 
 # The base case of a simulation with each draw recorded (`replay` NULL), or
@@ -122,6 +141,10 @@
   rec$rows <- if (is.null(replay)) list() else replay
   rec$mode <- if (is.null(replay)) "record" else "replay"
   rec$next_row <- 1L
+  # Each patient's stream past its draws (not for patients who share
+  # resources, whose engine moves between their streams).
+  rec$streams <- is.null(replay) && !isTRUE(model$settings$constrained)
+  rec$cont <- new.env(parent = emptyenv())
   .pex_sim_state$rec <- rec
   on.exit(rm("rec", envir = .pex_sim_state))
   prep <- .pex_prepare(model)
@@ -130,7 +153,7 @@
     stop("The replay used ", rec$next_row - 1L, " of the ", length(replay), " recorded draws.",
          call. = FALSE)
   }
-  list(out = out, draws = rec$rows)
+  list(out = out, draws = rec$rows, streams = as.list(rec$cont, sorted = TRUE))
 }
 
 # Random numbers ---------------------------------------------------------------------------
@@ -1388,6 +1411,7 @@
     paste0("Private Const PEX_BACKWARD As Boolean = ",
            if (identical(model$settings$accumulate, "backward")) "True" else "False"),
     paste0("Private Const PEX_N_DRAWS As Long = ", layout$n_draws),
+    paste0("Private Const PEX_N_STREAMS As Long = ", layout$n_streams %||% 0L),
     paste0("Private Const PEX_DRAW_SHEET As String = ", .pex_vb_str(layout$draw_sheet)),
     paste0("Private Const PEX_DRAW_ROW As Long = ", layout$draw_row),
     paste0("Private Const PEX_SIM_SHEET As String = ", .pex_vb_str(layout$sim_sheet)),
@@ -1671,6 +1695,29 @@
     .pex_xl_put(sh, rows, 10L, num = draws$standard)
     .pex_xl_put(sh, rows, 11L, txt = draws$kind)
   }
+  # Each patient's stream past its recorded draws (stage 9a): the generator's
+  # six numbers, as unsigned whole numbers.
+  streams <- rec$streams
+  n_streams <- length(streams)
+  if (n_streams > 0L) {
+    .pex_xl_put(sh, head_row - 1L, 13L, style = st[["bold"]], txt = paste(
+      "Where each patient's random numbers go on (R's L'Ecuyer-CMRG generator after the",
+      "patient's last draw in its events), for draws that an input adds"))
+    .pex_xl_put(sh, head_row, 13:20, style = st[["header"]],
+                txt = c("Patient", "Strategy", paste("State", 1:6)))
+    keys <- strsplit(names(streams), " ", fixed = TRUE)
+    srows <- draw_row + seq_len(n_streams) - 1L
+    .pex_xl_put(sh, srows, 13L, num = as.numeric(vapply(keys, `[`, "", 1L)))
+    .pex_xl_put(sh, srows, 14L, txt = vapply(keys, \(k) paste(k[-1L], collapse = " "), ""))
+    state <- do.call(rbind, lapply(streams, function(v) {
+      v <- as.numeric(v)
+      v[is.na(v)] <- 2^31
+      v[v < 0] <- v[v < 0] + 2^32
+      v
+    }))
+    for (j in 1:6) .pex_xl_put(sh, srows, 14L + j, num = state[, j])
+    sh$widths <- c(sh$widths, 3, 9, 16, rep(12, 6))
+  }
   # The patient data, a row for each patient in order and a column for each
   # variable, which patient_value() reads.
   pd <- model$patient_data
@@ -1796,7 +1843,8 @@
     calc_cells = lapply(stats::setNames(model$calculations$name, model$calculations$name),
                         \(nm) cell(base$calc_sheet$name, base$calc_rows[[nm]], 3L)),
     rate_c = name_cell("pex_disc_costs"), rate_e = name_cell("pex_disc_effects"),
-    n_draws = n_draws, draw_sheet = sh$name, draw_row = draw_row, sim_sheet = sim$name,
+    n_draws = n_draws, n_streams = n_streams, draw_sheet = sh$name, draw_row = draw_row,
+    sim_sheet = sim$name,
     status_row = status_row, mean_row = mean_row, patient_row = patient_row,
     patient_data = pd_layout)
   code <- .pex_vb_model(model, layout)

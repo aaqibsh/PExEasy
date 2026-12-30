@@ -109,14 +109,19 @@
     code <- .pex_xl_sim(model, prep, wb, base)
     # A PSA's samples each have their own random numbers: Live PSA holds
     # PExEasy's results of each sample, with formulas over them.
-    runs <- .pex_xl_runs(model, prep, wb, base, psa = psa, fixed = TRUE, evsi = evsi)
-    # Where the macro's PSA (PEX_RunPSA, stage 8c) finds its samples and puts
-    # its results.
-    code <- c(code, "Private Sub PexPsaInfo()", if (is.null(runs)) "    gPsaN = 0" else paste0(
+    runs <- .pex_xl_runs(model, prep, wb, base, dsa = dsa, psa = psa, fixed = TRUE, evsi = evsi)
+    # Where the macro's PSA (PEX_RunPSA, stage 8c) and DSA (PEX_RunDSA, stage
+    # 9a) find their samples and runs and put their results.
+    ps <- runs$psa
+    ds <- runs$dsa
+    code <- c(code, "Private Sub PexPsaInfo()", if (is.null(ps)) "    gPsaN = 0" else paste0(
       "    ", c("gPsaN", "gPsaSheet", "gPsaRow", "gPsaCol", "gPsaRunSheet", "gPsaRunCell",
                 "gPsaUseCell"), " = ",
-      c(runs$n, .pex_vb_str(runs$sheet), runs$row, runs$col, .pex_vb_str(runs$run_sheet),
-        .pex_vb_str("B5"), .pex_vb_str("B6"))), "End Sub", "")
+      c(ps$n, .pex_vb_str(ps$sheet), ps$row, ps$col, .pex_vb_str(ps$run_sheet),
+        .pex_vb_str("B5"), .pex_vb_str("B6"))), "End Sub", "",
+      "Private Sub PexDsaInfo()", if (is.null(ds)) "    gDsaN = 0" else paste0(
+        "    ", c("gDsaN", "gDsaSheet", "gDsaRow", "gDsaCol", "gDsaRunCell"), " = ",
+        c(ds$n, .pex_vb_str(ds$sheet), ds$zrow, ds$col, .pex_vb_str("B5"))), "End Sub", "")
     return(list(sheets = wb$sheets, names = wb$names, about = wb$about,
                 vba = list(PExEasySim = code)))
   }
