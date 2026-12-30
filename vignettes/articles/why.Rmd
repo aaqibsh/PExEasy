@@ -457,9 +457,10 @@ established software:
 - **Every result can be rebuilt outside the app**, from the R script that
   PExEasy writes for it.
 - **The Excel workbooks are checked too.** The live workbooks of the cohort
-  and decision-tree examples and of eight simulations were recalculated in
-  LibreOffice, a separate spreadsheet program. Their results agree with
-  PExEasy's to at least ten significant digits.
+  and decision-tree examples, and of simulations with up to 1,000 patients,
+  were recalculated in LibreOffice, a separate spreadsheet program. Their
+  results agree with PExEasy's to at least ten significant digits, the
+  simulations patient by patient.
 
 ## Questions a sceptic asks {#questions}
 
@@ -469,11 +470,10 @@ as one: a live Excel workbook whose formulas compute the results from the
 inputs. A reviewer changes a number in Excel and the results follow,
 without PExEasy. For cohort models and decision trees, Excel's data tables
 run the one-way and the probabilistic analysis again; a patient-level
-simulation is run again by a macro (not yet one with queues for resources
-or linked patients). You also get the R script that rebuilds the model and
-every analysis, which several bodies accept, some only by agreement, and
-the report and the methods. As with any software, check your body's rules
-before you build.
+simulation is run again by a macro. You also get the R script that rebuilds
+the model and every analysis, which several bodies accept, some only by
+agreement, and the report and the methods. As with any software, check
+your body's rules before you build.
 
 **Is a model built without code a black box?** No. The model is one plain
 text file that holds every input and formula. Its structure is drawn as a
