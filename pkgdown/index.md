@@ -557,4 +557,4 @@
 </div>
 </section>
 
-<p class="pex-fineprint">PExEasy comes with no warranty: its results are only as good as the model and its inputs, so have them checked by someone who knows the methods before they inform a decision. <a href="articles/about.html#report-a-problem">Report a problem</a> · <a href="articles/about.html#cite-pexeasy">Cite PExEasy</a> · <a href="articles/about.html#license">License</a> · <a href="articles/about.html#who-made-pexeasy">Who made PExEasy</a></p>
+<p class="pex-fineprint">PExEasy comes with no warranty: its results are only as good as the model and its inputs, so have them checked by someone who knows the methods before they inform a decision. <a href="articles/about.html#report-a-problem">Report a problem</a> · <a href="articles/about.html#cite-pexeasy">Cite PExEasy</a> · <a href="articles/about.html#licence">Licence</a> · <a href="articles/about.html#who-made-pexeasy">Who made PExEasy</a></p>
