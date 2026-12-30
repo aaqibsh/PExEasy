@@ -1537,6 +1537,23 @@ test_that("server shows the saved analysis settings and keeps changes out of the
   })
 })
 
+test_that("server raises the curves' highest threshold past a threshold set in the app", {
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(set_wtp = 90000)
+    expect_equal(analysis()$wtp_max, 100000)
+    expect_null(sent$psa_wtp_max)
+    session$setInputs(set_wtp = 2e5)
+    expect_equal(model()$settings$wtp, 2e5)
+    expect_equal(analysis()$wtp_max, 4e5)
+    expect_equal(sent$psa_wtp_max$value, "400000")
+  })
+})
+
 test_that("server keeps the repeated runs' choices and the PSA's scenario with the model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -248,7 +248,9 @@ message. Ongoing values are discounted continuously, \eqn{v
   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
 effects, \code{"other"} outcomes too. A cost outcome may have a
 \code{perspective}: \code{"payer"} (the default) or \code{"societal"}, left out of the
-total costs under the payer's perspective (see \code{\link[=pex_settings]{pex_settings()}}).}
+total costs under the payer's perspective (see \code{\link[=pex_settings]{pex_settings()}}). An
+outcome of kind \code{"other"} may have \code{better}, \code{"fewer"} or \code{"more"}, to
+compare the strategies in its own units with \code{\link[=pex_outcomes]{pex_outcomes()}} (L34).}
 
 \item{patient_data}{For a simulation, a data frame of values for each
 simulated patient, such as the baseline characteristics of a trial's

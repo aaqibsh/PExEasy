@@ -14,11 +14,15 @@
 #' share of the cohort that reaches it. A model with cycles counts an outcome
 #' as it counts costs: in each state per cycle or per year (`unit`), on
 #' entering a state and at the start, discounted at the effects' rate when
-#' its `discount` is `TRUE`.
+#' its `discount` is `TRUE`. A simulation compares its outcomes of kind
+#' `"other"` whose column `better` (of the `outcomes` section) is `"fewer"`
+#' or `"more"`, as the simulation counts them (L34). [pex_tornado()] and
+#' [pex_compare_scenarios()] give the one-way and scenario analyses of an
+#' outcome's difference and of the cost of each one avoided or gained.
 #'
 #' @param x A `pex_results` object from [pex_run()] or a `pex_psa` object from
 #'   [pex_run_psa()] of a Markov model, partitioned survival model or decision
-#'   tree.
+#'   tree, or a `pex_results` object of a simulation.
 #' @param comparator Name of the strategy the differences are from; by default
 #'   the model's comparator.
 #'
@@ -47,10 +51,27 @@ pex_outcomes <- function(x, comparator = NULL) {
   }
   model <- x$model
   if (model$type == "des") {
-    stop(fn, "(): a simulation counts its outcomes in its outcomes of kind \"other\"; ",
-         "its results give them in `outcomes`.", call. = FALSE)
+    # A simulation compares its outcomes of kind "other" whose column
+    # `better` says fewer or more are better (L34).
+    oc <- model$outcomes
+    better <- oc$better %||% rep("", nrow(oc))
+    better[is.na(better)] <- ""
+    sel <- oc$kind == "other" & better %in% c("fewer", "more")
+    if (!any(sel)) {
+      stop(fn, "(): the simulation compares none of its outcomes in their own units: set ",
+           "'better' (fewer or more) for its outcomes of kind \"other\".", call. = FALSE)
+    }
+    if (inherits(x, "pex_psa")) {
+      stop(fn, "(): for a simulation, give the results of pex_run().", call. = FALSE)
+    }
+    no <- data.frame(name = oc$variable[sel], better = better[sel], stringsAsFactors = FALSE)
+    x$natural_outcomes <- data.frame(outcome = x$outcomes$variable, strategy = x$outcomes$strategy,
+                                     value = x$outcomes$value,
+                                     value_undisc = x$outcomes$value_undisc,
+                                     stringsAsFactors = FALSE)
+  } else {
+    no <- model$natural_outcomes
   }
-  no <- model$natural_outcomes
   if (is.null(no) || nrow(no) == 0L) {
     stop(fn, "(): the model counts no outcomes in their own units; add them to its ",
          "natural_outcomes.", call. = FALSE)
@@ -93,6 +114,21 @@ pex_outcomes <- function(x, comparator = NULL) {
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+# Each run's totals of the outcomes counted in their own units, as they are
+# counted (D255; the engine's discounted totals are undiscounted for an
+# outcome counted as it is), for the one-way and scenario analyses (L34): a
+# matrix with a row per run and strategy, the strategies fastest as in the
+# analyses' tables, and a column per outcome; NULL without such outcomes.
+.pex_counted_outcomes <- function(out, model) {
+  no <- model$natural_outcomes
+  if (is.null(no) || nrow(no) == 0L || is.null(out$oc_disc)) return(NULL)
+  oc <- out$oc_disc
+  d <- dim(oc)
+  m <- matrix(aperm(oc, c(3L, 1L, 2L)), d[1L] * d[3L], d[2L])
+  colnames(m) <- no$name
+  m
 }
 
 # The cost-consequence table of a base case (D255): each strategy's costs (by
@@ -152,6 +188,20 @@ pex_outcomes <- function(x, comparator = NULL) {
 # The report's section of the outcomes counted in their own units (D255):
 # the cost-consequence table, then each outcome's incremental analysis.
 .pex_report_outcomes <- function(res) {
+  if (res$model$type == "des") {
+    tab <- tryCatch(pex_outcomes(res), error = \(e) NULL)
+    if (is.null(tab)) return(NULL)
+    comp <- .pex_comparator(res$model)
+    oc <- res$model$outcomes
+    return(c("<h3>Outcomes in their own units</h3>", unlist(lapply(unique(tab$outcome), function(k) {
+      desc <- oc$description[match(k, oc$variable)]
+      cap <- paste0(k, if (!is.na(desc) && nzchar(desc)) paste0(" (", desc, ")"), ": ",
+                    if (tab$better[tab$outcome == k][1L] == "fewer") "fewer" else "more",
+                    " are better, discounted at the effects' rate; differences from ",
+                    comp)
+      .pex_html_table(.pex_outcome_table(tab, k), "lrrllrrr", caption = cap)
+    }))))
+  }
   no <- res$model$natural_outcomes
   if (is.null(no) || nrow(no) == 0L || is.null(res$natural_outcomes)) return(NULL)
   tab <- pex_outcomes(res)

@@ -341,7 +341,10 @@
                   .pex_col("description", "Description"),
                   # A cost of society's only leaves the payer's totals (L38).
                   .pex_col("perspective", "Perspective", "select", c("payer", "societal"),
-                           labels = c("Payer", "Society only"), initial = "payer")),
+                           labels = c("Payer", "Society only"), initial = "payer"),
+                  # An outcome of kind "other" compared in its own units (L34).
+                  .pex_col("better", "Better", "select", c("", "fewer", "more"),
+                           labels = c("(not compared)", "Fewer", "More"), initial = "")),
   patient_data = list(.pex_col("patient", "Patient", "number"),
                       .pex_col("variable", "Variable"),
                       .pex_col("value", "Value", "number")),

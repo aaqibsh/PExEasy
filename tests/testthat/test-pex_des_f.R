@@ -24,7 +24,8 @@ test_that("a simulation model has its sections and settings", {
   expect_named(m$events, c("name", "description"))
   expect_named(m$reactions, c("event", "strategy", "action", "target", "expression",
                               "condition"))
-  expect_named(m$outcomes, c("variable", "kind", "accrual", "description", "perspective"))
+  expect_named(m$outcomes, c("variable", "kind", "accrual", "description", "perspective",
+                             "better"))
   expect_identical(m$settings$patients, 1L)
   s <- pex_settings()
   expect_identical(s$patients, 1000L)

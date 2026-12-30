@@ -8,8 +8,9 @@ pex_tornado(
   dsa,
   intervention,
   comparator = NULL,
-  outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
-  wtp = NULL
+  outcome = c("inmb", "icer", "inc_cost", "inc_qaly", "inc_outcome", "cost_per_outcome"),
+  wtp = NULL,
+  natural = NULL
 )
 }
 \arguments{
@@ -20,11 +21,16 @@ pex_tornado(
 \item{comparator}{Comparator strategy; defaults to the model setting.}
 
 \item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
-\code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}. ICERs are \code{NA} when the
-incremental QALYs are 0, and an ICER tornado can mislead when the
-incremental QALYs change sign.}
+\code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}; with \code{natural},
+\code{"inc_outcome"}, the difference in that outcome, or \code{"cost_per_outcome"},
+the incremental cost per outcome avoided (when fewer are better) or
+gained (L34). ICERs and costs per outcome are \code{NA} when the difference
+in the effect is 0, and can mislead when it changes sign.}
 
 \item{wtp}{Threshold for the INMB; defaults to the model setting.}
+
+\item{natural}{The name of an outcome counted in its own units, for the
+outcomes \code{"inc_outcome"} and \code{"cost_per_outcome"}.}
 }
 \value{
 A data frame with \code{parameter}, \code{description}, \code{low_value},

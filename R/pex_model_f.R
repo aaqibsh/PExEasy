@@ -110,8 +110,10 @@
   # Parameters and items changed at set times while a simulation runs (item
   # 258): from `time` on, `input` takes the value of the formula `value`.
   timed_changes = list(time = NA_real_, input = "", value = ""),
+  # `better`: whether fewer or more of an outcome of kind "other" are
+  # better, to compare it in its own units (L34); empty for none.
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "",
-                  perspective = "payer"),
+                  perspective = "payer", better = ""),
   patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
   # `link`: the node whose branches this node takes, kept in step (item 106).
   nodes = list(name = "", description = "", parent = "", link = "", kind = ""),
@@ -935,6 +937,19 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
   )
 }
 
+# The highest threshold of the acceptability curves that shows the model's
+# threshold: `wtp_max` when it reaches the threshold, otherwise a round
+# number at least twice the threshold (curves that stopped at the default
+# 100,000 hid a threshold of 200,000). Used by the builder's models and when
+# the threshold is changed in the app; a model opened keeps its own.
+.pex_curves_max <- function(wtp, wtp_max = 100000) {
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp <= 0) return(wtp_max)
+  if (is.numeric(wtp_max) && length(wtp_max) == 1L && is.finite(wtp_max) && wtp_max >= wtp) {
+    return(wtp_max)
+  }
+  max(pretty(c(0, 2 * wtp)))
+}
+
 # Text with a decimal comma read as a number (item 135): with the mark ",", a
 # comma in text that has no point becomes a point, so "0,5" is 0.5 and "0.5"
 # stays 0.5; text with both marks, as "1.234,5", is no number.
@@ -1465,7 +1480,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
 #'   effects, `"other"` outcomes too. A cost outcome may have a
 #'   `perspective`: `"payer"` (the default) or `"societal"`, left out of the
-#'   total costs under the payer's perspective (see [pex_settings()]).
+#'   total costs under the payer's perspective (see [pex_settings()]). An
+#'   outcome of kind `"other"` may have `better`, `"fewer"` or `"more"`, to
+#'   compare the strategies in its own units with [pex_outcomes()] (L34).
 #' @param patient_data For a simulation, a data frame of values for each
 #'   simulated patient, such as the baseline characteristics of a trial's
 #'   patients: `patient` (1, 2, ...), `variable` (a name) and `value` (a

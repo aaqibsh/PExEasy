@@ -9,7 +9,7 @@ pex_outcomes(x, comparator = NULL)
 \arguments{
 \item{x}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}} or a \code{pex_psa} object from
 \code{\link[=pex_run_psa]{pex_run_psa()}} of a Markov model, partitioned survival model or decision
-tree.}
+tree, or a \code{pex_results} object of a simulation.}
 
 \item{comparator}{Name of the strategy the differences are from; by default
 the model's comparator.}
@@ -44,7 +44,11 @@ A decision tree counts each outcome once at each node, weighted by the
 share of the cohort that reaches it. A model with cycles counts an outcome
 as it counts costs: in each state per cycle or per year (\code{unit}), on
 entering a state and at the start, discounted at the effects' rate when
-its \code{discount} is \code{TRUE}.
+its \code{discount} is \code{TRUE}. A simulation compares its outcomes of kind
+\code{"other"} whose column \code{better} (of the \code{outcomes} section) is \code{"fewer"}
+or \code{"more"}, as the simulation counts them (L34). \code{\link[=pex_tornado]{pex_tornado()}} and
+\code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} give the one-way and scenario analyses of an
+outcome's difference and of the cost of each one avoided or gained.
 }
 \examples{
 res <- pex_run(pex_example("tegaderm_tree"))

@@ -38,7 +38,10 @@ results (\code{strategy}, \code{cost}, \code{qaly}, \code{ly}), \code{runs}, a d
 \code{parameter} (a group's members joined by \code{" & "}), \code{description}, \code{bound}
 (\code{"low"} or \code{"high"}), \code{value} (\code{NA} for a group), \code{strategy}, \code{cost},
 \code{qaly} and \code{ly}, and \code{unused}, the parameters with DSA values left out
-because no formula uses them. Use \code{\link[=pex_tornado]{pex_tornado()}}.
+because no formula uses them; with outcomes counted in their own units,
+\code{outcomes} and \code{base_outcomes}, their totals as they are counted, a
+column per outcome and a row per row of \code{runs} and \code{base}. Use
+\code{\link[=pex_tornado]{pex_tornado()}}.
 }
 \description{
 Sets each parameter that has both \code{dsa_low} and \code{dsa_high} to each bound in

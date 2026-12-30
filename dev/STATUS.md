@@ -47,7 +47,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   under 0.1 s); gap L44 built, `pex_ipcw()` and the bootstrap of the three
   adjustments for treatment switching, in R and on the fit page (D386); the
   "i" buttons (item 73) and `extract_from_reactions()` (L25) were already
-  done. Next: item 88, then gaps L34 and L42/L47.
+  done; gap L34 in part, the one-way and scenario analyses of outcomes in
+  their own units and simulations' outcomes compared (D387). Next: item 88,
+  then gap L42/L47.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in

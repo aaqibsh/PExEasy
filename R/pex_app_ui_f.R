@@ -1224,10 +1224,8 @@
     bslib::card(bslib::card_header("Incremental analysis"),
                 .pex_plot_output("res_frontier", 380, readout = TRUE),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
-    shiny::conditionalPanel(
-      "input.set_type != 'des'",
-      bslib::card(bslib::card_header("Outcomes in their own units"),
-                  shiny::uiOutput("res_outcomes"))),
+    bslib::card(bslib::card_header("Outcomes in their own units"),
+                shiny::uiOutput("res_outcomes")),
     # Headroom for early HTA (D265): the value-based price as the model has
     # it and with some parameters at their best values.
     shiny::conditionalPanel(
