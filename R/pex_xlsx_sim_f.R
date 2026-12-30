@@ -460,6 +460,7 @@
   if (f %in% names(.pex_vb_res_funs) && length(cx$res) > 0L) {
     return(.pex_vb_resource(f, args, cx))
   }
+  if (f %in% .pex_des_group_funs) return(.pex_vb_group(f, args, cx))
   sub <- function(x) .pex_vb_expr(x, cx)
   ind <- function(lines) if (length(lines)) paste0("    ", lines) else character()
   scalar_only <- function(parts) {
@@ -912,6 +913,28 @@
                  queue_time = "PexQTime(", leave_queue = "PexLeave(")[[f]], k, ")")))
 }
 
+# The functions of linked patients (item 252) as the macro's: of the other
+# patients of the group still in the simulation, as PExEasy's
+# .pex_group_value() reads them, their value kept with their items (an item
+# or, with changes at set times, a parameter or calculation), their time or
+# previous time on the analysis's clock (PExEasy reads the engine's names),
+# their arrival or their number; any other name is the same for every
+# patient.
+.pex_vb_group <- function(f, args, cx) {
+  if (f == "group_count") return(list(pre = character(), val = "PexGroupCount()", shape = "s"))
+  nm <- as.character(args[[1L]])
+  call_of <- function(slot, v = "Empty") {
+    paste0("PexGroupOf(", .pex_vb_str(sub("^group_", "", f)), ", ", slot, ", ",
+           .pex_vb_str(nm), ", ", v, ")")
+  }
+  own <- c(time = -1L, previous_time = -2L, arrival = -3L, patient = -4L)
+  slot <- match(nm, cx$state_names)
+  if (!is.na(slot)) return(list(pre = character(), val = call_of(slot), shape = "s"))
+  if (nm %in% names(own)) return(list(pre = character(), val = call_of(own[[nm]]), shape = "s"))
+  v <- .pex_vb_symbol(nm, cx)
+  list(pre = v$pre, val = call_of(0L, v$val), shape = "s")
+}
+
 .pex_vb_tmp <- function(cx) {
   cx$n_tmp <- cx$n_tmp + 1L
   paste0("t", cx$n_tmp)
@@ -1150,6 +1173,13 @@
   tc <- model$timed_changes
   timed <- NROW(tc) > 0L
   ch_ord <- if (timed) order(tc$time, seq_len(nrow(tc))) else integer()
+  # Linked patients (item 252): the names of the values each patient keeps
+  # (its items, then, with changes at set times, the parameters and
+  # calculations), which the group functions read of the other patients, and
+  # the place of the item of the groups (0: none).
+  cx$state_names <- c(it$name, if (timed) c(par, calc))
+  group_item <- model$settings$group_item %||% NA
+  group_slot <- if (is.na(group_item)) 0L else match(group_item, it$name)
   where_item <- function(k) paste0("Item ", .pex_q(it$name[k]))
   where_row <- function(k) {
     paste0("Reaction ", k, " (", if (nzchar(rx$event[k])) rx$event[k] else "start", ", ",
@@ -1271,6 +1301,10 @@
         paste0("PexRelease ", cx$res[[target]], ", ",
                if (nzchar(resume)) cx$events[[resume]] else "0")
       },
+      # The event for the other patients of the group, after the delay (none:
+      # at once).
+      signal = if (is.null(comp$react_expr[[k]])) paste0("PexSignal ", event_of(), ", 0.0") else
+        value(paste0("PexSignal ", event_of(), ", ")),
       stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": the action ", .pex_q(act),
            " has no macro translation yet.", call. = FALSE))
     if (!is.null(comp$cond_expr[[k]])) {
@@ -1344,6 +1378,7 @@
     paste0("Private Const PEX_SHARED As Boolean = ", if (shared) "True" else "False"),
     paste0("Private Const PEX_N_RES As Long = ", nr),
     paste0("Private Const PEX_N_STATE As Long = ", n_state),
+    paste0("Private Const PEX_GROUP_SLOT As Long = ", group_slot),
     paste0("Private Const PEX_N_PD_VARS As Long = ", length(layout$patient_data$vars)),
     paste0("Private Const PEX_N_PD_ROWS As Long = ", layout$patient_data$rows),
     paste0("Private Const PEX_PD_SHEET As String = ",
@@ -1496,6 +1531,9 @@
     procedure("Private Sub PexModelInfo()", info),
     procedure("Private Sub PexResources()", resources),
     procedure("Private Sub PexResInfo()", res_info),
+    procedure("Private Function PexGroupLive() As Variant",
+              paste0("PexGroupLive = ", if (group_slot > 0L) cx$var[[group_item]] else "Null"),
+              "End Function"),
     procedure("Private Sub PexSaveItems(ByVal p As Long)", c(
       if (length(state) > 0L) paste0("gPt(p, ", seq_along(state), ") = ", state),
       if (length(pt_streams) > 0L) {
@@ -1581,10 +1619,9 @@
   shared <- isTRUE(s$constrained)
   checks <- c(
     `resources its patients do not share (constrained is off)` = NROW(rs) > 0L && !shared,
-    `linked patients` = !is.na(s$group_item %||% NA),
-    `reactions other than set, set_random_n, schedule, change time, remove, release and end` =
+    `reactions other than set, set_random_n, schedule, change time, remove, release, signal and end` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove",
-                            "release", "end")))
+                            "release", "signal", "end")))
   # (Tables are read by the calculations only, which the workbook computes.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",

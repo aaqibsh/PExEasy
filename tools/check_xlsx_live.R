@@ -403,6 +403,34 @@ live_models <- function() {
     x$resources$preempt <- TRUE
     .pex_as_model(x)
   })
+  # Stage 7c: linked patients in households of three, with every group
+  # function, of items, the clock, the patient's number and a parameter, and
+  # a signal after a delay.
+  carers_sim_groups <- local({
+    x <- unclass(pex_example("carers_sim"))
+    x$items$expression[x$items$name == "pair"] <- "ceiling(patient / 3)"
+    x$items <- rbind(x$items, data.frame(
+      name = c("g_mean", "g_sum", "g_min", "g_max", "g_n"),
+      description = c("Mean utility of the others", "Others severe",
+                      "Earliest clock of the others", "Last of the others",
+                      "Others in the group"),
+      level = "patient_strategy", expression = "0", output = TRUE))
+    row <- function(event, target, expression) {
+      data.frame(event = event, strategy = "", action = "set", target = target,
+                 expression = expression, condition = "")
+    }
+    new <- rbind(row("severe", "g_mean", "if (group_count() > 0) group_mean(q) else -1"),
+                 row("severe", "g_sum", "group_sum(is_severe) + group_sum(r_severe)"),
+                 row("severe", "g_min", "if (group_count() > 0) group_min(time) else -1"),
+                 row("severe", "g_max", "if (group_count() > 0) group_max(patient) else -1"),
+                 row("care_home", "g_n", "group_count() + 10 * group_sum(caring)"))
+    rx <- x$reactions
+    k <- which(rx$event == "severe")[1L]
+    rx <- rbind(rx[seq_len(k - 1L), ], new, rx[k:nrow(rx), ])
+    rx$expression[rx$event == "care_home" & rx$action == "signal"] <- "0.25 * is_severe"
+    x$reactions <- rx
+    .pex_as_model(x)
+  })
   beds_sim_plan <- local({
     m <- pex_example("beds_sim")
     m$resources$expression[1L] <- "60"
@@ -479,7 +507,8 @@ live_models <- function() {
     ssd_sim_changes_shared = shared(ssd_sim_changes),
     clinic_sim_sessions = clinic_sim_sessions,
     clinic_sim_preempt = clinic_sim_preempt,
-    beds_sim_plan = beds_sim_plan
+    beds_sim_plan = beds_sim_plan,
+    carers_sim_groups = carers_sim_groups
   )
 }
 extra <- live_models()
@@ -570,8 +599,10 @@ dceas <- c("hiv", "cancer_severity", "migraine_tree", "tkr")
 sim_patients <- 1000L
 # Slow macros run fewer patients: the Scottish CVD model's adj_val() steps
 # through each month (LibreOffice takes about 1.4 seconds a patient), and on
-# one clock each patient's random streams are kept between its events.
-sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L, beds_sim_plan = 200L)
+# one clock each patient's random streams are kept between its events; the
+# variants of stage 7 run fewer patients to keep the check short.
+sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L, beds_sim_plan = 200L,
+                             carers_sim_groups = 300L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
                                                         parameter = "p_HS1", value = 0.25))

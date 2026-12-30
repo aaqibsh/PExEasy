@@ -147,6 +147,20 @@ Private gPlN As Long
 Private gPlTimes() As Double
 Private gPlNT As Long
 Private gPlK As Long
+' Stage 7c: linked patients' groups, found once per strategy (the strategy
+' they are for, each patient's group, each group's first place and size in
+' the patients ordered by group, each patient's value of the item of the
+' groups by kind: 0 missing, 1 a number, 2 text), and the other patients of
+' the current patient's group found by the last call.
+Private gGrpFor As Long
+Private gGrpOf() As Long
+Private gGrpFirst() As Long
+Private gGrpLen() As Long
+Private gGrpIdx() As Long
+Private gGrpKind() As Long
+Private gGrpNum() As Double
+Private gGrpStr() As String
+Private gGrpOthers() As Long
 )---"
 
 .pex_vba_sim_engine <- r"---(
@@ -3387,6 +3401,8 @@ Private Sub PexRunShared(res() As Variant)
     gQNext = 0
     gNRows = 0
     PexResReset
+    gGrpFor = 0
+    ReDim gGrpOthers(1 To 8)
     ' Each patient's items and start, and its events into the queue in the
     ' order of the events' list.
     For p = 1 To PEX_N_PATIENTS
@@ -4281,4 +4297,287 @@ Private Function PexSharedAdd(ByVal r As Long, ByVal d As Variant) As Variant
     gSV(r) = PexArith("+", gSV(r), d)
     PexSharedAdd = gSV(r)
 End Function
+
+' Linked patients --------------------------------------------------------------
+
+' The groups of the strategy's patients (item 252), found once per strategy
+' at its first group function or signal, as PExEasy's .pex_group_members()
+' finds them: the patients whose item of the groups has the same first value,
+' in their order; a patient whose value is missing is in no group. Numbers
+' are compared as they are (PExEasy compares them as text of 15 significant
+' digits, the same for whole numbers below 10^15), text as it is.
+Private Sub PexGroups()
+    Dim n As Long, p As Long, v As Variant, i As Long, g As Long, cnt As Long
+    n = PEX_N_PATIENTS
+    ReDim gGrpKind(1 To n)
+    ReDim gGrpNum(1 To n)
+    ReDim gGrpStr(1 To n)
+    ReDim gGrpOf(1 To n)
+    ReDim gGrpIdx(1 To n)
+    cnt = 0
+    For p = 1 To n
+        If p = gPatient Then
+            v = PexGroupLive()
+        Else
+            v = gPt(p, PEX_GROUP_SLOT)
+        End If
+        If IsArray(v) Then
+            If PexLength(v) = 0 Then
+                v = Null
+            Else
+                v = v(LBound(v))
+            End If
+        End If
+        If IsNull(v) Or IsEmpty(v) Then
+            gGrpKind(p) = 0
+        ElseIf VarType(v) = vbString Then
+            gGrpKind(p) = 2
+            gGrpStr(p) = v
+        Else
+            gGrpKind(p) = 1
+            gGrpNum(p) = CDbl(v)
+        End If
+        If gGrpKind(p) > 0 Then
+            cnt = cnt + 1
+            gGrpIdx(cnt) = p
+        End If
+    Next p
+    ' The patients in the order of their values, then of their numbers (a heap
+    ' sort); each run of one value is a group.
+    For i = cnt \ 2 To 1 Step -1
+        PexGrpDown i, cnt
+    Next i
+    For i = cnt To 2 Step -1
+        p = gGrpIdx(1)
+        gGrpIdx(1) = gGrpIdx(i)
+        gGrpIdx(i) = p
+        PexGrpDown 1, i - 1
+    Next i
+    ReDim gGrpFirst(1 To cnt + 1)
+    ReDim gGrpLen(1 To cnt + 1)
+    g = 0
+    For i = 1 To cnt
+        If i = 1 Then
+            g = 1
+            gGrpFirst(g) = 1
+        ElseIf Not PexGrpSame(gGrpIdx(i - 1), gGrpIdx(i)) Then
+            g = g + 1
+            gGrpFirst(g) = i
+        End If
+        gGrpLen(g) = gGrpLen(g) + 1
+        gGrpOf(gGrpIdx(i)) = g
+    Next i
+    gGrpFor = gStrategy
+End Sub
+
+' Patient a's value of the item of the groups comes before b's (numbers
+' before text), or the same value and a's number is smaller.
+Private Function PexGrpBefore(ByVal a As Long, ByVal b As Long) As Boolean
+    Dim c As Long
+    If gGrpKind(a) <> gGrpKind(b) Then
+        PexGrpBefore = gGrpKind(a) < gGrpKind(b)
+    ElseIf gGrpKind(a) = 1 Then
+        If gGrpNum(a) <> gGrpNum(b) Then
+            PexGrpBefore = gGrpNum(a) < gGrpNum(b)
+        Else
+            PexGrpBefore = a < b
+        End If
+    Else
+        c = StrComp(gGrpStr(a), gGrpStr(b), 0)
+        If c <> 0 Then
+            PexGrpBefore = c < 0
+        Else
+            PexGrpBefore = a < b
+        End If
+    End If
+End Function
+
+Private Function PexGrpSame(ByVal a As Long, ByVal b As Long) As Boolean
+    If gGrpKind(a) <> gGrpKind(b) Then Exit Function
+    If gGrpKind(a) = 1 Then
+        PexGrpSame = gGrpNum(a) = gGrpNum(b)
+    Else
+        PexGrpSame = StrComp(gGrpStr(a), gGrpStr(b), 0) = 0
+    End If
+End Function
+
+Private Sub PexGrpDown(ByVal i As Long, ByVal n As Long)
+    Dim c As Long, t As Long
+    Do
+        c = 2 * i
+        If c > n Then Exit Do
+        If c < n Then
+            If PexGrpBefore(gGrpIdx(c), gGrpIdx(c + 1)) Then c = c + 1
+        End If
+        If Not PexGrpBefore(gGrpIdx(i), gGrpIdx(c)) Then Exit Do
+        t = gGrpIdx(i)
+        gGrpIdx(i) = gGrpIdx(c)
+        gGrpIdx(c) = t
+        i = c
+    Loop
+End Sub
+
+' The other patients of the current patient's group still in the simulation
+' (not ended) and arrived, in their order (PExEasy's .pex_group_members()),
+' into gGrpOthers; their number. After the patient's end its clock is
+' infinite, as in PExEasy.
+Private Function PexGroupMembers() As Long
+    Dim g As Long, i As Long, j As Long, nowT As Double, m As Long
+    If Not PEX_SHARED Then
+        PexStop "the patients of a group read each other's values only on one clock: set " & _
+            "constrained on."
+    End If
+    If PEX_GROUP_SLOT = 0 Then
+        PexStop "the group functions and signals need the item of the groups (Settings, group_item)."
+    End If
+    If gGrpFor <> gStrategy Then PexGroups
+    If gEnd Then
+        nowT = PEX_INF
+    Else
+        nowT = gTime
+    End If
+    m = 0
+    g = gGrpOf(gPatient)
+    If g > 0 Then
+        If gGrpLen(g) > UBound(gGrpOthers) Then
+            ReDim gGrpOthers(1 To gGrpLen(g))
+        End If
+        For i = gGrpFirst(g) To gGrpFirst(g) + gGrpLen(g) - 1
+            j = gGrpIdx(i)
+            If j <> gPatient And Not gPEnd(j) Then
+                If gPtE(j, 3) <= nowT Then
+                    m = m + 1
+                    gGrpOthers(m) = j
+                End If
+            End If
+        Next i
+    End If
+    PexGroupMembers = m
+End Function
+
+' group_count(): how many other patients of the group are in the simulation.
+Private Function PexGroupCount() As Double
+    PexGroupCount = PexGroupMembers()
+End Function
+
+' group_sum(), group_mean(), group_min() and group_max() (PExEasy's
+' .pex_group_value()) of a value of the other patients of the group still in
+' the simulation: place k of the values each keeps, or its time (-1),
+' previous time (-2), arrival (-3) or number (-4), or v, the same for every
+' patient (0). Of none, a sum is 0 and the others are missing; a missing
+' value makes the result missing. Sums keep the error of each addition
+' (Neumaier's sum), as near as double precision comes to R's sums in extended
+' precision; of one other patient, the sum and the mean are its value.
+Private Function PexGroupOf(ByVal fun As String, ByVal k As Long, ByVal nm As String, _
+        ByVal v As Variant) As Variant
+    Dim m As Long, i As Long, j As Long, x As Variant, vals() As Double, na As Boolean
+    Dim s As Double, t As Double
+    m = PexGroupMembers()
+    If m = 0 Then
+        If fun = "sum" Then
+            PexGroupOf = 0#
+        Else
+            PexGroupOf = Null
+        End If
+        Exit Function
+    End If
+    ReDim vals(1 To m)
+    na = False
+    For i = 1 To m
+        j = gGrpOthers(i)
+        Select Case k
+            Case -1: x = gPtE(j, 1)
+            Case -2: x = gPtE(j, 2)
+            Case -3: x = gPtE(j, 3)
+            Case -4: x = CDbl(j)
+            Case 0: x = v
+            Case Else: x = gPt(j, k)
+        End Select
+        If IsArray(x) Then
+            If PexLength(x) = 1 Then
+                x = x(LBound(x))
+            Else
+                x = Empty
+            End If
+        End If
+        If IsEmpty(x) Or VarType(x) = vbString Then
+            PexStop "group_" & fun & "(): " & nm & " must be one number for each patient."
+        End If
+        If IsNull(x) Then
+            na = True
+        ElseIf VarType(x) = vbBoolean Then
+            vals(i) = -CDbl(x)
+        Else
+            vals(i) = CDbl(x)
+        End If
+    Next i
+    If na Then
+        PexGroupOf = Null
+        Exit Function
+    End If
+    Select Case fun
+        Case "sum"
+            PexGroupOf = PexGrpSum(vals, m, 0#)
+        Case "mean"
+            ' R's mean: the sum over the number, then corrected by the mean of
+            ' the differences from it.
+            s = PexGrpSum(vals, m, 0#) / m
+            t = PexGrpSum(vals, m, s)
+            PexGroupOf = s + t / m
+        Case "min"
+            s = vals(1)
+            For i = 2 To m
+                If vals(i) < s Then s = vals(i)
+            Next i
+            PexGroupOf = s
+        Case Else
+            s = vals(1)
+            For i = 2 To m
+                If vals(i) > s Then s = vals(i)
+            Next i
+            PexGroupOf = s
+    End Select
+End Function
+
+' The sum of vals(1 To m) less c each, with the error of each addition kept
+' (Neumaier's sum).
+Private Function PexGrpSum(vals() As Double, ByVal m As Long, ByVal c As Double) As Double
+    Dim i As Long, s As Double, e As Double, x As Double, t As Double
+    s = 0#
+    e = 0#
+    For i = 1 To m
+        x = vals(i) - c
+        t = s + x
+        If Abs(s) >= Abs(x) Then
+            e = e + ((s - t) + x)
+        Else
+            e = e + ((x - t) + s)
+        End If
+        s = t
+    Next i
+    PexGrpSum = s + e
+End Function
+
+' signal: the event ev for the other patients of the group still in the
+' simulation, at the time delay after now, in place of any time they had for
+' it (PExEasy's .pex_signal()); after the patient's end, at an infinite time.
+Private Sub PexSignal(ByVal ev As Long, ByVal delay As Variant)
+    Dim at As Double, m As Long, i As Long, bad As Boolean
+    If IsArray(delay) Then
+        If PexLength(delay) = 1 Then delay = delay(LBound(delay))
+    End If
+    bad = IsArray(delay) Or IsNull(delay) Or IsEmpty(delay) Or VarType(delay) = vbString Or _
+        VarType(delay) = vbBoolean
+    If Not bad Then bad = Not (delay >= 0 And delay < PEX_INF)
+    If bad Then PexStop "the delay of a signal must be one number of 0 or more."
+    If gEnd Then
+        at = PEX_INF
+    Else
+        at = gTime + delay
+    End If
+    m = PexGroupMembers()
+    For i = 1 To m
+        PexQPush gGrpOthers(i), ev, at
+    Next i
+End Sub
 )---"

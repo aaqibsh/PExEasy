@@ -74,10 +74,11 @@
 #' it makes the draw from the number's place in its distribution, as R does
 #' for most draws. Patients who share resources run on one clock, as the
 #' constrained engine runs them, with resources of units (pre-emptive ones and
-#' units that change at set times included), group sessions and shared values
-#' (stage 7). Simulations with linked patients, resources in a model that is
-#' not constrained, or draws the macro does not make, are refused with a
-#' message (D384, stages 6 and 7). With
+#' units that change at set times included), group sessions, shared values and
+#' linked patients, whose group functions and signals it runs as PExEasy does
+#' (stage 7). Simulations with resources in a model that is not constrained,
+#' or draws the macro does not make, are refused with a message (D384, stages
+#' 6 and 7). With
 #' `psa`, Live PSA holds each sample's costs and QALYs as PExEasy's PSA gave
 #' them, as the workbook does not run a simulation's samples again (each has
 #' its own random numbers), with the mean net benefits, the probabilities of

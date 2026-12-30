@@ -197,11 +197,26 @@ Stage 7b: group sessions, units over time and pre-emption (30 December 2026).
 - Result (30 December 2026): in LibreOffice, by hand, every patient row and kept value the same as PExEasy's: group sessions (300 patients, 600 rows), pre-emption (400 patients, 6 pre-emptions, 800 rows) and beds that fall and rise (200 patients, 400 rows); tools/check_xlsx_live.R passed for those three (clinic_sim_sessions, clinic_sim_preempt, beds_sim_plan) and again for stage 7a's cases (beds_sim, clinic_sim, ssd_sim_shared, streams_sim_shared, ssd_sim_changes_shared), ssd_sim and carers_sim (not written, as intended); test-pex_xlsx_sim_f.R 80 passed (one test changed, below), test-pex_xlsx_live_sheets_f.R 21 passed.
 - Next: 7c (linked patients).
 
+Stage 7c: linked patients (30 December 2026).
+- Plan: PExEasy's groups, group functions and signals (pex_groups_f.R) in the macro, on the shared clock of stage 7a. Checks: carers_sim, and a variant with households of three that uses every group function (of items, the clock, the patient's number and a parameter) and a signal after a delay.
+- Built: PexGroups (found once per strategy, a heap sort by value then patient), PexGroupMembers, PexGroupCount, PexGroupOf (with Neumaier's sum and R's two-step mean), PexSignal; .pex_vb_group() translates the group functions, the signal row calls PexSignal, PEX_GROUP_SLOT and PexGroupLive() give the item of the groups; .pex_xl_sim_unsupported() no longer refuses linked patients.
+- Result (30 December 2026): in LibreOffice, by hand, carers_sim (400 patients, 800 rows) and the households variant (300 patients, 600 rows) the same as PExEasy patient by patient, kept values included; test-pex_xlsx_sim_f.R 82 passed and test-pex_xlsx_live_sheets_f.R 21 passed (three tests changed, below); tools/check_xlsx_live.R passed for carers_sim (1000 patients), carers_sim_groups, clinic_sim_sessions, clinic_sim_preempt, beds_sim, ssd_sim and ssd_streams_sim.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 7c (30 December 2026, D384; the decision's stage 7c changes the
+expected result: the macro runs linked patients now): tests/testthat/test-pex_xlsx_sim_f.R, "a
+simulation's live workbook is an .xlsm with its random numbers and macro", and
+tests/testthat/test-pex_xlsx_live_sheets_f.R, "a live workbook keeps its inputs for
+pex_read_xlsx() and refuses what it cannot write", expected carers_sim to be refused for its
+linked patients; they now expect clinic_sim with constrained off to be refused (resources its
+patients do not share), what the macro still refuses. In test-pex_xlsx_sim_f.R, "resources the
+patients share reach the macro, run on one clock" no longer expects carers_sim to be refused (the
+new test "linked patients reach the macro: their groups, group functions and signals" checks it).
 
 The live Excel model, stage 7b (30 December 2026, D384; the decision's stage 7b changes the
 expected result): tests/testthat/test-pex_xlsx_sim_f.R, "resources the patients share reach the
