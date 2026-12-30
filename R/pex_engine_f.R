@@ -81,7 +81,10 @@
   list(expr = expr, probs = probs)
 }
 
-.pex_prepare <- function(model) {
+# `alt_calc_vars` (the live workbook's scenarios and subgroups, stage 9d of
+# D384): for calculations by name, the symbols of their formulas in other
+# runs, which then count among the symbols they use.
+.pex_prepare <- function(model, alt_calc_vars = NULL) {
   if (model$type == "des") return(.pex_des_prepare(model))
   if (model$type == "decision_tree") return(.pex_tree_prepare(model))
   comp <- .pex_compile(model)
@@ -95,6 +98,10 @@
   S <- length(states)
   calc_names <- model$calculations$name
   calc_vars <- lapply(comp$calc_expr, all.vars)
+  for (nm in intersect(names(alt_calc_vars), calc_names)) {
+    k <- match(nm, calc_names)
+    calc_vars[[k]] <- union(calc_vars[[k]], alt_calc_vars[[nm]])
+  }
   calc_order <- .pex_calc_order(calc_names, calc_vars)$order
   if (length(calc_order) != length(calc_names) ||
       any(vapply(comp$calc_expr, is.null, logical(1)))) {
