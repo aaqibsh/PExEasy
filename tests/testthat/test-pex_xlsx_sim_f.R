@@ -342,7 +342,7 @@ test_that("a simulation's PSA reaches Live PSA as each sample's results", {
   expect_true("COUNTIF($I$10:$I$12,1)/3" %in% d$formula)
 })
 
-test_that("a simulation's one-way analysis reaches Live DSA, run again by the macro (D384, stage 9a)", {
+test_that("a simulation's one-way analysis reaches Live DSA, run by the macro (D384, stage 9a)", {
   m <- pex_example("ssd_sim")
   m$settings$patients <- 3L
   d <- pex_run_dsa(m)
@@ -362,7 +362,7 @@ test_that("the Random numbers sheet keeps where each patient's stream goes on (D
   x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))
   rn <- do.call(rbind, lapply(x$sheets[["Random numbers"]]$parts, as.data.frame))
   expect_true(all(paste("State", 1:6) %in% rn$txt))
-  expect_true("Private Const PEX_N_STREAMS As Long = 6" %in% x$vba$PExEasySim)
+  expect_true("Private Const PEX_N_CONT As Long = 6" %in% x$vba$PExEasySim)
   rec <- .pex_sim_record(m)
   expect_length(rec$streams, 6L)
   expect_true(all(lengths(rec$streams) == 6L))
@@ -370,4 +370,18 @@ test_that("the Random numbers sheet keeps where each patient's stream goes on (D
   cm <- pex_example("clinic_sim")
   cm$settings$patients <- 3L
   expect_length(.pex_sim_record(cm)$streams, 0L)
+})
+
+test_that("a simulation's two-way and threshold analyses are run by its macro (D384, 9b and 9c)", {
+  m <- pex_dsa_fill_ranges(pex_example("ssd_sim"))
+  m$settings$patients <- 3L
+  tw <- pex_twoway(m, "util.sick", "HR_int", n = 3)
+  th <- pex_threshold(m, "cost.int", "int", n = 3)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), twoway = tw, threshold = th)
+  expect_length(x$sheets[["Live two-way"]]$tables, 0L)
+  expect_length(x$sheets[["Live threshold"]]$tables, 0L)
+  code <- x$vba$PExEasySim
+  expect_true(all(c("Public Sub PEX_RunTwoway()", "Public Sub PEX_RunThreshold()", "    gTwN = 3",
+                    "    gThrN = 3", "    gThrTolF = 0.000001") %in% code))
+  expect_null(x$vba$PExEasyThreshold)
 })

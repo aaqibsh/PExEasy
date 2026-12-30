@@ -19,7 +19,9 @@ pex_write_xlsx(
   implementation = NULL,
   mdp = NULL,
   live = FALSE,
-  evsi = NULL
+  evsi = NULL,
+  twoway = NULL,
+  threshold = NULL
 )
 }
 \arguments{
@@ -55,6 +57,10 @@ formulas (see Details).}
 
 \item{evsi}{Optional result of \code{\link[=pex_evsi]{pex_evsi()}} on \code{psa}, for the live
 workbook: its study, as Live EVSI computes it (see Details).}
+
+\item{twoway, threshold}{Optional results of \code{\link[=pex_twoway]{pex_twoway()}} and
+\code{\link[=pex_threshold]{pex_threshold()}} on this model, for the live workbook: run again on Live
+two-way and Live threshold (see Details).}
 }
 \value{
 \code{file}, invisibly: the name it was written to, an .xlsm for a
@@ -154,6 +160,19 @@ PExEasy's). With \code{dsa}, Live DSA lists the runs of the one-way analysis and
 the macro PEX_RunDSA runs each again with the base case's random numbers, as
 PExEasy's analysis does, so that it gives PExEasy's results (D384, stage
 9a).
+
+With \code{twoway}, Live two-way runs \code{\link[=pex_twoway]{pex_twoway()}}'s grid again: two cells
+give the two parameters their values (each its input, which the grid
+replaces), and the best strategy and each strategy's net benefit against
+the comparator at each point are two-way data tables, or in a simulation
+the macro PEX_RunTwoway's runs with the base case's random numbers; a
+two-way PSA's samples are left to PExEasy's numbers, which follow. With
+\code{threshold}, Live threshold holds \code{\link[=pex_threshold]{pex_threshold()}}'s curve, a data table
+(in a simulation, the macro's runs), with where a straight line between two
+values crosses 0, and the macro PEX_RunThreshold finds the thresholds as
+pex_threshold() does, refining each change of sign as R's uniroot() does
+(its Brent's method, step for step); a cohort model's workbook then has
+the module PExEasyThreshold and is an .xlsm (D384, stages 9b and 9c).
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel

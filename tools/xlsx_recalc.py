@@ -46,12 +46,20 @@ try:
         # A simulation's workbook runs its macro (D384, stage 6), which writes
         # the sheet Simulation, or the macro PEX_MACRO names (PEX_RunPSA, stage
         # 8c); then everything is recalculated again.
-        if (libraries.hasByName("VBAProject") and
-                libraries.getByName("VBAProject").hasByName("PExEasySim")):
+        # A cohort model's threshold macro (stage 9c) is in its own module.
+        module = None
+        if libraries.hasByName("VBAProject"):
+            project = libraries.getByName("VBAProject")
+            if project.hasByName("PExEasySim"):
+                module = "PExEasySim"
+            elif (project.hasByName("PExEasyThreshold") and
+                  os.environ.get("PEX_MACRO") == "PEX_RunThreshold"):
+                module = "PExEasyThreshold"
+        if module is not None:
             doc.getScriptProvider().getScript(
-                "vnd.sun.star.script:VBAProject.PExEasySim.%s"
-                "?language=Basic&location=document" % os.environ.get("PEX_MACRO",
-                                                                      "PEX_RunSimulation")
+                "vnd.sun.star.script:VBAProject.%s.%s"
+                "?language=Basic&location=document" % (module, os.environ.get("PEX_MACRO",
+                                                                              "PEX_RunSimulation"))
             ).invoke((), (), ())
             doc.calculateAll()
         target = os.path.join(os.path.abspath(out_dir), os.path.basename(f))

@@ -16,8 +16,10 @@
 # results of each sample, with the summary, acceptability curve and EVPI as
 # formulas; nothing is re-run.
 .pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE,
-                         evsi = NULL) {
-  if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
+                         evsi = NULL, twoway = NULL, threshold = NULL) {
+  if (is.null(dsa) && is.null(psa) && is.null(twoway) && is.null(threshold)) {
+    return(invisible(NULL))
+  }
   p <- model$parameters
   P <- nrow(p)
   # The outputs of the data tables: each strategy's discounted costs and
@@ -34,6 +36,12 @@
   }
   dsa_part <- if (!is.null(dsa)) {
     .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of, fixed = fixed)
+  }
+  tw_part <- if (!is.null(twoway)) {
+    .pex_xl_twoway(model, prep, wb, base, twoway, outputs, fixed = fixed)
+  }
+  thr_part <- if (!is.null(threshold)) {
+    .pex_xl_threshold(model, prep, wb, base, threshold, outputs, fixed = fixed)
   }
   # Each parameter's value in a run: the PSA's sample, else the DSA's value
   # (or, for another member of the run's Dirichlet group, its share of what
@@ -58,8 +66,21 @@
     run_input <- paste0("INDEX(", .pex_xl_sheet_name(sh$name), "!$C$", min(rows), ":$C$", max(rows),
                         ",", run_row, ")")
   }
+  # A parameter of the two-way or threshold analysis falls back on its cell
+  # there (stages 9b and 9c): its input, which their tables replace (a direct
+  # reference, which LibreOffice's tables follow).
+  fallback <- input
+  if (!is.null(tw_part)) fallback[c(tw_part$jx, tw_part$jy)] <- c(tw_part$xref, tw_part$yref)
+  if (!is.null(thr_part)) {
+    j <- thr_part$j
+    # The same parameter in both: the threshold's cell takes the two-way's.
+    if (!is.null(tw_part) && j %in% c(tw_part$jx, tw_part$jy)) {
+      .pex_xl_put(wb$sheets[[thr_part$sheet]], 5L, 2L, num = p$value[j], formula = fallback[j])
+    }
+    fallback[j] <- thr_part$xref
+  }
   for (k in seq_len(P)) {
-    f <- input[k]
+    f <- fallback[k]
     if (!is.null(dsa_part)) {
       in_dsa <- k %in% dsa_part$rows
       g <- group_of[k]
@@ -69,10 +90,10 @@
         shared <- paste0(input[k], "*(MAX(", total, "-", run_value, ",0)/(", total, "-",
                          run_input, "))")
         f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",IF(", run_group,
-                    "=", g, ",", shared, ",", input[k], ")),", input[k], ")")
+                    "=", g, ",", shared, ",", fallback[k], ")),", fallback[k], ")")
       } else if (in_dsa) {
-        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",", input[k],
-                    "),", input[k], ")")
+        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",", fallback[k],
+                    "),", fallback[k], ")")
       }
     }
     if (!is.null(psa_part) && p$name[k] %in% names(psa_part$cols)) {
@@ -86,7 +107,7 @@
   # Where a simulation's macro (stages 8c and 9a) finds its PSA's samples
   # and its DSA's runs and puts their results.
   invisible(list(psa = if (!is.null(psa_part)) c(psa_part$runs, list(run_sheet = psa_part$sheet)),
-                 dsa = dsa_part))
+                 dsa = dsa_part, twoway = tw_part, threshold = thr_part))
 }
 
 # The one-way analysis's runs and their data table (Live DSA): each run's

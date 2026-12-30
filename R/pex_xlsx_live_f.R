@@ -119,11 +119,17 @@
   f <- character(length(o))
   f[has_f] <- paste0("<f>", .pex_docx_text(.pex_xl_file_formula(formula[has_f])), "</f>")
   # A data table (sh$tables): its first cell holds the table's formula, which
-  # names its range and its input cell; the other cells hold values.
+  # names its range and its input cell (a two-way table, stage 9b: the cell of
+  # the values along its top, r1, and of those down its side, r2); the other
+  # cells hold values.
   for (tb in sh$tables) {
     k <- which(row == tb$row & col == tb$col)
-    f[k] <- paste0("<f t=\"dataTable\" ref=\"", tb$ref, "\" dt2D=\"0\" dtr=\"0\" r1=\"", tb$r1,
-                   "\"/>")
+    f[k] <- if (is.null(tb$r2)) {
+      paste0("<f t=\"dataTable\" ref=\"", tb$ref, "\" dt2D=\"0\" dtr=\"0\" r1=\"", tb$r1, "\"/>")
+    } else {
+      paste0("<f t=\"dataTable\" ref=\"", tb$ref, "\" dt2D=\"1\" dtr=\"1\" r1=\"", tb$r1,
+             "\" r2=\"", tb$r2, "\"/>")
+    }
     has_f[k] <- TRUE
   }
   text <- character(length(o))

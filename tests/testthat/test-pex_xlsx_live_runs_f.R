@@ -79,3 +79,33 @@ test_that("a live workbook gives a study's EVSI by the Gaussian approximation (D
   expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), evsi = ev, live = TRUE),
                "'evsi' must be a result of pex_evsi() on 'psa'", fixed = TRUE)
 })
+
+test_that("a live workbook runs the two-way analysis again by two-way data tables (D384, stage 9b)", {
+  m <- pex_example("hiv")
+  tw <- pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000), n = 3)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), twoway = tw)
+  sh <- x$sheets[["Live two-way"]]
+  expect_length(sh$tables, 2L)
+  expect_identical(c(sh$tables[[1L]]$r1, sh$tables[[1L]]$r2), c("B5", "B6"))
+  xml <- paste(vapply(.pex_xl_sheet_xml(sh), rawToChar, ""), collapse = "")
+  expect_match(xml, "dt2D=\"1\"", fixed = TRUE)
+  par <- do.call(rbind, lapply(x$sheets[["Live parameters"]]$parts, as.data.frame))
+  expect_true(all(c("'Live two-way'!$B$5", "'Live two-way'!$B$6") %in% par$formula))
+  expect_error(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), twoway = list(), live = TRUE),
+               "result of pex_twoway")
+})
+
+test_that("a live workbook finds the thresholds again by a macro (D384, stage 9c)", {
+  m <- pex_example("hiv")
+  th <- pex_threshold(m, "c_lami", "Combination", range = c(0, 10000), n = 5)
+  x <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m), threshold = th)
+  sh <- x$sheets[["Live threshold"]]
+  expect_length(sh$tables, 1L)
+  code <- x$vba$PExEasyThreshold
+  expect_true(all(c("Option Explicit", "Public Sub PEX_RunThreshold()", "    gThrN = 5",
+                    "    gThrTolF = 1E-14") %in% code))
+  par <- do.call(rbind, lapply(x$sheets[["Live parameters"]]$parts, as.data.frame))
+  expect_true("'Live threshold'!$B$5" %in% par$formula)
+  f <- suppressMessages(pex_write_xlsx(m, tempfile(fileext = ".xlsx"), threshold = th, live = TRUE))
+  expect_match(f, "\\.xlsm$")
+})

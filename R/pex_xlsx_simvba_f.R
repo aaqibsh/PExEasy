@@ -189,6 +189,35 @@ Private gDsaSheet As String
 Private gDsaRow As Long
 Private gDsaCol As Long
 Private gDsaRunCell As String
+' Stage 9b: the two-way analysis run by the macro (PexTwowayInfo): the grid's
+' size and sheet, the row of the first block's values of x (each block a step
+' further down), the comparator, and the cells tw_x, tw_y and tw_wtp.
+Private gTwN As Long
+Private gTwSheet As String
+Private gTwCorner As Long
+Private gTwStep As Long
+Private gTwComp As Long
+Private gTwXCell As String
+Private gTwYCell As String
+Private gTwWtpCell As String
+Private gTwXFormula As String
+Private gTwYFormula As String
+' Stage 9c: the threshold analysis run by the macro (PexThresholdInfo): the
+' grid's size, sheet and first row, the first row of the thresholds, the cell
+' of the status, the tolerance as a share of the range, the intervention and
+' comparator, and the cells thr_x, the net benefit and thr_wtp.
+Private gThrN As Long
+Private gThrSheet As String
+Private gThrGrid As Long
+Private gThrOut As Long
+Private gThrStatus As String
+Private gThrTolF As Double
+Private gThrI As Long
+Private gThrC As Long
+Private gThrXCell As String
+Private gThrFCell As String
+Private gThrWtpCell As String
+Private gThrXFormula As String
 )---"
 
 .pex_vba_sim_engine <- r"---(
@@ -310,6 +339,79 @@ Failed:
     If run > 0 Then msg = msg & " (run " & run & " of the one-way analysis)"
     On Error Resume Next
     Worksheets(gDsaSheet).Range(gDsaRunCell).Value = 0
+    PexQuiet False
+    PexFailed msg
+End Sub
+
+' The two-way analysis run by the macro (stage 9b): each point of the grid on
+' Live two-way sets its two parameters (tw_x from the values along the top,
+' tw_y from those down the side), the workbook is recalculated and the
+' simulation run with the base case's random numbers, as pex_twoway() runs
+' each point; the first block gets the best strategy's number (the first of
+' the largest net benefits at the analysis's threshold) and each next block a
+' strategy's net benefit against the comparator. The base case runs last, for
+' the sheet Simulation.
+Public Sub PEX_RunTwoway()
+    Dim res() As Variant, ix As Long, iy As Long, s As Long, p As Long, r As Long
+    Dim b As Long, best As Long, t0 As Double, msg As String, wtp As Double
+    Dim nb() As Double, cost As Double, qaly As Double, running As Boolean
+    On Error GoTo Failed
+    PexTwowayInfo
+    If gTwN = 0 Then
+        PexFailed "the workbook has no two-way analysis to run again"
+        Exit Sub
+    End If
+    t0 = Timer
+    PexQuiet True
+    ReDim nb(1 To PEX_N_STRATEGIES)
+    With Worksheets(gTwSheet)
+        wtp = CDbl(.Range(gTwWtpCell).Value)
+        running = True
+        For iy = 1 To gTwN
+            For ix = 1 To gTwN
+                .Range(gTwXCell).Value = .Cells(gTwCorner, 2 + ix).Value
+                .Range(gTwYCell).Value = .Cells(gTwCorner + iy, 2).Value
+                Application.Calculate
+                PexRunAll res
+                For s = 1 To PEX_N_STRATEGIES
+                    cost = 0
+                    qaly = 0
+                    For p = 1 To PEX_N_PATIENTS
+                        r = (s - 1) * PEX_N_PATIENTS + p
+                        cost = cost + res(r, 3)
+                        qaly = qaly + res(r, 4)
+                    Next p
+                    nb(s) = wtp * (qaly / PEX_N_PATIENTS) - cost / PEX_N_PATIENTS
+                Next s
+                best = 1
+                For s = 2 To PEX_N_STRATEGIES
+                    If nb(s) > nb(best) Then best = s
+                Next s
+                .Cells(gTwCorner + iy, 2 + ix).Value = best
+                b = 0
+                For s = 1 To PEX_N_STRATEGIES
+                    If s <> gTwComp Then
+                        b = b + 1
+                        .Cells(gTwCorner + b * gTwStep + iy, 2 + ix).Value = nb(s) - nb(gTwComp)
+                    End If
+                Next s
+            Next ix
+        Next iy
+        .Range(gTwXCell).Formula = gTwXFormula
+        .Range(gTwYCell).Formula = gTwYFormula
+        running = False
+    End With
+    Application.Calculate
+    PexRunAll res
+    PexWrite res, Timer - t0
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    If running Then msg = msg & " (point " & ix & ", " & iy & " of the two-way grid)"
+    On Error Resume Next
+    Worksheets(gTwSheet).Range(gTwXCell).Formula = gTwXFormula
+    Worksheets(gTwSheet).Range(gTwYCell).Formula = gTwYFormula
     PexQuiet False
     PexFailed msg
 End Sub
@@ -1187,10 +1289,10 @@ Private Sub PexLoadDraws()
     Next p
     ReDim gContAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     If PEX_N_DRAWS = 0 Then Exit Sub
-    If PEX_N_STREAMS > 0 Then
+    If PEX_N_CONT > 0 Then
         gSt = Worksheets(PEX_DRAW_SHEET).Range("M" & PEX_DRAW_ROW & ":T" & _
-            (PEX_DRAW_ROW + PEX_N_STREAMS - 1)).Value
-        For r = 1 To PEX_N_STREAMS
+            (PEX_DRAW_ROW + PEX_N_CONT - 1)).Value
+        For r = 1 To PEX_N_CONT
             If Not IsEmpty(gSt(r, 1)) And Not IsEmpty(gSt(r, 2)) Then
                 p = CLng(gSt(r, 1))
                 s = PexStrategyIndex(CStr(gSt(r, 2)))

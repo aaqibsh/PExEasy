@@ -25,7 +25,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   macro PEX_RunDSA gives PExEasy's own results, each patient's random
   numbers going on from its stream as R's past the recorded draws (stage
   9a, 30 December; a general population's table with a second key, found
-  to stop pex_run(), is now refused in plain words). Nor did the EVPPI (stage 8a, 30
+  to stop pex_run(), is now refused in plain words). Nor did the two-way
+  and threshold analyses (stages 9b and 9c, 30 December: two-way data
+  tables, the threshold's curve by a data table and its thresholds by the
+  macro PEX_RunThreshold, R's uniroot() ported; in a simulation, the
+  macro's runs). Nor did the EVPPI (stage 8a, 30
   December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
   linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the

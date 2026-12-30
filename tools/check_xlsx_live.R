@@ -623,6 +623,17 @@ psa_reruns <- list(ssd_sim_psarun = list(base = "ssd_sim", patients = 300L, n_si
                                                       patients = 200L, n_sim = 4L))
 # Simulations whose one-way analysis the macro runs again (PEX_RunDSA, stage
 # 9a), against PExEasy's pex_run_dsa(), which runs each with the base seed.
+# Two-way and threshold analyses run again (stages 9b and 9c).
+twoway_cases <- list(hiv_twoway = list(base = "hiv", x = "c_lami", y = "rr_comb",
+                                       x_range = c(0, 10000), n = 5L),
+                     cancer_psm_twoway = list(base = "cancer_psm", x = "hr_pfs", y = "hr_os", n = 4L),
+                     ssd_sim_twoway = list(base = "ssd_sim", x = "util.sick", y = "HR_int", n = 3L,
+                                           patients = 100L))
+threshold_cases <- list(hiv_threshold = list(base = "hiv", parameter = "c_lami",
+                                             intervention = "Combination", range = c(0, 10000),
+                                             n = 11L),
+                        ssd_sim_threshold = list(base = "ssd_sim", parameter = "cost.int",
+                                                 intervention = "int", n = 4L, patients = 100L))
 dsa_reruns <- list(ssd_sim_dsarun = list(base = "ssd_sim", patients = 300L),
                    sick_sicker_microsim_dsarun = list(base = "sick_sicker_microsim",
                                                       patients = 100L,
@@ -688,6 +699,76 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  # A two-way or threshold analysis run again (stages 9b and 9c): by data
+  # tables in a cohort model (the threshold's search by its macro), by the
+  # macro in a simulation, against PExEasy's own results.
+  tws <- twoway_cases[[ex]]
+  ths <- threshold_cases[[ex]]
+  if (!is.null(tws) || !is.null(ths)) {
+    spec <- if (is.null(tws)) ths else tws
+    m <- pex_dsa_fill_ranges(pex_example(spec$base))
+    if (!is.null(spec$patients)) m$settings$patients <- spec$patients
+    if (!is.null(tws)) {
+      res <- pex_twoway(m, tws$x, tws$y, x_range = tws$x_range, n = tws$n)
+      orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")),
+                                              twoway = res, live = TRUE))
+      macro <- if (identical(m$type, "des")) "PEX_RunTwoway" else ""
+    } else {
+      res <- pex_threshold(m, ths$parameter, ths$intervention, range = ths$range, n = ths$n)
+      orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")),
+                                              threshold = res, live = TRUE))
+      macro <- "PEX_RunThreshold"
+    }
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    system(sprintf("env -u LD_LIBRARY_PATH%s python3 %s %s %s %s >/dev/null 2>&1",
+                   if (nzchar(macro)) paste0(" PEX_MACRO=", macro) else "",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    cells <- read_cells(lo_file)
+    at <- function(sheet, row, col) {
+      d <- cells[cells$sheet == sheet & cells$ref == paste0(.pex_xlsx_columns(col), row), ]
+      if (nrow(d)) d$num[1L] else NA_real_
+    }
+    rel <- function(got, want) max(abs(got - want) / pmax(abs(want), 1))
+    if (!is.null(tws)) {
+      n <- length(res$x_values)
+      s_names <- m$strategies$name
+      K <- length(s_names)
+      comp <- match(.pex_comparator(m), s_names)
+      others <- setdiff(seq_len(K), comp)
+      nb <- res$wtp * res$qaly[, s_names, drop = FALSE] - res$cost[, s_names, drop = FALSE]
+      corner <- 9L + K + 1L + length(others) + 3L
+      grid <- function(r0) {
+        vapply(seq_len(n * n), \(g) at("Live two-way", r0 + (g - 1L) %/% n + 1L,
+                                       2L + (g - 1L) %% n + 1L), 0)
+      }
+      same_best <- sum(grid(corner) == max.col(nb, ties.method = "first"))
+      worst <- 0
+      for (b in seq_along(others)) {
+        worst <- max(worst, rel(grid(corner + b * (n + 3L)), nb[, others[b]] - nb[, comp]))
+      }
+      ok <- same_best == n * n && worst <= 1e-9
+      detail <- sprintf("%d x %d grid: the best strategy at %d points of %d; net benefits %.1e",
+                        n, n, same_best, n * n, worst)
+    } else {
+      n <- nrow(res$curve)
+      curve <- vapply(seq_len(n), \(k) at("Live threshold", 10L + k, 2L), 0)
+      out <- 10L + n + 4L
+      got <- vapply(seq_along(res$thresholds), \(k) at("Live threshold", out + k - 1L, 2L), 0)
+      span <- diff(range(res$curve$value))
+      worst_t <- if (length(got)) max(abs(got - res$thresholds)) / span else 0
+      ok <- rel(curve, res$curve$inmb) <= 1e-9 && worst_t <= 1e-9 &&
+        is.na(at("Live threshold", out + length(got), 2L))
+      detail <- sprintf("curve %.1e; %d thresholds found again, %.1e of the range",
+                        rel(curve, res$curve$inmb), length(got), worst_t)
+    }
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED", detail = detail))
+  }
   dre <- dsa_reruns[[ex]]
   if (!is.null(dre)) {
     m <- pex_dsa_fill_ranges(pex_example(dre$base))
@@ -1002,7 +1083,7 @@ if (!length(examples)) {
                                                                "des"),
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
                 paste0(names(runs), "_runs"), names(evsi_cases), names(psa_reruns),
-                names(dsa_reruns),
+                names(dsa_reruns), names(twoway_cases), names(threshold_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }

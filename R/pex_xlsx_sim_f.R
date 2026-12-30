@@ -1411,7 +1411,7 @@
     paste0("Private Const PEX_BACKWARD As Boolean = ",
            if (identical(model$settings$accumulate, "backward")) "True" else "False"),
     paste0("Private Const PEX_N_DRAWS As Long = ", layout$n_draws),
-    paste0("Private Const PEX_N_STREAMS As Long = ", layout$n_streams %||% 0L),
+    paste0("Private Const PEX_N_CONT As Long = ", layout$n_streams %||% 0L),
     paste0("Private Const PEX_DRAW_SHEET As String = ", .pex_vb_str(layout$draw_sheet)),
     paste0("Private Const PEX_DRAW_ROW As Long = ", layout$draw_row),
     paste0("Private Const PEX_SIM_SHEET As String = ", .pex_vb_str(layout$sim_sheet)),
