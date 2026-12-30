@@ -114,14 +114,21 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   front, the Why page, PExEasy as a tool of IPEN (logo before the title, footer
   line) and a picture for link previews (the home page's; pkgdown gives the
   Why page none). Its notes are dev/side-homepage*.md; the side chat closed,
-  and the owner's new session for the website (with IPEN.Page's look) starts
-  from them. Owed by the main chat: the survey recount at the testing pass
-  (T20), then the pages' numbers changed in one go (dev/side-homepage.md,
-  "To update after the testing pass").
+  and the owner's next session on the websites (this one and IPEN.Page's home
+  page) starts from dev/side-homepage-handoff.md. Owed by the main chat: the
+  survey recount at the testing pass (T20), then the home page's numbers
+  changed in one go (dev/side-homepage.md, its table "To update after the
+  testing pass").
+
+## The plan
+
 - [MASTER.md](MASTER.md), the master list, is the plan (items numbered for
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
-- Nothing waits on the owner's choice. Before the testing pass: item 88.
+- Waiting on the owner's choice: how the builder's characteristics that
+  change act (L42, L47), when to finish L34, and older questions (MASTER.md,
+  "Waiting on your choice"). Before the testing pass: L42 and L47 once
+  chosen.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).
