@@ -109,6 +109,19 @@
 #' (its Brent's method, step for step); a cohort model's workbook then has
 #' the module PExEasyThreshold and is an .xlsm (D384, stages 9b and 9c).
 #'
+#' With `scenarios` or `subgroups`, Live scenarios and Live subgroups run
+#' [pex_run_scenarios()]'s and [pex_run_subgroups()]'s runs again: a cell
+#' (scen_run, sub_run) picks the run, each parameter, calculation, discount
+#' rate, time horizon, within-cycle correction and discount timing or steps
+#' that the run changes takes its value in it (the changes are inputs on the
+#' sheet; the cycles are written to the longest time horizon, and each run
+#' counts its own), and each strategy's costs,
+#' QALYs and life years in every run are data tables, with the net benefits,
+#' the best strategy and the ICERs; a subgroup's weight gives its share of
+#' the population. In a simulation the macros PEX_RunScenarios and
+#' PEX_RunSubgroups run them with the base case's random numbers (D384, stages
+#' 9d and 9e).
+#'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel
 #' times to every facility and the patient data for a simulation.
@@ -211,6 +224,9 @@
 #' @param twoway,threshold Optional results of [pex_twoway()] and
 #'   [pex_threshold()] on this model, for the live workbook: run again on Live
 #'   two-way and Live threshold (see Details).
+#' @param subgroups Optional result of [pex_run_subgroups()] on this version
+#'   of the model: its results on a sheet, and for the live workbook run again
+#'   on Live subgroups (see Details).
 #' @return `file`, invisibly: the name it was written to, an .xlsm for a
 #'   workbook with macros.
 #' @seealso [pex_report()] for a report of the model and its analyses,
@@ -224,7 +240,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
                            implementation = NULL, mdp = NULL, live = FALSE, evsi = NULL,
-                           twoway = NULL, threshold = NULL) {
+                           twoway = NULL, threshold = NULL, subgroups = NULL) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
@@ -236,7 +252,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   if (inherits(model, "pex_sd_model")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
                                              dcea, price_curve, headroom, implementation, mdp,
-                                             evsi, twoway, threshold),
+                                             evsi, twoway, threshold, subgroups),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a system dynamics model's workbook takes only 'model', 'file' ",
            "and 'live'.", call. = FALSE)
@@ -257,7 +273,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
                                              dcea, price_curve, headroom, implementation, mdp,
-                                             evsi, twoway, threshold),
+                                             evsi, twoway, threshold, subgroups),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a network's workbook takes only 'model', 'file' and 'live'.",
            call. = FALSE)
@@ -272,7 +288,8 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     writeBin(.pex_xlsx(.pex_xlsx_template_sheets(model)), file)
     return(invisible(file))
   }
-  .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL)
+  .pex_check_analyses(model, "pex_write_xlsx", dsa, scenarios, psa, NULL, NULL,
+                      subgroups = subgroups)
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_write_xlsx")
   .pex_check_dcea_result(dcea, model, "pex_write_xlsx")
   .pex_check_price_results(price_curve, headroom, implementation, model, "pex_write_xlsx")
@@ -305,7 +322,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
                                            price_curve = price_curve, headroom = headroom,
                                            implementation = implementation, mdp = mdp,
                                            evsi = evsi, twoway = twoway,
-                                           threshold = threshold),
+                                           threshold = threshold, subgroups = subgroups),
                               live = live)
   # A workbook with macro functions is an .xlsm, which Excel opens only by
   # that extension.
@@ -331,7 +348,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
                       sheets$Settings, dsa, psa, extra$dcea, extra$mdp, extra$evsi,
-                      extra$twoway, extra$threshold)
+                      extra$twoway, extra$threshold, scenarios, extra$subgroups)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",
@@ -433,6 +450,10 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
         "The one-way sensitivity analysis: each parameter at its low and high value.")
   }
   if (!is.null(scenarios)) add("Scenario results", scenarios$runs, "The results of each scenario.")
+  if (!is.null(extra$subgroups)) {
+    add("Subgroup results", extra$subgroups$runs,
+        "The results of each subgroup and of the population, the subgroups weighted by their shares.")
+  }
   if (!is.null(psa)) {
     # A PSA made elsewhere may have a parameter with the name of another
     # column, which as.data.frame() refuses: its sheet is left out with the

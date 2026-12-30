@@ -21,7 +21,8 @@ pex_write_xlsx(
   live = FALSE,
   evsi = NULL,
   twoway = NULL,
-  threshold = NULL
+  threshold = NULL,
+  subgroups = NULL
 )
 }
 \arguments{
@@ -61,6 +62,10 @@ workbook: its study, as Live EVSI computes it (see Details).}
 \item{twoway, threshold}{Optional results of \code{\link[=pex_twoway]{pex_twoway()}} and
 \code{\link[=pex_threshold]{pex_threshold()}} on this model, for the live workbook: run again on Live
 two-way and Live threshold (see Details).}
+
+\item{subgroups}{Optional result of \code{\link[=pex_run_subgroups]{pex_run_subgroups()}} on this version
+of the model: its results on a sheet, and for the live workbook run again
+on Live subgroups (see Details).}
 }
 \value{
 \code{file}, invisibly: the name it was written to, an .xlsm for a
@@ -173,6 +178,19 @@ values crosses 0, and the macro PEX_RunThreshold finds the thresholds as
 pex_threshold() does, refining each change of sign as R's uniroot() does
 (its Brent's method, step for step); a cohort model's workbook then has
 the module PExEasyThreshold and is an .xlsm (D384, stages 9b and 9c).
+
+With \code{scenarios} or \code{subgroups}, Live scenarios and Live subgroups run
+\code{\link[=pex_run_scenarios]{pex_run_scenarios()}}'s and \code{\link[=pex_run_subgroups]{pex_run_subgroups()}}'s runs again: a cell
+(scen_run, sub_run) picks the run, each parameter, calculation, discount
+rate, time horizon, within-cycle correction and discount timing or steps
+that the run changes takes its value in it (the changes are inputs on the
+sheet; the cycles are written to the longest time horizon, and each run
+counts its own), and each strategy's costs,
+QALYs and life years in every run are data tables, with the net benefits,
+the best strategy and the ICERs; a subgroup's weight gives its share of
+the population. In a simulation the macros PEX_RunScenarios and
+PEX_RunSubgroups run them with the base case's random numbers (D384, stages
+9d and 9e).
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel

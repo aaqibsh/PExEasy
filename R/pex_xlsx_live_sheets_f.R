@@ -95,8 +95,12 @@
 # `tables` and to Settings, which the workbook of values holds as
 # .pex_xlsx_sheets() writes them.
 .pex_xlsx_live <- function(model, taken, settings, dsa = NULL, psa = NULL, dcea = NULL,
-                           mdp = NULL, evsi = NULL, twoway = NULL, threshold = NULL) {
-  prep <- .pex_prepare(model)
+                           mdp = NULL, evsi = NULL, twoway = NULL, threshold = NULL,
+                           scenarios = NULL, subgroups = NULL) {
+  # The runs of scenarios and subgroups (stage 9d) shape the sheets: the
+  # cycles of the longest time horizon, and the calculations and states that
+  # change with the time in any run.
+  prep <- .pex_xl_prepare(model, .pex_xl_scen_plan(model, scenarios, subgroups))
   why <- .pex_xl_unsupported(model, prep)
   if (!is.null(why)) stop("pex_write_xlsx(live = TRUE): ", why, ".", call. = FALSE)
   wb <- .pex_xl_book(taken)
@@ -110,7 +114,8 @@
     # A PSA's samples each have their own random numbers: Live PSA holds
     # PExEasy's results of each sample, with formulas over them.
     runs <- .pex_xl_runs(model, prep, wb, base, dsa = dsa, psa = psa, fixed = TRUE, evsi = evsi,
-                         twoway = twoway, threshold = threshold)
+                         twoway = twoway, threshold = threshold, scenarios = scenarios,
+                         subgroups = subgroups)
     # Where the macro's PSA (PEX_RunPSA, stage 8c) and DSA (PEX_RunDSA, stage
     # 9a) find their samples and runs and put their results.
     ps <- runs$psa
@@ -123,7 +128,7 @@
       "Private Sub PexDsaInfo()", if (is.null(ds)) "    gDsaN = 0" else paste0(
         "    ", c("gDsaN", "gDsaSheet", "gDsaRow", "gDsaCol", "gDsaRunCell"), " = ",
         c(ds$n, .pex_vb_str(ds$sheet), ds$zrow, ds$col, .pex_vb_str("B5"))), "End Sub", "",
-      .pex_vb_twoway_info(runs$twoway),
+      .pex_vb_twoway_info(runs$twoway), .pex_vb_scen_info(runs$scenarios),
       if (!is.null(runs$threshold)) .pex_vba_threshold(runs$threshold, sim = TRUE))
     return(list(sheets = wb$sheets, names = wb$names, about = wb$about,
                 vba = list(PExEasySim = code)))
@@ -138,7 +143,7 @@
   .pex_xl_dcea(model, prep, wb, base, dcea)
   if (model$type == "markov" && inherits(mdp, "pex_mdp")) .pex_xl_mdp(model, prep, wb, base, mdp)
   runs <- .pex_xl_runs(model, prep, wb, base, dsa, psa, evsi = evsi, twoway = twoway,
-                       threshold = threshold)
+                       threshold = threshold, scenarios = scenarios, subgroups = subgroups)
   # The threshold's search is a macro (stage 9c): a module of its own.
   list(sheets = wb$sheets, names = wb$names, about = wb$about,
        vba = if (!is.null(runs$threshold)) {
@@ -225,13 +230,25 @@
   if (!tree) {
     if (!des) {
       put_setting("Cycle length (years)", "cycle_length", prep$h)
-      put_setting("Number of cycles", NULL, prep$N)
+      # The runs of scenarios and subgroups that change the time horizon
+      # (stage 9d) count the cycles of theirs.
+      n_base <- prep$N_base %||% prep$N
+      put_setting("Number of cycles", if (length(prep$scen$horizon)) "pex_n_cycles", n_base,
+                  if (length(prep$scen$horizon)) {
+                    .pex_xl_scen_if(prep$scen$horizon, n_base, \(a) a$ref)
+                  } else NA_character_,
+                  if (length(prep$scen$horizon)) "in the run of scen_run and sub_run" else "")
     }
-    rate_formula <- function(k, setting) {
+    # A discount rate that the runs of scenarios change (stage 9d) takes
+    # their value; a parameter that holds one takes it itself.
+    rate_formula <- function(k, setting, value) {
       if (k %in% prep$disc_pars) {
         return(.pex_xl_ref(rows[match(k, p$name)], 4L, absolute = TRUE))
       }
-      link(setting)
+      f <- link(setting)
+      alts <- Filter(\(a) !is.null(a$ref), prep$scen$disc[[setting]])
+      if (!length(alts)) return(f)
+      .pex_xl_scen_if(alts, if (is.na(f)) .pex_xl_num(value) else f, \(a) a$ref)
     }
     rate_c <- if ("discount_costs" %in% prep$disc_pars) {
       p$value[p$name == "discount_costs"]
@@ -240,11 +257,11 @@
       p$value[p$name == "discount_effects"]
     } else prep$r_e
     put_setting("Discount rate of costs (per year)", "pex_disc_costs", rate_c,
-                rate_formula("discount_costs", "discount_costs"),
+                rate_formula("discount_costs", "discount_costs", rate_c),
                 if ("discount_costs" %in% prep$disc_pars) "the parameter discount_costs" else
                   "Settings: discount_costs")
     put_setting("Discount rate of effects (per year)", "pex_disc_effects", rate_e,
-                rate_formula("discount_effects", "discount_effects"),
+                rate_formula("discount_effects", "discount_effects", rate_e),
                 if ("discount_effects" %in% prep$disc_pars) "the parameter discount_effects" else
                   "Settings: discount_effects")
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
@@ -490,7 +507,9 @@
     nm <- calc$name[k]
     v <- .pex_eval(prep$calc_expr[[k]], base$env, 1L, prep$calc_where[k])
     assign(nm, v, envir = base$env)
-    f <- .pex_xl_translate(prep$calc_expr[[k]], ctx, prep$calc_where[k])
+    f <- .pex_xl_calc_formula(prep, k, model$calculations$name[k], \(e) {
+      .pex_xl_translate(e, ctx, prep$calc_where[k])
+    })
     .pex_xl_put(sh, row_of[[nm]], 3L, num = v, formula = f, style = .pex_xl_style[["result"]])
     .pex_xl_put(sh, row_of[[nm]], 4L, txt = paste0("=", f))
     .pex_xl_add_name(wb, base$calc_xl[[nm]], sh$name, row_of[[nm]], 3L)
@@ -530,7 +549,8 @@
   all_rows <- c(if (zero) row0, rows)
   base$cyc_first <- first
   base$cyc_sheet <- sh$name
-  simpson <- identical(prep$correction, "simpson")
+  # Simpson's weights also when a run of scenarios takes them (stage 9e).
+  simpson <- .pex_xl_uses_correction(prep, "simpson")
   calc <- model$calculations
   td <- which(prep$calc_td)
   labels <- c("Cycle", "Time", if (varying) "Cycle length", "Discount time",
@@ -562,28 +582,50 @@
   h_ref <- if (varying) paste0(L("Cycle length"), rows) else rep("cycle_length", N)
   # The discount time (D09): the cycle's start, middle or end, or that of the
   # year it starts in.
+  # A run of scenarios with another timing or steps (stage 9e) takes its own.
   s <- model$settings
-  at <- c(start = 0, middle = 0.5, end = 1)[[s$discount_timing]]
   B <- paste0("B", rows)
-  dt_formula <- if (varying) {
-    if (identical(s$discount_steps, "year")) {
-      paste0("INT(", B, "+1E-9)", if (at != 0) paste0("+", at))
-    } else if (at == 0) B else paste0(B, "+", at, "*", h_ref)
-  } else if (.pex_discount_by_year(s)) {
-    paste0("INT((A", rows, "-1)*cycle_length+1E-9)", if (at != 0) paste0("+", at))
-  } else if (at == 0) {
-    paste0("(A", rows, "-1)*cycle_length")
-  } else {
-    paste0("(A", rows, "-1+", at, ")*cycle_length")
+  dt_of <- function(s) {
+    at <- c(start = 0, middle = 0.5, end = 1)[[s$discount_timing]]
+    if (varying) {
+      if (identical(s$discount_steps, "year")) {
+        paste0("INT(", B, "+1E-9)", if (at != 0) paste0("+", at))
+      } else if (at == 0) B else paste0(B, "+", at, "*", h_ref)
+    } else if (.pex_discount_by_year(s)) {
+      paste0("INT((A", rows, "-1)*cycle_length+1E-9)", if (at != 0) paste0("+", at))
+    } else if (at == 0) {
+      paste0("(A", rows, "-1)*cycle_length")
+    } else {
+      paste0("(A", rows, "-1+", at, ")*cycle_length")
+    }
   }
+  dt_alts <- list()
+  for (setting in c("discount_timing", "discount_steps")) {
+    for (a in prep$scen$method[[setting]]) {
+      k <- match(a$cond, vapply(dt_alts, `[[`, "", "cond"))
+      if (is.na(k)) {
+        dt_alts[[length(dt_alts) + 1L]] <- list(cond = a$cond, s = s)
+        k <- length(dt_alts)
+      }
+      dt_alts[[k]]$s[[setting]] <- a$value
+    }
+  }
+  dt_formula <- .pex_xl_scen_if(dt_alts, dt_of(s), \(a) dt_of(a$s))
   dt_col <- L("Discount time")
   .pex_xl_put(sh, rows, cols[["Discount time"]], num = prep$disc_times, formula = dt_formula)
-  df_formula <- function(rate_name, after_rates) {
+  df_formula <- function(rate_name, after_rates, setting) {
     if (all(is.na(prep$disc_after))) return(paste0("(1+", rate_name, ")^(-", dt_col, rows, ")"))
     rates <- c(rate_name, vapply(rep_len(after_rates, length(prep$disc_after)), function(v) {
       if (is.na(v)) NA_character_ else .pex_xl_num(v)
     }, ""))
     for (k in seq_along(rates)[-1L]) if (is.na(rates[k])) rates[k] <- rates[k - 1L]
+    # A run of scenarios that sets the rate (stage 9d) keeps it for the whole
+    # time horizon (D261).
+    alts <- prep$scen$disc[[setting]]
+    if (length(alts)) {
+      conds <- paste(vapply(alts, `[[`, "", "cond"), collapse = ",")
+      rates[-1L] <- paste0("IF(OR(", conds, "),", rate_name, ",", rates[-1L], ")")
+    }
     starts <- c(0, prep$disc_after)
     ends <- c(prep$disc_after, Inf)
     terms <- vapply(seq_along(rates), function(k) {
@@ -597,16 +639,28 @@
   df_c <- .pex_discount_factors(base$pex_rate_c, prep$disc_times, prep$disc_after, prep$r_c_after)
   df_e <- .pex_discount_factors(base$pex_rate_e, prep$disc_times, prep$disc_after, prep$r_e_after)
   .pex_xl_put(sh, rows, cols[["Discount factor (costs)"]], num = df_c,
-              style = .pex_xl_style[["prob"]], formula = df_formula("pex_disc_costs", prep$r_c_after))
+              style = .pex_xl_style[["prob"]],
+              formula = df_formula("pex_disc_costs", prep$r_c_after, "discount_costs"))
   .pex_xl_put(sh, rows, cols[["Discount factor (effects)"]], num = df_e,
               style = .pex_xl_style[["prob"]],
-              formula = df_formula("pex_disc_effects", prep$r_e_after))
+              formula = df_formula("pex_disc_effects", prep$r_e_after, "discount_effects"))
   base$df_c <- df_c
   base$df_e <- df_e
   if (simpson) {
-    w <- .pex_cycle_weights("simpson", N)
-    .pex_xl_put(sh, rows, cols[["Weight at the start"]], num = w[, 1L])
-    .pex_xl_put(sh, rows, cols[["Weight at the end"]], num = w[, 2L])
+    # With runs that change the time horizon (stage 9d), Simpson's weights of
+    # the run's (the last three cycles of an odd number differ).
+    w <- .pex_xl_cycle_weights(prep, "simpson")
+    horizon <- length(prep$scen$horizon) > 0L
+    simpson_f <- function(last3, plain) {
+      if (!horizon) return(NA_character_)
+      n <- "pex_n_cycles"
+      paste0("IF(", n, "=1,0.5,IF(AND(MOD(", n, ",2)=1,A", rows, ">=", n, "-2,A", rows, "<=", n,
+             "),CHOOSE(A", rows, "-", n, "+3,", last3, ")/8,", plain, "))")
+    }
+    .pex_xl_put(sh, rows, cols[["Weight at the start"]], num = w[, 1L],
+                formula = simpson_f("3,4,5", paste0("(2-MOD(A", rows, ",2))/3")))
+    .pex_xl_put(sh, rows, cols[["Weight at the end"]], num = w[, 2L],
+                formula = simpson_f("5,4,3", paste0("(1+MOD(A", rows, ",2))/3")))
   }
   # The general population's risk of death and utilities (D225, D226): the
   # age at each cycle's end, the table's cumulative hazard there and the
@@ -678,7 +732,9 @@
     nm <- calc$name[k]
     v <- .pex_eval(prep$calc_expr[[k]], cenv, N, prep$calc_where[k], n_runs = 1L)
     assign(nm, v, envir = cenv)
-    f <- .pex_xl_translate(prep$calc_expr[[k]], ctx_here, prep$calc_where[k], rows)
+    f <- .pex_xl_calc_formula(prep, k, model$calculations$name[k], \(e) {
+      .pex_xl_translate(e, ctx_here, prep$calc_where[k], rows)
+    })
     .pex_xl_put(sh, rows, cols[[nm]], num = v, formula = f)
     if (!is.null(base$calc_sheet)) {
       .pex_xl_put(base$calc_sheet, base$calc_rows[[nm]], 4L, txt = paste0("=", f[1L]))
@@ -718,7 +774,9 @@
       for (kk in seq_len(Lmax)) {
         ctx_k <- .pex_xl_ctx(base, base$calc_xl, local_refs, over = c(base$tis_refs(kk), at_k(kk)))
         .pex_xl_put(sh, rows, grid[[nm]][kk], num = vm[, kk],
-                    formula = .pex_xl_translate(prep$calc_expr[[k]], ctx_k, prep$calc_where[k], rows))
+                    formula = .pex_xl_calc_formula(prep, k, model$calculations$name[k], \(e) {
+                      .pex_xl_translate(e, ctx_k, prep$calc_where[k], rows)
+                    }))
       }
     }
     sh$widths <- c(sh$widths, rep(14, length(tdsd) * Lmax))

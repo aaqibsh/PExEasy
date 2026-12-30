@@ -16,8 +16,10 @@
 # results of each sample, with the summary, acceptability curve and EVPI as
 # formulas; nothing is re-run.
 .pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE,
-                         evsi = NULL, twoway = NULL, threshold = NULL) {
-  if (is.null(dsa) && is.null(psa) && is.null(twoway) && is.null(threshold)) {
+                         evsi = NULL, twoway = NULL, threshold = NULL, scenarios = NULL,
+                         subgroups = NULL) {
+  if (is.null(dsa) && is.null(psa) && is.null(twoway) && is.null(threshold) &&
+      is.null(prep$scen)) {
     return(invisible(NULL))
   }
   p <- model$parameters
@@ -25,7 +27,8 @@
   # The outputs of the data tables: each strategy's discounted costs and
   # QALYs on Live results, and their values.
   res <- paste0(.pex_xl_sheet_name(base$res_sheet), "!$")
-  outputs <- list(cost = paste0(res, "B$", base$res_rows), qaly = paste0(res, "C$", base$res_rows))
+  outputs <- list(cost = paste0(res, "B$", base$res_rows), qaly = paste0(res, "C$", base$res_rows),
+                  ly = paste0(res, "D$", base$res_rows))
   groups <- .pex_dirichlet_groups(model)
   group_of <- integer(P)
   for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
@@ -68,7 +71,8 @@
   }
   # A parameter of the two-way or threshold analysis falls back on its cell
   # there (stages 9b and 9c): its input, which their tables replace (a direct
-  # reference, which LibreOffice's tables follow).
+  # reference, which LibreOffice's tables follow). A parameter that the runs
+  # of scenarios or subgroups change takes its value in them (stage 9d).
   fallback <- input
   if (!is.null(tw_part)) fallback[c(tw_part$jx, tw_part$jy)] <- c(tw_part$xref, tw_part$yref)
   if (!is.null(thr_part)) {
@@ -78,6 +82,13 @@
       .pex_xl_put(wb$sheets[[thr_part$sheet]], 5L, 2L, num = p$value[j], formula = fallback[j])
     }
     fallback[j] <- thr_part$xref
+  }
+  if (length(prep$scen$par)) {
+    input_of <- function(nm) input[match(nm, p$name)]
+    for (nm in names(prep$scen$par)) {
+      k <- match(nm, p$name)
+      fallback[k] <- .pex_xl_scen_par(prep$scen$par[[nm]], fallback[k], input_of)
+    }
   }
   for (k in seq_len(P)) {
     f <- fallback[k]
@@ -104,10 +115,12 @@
       .pex_xl_put(sh, rows[k], 4L, num = p$value[k], formula = f)
     }
   }
-  # Where a simulation's macro (stages 8c and 9a) finds its PSA's samples
-  # and its DSA's runs and puts their results.
+  sc_part <- .pex_xl_scenarios(model, prep, wb, base, outputs, scenarios, subgroups, fixed)
+  # Where a simulation's macro (stages 8c, 9a and 9d) finds its PSA's
+  # samples, its DSA's runs and its scenarios and subgroups, and puts their
+  # results.
   invisible(list(psa = if (!is.null(psa_part)) c(psa_part$runs, list(run_sheet = psa_part$sheet)),
-                 dsa = dsa_part, twoway = tw_part, threshold = thr_part))
+                 dsa = dsa_part, twoway = tw_part, threshold = thr_part, scenarios = sc_part))
 }
 
 # The one-way analysis's runs and their data table (Live DSA): each run's

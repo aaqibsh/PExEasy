@@ -6243,6 +6243,7 @@
                                       note = note,
                                       extra = list(psa_scenarios = fresh(psa_all_res()),
                                                    psa_subgroups = fresh(psa_sub_res()),
+                                                   subgroups = fresh(sg_res()),
                                                    dcea = fresh(dcea_res()),
                                                    price_curve = current_price(),
                                                    headroom = current_headroom(),
@@ -6266,10 +6267,12 @@
         res <- base_run()$results
         if (is.null(res)) stop("The model has errors; fix them to write the live workbook.",
                                call. = FALSE)
-        .pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()), psa = fresh(psa_res()),
+        .pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()),
+                           scenarios = fresh(scen_res()), psa = fresh(psa_res()),
                            extra = list(dcea = fresh(dcea_res()), mdp = mdp_now(),
                                         evsi = evsi_current(), twoway = fresh(tw_res()),
-                                        threshold = fresh(th_res())),
+                                        threshold = fresh(th_res()),
+                                        subgroups = fresh(sg_res())),
                            live = TRUE)
       }, error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 10)

@@ -57,11 +57,13 @@
       po[1L, s, ] <- c(total(s, "QALYs"), total(s, "Life years"))
     }
   } else {
-    N <- prep$N
+    # The base case's cycles (the runs of scenarios and subgroups, stage 9d,
+    # may have more rows).
+    N <- prep$N_base %||% prep$N
     share <- .pex_year_shares(N, prep$h, Y, times = .pex_varying_times(model$settings))
     Kc <- max(which(colSums(share) > 0))
     per <- function(s, label) {
-      x <- as.vector(share %*% out[[s]]$und[[label]])
+      x <- as.vector(share %*% out[[s]]$und[[label]][seq_len(N)])
       x[1L] <- x[1L] + (out[[s]]$start[[label]] %||% 0)
       x
     }
@@ -83,7 +85,7 @@
     at[whole] <- round(at[whole])
     lo <- floor(at)
     w <- at - lo
-    hi <- pmin(lo + 1L, prep$N)
+    hi <- pmin(lo + 1L, prep$N_base %||% prep$N)
     o <- array(0, c(Y, K, length(states)))
     for (s in seq_len(K)) {
       tr <- out[[s]]$trace
@@ -187,8 +189,15 @@
     .pex_xl_put(sh, r, 1:(Y + 1L), txt = c("Cycle", paste("Year", years)), style = header)
     s_rows <- r + seq_len(Kc)
     .pex_xl_put(sh, s_rows, 1L, num = seq_len(Kc))
+    # A run with a shorter time horizon (stage 9d) counts none of the cycles
+    # after it.
+    horizon <- length(prep$scen$horizon) > 0L
     for (y in years) {
       .pex_xl_put(sh, s_rows, 1L + y, num = share[y, seq_len(Kc)],
+                  formula = if (horizon) {
+                    paste0(vapply(share[y, seq_len(Kc)], .pex_xl_num, ""), "*(A", s_rows,
+                           "<=pex_n_cycles)")
+                  } else NA_character_,
                   style = .pex_xl_style[["prob"]])
     }
     share_col <- function(y) paste0("$", L(1L + y), "$", min(s_rows), ":$", L(1L + y), "$",

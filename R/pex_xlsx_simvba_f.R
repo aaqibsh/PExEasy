@@ -343,6 +343,70 @@ Failed:
     PexFailed msg
 End Sub
 
+' The scenarios' and subgroups' runs by the macro (stage 9d): each run sets
+' its sheet's run cell, the workbook is recalculated and the simulation run
+' with the base case's random numbers, as pex_run_scenarios() and
+' pex_run_subgroups() run each; each strategy's mean costs, QALYs and life
+' years go in the run's row. The base case runs last, for the sheet
+' Simulation.
+Public Sub PEX_RunScenarios()
+    Dim sheetName As String, nRuns As Long, rowZero As Long, runCell As String
+    Dim outCols As Variant
+    PexScenarioInfo sheetName, nRuns, rowZero, runCell, outCols
+    PexRunRuns "scenario", sheetName, nRuns, rowZero, runCell, outCols
+End Sub
+
+Public Sub PEX_RunSubgroups()
+    Dim sheetName As String, nRuns As Long, rowZero As Long, runCell As String
+    Dim outCols As Variant
+    PexSubgroupInfo sheetName, nRuns, rowZero, runCell, outCols
+    PexRunRuns "subgroup", sheetName, nRuns, rowZero, runCell, outCols
+End Sub
+
+Private Sub PexRunRuns(ByVal what As String, ByVal sheetName As String, ByVal nRuns As Long, _
+        ByVal rowZero As Long, ByVal runCell As String, outCols As Variant)
+    Dim res() As Variant, s As Long, p As Long, r As Long, run As Long, k As Long
+    Dim j As Long, sums(1 To 3) As Double, t0 As Double, msg As String
+    On Error GoTo Failed
+    If nRuns = 0 Then
+        PexFailed "the workbook has no " & what & "s to run again"
+        Exit Sub
+    End If
+    t0 = Timer
+    PexQuiet True
+    For k = 1 To nRuns + 1
+        If k > nRuns Then run = 0 Else run = k
+        Worksheets(sheetName).Range(runCell).Value = run
+        Application.Calculate
+        PexRunAll res
+        For s = 1 To PEX_N_STRATEGIES
+            For j = 1 To 3
+                sums(j) = 0
+            Next j
+            For p = 1 To PEX_N_PATIENTS
+                r = (s - 1) * PEX_N_PATIENTS + p
+                For j = 1 To 3
+                    sums(j) = sums(j) + res(r, 2 + j)
+                Next j
+            Next p
+            For j = 1 To 3
+                Worksheets(sheetName).Cells(rowZero + run, _
+                    outCols(LBound(outCols) + 3 * (s - 1) + j - 1)).Value = sums(j) / PEX_N_PATIENTS
+            Next j
+        Next s
+    Next k
+    PexWrite res, Timer - t0
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    If run > 0 Then msg = msg & " (" & what & " " & run & ")"
+    On Error Resume Next
+    Worksheets(sheetName).Range(runCell).Value = 0
+    PexQuiet False
+    PexFailed msg
+End Sub
+
 ' The two-way analysis run by the macro (stage 9b): each point of the grid on
 ' Live two-way sets its two parameters (tw_x from the values along the top,
 ' tw_y from those down the side), the workbook is recalculated and the

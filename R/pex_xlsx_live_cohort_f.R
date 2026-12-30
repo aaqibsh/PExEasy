@@ -77,7 +77,9 @@
     v <- .pex_eval(prep$calc_expr[[k]], e, Lmax, prep$calc_where[k], n_runs = 1L)
     assign(nm, v, envir = e)
     .pex_xl_put(sh, rows, cols[[nm]], num = v,
-                formula = .pex_xl_translate(prep$calc_expr[[k]], ctx, prep$calc_where[k], rows))
+                formula = .pex_xl_calc_formula(prep, k, model$calculations$name[k], \(e) {
+                  .pex_xl_translate(e, ctx, prep$calc_where[k], rows)
+                }))
   }
   base$tis_env <- e
   base$tis_refs <- refs_at
@@ -608,10 +610,12 @@
     chk <- if (grid) put_grid(X, label, 1 * !ok, f, 0L) else
       put_vec(X, label, 1 * !ok[1L, ], f[1L, ], 0L)
     tun_bad <- tun_bad + if (grid) sum(!ok) else sum(!ok[1L, ])
+    here <- paste0(.pex_xl_sheet_name(sh$name), "!")
     whole <- if (grid) {
-      paste0("$", L_of(chk$cols[1L]), rows[1L], ":$", L_of(chk$cols[L[X]]), max(rows))
-    } else range_at(chk, 1L)
-    tun_checks <- c(tun_checks, paste0("SUM(", .pex_xl_sheet_name(sh$name), "!", whole, ")"))
+      .pex_xl_horizon_range(prep, paste0("$", L_of(chk$cols[1L])), rows[1L], max(rows),
+                            paste0("$", L_of(chk$cols[L[X]])), sheet = here, zero = FALSE)
+    } else paste0(here, range_at(chk, 1L))
+    tun_checks <- c(tun_checks, paste0("SUM(", whole, ")"))
   }
 
   # The transitions used for the trace: with the population's risk of death
@@ -850,7 +854,7 @@
   # times their shares of the cycle in each state (J).
   before <- trace[-(N + 1L), , drop = FALSE]
   after <- trace[-1L, , drop = FALSE]
-  w <- .pex_cycle_weights(if (exact) "start" else prep$correction, N)
+  w <- .pex_xl_cycle_weights(prep, if (exact) "start" else prep$correction)
   occ <- if (exact) {
     t(vapply(seq_len(N), \(t) drop(before[t, ] %*% rt$J[[t]]), numeric(S)))
   } else {
@@ -858,17 +862,23 @@
            before * w[, 1L] + after * w[, 2L])
   }
   if (S == 1L) occ <- matrix(occ, ncol = 1L)
-  w_start <- if (identical(prep$correction, "simpson")) cyc_ref("Weight at the start")
-  w_end <- if (identical(prep$correction, "simpson")) cyc_ref("Weight at the end")
+  w_start <- if (.pex_xl_uses_correction(prep, "simpson")) cyc_ref("Weight at the start")
+  w_end <- if (.pex_xl_uses_correction(prep, "simpson")) cyc_ref("Weight at the end")
+  occ_formula <- function(correction, j) {
+    switch(correction,
+           start = prev_ref(j), end = here_ref(j),
+           trapezoid = paste0("(", prev_ref(j), "+", here_ref(j), ")*0.5"),
+           exact = vapply(seq_len(N), function(t) {
+             paste(vapply(seq_len(S), \(i) paste0(prev_ref(i)[t], "*", rt$J_ref(i, j)[t]), ""),
+                   collapse = "+")
+           }, ""),
+           paste0(prev_ref(j), "*", w_start, "+", here_ref(j), "*", w_end))
+  }
+  # A run of scenarios with another correction (stage 9e) counts its own.
+  corr_alts <- prep$scen$method$correction
   for (j in seq_len(S)) {
-    f <- switch(prep$correction,
-                start = prev_ref(j), end = here_ref(j),
-                trapezoid = paste0("(", prev_ref(j), "+", here_ref(j), ")*0.5"),
-                exact = vapply(seq_len(N), function(t) {
-                  paste(vapply(seq_len(S), \(i) paste0(prev_ref(i)[t], "*", rt$J_ref(i, j)[t]), ""),
-                        collapse = "+")
-                }, ""),
-                paste0(prev_ref(j), "*", w_start, "+", here_ref(j), "*", w_end))
+    f <- .pex_xl_scen_if(corr_alts, occ_formula(prep$correction, j),
+                         \(a) occ_formula(a$value, j))
     .pex_xl_put(sh, rows, occ_cols[j], num = occ[, j], formula = f, style = prob)
   }
   occ_ref <- function(j) paste0("$", L_of(occ_cols[j]), rows)
@@ -1045,13 +1055,17 @@
 
   # Totals: each column summed over the start and the cycles; the costs, the
   # categories that the perspective counts.
-  col_sum <- function(col) paste0("SUM(", L_of(col), r0, ":", L_of(col), max(rows), ")")
+  # With runs that change the time horizon (stage 9d), the cycles of the
+  # run's; the rows are written to the longest.
+  col_sum <- function(col) paste0("SUM(", .pex_xl_horizon_range(prep, L_of(col), r0, max(rows)), ")")
+  nb <- prep$N_base %||% N
   .pex_xl_put(sh, r_res, 1:3, txt = c("Results", "Discounted", "Undiscounted"), style = bold)
   .pex_xl_put(sh, res_rows, 1L, txt = res_labels)
   tot <- matrix(NA_real_, length(res_labels), 2L, dimnames = list(res_labels, NULL))
   for (k in seq_along(res_labels)[-1L]) {
     lab <- res_labels[k]
-    tot[k, ] <- c(start[[lab]] + sum(dis[[lab]]), start[[lab]] + sum(und[[lab]]))
+    tot[k, ] <- c(start[[lab]] + sum(dis[[lab]][seq_len(nb)]),
+                  start[[lab]] + sum(und[[lab]][seq_len(nb)]))
     .pex_xl_put(sh, res_rows[k], 2L, num = tot[k, 1L], formula = col_sum(dis_cols[[lab]]),
                 style = result_style(lab))
     .pex_xl_put(sh, res_rows[k], 3L, num = tot[k, 2L], formula = col_sum(und_cols[[lab]]),
@@ -1067,8 +1081,10 @@
     if (psm) curve_check,
     if (!psm) paste0("COUNTIF(", sheet, "!", L_of(S + 2L), min(tr_rows), ":", L_of(S + 2L),
                      max(tr_rows), ",\"Check this row\")"),
-    if (length(check_col)) paste0("SUM(", sheet, "!", L_of(check_col), min(rows), ":",
-                                  L_of(check_col), max(rows), ")"),
+    if (length(check_col)) {
+      paste0("SUM(", .pex_xl_horizon_range(prep, L_of(check_col), min(rows), max(rows),
+                                           sheet = paste0(sheet, "!"), zero = FALSE), ")")
+    },
     tun_checks, rt$check)
   # An optimal policy's parts (Live MDP, stage 4e of D384), as references
   # that other sheets can use: the transitions the trace uses, what the
@@ -1166,7 +1182,9 @@
   N <- prep$N
   states <- prep$states
   floored <- !is.null(prep$floor)
-  exact <- identical(prep$correction, "exact")
+  # J also when a run of scenarios takes the exact time in each state (stage
+  # 9e).
+  exact <- .pex_xl_uses_correction(prep, "exact")
   per_cycle <- any(st$row_td) || isTRUE(prep$varying) || floored
   blocks <- if (per_cycle) seq_len(N) else 1L
   dead_j <- which(prep$dead)
@@ -1470,7 +1488,9 @@
     v <- .pex_eval(prep$calc_expr[[k]], benv, N + 1L, prep$calc_where[k], n_runs = 1L)
     assign(nm, v, envir = benv)
     .pex_xl_put(sh, rows, cols[[nm]], num = v,
-                formula = .pex_xl_translate(prep$calc_expr[[k]], ctx_here, prep$calc_where[k], rows))
+                formula = .pex_xl_calc_formula(prep, k, model$calculations$name[k], \(e) {
+                  .pex_xl_translate(e, ctx_here, prep$calc_where[k], rows)
+                }))
   }
   base$benv <- benv
   base$bnd_refs <- refs
@@ -1601,7 +1621,7 @@
   col <- .pex_xlsx_columns(check_col)
   attr(trace, "bad") <- bad
   attr(trace, "lim") <- lim[, J]
-  attr(trace, "check") <- paste0("SUM(", .pex_xl_sheet_name(sh$name), "!", col, r0, ":", col,
-                                 max(rows), ")")
+  attr(trace, "check") <- paste0("SUM(", .pex_xl_horizon_range(
+    prep, col, r0, max(rows), sheet = paste0(.pex_xl_sheet_name(sh$name), "!")), ")")
   trace
 }

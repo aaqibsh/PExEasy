@@ -623,6 +623,69 @@ psa_reruns <- list(ssd_sim_psarun = list(base = "ssd_sim", patients = 300L, n_si
                                                       patients = 200L, n_sim = 4L))
 # Simulations whose one-way analysis the macro runs again (PEX_RunDSA, stage
 # 9a), against PExEasy's pex_run_dsa(), which runs each with the base seed.
+# Scenarios and subgroups run again (stage 9d): a model (made from an
+# example), with its scenarios or subgroups.
+with_rows <- function(m, slot, rows) {
+  x <- unclass(m)
+  x[[slot]] <- rbind(x[[slot]], rows)
+  .pex_as_model(x)
+}
+scen_rows <- function(...) {
+  a <- list(...)
+  data.frame(scenario = a[[1L]], input = a[[2L]], value = a[[3L]], stringsAsFactors = FALSE)
+}
+scen_cases <- c(
+  stats::setNames(lapply(c("hiv", "thr", "sick_sicker", "sick_sicker_time", "vaccination",
+                           "cancer_psm", "diet_tree"), function(ex) {
+    list(model = function() pex_example(ex), scenarios = TRUE)
+  }), paste0(c("hiv", "thr", "sick_sicker", "sick_sicker_time", "vaccination", "cancer_psm",
+               "diet_tree"), "_scen")),
+  list(
+    # Longer and odd time horizons, with Simpson's rule.
+    hiv_scen_longer = list(scenarios = TRUE, model = function() {
+      m <- pex_example("hiv")
+      x <- unclass(m)
+      x$settings$correction <- "simpson"
+      with_rows(.pex_as_model(x), "scenarios",
+                scen_rows(c("Horizon 9 years", "Horizon 31 years", "Horizon 31 years"),
+                          c("time_horizon", "time_horizon", "rr_comb"), c("9", "31", "0.6")))
+    }),
+    lines_psm_sub = list(subgroups = TRUE, model = function() pex_example("lines_psm")),
+    # Subgroups with their own time horizons and weights.
+    hiv_sub_horizon = list(subgroups = TRUE, model = function() {
+      pex_set_subgroups(pex_example("hiv"),
+                        data.frame(time_horizon = c(12, 25), c_zido = c(2000, 2600)),
+                        names = c("Short", "Long"), weights = c(1, 3))
+    }),
+    ssd_sim_scen = list(scenarios = TRUE, model = function() {
+      m <- pex_example("ssd_sim")
+      m$settings$patients <- 100L
+      m
+    }),
+    # Scenarios of the method settings (stage 9e): the correction, the
+    # discount timing and steps, with monthly cycles; the exact time in each
+    # state in a run, and Simpson's rule in a run of an odd time horizon.
+    cancer_psm_methods = list(scenarios = TRUE, model = function() {
+      with_rows(pex_example("cancer_psm"), "scenarios", scen_rows(
+        c("Start", "Simpson", "Mid-cycle", "By year", "By year"),
+        c("correction", "correction", "discount_timing", "discount_steps", "discount_timing"),
+        c("start", "simpson", "middle", "year", "end")))
+    }),
+    hiv_rates_methods = list(scenarios = TRUE, model = function() {
+      with_rows(extra$hiv_rates, "scenarios", scen_rows(
+        c("Exact", "End"), c("correction", "correction"), c("exact", "end")))
+    }),
+    hiv_rates_exact_methods = list(scenarios = TRUE, model = function() {
+      with_rows(extra$hiv_rates_exact, "scenarios", scen_rows(
+        c("Trapezoid", "Simpson 9 years", "Simpson 9 years"),
+        c("correction", "correction", "time_horizon"), c("trapezoid", "simpson", "9")))
+    }),
+    ssd_sim_sub = list(subgroups = TRUE, model = function() {
+      m <- pex_example("ssd_sim")
+      m$settings$patients <- 100L
+      pex_set_subgroups(m, data.frame(HR_int = c(0.6, 0.9)), names = c("Strong", "Weak"))
+    }))
+)
 # Two-way and threshold analyses run again (stages 9b and 9c).
 twoway_cases <- list(hiv_twoway = list(base = "hiv", x = "c_lami", y = "rr_comb",
                                        x_range = c(0, 10000), n = 5L),
@@ -699,6 +762,70 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  # The runs of scenarios and subgroups (stage 9d): by data tables in a
+  # cohort model, by the macro in a simulation, against pex_run_scenarios()
+  # and pex_run_subgroups(), each run's costs, QALYs and life years (and the
+  # population of subgroups).
+  scs <- scen_cases[[ex]]
+  if (!is.null(scs)) {
+    m <- scs$model()
+    sc <- if (isTRUE(scs$scenarios)) pex_run_scenarios(m)
+    sg <- if (isTRUE(scs$subgroups)) pex_run_subgroups(m)
+    orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")),
+                                            scenarios = sc, subgroups = sg, live = TRUE))
+    macro <- if (!identical(m$type, "des")) "" else if (!is.null(sc)) "PEX_RunScenarios" else
+      "PEX_RunSubgroups"
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    system(sprintf("env -u LD_LIBRARY_PATH%s python3 %s %s %s %s >/dev/null 2>&1",
+                   if (nzchar(macro)) paste0(" PEX_MACRO=", macro) else "",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    cells <- read_cells(lo_file)
+    at <- function(sheet, row, col) {
+      d <- cells[cells$sheet == sheet & cells$ref == paste0(.pex_xlsx_columns(col), row), ]
+      if (nrow(d)) d$num[1L] else NA_real_
+    }
+    txt_at <- function(sheet, row, col) {
+      d <- cells[cells$sheet == sheet & cells$ref == paste0(.pex_xlsx_columns(col), row), ]
+      if (nrow(d)) d$txt[1L] else NA_character_
+    }
+    strategies <- m$strategies$name
+    worst <- 0
+    n_runs <- 0L
+    for (part in list(list(res = sc, sheet = "Live scenarios", key = "scenario"),
+                      list(res = sg, sheet = "Live subgroups", key = "subgroup"))) {
+      if (is.null(part$res)) next
+      runs <- part$res$runs
+      labels <- unique(runs[[part$key]])
+      d <- cells[cells$sheet == part$sheet & grepl("^B[0-9]+$", cells$ref) &
+                   cells$txt %in% .pex_base_label, ]
+      zrow <- max(as.integer(sub("^B", "", d$ref)))
+      for (q in seq_along(labels)) for (s in seq_along(strategies)) {
+        row <- zrow + q - 1L
+        if (!identical(txt_at(part$sheet, row, 2L), labels[q])) {
+          return(data.frame(example = ex, result = "FAILED",
+                            detail = paste("row", row, "of", part$sheet, "is not", labels[q])))
+        }
+        want <- runs[runs[[part$key]] == labels[q] & runs$strategy == strategies[s], ]
+        c0 <- 3L + 5L * (s - 1L)
+        got <- c(at(part$sheet, row, c0 + 1L), at(part$sheet, row, c0 + 2L),
+                 at(part$sheet, row, c0 + 4L))
+        rel <- abs(got - c(want$cost, want$qaly, want$ly)) /
+          pmax(abs(c(want$cost, want$qaly, want$ly)), 1)
+        worst <- max(worst, rel, na.rm = FALSE)
+      }
+      n_runs <- n_runs + length(labels)
+    }
+    ok <- is.finite(worst) && worst <= 1e-9
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+                      detail = sprintf("%d runs and their strategies: worst relative difference %.1e",
+                                       n_runs, worst)))
+  }
   # A two-way or threshold analysis run again (stages 9b and 9c): by data
   # tables in a cohort model (the threshold's search by its macro), by the
   # macro in a simulation, against PExEasy's own results.
@@ -1083,7 +1210,7 @@ if (!length(examples)) {
                                                                "des"),
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
                 paste0(names(runs), "_runs"), names(evsi_cases), names(psa_reruns),
-                names(dsa_reruns), names(twoway_cases), names(threshold_cases),
+                names(dsa_reruns), names(twoway_cases), names(threshold_cases), names(scen_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }

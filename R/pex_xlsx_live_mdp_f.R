@@ -17,7 +17,7 @@
   strategies <- st$strategies
   K <- length(strategies)
   S <- prep$S
-  N <- prep$N
+  N <- prep$N_base %||% prep$N
   states <- prep$states
   decide <- states %in% mdp$states
   d_idx <- match(st$default, strategies)

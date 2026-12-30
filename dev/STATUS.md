@@ -29,7 +29,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   and threshold analyses (stages 9b and 9c, 30 December: two-way data
   tables, the threshold's curve by a data table and its thresholds by the
   macro PEX_RunThreshold, R's uniroot() ported; in a simulation, the
-  macro's runs). Nor did the EVPPI (stage 8a, 30
+  macro's runs; pull request 28). Nor did scenarios and subgroups (stages
+  9d and 9e, 30 December: Live scenarios and Live subgroups, each change by
+  IF() on a run cell, the time horizon by the cycles of each run, the
+  correction and the discount timing and steps too; a simulation's by the
+  macros PEX_RunScenarios and PEX_RunSubgroups). Nor did the EVPPI (stage 8a, 30
   December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
   linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the
